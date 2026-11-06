@@ -21,6 +21,20 @@ export type Database = {
                   Relationships: [
                     
                   ]
+                },"app_settings": {
+                  Row: {
+                    "description": string | null,"key": string,"updated_at": string,"value": NonNullable<Json>
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "description"?: string | null,"key": string,"updated_at"?: string,"value": NonNullable<Json>
+                  }
+                  Update: {
+                    "description"?: string | null,"key"?: string,"updated_at"?: string,"value"?: NonNullable<Json>
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"app_time_offsets": {
                   Row: {
                     "offset_seconds": number,"parent_id": string,"updated_at": string
@@ -167,6 +181,20 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"legal_documents": {
+                  Row: {
+                    "body": NonNullable<Json>,"created_at": string,"doc_type": Database["public"]['Enums']["legal_document_type"],"id": string,"published_at": string | null,"title": NonNullable<Json>,"updated_at": string,"version": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "body": NonNullable<Json>,"created_at"?: string,"doc_type": Database["public"]['Enums']["legal_document_type"],"id"?: string,"published_at"?: string | null,"title": NonNullable<Json>,"updated_at"?: string,"version": string
+                  }
+                  Update: {
+                    "body"?: NonNullable<Json>,"created_at"?: string,"doc_type"?: Database["public"]['Enums']["legal_document_type"],"id"?: string,"published_at"?: string | null,"title"?: NonNullable<Json>,"updated_at"?: string,"version"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"parent_pin_attempts": {
                   Row: {
                     "failed_count": number,"last_failed_at": string | null,"locked_until": string | null,"parent_id": string
@@ -301,14 +329,29 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "app_now":
+            "account_state":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"app_now":
 { Args: { "p_parent_id"?: string }; Returns: string
+                           },
+"app_setting_int":
+{ Args: { "p_default": number,"p_key": string }; Returns: number
+                           },
+"auth_login_age_seconds":
+{ Args: Record<PropertyKey, never>; Returns: number
                            },
 "choices_contain_id":
 { Args: { "p_choices": Json,"p_id": string }; Returns: boolean
                            },
+"consent_is_current":
+{ Args: { "p_parent_id": string }; Returns: boolean
+                           },
 "content_schema":
 { Args: { "p_kind": string,"p_version": number }; Returns: Json
+                           },
+"current_legal_version":
+{ Args: { "p_type": Database["public"]['Enums']["legal_document_type"] }; Returns: string
                            },
 "current_staff_role":
 { Args: Record<PropertyKey, never>; Returns: Database["public"]['Enums']["staff_role"]
@@ -328,6 +371,18 @@ isOneToOne: false
 "is_staff":
 { Args: { "p_roles": (Database["public"]['Enums']["staff_role"])[] }; Returns: boolean
                            },
+"parent_pin_state":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"record_consent":
+{ Args: { "p_privacy_version": string,"p_terms_version": string }; Returns: string
+                           },
+"require_fresh_login":
+{ Args: { "p_max_age_seconds"?: number }; Returns: undefined
+                           },
+"reset_parent_pin":
+{ Args: { "p_new_pin": string }; Returns: string
+                           },
 "set_parent_pin":
 { Args: { "p_current_pin"?: string,"p_new_pin": string }; Returns: string
                            },
@@ -336,7 +391,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "content_status": "draft"|"review"|"published"|"archived","exercise_type": "reformulation"|"comprehension"|"positioning","school_cycle": "primaire"|"college"|"lycee","staff_role": "admin"|"editor"|"tutor"|"support"
+            "content_status": "draft"|"review"|"published"|"archived","exercise_type": "reformulation"|"comprehension"|"positioning","legal_document_type": "terms"|"privacy","school_cycle": "primaire"|"college"|"lycee","staff_role": "admin"|"editor"|"tutor"|"support"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -452,7 +507,7 @@ export type CompositeTypes<
 export const Constants = {
   "public": {
           Enums: {
-            "content_status": ["draft", "review", "published", "archived"],"exercise_type": ["reformulation", "comprehension", "positioning"],"school_cycle": ["primaire", "college", "lycee"],"staff_role": ["admin", "editor", "tutor", "support"]
+            "content_status": ["draft", "review", "published", "archived"],"exercise_type": ["reformulation", "comprehension", "positioning"],"legal_document_type": ["terms", "privacy"],"school_cycle": ["primaire", "college", "lycee"],"staff_role": ["admin", "editor", "tutor", "support"]
           }
         }
 } as const

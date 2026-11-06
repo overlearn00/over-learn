@@ -41,6 +41,11 @@ const NOW_ALLOWED_FILES = [
   // app_now, pour qu'un compte de test décalé ne découvre pas un contenu non
   // encore publié. Le raisonnement est écrit dans le fichier.
   'supabase/migrations/20261106130400_publish_at_visibility.sql',
+  // Textes juridiques : même raisonnement que publish_at. Une publication de
+  // CGU est GLOBALE ; si elle suivait app_now, un compte de test décalé lirait
+  // un texte non encore publié et consentirait à une version inexistante.
+  'supabase/migrations/20261106150100_legal_documents.sql',
+  'supabase/migrations/20261106150600_legal_documents_first_version.sql',
   'supabase/migrations/20261106090000_foundations_helpers.sql',
   'supabase/seed.sql',
 ];

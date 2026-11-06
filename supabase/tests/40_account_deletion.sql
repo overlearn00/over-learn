@@ -19,9 +19,16 @@ values ('00000000-0000-4000-8000-0000000000d1', 'cgu-test', 'conf-test');
 
 -- Un autre parent ne peut pas supprimer le compte voisin.
 set local role authenticated;
+-- `amr` : la trace d'authentification que delete_account exige désormais
+-- récente (moins de cinq minutes). Voir 20261106150400_parent_pin_reset.sql.
 select set_config(
   'request.jwt.claims',
-  json_build_object('sub', '00000000-0000-4000-8000-0000000000d2', 'role', 'authenticated')::text,
+  json_build_object(
+    'sub', '00000000-0000-4000-8000-0000000000d2',
+    'role', 'authenticated',
+    'iat', floor(extract(epoch from now())),
+    'amr', json_build_array(json_build_object('method', 'password', 'timestamp', floor(extract(epoch from now()))))
+  )::text,
   true
 );
 
@@ -35,7 +42,12 @@ select throws_ok(
 -- Le parent lui-même peut.
 select set_config(
   'request.jwt.claims',
-  json_build_object('sub', '00000000-0000-4000-8000-0000000000d1', 'role', 'authenticated')::text,
+  json_build_object(
+    'sub', '00000000-0000-4000-8000-0000000000d1',
+    'role', 'authenticated',
+    'iat', floor(extract(epoch from now())),
+    'amr', json_build_array(json_build_object('method', 'password', 'timestamp', floor(extract(epoch from now()))))
+  )::text,
   true
 );
 
