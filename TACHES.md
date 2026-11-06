@@ -131,11 +131,41 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       préférences de lecture sur `children`, code parental haché sur `parents`,
       `delete_demo_content()` — **67 tests pgTAP**
 
-## À faire — phase 2 (plan daté : docs/plan-tables-restantes.md)
+## En cours — phase 2a (branche `phase-2a`)
 
-- [ ] Tables restantes : `themes`, `media`, `attempts`, `student_badges`,
-      `avatar_items`, `avatar_messages`, `subscriptions` (phase 2) et
-      `tutor_leads` (phase 3) — chacune avec l'écran qui l'utilise
+- [x] 2026-11-06 — **`/enfant/entrer` corrigé** : la destination vient
+      d'`appUrl()` et non de `x-forwarded-host`, avec un test qui envoie un
+      en-tête forgé depuis une session connectée
+- [x] 2026-11-06 — **Huit réglages de la phase 2** dans `app_settings`, bornés
+      et validés par trigger ; `app_setting_bool` et `app_setting_text` ajoutés
+- [x] 2026-11-06 — **`themes`** : référentiel éditable, `texts.theme` migré en
+      `theme_slug`, liste semée provisoire (ADR 0016)
+- [x] 2026-11-06 — **`attempt_sessions` et `attempts`** : une ligne par réponse,
+      aucune valeur calculée stockée, aucune écriture cliente, justesse tranchée
+      en base, purge des réponses brutes (ADR 0015)
+- [x] 2026-11-06 — **Lecteur d'exercice** : explication à la question réglée,
+      essais suivant le réglage, aucun état gardé côté navigateur (ADR 0017)
+- [x] 2026-11-06 — **Lecture thématique** : filtre par thème, confort de lecture
+      enregistré par enfant, lecture à voix haute par la synthèse du terminal
+- [x] 2026-11-06 — **Progression** : positive côté enfant, agrégée côté parent,
+      avec la raison écrite à l'écran
+- [x] 2026-11-06 — **162 tests pgTAP** (dont 30 nouveaux) et **36 parcours
+      Playwright** au vert ; `pnpm verify` vert
+- [x] 2026-11-06 — **20 captures d'écran** dans `docs/screens/phase-2a/`
+- [ ] **Test de positionnement** : le parcours est prêt côté base (`kind =
+    'placement'`), mais la règle qui traduit un score en niveau suggéré est
+      une décision pédagogique qui n'est pas prise. À trancher avec Aïda avant
+      d'écrire l'écran — voir « Décisions à trancher »
+- [ ] `media` : repoussée tant qu'aucun écran n'affiche d'image. L'avatar est en
+      SVG tokenisé, les exercices sont textuels
+
+## À faire — phases 2b et 2c (plan daté : docs/plan-tables-restantes.md)
+
+- [ ] **2b, motivation** : règles de badge en JSONB, `student_badges`,
+      `avatar_items`, `avatar_messages`, notifications
+- [ ] **2c, abonnement** : `subscriptions`, Stripe en mode test, paywall,
+      webhook, écran de facturation
+- [ ] `tutor_leads` (phase 3) — avec l'espace tuteur
 - [x] 2026-11-06 — **Décisions préalables tranchées** (par défaut, et toutes
       modifiables sans migration) : ce que mesure `attempts`, pas de texte libre
       de l'enfant vers l'avatar + carte d'aide permanente, thèmes en référentiel
@@ -199,6 +229,11 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
 - [x] ~~Niveaux du MVP~~ — **tranché le 2026-11-06 : CP→Terminale**, le Pitch
       fait référence. Les douze niveaux sont actifs dans le contenu de démo ;
       fermer un niveau reste une écriture sur `is_active`, sans migration.
+- [ ] **Comment un score devient un niveau suggéré** (test de positionnement) :
+      à partir de quel écart on propose le niveau inférieur ou supérieur, et
+      sur combien de matières. Décision pédagogique, à prendre avec Aïda ; le
+      seuil de réussite est déjà réglable
+      (`placement_mastery_threshold_pct`, 70 % par défaut).
 - [ ] Compréhension écrite en anglais dès le MVP ou plus tard ?
 - [ ] Tuteurs repoussés après la phase 100 % exercices ?
 - [x] ~~Technique de lecture à voix haute~~ — **tranché le 2026-11-06** :
