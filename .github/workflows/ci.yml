@@ -124,3 +124,66 @@ jobs:
       - name: Arrêt de la base
         if: always()
         run: supabase stop
+
+  # ---------------------------------------------------------------------------
+  # Parcours de bout en bout, dans un vrai navigateur, contre la base locale.
+  # Ce que les tests pgTAP ne peuvent pas voir : une page qui oublie un filtre,
+  # un cookie de session perdu, un formulaire qui n'envoie rien. Ce que les
+  # tests de navigateur ne doivent pas prétendre : remplacer la preuve que la
+  # base refuse — c'est le rôle du job ci-dessus.
+  # ---------------------------------------------------------------------------
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 12.16.1
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - uses: supabase/setup-cli@v3
+        with:
+          version: 3.0.0
+
+      - name: Base locale + migrations + seed
+        run: supabase start
+
+      - name: Variables d'environnement locales
+        run: |
+          set -euo pipefail
+          # Les clés viennent du CLI : les recopier ici les ferait diverger.
+          eval "$(supabase status -o env | grep -E '^[A-Z_]+=')"
+          {
+            printf 'NEXT_PUBLIC_SUPABASE_URL=%s\n' "$API_URL"
+            printf 'NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=%s\n' "$PUBLISHABLE_KEY"
+            printf 'SUPABASE_SECRET_KEY=%s\n' "$SECRET_KEY"
+            printf 'OVERLEARN_APP_URL=http://127.0.0.1:3000\n'
+          } > apps/web/.env.local
+
+      - name: Navigateur de test
+        run: pnpm --filter @over-learn/web exec playwright install --with-deps chromium
+
+      - name: Build web
+        run: pnpm --filter @over-learn/web run build
+
+      - name: Tests de bout en bout
+        run: pnpm --filter @over-learn/web exec playwright test
+
+      - name: Rapport Playwright (en cas d'échec)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rapport-playwright
+          path: apps/web/playwright-report
+          retention-days: 7
+
+      - name: Arrêt de la base
+        if: always()
+        run: supabase stop
