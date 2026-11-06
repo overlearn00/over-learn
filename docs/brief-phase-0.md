@@ -1,6 +1,6 @@
 # Over'Learn — Brief Phase 0 (Fondations)
 
-> Rédigé le 2026-11-05 à partir de : contexte produit donné par Ibrahima, `Fonctionnalités MVP de l'app.pdf`, `Parcours.pdf`, `Pitch.docx`.
+> Rédigé le 2026-11-05 à partir de : contexte produit donné par Ibrahima, `docs/sources/Fonctionnalités MVP de l'app.pdf`, `docs/sources/Parcours.pdf`, `docs/sources/Pitch.docx`.
 > **Statut : à valider par Ibrahima avant exécution.**
 
 ## 0. Ce qu'est la phase 0
