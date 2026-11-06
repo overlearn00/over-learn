@@ -176,7 +176,31 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
 - [ ] Relire la PR 2b une fois la 2a fusionnée : la 2b part de `phase-2a`, donc
       un changement demandé sur l'audit de la 2a devra être répercuté
 
-## À faire — phase 2c (plan daté : docs/plan-tables-restantes.md)
+## En cours — phase 2c (branche `phase-2c`, partie de `phase-2b`)
+
+- [x] 2026-11-07 — **Droit d'accès calculé en base** : abonnement actif,
+      période payée restante, ou essai gratuit depuis la création du compte.
+      Vérifié dans `start_attempt_session` et `record_attempt`, pas seulement à
+      l'écran (ADR 0022)
+- [x] 2026-11-07 — **`subscriptions` et `stripe_events`** : aucune écriture
+      cliente, webhook seul écrivain, rejeux neutralisés (ADR 0023)
+- [x] 2026-11-07 — **Paiement Stripe en mode test** : session créée côté
+      serveur, tarif retrouvé par `lookup_key`, clé `sk_live_` refusée
+- [x] 2026-11-07 — **Paywall** côté enfant (exercices et lecture fermés,
+      progression et badges intacts) et écran d'abonnement côté parent
+- [x] 2026-11-07 — **212 tests pgTAP** (dont 16 nouveaux) et **41 parcours
+      Playwright** au vert ; `pnpm verify` vert
+- [x] 2026-11-07 — **6 captures d'écran** dans `docs/screens/phase-2c/`
+- [ ] **Créer le compte Stripe en mode test** (Ibrahima), puis coller
+      `STRIPE_SECRET_KEY` dans `apps/web/.env.local` et créer le tarif avec la
+      clé `overlearn_famille_mensuel`
+- [ ] **Vérifier le parcours de paiement de bout en bout** une fois le compte
+      créé : `stripe listen --forward-to localhost:3000/api/stripe/webhook`,
+      paiement avec une carte de test, puis vérifier la ligne `subscriptions`
+- [ ] Décider du modèle tarifaire définitif (prix, mensuel ou annuel, palier
+      d'enfants) — aujourd'hui : par compte, palier à 2 enfants, mensuel
+
+## À faire — phase 3 et au-delà (plan daté : docs/plan-tables-restantes.md)
 
 - [ ] **2c, abonnement** : `subscriptions`, Stripe en mode test, paywall,
       webhook, écran de facturation

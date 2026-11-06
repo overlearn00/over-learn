@@ -38,6 +38,9 @@ export default async function ParentAreaPage({
         <Link className="ol-button" href="/espace-parent/messages">
           {t('notifications.title')}
         </Link>
+        <Link className="ol-button" href="/espace-parent/abonnement">
+          {t('billing.menu')}
+        </Link>
         <Link className="ol-button" href="/espace-parent/reglages">
           {t('nav.settings')}
         </Link>

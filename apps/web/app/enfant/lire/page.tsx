@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
+import { Paywall } from '@/components/paywall';
 import { Shell } from '@/components/shell';
 import { Card } from '@/components/ui';
 import { getThemes, listTexts } from '@/lib/content';
@@ -27,6 +28,19 @@ export default async function ReadListPage({
 
   const child = await getActiveChild(client, userId, locale);
   if (!child) redirect('/qui-joue');
+
+  // Droit d'accès : la base tranche, l'écran se contente d'obéir. Les mêmes
+  // fonctions refuseraient la série de toute façon, mais afficher une liste
+  // d'exercices qu'on ne peut pas commencer serait une promesse en l'air.
+  const { data: access } = await client.rpc('access_state');
+  if ((access as { has_access?: boolean } | null)?.has_access === false) {
+    return (
+      <Shell childMode client={client} locale={locale} signedIn t={t}>
+        <h1>{t('read.title')}</h1>
+        <Paywall t={t} />
+      </Shell>
+    );
+  }
 
   const { theme } = await searchParams;
   const themes = await getThemes(client, locale);

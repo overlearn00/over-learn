@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { startSessionAction } from '@/app/enfant/entrainement/actions';
+import { Paywall } from '@/components/paywall';
 import { Shell } from '@/components/shell';
 import { Card, FormStatus, Submit } from '@/components/ui';
 import { getActiveSubjects, listExercises } from '@/lib/content';
@@ -29,6 +30,19 @@ export default async function PracticePage({
 
   const child = await getActiveChild(client, userId, locale);
   if (!child) redirect('/qui-joue');
+
+  // Droit d'accès : la base tranche, l'écran se contente d'obéir. Les mêmes
+  // fonctions refuseraient la série de toute façon, mais afficher une liste
+  // d'exercices qu'on ne peut pas commencer serait une promesse en l'air.
+  const { data: access } = await client.rpc('access_state');
+  if ((access as { has_access?: boolean } | null)?.has_access === false) {
+    return (
+      <Shell childMode client={client} locale={locale} signedIn t={t}>
+        <h1>{t('practice.title')}</h1>
+        <Paywall t={t} />
+      </Shell>
+    );
+  }
 
   const { e } = await searchParams;
   const subjects = await getActiveSubjects(client, locale);

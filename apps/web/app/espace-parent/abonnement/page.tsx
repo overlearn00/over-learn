@@ -1,0 +1,90 @@
+import Link from 'next/link';
+import { startCheckoutAction } from '@/app/espace-parent/abonnement/actions';
+import { Shell } from '@/components/shell';
+import { Card, FormStatus, Submit } from '@/components/ui';
+import { stripeIsConfigured } from '@/lib/env';
+import { getPage } from '@/lib/i18n';
+import { requireUnlockedParent } from '@/lib/session';
+import { formatDate } from '@over-learn/i18n';
+
+/**
+ * L'ABONNEMENT, côté parent.
+ *
+ * L'écran dit l'état réel, y compris quand il est embarrassant : tant que le
+ * compte Stripe n'est pas branché, il l'annonce au lieu d'afficher un bouton
+ * qui ne mène nulle part.
+ *
+ * Aucun montant n'est affiché ici : le prix vit chez Stripe, et l'afficher de
+ * mémoire garantirait qu'il diverge un jour de ce qui est prélevé.
+ */
+export const dynamic = 'force-dynamic';
+
+interface AccessState {
+  has_access?: boolean;
+  status?: string;
+  current_period_end?: string | null;
+  cancel_at?: string | null;
+  trial_ends_at?: string | null;
+  tier_child_count?: number;
+}
+
+export default async function BillingPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ ok?: string; e?: string }>;
+}) {
+  const { client, state } = await requireUnlockedParent('/espace-parent/abonnement');
+  const { locale, t } = await getPage(client, state.locale);
+  const { ok, e } = await searchParams;
+
+  const { data } = await client.rpc('access_state');
+  const access = (data ?? {}) as AccessState;
+  const status = access.status ?? 'none';
+
+  return (
+    <Shell client={client} locale={locale} signedIn t={t}>
+      <h1>{t('billing.title')}</h1>
+
+      <FormStatus errorKey={e} successKey={ok} t={t} />
+
+      <Card>
+        <h2>{t(`billing.status.${status}`)}</h2>
+
+        {access.trial_ends_at ? (
+          <p className="ol-prose">
+            {t('billing.trial.until', { date: formatDate(access.trial_ends_at, locale) })}
+          </p>
+        ) : null}
+
+        {access.current_period_end ? (
+          <p className="ol-prose">
+            {t(status === 'canceled' ? 'billing.period.end.canceled' : 'billing.period.end', {
+              date: formatDate(access.current_period_end, locale),
+            })}
+          </p>
+        ) : null}
+
+        <p className="ol-muted">
+          {t('billing.children.covered', { count: String(access.tier_child_count ?? 2) })}
+        </p>
+
+        {stripeIsConfigured() ? (
+          <form action={startCheckoutAction}>
+            <Submit label={t('billing.subscribe')} variant="primary" />
+          </form>
+        ) : (
+          <p className="ol-alert ol-alert--info">{t('billing.unavailable')}</p>
+        )}
+      </Card>
+
+      <p className="ol-muted ol-prose">{t('billing.cancel.note')}</p>
+      <p className="ol-muted ol-prose">{t('billing.withdrawal')}</p>
+
+      <nav className="ol-row">
+        <Link className="ol-button" href="/espace-parent">
+          {t('common.back')}
+        </Link>
+      </nav>
+    </Shell>
+  );
+}
