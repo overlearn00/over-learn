@@ -280,6 +280,14 @@
     border-color: var(--ol-button-primary-bg);
   }
 
+  /* Libellé et mention de déblocage empilés : côte à côte, la mention
+     s'enroule autour du nom de la pièce et les deux deviennent illisibles. */
+  .ol-choice-text {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-inline-xs);
+  }
+
   .ol-choice input {
     min-inline-size: var(--ol-check-size);
     min-block-size: var(--ol-check-size);

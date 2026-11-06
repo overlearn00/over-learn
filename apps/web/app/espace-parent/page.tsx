@@ -35,6 +35,9 @@ export default async function ParentAreaPage({
         <Link className="ol-button" href="/espace-parent/enfants">
           {t('nav.children')}
         </Link>
+        <Link className="ol-button" href="/espace-parent/messages">
+          {t('notifications.title')}
+        </Link>
         <Link className="ol-button" href="/espace-parent/reglages">
           {t('nav.settings')}
         </Link>
@@ -51,7 +54,7 @@ export default async function ParentAreaPage({
             <Card key={child.id}>
               <h2>{child.first_name}</h2>
               <p className="ol-muted">{t('child.home.level', { level: child.level_label })}</p>
-              <p>{t('parent.overview.progressSoon')}</p>
+              <Link href={`/espace-parent/enfants/${child.id}/progres`}>{t('progress.see')}</Link>
             </Card>
           ))}
         </div>

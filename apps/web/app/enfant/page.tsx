@@ -54,9 +54,26 @@ export default async function ChildHomePage() {
             {t('progress.title')}
           </Link>
         </Card>
+        <Card>
+          <h2>{t('avatar.menu')}</h2>
+          <Link className="ol-button" href="/enfant/avatar">
+            {t('avatar.title')}
+          </Link>
+        </Card>
+        <Card>
+          <h2>{t('badges.menu')}</h2>
+          <Link className="ol-button" href="/enfant/badges">
+            {t('badges.title')}
+          </Link>
+        </Card>
       </div>
 
       <div className="ol-row">
+        {/* L'aide est atteignable depuis l'accueil, sans condition et sans
+            détour : une carte qu'il faut chercher ne sert à personne. */}
+        <Link className="ol-button" href="/enfant/aide">
+          {t('help.menu')}
+        </Link>
         <Link className="ol-button" href="/qui-joue">
           {t('child.switch')}
         </Link>
