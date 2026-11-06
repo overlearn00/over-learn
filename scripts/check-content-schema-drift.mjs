@@ -17,6 +17,7 @@ const DB_URL =
 
 const SCHEMAS = [
   { kind: 'exercise', version: 1, file: 'packages/content-schema/schemas/exercise.v1.json' },
+  { kind: 'badge-rule', version: 1, file: 'packages/content-schema/schemas/badge-rule.v1.json' },
 ];
 
 /** Comparaison indépendante de l'ordre des clés et de la mise en forme. */

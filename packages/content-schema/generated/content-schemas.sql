@@ -67,6 +67,93 @@ as $ol_fn$
     }
   }
 }$ol_schema$::jsonb
+    when p_kind = 'badge-rule' and p_version = 1 then $ol_schema${
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://overlearn.fr/schemas/badge-rule.v1.json",
+  "title": "Règle d'obtention d'un badge, version 1",
+  "description": "La condition qui fait gagner un badge, écrite en DONNÉES et non en code : ajouter un badge doit être un INSERT depuis l'administration, jamais une migration. Le type est fermé : une règle inconnue serait acceptée en base mais jamais évaluée, donc un badge impossible à gagner sans que personne ne comprenne pourquoi.",
+  "type": "object",
+  "required": [
+    "type"
+  ],
+  "oneOf": [
+    {
+      "title": "Un nombre de bonnes réponses",
+      "required": [
+        "type",
+        "count"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "correct_answers"
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000
+        },
+        "without_hints": {
+          "type": "boolean",
+          "description": "Si vrai, seules les bonnes réponses obtenues sans indice comptent."
+        },
+        "subject_code": {
+          "type": "string",
+          "pattern": "^[a-z-]{2,32}$",
+          "description": "Limite le compte à une matière. Absent = toutes matières."
+        }
+      }
+    },
+    {
+      "title": "Des jours d'affilée avec au moins une réponse",
+      "required": [
+        "type",
+        "count"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "streak_days"
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 365
+        }
+      }
+    },
+    {
+      "title": "Un taux de réussite dans une matière",
+      "required": [
+        "type",
+        "subject_code",
+        "threshold_pct",
+        "min_answers"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "subject_mastery"
+        },
+        "subject_code": {
+          "type": "string",
+          "pattern": "^[a-z-]{2,32}$"
+        },
+        "threshold_pct": {
+          "type": "integer",
+          "minimum": 50,
+          "maximum": 100
+        },
+        "min_answers": {
+          "type": "integer",
+          "minimum": 5,
+          "maximum": 1000,
+          "description": "Plancher de réponses avant de parler de maîtrise : 100 % sur deux questions ne veut rien dire."
+        }
+      }
+    }
+  ]
+}$ol_schema$::jsonb
     else null
   end
 $ol_fn$;

@@ -15,7 +15,10 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const SCHEMAS = [{ kind: 'exercise', version: 1, file: 'exercise.v1.json' }];
+const SCHEMAS = [
+  { kind: 'exercise', version: 1, file: 'exercise.v1.json' },
+  { kind: 'badge-rule', version: 1, file: 'badge-rule.v1.json' },
+];
 const TAG = '$ol_schema$';
 
 const cases = SCHEMAS.map(({ kind, version, file }) => {

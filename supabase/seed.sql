@@ -54,16 +54,9 @@ insert into public.ui_strings (key, lang, value, context) values
   ('common.no', 'en', 'No', 'Answer')
 on conflict (key, lang) do nothing;
 
--- ------------------------------------------------------------- badges (démo)
-insert into public.badges (code, label, description, icon_name, status, sort_order, is_demo) values
-  ('first_exercise',
-   '{"fr":"Premier pas","en":"First step"}',
-   '{"fr":"Premier exercice terminé.","en":"First exercise completed."}',
-   'sprout', 'published', 1, true),
-  ('streak_3',
-   '{"fr":"Trois jours de suite","en":"Three days in a row"}',
-   '{"fr":"Trois jours d''affilée avec au moins un exercice.","en":"Three days in a row with at least one exercise."}',
-   'flame', 'published', 2, true);
+-- Les badges ne sont plus ici : les cinq badges réels, avec leur règle, sont
+-- posés par migration (20261107090100_badges_rules.sql). Le seed ne part pas en
+-- production, et une base distante sans badge rendrait la fonction invisible.
 
 -- ------------------------------------------------------------- textes (démo)
 insert into public.texts (id, slug, subject_code, level_code, theme_slug, title, body, status, is_demo) values
