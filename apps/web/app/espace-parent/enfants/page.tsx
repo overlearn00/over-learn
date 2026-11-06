@@ -1,0 +1,62 @@
+import Link from 'next/link';
+import { Shell } from '@/components/shell';
+import { Card, FormStatus } from '@/components/ui';
+import { getPage } from '@/lib/i18n';
+import { listChildren, requireUnlockedParent } from '@/lib/session';
+
+/** Liste des profils enfants. Le compteur rappelle la limite du compte. */
+export const dynamic = 'force-dynamic';
+
+export default async function ChildrenPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ e?: string; ok?: string }>;
+}) {
+  const { e, ok } = await searchParams;
+  const { client, state } = await requireUnlockedParent('/espace-parent/enfants');
+  const { locale, t } = await getPage(client, state.locale);
+
+  const children = await listChildren(client, locale);
+
+  return (
+    <Shell client={client} locale={locale} signedIn t={t}>
+      <h1>{t('children.title')}</h1>
+      <p className="ol-prose">{t('children.intro')}</p>
+
+      <FormStatus errorKey={e} successKey={ok} t={t} />
+
+      <p className="ol-muted">
+        {t('children.count', { count: state.children_count, max: state.max_children })}
+      </p>
+
+      {children.length === 0 ? (
+        <p className="ol-alert ol-alert--info">{t('children.empty')}</p>
+      ) : null}
+
+      <ul className="ol-list">
+        {children.map((child) => (
+          <li key={child.id}>
+            <Card>
+              <h2>{child.first_name}</h2>
+              <p className="ol-muted">{t('child.home.level', { level: child.level_label })}</p>
+              <Link href={`/espace-parent/enfants/${child.id}`}>{t('common.edit')}</Link>
+            </Card>
+          </li>
+        ))}
+      </ul>
+
+      <nav className="ol-row">
+        {/* Le bouton disparaît à la limite : la base refuserait de toute façon
+            (OL002), mais proposer un geste impossible est une mauvaise manière. */}
+        {state.can_add_child ? (
+          <Link className="ol-button ol-button--primary" href="/espace-parent/enfants/nouveau">
+            {t('children.add')}
+          </Link>
+        ) : (
+          <p className="ol-alert ol-alert--info">{t('error.OL002')}</p>
+        )}
+        <Link href="/espace-parent">{t('common.back')}</Link>
+      </nav>
+    </Shell>
+  );
+}

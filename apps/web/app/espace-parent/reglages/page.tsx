@@ -1,0 +1,124 @@
+import Link from 'next/link';
+import { Shell } from '@/components/shell';
+import { Card, Checkbox, Field, FormStatus, SelectField, Submit } from '@/components/ui';
+import { getActiveLanguages, getPage } from '@/lib/i18n';
+import { requireUnlockedParent } from '@/lib/session';
+import { changePasswordAction } from '@/app/auth/actions';
+import {
+  deleteAccountAction,
+  signOutForFreshLoginAction,
+  updateProfileAction,
+} from '@/app/espace-parent/reglages/actions';
+
+/**
+ * Réglages du compte : nom affiché, langue, mot de passe, code parental, et
+ * suppression.
+ *
+ * La suppression est la dernière section, avec un fond d'alerte, un mot à
+ * recopier et un bouton qui dit ce qu'il fait. Elle appelle `delete_account()`,
+ * qui efface tout en cascade — y compris les profils enfants — et n'écrit
+ * aucune donnée personnelle dans la trace de suppression.
+ */
+export const dynamic = 'force-dynamic';
+
+export default async function SettingsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ e?: string; ok?: string }>;
+}) {
+  const { e, ok } = await searchParams;
+  const { client, state, email } = await requireUnlockedParent('/espace-parent/reglages');
+  const { locale, t } = await getPage(client, state.locale);
+
+  const languages = await getActiveLanguages(client, locale);
+
+  return (
+    <Shell client={client} locale={locale} narrow signedIn t={t}>
+      <h1>{t('settings.title')}</h1>
+
+      <FormStatus errorKey={e} successKey={ok} t={t} />
+
+      <Card>
+        <h2>{t('settings.profile.title')}</h2>
+        <p className="ol-muted">{email}</p>
+        <form action={updateProfileAction} className="ol-stack ol-stack--tight">
+          <Field
+            autoComplete="name"
+            defaultValue={state.display_name ?? ''}
+            label={t('common.displayName')}
+            name="display_name"
+            required={false}
+          />
+          <SelectField
+            defaultValue={locale}
+            label={t('settings.language.title')}
+            name="locale"
+            options={languages.map((language) => ({
+              value: language.code,
+              label: language.label,
+            }))}
+          />
+          <Submit label={t('common.save')} variant="primary" />
+        </form>
+      </Card>
+
+      <Card>
+        <h2>{t('settings.password.title')}</h2>
+        <form action={changePasswordAction} className="ol-stack ol-stack--tight">
+          <Field
+            autoComplete="new-password"
+            hint={t('common.passwordHint')}
+            label={t('common.password')}
+            minLength={10}
+            name="password"
+            type="password"
+          />
+          <Field
+            autoComplete="new-password"
+            label={t('auth.reset.update.confirm')}
+            minLength={10}
+            name="password_confirmation"
+            type="password"
+          />
+          <Submit label={t('settings.password.submit')} />
+        </form>
+      </Card>
+
+      <Card>
+        <h2>{t('settings.pin.title')}</h2>
+        <nav className="ol-row">
+          <Link className="ol-button" href="/espace-parent/code">
+            {t('pin.change.title')}
+          </Link>
+          <Link href="/espace-parent/code/oublie">{t('pin.gate.forgot')}</Link>
+        </nav>
+      </Card>
+
+      <Card>
+        <h2>{t('settings.delete.title')}</h2>
+        <p className="ol-alert ol-alert--error">{t('settings.delete.warning')}</p>
+        <form action={deleteAccountAction} className="ol-stack ol-stack--tight">
+          <Checkbox label={t('settings.delete.step1')} name="understood" />
+          <Field
+            autoComplete="off"
+            label={t('settings.delete.step2')}
+            name="keyword"
+            required={false}
+          />
+          <Submit label={t('settings.delete.submit')} variant="danger" />
+        </form>
+        {/* La base exige une connexion de moins de cinq minutes (OL004). Plutôt
+            que de redemander le mot de passe pour le comparer nous-mêmes, on
+            propose de se reconnecter : c'est GoTrue qui vérifie. */}
+        <form action={signOutForFreshLoginAction}>
+          <input name="next" type="hidden" value="/espace-parent/reglages" />
+          <Submit label={t('settings.delete.freshLogin')} />
+        </form>
+      </Card>
+
+      <nav className="ol-row">
+        <Link href="/espace-parent">{t('common.back')}</Link>
+      </nav>
+    </Shell>
+  );
+}

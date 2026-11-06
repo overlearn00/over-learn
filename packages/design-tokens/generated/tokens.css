@@ -60,6 +60,11 @@
   --ol-duration-normal: 220ms;
   --ol-size-touch-target: 2.75rem;
   --ol-size-reading-measure: 68ch;
+  --ol-size-page-measure: 64rem;
+  --ol-size-form-measure: 32rem;
+  --ol-size-card-min-measure: 16rem;
+  --ol-size-check-target: 1.25rem;
+  --ol-size-hidden: 0.0625rem;
 }
 
 @layer base {
@@ -87,6 +92,11 @@
     --ol-reading-fg: var(--color-text-primary);
     --ol-reading-leading: var(--leading-reading);
     --ol-reading-measure: var(--ol-size-reading-measure);
+    --ol-page-measure: var(--ol-size-page-measure);
+    --ol-form-measure: var(--ol-size-form-measure);
+    --ol-card-min-measure: var(--ol-size-card-min-measure);
+    --ol-check-size: var(--ol-size-check-target);
+    --ol-hidden-size: var(--ol-size-hidden);
   }
 
   /* Thème sombre : seules les couleurs semantic changent. */

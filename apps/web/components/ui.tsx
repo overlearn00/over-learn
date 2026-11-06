@@ -1,0 +1,164 @@
+import type { ReactNode } from 'react';
+import type { Translator } from '@over-learn/i18n';
+
+/**
+ * Briques d'interface de la phase 1.
+ *
+ * Toutes rendues côté serveur, sans JavaScript client. Ce n'est pas une
+ * économie de confort : un formulaire qui marche sans JavaScript marche aussi
+ * sur un vieux téléphone, derrière un filtre scolaire, et reste utilisable au
+ * clavier et au lecteur d'écran sans effort particulier. Les erreurs arrivent
+ * donc par l'URL (`?e=clé`) et s'affichent dans une zone `aria-live`.
+ *
+ * Aucun texte n'est écrit ici : chaque libellé est une clé `ui_strings`.
+ */
+
+export interface FieldProps {
+  name: string;
+  label: string;
+  type?: 'text' | 'email' | 'password' | 'tel';
+  required?: boolean;
+  defaultValue?: string;
+  hint?: string;
+  autoComplete?: string;
+  inputMode?: 'text' | 'numeric' | 'email';
+  pattern?: string;
+  minLength?: number;
+  maxLength?: number;
+  autoFocus?: boolean;
+}
+
+export function Field({
+  name,
+  label,
+  type = 'text',
+  required = true,
+  defaultValue,
+  hint,
+  autoComplete,
+  inputMode,
+  pattern,
+  minLength,
+  maxLength,
+  autoFocus,
+}: FieldProps) {
+  const hintId = hint ? `${name}-hint` : undefined;
+  return (
+    <p className="ol-field">
+      <label htmlFor={name}>{label}</label>
+      <input
+        className="ol-input"
+        id={name}
+        name={name}
+        type={type}
+        required={required}
+        defaultValue={defaultValue}
+        autoComplete={autoComplete}
+        inputMode={inputMode}
+        pattern={pattern}
+        minLength={minLength}
+        maxLength={maxLength}
+        autoFocus={autoFocus}
+        aria-describedby={hintId}
+      />
+      {hint ? (
+        <span className="ol-hint" id={hintId}>
+          {hint}
+        </span>
+      ) : null}
+    </p>
+  );
+}
+
+export interface SelectFieldProps {
+  name: string;
+  label: string;
+  options: { value: string; label: string }[];
+  defaultValue?: string;
+  required?: boolean;
+}
+
+export function SelectField({
+  name,
+  label,
+  options,
+  defaultValue,
+  required = true,
+}: SelectFieldProps) {
+  return (
+    <p className="ol-field">
+      <label htmlFor={name}>{label}</label>
+      <select
+        className="ol-input"
+        id={name}
+        name={name}
+        defaultValue={defaultValue}
+        required={required}
+      >
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+    </p>
+  );
+}
+
+export function Checkbox({
+  name,
+  label,
+  defaultChecked,
+}: {
+  name: string;
+  label: string;
+  defaultChecked?: boolean;
+}) {
+  return (
+    <span className="ol-check">
+      <input id={name} name={name} type="checkbox" value="1" defaultChecked={defaultChecked} />
+      <label htmlFor={name}>{label}</label>
+    </span>
+  );
+}
+
+/**
+ * Zone de messages. Toujours présente dans le document, même vide : un élément
+ * `aria-live` ajouté après coup n'est pas annoncé par les lecteurs d'écran.
+ */
+export function FormStatus({
+  t,
+  errorKey,
+  successKey,
+}: {
+  t: Translator;
+  errorKey?: string | undefined;
+  successKey?: string | undefined;
+}) {
+  const message = errorKey ? t(errorKey) : successKey ? t(successKey) : '';
+  const kind = errorKey ? 'error' : 'success';
+
+  return (
+    <div aria-live="polite" role="status">
+      {message ? <p className={`ol-alert ol-alert--${kind}`}>{message}</p> : null}
+    </div>
+  );
+}
+
+export function Submit({ label, variant }: { label: string; variant?: 'primary' | 'danger' }) {
+  const className =
+    variant === 'danger'
+      ? 'ol-button ol-button--danger'
+      : variant === 'primary'
+        ? 'ol-button ol-button--primary'
+        : 'ol-button';
+  return (
+    <button className={className} type="submit">
+      {label}
+    </button>
+  );
+}
+
+export function Card({ children }: { children: ReactNode }) {
+  return <div className="ol-card ol-stack ol-stack--tight">{children}</div>;
+}

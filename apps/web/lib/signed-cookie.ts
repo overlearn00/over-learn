@@ -1,0 +1,76 @@
+import { createHmac, timingSafeEqual } from 'node:crypto';
+import { cookieSecret, isProduction } from '@/lib/env';
+
+/**
+ * Cookies applicatifs SIGNÉS.
+ *
+ * Deux cookies seulement, et aucun des deux ne contient de donnée personnelle :
+ *  - `ol_parent_unlocked` : le code parental vient d'être validé ;
+ *  - `ol_child` : l'identifiant du profil enfant qui joue.
+ *
+ * Pourquoi signer. Le premier est une décision d'autorisation côté client :
+ * sans signature, il suffirait de l'écrire à la main pour entrer dans l'espace
+ * parent. Le second porte un identifiant : sans signature, on pourrait écrire
+ * celui d'un enfant d'une autre famille. La RLS refuserait de le lire — c'est
+ * elle la vraie barrière — mais mieux vaut que la valeur soit déjà invalide.
+ *
+ * Contenu signé : valeur + identifiant du compte + date d'expiration. Lier le
+ * compte empêche de réutiliser un cookie d'une session dans une autre.
+ */
+const SEPARATOR = '.';
+
+function sign(payload: string): string {
+  return createHmac('sha256', cookieSecret()).update(payload).digest('base64url');
+}
+
+export function seal(value: string, userId: string, lifetimeSeconds: number): string {
+  const expiresAt = Math.floor(Date.now() / 1000) + lifetimeSeconds;
+  const payload = [value, userId, String(expiresAt)].join(SEPARATOR);
+  return [payload, sign(payload)].join(SEPARATOR);
+}
+
+export function unseal(sealed: string | undefined, userId: string): string | null {
+  if (!sealed) return null;
+
+  const parts = sealed.split(SEPARATOR);
+  if (parts.length !== 4) return null;
+
+  const [value, cookieUserId, expiresAt, signature] = parts as [string, string, string, string];
+  const payload = [value, cookieUserId, expiresAt].join(SEPARATOR);
+
+  const expected = Buffer.from(sign(payload));
+  const given = Buffer.from(signature);
+  // Comparaison à temps constant : une comparaison naïve fuit le secret, octet
+  // par octet, par le temps de réponse.
+  if (expected.length !== given.length || !timingSafeEqual(expected, given)) return null;
+
+  if (cookieUserId !== userId) return null;
+  if (Number(expiresAt) <= Math.floor(Date.now() / 1000)) return null;
+
+  return value;
+}
+
+/** Options communes : jamais lisible en JavaScript, jamais envoyé à un tiers. */
+export function cookieOptions(maxAgeSeconds: number) {
+  return {
+    httpOnly: true,
+    sameSite: 'lax' as const,
+    secure: isProduction(),
+    path: '/',
+    maxAge: maxAgeSeconds,
+  };
+}
+
+export const PARENT_UNLOCK_COOKIE = 'ol_parent_unlocked';
+export const ACTIVE_CHILD_COOKIE = 'ol_child';
+export const LOCALE_COOKIE = 'ol_locale';
+
+/**
+ * Trente minutes. Assez pour régler un abonnement sans redemander le code à
+ * chaque page ; assez court pour qu'un téléphone posé sur la table redevienne
+ * fermé. Le cookie de session Supabase, lui, reste indépendant.
+ */
+export const PARENT_UNLOCK_SECONDS = 30 * 60;
+
+/** Un mois : le choix « qui joue ? » n'a pas à être refait chaque jour. */
+export const ACTIVE_CHILD_SECONDS = 30 * 24 * 60 * 60;

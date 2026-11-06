@@ -1,0 +1,88 @@
+'use server';
+
+import { redirect } from 'next/navigation';
+import { rpcErrorKey } from '@/lib/errors';
+import { requireOnboardedParent, unlockParentArea } from '@/lib/session';
+
+/**
+ * Code parental : vérifier, changer, réinitialiser.
+ *
+ * Tout est en base, et pour de bonnes raisons :
+ *  - `verify_parent_pin` compare un haché et COMPTE les échecs. Cinq erreurs
+ *    verrouillent quinze minutes (OL001). Un compteur côté navigateur se
+ *    remettrait à zéro en rechargeant la page.
+ *  - `set_parent_pin` exige le code actuel.
+ *  - `reset_parent_pin` exige une connexion de moins de cinq minutes (OL004),
+ *    donc le mot de passe du compte : la seule chose qu'un enfant n'a pas.
+ *
+ * Le code lui-même ne transite jamais ailleurs que vers ces fonctions, et
+ * n'est jamais écrit dans un cookie, un journal ou une URL.
+ */
+
+const PIN_PATTERN = /^[0-9]{4,6}$/;
+
+function safeNext(value: FormDataEntryValue | null): string {
+  const next = String(value ?? '/espace-parent');
+  return next.startsWith('/') && !next.startsWith('//') ? next : '/espace-parent';
+}
+
+export async function verifyPinAction(formData: FormData): Promise<void> {
+  const pin = String(formData.get('pin') ?? '');
+  const next = safeNext(formData.get('next'));
+  const gate = `/espace-parent/verrou?next=${encodeURIComponent(next)}`;
+
+  const { client, userId } = await requireOnboardedParent();
+  const { data, error } = await client.rpc('verify_parent_pin', { p_pin: pin });
+
+  // OL001 arrive ici : le compte est verrouillé, et le message le dit.
+  if (error) redirect(`${gate}&e=${rpcErrorKey(error)}`);
+  if (data !== true) redirect(`${gate}&e=pin.gate.wrong`);
+
+  await unlockParentArea(userId);
+  redirect(next);
+}
+
+export async function changePinAction(formData: FormData): Promise<void> {
+  const currentPin = String(formData.get('current_pin') ?? '');
+  const pin = String(formData.get('pin') ?? '');
+  const confirmation = String(formData.get('pin_confirmation') ?? '');
+
+  if (!PIN_PATTERN.test(pin)) redirect('/espace-parent/code?e=onboarding.pin.format');
+  if (pin !== confirmation) redirect('/espace-parent/code?e=onboarding.pin.mismatch');
+
+  const { client, userId } = await requireOnboardedParent();
+  const { data, error } = await client.rpc('set_parent_pin', {
+    p_new_pin: pin,
+    p_current_pin: currentPin,
+  });
+
+  if (error) redirect(`/espace-parent/code?e=${rpcErrorKey(error)}`);
+  // La fonction rend un statut au lieu de lever une exception : une exception
+  // annulerait la transaction, donc l'échec qu'elle vient d'enregistrer.
+  if (data !== 'ok') redirect('/espace-parent/code?e=pin.gate.wrong');
+
+  await unlockParentArea(userId);
+  redirect('/espace-parent/reglages?ok=pin.change.done');
+}
+
+/**
+ * Code oublié. Aucun mot de passe n'est comparé ici : la base regarde l'âge de
+ * la connexion dans le jeton signé. Si elle a plus de cinq minutes, elle lève
+ * OL004 et l'écran invite à se reconnecter.
+ */
+export async function resetPinAction(formData: FormData): Promise<void> {
+  const pin = String(formData.get('pin') ?? '');
+  const confirmation = String(formData.get('pin_confirmation') ?? '');
+
+  if (!PIN_PATTERN.test(pin)) redirect('/espace-parent/code/oublie?e=onboarding.pin.format');
+  if (pin !== confirmation) redirect('/espace-parent/code/oublie?e=onboarding.pin.mismatch');
+
+  const { client, userId } = await requireOnboardedParent();
+  const { data, error } = await client.rpc('reset_parent_pin', { p_new_pin: pin });
+
+  if (error) redirect(`/espace-parent/code/oublie?e=${rpcErrorKey(error)}`);
+  if (data !== 'ok') redirect('/espace-parent/code/oublie?e=error.generic');
+
+  await unlockParentArea(userId);
+  redirect('/espace-parent/reglages?ok=pin.reset.done');
+}

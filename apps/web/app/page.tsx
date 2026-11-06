@@ -1,23 +1,63 @@
 import Link from 'next/link';
-import { createAnonClient } from '@over-learn/db';
-import { createServerTranslator, DEFAULT_LOCALE } from '@over-learn/i18n';
+import { Shell } from '@/components/shell';
+import { Card } from '@/components/ui';
+import { getPage } from '@/lib/i18n';
+import { getOptionalUser } from '@/lib/session';
 
 /**
- * Page d'accueil volontairement nue : la phase 0 ne livre pas d'écran produit.
- * Elle sert uniquement à montrer que les textes viennent bien de la base.
+ * Page d'accueil publique. Elle doit répondre à trois questions avant toute
+ * inscription : à quoi ça sert, ce qu'on fait des données de l'enfant, et
+ * comment c'est lisible. Les textes viennent tous de `ui_strings`.
  */
-// Lecture de la base à chaque requête : aucun prérendu au build, sinon le
-// build exigerait une base joignable et figerait les textes.
+// Rendu à chaque requête : les textes vivent en base, un prérendu les figerait.
 export const dynamic = 'force-dynamic';
 
-export default async function HomePage() {
-  const t = await createServerTranslator(createAnonClient(), DEFAULT_LOCALE);
+const PROMISES = ['explanation', 'privacy', 'reading'] as const;
+
+export default async function WelcomePage() {
+  const { client, userId } = await getOptionalUser();
+  const { locale, t } = await getPage(client);
 
   return (
-    <main style={{ padding: 'var(--spacing-page-gutter)' }}>
-      <h1>{t('app.name')}</h1>
-      <p className="ol-reading">{t('foundations.intro')}</p>
-      <Link href="/foundations">{t('foundations.title')}</Link>
-    </main>
+    <Shell client={client} locale={locale} signedIn={Boolean(userId)} t={t}>
+      <h1>{t('welcome.tagline')}</h1>
+      <p className="ol-prose">{t('welcome.intro')}</p>
+
+      <div className="ol-row">
+        {userId ? (
+          <>
+            <Link className="ol-button ol-button--primary" href="/espace-parent">
+              {t('nav.parentArea')}
+            </Link>
+            <Link className="ol-button" href="/qui-joue">
+              {t('children.picker.title')}
+            </Link>
+          </>
+        ) : (
+          <>
+            <Link className="ol-button ol-button--primary" href="/inscription">
+              {t('welcome.cta.signUp')}
+            </Link>
+            <Link className="ol-button" href="/connexion">
+              {t('welcome.cta.signIn')}
+            </Link>
+          </>
+        )}
+      </div>
+
+      <div className="ol-grid">
+        {PROMISES.map((promise) => (
+          <Card key={promise}>
+            <h2>{t(`welcome.promise.${promise}.title`)}</h2>
+            <p>{t(`welcome.promise.${promise}.body`)}</p>
+          </Card>
+        ))}
+      </div>
+
+      <nav className="ol-row">
+        <Link href="/mentions/cgu">{t('legal.terms.link')}</Link>
+        <Link href="/mentions/confidentialite">{t('legal.privacy.link')}</Link>
+      </nav>
+    </Shell>
   );
 }

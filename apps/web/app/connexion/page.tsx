@@ -1,0 +1,50 @@
+import Link from 'next/link';
+import { Shell } from '@/components/shell';
+import { Field, FormStatus, Submit } from '@/components/ui';
+import { getPage } from '@/lib/i18n';
+import { getOptionalUser } from '@/lib/session';
+import { signInAction } from '@/app/auth/actions';
+
+export const dynamic = 'force-dynamic';
+
+export default async function SignInPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ e?: string; ok?: string; next?: string }>;
+}) {
+  const { e, ok, next } = await searchParams;
+  const { client } = await getOptionalUser();
+  const { locale, t } = await getPage(client);
+
+  return (
+    <Shell client={client} locale={locale} narrow t={t}>
+      <h1>{t('auth.signIn.title')}</h1>
+
+      <FormStatus errorKey={e} successKey={ok} t={t} />
+
+      <form action={signInAction} className="ol-stack ol-stack--tight">
+        <input name="next" type="hidden" value={next && next.startsWith('/') ? next : ''} />
+        <Field
+          autoComplete="email"
+          autoFocus
+          inputMode="email"
+          label={t('common.email')}
+          name="email"
+          type="email"
+        />
+        <Field
+          autoComplete="current-password"
+          label={t('common.password')}
+          name="password"
+          type="password"
+        />
+        <Submit label={t('auth.signIn.submit')} variant="primary" />
+      </form>
+
+      <nav className="ol-row">
+        <Link href="/inscription">{t('auth.signIn.noAccount')}</Link>
+        <Link href="/mot-de-passe-oublie">{t('auth.signIn.forgotPassword')}</Link>
+      </nav>
+    </Shell>
+  );
+}
