@@ -3,7 +3,7 @@ import { redirect } from 'next/navigation';
 import { Shell } from '@/components/shell';
 import { Card, Submit } from '@/components/ui';
 import { getPage } from '@/lib/i18n';
-import { getActiveChild, requireOnboardedParent } from '@/lib/session';
+import { getActiveChild, isParentUnlocked, requireOnboardedParent } from '@/lib/session';
 import { leaveChildModeAction } from '@/app/auth/actions';
 
 /**
@@ -21,6 +21,11 @@ export const dynamic = 'force-dynamic';
 export default async function ChildHomePage() {
   const { client, userId, state } = await requireOnboardedParent();
   const { locale, t } = await getPage(client, state.locale);
+
+  // Le mode enfant et l'espace parent ne sont jamais ouverts en même temps.
+  // Une page ne peut pas écrire de cookie pendant son rendu : elle constate, et
+  // délègue la fermeture au gestionnaire de route, qui revient ici.
+  if (await isParentUnlocked(userId)) redirect('/enfant/entrer');
 
   const child = await getActiveChild(client, userId, locale);
   if (!child) redirect('/qui-joue');

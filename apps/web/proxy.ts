@@ -46,7 +46,7 @@ export const config = {
     '/bienvenue/:path*',
     '/apres-connexion',
     '/qui-joue',
-    '/enfant',
+    '/enfant/:path*',
     '/nouveau-mot-de-passe',
   ],
 };
