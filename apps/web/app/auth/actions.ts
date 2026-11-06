@@ -3,6 +3,7 @@
 import { redirect } from 'next/navigation';
 import { appUrl } from '@/lib/env';
 import { authErrorKey } from '@/lib/errors';
+import { internalPath } from '@/lib/safe-next';
 import { clearActiveChildId, lockParentArea, unlockParentArea } from '@/lib/session';
 import { getServerClient } from '@/lib/supabase';
 
@@ -42,11 +43,9 @@ export async function signUpAction(formData: FormData): Promise<void> {
 export async function signInAction(formData: FormData): Promise<void> {
   const email = field(formData, 'email');
   const password = String(formData.get('password') ?? '');
-  // Destination demandée (reconnexion avant une action sensible). Chemin
-  // interne uniquement : une URL complète ferait une redirection ouverte.
-  const requested = String(formData.get('next') ?? '');
-  const next =
-    requested.startsWith('/') && !requested.startsWith('//') ? requested : '/apres-connexion';
+  // Destination demandée (reconnexion avant une action sensible), ramenée à un
+  // chemin de notre propre site : voir lib/safe-next.ts.
+  const next = internalPath(formData.get('next'), '/apres-connexion');
 
   const client = await getServerClient();
   const { data, error } = await client.auth.signInWithPassword({ email, password });

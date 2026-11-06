@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { Shell } from '@/components/shell';
 import { Field, FormStatus, Submit } from '@/components/ui';
 import { getPage } from '@/lib/i18n';
+import { internalPath } from '@/lib/safe-next';
 import { requireOnboardedParent } from '@/lib/session';
 import { verifyPinAction } from '@/app/espace-parent/code/actions';
 
@@ -26,7 +27,9 @@ export default async function PinGatePage({
   const { client, state } = await requireOnboardedParent();
   const { locale, t } = await getPage(client, state.locale);
 
-  const target = next && next.startsWith('/') ? next : '/espace-parent';
+  // L'action revérifie de toute façon, mais autant ne pas réafficher dans un
+  // champ caché une destination qu'on sait déjà mauvaise.
+  const target = internalPath(next, '/espace-parent');
 
   return (
     <Shell client={client} locale={locale} narrow signedIn t={t}>

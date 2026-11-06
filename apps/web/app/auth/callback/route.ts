@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createServerClient, type EmailOtpType } from '@over-learn/db';
+import { resolveInternalPath } from '@/lib/safe-next';
 import {
   cookieOptions,
   PARENT_UNLOCK_COOKIE,
@@ -47,11 +48,11 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   const tokenHash = url.searchParams.get('token_hash');
   const type = url.searchParams.get('type') as EmailOtpType | null;
 
-  // Destination : UNIQUEMENT un chemin interne. Accepter une URL complète
-  // venue de la barre d'adresse ferait de cette page une redirection ouverte,
-  // donc un outil de hameçonnage prêt à l'emploi.
-  const requested = url.searchParams.get('next') ?? '/apres-connexion';
-  const next = requested.startsWith('/') && !requested.startsWith('//') ? requested : '/';
+  // Destination : UNIQUEMENT un chemin de notre site. Accepter une URL
+  // étrangère ferait de cette page une redirection ouverte, donc un outil de
+  // hameçonnage prêt à l'emploi. La destination est résolue contre l'origine
+  // RÉELLE de la requête, celle vers laquelle on va rediriger.
+  const next = resolveInternalPath(url.searchParams.get('next'), origin, '/apres-connexion');
 
   const success = NextResponse.redirect(new URL(next, origin));
   const failure = NextResponse.redirect(new URL('/connexion?e=auth.confirm.failed', origin));

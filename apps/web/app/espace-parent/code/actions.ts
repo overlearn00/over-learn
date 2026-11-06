@@ -2,6 +2,7 @@
 
 import { redirect } from 'next/navigation';
 import { rpcErrorKey } from '@/lib/errors';
+import { internalPath } from '@/lib/safe-next';
 import { requireOnboardedParent, unlockParentArea } from '@/lib/session';
 
 /**
@@ -22,8 +23,7 @@ import { requireOnboardedParent, unlockParentArea } from '@/lib/session';
 const PIN_PATTERN = /^[0-9]{4,6}$/;
 
 function safeNext(value: FormDataEntryValue | null): string {
-  const next = String(value ?? '/espace-parent');
-  return next.startsWith('/') && !next.startsWith('//') ? next : '/espace-parent';
+  return internalPath(value, '/espace-parent');
 }
 
 export async function verifyPinAction(formData: FormData): Promise<void> {

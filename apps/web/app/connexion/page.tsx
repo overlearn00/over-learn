@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { Shell } from '@/components/shell';
 import { Field, FormStatus, Submit } from '@/components/ui';
 import { getPage } from '@/lib/i18n';
+import { internalPath } from '@/lib/safe-next';
 import { getOptionalUser } from '@/lib/session';
 import { signInAction } from '@/app/auth/actions';
 
@@ -23,7 +24,7 @@ export default async function SignInPage({
       <FormStatus errorKey={e} successKey={ok} t={t} />
 
       <form action={signInAction} className="ol-stack ol-stack--tight">
-        <input name="next" type="hidden" value={next && next.startsWith('/') ? next : ''} />
+        <input name="next" type="hidden" value={next ? internalPath(next, '') : ''} />
         <Field
           autoComplete="email"
           autoFocus

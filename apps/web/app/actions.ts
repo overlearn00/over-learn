@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation';
 import { resolveLocale } from '@over-learn/i18n';
 import { getServerClient } from '@/lib/supabase';
 import { clearActiveChildId, lockParentArea } from '@/lib/session';
+import { internalPath } from '@/lib/safe-next';
 import { cookieOptions, LOCALE_COOKIE } from '@/lib/signed-cookie';
 
 /**
@@ -27,7 +28,9 @@ async function sameOriginReferer(): Promise<string> {
   if (!referer) return '/';
   try {
     const url = new URL(referer);
-    return `${url.pathname}${url.search}`;
+    // Même règle que partout ailleurs : on ne garde que le chemin, et
+    // seulement s'il reste chez nous (lib/safe-next.ts).
+    return internalPath(`${url.pathname}${url.search}`, '/');
   } catch {
     return '/';
   }

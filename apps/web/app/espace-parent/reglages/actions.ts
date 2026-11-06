@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation';
 import { resolveLocale } from '@over-learn/i18n';
 import { dbErrorKey, rpcErrorKey } from '@/lib/errors';
 import { getPage } from '@/lib/i18n';
+import { internalPath } from '@/lib/safe-next';
 import {
   clearActiveChildId,
   lockParentArea,
@@ -78,8 +79,7 @@ export async function deleteAccountAction(formData: FormData): Promise<void> {
  * mot de passe pour le comparer nous-mêmes.
  */
 export async function signOutForFreshLoginAction(formData: FormData): Promise<void> {
-  const requested = String(formData.get('next') ?? SETTINGS);
-  const next = requested.startsWith('/') && !requested.startsWith('//') ? requested : SETTINGS;
+  const next = internalPath(formData.get('next'), SETTINGS);
 
   const { client } = await requireOnboardedParent();
   await client.auth.signOut();
