@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { acceptConsent, addFirstChild, createPin, signUpAndConfirm, uniqueEmail } from './helpers';
 
 /**
@@ -14,7 +14,7 @@ import { acceptConsent, addFirstChild, createPin, signUpAndConfirm, uniqueEmail 
  * Le contenu vient du jeu de démonstration : niveau 4e, français, deux
  * exercices publiés dont la bonne réponse est « a ».
  */
-async function enterChildMode(page: import('@playwright/test').Page, name: string): Promise<void> {
+async function enterChildMode(page: Page, name: string): Promise<void> {
   await page.goto('/qui-joue');
   await page.getByRole('button', { name: new RegExp(name) }).click();
   await expect(page.getByRole('heading', { name: `Salut ${name} !` })).toBeVisible();
