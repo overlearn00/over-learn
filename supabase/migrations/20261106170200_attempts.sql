@@ -42,6 +42,9 @@ create table public.attempt_sessions (
   kind public.attempt_session_kind not null,
   subject_code text references public.subjects (code) on update cascade,
   level_code text references public.school_levels (code) on update cascade,
+  -- Série rattachée à un texte : les questions de compréhension se posent avec
+  -- le texte sous les yeux. NULL = entraînement libre sur la matière.
+  text_id uuid references public.texts (id) on delete set null,
   started_at timestamptz not null,
   ended_at timestamptz,
   -- Résultat d'un test de positionnement : niveau suggéré par matière. C'est
@@ -138,7 +141,8 @@ create or replace function public.start_attempt_session(
   p_child_id uuid,
   p_kind public.attempt_session_kind,
   p_subject_code text default null,
-  p_level_code text default null
+  p_level_code text default null,
+  p_text_id uuid default null
 )
 returns uuid
 language plpgsql
@@ -152,12 +156,12 @@ begin
   select parent_id into v_parent_id from public.children where id = p_child_id;
 
   if v_parent_id is null or v_parent_id is distinct from auth.uid() then
-    raise exception 'OL010 : profil enfant inconnu ou hors de ce compte.'
-      using errcode = 'insufficient_privilege';
+    raise exception 'Profil enfant inconnu ou hors de ce compte.'
+      using errcode = 'OL010';
   end if;
 
-  insert into public.attempt_sessions (child_id, kind, subject_code, level_code, started_at)
-  values (p_child_id, p_kind, p_subject_code, p_level_code, public.app_now(v_parent_id))
+  insert into public.attempt_sessions (child_id, kind, subject_code, level_code, text_id, started_at)
+  values (p_child_id, p_kind, p_subject_code, p_level_code, p_text_id, public.app_now(v_parent_id))
   returning id into v_session_id;
 
   return v_session_id;
@@ -202,13 +206,13 @@ begin
    where s.id = p_session_id;
 
   if v_parent_id is null or v_parent_id is distinct from auth.uid() then
-    raise exception 'OL010 : session de tentatives inconnue ou hors de ce compte.'
-      using errcode = 'insufficient_privilege';
+    raise exception 'Série de tentatives inconnue ou hors de ce compte.'
+      using errcode = 'OL010';
   end if;
 
   if v_ended_at is not null then
-    raise exception 'OL011 : cette série est terminée, elle n''accepte plus de réponse.'
-      using errcode = 'check_violation';
+    raise exception 'Cette série est terminée, elle n''accepte plus de réponse.'
+      using errcode = 'OL011';
   end if;
 
   -- L'exercice doit être LISIBLE par un client : publié et à sa date. Sans ce
@@ -221,8 +225,8 @@ begin
      and (e.publish_at is null or e.publish_at <= now());
 
   if v_correct_choice is null then
-    raise exception 'OL012 : exercice introuvable ou non publié.'
-      using errcode = 'check_violation';
+    raise exception 'Exercice introuvable ou non publié.'
+      using errcode = 'OL012';
   end if;
 
   v_now := public.app_now(v_parent_id);
@@ -236,8 +240,8 @@ begin
      and a.item_index = p_item_index;
 
   if v_attempt_no > v_max_tries then
-    raise exception 'OL013 : nombre d''essais dépassé pour cette question (% autorisés).', v_max_tries
-      using errcode = 'check_violation';
+    raise exception 'Nombre d''essais dépassé pour cette question (% autorisés).', v_max_tries
+      using errcode = 'OL013';
   end if;
 
   -- Le premier essai part de l'ouverture de la session ; les suivants de la
@@ -297,13 +301,13 @@ begin
    where s.id = p_session_id;
 
   if v_parent_id is null or v_parent_id is distinct from auth.uid() then
-    raise exception 'OL010 : session de tentatives inconnue ou hors de ce compte.'
-      using errcode = 'insufficient_privilege';
+    raise exception 'Série de tentatives inconnue ou hors de ce compte.'
+      using errcode = 'OL010';
   end if;
 
   if jsonb_typeof(coalesce(p_result, '{}'::jsonb)) <> 'object' then
-    raise exception 'OL014 : le résultat d''une série doit être un objet.'
-      using errcode = 'check_violation';
+    raise exception 'Le résultat d''une série doit être un objet.'
+      using errcode = 'OL014';
   end if;
 
   update public.attempt_sessions
@@ -400,8 +404,8 @@ begin
   select parent_id into v_parent_id from public.children where id = p_child_id;
 
   if v_parent_id is null or v_parent_id is distinct from auth.uid() then
-    raise exception 'OL010 : profil enfant inconnu ou hors de ce compte.'
-      using errcode = 'insufficient_privilege';
+    raise exception 'Profil enfant inconnu ou hors de ce compte.'
+      using errcode = 'OL010';
   end if;
 
   select jsonb_build_object(
@@ -437,16 +441,79 @@ comment on function public.child_progress is
   'Progression agrégée d''un enfant du compte appelant. Jamais le détail des réponses.';
 
 -- ------------------------------------------------------------ privilèges
-revoke execute on function public.start_attempt_session(uuid, public.attempt_session_kind, text, text) from public, anon, authenticated;
+revoke execute on function public.start_attempt_session(uuid, public.attempt_session_kind, text, text, uuid) from public, anon, authenticated;
 revoke execute on function public.record_attempt(uuid, uuid, text, integer, integer, integer, public.attempt_outcome) from public, anon, authenticated;
 revoke execute on function public.end_attempt_session(uuid, jsonb) from public, anon, authenticated;
 revoke execute on function public.child_progress(uuid) from public, anon, authenticated;
 revoke execute on function public.close_abandoned_sessions() from public, anon, authenticated;
 revoke execute on function public.purge_attempt_details() from public, anon, authenticated;
 
-grant execute on function public.start_attempt_session(uuid, public.attempt_session_kind, text, text) to authenticated;
+grant execute on function public.start_attempt_session(uuid, public.attempt_session_kind, text, text, uuid) to authenticated;
 grant execute on function public.record_attempt(uuid, uuid, text, integer, integer, integer, public.attempt_outcome) to authenticated;
 grant execute on function public.end_attempt_session(uuid, jsonb) to authenticated;
 grant execute on function public.child_progress(uuid) to authenticated;
 
 -- L'entretien n'appartient à aucun client : ni l'abandon, ni la purge.
+
+-- ------------------------------------------------- état d'une série
+-- Le lecteur d'exercice doit savoir où il en est : quelles questions sont
+-- réglées, combien d'essais restent sur la question en cours. Il ne peut pas
+-- le lire dans `attempts`, dont le détail est fermé par défaut — et c'est très
+-- bien ainsi.
+--
+-- Cette fonction rend donc l'ÉTAT DU JEU, pas les réponses : par exercice, le
+-- nombre d'essais et la réussite. Rien de ce qui a été coché n'en sort.
+create or replace function public.attempt_session_state(p_session_id uuid)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $fn$
+declare
+  v_parent_id uuid;
+  v_ended_at timestamptz;
+  v_items jsonb;
+begin
+  select c.parent_id, s.ended_at
+    into v_parent_id, v_ended_at
+    from public.attempt_sessions as s
+    join public.children as c on c.id = s.child_id
+   where s.id = p_session_id;
+
+  if v_parent_id is null or v_parent_id is distinct from auth.uid() then
+    raise exception 'Série de tentatives inconnue ou hors de ce compte.'
+      using errcode = 'OL010';
+  end if;
+
+  select coalesce(jsonb_agg(jsonb_build_object(
+           'exercise_id', x.exercise_id,
+           'item_index', x.item_index,
+           'tries', x.tries,
+           'correct', x.correct
+         )), '[]'::jsonb)
+    into v_items
+    from (
+      select a.exercise_id,
+             a.item_index,
+             count(*)::int as tries,
+             bool_or(a.is_correct) as correct
+        from public.attempts as a
+       where a.session_id = p_session_id
+       group by a.exercise_id, a.item_index
+    ) as x;
+
+  return jsonb_build_object(
+    'ended', v_ended_at is not null,
+    'max_tries', public.app_setting_int('attempts_max_tries_per_item', 2),
+    'show_timer', public.app_setting_bool('attempts_show_timer_to_child', false),
+    'items', v_items
+  );
+end;
+$fn$;
+
+comment on function public.attempt_session_state is
+  'État de jeu d''une série : essais et réussite par question. Jamais les réponses elles-mêmes.';
+
+revoke execute on function public.attempt_session_state(uuid) from public, anon, authenticated;
+grant execute on function public.attempt_session_state(uuid) to authenticated;

@@ -79,9 +79,20 @@ test('le mode enfant atteint par son URL referme aussi le verrou', async ({ page
  * redirection vers un autre domaine : l'enfant atterrissait sur une copie de
  * l'écran de jeu, et le site d'arrivée recevait l'adresse d'origine. La route
  * lit maintenant `appUrl()`, qui ne dépend d'aucune requête.
+ *
+ * La requête part d'une session CONNECTÉE : anonyme, elle serait arrêtée par
+ * la protection de routes avant même d'atteindre le gestionnaire, et le test
+ * ne prouverait rien de la correction.
  */
-test("une requête forgée ne détourne pas l'entrée en mode enfant", async ({ request }) => {
-  const response = await request.get('/enfant/entrer', {
+test("une requête forgée ne détourne pas l'entrée en mode enfant", async ({ page }) => {
+  const email = uniqueEmail('forge-host');
+
+  await signUpAndConfirm(page, email);
+  await acceptConsent(page);
+  await createPin(page, '2648');
+  await addFirstChild(page, 'Sira', 'ce2');
+
+  const response = await page.request.get('/enfant/entrer', {
     headers: {
       'x-forwarded-host': 'evil.example',
       'x-forwarded-proto': 'https',

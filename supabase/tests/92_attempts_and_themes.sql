@@ -100,7 +100,7 @@ select set_config(
 -- --- La filiation est vérifiée ------------------------------------------
 select throws_ok(
   $$select public.start_attempt_session('00000000-0000-4000-8000-00000002c002', 'practice')$$,
-  '42501',
+  'OL010',
   null,
   'Un parent n''ouvre pas de session sur l''enfant d''une autre famille'
 );
@@ -152,7 +152,7 @@ select throws_ok(
       (select id from public.attempt_sessions where child_id = '00000000-0000-4000-8000-00000002c001' limit 1),
       '00000000-0000-4000-8000-00000002e002',
       'a')$$,
-  '23514',
+  'OL012',
   null,
   'On ne répond pas à un exercice en brouillon, même en devinant son identifiant'
 );
@@ -182,7 +182,7 @@ select throws_ok(
       (select id from public.attempt_sessions where child_id = '00000000-0000-4000-8000-00000002c001' limit 1),
       '00000000-0000-4000-8000-00000002e001',
       'a', 2)$$,
-  '23514',
+  'OL013',
   null,
   'Le troisième essai est refusé avec le réglage par défaut'
 );
@@ -282,7 +282,7 @@ select is(
 
 select throws_ok(
   $$select public.child_progress('00000000-0000-4000-8000-00000002c001')$$,
-  '42501',
+  'OL010',
   null,
   'La progression d''un enfant n''est pas lisible par une autre famille'
 );

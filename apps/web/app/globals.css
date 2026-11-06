@@ -260,6 +260,51 @@
     white-space: pre-wrap;
   }
 
+  /* Un choix de QCM est une cible tactile entière, pas un petit rond : un
+     enfant vise le texte, pas le bouton radio. */
+  .ol-choice {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-inline-sm);
+    min-block-size: var(--ol-size-touch-target);
+    padding-inline: var(--spacing-inline-sm);
+    padding-block: var(--spacing-inline-sm);
+    border: var(--ol-border-hairline) solid var(--ol-field-border);
+    border-radius: var(--ol-field-radius);
+    background-color: var(--ol-field-bg);
+    color: var(--ol-field-fg);
+    cursor: pointer;
+  }
+
+  .ol-choice:has(input:checked) {
+    border-color: var(--ol-button-primary-bg);
+  }
+
+  .ol-choice input {
+    min-inline-size: var(--ol-check-size);
+    min-block-size: var(--ol-check-size);
+  }
+
+  /* Confort de lecture piloté par les préférences de l'enfant. Les valeurs
+     arrivent en variables posées sur l'élément, jamais en classes figées : une
+     échelle de taille écrite ici serait un style en dur.
+
+     Pas de bascule « police dys » : la police du produit EST déjà
+     Atkinson Hyperlegible, dessinée pour la basse vision et la dyslexie
+     (décision de la phase 0). Un interrupteur qui ne change rien serait une
+     promesse vide. */
+  .ol-reading-pane {
+    font-size: calc(1em * var(--ol-reading-size, 1));
+    line-height: var(--ol-reading-line, var(--leading-reading));
+    letter-spacing: var(--ol-reading-letter, normal);
+  }
+
+  .ol-word-spoken {
+    background-color: var(--ol-button-primary-bg);
+    color: var(--ol-button-primary-fg);
+    border-radius: var(--ol-field-radius);
+  }
+
   .ol-visually-hidden {
     position: absolute;
     inline-size: var(--ol-hidden-size);

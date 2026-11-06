@@ -39,7 +39,10 @@ export default async function ChildrenPage({
             <Card>
               <h2>{child.first_name}</h2>
               <p className="ol-muted">{t('child.home.level', { level: child.level_label })}</p>
-              <Link href={`/espace-parent/enfants/${child.id}`}>{t('common.edit')}</Link>
+              <div className="ol-row">
+                <Link href={`/espace-parent/enfants/${child.id}`}>{t('common.edit')}</Link>
+                <Link href={`/espace-parent/enfants/${child.id}/progres`}>{t('progress.see')}</Link>
+              </div>
             </Card>
           </li>
         ))}

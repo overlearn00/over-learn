@@ -57,14 +57,14 @@ isOneToOne: true
                   ]
                 },"attempt_sessions": {
                   Row: {
-                    "child_id": string,"ended_at": string | null,"id": string,"kind": Database["public"]['Enums']["attempt_session_kind"],"level_code": string | null,"result": NonNullable<Json>,"started_at": string,"subject_code": string | null
+                    "child_id": string,"ended_at": string | null,"id": string,"kind": Database["public"]['Enums']["attempt_session_kind"],"level_code": string | null,"result": NonNullable<Json>,"started_at": string,"subject_code": string | null,"text_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "child_id": string,"ended_at"?: string | null,"id"?: string,"kind": Database["public"]['Enums']["attempt_session_kind"],"level_code"?: string | null,"result"?: NonNullable<Json>,"started_at": string,"subject_code"?: string | null
+                    "child_id": string,"ended_at"?: string | null,"id"?: string,"kind": Database["public"]['Enums']["attempt_session_kind"],"level_code"?: string | null,"result"?: NonNullable<Json>,"started_at": string,"subject_code"?: string | null,"text_id"?: string | null
                   }
                   Update: {
-                    "child_id"?: string,"ended_at"?: string | null,"id"?: string,"kind"?: Database["public"]['Enums']["attempt_session_kind"],"level_code"?: string | null,"result"?: NonNullable<Json>,"started_at"?: string,"subject_code"?: string | null
+                    "child_id"?: string,"ended_at"?: string | null,"id"?: string,"kind"?: Database["public"]['Enums']["attempt_session_kind"],"level_code"?: string | null,"result"?: NonNullable<Json>,"started_at"?: string,"subject_code"?: string | null,"text_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -85,6 +85,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "subjects"
       referencedColumns: ["code"]
+    },{
+      foreignKeyName: "attempt_sessions_text_id_fkey"
+      columns: ["text_id"]
+isOneToOne: false
+      referencedRelation: "texts"
+      referencedColumns: ["id"]
     }
                   ]
                 },"attempts": {
@@ -428,6 +434,9 @@ isOneToOne: false
 "app_setting_text":
 { Args: { "p_default": string,"p_key": string }; Returns: string
                            },
+"attempt_session_state":
+{ Args: { "p_session_id": string }; Returns: Json
+                           },
 "auth_login_age_seconds":
 { Args: Record<PropertyKey, never>; Returns: number
                            },
@@ -495,7 +504,7 @@ isOneToOne: false
 { Args: { "p_current_pin"?: string,"p_new_pin": string }; Returns: string
                            },
 "start_attempt_session":
-{ Args: { "p_child_id": string,"p_kind": Database["public"]['Enums']["attempt_session_kind"],"p_level_code"?: string,"p_subject_code"?: string }; Returns: string
+{ Args: { "p_child_id": string,"p_kind": Database["public"]['Enums']["attempt_session_kind"],"p_level_code"?: string,"p_subject_code"?: string,"p_text_id"?: string }; Returns: string
                            },
 "verify_parent_pin":
 { Args: { "p_pin": string }; Returns: boolean

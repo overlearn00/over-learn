@@ -1,0 +1,84 @@
+import Link from 'next/link';
+import { redirect } from 'next/navigation';
+import { startSessionAction } from '@/app/enfant/entrainement/actions';
+import { Shell } from '@/components/shell';
+import { Card, FormStatus, Submit } from '@/components/ui';
+import { getActiveSubjects, listExercises } from '@/lib/content';
+import { getPage } from '@/lib/i18n';
+import { getActiveChild, isParentUnlocked, requireOnboardedParent } from '@/lib/session';
+
+/**
+ * CHOIX DE LA MATIÈRE avant une série d'exercices.
+ *
+ * Les matières sans exercice publié pour le niveau de l'enfant sont affichées
+ * mais désactivées, avec un état vide explicite. Les cacher laisserait croire
+ * que l'anglais n'existe pas dans le produit ; les laisser cliquables mènerait
+ * à un écran vide sans explication.
+ */
+export const dynamic = 'force-dynamic';
+
+export default async function PracticePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ e?: string }>;
+}) {
+  const { client, userId, state } = await requireOnboardedParent();
+  const { locale, t } = await getPage(client, state.locale);
+
+  if (await isParentUnlocked(userId)) redirect('/enfant/entrer');
+
+  const child = await getActiveChild(client, userId, locale);
+  if (!child) redirect('/qui-joue');
+
+  const { e } = await searchParams;
+  const subjects = await getActiveSubjects(client, locale);
+
+  // Une requête par matière reste raisonnable : il y en a trois, et c'est la
+  // seule façon de savoir ce qui est réellement jouable au niveau de l'enfant.
+  const availability = await Promise.all(
+    subjects.map(async (subject) => ({
+      subject,
+      count: (
+        await listExercises(client, locale, {
+          levelCode: child.level_code,
+          subjectCode: subject.code,
+          types: ['reformulation', 'comprehension'],
+        })
+      ).length,
+    })),
+  );
+
+  return (
+    <Shell childMode client={client} locale={locale} signedIn t={t}>
+      <h1>{t('practice.title')}</h1>
+      <p className="ol-muted">{t('child.home.level', { level: child.level_label })}</p>
+
+      <FormStatus errorKey={e} t={t} />
+
+      <p>{t('practice.choose.subject')}</p>
+
+      <div className="ol-stack">
+        {availability.map(({ subject, count }) => (
+          <Card key={subject.code}>
+            <h2>{subject.label}</h2>
+            {count === 0 ? (
+              <p className="ol-muted">{t('practice.empty')}</p>
+            ) : (
+              <form action={startSessionAction}>
+                <input name="subject_code" type="hidden" value={subject.code} />
+                <input name="kind" type="hidden" value="practice" />
+                <Submit label={t('practice.start')} />
+              </form>
+            )}
+          </Card>
+        ))}
+      </div>
+
+      <nav className="ol-row">
+        <Link className="ol-button" href="/enfant">
+          {t('common.back')}
+        </Link>
+      </nav>
+    </Shell>
+  );
+}
