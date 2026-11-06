@@ -4,9 +4,12 @@ Application éducative pour élèves français (français, anglais, mathématiqu
 Un compte parent, des profils enfants, un avatar-tuteur, des exercices qui
 vérifient la compréhension réelle.
 
-**État : phase 0 (fondations).** Aucun écran produit. Voir
-[`docs/brief-phase-0.md`](docs/brief-phase-0.md) pour le périmètre et
-[`TACHES.md`](TACHES.md) pour l'avancement.
+**État : phase 1 (comptes familles) livrée en local.** Inscription,
+consentement parental, profils enfants, code parental, espace parent, réglages
+et coquille du mode enfant. Les exercices arrivent en phase 2.
+Périmètre : [`docs/brief-phase-1.md`](docs/brief-phase-1.md) —
+avancement : [`TACHES.md`](TACHES.md) —
+captures : [`docs/screens/phase-1/`](docs/screens/phase-1/).
 
 ## Pile technique
 
@@ -36,6 +39,30 @@ pnpm dev                       # http://localhost:3000
 Page de preuve des fondations : <http://localhost:3000/foundations>
 (nécessite `OVERLEARN_FOUNDATIONS_PAGE=enabled`).
 
+Les courriels envoyés en local (confirmation d'adresse, réinitialisation de mot
+de passe) ne partent nulle part : ils s'ouvrent dans la boîte de test,
+<http://127.0.0.1:54324>.
+
+## Les écrans de la phase 1
+
+| Chemin                       | Écran                                             |
+| ---------------------------- | ------------------------------------------------- |
+| `/`                          | Accueil public                                    |
+| `/mentions/cgu`              | Conditions générales (version publiée)            |
+| `/mentions/confidentialite`  | Politique de confidentialité                      |
+| `/inscription`, `/connexion` | Création de compte, connexion                     |
+| `/mot-de-passe-oublie`       | Demande de réinitialisation                       |
+| `/bienvenue`                 | **Porte de consentement** (rien avant elle)       |
+| `/bienvenue/code`            | Création obligatoire du code parental             |
+| `/bienvenue/enfant`          | Premier profil enfant                             |
+| `/qui-joue`                  | « Qui joue ? »                                    |
+| `/enfant`                    | Mode enfant (coquille)                            |
+| `/espace-parent/verrou`      | Saisie du code parental                           |
+| `/espace-parent`             | Vue d'ensemble, derrière le code                  |
+| `/espace-parent/enfants`     | Profils : liste, ajout, modification, suppression |
+| `/espace-parent/reglages`    | Nom, langue, mot de passe, code, suppression      |
+| `/espace-parent/code/oublie` | Code oublié (connexion de moins de 5 min exigée)  |
+
 ## Commandes
 
 | Commande            | Rôle                                                          |
@@ -48,6 +75,8 @@ Page de preuve des fondations : <http://localhost:3000/foundations>
 | `pnpm db:test`      | Tests pgTAP, dont les tentatives d'accès interdit             |
 | `pnpm db:types`     | Régénère `packages/db/src/database.types.ts`                  |
 | `pnpm i18n:pull`    | Régénère `packages/i18n/fallback.fr.json`                     |
+| `pnpm e2e`          | Parcours Playwright contre la base locale                     |
+| `pnpm screens`      | Recapture `docs/screens/phase-1/` en 375 px et 1280 px        |
 
 ## Structure
 
@@ -59,6 +88,8 @@ packages/db               clients Supabase + types générés du schéma
 packages/config           tsconfig et ESLint partagés (barrières anti-dur)
 supabase/migrations       schéma, RLS, fonctions
 supabase/tests            pgTAP : tentatives d'accès interdit
+apps/web/e2e              Playwright : parcours complets dans un navigateur
+docs/screens              Captures d'écran par phase, pour l'audit
 docs/adr                  décisions d'architecture
 ```
 
@@ -85,4 +116,9 @@ Ces comptes n'existent que dans `supabase/seed.sql`, rejoué à chaque
 
 Pas d'analytics, pas de publicité, pas de traceur. Données enfant : prénom et
 niveau scolaire, rien d'autre. Consentement parental horodaté avec la version
-des CGU acceptée. Suppression complète du compte par `delete_account()`.
+exacte des textes acceptés ([ADR 0010](docs/adr/0010-consentement-versionne.md)).
+Suppression complète du compte depuis les réglages, par `delete_account()`.
+
+Quatre cookies, tous strictement nécessaires — session, verrou parental, enfant
+actif, langue — donc **aucun bandeau de consentement** :
+[ADR 0013](docs/adr/0013-pas-de-bandeau-cookies.md).

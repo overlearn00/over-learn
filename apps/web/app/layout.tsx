@@ -1,16 +1,26 @@
 import type { ReactNode } from 'react';
-import { DEFAULT_LOCALE, getDirection } from '@over-learn/i18n';
+import { cookies } from 'next/headers';
+import { getDirection, resolveLocale } from '@over-learn/i18n';
+import { LOCALE_COOKIE } from '@/lib/signed-cookie';
 import './globals.css';
 
 export const metadata = {
-  // Pas de texte en dur : le titre réel viendra de ui_strings quand la landing
-  // sera construite. En phase 0, on ne nomme rien côté code.
+  // Pas de texte en dur : chaque page pose son titre depuis ui_strings.
   title: { absolute: '' },
 };
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+/**
+ * `lang` et `dir` sont posés ici parce qu'ils appartiennent au document, et
+ * qu'un lecteur d'écran choisit sa voix à partir de `lang`. Le sens d'écriture
+ * passe par getDirection : jamais « ltr » écrit en dur, sinon l'arabe casserait
+ * toute la mise en page le jour où il arrive.
+ */
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  const store = await cookies();
+  const locale = resolveLocale(store.get(LOCALE_COOKIE)?.value);
+
   return (
-    <html lang={DEFAULT_LOCALE} dir={getDirection(DEFAULT_LOCALE)}>
+    <html dir={getDirection(locale)} lang={locale}>
       <body>{children}</body>
     </html>
   );

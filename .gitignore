@@ -24,3 +24,9 @@ supabase/.temp/
 
 # Cache de compilation TypeScript
 *.tsbuildinfo
+
+# Playwright : rapports et traces, régénérés à chaque exécution.
+test-results/
+playwright-report/
+blob-report/
+.playwright/

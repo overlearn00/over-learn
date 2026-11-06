@@ -29,6 +29,23 @@
     font-family: var(--font-heading);
     line-height: var(--leading-title);
     margin-block: 0;
+    /* Tailwind remet les titres à la taille du texte courant : on redonne la
+       hiérarchie depuis les tokens, sinon un titre et un paragraphe se
+       ressemblent, ce qui gêne tout le monde et pas seulement les lecteurs
+       d'écran. */
+    font-weight: 700;
+  }
+
+  h1 {
+    font-size: var(--text-display);
+  }
+
+  h2 {
+    font-size: var(--text-title);
+  }
+
+  h3 {
+    font-size: var(--text-body);
   }
 
   a {
@@ -82,5 +99,173 @@
       transition-duration: 0ms !important;
       animation-duration: 0ms !important;
     }
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Classes de la phase 1.
+   Aucune couleur, aucune taille écrite ici : uniquement des tokens. Et
+   uniquement des propriétés logiques (inline-start / inline-end), pour que la
+   mise en page survive au passage en arabe.
+   --------------------------------------------------------------------------- */
+@layer components {
+  .ol-page {
+    max-inline-size: var(--ol-page-measure);
+    margin-inline: auto;
+    padding-inline: var(--spacing-page-gutter);
+    padding-block: var(--spacing-stack-md);
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-stack-md);
+  }
+
+  .ol-page--narrow {
+    max-inline-size: var(--ol-form-measure);
+  }
+
+  .ol-stack {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-stack-md);
+  }
+
+  .ol-stack--tight {
+    gap: var(--spacing-stack-sm);
+  }
+
+  .ol-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--spacing-inline-md);
+    align-items: center;
+  }
+
+  .ol-grid {
+    display: grid;
+    gap: var(--spacing-stack-md);
+    grid-template-columns: repeat(auto-fit, minmax(var(--ol-card-min-measure), 1fr));
+  }
+
+  /* Barre du haut : le nom du produit, la langue, la sortie. */
+  .ol-topbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--spacing-inline-md);
+    justify-content: space-between;
+    padding-inline: var(--spacing-page-gutter);
+    padding-block: var(--spacing-stack-sm);
+    border-block-end: var(--ol-border-hairline) solid var(--color-border-subtle);
+    background-color: var(--color-surface-card);
+  }
+
+  /* Lien d'évitement : visible seulement au clavier. */
+  .ol-skip-link {
+    position: absolute;
+    inset-inline-start: var(--spacing-inline-sm);
+    inset-block-start: var(--spacing-inline-sm);
+    z-index: 10;
+    padding: var(--spacing-inline-sm);
+    border-radius: var(--radius-control);
+    background-color: var(--color-surface-card);
+    transform: translateY(-200%);
+  }
+
+  .ol-skip-link:focus-visible {
+    transform: translateY(0);
+  }
+
+  .ol-field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-inline-xs);
+  }
+
+  .ol-field > label {
+    color: var(--color-text-secondary);
+  }
+
+  .ol-input {
+    min-block-size: var(--ol-size-touch-target);
+    padding-inline: var(--spacing-inline-sm);
+    padding-block: var(--spacing-inline-sm);
+    border: var(--ol-border-hairline) solid var(--ol-field-border);
+    border-radius: var(--ol-field-radius);
+    background-color: var(--ol-field-bg);
+    color: var(--ol-field-fg);
+    font: inherit;
+    inline-size: 100%;
+  }
+
+  .ol-hint {
+    color: var(--color-text-muted);
+    font-size: var(--text-caption);
+  }
+
+  .ol-alert {
+    padding: var(--spacing-stack-sm);
+    border-radius: var(--radius-control);
+    border: var(--ol-border-hairline) solid currentcolor;
+  }
+
+  .ol-alert--error {
+    background-color: var(--color-feedback-error-bg);
+    color: var(--color-feedback-error-fg);
+  }
+
+  .ol-alert--success {
+    background-color: var(--color-feedback-success-bg);
+    color: var(--color-feedback-success-fg);
+  }
+
+  .ol-alert--info {
+    background-color: var(--color-feedback-info-bg);
+    color: var(--color-feedback-info-fg);
+  }
+
+  .ol-button--danger {
+    background-color: var(--color-feedback-error-bg);
+    color: var(--color-feedback-error-fg);
+    border-color: var(--color-feedback-error-fg);
+  }
+
+  .ol-check {
+    display: flex;
+    gap: var(--spacing-inline-sm);
+    align-items: flex-start;
+  }
+
+  .ol-check input {
+    min-block-size: var(--ol-check-size);
+    min-inline-size: var(--ol-check-size);
+    margin-block-start: var(--spacing-inline-xs);
+  }
+
+  .ol-muted {
+    color: var(--color-text-muted);
+  }
+
+  .ol-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-stack-sm);
+  }
+
+  .ol-prose {
+    max-inline-size: var(--ol-size-reading-measure);
+    line-height: var(--leading-reading);
+    white-space: pre-wrap;
+  }
+
+  .ol-visually-hidden {
+    position: absolute;
+    inline-size: var(--ol-hidden-size);
+    block-size: var(--ol-hidden-size);
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }

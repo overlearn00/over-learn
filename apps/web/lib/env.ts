@@ -18,6 +18,9 @@ function optional(name: string): string | undefined {
   return process.env[name] || undefined;
 }
 
+/** Cookies `secure` en production seulement : en local le site est en http. */
+export const isProduction = (): boolean => process.env.NODE_ENV === 'production';
+
 export const publicEnv = {
   supabaseUrl: () => required('NEXT_PUBLIC_SUPABASE_URL'),
   supabasePublishableKey: () => required('NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY'),
@@ -38,3 +41,56 @@ export const demoAccounts = () => ({
     password: optional('OVERLEARN_DEMO_PARENT_B_PASSWORD'),
   },
 });
+
+/**
+ * Secret de signature des cookies applicatifs (verrou parental, enfant actif).
+ *
+ * Pourquoi un secret et pas un simple cookie : sans signature, un enfant qui
+ * sait ouvrir les outils de développement écrit `deverrouille=1` et passe la
+ * porte. Avec signature, il lui faudrait le secret, qui ne quitte pas le
+ * serveur.
+ *
+ * En PRODUCTION, un secret dédié est exigé, d'au moins 32 octets. Le repli sur
+ * la clé secrète Supabase a été retiré : réutiliser la clé qui contourne la
+ * RLS pour signer des cookies mélange deux rôles sans rapport. On ne peut plus
+ * la changer (rotation, fuite) sans invalider tous les cookies, ni changer la
+ * signature sans toucher à la clé la plus sensible du projet. Et une seule
+ * fuite coûterait alors deux fois.
+ *
+ * Hors production, le repli reste, pour qu'une base locale fraîchement montée
+ * démarre sans réglage supplémentaire.
+ */
+const MINIMUM_SECRET_BYTES = 32;
+
+export const cookieSecret = (): string => {
+  const explicit = optional('OVERLEARN_COOKIE_SECRET');
+
+  if (isProduction()) {
+    if (!explicit) {
+      throw new Error(
+        'OVERLEARN_COOKIE_SECRET est obligatoire en production : il signe le verrou parental et le choix du profil enfant. Générer une valeur aléatoire (openssl rand -base64 48).',
+      );
+    }
+    const bytes = new TextEncoder().encode(explicit).length;
+    if (bytes < MINIMUM_SECRET_BYTES) {
+      throw new Error(
+        `OVERLEARN_COOKIE_SECRET fait ${bytes} octets : il en faut au moins ${MINIMUM_SECRET_BYTES}. Un secret court se retrouve hors ligne, et la signature ne vaut alors plus rien.`,
+      );
+    }
+    return explicit;
+  }
+
+  return explicit ?? required('SUPABASE_SECRET_KEY');
+};
+
+/**
+ * URL publique de l'application, utilisée dans les liens envoyés par courriel.
+ * Vercel fournit VERCEL_URL ; en local, 127.0.0.1:3000.
+ */
+export const appUrl = (): string => {
+  const explicit = optional('OVERLEARN_APP_URL');
+  if (explicit) return explicit.replace(/\/$/, '');
+  const vercel = optional('VERCEL_URL');
+  if (vercel) return `https://${vercel}`;
+  return 'http://127.0.0.1:3000';
+};

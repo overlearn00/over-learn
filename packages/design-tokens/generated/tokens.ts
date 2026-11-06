@@ -255,6 +255,36 @@ export const themelessTokens = [
     "token": "size.reading-measure",
     "cssVar": "--ol-size-reading-measure",
     "value": "68ch"
+  },
+  {
+    "group": "size",
+    "token": "size.page-measure",
+    "cssVar": "--ol-size-page-measure",
+    "value": "64rem"
+  },
+  {
+    "group": "size",
+    "token": "size.form-measure",
+    "cssVar": "--ol-size-form-measure",
+    "value": "32rem"
+  },
+  {
+    "group": "size",
+    "token": "size.card-min-measure",
+    "cssVar": "--ol-size-card-min-measure",
+    "value": "16rem"
+  },
+  {
+    "group": "size",
+    "token": "size.check-target",
+    "cssVar": "--ol-size-check-target",
+    "value": "1.25rem"
+  },
+  {
+    "group": "size",
+    "token": "size.hidden",
+    "cssVar": "--ol-size-hidden",
+    "value": "0.0625rem"
   }
 ] as const;
 
@@ -342,5 +372,25 @@ export const componentTokens = [
   {
     "token": "reading.measure",
     "cssVar": "--ol-reading-measure"
+  },
+  {
+    "token": "page.measure",
+    "cssVar": "--ol-page-measure"
+  },
+  {
+    "token": "form.measure",
+    "cssVar": "--ol-form-measure"
+  },
+  {
+    "token": "card.min-measure",
+    "cssVar": "--ol-card-min-measure"
+  },
+  {
+    "token": "check.size",
+    "cssVar": "--ol-check-size"
+  },
+  {
+    "token": "hidden.size",
+    "cssVar": "--ol-hidden-size"
   }
 ] as const;

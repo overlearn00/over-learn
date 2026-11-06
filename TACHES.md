@@ -1,11 +1,68 @@
 # Over'Learn — Tâches
 
+## Numérotation des phases (fixée le 2026-11-06)
+
+0 = fondations · **1 = comptes familles sur le web** · 2 = apprentissage (avatar,
+positionnement, exercices, textes, lecture dys, progression, badges,
+notifications, Stripe en mode test) · 3 = administration · 4 = tests et
+simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
+
 ## En cours
 
-- [ ] **Phase 0 terminée et vérifiée.** Prochaine étape à décider avec Ibrahima :
-      phase 1 (premiers écrans) ou mise en ligne (migrations vers le projet Paris + Vercel).
+- [ ] **Phase 1 livrée en local, à relire par Ibrahima** (brief :
+      `docs/brief-phase-1.md`, captures : `docs/screens/phase-1/`).
+      Reste à décider : mise en ligne (migrations + Vercel) ou démarrage de la
+      phase 2.
 
 ## Fait
+
+### Phase 1 — comptes familles (2026-11-06)
+
+- [x] 2026-11-06 — **Audit de la PR traité** (5 points) : l'entrée en mode
+      enfant referme l'espace parent (un enfant pouvait sinon y entrer sans
+      code pendant trente minutes), une seule fonction valide toutes les
+      destinations de redirection (`/\evil.com` passait), l'âge de la connexion
+      ne lit plus `iat` (réécrit à chaque rafraîchissement) et accepte `oauth`,
+      date de consentement et fraîcheur de connexion sur l'horloge réelle
+      (exception écrite dans l'ADR 0005), secret de cookies dédié obligatoire
+      en production — **132 tests pgTAP** et **33 tests Playwright** au vert
+
+- [x] 2026-11-06 — **Numérotation des phases corrigée** : `TACHES.md`,
+      `docs/plan-tables-restantes.md`, brief enregistré dans
+      `docs/brief-phase-1.md` ; documents d'Aïda déplacés dans `docs/sources/`
+- [x] 2026-11-06 — **Base** : `app_settings` (limite d'enfants réglable),
+      `legal_documents` (CGU et confidentialité versionnées, première version
+      publiée par migration), `record_consent`, `consent_is_current`,
+      `account_state`, triggers OL002/OL003/OL006/OL007,
+      `auth_login_age_seconds`, `require_fresh_login`, `reset_parent_pin`,
+      `parent_pin_state`, `delete_account` durci (connexion récente exigée)
+- [x] 2026-11-06 — **Données de référence sorties du seed** : langues, niveaux
+      et matières passent en migration — une base distante montée sans seed
+      n'acceptait ni texte d'interface ni profil enfant
+- [x] 2026-11-06 — **Textes d'interface en migration** (≈ 170 clés, fr + en),
+      codes d'erreur OL001→OL007 traduits ; `fallback.fr.json` régénéré
+- [x] 2026-11-06 — **Web** : accueil public, inscription, connexion,
+      confirmation d'adresse, mot de passe oublié, consentement, création du
+      code parental, premier enfant, « qui joue ? », mode enfant, verrou,
+      espace parent, profils enfants (liste, ajout, modification, suppression),
+      réglages, changement et réinitialisation du code, suppression du compte,
+      page introuvable — tous les textes venant de `ui_strings`
+- [x] 2026-11-06 — **Protection des routes** : `proxy.ts` (Next 16), contrôle
+      optimiste ; la RLS et les triggers restent la vraie barrière
+- [x] 2026-11-06 — **127 tests pgTAP au vert** (dont 40 nouveaux : consentement,
+      limite d'enfants, réglages, connexion récente, verrou du code)
+- [x] 2026-11-06 — **5 parcours Playwright au vert** : inscription → consentement
+      → enfant, verrouillage et réinitialisation du code, cloisonnement entre
+      deux familles, suppression de compte ; nouveau job CI `e2e`
+- [x] 2026-11-06 — **48 captures d'écran** (375 px et 1280 px) dans
+      `docs/screens/phase-1/`
+- [x] 2026-11-06 — **ADR 0010 à 0014** : consentement versionné, réinitialisation
+      du code, enfant actif, absence de bandeau cookies, limite d'enfants
+- [x] 2026-11-06 — Mot de passe minimum porté à **10 caractères**, confirmation
+      d'adresse **obligatoire**, changement de mot de passe exigeant une
+      connexion récente (`supabase/config.toml`)
+
+### Phase 0 — fondations
 
 - [x] 2026-11-05 — Lecture des documents produit, rédaction de `CLAUDE.md`,
       `docs/brief-phase-0.md` et `TACHES.md`
@@ -69,13 +126,24 @@
       préférences de lecture sur `children`, code parental haché sur `parents`,
       `delete_demo_content()` — **67 tests pgTAP**
 
-## À faire — phase 1 (plan daté : docs/plan-tables-restantes.md)
+## À faire — phase 2 (plan daté : docs/plan-tables-restantes.md)
 
 - [ ] Tables restantes : `themes`, `media`, `attempts`, `student_badges`,
-      `avatar_items`, `avatar_messages` (phase 1), `subscriptions` et
-      `tutor_leads` (phase 2) — chacune avec l'écran qui l'utilise
+      `avatar_items`, `avatar_messages`, `subscriptions` (phase 2) et
+      `tutor_leads` (phase 3) — chacune avec l'écran qui l'utilise
 - [ ] Décisions préalables : ce que mesure `attempts`, le protocole d'alerte
       des `avatar_messages` (mineurs en détresse), la liste réelle des thèmes
+
+## À faire — phase 1, finitions
+
+- [ ] Recoller dans `apps/web/.env.local` l'URL et la clé publiable du projet
+      distant (les deux lignes commentées ont été perdues le 2026-11-06 en
+      réécrivant le fichier ; elles se retrouvent dans le tableau de bord)
+- [ ] Faire relire les textes CGU / confidentialité par un juriste avant toute
+      mise en ligne (rédaction de travail, migration
+      `20261106150600_legal_documents_first_version.sql`)
+- [ ] Vérifier le parcours au lecteur d'écran (VoiceOver) et au clavier seul
+- [ ] Définir `OVERLEARN_COOKIE_SECRET` sur l'environnement de production
 
 ## À faire — mise en ligne
 

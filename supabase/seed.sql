@@ -1,37 +1,15 @@
 -- Contenu de DÉMO uniquement. Aucune donnée réelle, aucun élève réel.
 -- Rejoué à chaque `supabase db reset`.
 
--- ------------------------------------------------------------------- langues
-insert into public.languages (code, label, is_rtl, is_active, sort_order) values
-  ('fr', '{"fr":"Français","en":"French"}', false, true, 1),
-  ('en', '{"fr":"Anglais","en":"English"}', false, true, 2),
-  -- Prévu, pas encore proposé : sert à vérifier que le RTL ne casse pas la mise en page.
-  ('ar', '{"fr":"Arabe","en":"Arabic"}', true, false, 3);
-
--- ------------------------------------------------------------------ matières
-insert into public.subjects (code, label, is_active, sort_order) values
-  ('francais', '{"fr":"Français","en":"French"}', true, 1),
-  ('anglais', '{"fr":"Anglais","en":"English"}', true, 2),
-  ('maths', '{"fr":"Mathématiques","en":"Mathematics"}', true, 3);
-
--- ------------------------------------------------------------------- niveaux
--- CP -> Terminale, TOUS actifs : le document de référence est le Pitch.
--- Fermer un niveau reste possible en passant is_active à false, sans migration.
-insert into public.school_levels (code, label, cycle, sort_order, is_active) values
-  ('cp',  '{"fr":"CP","en":"Year 2"}',            'primaire', 1,  true),
-  ('ce1', '{"fr":"CE1","en":"Year 3"}',           'primaire', 2,  true),
-  ('ce2', '{"fr":"CE2","en":"Year 4"}',           'primaire', 3,  true),
-  ('cm1', '{"fr":"CM1","en":"Year 5"}',           'primaire', 4,  true),
-  ('cm2', '{"fr":"CM2","en":"Year 6"}',           'primaire', 5,  true),
-  ('6e',  '{"fr":"Sixième","en":"Year 7"}',       'college',  6,  true),
-  ('5e',  '{"fr":"Cinquième","en":"Year 8"}',     'college',  7,  true),
-  ('4e',  '{"fr":"Quatrième","en":"Year 9"}',     'college',  8,  true),
-  ('3e',  '{"fr":"Troisième","en":"Year 10"}',    'college',  9,  true),
-  ('2nde','{"fr":"Seconde","en":"Year 11"}',      'lycee',    10, true),
-  ('1ere','{"fr":"Première","en":"Year 12"}',     'lycee',    11, true),
-  ('tle', '{"fr":"Terminale","en":"Year 13"}',    'lycee',    12, true);
+-- Langues, matières et niveaux ne sont PLUS ici : ils ont rejoint la migration
+-- 20261106145000_reference_data.sql. Sans eux, une base montée à partir des
+-- seules migrations n'accepte ni texte d'interface ni profil enfant — ce n'est
+-- donc pas de la démonstration, c'est le socle.
 
 -- -------------------------------------------------- textes d'interface (démo)
+-- Ces clés appartiennent à la page de preuve /foundations, qui ne vit que sur la
+-- base locale. Les textes de l'application, eux, sont posés par la migration
+-- 20261106150700_ui_strings_phase_1.sql, pour exister aussi en production.
 insert into public.ui_strings (key, lang, value, context) values
   ('app.name', 'fr', 'Over''Learn', 'Nom du produit'),
   ('app.name', 'en', 'Over''Learn', 'Product name'),
@@ -73,7 +51,8 @@ insert into public.ui_strings (key, lang, value, context) values
   ('common.yes', 'fr', 'Oui', 'Réponse'),
   ('common.yes', 'en', 'Yes', 'Answer'),
   ('common.no', 'fr', 'Non', 'Réponse'),
-  ('common.no', 'en', 'No', 'Answer');
+  ('common.no', 'en', 'No', 'Answer')
+on conflict (key, lang) do nothing;
 
 -- ------------------------------------------------------------- badges (démo)
 insert into public.badges (code, label, description, icon_name, status, sort_order, is_demo) values
@@ -239,5 +218,17 @@ begin
   -- refuserait cette même ligne.
   insert into public.app_time_offsets (parent_id, offset_seconds) values
     (v_parent_a, 172800);
+
+  -- Code parental des comptes de démonstration. Écrit directement parce que
+  -- set_parent_pin exige une session ; ici on est postgres, sans auth.uid().
+  -- Codes triviaux et publics : ces comptes n'existent que sur la base locale.
+  --   famille A -> 4721      famille B -> 1357
+  update public.parents
+     set pin_hash = extensions.crypt('4721', extensions.gen_salt('bf'))
+   where id = v_parent_a;
+
+  update public.parents
+     set pin_hash = extensions.crypt('1357', extensions.gen_salt('bf'))
+   where id = v_parent_b;
 end
 $$;

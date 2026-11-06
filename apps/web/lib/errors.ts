@@ -1,0 +1,58 @@
+import type { AuthError, PostgrestError } from '@over-learn/db';
+
+/**
+ * TRADUCTION DES ERREURS.
+ *
+ * Règle de la phase 1 : jamais un message brut à l'écran. Un message de
+ * Postgres ou de GoTrue est écrit pour un développeur — en anglais, parfois
+ * avec un nom de contrainte — et un parent n'a pas à le lire. On traduit donc
+ * un CODE en clé `ui_strings`, et c'est la base qui porte la phrase.
+ *
+ * Les codes OL001…OL007 sont les nôtres : ils viennent des fonctions et des
+ * triggers de la base, et ont chacun leur clé `error.OLxxx`.
+ */
+
+/** Codes applicatifs levés par la base. Un code inconnu retombe sur error.generic. */
+const OWN_CODES = new Set(['OL001', 'OL002', 'OL003', 'OL004', 'OL005', 'OL006', 'OL007']);
+
+/** Codes GoTrue (authentification) et leur clé de texte. */
+const AUTH_CODES: Record<string, string> = {
+  invalid_credentials: 'auth.error.invalidCredentials',
+  email_not_confirmed: 'auth.error.emailNotConfirmed',
+  user_already_exists: 'auth.error.emailExists',
+  email_exists: 'auth.error.emailExists',
+  weak_password: 'auth.error.weakPassword',
+  validation_failed: 'auth.error.invalidEmail',
+  email_address_invalid: 'auth.error.invalidEmail',
+  over_email_send_rate_limit: 'auth.error.rateLimit',
+  over_request_rate_limit: 'auth.error.rateLimit',
+  same_password: 'auth.error.generic',
+  reauthentication_needed: 'error.OL004',
+  session_not_found: 'auth.error.invalidCredentials',
+};
+
+export function dbErrorKey(error: Pick<PostgrestError, 'code' | 'message'> | null): string {
+  if (!error) return 'error.generic';
+  if (error.code && OWN_CODES.has(error.code)) return `error.${error.code}`;
+  // 42501 : refus de privilège ou de politique RLS. Côté parent, cela veut dire
+  // « cet élément n'est pas à vous », et c'est ce qu'il faut dire.
+  if (error.code === '42501') return 'error.forbidden';
+  if (error.code === '23514' || error.code === '22P02') return 'error.generic';
+  return 'error.generic';
+}
+
+export function authErrorKey(error: AuthError | null): string {
+  if (!error) return 'error.generic';
+  const code = error.code ?? '';
+  if (OWN_CODES.has(code)) return `error.${code}`;
+  return AUTH_CODES[code] ?? 'auth.error.generic';
+}
+
+/**
+ * Erreur levée par un appel `rpc` : PostgREST rend le SQLSTATE dans `code`.
+ * Les exceptions de nos fonctions arrivent donc ici avec OL001…OL007 intacts.
+ */
+export function rpcErrorKey(error: { code?: string; message?: string } | null): string {
+  if (!error) return 'error.generic';
+  return dbErrorKey({ code: error.code ?? '', message: error.message ?? '' });
+}

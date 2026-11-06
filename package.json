@@ -18,6 +18,8 @@
     "db:reset": "supabase db reset",
     "db:types": "node scripts/gen-db-types.mjs",
     "db:test": "supabase test db",
+    "e2e": "pnpm --filter @over-learn/web exec playwright test",
+    "screens": "pnpm --filter @over-learn/web exec playwright test --config playwright.screens.config.ts",
     "verify": "pnpm tokens:build && pnpm tokens:check && pnpm content-schema:build && pnpm guards && pnpm format:check && pnpm lint && pnpm typecheck && pnpm build",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
