@@ -158,6 +158,13 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
 
 ## À faire — mise en ligne
 
+- [x] 2026-11-06 — **Projet Vercel `over-learn` créé** (équipe Over_Learn,
+      compte `overlearn00@gmail.com`), relié à `overlearn00/over-learn`,
+      racine `apps/web`, build `cd ../.. && pnpm turbo run build --filter=@over-learn/web`.
+      Ce dépôt signe désormais ses commits avec `overlearn00@gmail.com` : un
+      plan Hobby refuse de déployer un commit dont l'auteur n'est pas membre
+      de l'équipe.
+
 - [ ] Appliquer les migrations sur le projet distant Paris (`supabase link` puis
       `supabase db push`) — **sans le seed** : les comptes de démonstration
       n'ont rien à faire sur une base distante
