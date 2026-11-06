@@ -21,7 +21,8 @@
     "verify": "pnpm tokens:build && pnpm tokens:check && pnpm content-schema:build && pnpm guards && pnpm format:check && pnpm lint && pnpm typecheck && pnpm build",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "content-schema:build": "pnpm --filter @over-learn/content-schema run build"
+    "content-schema:build": "pnpm --filter @over-learn/content-schema run build",
+    "db:schema-drift": "node scripts/check-content-schema-drift.mjs"
   },
   "devDependencies": {
     "prettier": "3.9.10",

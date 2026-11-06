@@ -167,6 +167,26 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"parent_pin_attempts": {
+                  Row: {
+                    "failed_count": number,"last_failed_at": string | null,"locked_until": string | null,"parent_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "failed_count"?: number,"last_failed_at"?: string | null,"locked_until"?: string | null,"parent_id": string
+                  }
+                  Update: {
+                    "failed_count"?: number,"last_failed_at"?: string | null,"locked_until"?: string | null,"parent_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "parent_pin_attempts_parent_id_fkey"
+      columns: ["parent_id"]
+isOneToOne: true
+      referencedRelation: "parents"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"parents": {
                   Row: {
                     "created_at": string,"display_name": string | null,"id": string,"is_test_account": boolean,"locale": string,"pin_hash": string | null
@@ -309,7 +329,7 @@ isOneToOne: false
 { Args: { "p_roles": (Database["public"]['Enums']["staff_role"])[] }; Returns: boolean
                            },
 "set_parent_pin":
-{ Args: { "p_pin": string }; Returns: undefined
+{ Args: { "p_current_pin"?: string,"p_new_pin": string }; Returns: undefined
                            },
 "verify_parent_pin":
 { Args: { "p_pin": string }; Returns: boolean

@@ -96,6 +96,9 @@ jobs:
       - name: Tests pgTAP (tentatives d'accès interdit)
         run: supabase test db
 
+      - name: Schéma de contenu appliqué par la base - dérive
+        run: pnpm db:schema-drift
+
       - name: Types TypeScript - dérive
         run: |
           pnpm db:types
