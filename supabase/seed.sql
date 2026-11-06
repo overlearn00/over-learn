@@ -15,21 +15,21 @@ insert into public.subjects (code, label, is_active, sort_order) values
   ('maths', '{"fr":"Mathématiques","en":"Mathematics"}', true, 3);
 
 -- ------------------------------------------------------------------- niveaux
--- CP -> Terminale présents ; seuls 6e à 3e sont ACTIFS, conformément au doc MVP
--- (4e/3e d'abord, puis 6e/5e). Ouvrir un niveau = passer is_active à true.
+-- CP -> Terminale, TOUS actifs : le document de référence est le Pitch.
+-- Fermer un niveau reste possible en passant is_active à false, sans migration.
 insert into public.school_levels (code, label, cycle, sort_order, is_active) values
-  ('cp',  '{"fr":"CP","en":"Year 2"}',            'primaire', 1,  false),
-  ('ce1', '{"fr":"CE1","en":"Year 3"}',           'primaire', 2,  false),
-  ('ce2', '{"fr":"CE2","en":"Year 4"}',           'primaire', 3,  false),
-  ('cm1', '{"fr":"CM1","en":"Year 5"}',           'primaire', 4,  false),
-  ('cm2', '{"fr":"CM2","en":"Year 6"}',           'primaire', 5,  false),
+  ('cp',  '{"fr":"CP","en":"Year 2"}',            'primaire', 1,  true),
+  ('ce1', '{"fr":"CE1","en":"Year 3"}',           'primaire', 2,  true),
+  ('ce2', '{"fr":"CE2","en":"Year 4"}',           'primaire', 3,  true),
+  ('cm1', '{"fr":"CM1","en":"Year 5"}',           'primaire', 4,  true),
+  ('cm2', '{"fr":"CM2","en":"Year 6"}',           'primaire', 5,  true),
   ('6e',  '{"fr":"Sixième","en":"Year 7"}',       'college',  6,  true),
   ('5e',  '{"fr":"Cinquième","en":"Year 8"}',     'college',  7,  true),
   ('4e',  '{"fr":"Quatrième","en":"Year 9"}',     'college',  8,  true),
   ('3e',  '{"fr":"Troisième","en":"Year 10"}',    'college',  9,  true),
-  ('2nde','{"fr":"Seconde","en":"Year 11"}',      'lycee',    10, false),
-  ('1ere','{"fr":"Première","en":"Year 12"}',     'lycee',    11, false),
-  ('tle', '{"fr":"Terminale","en":"Year 13"}',    'lycee',    12, false);
+  ('2nde','{"fr":"Seconde","en":"Year 11"}',      'lycee',    10, true),
+  ('1ere','{"fr":"Première","en":"Year 12"}',     'lycee',    11, true),
+  ('tle', '{"fr":"Terminale","en":"Year 13"}',    'lycee',    12, true);
 
 -- -------------------------------------------------- textes d'interface (démo)
 insert into public.ui_strings (key, lang, value, context) values

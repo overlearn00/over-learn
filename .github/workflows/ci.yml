@@ -18,13 +18,13 @@ jobs:
   quality:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
         with:
           version: 12.16.1
 
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: pnpm
@@ -59,25 +59,25 @@ jobs:
   # ---------------------------------------------------------------------------
   # Base de données : migrations appliquées sur une base jetable, puis les tests
   # pgTAP qui TENTENT les accès interdits. Une politique RLS qui s'ouvre en
-  # silence est rattrapée ici, pas en production.
+  # silence, ou un privilège EXECUTE laissé à anon, est rattrapé ici.
   # ---------------------------------------------------------------------------
   database:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
         with:
           version: 12.16.1
 
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: pnpm
 
       - run: pnpm install --frozen-lockfile
 
-      - uses: supabase/setup-cli@v1
+      - uses: supabase/setup-cli@v3
         with:
           version: 3.0.0
 
@@ -97,8 +97,15 @@ jobs:
 
       - name: Repli français - dérive
         run: |
-          cp .env.example .env.local
-          node -e "const{execSync}=require('node:child_process');const out=execSync('supabase status -o env',{encoding:'utf8'});const m=out.match(/^ANON_KEY=\"?([^\"\n]+)/m);require('node:fs').appendFileSync('.env.local','\nNEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY='+m[1]+'\n')"
+          set -euo pipefail
+          # Les clés locales sont lues depuis le CLI plutôt que recopiées :
+          # une valeur en dur ici finirait par diverger de la pile Supabase.
+          eval "$(supabase status -o env)"
+          cp .env.example apps/web/.env.local
+          {
+            printf '\nNEXT_PUBLIC_SUPABASE_URL=%s\n' "$API_URL"
+            printf 'NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=%s\n' "$PUBLISHABLE_KEY"
+          } >> apps/web/.env.local
           pnpm i18n:pull
           git diff --exit-code -- packages/i18n/fallback.fr.json
 

@@ -59,7 +59,7 @@ over-learn/
   - `tokens.css` — variables CSS, thème clair + sombre ;
   - `tailwind-preset.ts` — le thème Tailwind **remplace** la palette par défaut (pas d'extension), pour que `bg-blue-500` n'existe simplement pas ;
   - stubs `tokens.swift` / `Tokens.kt` produits dès la phase 0, même inutilisés : si l'export casse, on le voit maintenant.
-- **Fond papier, jamais blanc pur** (exigence dys du doc MVP) : `surface.page` = gris très chaud, pas `#fff`.
+- **Fond papier, jamais blanc pur** (exigence d'accessibilité dys) : `surface.page` = gris très chaud, pas `#fff`.
 - Contrôle automatique de contraste : un script échoue si une paire texte/fond sémantique passe sous WCAG AA (4.5:1 texte courant, 3:1 texte large).
 
 **Pourquoi 3 couches** : quand la charte arrivera, on remappe les sémantiques sur les nouvelles primitives. Les composants ne bougent pas. Sans cette couche du milieu, chaque composant référence une couleur et la refonte devient un chantier.
@@ -101,7 +101,7 @@ Règles appliquées :
 3. Les clients ne lisent que le contenu `published`. `draft` / `review` réservés à `editor` / `admin`.
 4. Toute fonction `SECURITY DEFINER` déclare `set search_path = ''` et qualifie ses noms (`public.x`) — sinon un schéma pirate dans le `search_path` de l'appelant peut détourner la fonction.
 5. La **clé service_role ne quitte jamais le serveur**. Un test de CI échoue si une variable sans préfixe `NEXT_PUBLIC_` est lue dans un composant client.
-6. **Niveau scolaire = référentiel, pas enum.** Le doc MVP dit 4e/3e d'abord, le pitch dit CP→Terminale : avec une table + `is_active`, ouvrir un niveau est une ligne, pas une migration.
+6. **Niveau scolaire = référentiel, pas enum.** Le document de référence est le **Pitch : CP → Terminale**, et les douze niveaux sont actifs dans le contenu de démonstration. La table + `is_active` permet malgré tout d'ouvrir ou de fermer un niveau par une écriture, sans migration ni déploiement.
 
 Fonctions :
 
@@ -177,15 +177,15 @@ Ces briques ont toutes besoin des fondations ci-dessus. Les tokens et `ui_string
 
 ## 5. Décisions ouvertes (ne bloquent pas la phase 0)
 
-| Sujet                       | Situation                                                       | Impact                                               |
-| --------------------------- | --------------------------------------------------------------- | ---------------------------------------------------- |
-| Niveaux du MVP              | pitch : CP→Terminale ; doc MVP : 4e/3e d'abord puis 6e/5e       | aucun : référentiel + `is_active`                    |
-| Compréhension écrite        | « anglais au MVP ou après 9 mois ? »                            | aucun : `texts` est multilingue par construction     |
-| Tuteurs                     | ton doc suggère de les repousser après la phase 100 % exercices | aucun en phase 0 ; le rôle `tutor` existe, inutilisé |
-| Lecture à voix haute        | technique non tranchée                                          | aucun en phase 0                                     |
-| Nom et marque               | dépôt à faire                                                   | nom de dépôt `over-learn`, renommable                |
-| Parrainage / tirage au sort | MVP ou V2 ?                                                     | hors phase 0                                         |
-| Région Supabase             | Francfort ou Paris                                              | à confirmer à la création du projet                  |
+| Sujet                       | Situation                                                         | Impact                                               |
+| --------------------------- | ----------------------------------------------------------------- | ---------------------------------------------------- |
+| Niveaux du MVP              | **tranché : CP→Terminale (Pitch)**, les douze niveaux sont actifs | aucun : référentiel + `is_active`                    |
+| Compréhension écrite        | « anglais au MVP ou après 9 mois ? »                              | aucun : `texts` est multilingue par construction     |
+| Tuteurs                     | ton doc suggère de les repousser après la phase 100 % exercices   | aucun en phase 0 ; le rôle `tutor` existe, inutilisé |
+| Lecture à voix haute        | technique non tranchée                                            | aucun en phase 0                                     |
+| Nom et marque               | dépôt à faire                                                     | nom de dépôt `over-learn`, renommable                |
+| Parrainage / tirage au sort | MVP ou V2 ?                                                       | hors phase 0                                         |
+| Région Supabase             | Francfort ou Paris                                                | à confirmer à la création du projet                  |
 
 ## 6. Après validation
 

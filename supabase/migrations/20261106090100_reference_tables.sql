@@ -1,7 +1,7 @@
 -- Référentiels. Volontairement en TABLES et non en enums ou en constantes de
 -- code : Aïda doit pouvoir ouvrir un niveau ou une matière sans migration ni
--- déploiement. C'est aussi ce qui permet de démarrer sur 4e/3e puis d'ouvrir
--- CP -> Terminale en changeant une ligne.
+-- déploiement. Document de référence : le Pitch, CP -> Terminale ; ouvrir ou
+-- fermer un niveau reste une écriture sur is_active, pas une migration.
 
 create table public.languages (
   code text primary key,

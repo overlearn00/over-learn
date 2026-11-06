@@ -34,6 +34,9 @@ const ALLOWED_PATHS = [
 /** Le seul fichier où now() est légitime dans un calcul : la définition d'app_now. */
 const NOW_ALLOWED_FILES = [
   'supabase/migrations/20261106090400_app_time.sql',
+  // Redéfinition d'app_now (contrôle de l'appelant) : même exception, et elle
+  // doit rester explicite — chaque nouvelle définition se déclare ici.
+  'supabase/migrations/20261106120100_app_now_caller_check.sql',
   'supabase/migrations/20261106090000_foundations_helpers.sql',
   'supabase/seed.sql',
 ];

@@ -46,8 +46,30 @@
       ref `rpqlcqtzoeqyaajoxlrz`) et dépôt privé `overlearn00/over-learn` poussé
 - [x] 2026-11-06 — Correction : `.env.local` vit dans `apps/web/`, pas à la
       racine — Next.js lit les variables depuis le dossier de l'app
+- [x] 2026-11-06 — **Audit de sécurité traité** : `EXECUTE` repris à `anon`
+      (il pouvait appeler `delete_account`), privilèges par défaut coupés,
+      `app_now` vérifie l'appelant, dernier administrateur protégé —
+      **41 tests pgTAP** au vert
+- [x] 2026-11-06 — CI : actions mises à jour (checkout v7, setup-node v7,
+      pnpm v6, supabase v3), `@types/node` dans `packages/db`, clés lues
+      depuis `supabase status -o env`
+- [x] 2026-11-06 — Document de référence rétabli : le Pitch, **CP→Terminale**,
+      les douze niveaux actifs
 
-## À faire
+## À faire — phase 1 (proposé par l'audit, voir ADR 0008)
+
+- [ ] Tables de phase 1 : `themes`, `content_revisions`, `media`, `attempts`,
+      `student_badges`, `avatar_items`, `avatar_messages`, `subscriptions`
+      (écriture serveur seulement), `tutor_leads` — à ouvrir avec les écrans
+      correspondants, pas avant
+- [ ] Contenu d'exercice typé et validé (JSON Schema + `pg_jsonschema`),
+      `schema_version`, `is_demo`, `publish_at`, statut `archived`,
+      textes de choix traduisibles avec `fr` obligatoire
+- [ ] `children` : avatar et préférences de lecture ; code PIN parental haché
+      sur `parents`
+- [ ] Fonction de suppression de tout le contenu de démonstration
+
+## À faire — mise en ligne
 
 - [ ] Appliquer les migrations sur le projet distant Paris (`supabase link` puis
       `supabase db push`) — **sans le seed** : les comptes de démonstration
@@ -59,8 +81,9 @@
 
 ## Décisions à trancher
 
-- [ ] Niveaux du MVP : CP→Terminale (pitch) ou 4e/3e d'abord (doc MVP) ?
-      _Le seed active 6e→3e ; ouvrir un niveau = passer `is_active` à true._
+- [x] ~~Niveaux du MVP~~ — **tranché le 2026-11-06 : CP→Terminale**, le Pitch
+      fait référence. Les douze niveaux sont actifs dans le contenu de démo ;
+      fermer un niveau reste une écriture sur `is_active`, sans migration.
 - [ ] Compréhension écrite en anglais dès le MVP ou plus tard ?
 - [ ] Tuteurs repoussés après la phase 100 % exercices ?
 - [ ] Technique de lecture à voix haute

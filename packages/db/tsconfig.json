@@ -1,4 +1,9 @@
 {
   "extends": "@over-learn/config/tsconfig.base.json",
+  "compilerOptions": {
+    // clients.ts lit process.env : sans les types Node, le typecheck de ce
+    // paquet ne tenait que grâce aux types tirés par Next dans apps/web.
+    "types": ["node"]
+  },
   "include": ["src"]
 }
