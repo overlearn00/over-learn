@@ -152,8 +152,8 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
 - [x] 2026-11-06 — **162 tests pgTAP** (dont 30 nouveaux) et **36 parcours
       Playwright** au vert ; `pnpm verify` vert
 - [x] 2026-11-06 — **20 captures d'écran** dans `docs/screens/phase-2a/`
-- [ ] **Test de positionnement** : le parcours est prêt côté base (`kind =
-    'placement'`), mais la règle qui traduit un score en niveau suggéré est
+- [ ] **Test de positionnement** : le parcours est prêt côté base, une série de
+      type `placement`. Mais la règle qui traduit un score en niveau suggéré est
       une décision pédagogique qui n'est pas prise. À trancher avec Aïda avant
       d'écrire l'écran — voir « Décisions à trancher »
 - [ ] `media` : repoussée tant qu'aucun écran n'affiche d'image. L'avatar est en
