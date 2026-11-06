@@ -40,6 +40,12 @@ jobs:
       - name: Tokens - contraste WCAG AA
         run: pnpm tokens:check
 
+      - name: Schémas de contenu - génération
+        run: pnpm content-schema:build
+
+      - name: Schémas de contenu - dérive
+        run: git diff --exit-code -- packages/content-schema/generated
+
       - name: Barrières « rien en dur »
         run: pnpm guards
 

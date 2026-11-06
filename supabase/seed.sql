@@ -76,63 +76,87 @@ insert into public.ui_strings (key, lang, value, context) values
   ('common.no', 'en', 'No', 'Answer');
 
 -- ------------------------------------------------------------- badges (démo)
-insert into public.badges (code, label, description, icon_name, status, sort_order) values
+insert into public.badges (code, label, description, icon_name, status, sort_order, is_demo) values
   ('first_exercise',
    '{"fr":"Premier pas","en":"First step"}',
    '{"fr":"Premier exercice terminé.","en":"First exercise completed."}',
-   'sprout', 'published', 1),
+   'sprout', 'published', 1, true),
   ('streak_3',
    '{"fr":"Trois jours de suite","en":"Three days in a row"}',
    '{"fr":"Trois jours d''affilée avec au moins un exercice.","en":"Three days in a row with at least one exercise."}',
-   'flame', 'published', 2);
+   'flame', 'published', 2, true);
 
 -- ------------------------------------------------------------- textes (démo)
-insert into public.texts (id, slug, subject_code, level_code, theme, title, body, status) values
+insert into public.texts (id, slug, subject_code, level_code, theme, title, body, status, is_demo) values
   ('11111111-1111-4111-8111-111111111111',
    'courses-budget-demo', 'francais', '4e', 'vie quotidienne',
    '{"fr":"Les courses de la semaine","en":"The weekly shopping"}',
    '{"fr":"Samedi matin, Lina part faire les courses avec trente euros. Elle doit acheter de quoi préparer les repas de la semaine sans dépasser son budget. Au rayon fruits, elle hésite : les fraises coûtent cher, mais les pommes se gardent plus longtemps.","en":"On Saturday morning, Lina goes shopping with thirty euros. She has to buy enough to cook for the week without going over budget. In the fruit aisle she hesitates: strawberries are expensive, but apples keep longer."}',
-   'published'),
+   'published', true),
   ('22222222-2222-4222-8222-222222222222',
    'draft-not-visible-demo', 'anglais', '3e', 'pop culture',
    '{"fr":"Brouillon invisible","en":"Hidden draft"}',
    '{"fr":"Ce texte est en brouillon : aucun client ne doit pouvoir le lire.","en":"This text is a draft: no client should be able to read it."}',
-   'draft');
+   'draft', true);
 
 -- --------------------------------------------------------- exercices (démo)
+-- Nouveau modèle : une colonne `content` par langue, validée par le schéma
+-- JSON `exercise` version 1 (pg_jsonschema). Le français est obligatoire.
 insert into public.exercises
-  (type, subject_code, level_code, text_id, prompt, choices, correct_choice_id, explanation, status)
+  (type, subject_code, level_code, text_id, content, correct_choice_id, status, is_demo)
 values
   ('reformulation', 'francais', '4e', null,
-   '{"fr":"Consigne : « Relevez deux arguments opposés dans le texte. » Quelle reformulation est correcte ?","en":"Instruction: \"Identify two opposing arguments in the text.\" Which rephrasing is correct?"}',
-   '[{"id":"a","label":{"fr":"Je dois trouver deux idées qui se contredisent.","en":"I must find two ideas that contradict each other."}},
-     {"id":"b","label":{"fr":"Je dois résumer le texte en deux phrases.","en":"I must summarise the text in two sentences."}},
-     {"id":"c","label":{"fr":"Je dois recopier les deux premiers paragraphes.","en":"I must copy the first two paragraphs."}}]',
-   'a',
-   '{"fr":"« Arguments opposés » désigne deux idées qui se contredisent. Résumer ou recopier ne répond pas à la consigne.","en":"\"Opposing arguments\" means two ideas that contradict each other. Summarising or copying does not answer the instruction."}',
-   'published'),
+   '{"fr":{"prompt":"Consigne : « Relevez deux arguments opposés dans le texte. » Quelle reformulation est correcte ?",
+           "choices":[{"id":"a","label":"Je dois trouver deux idées qui se contredisent."},
+                      {"id":"b","label":"Je dois résumer le texte en deux phrases."},
+                      {"id":"c","label":"Je dois recopier les deux premiers paragraphes."}],
+           "explanation":"« Arguments opposés » désigne deux idées qui se contredisent. Résumer ou recopier ne répond pas à la consigne."},
+     "en":{"prompt":"Instruction: \"Identify two opposing arguments in the text.\" Which rephrasing is correct?",
+           "choices":[{"id":"a","label":"I must find two ideas that contradict each other."},
+                      {"id":"b","label":"I must summarise the text in two sentences."},
+                      {"id":"c","label":"I must copy the first two paragraphs."}],
+           "explanation":"\"Opposing arguments\" means two ideas that contradict each other. Summarising or copying does not answer the instruction."}}',
+   'a', 'published', true),
+
   ('comprehension', 'francais', '4e', '11111111-1111-4111-8111-111111111111',
-   '{"fr":"Pourquoi Lina hésite-t-elle au rayon fruits ?","en":"Why does Lina hesitate in the fruit aisle?"}',
-   '[{"id":"a","label":{"fr":"Parce qu''elle doit arbitrer entre le prix et la durée de conservation.","en":"Because she must weigh price against how long the fruit keeps."}},
-     {"id":"b","label":{"fr":"Parce qu''elle n''aime pas les fraises.","en":"Because she does not like strawberries."}},
-     {"id":"c","label":{"fr":"Parce que le magasin est fermé.","en":"Because the shop is closed."}}]',
-   'a',
-   '{"fr":"Le texte oppose le prix des fraises à la conservation des pommes : c''est un arbitrage, pas un goût.","en":"The text contrasts the price of strawberries with how long apples keep: it is a trade-off, not a preference."}',
-   'published'),
+   '{"fr":{"prompt":"Pourquoi Lina hésite-t-elle au rayon fruits ?",
+           "choices":[{"id":"a","label":"Parce qu''elle doit arbitrer entre le prix et la durée de conservation."},
+                      {"id":"b","label":"Parce qu''elle n''aime pas les fraises."},
+                      {"id":"c","label":"Parce que le magasin est fermé."}],
+           "explanation":"Le texte oppose le prix des fraises à la conservation des pommes : c''est un arbitrage, pas un goût."},
+     "en":{"prompt":"Why does Lina hesitate in the fruit aisle?",
+           "choices":[{"id":"a","label":"Because she must weigh price against how long the fruit keeps."},
+                      {"id":"b","label":"Because she does not like strawberries."},
+                      {"id":"c","label":"Because the shop is closed."}],
+           "explanation":"The text contrasts the price of strawberries with how long apples keep: it is a trade-off, not a preference."}}',
+   'a', 'published', true),
+
   ('positioning', 'maths', '4e', null,
-   '{"fr":"Test de positionnement : 15 % de 240, c''est combien ?","en":"Placement test: what is 15% of 240?"}',
-   '[{"id":"a","label":{"fr":"36","en":"36"}},
-     {"id":"b","label":{"fr":"24","en":"24"}},
-     {"id":"c","label":{"fr":"45","en":"45"}}]',
-   'a',
-   '{"fr":"10 % de 240 font 24, et 5 % en font la moitié, soit 12. Total : 36.","en":"10% of 240 is 24, and 5% is half of that, 12. Total: 36."}',
-   'published'),
+   '{"fr":{"prompt":"Test de positionnement : 15 % de 240, c''est combien ?",
+           "choices":[{"id":"a","label":"36"},{"id":"b","label":"24"},{"id":"c","label":"45"}],
+           "explanation":"10 % de 240 font 24, et 5 % en font la moitié, soit 12. Total : 36."},
+     "en":{"prompt":"Placement test: what is 15% of 240?",
+           "choices":[{"id":"a","label":"36"},{"id":"b","label":"24"},{"id":"c","label":"45"}],
+           "explanation":"10% of 240 is 24, and 5% is half of that, 12. Total: 36."}}',
+   'a', 'published', true),
+
   ('reformulation', 'anglais', '3e', null,
-   '{"fr":"Brouillon : ne doit jamais apparaître côté client.","en":"Draft: must never appear on a client."}',
-   '[{"id":"a","label":{"fr":"Option A","en":"Option A"}},{"id":"b","label":{"fr":"Option B","en":"Option B"}}]',
-   'a',
-   '{"fr":"Exercice de démonstration en brouillon.","en":"Demo exercise kept as draft."}',
-   'draft');
+   '{"fr":{"prompt":"Brouillon : ne doit jamais apparaître côté client.",
+           "choices":[{"id":"a","label":"Option A"},{"id":"b","label":"Option B"}],
+           "explanation":"Exercice de démonstration en brouillon."}}',
+   'a', 'draft', true),
+
+  -- Publication programmée : publié, mais daté dans le futur. Aucun client ne
+  -- doit le voir aujourd'hui.
+  ('reformulation', 'francais', '3e', null,
+   '{"fr":{"prompt":"Programmé : visible seulement à partir de la date de publication.",
+           "choices":[{"id":"a","label":"Option A"},{"id":"b","label":"Option B"}],
+           "explanation":"Exercice de démonstration à publication différée."}}',
+   'a', 'published', true);
+
+update public.exercises
+   set publish_at = now() + interval '30 days'
+ where content -> 'fr' ->> 'prompt' like 'Programmé%';
 
 -- =====================================================================
 -- COMPTES DE DÉMONSTRATION (base locale uniquement)

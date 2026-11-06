@@ -37,6 +37,10 @@ const NOW_ALLOWED_FILES = [
   // Redéfinition d'app_now (contrôle de l'appelant) : même exception, et elle
   // doit rester explicite — chaque nouvelle définition se déclare ici.
   'supabase/migrations/20261106120100_app_now_caller_check.sql',
+  // Publication programmée : volontairement sur l'horloge réelle et non sur
+  // app_now, pour qu'un compte de test décalé ne découvre pas un contenu non
+  // encore publié. Le raisonnement est écrit dans le fichier.
+  'supabase/migrations/20261106130400_publish_at_visibility.sql',
   'supabase/migrations/20261106090000_foundations_helpers.sql',
   'supabase/seed.sql',
 ];

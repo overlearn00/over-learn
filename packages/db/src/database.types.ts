@@ -43,28 +43,28 @@ isOneToOne: true
                   ]
                 },"badges": {
                   Row: {
-                    "code": string,"description": NonNullable<Json>,"icon_name": string,"label": NonNullable<Json>,"sort_order": number,"status": Database["public"]['Enums']["content_status"]
+                    "code": string,"description": NonNullable<Json>,"icon_name": string,"is_demo": boolean,"label": NonNullable<Json>,"sort_order": number,"status": Database["public"]['Enums']["content_status"]
                   }
                   ComputedFields: never
                   Insert: {
-                    "code": string,"description": NonNullable<Json>,"icon_name": string,"label": NonNullable<Json>,"sort_order"?: number,"status"?: Database["public"]['Enums']["content_status"]
+                    "code": string,"description": NonNullable<Json>,"icon_name": string,"is_demo"?: boolean,"label": NonNullable<Json>,"sort_order"?: number,"status"?: Database["public"]['Enums']["content_status"]
                   }
                   Update: {
-                    "code"?: string,"description"?: NonNullable<Json>,"icon_name"?: string,"label"?: NonNullable<Json>,"sort_order"?: number,"status"?: Database["public"]['Enums']["content_status"]
+                    "code"?: string,"description"?: NonNullable<Json>,"icon_name"?: string,"is_demo"?: boolean,"label"?: NonNullable<Json>,"sort_order"?: number,"status"?: Database["public"]['Enums']["content_status"]
                   }
                   Relationships: [
                     
                   ]
                 },"children": {
                   Row: {
-                    "created_at": string,"first_name": string,"id": string,"level_code": string,"parent_id": string
+                    "avatar": NonNullable<Json>,"created_at": string,"first_name": string,"id": string,"level_code": string,"parent_id": string,"reading_preferences": NonNullable<Json>
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"first_name": string,"id"?: string,"level_code": string,"parent_id": string
+                    "avatar"?: NonNullable<Json>,"created_at"?: string,"first_name": string,"id"?: string,"level_code": string,"parent_id": string,"reading_preferences"?: NonNullable<Json>
                   }
                   Update: {
-                    "created_at"?: string,"first_name"?: string,"id"?: string,"level_code"?: string,"parent_id"?: string
+                    "avatar"?: NonNullable<Json>,"created_at"?: string,"first_name"?: string,"id"?: string,"level_code"?: string,"parent_id"?: string,"reading_preferences"?: NonNullable<Json>
                   }
                   Relationships: [
                     {
@@ -107,16 +107,30 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
-                },"exercises": {
+                },"content_revisions": {
                   Row: {
-                    "choices": NonNullable<Json>,"correct_choice_id": string,"created_at": string,"created_by": string | null,"explanation": NonNullable<Json>,"id": string,"level_code": string,"prompt": NonNullable<Json>,"status": Database["public"]['Enums']["content_status"],"subject_code": string,"text_id": string | null,"type": Database["public"]['Enums']["exercise_type"],"updated_at": string
+                    "changed_at": string,"changed_by": string | null,"entity_id": string,"entity_type": string,"id": string,"revision": number,"snapshot": NonNullable<Json>
                   }
                   ComputedFields: never
                   Insert: {
-                    "choices": NonNullable<Json>,"correct_choice_id": string,"created_at"?: string,"created_by"?: string | null,"explanation": NonNullable<Json>,"id"?: string,"level_code": string,"prompt": NonNullable<Json>,"status"?: Database["public"]['Enums']["content_status"],"subject_code": string,"text_id"?: string | null,"type": Database["public"]['Enums']["exercise_type"],"updated_at"?: string
+                    "changed_at"?: string,"changed_by"?: string | null,"entity_id": string,"entity_type": string,"id"?: string,"revision": number,"snapshot": NonNullable<Json>
                   }
                   Update: {
-                    "choices"?: NonNullable<Json>,"correct_choice_id"?: string,"created_at"?: string,"created_by"?: string | null,"explanation"?: NonNullable<Json>,"id"?: string,"level_code"?: string,"prompt"?: NonNullable<Json>,"status"?: Database["public"]['Enums']["content_status"],"subject_code"?: string,"text_id"?: string | null,"type"?: Database["public"]['Enums']["exercise_type"],"updated_at"?: string
+                    "changed_at"?: string,"changed_by"?: string | null,"entity_id"?: string,"entity_type"?: string,"id"?: string,"revision"?: number,"snapshot"?: NonNullable<Json>
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"exercises": {
+                  Row: {
+                    "content": NonNullable<Json>,"correct_choice_id": string,"created_at": string,"created_by": string | null,"id": string,"is_demo": boolean,"level_code": string,"publish_at": string | null,"schema_version": number,"status": Database["public"]['Enums']["content_status"],"subject_code": string,"text_id": string | null,"type": Database["public"]['Enums']["exercise_type"],"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "content": NonNullable<Json>,"correct_choice_id": string,"created_at"?: string,"created_by"?: string | null,"id"?: string,"is_demo"?: boolean,"level_code": string,"publish_at"?: string | null,"schema_version"?: number,"status"?: Database["public"]['Enums']["content_status"],"subject_code": string,"text_id"?: string | null,"type": Database["public"]['Enums']["exercise_type"],"updated_at"?: string
+                  }
+                  Update: {
+                    "content"?: NonNullable<Json>,"correct_choice_id"?: string,"created_at"?: string,"created_by"?: string | null,"id"?: string,"is_demo"?: boolean,"level_code"?: string,"publish_at"?: string | null,"schema_version"?: number,"status"?: Database["public"]['Enums']["content_status"],"subject_code"?: string,"text_id"?: string | null,"type"?: Database["public"]['Enums']["exercise_type"],"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -155,14 +169,14 @@ isOneToOne: false
                   ]
                 },"parents": {
                   Row: {
-                    "created_at": string,"display_name": string | null,"id": string,"is_test_account": boolean,"locale": string
+                    "created_at": string,"display_name": string | null,"id": string,"is_test_account": boolean,"locale": string,"pin_hash": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"display_name"?: string | null,"id": string,"is_test_account"?: boolean,"locale"?: string
+                    "created_at"?: string,"display_name"?: string | null,"id": string,"is_test_account"?: boolean,"locale"?: string,"pin_hash"?: string | null
                   }
                   Update: {
-                    "created_at"?: string,"display_name"?: string | null,"id"?: string,"is_test_account"?: boolean,"locale"?: string
+                    "created_at"?: string,"display_name"?: string | null,"id"?: string,"is_test_account"?: boolean,"locale"?: string,"pin_hash"?: string | null
                   }
                   Relationships: [
                     {
@@ -217,14 +231,14 @@ isOneToOne: false
                   ]
                 },"texts": {
                   Row: {
-                    "body": NonNullable<Json>,"created_at": string,"created_by": string | null,"id": string,"level_code": string,"slug": string,"status": Database["public"]['Enums']["content_status"],"subject_code": string,"theme": string,"title": NonNullable<Json>,"updated_at": string
+                    "body": NonNullable<Json>,"created_at": string,"created_by": string | null,"id": string,"is_demo": boolean,"level_code": string,"publish_at": string | null,"slug": string,"status": Database["public"]['Enums']["content_status"],"subject_code": string,"theme": string,"title": NonNullable<Json>,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "body": NonNullable<Json>,"created_at"?: string,"created_by"?: string | null,"id"?: string,"level_code": string,"slug": string,"status"?: Database["public"]['Enums']["content_status"],"subject_code": string,"theme": string,"title": NonNullable<Json>,"updated_at"?: string
+                    "body": NonNullable<Json>,"created_at"?: string,"created_by"?: string | null,"id"?: string,"is_demo"?: boolean,"level_code": string,"publish_at"?: string | null,"slug": string,"status"?: Database["public"]['Enums']["content_status"],"subject_code": string,"theme": string,"title": NonNullable<Json>,"updated_at"?: string
                   }
                   Update: {
-                    "body"?: NonNullable<Json>,"created_at"?: string,"created_by"?: string | null,"id"?: string,"level_code"?: string,"slug"?: string,"status"?: Database["public"]['Enums']["content_status"],"subject_code"?: string,"theme"?: string,"title"?: NonNullable<Json>,"updated_at"?: string
+                    "body"?: NonNullable<Json>,"created_at"?: string,"created_by"?: string | null,"id"?: string,"is_demo"?: boolean,"level_code"?: string,"publish_at"?: string | null,"slug"?: string,"status"?: Database["public"]['Enums']["content_status"],"subject_code"?: string,"theme"?: string,"title"?: NonNullable<Json>,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -273,21 +287,36 @@ isOneToOne: false
 "choices_contain_id":
 { Args: { "p_choices": Json,"p_id": string }; Returns: boolean
                            },
+"content_schema":
+{ Args: { "p_kind": string,"p_version": number }; Returns: Json
+                           },
 "current_staff_role":
 { Args: Record<PropertyKey, never>; Returns: Database["public"]['Enums']["staff_role"]
                            },
 "delete_account":
 { Args: { "p_parent_id": string }; Returns: undefined
                            },
+"delete_demo_content":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"exercise_choices_consistent":
+{ Args: { "p_content": Json,"p_correct_choice_id": string }; Returns: boolean
+                           },
 "has_fr":
 { Args: { "p_value": Json }; Returns: boolean
                            },
 "is_staff":
 { Args: { "p_roles": (Database["public"]['Enums']["staff_role"])[] }; Returns: boolean
+                           },
+"set_parent_pin":
+{ Args: { "p_pin": string }; Returns: undefined
+                           },
+"verify_parent_pin":
+{ Args: { "p_pin": string }; Returns: boolean
                            }
           }
           Enums: {
-            "content_status": "draft"|"review"|"published","exercise_type": "reformulation"|"comprehension"|"positioning","school_cycle": "primaire"|"college"|"lycee","staff_role": "admin"|"editor"|"tutor"|"support"
+            "content_status": "draft"|"review"|"published"|"archived","exercise_type": "reformulation"|"comprehension"|"positioning","school_cycle": "primaire"|"college"|"lycee","staff_role": "admin"|"editor"|"tutor"|"support"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -403,7 +432,7 @@ export type CompositeTypes<
 export const Constants = {
   "public": {
           Enums: {
-            "content_status": ["draft", "review", "published"],"exercise_type": ["reformulation", "comprehension", "positioning"],"school_cycle": ["primaire", "college", "lycee"],"staff_role": ["admin", "editor", "tutor", "support"]
+            "content_status": ["draft", "review", "published", "archived"],"exercise_type": ["reformulation", "comprehension", "positioning"],"school_cycle": ["primaire", "college", "lycee"],"staff_role": ["admin", "editor", "tutor", "support"]
           }
         }
 } as const

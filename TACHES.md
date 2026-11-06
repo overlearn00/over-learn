@@ -55,19 +55,21 @@
       depuis `supabase status -o env`
 - [x] 2026-11-06 — Document de référence rétabli : le Pitch, **CP→Terminale**,
       les douze niveaux actifs
+- [x] 2026-11-06 — **Point 4 de l'audit livré** : contenu d'exercice en
+      `content` JSONB validé par schéma JSON versionné (`pg_jsonschema`,
+      `packages/content-schema`), `schema_version`, `is_demo`, `publish_at`,
+      statut `archived`, `content_revisions` et son trigger, avatar et
+      préférences de lecture sur `children`, code parental haché sur `parents`,
+      `delete_demo_content()` — **67 tests pgTAP**
 
-## À faire — phase 1 (proposé par l'audit, voir ADR 0008)
+## À faire — phase 1 (plan daté : docs/plan-tables-restantes.md)
 
-- [ ] Tables de phase 1 : `themes`, `content_revisions`, `media`, `attempts`,
-      `student_badges`, `avatar_items`, `avatar_messages`, `subscriptions`
-      (écriture serveur seulement), `tutor_leads` — à ouvrir avec les écrans
-      correspondants, pas avant
-- [ ] Contenu d'exercice typé et validé (JSON Schema + `pg_jsonschema`),
-      `schema_version`, `is_demo`, `publish_at`, statut `archived`,
-      textes de choix traduisibles avec `fr` obligatoire
-- [ ] `children` : avatar et préférences de lecture ; code PIN parental haché
-      sur `parents`
-- [ ] Fonction de suppression de tout le contenu de démonstration
+- [ ] Tables restantes : `themes`, `media`, `attempts`, `student_badges`,
+      `avatar_items`, `avatar_messages` (phase 1), `subscriptions` et
+      `tutor_leads` (phase 2) — chacune avec l'écran qui l'utilise
+- [ ] Décisions préalables : ce que mesure `attempts`, le protocole d'alerte
+      des `avatar_messages` (mineurs en détresse), la technique de lecture à
+      voix haute, la liste réelle des thèmes
 
 ## À faire — mise en ligne
 

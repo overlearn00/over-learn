@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(7);
+select plan(9);
 
 insert into auth.users (instance_id, id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -17,14 +17,26 @@ values ('00000000-0000-4000-8000-0000000000f2', 'editor');
 insert into public.subjects (code, label, is_active)
 values ('matiere-test', '{"fr":"Matière de test"}', false);
 
-insert into public.exercises (type, subject_code, level_code, prompt, choices, correct_choice_id, explanation, status)
+insert into public.exercises
+  (type, subject_code, level_code, content, correct_choice_id, status, publish_at)
 values
   ('reformulation', 'matiere-test', '4e',
-   '{"fr":"Publié"}', '[{"id":"a"},{"id":"b"}]', 'a', '{"fr":"Explication"}', 'published'),
+   '{"fr":{"prompt":"Publié","choices":[{"id":"a","label":"A"},{"id":"b","label":"B"}],"explanation":"E"}}',
+   'a', 'published', null),
   ('reformulation', 'matiere-test', '4e',
-   '{"fr":"Brouillon"}', '[{"id":"a"},{"id":"b"}]', 'a', '{"fr":"Explication"}', 'draft'),
+   '{"fr":{"prompt":"Brouillon","choices":[{"id":"a","label":"A"},{"id":"b","label":"B"}],"explanation":"E"}}',
+   'a', 'draft', null),
   ('reformulation', 'matiere-test', '4e',
-   '{"fr":"En relecture"}', '[{"id":"a"},{"id":"b"}]', 'a', '{"fr":"Explication"}', 'review');
+   '{"fr":{"prompt":"En relecture","choices":[{"id":"a","label":"A"},{"id":"b","label":"B"}],"explanation":"E"}}',
+   'a', 'review', null),
+  -- Publié mais daté dans le futur : invisible jusqu'à sa date.
+  ('reformulation', 'matiere-test', '4e',
+   '{"fr":{"prompt":"Programmé","choices":[{"id":"a","label":"A"},{"id":"b","label":"B"}],"explanation":"E"}}',
+   'a', 'published', now() + interval '30 days'),
+  -- Archivé : retiré de la circulation sans être supprimé.
+  ('reformulation', 'matiere-test', '4e',
+   '{"fr":{"prompt":"Archivé","choices":[{"id":"a","label":"A"},{"id":"b","label":"B"}],"explanation":"E"}}',
+   'a', 'archived', null);
 
 -- --- Visiteur anonyme ------------------------------------------------------
 set local role anon;
@@ -40,6 +52,22 @@ select is(
   (select count(*)::int from public.exercises where status <> 'published'),
   0,
   'Aucun brouillon ni contenu en relecture ne fuit vers un visiteur'
+);
+
+-- La publication programmée est une porte temporelle, pas un statut : un
+-- contenu publié mais daté demain ne doit pas sortir aujourd'hui.
+select is(
+  (select count(*)::int from public.exercises
+    where subject_code = 'matiere-test' and publish_at is not null),
+  0,
+  'Un contenu à publication différée reste invisible avant sa date'
+);
+
+select is(
+  (select count(*)::int from public.exercises
+    where subject_code = 'matiere-test' and status = 'archived'),
+  0,
+  'Un contenu archivé n''est plus visible'
 );
 
 -- --- Parent connecté -------------------------------------------------------
@@ -87,17 +115,19 @@ select set_config(
 
 select is(
   (select count(*)::int from public.exercises where subject_code = 'matiere-test'),
-  3,
-  'Un éditeur voit les brouillons et les contenus en relecture'
+  5,
+  'Un éditeur voit brouillon, relecture, programmé et archivé'
 );
 
--- Le français est obligatoire sur tout champ traduisible.
+-- Le français reste obligatoire : c'est désormais le schéma JSON qui le dit.
 select throws_ok(
-  $$insert into public.exercises (type, subject_code, level_code, prompt, choices, correct_choice_id, explanation, status)
-    values ('reformulation', 'francais', '4e', '{"en":"English only"}', '[{"id":"a"},{"id":"b"}]', 'a', '{"fr":"Explication"}', 'draft')$$,
+  $$insert into public.exercises (type, subject_code, level_code, content, correct_choice_id, status)
+    values ('reformulation', 'matiere-test', '4e',
+            '{"en":{"prompt":"English only","choices":[{"id":"a","label":"A"},{"id":"b","label":"B"}],"explanation":"E"}}',
+            'a', 'draft')$$,
   '23514',
   null,
-  'Un champ traduisible sans version française est refusé'
+  'Un contenu sans version française est refusé par le schéma JSON'
 );
 
 select * from finish();
