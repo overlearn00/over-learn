@@ -1,0 +1,86 @@
+@import 'tailwindcss';
+@import '@over-learn/design-tokens/tokens.css';
+
+/* Les classes utilitaires vivent dans apps/web : on l'indique à Tailwind. */
+@source './**/*.{ts,tsx}';
+
+@layer base {
+  html {
+    /* Taille de texte réglable : un seul levier, --ol-text-scale, piloté par
+       l'utilisateur. En pourcentage et non en rem, sinon le calcul serait
+       récursif. */
+    font-size: calc(100% * var(--ol-text-scale));
+    /* Jamais left/right : la mise en page doit survivre au passage en RTL. */
+    text-align: start;
+  }
+
+  body {
+    background-color: var(--color-surface-page);
+    color: var(--color-text-primary);
+    font-family: var(--font-body);
+    font-size: var(--text-body);
+    line-height: var(--leading-body);
+    margin: 0;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-heading);
+    line-height: var(--leading-title);
+    margin-block: 0;
+  }
+
+  a {
+    color: var(--color-text-link);
+  }
+
+  /* Navigation clavier : l'anneau de focus est visible et contrasté (AA). */
+  :focus-visible {
+    outline: var(--ol-border-focus) solid var(--color-focus-ring);
+    outline-offset: var(--spacing-inline-xs);
+  }
+
+  /* Confort de lecture : largeur de ligne limitée, interligne généreux. */
+  .ol-reading {
+    max-inline-size: var(--ol-size-reading-measure);
+    line-height: var(--ol-reading-leading);
+    background-color: var(--ol-reading-bg);
+    color: var(--ol-reading-fg);
+  }
+
+  .ol-card {
+    background-color: var(--ol-card-bg);
+    border: var(--ol-border-hairline) solid var(--ol-card-border);
+    border-radius: var(--ol-card-radius);
+    padding: var(--ol-card-padding);
+  }
+
+  .ol-button {
+    min-block-size: var(--ol-button-min-size);
+    min-inline-size: var(--ol-button-min-size);
+    padding-block: var(--ol-button-padding-block);
+    padding-inline: var(--ol-button-padding-inline);
+    border-radius: var(--ol-button-radius);
+    background-color: var(--ol-button-secondary-bg);
+    color: var(--ol-button-secondary-fg);
+    border: var(--ol-border-hairline) solid var(--ol-button-secondary-border);
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .ol-button--primary {
+    background-color: var(--ol-button-primary-bg);
+    color: var(--ol-button-primary-fg);
+    border-color: var(--ol-button-primary-bg);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      transition-duration: 0ms !important;
+      animation-duration: 0ms !important;
+    }
+  }
+}

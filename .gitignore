@@ -1,0 +1,26 @@
+node_modules/
+.next/
+out/
+dist/
+.turbo/
+coverage/
+
+# Secrets : jamais committés. Voir .env.example.
+.env
+.env.local
+.env*.local
+
+# packages/design-tokens/generated/ EST committé : la CI régénère et compare,
+# et les exports Swift/Kotlin doivent être relisibles en revue.
+
+# Supabase local
+supabase/.branches/
+supabase/.temp/
+
+.DS_Store
+*.log
+# Fichiers verrous Word/Excel
+~$*
+
+# Cache de compilation TypeScript
+*.tsbuildinfo

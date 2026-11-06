@@ -1,0 +1,17 @@
+{
+  "name": "@over-learn/design-tokens",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./generated/tokens.ts",
+    "./tokens.css": "./generated/tokens.css",
+    "./tokens.json": "./tokens.json"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "check:contrast": "node scripts/check-contrast.mjs",
+    "lint": "echo \"(pas de source TS dans ce paquet)\"",
+    "typecheck": "echo \"(sortie générée, typée côté consommateur)\""
+  }
+}

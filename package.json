@@ -1,0 +1,31 @@
+{
+  "name": "over-learn",
+  "private": true,
+  "version": "0.0.0",
+  "packageManager": "pnpm@12.16.1",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "tokens:build": "pnpm --filter @over-learn/design-tokens run build",
+    "tokens:check": "pnpm --filter @over-learn/design-tokens run check:contrast",
+    "i18n:pull": "node scripts/i18n-pull.mjs",
+    "guards": "node scripts/check-no-hardcoded.mjs",
+    "db:reset": "supabase db reset",
+    "db:types": "node scripts/gen-db-types.mjs",
+    "db:test": "supabase test db",
+    "verify": "pnpm tokens:build && pnpm tokens:check && pnpm guards && pnpm lint && pnpm typecheck && pnpm build",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "prettier": "3.9.10",
+    "turbo": "2.11.10",
+    "typescript": "5.9.3",
+    "prettier-plugin-tailwindcss": "0.8.1"
+  }
+}

@@ -1,0 +1,5 @@
+pnpm-lock.yaml
+packages/design-tokens/generated/
+packages/db/src/database.types.ts
+packages/i18n/fallback.fr.json
+.next/

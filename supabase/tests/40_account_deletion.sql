@@ -1,0 +1,75 @@
+-- RGPD : suppression complète en cascade, et personne d'autre que le parent
+-- (ou un admin) ne peut la déclencher.
+begin;
+create extension if not exists pgtap with schema extensions;
+
+select plan(6);
+
+insert into auth.users (instance_id, id, aud, role, email, encrypted_password, created_at, updated_at)
+values
+  ('00000000-0000-0000-0000-000000000000', '00000000-0000-4000-8000-0000000000d1', 'authenticated', 'authenticated', 'suppr.a@overlearn.test', '', now(), now()),
+  ('00000000-0000-0000-0000-000000000000', '00000000-0000-4000-8000-0000000000d2', 'authenticated', 'authenticated', 'suppr.b@overlearn.test', '', now(), now());
+
+insert into public.children (parent_id, first_name, level_code) values
+  ('00000000-0000-4000-8000-0000000000d1', 'Enfant1', '4e'),
+  ('00000000-0000-4000-8000-0000000000d1', 'Enfant2', '6e');
+
+insert into public.consents (parent_id, terms_version, privacy_version)
+values ('00000000-0000-4000-8000-0000000000d1', 'cgu-test', 'conf-test');
+
+-- Un autre parent ne peut pas supprimer le compte voisin.
+set local role authenticated;
+select set_config(
+  'request.jwt.claims',
+  json_build_object('sub', '00000000-0000-4000-8000-0000000000d2', 'role', 'authenticated')::text,
+  true
+);
+
+select throws_ok(
+  $$select public.delete_account('00000000-0000-4000-8000-0000000000d1')$$,
+  '42501',
+  null,
+  'Un parent ne peut pas supprimer le compte d''un autre'
+);
+
+-- Le parent lui-même peut.
+select set_config(
+  'request.jwt.claims',
+  json_build_object('sub', '00000000-0000-4000-8000-0000000000d1', 'role', 'authenticated')::text,
+  true
+);
+
+select lives_ok(
+  $$select public.delete_account('00000000-0000-4000-8000-0000000000d1')$$,
+  'Le parent peut supprimer son propre compte'
+);
+
+reset role;
+
+select is(
+  (select count(*)::int from public.parents where id = '00000000-0000-4000-8000-0000000000d1'),
+  0,
+  'Le profil parent a disparu'
+);
+
+select is(
+  (select count(*)::int from public.children where parent_id = '00000000-0000-4000-8000-0000000000d1'),
+  0,
+  'Les profils enfants ont disparu en cascade'
+);
+
+select is(
+  (select count(*)::int from auth.users where id = '00000000-0000-4000-8000-0000000000d1'),
+  0,
+  'Le compte d''authentification a disparu'
+);
+
+-- La trace de suppression existe, et ne contient aucune donnée personnelle.
+select is(
+  (select children_count from public.account_deletion_events order by occurred_at desc limit 1),
+  2,
+  'Une trace sans donnée personnelle enregistre la suppression'
+);
+
+select * from finish();
+rollback;

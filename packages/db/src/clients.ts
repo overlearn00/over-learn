@@ -1,0 +1,96 @@
+/**
+ * Fabriques de clients Supabase.
+ *
+ * Trois clients, trois niveaux de droit :
+ *  - navigateur : clé publiable, soumis à la RLS ;
+ *  - serveur    : clé publiable + cookies de session, soumis à la RLS ;
+ *  - service    : clé secrète, CONTOURNE la RLS, serveur uniquement.
+ *
+ * La clé secrète n'est jamais exposée : elle ne porte pas le préfixe
+ * NEXT_PUBLIC_, donc Next.js ne peut pas l'inclure dans un bundle client, et
+ * `createServiceClient()` lève une erreur si on l'appelle dans un navigateur.
+ */
+import {
+  createBrowserClient as createSsrBrowserClient,
+  createServerClient as createSsrServerClient,
+} from '@supabase/ssr';
+import { createClient } from '@supabase/supabase-js';
+import type { SupabaseClient as GenericSupabaseClient } from '@supabase/supabase-js';
+import type { Database } from './database.types';
+
+export type SupabaseClient = GenericSupabaseClient<Database>;
+
+export interface CookieStore {
+  getAll(): { name: string; value: string }[];
+  set?(name: string, value: string, options?: Record<string, unknown>): void;
+}
+
+function requiredEnv(name: string): string {
+  const value = process.env[name];
+  if (!value) {
+    throw new Error(
+      `Variable d'environnement manquante : ${name}. Copier .env.example vers .env.local.`,
+    );
+  }
+  return value;
+}
+
+function publicConfig(): { url: string; key: string } {
+  return {
+    url: requiredEnv('NEXT_PUBLIC_SUPABASE_URL'),
+    key: requiredEnv('NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY'),
+  };
+}
+
+export function createBrowserClient(): SupabaseClient {
+  const { url, key } = publicConfig();
+  return createSsrBrowserClient<Database>(url, key);
+}
+
+export function createServerClient(cookies: CookieStore): SupabaseClient {
+  const { url, key } = publicConfig();
+  return createSsrServerClient<Database>(url, key, {
+    cookies: {
+      getAll: () => cookies.getAll(),
+      setAll: (list) => {
+        for (const { name, value, options } of list) cookies.set?.(name, value, options);
+      },
+    },
+  });
+}
+
+/** Client anonyme sans session : sert à prouver qu'un visiteur ne voit que le contenu publié. */
+export function createAnonClient(): SupabaseClient {
+  const { url, key } = publicConfig();
+  return createClient<Database>(url, key, { auth: { persistSession: false } });
+}
+
+/** Contourne la RLS. Jamais importé depuis un composant client. */
+export function createServiceClient(): SupabaseClient {
+  if (typeof window !== 'undefined') {
+    throw new Error(
+      'createServiceClient() a été appelé dans un navigateur. La clé secrète ne doit jamais quitter le serveur.',
+    );
+  }
+  return createClient<Database>(
+    requiredEnv('NEXT_PUBLIC_SUPABASE_URL'),
+    requiredEnv('SUPABASE_SECRET_KEY'),
+    { auth: { persistSession: false } },
+  );
+}
+
+/** Client authentifié par mot de passe, utilisé par la page de preuve et les tests. */
+export async function createSignedInClient(
+  email: string,
+  password: string,
+): Promise<{ client: SupabaseClient; userId: string }> {
+  const { url, key } = publicConfig();
+  const client = createClient<Database>(url, key, { auth: { persistSession: false } });
+  const { data, error } = await client.auth.signInWithPassword({ email, password });
+  if (error || !data.user) {
+    throw new Error(
+      `Connexion impossible pour ${email} : ${error?.message ?? 'utilisateur absent'}`,
+    );
+  }
+  return { client, userId: data.user.id };
+}

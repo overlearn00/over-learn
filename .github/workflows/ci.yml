@@ -1,0 +1,107 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # Qualité : c'est ici que les règles non négociables deviennent des barrières.
+  # Une couleur en dur, un texte dans le JSX, un left/right, un contraste sous
+  # AA ou un token non régénéré font ÉCHOUER le build.
+  # ---------------------------------------------------------------------------
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.16.1
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Tokens - génération
+        run: pnpm tokens:build
+
+      - name: Tokens - dérive (la sortie générée doit être à jour)
+        run: git diff --exit-code -- packages/design-tokens/generated
+
+      - name: Tokens - contraste WCAG AA
+        run: pnpm tokens:check
+
+      - name: Barrières « rien en dur »
+        run: pnpm guards
+
+      - name: Format
+        run: pnpm format:check
+
+      - run: pnpm lint
+
+      - run: pnpm typecheck
+
+      - name: Build web
+        run: pnpm build
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: build-placeholder
+
+  # ---------------------------------------------------------------------------
+  # Base de données : migrations appliquées sur une base jetable, puis les tests
+  # pgTAP qui TENTENT les accès interdits. Une politique RLS qui s'ouvre en
+  # silence est rattrapée ici, pas en production.
+  # ---------------------------------------------------------------------------
+  database:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.16.1
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.0.0
+
+      - name: Base locale + migrations + seed
+        run: supabase start
+
+      - name: Lint du schéma
+        run: supabase db lint --level warning
+
+      - name: Tests pgTAP (tentatives d'accès interdit)
+        run: supabase test db
+
+      - name: Types TypeScript - dérive
+        run: |
+          pnpm db:types
+          git diff --exit-code -- packages/db/src/database.types.ts
+
+      - name: Repli français - dérive
+        run: |
+          cp .env.example .env.local
+          node -e "const{execSync}=require('node:child_process');const out=execSync('supabase status -o env',{encoding:'utf8'});const m=out.match(/^ANON_KEY=\"?([^\"\n]+)/m);require('node:fs').appendFileSync('.env.local','\nNEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY='+m[1]+'\n')"
+          pnpm i18n:pull
+          git diff --exit-code -- packages/i18n/fallback.fr.json
+
+      - name: Arrêt de la base
+        if: always()
+        run: supabase stop

@@ -1,0 +1,142 @@
+/* GÉNÉRÉ depuis packages/design-tokens/tokens.json — ne pas éditer.
+   Régénérer avec : pnpm tokens:build */
+
+@theme {
+  /* La palette et les échelles Tailwind par défaut sont supprimées :
+     seuls les tokens Over'Learn doivent exister. */
+  --color-*: initial;
+  --spacing-*: initial;
+  --text-*: initial;
+  --font-*: initial;
+  --leading-*: initial;
+  --radius-*: initial;
+
+  --color-surface-page: #FAF8F5;
+  --color-surface-card: #FDFCFA;
+  --color-surface-sunken: #F2EFE9;
+  --color-surface-inverse: #1B1815;
+  --color-text-primary: #1B1815;
+  --color-text-secondary: #47413A;
+  --color-text-muted: #625A4F;
+  --color-text-on-inverse: #FAF8F5;
+  --color-text-link: #27527E;
+  --color-border-subtle: #E5E0D7;
+  --color-border-default: #CFC8BB;
+  --color-border-strong: #7D7467;
+  --color-feedback-success-fg: #2A6042;
+  --color-feedback-success-bg: #E2EFE6;
+  --color-feedback-error-fg: #8A2A26;
+  --color-feedback-error-bg: #F7E4E2;
+  --color-feedback-info-fg: #27527E;
+  --color-feedback-info-bg: #E1EAF3;
+  --color-feedback-warning-fg: #7A5312;
+  --color-feedback-warning-bg: #F6EBD6;
+  --color-focus-ring: #27527E;
+
+  --font-body: 'Atkinson Hyperlegible', 'Verdana', 'Tahoma', sans-serif;
+  --font-heading: 'Atkinson Hyperlegible', 'Verdana', 'Tahoma', sans-serif;
+  --font-mono: 'SFMono-Regular', 'Consolas', monospace;
+  --text-body: 1.0625rem;
+  --text-body-small: 0.9375rem;
+  --text-caption: 0.8125rem;
+  --text-title: 1.5rem;
+  --text-display: 2.375rem;
+  --leading-body: 1.6;
+  --leading-reading: 1.8;
+  --leading-title: 1.25;
+  --spacing-inline-xs: 0.25rem;
+  --spacing-inline-sm: 0.5rem;
+  --spacing-inline-md: 1rem;
+  --spacing-stack-sm: 0.75rem;
+  --spacing-stack-md: 1.5rem;
+  --spacing-stack-lg: 3rem;
+  --spacing-page-gutter: 1.5rem;
+  --radius-control: 0.5rem;
+  --radius-card: 0.875rem;
+  --radius-pill: 9999px;
+  --ol-border-hairline: 0.0625rem;
+  --ol-border-focus: 0.1875rem;
+  --ol-duration-fast: 120ms;
+  --ol-duration-normal: 220ms;
+  --ol-size-touch-target: 2.75rem;
+  --ol-size-reading-measure: 68ch;
+}
+
+@layer base {
+  :root {
+    /* Taille de texte réglable : un seul point d'entrée, utilisé par html{font-size} */
+    --ol-text-scale: 1;
+    --ol-button-primary-bg: var(--color-surface-inverse);
+    --ol-button-primary-fg: var(--color-text-on-inverse);
+    --ol-button-secondary-bg: var(--color-surface-card);
+    --ol-button-secondary-fg: var(--color-text-primary);
+    --ol-button-secondary-border: var(--color-border-default);
+    --ol-button-radius: var(--radius-control);
+    --ol-button-padding-block: var(--spacing-inline-sm);
+    --ol-button-padding-inline: var(--spacing-inline-md);
+    --ol-button-min-size: var(--ol-size-touch-target);
+    --ol-card-bg: var(--color-surface-card);
+    --ol-card-border: var(--color-border-subtle);
+    --ol-card-radius: var(--radius-card);
+    --ol-card-padding: var(--spacing-stack-md);
+    --ol-field-bg: var(--color-surface-card);
+    --ol-field-border: var(--color-border-default);
+    --ol-field-fg: var(--color-text-primary);
+    --ol-field-radius: var(--radius-control);
+    --ol-reading-bg: var(--color-surface-page);
+    --ol-reading-fg: var(--color-text-primary);
+    --ol-reading-leading: var(--leading-reading);
+    --ol-reading-measure: var(--ol-size-reading-measure);
+  }
+
+  /* Thème sombre : seules les couleurs semantic changent. */
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme='light']) {
+      --color-surface-page: #1B1815;
+      --color-surface-card: #2E2A25;
+      --color-surface-sunken: #2E2A25;
+      --color-surface-inverse: #FAF8F5;
+      --color-text-primary: #FAF8F5;
+      --color-text-secondary: #E5E0D7;
+      --color-text-muted: #CFC8BB;
+      --color-text-on-inverse: #1B1815;
+      --color-text-link: #E1EAF3;
+      --color-border-subtle: #47413A;
+      --color-border-default: #625A4F;
+      --color-border-strong: #A49B8E;
+      --color-feedback-success-fg: #E2EFE6;
+      --color-feedback-success-bg: #2A6042;
+      --color-feedback-error-fg: #F7E4E2;
+      --color-feedback-error-bg: #8A2A26;
+      --color-feedback-info-fg: #E1EAF3;
+      --color-feedback-info-bg: #27527E;
+      --color-feedback-warning-fg: #F6EBD6;
+      --color-feedback-warning-bg: #7A5312;
+      --color-focus-ring: #E1EAF3;
+    }
+  }
+
+  :root[data-theme='dark'] {
+    --color-surface-page: #1B1815;
+    --color-surface-card: #2E2A25;
+    --color-surface-sunken: #2E2A25;
+    --color-surface-inverse: #FAF8F5;
+    --color-text-primary: #FAF8F5;
+    --color-text-secondary: #E5E0D7;
+    --color-text-muted: #CFC8BB;
+    --color-text-on-inverse: #1B1815;
+    --color-text-link: #E1EAF3;
+    --color-border-subtle: #47413A;
+    --color-border-default: #625A4F;
+    --color-border-strong: #A49B8E;
+    --color-feedback-success-fg: #E2EFE6;
+    --color-feedback-success-bg: #2A6042;
+    --color-feedback-error-fg: #F7E4E2;
+    --color-feedback-error-bg: #8A2A26;
+    --color-feedback-info-fg: #E1EAF3;
+    --color-feedback-info-bg: #27527E;
+    --color-feedback-warning-fg: #F6EBD6;
+    --color-feedback-warning-bg: #7A5312;
+    --color-focus-ring: #E1EAF3;
+  }
+}

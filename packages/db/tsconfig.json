@@ -1,0 +1,4 @@
+{
+  "extends": "@over-learn/config/tsconfig.base.json",
+  "include": ["src"]
+}

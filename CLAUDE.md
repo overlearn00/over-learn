@@ -1,0 +1,77 @@
+# Over'Learn — instructions projet
+
+App éducative pour élèves français (CP → Terminale) : français, anglais, mathématiques.
+Lire `docs/brief-phase-0.md` pour le périmètre en cours, `TACHES.md` pour l'état d'avancement.
+
+## Contexte produit (décidé — ne pas changer sans accord d'Ibrahima)
+
+- V1 = **web d'abord** (familles + admin + landing), puis iOS natif (Swift/SwiftUI), puis Android natif (Kotlin/Compose).
+- Backend unique : **Supabase** (Postgres + Auth + Storage + Edge Functions), **région EU**. Hébergement web : **Vercel**.
+- Un compte **parent** possède un ou plusieurs **profils enfants**. Les enfants n'ont pas de compte.
+- Rôles staff : `admin`, `editor`, `tutor` (V2), `support`.
+- Le contenu est géré par **Aïda, non développeuse**, depuis l'admin. Donc : rien qui exige une migration ou un déploiement pour corriger un texte ou publier un exercice.
+- Types d'exercice : `reformulation`, `comprehension`, `positioning`. Chacun **avec son explication**.
+
+## Règles non négociables
+
+### 1. Rien en dur — textes
+
+- Aucun texte d'interface dans le code. Tout vient de la table `ui_strings` (`key` → texte par langue).
+- Fichier de repli français `packages/i18n/fallback.fr.json` **généré depuis la base** (`pnpm i18n:pull`), jamais édité à la main.
+- Langue par défaut `fr`. Traduction manquante → repli `fr`, jamais la clé brute à l'écran.
+- Champs traduisibles en base : **JSONB par langue** (`{"fr": "...", "en": "..."}`), `fr` obligatoire.
+- Dates, nombres, prix : `Intl` avec la locale. Jamais de format écrit à la main.
+- **RTL** (arabe plus tard) : propriétés logiques CSS uniquement (`margin-inline-start`, `padding-inline`, `inset-inline`). Jamais `left` / `right`.
+
+### 2. Rien en dur — style
+
+- Source unique : `packages/design-tokens/tokens.json`. Thème **gris neutre de remplacement** ; la charte arrive plus tard, ne pas inventer de couleur de marque.
+- 3 couches : primitives → sémantiques → composants. Un composant ne référence **jamais** une primitive directement.
+- Web : variables CSS + preset Tailwind générés. La palette Tailwind par défaut est **remplacée**, pas étendue.
+- Aucun `#rrggbb`, `rgb()`, ni `px` arbitraire dans le code applicatif.
+- Structure exportable vers Swift et Kotlin (stubs générés dès maintenant).
+- Fond de page : **gris chaud, jamais blanc pur** (lisibilité dys).
+
+### 3. Temps
+
+- **Jamais `now()` dans la logique métier.** Utiliser `app_now(parent_id)` : `now()` + décalage éventuel du compte.
+- Décalage autorisé **uniquement sur les comptes de test**, pour simuler des jours (séries, badges, expiration d'abonnement).
+
+### 4. Sécurité et vie privée (mineurs, RGPD)
+
+- **RLS activée sur chaque table, deny par défaut.** Sans exception, référentiels compris.
+- Un parent n'accède qu'aux données de **ses** enfants.
+- Les clients ne lisent que le contenu `published`.
+- Toute fonction `SECURITY DEFINER` : `set search_path = ''` + noms qualifiés (`public.x`).
+- La clé `service_role` **ne quitte jamais le serveur**. Aucune variable sensible sans préfixe `NEXT_PUBLIC_` lue côté client.
+- **Aucun analytics, aucune publicité, aucun traceur.**
+- Données enfant collectées : **prénom + niveau scolaire, rien d'autre**.
+- Consentement parental horodaté + version des CGU acceptée, stockés.
+- Suppression complète du compte en cascade disponible comme fonction SQL (`delete_account`).
+
+### 5. Accessibilité
+
+Contraste **WCAG AA** avec le thème neutre · navigation clavier complète · taille de texte réglable · police pensée pour les dys.
+
+## Où vit la logique
+
+Les règles métier vivent dans **Postgres** (fonctions SQL, RLS, triggers) ou dans des **Edge Functions**.
+**Pas dans Next.js** : web, iOS et Android partagent le même backend, une règle écrite côté web ne serait appliquée que sur un client sur trois.
+
+Next.js est une couche de présentation : rendu, formulaires, appels. Pas de calcul de badge, de série, de droit d'accès ni de prix côté app.
+
+## Façon de travailler avec Ibrahima
+
+- Ibrahima est développeur autodidacte : **expliquer le pourquoi** des choix importants, pas seulement le comment.
+- **Résumé final en français.**
+- Une décision d'architecture → un fichier dans `docs/adr/`.
+- Ne rien créer chez un tiers (projet Supabase, Vercel, dépôt distant, nom de domaine) sans accord explicite.
+- Fin de session : mettre `TACHES.md` à jour. Idée hors sujet → section Idées, jamais démarrée sans accord.
+
+## Conventions techniques
+
+- pnpm + Turborepo, TypeScript **strict**.
+- Une migration = un fichier horodaté dans `supabase/migrations/`, jamais modifié après coup.
+- Tests de sécurité en **pgTAP** : ils tentent l'accès interdit et vérifient l'échec.
+- La CI doit **échouer** sur : couleur en dur, texte en dur, propriété physique, table sans RLS, drift des tokens ou du fallback fr, contraste sous AA.
+- Commits en anglais, impératif, portée courte (`feat(tokens): ...`).

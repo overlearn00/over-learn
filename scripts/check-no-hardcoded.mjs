@@ -1,0 +1,161 @@
+#!/usr/bin/env node
+/**
+ * BARRIÈRES « RIEN EN DUR ».
+ *
+ * ESLint couvre le TypeScript. Ce script couvre ce qu'ESLint ne lit pas : le
+ * CSS, le SQL, et les fichiers de configuration. Il échoue avec la liste exacte
+ * des lignes fautives.
+ *
+ * Pourquoi un script plutôt qu'une relecture : une règle qu'on doit se rappeler
+ * de respecter est une règle déjà perdue. Celle-ci casse le build.
+ */
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join, relative, sep } from 'node:path';
+
+const ROOT = process.cwd();
+
+const IGNORED_DIRS = new Set([
+  'node_modules',
+  '.next',
+  '.turbo',
+  '.git',
+  'dist',
+  'generated',
+  'coverage',
+]);
+
+/** tokens.json EST la source des couleurs : c'est le seul endroit où un hex est légitime. */
+const ALLOWED_PATHS = [
+  'packages/design-tokens/tokens.json',
+  'packages/design-tokens/scripts',
+  'scripts/check-no-hardcoded.mjs',
+];
+
+/** Le seul fichier où now() est légitime dans un calcul : la définition d'app_now. */
+const NOW_ALLOWED_FILES = [
+  'supabase/migrations/20261106090400_app_time.sql',
+  'supabase/migrations/20261106090000_foundations_helpers.sql',
+  'supabase/seed.sql',
+];
+
+/**
+ * Les tests pgTAP ont besoin de now() : c'est exactement leur travail de
+ * comparer l'heure applicative à l'heure réelle, et de poser des fixtures.
+ */
+const NOW_ALLOWED_PREFIXES = ['supabase/tests/'];
+
+/** Une règle ne doit pas se déclencher sur un commentaire qui la décrit. */
+function isCommentLine(line) {
+  const trimmed = line.trim();
+  return (
+    trimmed.startsWith('//') ||
+    trimmed.startsWith('/*') ||
+    trimmed.startsWith('*') ||
+    trimmed.startsWith('--') ||
+    trimmed.startsWith('#')
+  );
+}
+
+const RULES = [
+  {
+    id: 'couleur-en-dur',
+    extensions: ['.ts', '.tsx', '.css', '.js', '.mjs'],
+    pattern: /#[0-9a-fA-F]{3,8}\b|\b(?:rgb|rgba|hsl|hsla)\(/,
+    message: 'couleur écrite en dur — utiliser un token (var(--color-…))',
+  },
+  {
+    id: 'taille-en-dur',
+    extensions: ['.ts', '.tsx', '.css'],
+    pattern: /\b\d+(?:\.\d+)?px\b/,
+    message: "taille en px — utiliser un token d'espacement ou de typographie",
+  },
+  {
+    id: 'propriete-physique',
+    extensions: ['.ts', '.tsx', '.css'],
+    pattern:
+      /(?:^|[^-\w])(?:margin|padding|border|inset)-(?:left|right)\b|(?:^|[^-\w])(?:left|right)\s*:|\b(?:marginLeft|marginRight|paddingLeft|paddingRight|borderLeft|borderRight)\b|text-align\s*:\s*(?:left|right)\b/,
+    message:
+      'propriété physique (left/right) — utiliser la propriété logique (inline-start / inline-end), sinon la mise en page casse en RTL',
+  },
+  {
+    id: 'now-hors-app-now',
+    extensions: ['.sql'],
+    pattern: /\bnow\s*\(\s*\)/,
+    message:
+      'now() dans du SQL — la logique métier doit appeler app_now(parent_id) pour rester simulable',
+    skipLine: (line) => /default\s+now\s*\(\s*\)/i.test(line) || /^\s*--/.test(line),
+    allowedFiles: NOW_ALLOWED_FILES,
+  },
+  {
+    id: 'cle-secrete-exposee',
+    extensions: ['.ts', '.tsx'],
+    pattern: /NEXT_PUBLIC_[A-Z_]*(?:SECRET|SERVICE_ROLE|PRIVATE)/,
+    message: 'clé secrète préfixée NEXT_PUBLIC_ — elle finirait dans le bundle navigateur',
+  },
+];
+
+function isIgnored(path) {
+  const rel = relative(ROOT, path);
+  if (rel.split(sep).some((part) => IGNORED_DIRS.has(part))) return true;
+  return ALLOWED_PATHS.some((allowed) => rel === allowed || rel.startsWith(`${allowed}${sep}`));
+}
+
+function* walk(dir) {
+  for (const entry of readdirSync(dir)) {
+    const full = join(dir, entry);
+    if (isIgnored(full)) continue;
+    const stats = statSync(full);
+    if (stats.isDirectory()) yield* walk(full);
+    else yield full;
+  }
+}
+
+const failures = [];
+let scanned = 0;
+
+for (const file of walk(ROOT)) {
+  const rel = relative(ROOT, file);
+  const ext = file.slice(file.lastIndexOf('.'));
+  const applicable = RULES.filter((rule) => {
+    if (!rule.extensions.includes(ext)) return false;
+    if ((rule.allowedFiles ?? []).includes(rel)) return false;
+    if (rule.id === 'now-hors-app-now' && NOW_ALLOWED_PREFIXES.some((p) => rel.startsWith(p))) {
+      return false;
+    }
+    return true;
+  });
+  if (applicable.length === 0) continue;
+
+  scanned += 1;
+  const lines = readFileSync(file, 'utf8').split('\n');
+  lines.forEach((line, index) => {
+    if (isCommentLine(line)) return;
+    for (const rule of applicable) {
+      if (rule.skipLine?.(line)) continue;
+      if (rule.pattern.test(line)) {
+        failures.push({
+          file: rel,
+          line: index + 1,
+          rule: rule.id,
+          message: rule.message,
+          text: line.trim(),
+        });
+      }
+    }
+  });
+}
+
+if (failures.length > 0) {
+  console.error(`Barrières « rien en dur » : ${failures.length} violation(s).\n`);
+  for (const f of failures) {
+    console.error(`  ${f.file}:${f.line}  [${f.rule}]  ${f.message}`);
+    console.error(`      ${f.text}`);
+  }
+  console.error('\nCes règles viennent de CLAUDE.md. Pour un cas légitime, ajouter le chemin');
+  console.error(
+    'à ALLOWED_PATHS dans scripts/check-no-hardcoded.mjs, avec la raison en commentaire.',
+  );
+  process.exit(1);
+}
+
+console.log(`Barrières « rien en dur » : ${scanned} fichiers contrôlés, aucune violation.`);
