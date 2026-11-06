@@ -6,7 +6,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(26);
+select plan(28);
 
 -- Fixtures : un parent sans consentement et sans code, et un éditeur.
 insert into auth.users (
@@ -24,6 +24,15 @@ insert into auth.users (
 
 insert into public.staff_members (user_id, role)
 values ('00000000-0000-4000-8000-0000000c0002', 'editor');
+
+-- Le parent neuf est un COMPTE DE TEST décalé de deux jours : c'est ce qui
+-- permet de vérifier, plus bas, que la date de consentement ne suit PAS
+-- l'heure simulée. Une date opposable ne se décale pas.
+update public.parents set is_test_account = true
+ where id = '00000000-0000-4000-8000-0000000c0001';
+
+insert into public.app_time_offsets (parent_id, offset_seconds)
+values ('00000000-0000-4000-8000-0000000c0001', 172800);
 
 -- --- Les fonctions internes ne sont pas à la portée des clients -----------
 select is(
@@ -164,6 +173,26 @@ select is(
       and privacy_version = 'confidentialite-2026-01'),
   1,
   'La ligne de consentement porte les versions exactes acceptées'
+);
+
+-- --- La date de consentement suit l'horloge réelle ------------------------
+-- Ce compte est décalé de deux jours (app_now). La date enregistrée doit
+-- pourtant être celle de maintenant : c'est une date opposable, point de
+-- départ de délais légaux, et elle ne se simule pas.
+select cmp_ok(
+  (select abs(extract(epoch from (consented_at - now())))::int
+     from public.consents
+    where parent_id = '00000000-0000-4000-8000-0000000c0001'),
+  '<',
+  60,
+  'consented_at est posé sur l''horloge réelle, pas sur l''heure simulée du compte'
+);
+
+select cmp_ok(
+  (select abs(extract(epoch from (public.app_now('00000000-0000-4000-8000-0000000c0001') - now())))::int),
+  '>',
+  86400,
+  'et le compte est bien décalé : sans cela, le test précédent ne prouverait rien'
 );
 
 -- Consentement donné, mais toujours pas de code parental.

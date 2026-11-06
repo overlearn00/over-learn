@@ -45,6 +45,11 @@ const NOW_ALLOWED_FILES = [
   // CGU est GLOBALE ; si elle suivait app_now, un compte de test décalé lirait
   // un texte non encore publié et consentirait à une version inexistante.
   'supabase/migrations/20261106150100_legal_documents.sql',
+  // Audit phase 1, point 4 : l'âge de la connexion et la date de consentement
+  // se mesurent sur l'horloge RÉELLE. amr est horodaté par le serveur
+  // d'authentification, et une date de consentement est opposable : les deux
+  // sortent du domaine de app_now. Raisonnement complet dans l'ADR 0005.
+  'supabase/migrations/20261106160000_login_age_real_clock.sql',
   'supabase/migrations/20261106150600_legal_documents_first_version.sql',
   'supabase/migrations/20261106090000_foundations_helpers.sql',
   'supabase/seed.sql',

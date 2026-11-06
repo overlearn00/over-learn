@@ -6,12 +6,15 @@
 -- passe du compte, et on le vérifie par la fraîcheur du jeton, pas en le
 -- relisant nous-mêmes.
 --
--- Le temps est simulé par app_now : avancer l'heure d'un compte de test vieillit
--- la connexion. Aucun test n'attend cinq minutes.
+-- L'âge se lit dans `amr`, la trace d'authentification signée par Supabase, et
+-- se compare à l'horloge RÉELLE. Vieillir une connexion dans un test consiste
+-- donc à écrire un horodatage passé dans `amr` — plus direct que de décaler
+-- l'heure d'un compte de test, et surtout fidèle : c'est bien le serveur
+-- d'authentification qui date cet événement.
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(14);
+select plan(17);
 
 insert into auth.users (
   instance_id, id, aud, role, email, encrypted_password, created_at, updated_at,
@@ -24,15 +27,8 @@ insert into auth.users (
   '', '', '', '', '', '', '', ''
 );
 
--- Compte de test : c'est ce qui autorise le décalage d'heure.
-update public.parents set is_test_account = true
- where id = '00000000-0000-4000-8000-0000000f0001';
-
-insert into public.app_time_offsets (parent_id, offset_seconds)
-values ('00000000-0000-4000-8000-0000000f0001', 0);
-
--- Jeton AVEC trace d'authentification par mot de passe, émis maintenant.
-create or replace function pg_temp.claims(p_login_epoch numeric)
+-- Jeton AVEC trace d'authentification, dont on choisit la méthode et la date.
+create or replace function pg_temp.claims(p_method text, p_age_seconds integer)
 returns void
 language sql
 as $$
@@ -41,9 +37,16 @@ as $$
     json_build_object(
       'sub', '00000000-0000-4000-8000-0000000f0001',
       'role', 'authenticated',
-      'iat', p_login_epoch,
+      -- `iat` est délibérément TOUJOURS récent dans ces tests : il est réécrit
+      -- à chaque rafraîchissement de jeton. S'il comptait encore, les cas
+      -- « connexion ancienne » ci-dessous passeraient, et la fenêtre de
+      -- fraîcheur ne vaudrait rien.
+      'iat', floor(extract(epoch from now())),
       'amr', json_build_array(
-        json_build_object('method', 'password', 'timestamp', p_login_epoch)
+        json_build_object(
+          'method', p_method,
+          'timestamp', floor(extract(epoch from now())) - p_age_seconds
+        )
       )
     )::text,
     true
@@ -51,7 +54,7 @@ as $$
 $$;
 
 set local role authenticated;
-select pg_temp.claims(floor(extract(epoch from now())));
+select pg_temp.claims('password', 0);
 
 -- --- Connexion fraîche ----------------------------------------------------
 select cmp_ok(
@@ -80,21 +83,25 @@ select throws_ok(
   'Un code mal formé est refusé avant toute considération de fraîcheur'
 );
 
--- --- Connexion devenue ancienne -------------------------------------------
--- On avance l'heure applicative de dix minutes : la connexion a donc dix
--- minutes d'âge, sans que personne n'ait attendu.
-reset role;
-update public.app_time_offsets set offset_seconds = 600
- where parent_id = '00000000-0000-4000-8000-0000000f0001';
+-- --- Connexion par un autre moyen accepté ---------------------------------
+-- « Se connecter avec Apple » arrivera avec la version iOS. Sans cette
+-- méthode, ces comptes n'auraient aucune sortie de secours.
+select pg_temp.claims('oauth', 30);
 
-set local role authenticated;
-select pg_temp.claims(floor(extract(epoch from now())));
+select is(
+  public.reset_parent_pin('5555'),
+  'ok',
+  'Une connexion par fournisseur externe (oauth) ouvre la même porte'
+);
+
+-- --- Connexion ancienne ---------------------------------------------------
+select pg_temp.claims('password', 600);
 
 select cmp_ok(
   public.auth_login_age_seconds(),
   '>',
   500,
-  'Le décalage du compte de test vieillit la connexion'
+  'Une authentification datée de dix minutes est vue comme telle'
 );
 
 select throws_ok(
@@ -105,7 +112,7 @@ select throws_ok(
 );
 
 select is(
-  public.verify_parent_pin('1111'),
+  public.verify_parent_pin('5555'),
   true,
   'Le code précédent est toujours en place : le refus n''a rien changé'
 );
@@ -117,19 +124,16 @@ select throws_ok(
   'Une connexion ancienne ne peut pas non plus supprimer le compte (OL004)'
 );
 
--- --- Jeton sans trace d'authentification ----------------------------------
--- Cas du jeton minimal : on refuse, plutôt que de considérer « frais par
--- défaut ». Un doute sur la fraîcheur doit fermer la porte, pas l'ouvrir.
-reset role;
-update public.app_time_offsets set offset_seconds = 0
- where parent_id = '00000000-0000-4000-8000-0000000f0001';
-
-set local role authenticated;
+-- --- `iat` ne rajeunit RIEN -----------------------------------------------
+-- Le défaut corrigé par l'audit : `iat` est réécrit à chaque rafraîchissement
+-- de jeton, donc toutes les heures au plus tard. S'il servait de repli, une
+-- session vieille de trois jours se présenterait comme neuve.
 select set_config(
   'request.jwt.claims',
   json_build_object(
     'sub', '00000000-0000-4000-8000-0000000f0001',
-    'role', 'authenticated'
+    'role', 'authenticated',
+    'iat', floor(extract(epoch from now()))
   )::text,
   true
 );
@@ -137,18 +141,44 @@ select set_config(
 select is(
   public.auth_login_age_seconds(),
   null,
-  'Sans amr ni iat, l''âge de la connexion est inconnu'
+  'Un jeton SANS amr n''a pas d''âge connu, même avec un iat tout frais'
 );
 
 select throws_ok(
   $$select public.reset_parent_pin('3333')$$,
   'OL004',
   null,
-  'Un âge de connexion inconnu est traité comme une connexion ancienne'
+  'Un âge inconnu est traité comme une connexion ancienne, jamais comme récente'
+);
+
+-- Méthode inconnue : même traitement que l'absence de trace.
+select set_config(
+  'request.jwt.claims',
+  json_build_object(
+    'sub', '00000000-0000-4000-8000-0000000f0001',
+    'role', 'authenticated',
+    'amr', json_build_array(
+      json_build_object('method', 'refresh_token', 'timestamp', floor(extract(epoch from now())))
+    )
+  )::text,
+  true
+);
+
+select is(
+  public.auth_login_age_seconds(),
+  null,
+  'Un rafraîchissement de jeton n''est pas une authentification'
+);
+
+select throws_ok(
+  $$select public.reset_parent_pin('4444')$$,
+  'OL004',
+  null,
+  'Et il ne permet donc pas de changer le code (OL004)'
 );
 
 -- --- Le verrou de quinze minutes tombe à la réinitialisation --------------
-select pg_temp.claims(floor(extract(epoch from now())));
+select pg_temp.claims('password', 0);
 
 -- Cinq échecs : le compte se verrouille.
 select is(public.verify_parent_pin('0000'), false, 'Premier essai manqué');
@@ -160,7 +190,7 @@ select is(
 );
 
 select throws_ok(
-  $$select public.verify_parent_pin('1111')$$,
+  $$select public.verify_parent_pin('5555')$$,
   'OL001',
   null,
   'Le code est verrouillé après cinq échecs, même avec le bon code (OL001)'
@@ -169,7 +199,7 @@ select throws_ok(
 -- Le mot de passe est une preuve plus forte que le code : la réinitialisation
 -- lève le verrou.
 select is(
-  public.reset_parent_pin('4444'),
+  public.reset_parent_pin('6666'),
   'ok',
   'Une connexion fraîche réinitialise le code malgré le verrouillage, et le lève'
 );
