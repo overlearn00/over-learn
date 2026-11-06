@@ -39,7 +39,8 @@ async function probeTime(locale: Locale): Promise<Row[]> {
 
   const { client, userId } = await createSignedInClient(parentA.email, parentA.password);
 
-  const real = await client.rpc('app_now', { p_parent_id: null });
+  // Sans argument : app_now rend l'heure réelle (le paramètre a une valeur par défaut).
+  const real = await client.rpc('app_now', {});
   const shifted = await client.rpc('app_now', { p_parent_id: userId });
 
   if (real.error || shifted.error) {

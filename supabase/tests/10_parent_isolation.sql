@@ -78,10 +78,13 @@ reset role;
 set local role anon;
 select set_config('request.jwt.claims', json_build_object('role', 'anon')::text, true);
 
-select is(
-  (select count(*)::int from public.children),
-  0,
-  'Un visiteur anonyme ne voit aucun enfant'
+-- Le visiteur anonyme ne se heurte même pas à la RLS : il n'a aucun privilège
+-- SELECT sur children. Le refus arrive une couche plus tôt, c'est mieux.
+select throws_ok(
+  $$select count(*) from public.children$$,
+  '42501',
+  null,
+  'Un visiteur anonyme n''a aucun privilège sur les profils enfants'
 );
 
 select throws_ok(

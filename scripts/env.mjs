@@ -2,7 +2,10 @@
 // où ajouter un paquet pour lire trois lignes n'aurait pas de sens.
 import { existsSync, readFileSync } from 'node:fs';
 
-export function loadEnvFiles(files = ['.env.local', '.env']) {
+// Next.js lit les variables depuis le dossier de l'app, pas depuis la racine du
+// monorepo : le fichier de référence est donc apps/web/.env.local, et les
+// scripts racine vont le chercher là plutôt que d'en imposer un second.
+export function loadEnvFiles(files = ['apps/web/.env.local', '.env.local', '.env']) {
   for (const file of files) {
     if (!existsSync(file)) continue;
     for (const rawLine of readFileSync(file, 'utf8').split('\n')) {

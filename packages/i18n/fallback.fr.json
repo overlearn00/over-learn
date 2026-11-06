@@ -1,1 +1,23 @@
-{}
+{
+  "app.name": "Over'Learn",
+  "common.direction": "Sens d'écriture",
+  "common.language": "Langue",
+  "common.no": "Non",
+  "common.yes": "Oui",
+  "foundations.action.decreaseText": "Réduire le texte",
+  "foundations.action.increaseText": "Agrandir le texte",
+  "foundations.action.resetText": "Taille par défaut",
+  "foundations.intro": "Cette page ne sert qu'à vérifier la plomberie : tokens, textes, heure applicative et cloisonnement des données.",
+  "foundations.label.childrenSeen": "Enfants visibles",
+  "foundations.label.draftExercises": "Brouillons visibles",
+  "foundations.label.publishedExercises": "Exercices publiés visibles",
+  "foundations.label.realTime": "Heure réelle",
+  "foundations.label.shiftedTime": "Heure du compte de test",
+  "foundations.missingDemo": "Clé absente volontairement pour montrer le repli",
+  "foundations.section.reading": "Confort de lecture",
+  "foundations.section.rls": "Cloisonnement des données",
+  "foundations.section.strings": "Textes d'interface",
+  "foundations.section.time": "Heure applicative",
+  "foundations.section.tokens": "Tokens de design",
+  "foundations.title": "Vérification des fondations"
+}

@@ -159,15 +159,22 @@ begin
       (v_admin,    'admin@overlearn.test',    'demo-admin')
     ) as t(id, email, password)
   loop
+    -- Les colonnes de jetons doivent valoir '' et non NULL : GoTrue les lit en
+    -- chaînes non nullables et renvoie sinon « Database error querying schema »
+    -- à la connexion. Erreur invisible en SQL, fatale à l'authentification.
     insert into auth.users (
       instance_id, id, aud, role, email, encrypted_password,
       email_confirmed_at, created_at, updated_at,
-      raw_app_meta_data, raw_user_meta_data, is_sso_user, is_anonymous
+      raw_app_meta_data, raw_user_meta_data, is_sso_user, is_anonymous,
+      confirmation_token, recovery_token, email_change,
+      email_change_token_new, email_change_token_current,
+      phone_change, phone_change_token, reauthentication_token
     ) values (
       v_instance, v_user.id, 'authenticated', 'authenticated', v_user.email,
       extensions.crypt(v_user.password, extensions.gen_salt('bf')),
       now(), now(), now(),
-      '{"provider":"email","providers":["email"]}', '{}', false, false
+      '{"provider":"email","providers":["email"]}', '{}', false, false,
+      '', '', '', '', '', '', '', ''
     );
 
     insert into auth.identities (

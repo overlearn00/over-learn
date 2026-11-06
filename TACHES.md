@@ -2,12 +2,8 @@
 
 ## En cours
 
-- [ ] **Phase 0 — vérification base de données bloquée par Docker.**
-      Le démon Docker ne répond plus (`docker ps` reste muet), donc
-      `supabase db reset`, `supabase test db`, `pnpm db:types` et `pnpm i18n:pull`
-      n'ont pas pu tourner. Tout le code est écrit ; il reste à l'exécuter.
-      → Redémarrer Docker Desktop, puis :
-      `supabase start && pnpm db:reset && pnpm db:test && pnpm db:types && pnpm i18n:pull`
+- [ ] **Phase 0 terminée et vérifiée.** Prochaine étape à décider avec Ibrahima :
+      phase 1 (premiers écrans) ou mise en ligne (migrations vers le projet Paris + Vercel).
 
 ## Fait
 
@@ -34,16 +30,32 @@
 - [x] 2026-11-06 — **I. Docs** : README, `.env.example`, 7 ADR
 - [x] 2026-11-06 — Chaîne locale verte : `pnpm verify` (tokens, contraste,
       barrières, format, lint, typecheck, build)
+- [x] 2026-11-06 — Docker redémarré, base locale montée : 7 migrations + seed
+      appliqués sans erreur
+- [x] 2026-11-06 — **30 tests pgTAP au vert**, dont 3 corrections de tests faux
+      (anonyme refusé par les privilèges et non par la RLS ; comptages pollués
+      par le seed ; écriture RLS sans effet plutôt qu'en erreur)
+- [x] 2026-11-06 — `database.types.ts` (408 lignes) et `fallback.fr.json`
+      (21 textes) générés depuis la base
+- [x] 2026-11-06 — **Page `/foundations` vérifiée** : heure décalée de 2 jours,
+      famille A 2 enfants / famille B 1 enfant / lecture croisée 0 / anonyme 0,
+      3 exercices publiés et 0 brouillon, repli français en page anglaise
+- [x] 2026-11-06 — Barrières prouvées : couleur, `px` et texte en dur font
+      échouer `pnpm guards` et `pnpm lint`
+- [x] 2026-11-06 — Projet Supabase distant `over-learn` créé (Paris, eu-west-3,
+      ref `rpqlcqtzoeqyaajoxlrz`) et dépôt privé `overlearn00/over-learn` poussé
+- [x] 2026-11-06 — Correction : `.env.local` vit dans `apps/web/`, pas à la
+      racine — Next.js lit les variables depuis le dossier de l'app
 
-## À faire (après déblocage de Docker)
+## À faire
 
-- [ ] Appliquer migrations + seed, exécuter les tests pgTAP
-- [ ] Régénérer `database.types.ts` et `fallback.fr.json` (aujourd'hui `{}`)
-- [ ] Ouvrir `/foundations` et constater les 4 preuves (tokens, textes, heure
-      décalée, cloisonnement RLS)
-- [ ] Vérifier à la main qu'une couleur en dur, un texte dans le JSX et une
-      table sans RLS font bien **échouer** la CI
-- [ ] Premier commit (rien n'est committé pour l'instant)
+- [ ] Appliquer les migrations sur le projet distant Paris (`supabase link` puis
+      `supabase db push`) — **sans le seed** : les comptes de démonstration
+      n'ont rien à faire sur une base distante
+- [ ] Donner au CLI Supabase l'accès au projet `over-learn` (il est authentifié
+      sur le compte perso d'Ibrahima, qui ne voit pas ce projet)
+- [ ] Déploiement Vercel
+- [ ] Lancer la CI sur GitHub et constater qu'elle passe
 
 ## Décisions à trancher
 

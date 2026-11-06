@@ -24,7 +24,7 @@ Prérequis : Node 24+, pnpm 12+, Supabase CLI 3+, Docker en marche.
 
 ```bash
 pnpm install
-cp .env.example .env.local
+cp .env.example apps/web/.env.local
 supabase start                 # affiche les clés locales
 # coller la clé publiable dans .env.local
 pnpm db:reset                  # migrations + contenu de démonstration
