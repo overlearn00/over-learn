@@ -5,7 +5,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(16);
+select plan(17);
 
 -- ------------------------------------------------------------- fixtures
 insert into auth.users (
@@ -48,9 +48,18 @@ select set_config(
 );
 
 select is(
-  public.has_active_access('00000000-0000-4000-8000-00000004a001'),
+  (public.access_state() ->> 'has_access')::boolean,
   true,
   'Un compte tout neuf a accès : l''essai gratuit court depuis sa création'
+);
+
+-- La fonction de fond n'est plus exécutable par un client : il n'a aucune
+-- raison de demander l'état d'accès d'un identifiant qu'il aurait deviné.
+select throws_ok(
+  $$select public.has_active_access('00000000-0000-4000-8000-00000004a001')$$,
+  '42501',
+  null,
+  'has_active_access est interne : les clients passent par access_state, qui vérifie l''appelant'
 );
 
 select is(
@@ -74,7 +83,7 @@ select set_config(
 );
 
 select is(
-  public.has_active_access('00000000-0000-4000-8000-00000004a002'),
+  (public.access_state() ->> 'has_access')::boolean,
   false,
   'Soixante jours plus tard, sans abonnement, l''accès est fermé'
 );
@@ -99,7 +108,7 @@ select set_config(
 );
 
 select is(
-  public.has_active_access('00000000-0000-4000-8000-00000004a002'),
+  (public.access_state() ->> 'has_access')::boolean,
   true,
   'Un abonnement actif rouvre l''accès'
 );
@@ -123,7 +132,7 @@ select set_config(
 );
 
 select is(
-  public.has_active_access('00000000-0000-4000-8000-00000004a002'),
+  (public.access_state() ->> 'has_access')::boolean,
   true,
   'Résilié mais encore dans la période payée : l''accès reste ouvert — couper un service déjà payé serait du vol'
 );
@@ -142,7 +151,7 @@ select set_config(
 );
 
 select is(
-  public.has_active_access('00000000-0000-4000-8000-00000004a002'),
+  (public.access_state() ->> 'has_access')::boolean,
   false,
   'Période écoulée : l''accès se ferme'
 );
@@ -215,7 +224,7 @@ select set_config(
 );
 
 select is(
-  public.has_active_access('00000000-0000-4000-8000-00000004a001'),
+  (public.access_state() ->> 'has_access')::boolean,
   false,
   'Essai réglé à zéro : le compte neuf n''a plus accès — la durée vient bien de la base'
 );

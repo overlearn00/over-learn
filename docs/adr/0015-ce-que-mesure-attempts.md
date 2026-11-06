@@ -54,6 +54,24 @@ réponse relue n'ose plus se tromper, et un exercice où l'on n'ose plus se
 tromper n'apprend rien. Le réglage existe — une famille peut vouloir le
 détail — mais il se change en base, pas dans un écran, et il est écrit.
 
+### L'entretien est PROGRAMMÉ, pas seulement écrit
+
+Deux tâches `pg_cron`, posées par migration :
+
+| Tâche                        | Cadence             | Pourquoi cette cadence                                                                                                                  |
+| ---------------------------- | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `close_abandoned_sessions()` | toutes les 15 min   | Le seuil d'abandon est en minutes ; passer toutes les heures laisserait une série « en cours » bien après que l'enfant a fermé l'écran. |
+| `purge_attempt_details()`    | chaque nuit, 3 h 17 | Heure décalée volontairement : à 3 h 00 pile, toute l'infrastructure du monde se réveille en même temps.                                |
+
+Ajouté après l'audit de la phase 2, qui a relevé que les deux fonctions
+existaient, étaient testées, et n'étaient appelées par personne. Une durée de
+conservation qu'aucune tâche n'applique n'est pas une politique de
+conservation, c'est une intention — et l'écrire dans un ADR sans la brancher
+aurait été pire que de ne rien écrire.
+
+`pg_cron` tourne dans la base : rien à déployer ni à surveiller ailleurs. Un
+test pgTAP vérifie que les deux tâches existent et sont actives.
+
 ### Les réponses brutes ne sont pas gardées indéfiniment
 
 `purge_attempt_details()` efface `answer` et `client_elapsed_ms` au-delà de

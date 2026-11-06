@@ -24,7 +24,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "content-schema:build": "pnpm --filter @over-learn/content-schema run build",
-    "db:schema-drift": "node scripts/check-content-schema-drift.mjs"
+    "db:schema-drift": "node scripts/check-content-schema-drift.mjs",
+    "e2e:webhook": "pnpm --filter @over-learn/web exec playwright test --config playwright.webhook.config.ts"
   },
   "devDependencies": {
     "prettier": "3.9.10",
