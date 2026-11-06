@@ -55,6 +55,9 @@
       depuis `supabase status -o env`
 - [x] 2026-11-06 — Document de référence rétabli : le Pitch, **CP→Terminale**,
       les douze niveaux actifs
+- [x] 2026-11-06 — **Contournement du verrou fermé** : `set_parent_pin` rend
+      `ok` ou `wrong_current_pin` au lieu de lever une exception, qui annulait
+      l'échec enregistré — **87 tests pgTAP**, preuve aussi par l'API REST
 - [x] 2026-11-06 — **Code parental durci** : `pin_hash` n'est plus lisible
       (privilèges de colonne), changer le code exige le code actuel,
       cinq échecs verrouillent quinze minutes sur l'heure applicative,

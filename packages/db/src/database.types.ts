@@ -329,7 +329,7 @@ isOneToOne: false
 { Args: { "p_roles": (Database["public"]['Enums']["staff_role"])[] }; Returns: boolean
                            },
 "set_parent_pin":
-{ Args: { "p_current_pin"?: string,"p_new_pin": string }; Returns: undefined
+{ Args: { "p_current_pin"?: string,"p_new_pin": string }; Returns: string
                            },
 "verify_parent_pin":
 { Args: { "p_pin": string }; Returns: boolean
