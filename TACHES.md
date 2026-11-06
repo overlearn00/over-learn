@@ -153,6 +153,13 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
 - [ ] Faire relire les textes CGU / confidentialité par un juriste avant toute
       mise en ligne (rédaction de travail, migration
       `20261106150600_legal_documents_first_version.sql`)
+- [ ] **Repli i18n à réparer** : quand la lecture de `ui_strings` échoue, l'app
+      lève une exception et renvoie 500 au lieu de retomber sur
+      `fallback.fr.json`. Constaté le 2026-11-06 sur le premier déploiement
+      Vercel, base distante encore vide : « Lecture de ui_strings impossible :
+      Could not find the table 'public.ui_strings' ». La cascade promise par
+      `CLAUDE.md` (langue → fr base → fr embarqué) doit couvrir aussi la panne
+      de base, sinon un hoquet de Supabase coupe le site entier.
 - [ ] Vérifier le parcours au lecteur d'écran (VoiceOver) et au clavier seul
 - [ ] Définir `OVERLEARN_COOKIE_SECRET` sur l'environnement de production
 
@@ -165,12 +172,23 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       plan Hobby refuse de déployer un commit dont l'auteur n'est pas membre
       de l'équipe.
 
-- [ ] Appliquer les migrations sur le projet distant Paris (`supabase link` puis
-      `supabase db push`) — **sans le seed** : les comptes de démonstration
-      n'ont rien à faire sur une base distante
-- [ ] Donner au CLI Supabase l'accès au projet `over-learn` (il est authentifié
-      sur le compte perso d'Ibrahima, qui ne voit pas ce projet)
-- [ ] Déploiement Vercel
+- [x] 2026-11-06 — **CLI Supabase reconnecté** sur le compte propriétaire
+      (`overlearn00@gmail.com`, via GitHub) et dépôt relié au projet
+      `rpqlcqtzoeqyaajoxlrz`
+- [x] 2026-11-06 — **33 migrations appliquées sur Paris**, **sans le seed**
+      (`supabase db push --remote` ; le CLI 3.0 vise la base locale par défaut,
+      `--remote` est obligatoire)
+- [x] 2026-11-06 — **Déploiement Vercel en ligne** : https://over-learn.vercel.app
+      Accueil et inscription servis, textes venant de `ui_strings` sur la base
+      distante
+- [ ] **Régler les URL d'authentification du projet distant** : `site_url` et
+      les redirections autorisées pointent encore sur `http://127.0.0.1:3000`.
+      Tant que ce n'est pas fait, les liens de confirmation d'adresse envoyés
+      par courriel renvoient le parent sur sa propre machine. **Bloquant avant
+      toute inscription réelle.**
+- [ ] Prévoir un projet Supabase distinct pour les déploiements de preview :
+      aujourd'hui les variables ne sont posées que sur Production, donc les
+      previews de PR ne tournent pas
 - [ ] Lancer la CI sur GitHub et constater qu'elle passe
 
 ## Décisions à trancher
