@@ -18,6 +18,15 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
 
 ### Phase 1 — comptes familles (2026-11-06)
 
+- [x] 2026-11-06 — **Audit de la PR traité** (5 points) : l'entrée en mode
+      enfant referme l'espace parent (un enfant pouvait sinon y entrer sans
+      code pendant trente minutes), une seule fonction valide toutes les
+      destinations de redirection (`/\evil.com` passait), l'âge de la connexion
+      ne lit plus `iat` (réécrit à chaque rafraîchissement) et accepte `oauth`,
+      date de consentement et fraîcheur de connexion sur l'horloge réelle
+      (exception écrite dans l'ADR 0005), secret de cookies dédié obligatoire
+      en production — **132 tests pgTAP** et **33 tests Playwright** au vert
+
 - [x] 2026-11-06 — **Numérotation des phases corrigée** : `TACHES.md`,
       `docs/plan-tables-restantes.md`, brief enregistré dans
       `docs/brief-phase-1.md` ; documents d'Aïda déplacés dans `docs/sources/`

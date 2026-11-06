@@ -42,8 +42,16 @@ d'expiration** :
 Le même mécanisme porte le second cookie applicatif, `ol_parent_unlocked`, qui
 retient que le code parental vient d'être validé (trente minutes).
 
-Le secret de signature est `OVERLEARN_COOKIE_SECRET`, avec repli sur la clé
-secrète Supabase : l'application ne doit jamais démarrer sans signature du tout.
+Le secret de signature est `OVERLEARN_COOKIE_SECRET`. En **production** il est
+obligatoire, et d'au moins 32 octets : l'application refuse de servir sans lui.
+
+Le repli sur la clé secrète Supabase, présent dans la première version, a été
+retiré de la production lors de l'audit. Réutiliser la clé qui contourne la RLS
+pour signer des cookies mélange deux rôles sans rapport : on ne peut plus la
+faire tourner sans invalider tous les cookies, ni changer la signature sans
+toucher à la clé la plus sensible du projet, et une seule fuite coûte deux
+fois. En développement le repli reste, pour qu'une base locale neuve démarre
+sans réglage supplémentaire.
 
 ## Conséquences
 

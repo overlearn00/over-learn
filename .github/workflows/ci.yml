@@ -165,6 +165,10 @@ jobs:
             printf 'NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=%s\n' "$PUBLISHABLE_KEY"
             printf 'SUPABASE_SECRET_KEY=%s\n' "$SECRET_KEY"
             printf 'OVERLEARN_APP_URL=http://127.0.0.1:3000\n'
+            # `next start` tourne en NODE_ENV=production : le secret de
+            # signature des cookies est alors obligatoire (au moins 32 octets).
+            # Jetable, régénéré à chaque exécution.
+            printf 'OVERLEARN_COOKIE_SECRET=%s\n' "$(openssl rand -base64 48)"
           } > apps/web/.env.local
 
       - name: Navigateur de test
