@@ -9,6 +9,11 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
 
 ## En cours
 
+- [ ] **Brief de la phase 2 écrit, prêt à coller dans Claude Code** :
+      `docs/brief-phase-2.md`. Trois PR attendues (2a contenu et jeu,
+      2b motivation, 2c abonnement). Bloquant avant 2c : Ibrahima crée le compte
+      Stripe en mode test. Entrée attendue d'Aïda : la vraie liste des thèmes
+      (le brief sème une liste provisoire en attendant).
 - [ ] **Phase 1 livrée en local, à relire par Ibrahima** (brief :
       `docs/brief-phase-1.md`, captures : `docs/screens/phase-1/`).
       Reste à décider : mise en ligne (migrations + Vercel) ou démarrage de la
@@ -131,8 +136,14 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
 - [ ] Tables restantes : `themes`, `media`, `attempts`, `student_badges`,
       `avatar_items`, `avatar_messages`, `subscriptions` (phase 2) et
       `tutor_leads` (phase 3) — chacune avec l'écran qui l'utilise
-- [ ] Décisions préalables : ce que mesure `attempts`, le protocole d'alerte
-      des `avatar_messages` (mineurs en détresse), la liste réelle des thèmes
+- [x] 2026-11-06 — **Décisions préalables tranchées** (par défaut, et toutes
+      modifiables sans migration) : ce que mesure `attempts`, pas de texte libre
+      de l'enfant vers l'avatar + carte d'aide permanente, thèmes en référentiel
+      éditable, avatar en SVG géométrique tokenisé, règles de badge en JSONB,
+      modèle Stripe. Tableau des défauts et de l'endroit où les changer :
+      `docs/brief-phase-2.md`
+- [ ] Reste à obtenir : la liste réelle des thèmes (Aïda) et le compte Stripe en
+      mode test (Ibrahima)
 
 ## À faire — phase 1, finitions
 
