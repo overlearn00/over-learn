@@ -181,11 +181,14 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
 - [x] 2026-11-06 — **Déploiement Vercel en ligne** : https://over-learn.vercel.app
       Accueil et inscription servis, textes venant de `ui_strings` sur la base
       distante
-- [ ] **Régler les URL d'authentification du projet distant** : `site_url` et
-      les redirections autorisées pointent encore sur `http://127.0.0.1:3000`.
-      Tant que ce n'est pas fait, les liens de confirmation d'adresse envoyés
-      par courriel renvoient le parent sur sa propre machine. **Bloquant avant
-      toute inscription réelle.**
+- [x] 2026-11-06 — **URL d'authentification du projet distant réglées** :
+      `Site URL` sur `https://over-learn.vercel.app`, redirections autorisées
+      `…/auth/callback` et `…/auth/callback**` (la seconde parce que l'app
+      ajoute `?next=/chemin`, et qu'un `*` simple ne franchit pas les barres
+      obliques)
+- [ ] **Essayer une vraie inscription** avec une adresse réelle : vérifier que
+      le courriel de confirmation arrive et que son lien ramène bien sur le
+      site en ligne
 - [ ] Prévoir un projet Supabase distinct pour les déploiements de preview :
       aujourd'hui les variables ne sont posées que sur Production, donc les
       previews de PR ne tournent pas
