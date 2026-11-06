@@ -620,6 +620,11 @@ isOneToOne: false
 "is_staff":
 { Args: { "p_roles": (Database["public"]['Enums']["staff_role"])[] }; Returns: boolean
                            },
+"maintenance_jobs":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "active": boolean,"jobname": string,"schedule": string
+            }[]
+                           },
 "mark_notifications_read":
 { Args: Record<PropertyKey, never>; Returns: number
                            },
@@ -655,6 +660,9 @@ isOneToOne: false
                            },
 "set_parent_pin":
 { Args: { "p_current_pin"?: string,"p_new_pin": string }; Returns: string
+                           },
+"staff_exercise_answer":
+{ Args: { "p_exercise_id": string }; Returns: string
                            },
 "start_attempt_session":
 { Args: { "p_child_id": string,"p_kind": Database["public"]['Enums']["attempt_session_kind"],"p_level_code"?: string,"p_subject_code"?: string,"p_text_id"?: string }; Returns: string
