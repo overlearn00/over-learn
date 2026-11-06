@@ -18,7 +18,7 @@
     "db:reset": "supabase db reset",
     "db:types": "node scripts/gen-db-types.mjs",
     "db:test": "supabase test db",
-    "verify": "pnpm tokens:build && pnpm tokens:check && pnpm guards && pnpm lint && pnpm typecheck && pnpm build",
+    "verify": "pnpm tokens:build && pnpm tokens:check && pnpm guards && pnpm format:check && pnpm lint && pnpm typecheck && pnpm build",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },

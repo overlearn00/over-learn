@@ -100,12 +100,15 @@ jobs:
           set -euo pipefail
           # Les clés locales sont lues depuis le CLI plutôt que recopiées :
           # une valeur en dur ici finirait par diverger de la pile Supabase.
-          eval "$(supabase status -o env)"
-          cp .env.example apps/web/.env.local
+          # `supabase status -o env` préfixe sa sortie d'une ligne de service :
+          # on ne garde que les affectations avant de les évaluer.
+          eval "$(supabase status -o env | grep -E '^[A-Z_]+=')"
+          # On n'part PAS de .env.example : ses lignes vides masqueraient les
+          # vraies valeurs écrites ensuite.
           {
-            printf '\nNEXT_PUBLIC_SUPABASE_URL=%s\n' "$API_URL"
+            printf 'NEXT_PUBLIC_SUPABASE_URL=%s\n' "$API_URL"
             printf 'NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=%s\n' "$PUBLISHABLE_KEY"
-          } >> apps/web/.env.local
+          } > apps/web/.env.local
           pnpm i18n:pull
           git diff --exit-code -- packages/i18n/fallback.fr.json
 

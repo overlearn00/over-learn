@@ -21,7 +21,9 @@ export function loadEnvFiles(files = ['apps/web/.env.local', '.env.local', '.env
       ) {
         value = value.slice(1, -1);
       }
-      if (process.env[key] === undefined) process.env[key] = value;
+      // Une valeur vide ne compte pas : sinon une ligne « CLE= » venant de
+      // .env.example masquerait la vraie valeur écrite plus bas dans le fichier.
+      if (value !== '' && !process.env[key]) process.env[key] = value;
     }
   }
 }
