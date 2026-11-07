@@ -1,6 +1,7 @@
 # ADR 0033 — Les outils de simulation vivent en base, et seulement pour les comptes de test
 
 **Date :** 2026-11-07 · **Statut :** accepté · **Phase :** 4
+**Révisé le 2026-11-07** après l'audit de la phase 4 (section « Durcissement »)
 
 ## Contexte
 
@@ -31,6 +32,10 @@ il n'y a rien à réécrire, et surtout rien à oublier de réécrire.
 Le décalage horaire était déjà refusé sur un compte réel par un trigger depuis
 la phase 0. La remise à zéro et la vue enfant appliquent la même règle, avec un
 code d'erreur lisible (`OL053`) plutôt qu'une violation de contrainte.
+
+> **Cette protection avait un trou, relevé à l'audit : rien n'empêchait de
+> transformer une famille réelle EN compte de test.** Voir « Durcissement »
+> plus bas.
 
 **Pourquoi cela compte plus qu'il n'y paraît :** « voir comme cet enfant » rend
 le détail du travail d'un enfant. Le `CLAUDE.md` est net — l'assistance ne lit
@@ -89,3 +94,74 @@ resterait « déjà prise » pour un compte invisible.
 - Ce qui n'est PAS couvert : un compte réel passé en compte de test par un
   administrateur verrait son heure déplaçable. C'est voulu — c'est la seule
   façon d'enquêter sur un compte à problème — et c'est tracé au journal.
+
+## Durcissement (audit de la phase 4)
+
+### Le défaut
+
+`setup_test_family` acceptait **n'importe quel compte parent existant**. Toutes
+les protections décrites plus haut vérifiaient QUI appelle — administrateur,
+second facteur franchi — et aucune ne vérifiait **SUR QUOI**.
+
+Un administrateur, ou une session d'administrateur volée, pouvait donc désigner
+une famille réelle : `is_test_account` passait à true, le code parental était
+écrasé, un consentement était inscrit à sa place. À partir de là, tout ce que
+cet ADR autorise sur un compte de test devenait permis sur une famille réelle —
+déplacer son heure, lire le travail de ses enfants, effacer leur progression.
+
+`createUser({ email_confirm: true })` acceptait de surcroît n'importe quelle
+adresse : rien n'empêchait de créer un compte sur l'adresse d'une vraie
+famille.
+
+**Un pouvoir légitime exercé sur la mauvaise cible reste une prise de
+contrôle.** C'est la leçon à retenir de ce défaut : l'autorisation et le
+périmètre sont deux questions différentes, et celle du périmètre avait été
+oubliée.
+
+### Quatre barrières, qui ne se recouvrent pas
+
+1. **Un domaine réservé.** Un compte de test porte une adresse dont le suffixe
+   figure dans le réglage `test_account_email_domains`
+   (`@test.overlearn.fr,.test` par défaut). Une adresse de famille réelle ne
+   peut donc pas être désignée, même par erreur de copier-coller. L'écran
+   vérifie l'adresse **avant** d'appeler `createUser` — un refus prononcé après
+   laisserait un compte orphelin et une adresse « déjà prise ».
+2. **Un compte neuf et vide.** Moins de dix minutes, aucun enfant, aucun
+   consentement, aucun abonnement. Même quelqu'un qui créerait un compte dans
+   le domaine réservé ne pourrait pas s'en servir pour s'emparer d'un compte
+   déjà vivant.
+3. **Un trigger sur `parents`,** qui est la vraie barrière : `is_test_account`
+   ne passe pas de false à true sur un compte qui ne remplit pas les deux règles
+   ci-dessus, **par aucun chemin** — fonction oubliée, écriture directe,
+   correctif écrit à la hâte. Contrairement à la garde du consentement, il ne
+   s'efface pas quand `auth.uid()` est nul : le chemin sans session (clé de
+   service, migration, script) est justement l'un de ceux qu'il faut couvrir.
+   Le sens inverse reste libre : un compte de test peut redevenir ordinaire,
+   c'est la direction qui retire des pouvoirs.
+4. **Un interrupteur.** Le réglage `simulation_enabled` ferme tous ces outils
+   d'un coup, et vaut **false par défaut** — donc en production. Le jeu de
+   données local le passe à true, et il ne tourne ni sur Paris ni sur une
+   préversion (`supabase db push --remote` n'applique pas le seed). Un
+   environnement que personne n'a ouvert sciemment ne simule rien.
+
+### La fenêtre de dix minutes n'est PAS un réglage
+
+Un réglage se change depuis l'administration, donc par celui-là même dont on se
+méfie : porté à dix ans, il ne protégerait plus rien. **Une borne de sécurité
+ne s'expose pas dans le même écran que ce qu'elle protège.** Elle est écrite
+dans la migration, et la changer demande une migration.
+
+Le domaine réservé, lui, est un réglage : élargir la liste est un geste visible
+au journal d'audit, et il ne suffit pas — la règle du compte neuf et vide tient
+toujours.
+
+### Conséquences
+
+- Un compte de test ne se « récupère » pas sur un compte existant : on en crée
+  un neuf. C'est plus de clics, et c'est le but.
+- Le jeu de données local passe `is_test_account` à true **avant** d'insérer les
+  enfants et le consentement. L'ordre n'est plus cosmétique : inversé, le seed
+  serait refusé par le trigger.
+- Vingt-trois assertions pgTAP tentent le passage interdit, dont quatre par
+  écriture directe dans la table — c'est-à-dire sans passer par les fonctions
+  qu'on vient d'armer.

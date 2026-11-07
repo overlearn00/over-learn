@@ -11,6 +11,7 @@ import {
   staffSignIn,
   STRONG_PASSWORD,
   uniqueEmail,
+  userIdByEmail,
 } from './helpers';
 
 /**
@@ -158,6 +159,45 @@ test('une famille de test créée depuis l’écran est jouable tout de suite', 
 
   await adminContext.close();
   await familyContext.close();
+});
+
+/**
+ * UNE ADRESSE ORDINAIRE EST REFUSÉE AVANT TOUTE CRÉATION.
+ *
+ * Le défaut corrigé à l'audit de la phase 4 : `setup_test_family` acceptait
+ * n'importe quel compte, et `createUser` n'importe quelle adresse. Un
+ * administrateur — ou une session volée — pouvait désigner une famille réelle,
+ * écraser son code parental et déplacer son heure.
+ *
+ * Deux choses sont vérifiées ici, et la seconde compte autant que la première :
+ * le refus, et le fait qu'AUCUN compte n'a été créé. Un refus prononcé après la
+ * création laisserait un compte d'authentification orphelin et une adresse
+ * « déjà prise » pour toujours.
+ */
+test('une adresse hors domaine réservé ne crée aucun compte', async ({ page }) => {
+  await staffSignIn(page, DEMO_ADMIN.email, DEMO_ADMIN.password);
+
+  // Une adresse de forme ordinaire : exactement ce qu'aurait une vraie famille.
+  const email = `famille.reelle.${Date.now()}@exemple.fr`;
+
+  await page.goto('/admin/simulation');
+  const main = inMain(page);
+
+  // L'écran annonce les suffixes acceptés, et ils viennent du réglage.
+  await expect(main.getByText(/Adresses acceptées/)).toBeVisible();
+
+  await main.getByLabel('Nom de la famille').fill('Famille hors domaine');
+  await main.getByLabel('Adresse électronique').fill(email);
+  await main.getByLabel('Mot de passe').fill(STRONG_PASSWORD);
+  await main.getByLabel('Code parental', { exact: true }).fill('1234');
+  await main.getByLabel("Prénom de l'enfant 1").fill('Awa');
+  await main.getByLabel("Niveau de l'enfant 1").selectOption('ce2');
+  await main.getByRole('button', { name: 'Créer la famille' }).click();
+
+  await expect(page.getByRole('status')).toContainText('domaine réservé');
+
+  // Et rien n'a été créé.
+  expect(await userIdByEmail(email)).toBeNull();
 });
 
 test("l'heure d'une famille réelle ne se déplace pas", async ({ page }) => {

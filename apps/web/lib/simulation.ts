@@ -124,3 +124,27 @@ export async function getTestChildView(
 
 /** Un jour, en secondes : l'écran parle en jours, la base en secondes. */
 export const SECONDS_PER_DAY = 86_400;
+
+export interface SimulationState {
+  /** Les outils sont-ils ouverts sur cet environnement ? Faux en production. */
+  enabled: boolean;
+  /** Les suffixes d'adresse autorisés pour un compte de test, tels quels. */
+  emailDomains: string;
+}
+
+/**
+ * L'état des outils de simulation, pour l'écran.
+ *
+ * Les deux informations viennent de la base : un écran qui lirait sa propre
+ * copie des domaines réservés finirait par en proposer d'autres que ceux que
+ * le trigger accepte, et le refus arriverait après la création du compte.
+ */
+export async function getSimulationState(client: SupabaseClient): Promise<SimulationState> {
+  const { data } = await client.rpc('simulation_state');
+  const row = (data ?? {}) as { enabled?: boolean; email_domains?: string };
+
+  return {
+    enabled: row.enabled === true,
+    emailDomains: row.email_domains ?? '',
+  };
+}

@@ -88,6 +88,11 @@ const NOW_ALLOWED_FILES = [
   //      c'est tout l'objet de l'écran de simulation, montrer l'écart.
   // Le décalage, lui, n'est jamais calculé ici : il passe par app_now.
   'supabase/migrations/20261107160000_simulation.sql',
+  // Durcissement de la simulation, audit de la phase 4 : l'ÂGE d'un compte se
+  // mesure sur l'horloge réelle, comme l'âge de la connexion (ADR 0005). Un
+  // compte de test ne doit pas pouvoir rajeunir en décalant sa propre horloge
+  // — ce serait exactement le contournement que la règle cherche à fermer.
+  'supabase/migrations/20261107170000_simulation_hardening.sql',
   'supabase/seed.sql',
 ];
 

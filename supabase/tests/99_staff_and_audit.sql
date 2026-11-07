@@ -81,8 +81,12 @@ select lives_ok(
   'Réenregistrer la même valeur est permis'
 );
 
+-- Compté SUR LA CLÉ testée, et non sur toutes les clés : le jeu de données
+-- local change lui aussi des réglages (il ouvre les outils de simulation), et
+-- un test qui compte tout casse dès qu'un réglage de plus est posé ailleurs.
 select is(
-  (select count(*)::int from public.admin_audit_log where action = 'setting_changed'),
+  (select count(*)::int from public.admin_audit_log
+    where action = 'setting_changed' and entity_id = 'attempts_max_tries_per_item'),
   1,
   'Mais n''ajoute pas de ligne au journal : un journal rempli de non-événements ne se lit plus'
 );

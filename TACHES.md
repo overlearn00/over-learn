@@ -17,16 +17,24 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
 - [x] 2026-11-07 — **Phase 4 livrée** sur `phase-4` (PR #9), non fusionnée :
       outils de simulation, les sept scénarios en Playwright, les quatre
       corrections de l'audit, `docs/test-familles.md`
+- [x] 2026-11-07 — **Audit de la phase 4 traité** sur `phase-4` : on ne
+      transforme plus une famille réelle en compte de test (domaine d'adresse
+      réservé, compte neuf et vide, trigger sur `parents`, interrupteur
+      `simulation_enabled` faux par défaut). ADR 0033 révisé
 - [ ] **Relire la PR #9** avant fusion
 - [ ] **Organiser la session de test avec cinq familles** :
       `docs/test-familles.md` dit comment (local ou préversion, ce qu'il faut
       observer, le questionnaire). Rien n'est déployé : le choix de
       l'environnement est à trancher
 - [ ] **Appliquer les migrations des phases 2, 3, 3d et 4 sur Paris** avec
-      `supabase db push --remote`, puis redéployer. Deux points d'attention :
+      `supabase db push --remote`, puis redéployer. Trois points d'attention :
       activer TOTP dans les réglages d'authentification du projet distant
       (sinon personne ne peut inscrire de second facteur, et l'administration
-      est fermée à tous), et vérifier que le seau `media` est bien privé
+      est fermée à tous), vérifier que le seau `media` est bien privé, et
+      **laisser `simulation_enabled` à faux** — c'est sa valeur de migration,
+      donc rien à faire, mais c'est à vérifier après coup : ouvert, il
+      donnerait accès au travail des enfants des comptes de test et à leur
+      horloge
 - [ ] **Créer le compte Stripe en mode test** (Ibrahima) : seul parcours qui
       n'est pas vérifié de bout en bout — voir « phase 2, finitions »
 
@@ -79,7 +87,19 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
 - [x] 2026-11-07 — **`docs/test-familles.md`** : comment mener une session avec
       cinq familles réelles (local ou préversion), ce qu'il faut observer, ce
       qu'il ne faut PAS regarder, et le questionnaire parent/enfant
-- [x] 2026-11-07 — **398 tests pgTAP** (dont 48 nouveaux) et **73 parcours
+- [x] 2026-11-07 — **Audit traité : une famille réelle ne devient pas un compte
+      de test.** `setup_test_family` acceptait n'importe quel compte parent —
+      tout vérifiait QUI appelle, rien ne vérifiait SUR QUOI. Quatre barrières :
+      domaine d'adresse réservé (réglage), compte de moins de dix minutes sans
+      enfant ni consentement ni abonnement, trigger sur `parents` qui refuse le
+      passage par n'importe quel chemin (écriture directe comprise), et réglage
+      `simulation_enabled` faux par défaut donc en production (ADR 0033,
+      section « Durcissement »)
+- [x] 2026-11-07 — **Défaut de mon propre fait, corrigé au passage** : les codes
+      d'erreur OL051, OL052 et OL053 de la phase 4 n'étaient pas déclarés dans
+      `lib/errors.ts`. Leurs textes existaient en base, mais l'écran affichait
+      « quelque chose n'a pas fonctionné » à leur place
+- [x] 2026-11-07 — **421 tests pgTAP** (dont 71 nouveaux) et **75 parcours
       Playwright** + 3 du webhook au vert
 
 ### Phase 3d — sécurité de l'équipe, import en masse, images (fusionnée dans `main` le 2026-11-07, PR #8)

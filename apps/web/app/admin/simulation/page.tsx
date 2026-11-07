@@ -11,7 +11,7 @@ import { Shell } from '@/components/shell';
 import { Card, Field, FormStatus, SelectField, Submit } from '@/components/ui';
 import { getPage } from '@/lib/i18n';
 import { getActiveLevels } from '@/lib/reference';
-import { listTestFamilies, SECONDS_PER_DAY } from '@/lib/simulation';
+import { getSimulationState, listTestFamilies, SECONDS_PER_DAY } from '@/lib/simulation';
 import { requireStaff } from '@/lib/staff';
 
 /**
@@ -50,6 +50,26 @@ export default async function AdminSimulationPage({
   const { client, state } = await requireStaff(['admin']);
   const { locale, t } = await getPage(client, state.locale);
 
+  const simulation = await getSimulationState(client);
+
+  /*
+    OUTILS FERMÉS : on s'arrête ici.
+
+    Pas par prudence d'écran — la base refuse déjà tout — mais parce qu'un
+    formulaire qui échoue à tous les coups est pire qu'un formulaire absent.
+    C'est l'état attendu en production, et la page le dit au lieu de laisser
+    chercher.
+  */
+  if (!simulation.enabled) {
+    return (
+      <Shell client={client} locale={locale} narrow signedIn t={t}>
+        <h1>{t('admin.simulation.title')}</h1>
+        <AdminNav t={t} />
+        <p className="ol-alert ol-alert--info">{t('admin.simulation.closed')}</p>
+      </Shell>
+    );
+  }
+
   const [families, levels] = await Promise.all([
     listTestFamilies(client),
     getActiveLevels(client, locale),
@@ -81,9 +101,14 @@ export default async function AdminSimulationPage({
 
         <form action={createTestFamilyAction} className="ol-stack ol-stack--tight">
           <Field label={t('admin.simulation.create.name')} name="display_name" />
+          {/*
+            Les suffixes autorisés viennent du réglage, pas du code : une liste
+            recopiée ici divergerait du jour où quelqu'un la change, et c'est
+            cette liste qui empêche de désigner une famille réelle.
+          */}
           <Field
             autoComplete="off"
-            hint={t('admin.simulation.create.email.hint')}
+            hint={t('admin.simulation.domains', { domains: simulation.emailDomains })}
             label={t('admin.simulation.create.email')}
             name="email"
             type="email"

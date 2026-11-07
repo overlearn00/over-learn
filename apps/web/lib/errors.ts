@@ -8,7 +8,7 @@ import type { AuthError, PostgrestError } from '@over-learn/db';
  * avec un nom de contrainte — et un parent n'a pas à le lire. On traduit donc
  * un CODE en clé `ui_strings`, et c'est la base qui porte la phrase.
  *
- * Les codes OL001…OL050 sont les nôtres : ils viennent des fonctions et des
+ * Les codes OL001…OL056 sont les nôtres : ils viennent des fonctions et des
  * triggers de la base, et ont chacun leur clé `error.OLxxx`.
  */
 
@@ -41,6 +41,12 @@ const OWN_CODES = new Set([
   'OL037',
   'OL040',
   'OL050',
+  'OL051',
+  'OL052',
+  'OL053',
+  'OL054',
+  'OL055',
+  'OL056',
 ]);
 
 /** Codes GoTrue (authentification) et leur clé de texte. */
@@ -82,7 +88,7 @@ export function authErrorKey(error: AuthError | null): string {
 
 /**
  * Erreur levée par un appel `rpc` : PostgREST rend le SQLSTATE dans `code`.
- * Les exceptions de nos fonctions arrivent donc ici avec OL001…OL050 intacts.
+ * Les exceptions de nos fonctions arrivent donc ici avec OL001…OL056 intacts.
  */
 export function rpcErrorKey(error: { code?: string; message?: string } | null): string {
   if (!error) return 'error.generic';

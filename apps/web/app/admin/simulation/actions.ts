@@ -27,6 +27,17 @@ import { requireStaff } from '@/lib/staff';
  *      (code à trois chiffres, aucun enfant) laisserait un compte
  *      d'authentification sans profil, invisible dans l'administration et
  *      impossible à reprendre : l'adresse serait « déjà prise » pour toujours.
+ *
+ * ET DEPUIS L'AUDIT DE LA PHASE 4, UNE QUATRIÈME : l'adresse est VÉRIFIÉE
+ * AVANT la création du compte. `createUser` accepte n'importe quelle adresse —
+ * y compris celle d'une famille réelle qui n'aurait pas encore de compte, ou
+ * une adresse de production saisie par erreur. La vérification est demandée à
+ * la base (`test_account_email_allowed`), pas écrite ici : la liste des
+ * domaines réservés est un réglage, et une liste recopiée dans le code
+ * divergerait le jour où quelqu'un le change.
+ *
+ * Elle vient avant `createUser` et non après : un refus prononcé après la
+ * création laisserait un compte GoTrue orphelin et une adresse « déjà prise ».
  */
 
 const PAGE = '/admin/simulation';
@@ -78,6 +89,16 @@ export async function createTestFamilyAction(formData: FormData): Promise<void> 
   if (children.length === 0) redirect(`${PAGE}?e=admin.simulation.noChild`);
 
   const { client } = await requireStaff(['admin']);
+
+  // AVANT toute création : l'adresse est-elle dans un domaine réservé aux
+  // comptes de test ? La base répond, et refuse aussi si les outils de
+  // simulation sont fermés sur cet environnement.
+  const { data: allowed, error: checkError } = await client.rpc('test_account_email_allowed', {
+    p_email: email,
+  });
+
+  if (checkError) redirect(`${PAGE}?e=${rpcErrorKey(checkError)}`);
+  if (!allowed) redirect(`${PAGE}?e=error.OL055`);
 
   const service = createServiceClient();
 

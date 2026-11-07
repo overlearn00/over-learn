@@ -16,3 +16,19 @@ Then Phase 4 — tests & simulation, branch phase-4, one PR. Save this brief ver
 4. Write docs/test-familles.md: how to run a session with 5 real test families on the local or a preview build (what to observe, a feedback form outline). Do not deploy anything without asking.
 Final French report listing every brief item NOT delivered, with the reason.
 ```
+
+## Audit de la phase 4 — reçu d'Ibrahima, verbatim
+
+Reçu le 2026-11-07, sur la PR #9.
+
+```text
+Phase 4 audit — one blocking fix on branch phase-4, then CI, French summary. Do not merge until I approve.
+
+`setup_test_family` accepts any existing parent: an admin (or a stolen admin session) could turn a REAL family into a test account — overwrite its PIN, insert a fake consent, then reset or time-shift its data. Also `createUser({ email_confirm: true })` accepts any address.
+Fix, enforced in the DB:
+1. Test accounts must use a reserved email domain (setting, default `@test.overlearn.fr` or `.test`); `setup_test_family` checks `auth.users.email` against it, and the admin action refuses any other address before calling `createUser`.
+2. `setup_test_family` only accepts an account created less than 10 minutes ago with no children, no consent and no subscription.
+3. `is_test_account` can never go from false to true on an account that does not meet both rules (trigger).
+4. A setting `simulation_enabled` (default true locally, false in production config): all simulation functions refuse when it is false.
+pgTAP tests: real parent refused, wrong domain refused, old account refused, simulation disabled refused. Update ADR 0033.
+```
