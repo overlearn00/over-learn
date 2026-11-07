@@ -16,6 +16,17 @@ import type { Translator } from '@over-learn/i18n';
 export interface FieldProps {
   name: string;
   label: string;
+  /**
+   * Identifiant HTML, quand il ne peut pas être le nom du champ.
+   *
+   * Par défaut `id` vaut `name`, ce qui suffit presque partout. L'exception :
+   * une page qui répète le MÊME formulaire pour plusieurs éléments (une carte
+   * par famille de test, par exemple). Les noms doivent alors rester
+   * identiques — l'action serveur attend `days` — tandis que les identifiants
+   * doivent différer, sans quoi chaque étiquette désignerait le premier champ
+   * de la page et le clavier n'atteindrait jamais les autres.
+   */
+  id?: string;
   type?: 'text' | 'email' | 'password' | 'tel';
   required?: boolean;
   defaultValue?: string;
@@ -30,6 +41,7 @@ export interface FieldProps {
 
 export function Field({
   name,
+  id,
   label,
   type = 'text',
   required = true,
@@ -42,13 +54,14 @@ export function Field({
   maxLength,
   autoFocus,
 }: FieldProps) {
-  const hintId = hint ? `${name}-hint` : undefined;
+  const fieldId = id ?? name;
+  const hintId = hint ? `${fieldId}-hint` : undefined;
   return (
     <p className="ol-field">
-      <label htmlFor={name}>{label}</label>
+      <label htmlFor={fieldId}>{label}</label>
       <input
         className="ol-input"
-        id={name}
+        id={fieldId}
         name={name}
         type={type}
         required={required}
@@ -184,12 +197,22 @@ export function FormStatus({
   t,
   errorKey,
   successKey,
+  vars,
 }: {
   t: Translator;
   errorKey?: string | undefined;
   successKey?: string | undefined;
+  /**
+   * Valeurs d'un message à trous, quand il en a.
+   *
+   * Exemple : « contenu de démonstration supprimé : {exercises} exercice(s)… ».
+   * Sans cela, le message afficherait ses accolades, et la seule issue serait
+   * une deuxième zone `aria-live` dans la page — qu'un lecteur d'écran
+   * annoncerait en concurrence avec celle-ci.
+   */
+  vars?: Readonly<Record<string, string>> | undefined;
 }) {
-  const message = errorKey ? t(errorKey) : successKey ? t(successKey) : '';
+  const message = errorKey ? t(errorKey, vars) : successKey ? t(successKey, vars) : '';
   const kind = errorKey ? 'error' : 'success';
 
   return (

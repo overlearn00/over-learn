@@ -11,11 +11,18 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
 
 - [x] 2026-11-07 — **Phase 3 fusionnée dans `main`** : PR #5 (3a), #6 (3b) et
       #7 (3c), CI verte sur `main` après chacune
-- [x] 2026-11-07 — **Phase 3d livrée** sur `phase-3d` (PR #8), non fusionnée :
-      double facteur de l'équipe, import/export en masse, images, aperçu
-      téléphone
-- [ ] **Relire la PR #8** avant fusion
-- [ ] **Appliquer les migrations des phases 2, 3 et 3d sur Paris** avec
+- [x] 2026-11-07 — **Phase 3d fusionnée dans `main`** (PR #8), CI verte sur
+      `main` : double facteur de l'équipe, import/export en masse, images,
+      aperçu téléphone
+- [x] 2026-11-07 — **Phase 4 livrée** sur `phase-4` (PR #9), non fusionnée :
+      outils de simulation, les sept scénarios en Playwright, les quatre
+      corrections de l'audit, `docs/test-familles.md`
+- [ ] **Relire la PR #9** avant fusion
+- [ ] **Organiser la session de test avec cinq familles** :
+      `docs/test-familles.md` dit comment (local ou préversion, ce qu'il faut
+      observer, le questionnaire). Rien n'est déployé : le choix de
+      l'environnement est à trancher
+- [ ] **Appliquer les migrations des phases 2, 3, 3d et 4 sur Paris** avec
       `supabase db push --remote`, puis redéployer. Deux points d'attention :
       activer TOTP dans les réglages d'authentification du projet distant
       (sinon personne ne peut inscrire de second facteur, et l'administration
@@ -25,7 +32,57 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
 
 ## Fait
 
-### Phase 3d — sécurité de l'équipe, import en masse, images (PR #8, non fusionnée)
+### Phase 4 — tests et simulation (PR #9, non fusionnée)
+
+- [x] 2026-11-07 — **Outils de simulation dans `/admin/simulation`**,
+      administrateur seul et comptes de test seulement, la base refusant tout
+      compte réel : créer une famille de test (consentement et code déjà posés,
+      donc jouable immédiatement), déplacer son heure en jours avec les DEUX
+      dates affichées, « voir comme cet enfant » en lecture seule, remise à
+      zéro du travail en gardant les profils (ADR 0033)
+- [x] 2026-11-07 — **Les sept scénarios en Playwright**, de bout en bout :
+      inscription/consentement/profil · avatar/positionnement/exercices/
+      explications · sept jours d'affilée → badge → pièce d'avatar (par l'heure
+      simulée) · abonnement souscrit/renouvelé/résilié/expiré · second enfant ·
+      suppression du compte · import fautif puis corrigé, publié, visible côté
+      enfant
+- [x] 2026-11-07 — **Test de positionnement jouable** : les exercices de type
+      `positioning` existaient depuis la phase 2a, publiés et sans écran pour
+      les servir. Le test s'ouvre depuis l'entraînement, toutes matières
+      confondues, et dit à l'enfant que son niveau ne change pas — la règle
+      score → niveau suggéré reste à trancher avec Aïda
+- [x] 2026-11-07 — **Injection de formule CSV neutralisée à l'export** : une
+      cellule commençant par `=`, `+`, `-`, `@`, une tabulation ou un retour
+      chariot est préfixée d'une apostrophe, et la relecture la retire. Un titre
+      `=HYPERLINK(...)` s'exécutait sinon dans le tableur d'Aïda (ADR 0036)
+- [x] 2026-11-07 — **Plafond de lignes à l'import** : réglage
+      `content_import_max_rows`, deux mille par défaut, appliqué EN BASE à la
+      validation comme à l'écriture (l'import tient dans une seule transaction)
+- [x] 2026-11-07 — **Images réencodées avec `sharp`** au lieu d'un retrait de
+      segments écrit à la main : tout ce qui n'est pas un pixel disparaît par
+      construction, l'orientation EXIF est appliquée avant d'être jetée, le type
+      enregistré est celui que le décodeur reconnaît, et une bombe de
+      décompression est refusée avant allocation (ADR 0034)
+- [x] 2026-11-07 — **Deux clés TOTP par compte d'équipe** et procédure de
+      récupération écrite (`docs/recuperation-second-facteur.md`, ADR 0035) :
+      avec une seule clé, un téléphone perdu fermait l'administration à son
+      titulaire — et au dernier administrateur, à tout le monde
+- [x] 2026-11-07 — **Défaut trouvé par les tests** : dans
+      `content_import_row_errors`, un message d'erreur écrit littéralement
+      faisait LEVER la validation (`anyarray || anyarray` choisi faute de type
+      explicite) au lieu de la renseigner. Un titre vide — l'erreur d'import la
+      plus banale — rendait donc une erreur et aucun rapport
+- [x] 2026-11-07 — **Suppression du contenu de démonstration en un geste** :
+      la fonction existait depuis la phase 0 et aucun écran ne l'appelait, donc
+      elle ne servait à rien. Elle est maintenant dans `/admin/simulation`, avec
+      le compte de ce qu'elle a supprimé
+- [x] 2026-11-07 — **`docs/test-familles.md`** : comment mener une session avec
+      cinq familles réelles (local ou préversion), ce qu'il faut observer, ce
+      qu'il ne faut PAS regarder, et le questionnaire parent/enfant
+- [x] 2026-11-07 — **398 tests pgTAP** (dont 48 nouveaux) et **73 parcours
+      Playwright** + 3 du webhook au vert
+
+### Phase 3d — sécurité de l'équipe, import en masse, images (fusionnée dans `main` le 2026-11-07, PR #8)
 
 - [x] 2026-11-07 — **Second facteur obligatoire pour l'équipe** : `is_staff()`
       ne rend vrai qu'en `aal2`, donc un mot de passe seul ne donne accès à rien
@@ -302,10 +359,33 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
 - [ ] **Colonne « correct » à l'export** : laissée vide, parce que
       `correct_choice_id` n'est pas lisible dans la table depuis l'audit de la
       phase 2. La remplir demande un appel de fonction par ligne.
-- [ ] **Deuxième facteur de secours** : aujourd'hui, un membre d'équipe qui
-      perd son téléphone doit faire effacer son facteur par un administrateur,
-      en base. Un code de récupération, ou un second facteur par courriel,
-      reste à décider.
+- [x] 2026-11-07 — **Deuxième facteur de secours livré en phase 4** : deux clés
+      TOTP par compte, et `docs/recuperation-second-facteur.md` pour les trois
+      cas de perte. Pas de code de récupération à usage unique — un secret à
+      ranger dans un fichier et valable des mois ne vaut pas mieux qu'une
+      seconde clé (ADR 0035).
+
+## À faire — phase 4, finitions
+
+- [ ] **Le cycle de vie de l'abonnement n'est PAS joué par Stripe** (scénario
+      4). Le parcours vérifie les états et ce qu'ils ouvrent ou ferment —
+      souscription, renouvellement, résiliation, expiration par l'heure
+      simulée — mais les états sont posés avec la clé de service, pas par des
+      événements Stripe. Raison : le webhook relit systématiquement
+      l'abonnement chez Stripe avant d'écrire (c'est voulu, l'ordre de
+      livraison n'est pas garanti), donc il ne se traverse pas sans compte
+      Stripe. Deux issues : le compte en mode test (Ibrahima), ou
+      `stripe-mock` dans la CI. Les trois parcours du webhook (signature
+      absente, forgée, échec en cours de traitement) sont déjà couverts
+- [ ] **Rien n'est déployé pour la session avec cinq familles.** Le brief
+      demandait de ne rien mettre en ligne sans accord : `docs/test-familles.md`
+      décrit les deux options (local, ou une préversion avec son propre projet
+      Supabase) et le choix reste à faire
+- [ ] **Aucune alerte quand un membre d'équipe n'a qu'une seule clé TOTP.**
+      L'écran de sécurité le dit quand il y va ; rien ne le lui rappelle
+- [ ] **L'export des exercices reste limité** : la colonne « correct » est vide
+      (voir « après la phase 3 »), et l'import/export passe par du CSV et non
+      par un vrai `.xlsx`
 
 ## À faire — phase 2, finitions
 
@@ -315,9 +395,12 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
 - [ ] **Vérifier le parcours de paiement de bout en bout** une fois le compte
       créé : `stripe listen --forward-to localhost:3000/api/stripe/webhook`,
       paiement avec une carte de test, puis vérifier la ligne `subscriptions`
-- [ ] **Test de positionnement** : le parcours est prêt côté base, une série de
-      type `placement`. Mais la règle qui traduit un score en niveau suggéré est
-      une décision pédagogique qui n'est pas prise. À trancher avec Aïda avant
+- [x] 2026-11-07 — **Test de positionnement jouable (phase 4)** : il s'ouvre
+      depuis l'entraînement et sert les exercices `positioning` du niveau,
+      toutes matières confondues. Il ne CHANGE PAS le niveau de l'enfant, et
+      l'écran de fin le dit : la règle qui traduit un score en niveau suggéré
+      est une décision pédagogique qui n'est pas prise. À trancher avec Aïda
+      avant
       d'écrire l'écran — voir « Décisions à trancher »
 - [ ] `media` : repoussée tant qu'aucun écran n'affiche d'image. L'avatar est en
       SVG tokenisé, les exercices sont textuels

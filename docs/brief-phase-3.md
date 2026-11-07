@@ -1,5 +1,11 @@
 # Phase 3 — administration
 
+> **Ce fichier n'est pas un brief reçu d'Ibrahima : il a été rédigé par Claude.**
+> Les briefs reçus sont recopiés verbatim (`docs/brief-phase-3d.md`,
+> `docs/brief-phase-4.md`). La confusion entre les deux a fait croire que des
+> points avaient été demandés puis oubliés, alors qu'ils n'avaient jamais été
+> écrits ici.
+
 Aïda gère le contenu. Elle n'est pas développeuse, et elle ne doit jamais
 attendre une migration ni un déploiement pour corriger un texte ou publier un
 exercice. C'est la phase où cette règle du `CLAUDE.md` cesse d'être une

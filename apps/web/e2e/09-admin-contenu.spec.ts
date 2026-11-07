@@ -74,7 +74,13 @@ test("un parent sans rôle n'atteint pas l'administration", async ({ page }) => 
 
   // Renvoyé vers son propre espace. Lui afficher « accès refusé » lui
   // apprendrait seulement qu'une administration existe.
-  await expect(page).toHaveURL(/\/espace-parent/);
+  //
+  // `/bienvenue` est accepté comme `/espace-parent` : un compte dont le
+  // consentement n'est plus à jour y est renvoyé une porte plus loin. C'est le
+  // cas dès qu'un test a publié de nouvelles mentions légales — ce qui arrive
+  // dans la même suite. Ce qu'on vérifie ici n'est pas LAQUELLE des pages
+  // parent s'affiche, c'est qu'aucune page d'administration ne s'affiche.
+  await expect(page).toHaveURL(/\/(espace-parent|bienvenue)/);
   await expect(page.getByRole('heading', { level: 1, name: 'Administration' })).toBeHidden();
 });
 

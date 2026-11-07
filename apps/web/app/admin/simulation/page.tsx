@@ -1,0 +1,213 @@
+import Link from 'next/link';
+import { formatDateTime, formatNumber } from '@over-learn/i18n';
+import {
+  createTestFamilyAction,
+  deleteDemoContentAction,
+  resetTestFamilyAction,
+  setTestTimeAction,
+} from '@/app/admin/simulation/actions';
+import { AdminNav } from '@/components/admin-nav';
+import { Shell } from '@/components/shell';
+import { Card, Field, FormStatus, SelectField, Submit } from '@/components/ui';
+import { getPage } from '@/lib/i18n';
+import { getActiveLevels } from '@/lib/reference';
+import { listTestFamilies, SECONDS_PER_DAY } from '@/lib/simulation';
+import { requireStaff } from '@/lib/staff';
+
+/**
+ * SIMULATION.
+ *
+ * POURQUOI CET ÉCRAN EXISTE. Trois des sept scénarios à éprouver se jouent
+ * dans le temps : une série de sept jours, un essai gratuit qui s'écoule, un
+ * abonnement qui expire. Sans outil, les vérifier veut dire attendre une
+ * semaine, ou écrire du SQL — et Aïda n'écrit pas de SQL.
+ *
+ * CE QUE L'ÉCRAN MONTRE ET QUI N'EST PAS DÉCORATIF : les DEUX dates, la réelle
+ * et la simulée. Un décalage qu'on ne voit pas est un décalage qu'on oublie, et
+ * on finit par expliquer un bogue par une règle métier alors que le compte
+ * vivait trois semaines dans le futur.
+ *
+ * L'heure simulée affichée vient de `app_now`, côté base : c'est exactement
+ * celle que la logique métier applique, pas un calcul refait ici.
+ */
+export const dynamic = 'force-dynamic';
+
+const CHILD_ROWS = [1, 2, 3];
+
+export default async function AdminSimulationPage({
+  searchParams,
+}: {
+  searchParams: Promise<{
+    e?: string;
+    ok?: string;
+    exercises?: string;
+    texts?: string;
+    badges?: string;
+  }>;
+}) {
+  const params = await searchParams;
+
+  const { client, state } = await requireStaff(['admin']);
+  const { locale, t } = await getPage(client, state.locale);
+
+  const [families, levels] = await Promise.all([
+    listTestFamilies(client),
+    getActiveLevels(client, locale),
+  ]);
+
+  const levelLabel = new Map(levels.map((level) => [level.value, level.label]));
+
+  return (
+    <Shell client={client} locale={locale} signedIn t={t}>
+      <h1>{t('admin.simulation.title')}</h1>
+      <AdminNav t={t} />
+
+      <FormStatus
+        errorKey={params.e}
+        successKey={params.ok}
+        t={t}
+        vars={{
+          exercises: params.exercises ?? '0',
+          texts: params.texts ?? '0',
+          badges: params.badges ?? '0',
+        }}
+      />
+
+      <p className="ol-alert ol-alert--info">{t('admin.simulation.intro')}</p>
+
+      <Card>
+        <h2>{t('admin.simulation.create.title')}</h2>
+        <p className="ol-prose">{t('admin.simulation.create.intro')}</p>
+
+        <form action={createTestFamilyAction} className="ol-stack ol-stack--tight">
+          <Field label={t('admin.simulation.create.name')} name="display_name" />
+          <Field
+            autoComplete="off"
+            hint={t('admin.simulation.create.email.hint')}
+            label={t('admin.simulation.create.email')}
+            name="email"
+            type="email"
+          />
+          {/*
+            Le mot de passe est CHOISI par l'administrateur et jamais réaffiché.
+            En générer un obligerait à le montrer, donc à le faire voyager par
+            l'adresse ou par une page — un secret de moins en circulation.
+          */}
+          <Field
+            autoComplete="new-password"
+            hint={t('admin.simulation.create.password.hint')}
+            label={t('admin.simulation.create.password')}
+            name="password"
+            type="password"
+          />
+          <Field
+            autoComplete="off"
+            hint={t('admin.simulation.create.pin.hint')}
+            inputMode="numeric"
+            label={t('admin.simulation.create.pin')}
+            maxLength={6}
+            name="pin"
+          />
+
+          {CHILD_ROWS.map((index) => (
+            <div className="ol-stack ol-stack--tight" key={index}>
+              <Field
+                {...(index === 1 ? {} : { hint: t('admin.simulation.create.childHint') })}
+                label={t('admin.simulation.create.childName', { n: String(index) })}
+                name={`child_${index}_name`}
+                required={index === 1}
+              />
+              <SelectField
+                label={t('admin.simulation.create.childLevel', { n: String(index) })}
+                name={`child_${index}_level`}
+                options={levels}
+                required={index === 1}
+              />
+            </div>
+          ))}
+
+          <Submit label={t('admin.simulation.create.submit')} variant="primary" />
+        </form>
+      </Card>
+
+      {/*
+        Le contenu de démonstration part d'ici, à côté des familles de test :
+        les deux gestes se font le même jour, juste avant d'ouvrir à de vraies
+        familles. La fonction existait depuis la phase 0 et aucun écran ne
+        l'appelait.
+      */}
+      <Card>
+        <h2>{t('admin.simulation.demo.title')}</h2>
+        <p className="ol-prose">{t('admin.simulation.demo.intro')}</p>
+        <form action={deleteDemoContentAction}>
+          <Submit label={t('admin.simulation.demo.delete')} variant="danger" />
+        </form>
+      </Card>
+
+      {families.length === 0 ? <p className="ol-muted">{t('admin.simulation.none')}</p> : null}
+
+      {families.map((family) => (
+        <Card key={family.parentId}>
+          <h2>{family.displayName ?? family.parentId}</h2>
+
+          <dl className="ol-stack ol-stack--tight">
+            <dt>{t('admin.simulation.realNow')}</dt>
+            <dd>{formatDateTime(family.realNow, locale)}</dd>
+            <dt>{t('admin.simulation.simulatedNow')}</dt>
+            <dd>{formatDateTime(family.simulatedNow, locale)}</dd>
+            <dt>{t('admin.simulation.offset')}</dt>
+            <dd>
+              {t('admin.simulation.offset.days', {
+                n: formatNumber(family.offsetSeconds / SECONDS_PER_DAY, locale, {
+                  maximumFractionDigits: 2,
+                }),
+              })}
+            </dd>
+          </dl>
+
+          <form action={setTestTimeAction} className="ol-stack ol-stack--tight">
+            <input name="parent_id" type="hidden" value={family.parentId} />
+            {/*
+              Le NOM reste `days` pour toutes les familles — c'est ce que
+              l'action attend — mais l'IDENTIFIANT est unique. Sans cela,
+              chaque étiquette de la page désignerait le champ de la première
+              carte, et le clavier n'atteindrait jamais les autres.
+            */}
+            <Field
+              defaultValue={String(family.offsetSeconds / SECONDS_PER_DAY)}
+              hint={t('admin.simulation.days.hint')}
+              id={`days-${family.parentId}`}
+              label={`${t('admin.simulation.days')} — ${family.displayName ?? ''}`}
+              name="days"
+              type="text"
+            />
+            <Submit label={t('admin.simulation.days.submit')} />
+          </form>
+
+          <form action={setTestTimeAction} className="ol-row">
+            <input name="parent_id" type="hidden" value={family.parentId} />
+            <input name="days" type="hidden" value="0" />
+            <Submit label={t('admin.simulation.realTime')} />
+          </form>
+
+          <nav className="ol-row">
+            {family.children.map((child) => (
+              <Link href={`/admin/simulation/enfant/${child.childId}`} key={child.childId}>
+                <span>{t('admin.simulation.viewChild', { name: child.firstName })}</span>
+                <span className="ol-hint">
+                  {levelLabel.get(child.levelCode) ?? child.levelCode}
+                </span>
+              </Link>
+            ))}
+          </nav>
+
+          <form action={resetTestFamilyAction} className="ol-stack ol-stack--tight">
+            <input name="parent_id" type="hidden" value={family.parentId} />
+            <p className="ol-hint">{t('admin.simulation.reset.hint')}</p>
+            <Submit label={t('admin.simulation.reset')} variant="danger" />
+          </form>
+        </Card>
+      ))}
+    </Shell>
+  );
+}

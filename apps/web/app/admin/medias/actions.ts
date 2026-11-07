@@ -2,7 +2,7 @@
 
 import { redirect } from 'next/navigation';
 import { dbErrorKey } from '@/lib/errors';
-import { isAllowedImageType, MAX_IMAGE_BYTES, stripImageMetadata } from '@/lib/image-metadata';
+import { isAllowedImageType, MAX_IMAGE_BYTES, reencodeImage } from '@/lib/image';
 import { mediaPath, MEDIA_BUCKET } from '@/lib/media';
 import { requireStaff } from '@/lib/staff';
 
@@ -11,15 +11,20 @@ import { requireStaff } from '@/lib/staff';
  *
  * L'ordre des gestes est le sujet de ce fichier.
  *
- *   1. on vérifie le type et la taille ;
- *   2. on RETIRE LES MÉTADONNÉES — position GPS, date, appareil, vignette
- *      d'avant recadrage ;
- *   3. on dépose le fichier nettoyé ;
+ *   1. on vérifie le type annoncé et la taille ;
+ *   2. on RÉENCODE l'image — les pixels sont décodés puis réécrits, donc tout
+ *      ce qui n'est pas un pixel disparaît : position GPS, date, appareil,
+ *      vignette d'avant recadrage ;
+ *   3. on dépose le fichier propre ;
  *   4. on crée la fiche, en brouillon.
  *
  * Le nettoyage vient AVANT le dépôt, et c'est tout l'intérêt : une image
  * déposée puis nettoyée aurait existé, ne serait-ce qu'un instant, avec sa
  * position GPS dans un stockage dont on fabrique des adresses signées.
+ *
+ * Le type enregistré est celui que le DÉCODEUR a reconnu, pas celui que le
+ * navigateur a annoncé : un PNG renommé en `.jpg` est donc stocké comme un
+ * PNG, et la fiche ne peut pas contredire le fichier.
  *
  * Si la création de la fiche échoue, le fichier déposé est RETIRÉ. Sans cela,
  * le seau se remplirait d'images sans fiche, invisibles dans l'administration
@@ -42,29 +47,29 @@ export async function uploadMediaAction(formData: FormData): Promise<void> {
 
   const original = new Uint8Array(await file.arrayBuffer());
 
-  let cleaned;
+  let clean;
   try {
-    cleaned = stripImageMetadata(original, file.type);
+    clean = await reencodeImage(original);
   } catch {
-    // Un fichier dont la structure n'est pas celle qu'annonce son type : on ne
-    // le dépose pas. Le nettoyage promis n'aurait pas eu lieu.
+    // Un fichier que le décodeur refuse : on ne le dépose pas. Le nettoyage
+    // promis n'aurait pas eu lieu.
     redirect(`${PAGE}?e=admin.media.unreadable`);
   }
 
-  const path = mediaPath(file.name, file.type);
+  const path = mediaPath(file.name, clean.mimeType);
 
   const { error: uploadError } = await client.storage
     .from(MEDIA_BUCKET)
-    .upload(path, cleaned.bytes, { contentType: file.type, upsert: false });
+    .upload(path, clean.bytes, { contentType: clean.mimeType, upsert: false });
 
   if (uploadError) redirect(`${PAGE}?e=admin.media.uploadFailed`);
 
   const { error } = await client.from('media').insert({
     path,
-    mime_type: file.type,
-    byte_size: cleaned.bytes.byteLength,
-    width: cleaned.width,
-    height: cleaned.height,
+    mime_type: clean.mimeType,
+    byte_size: clean.bytes.byteLength,
+    width: clean.width,
+    height: clean.height,
     alt: { fr: alt },
     created_by: userId,
   });

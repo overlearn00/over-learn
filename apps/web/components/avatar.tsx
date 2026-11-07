@@ -167,6 +167,27 @@ export function Avatar({
           fill="var(--color-feedback-warning-fg)"
         />
       ) : null}
+      {/* Médaille : la série de sept jours. Un ruban et un disque, dessinés
+          avec les mêmes tokens que le reste — aucune couleur en dur ici. */}
+      {accessory === 'acc-4' ? (
+        <>
+          <path
+            d="M52 88 L60 100 L68 88"
+            fill="none"
+            stroke="var(--color-text-link)"
+            strokeWidth="4"
+          />
+          <circle cx="60" cy="107" fill="var(--color-feedback-warning-fg)" r="8" />
+          <circle
+            cx="60"
+            cy="107"
+            fill="none"
+            r="4"
+            stroke="var(--color-surface-page)"
+            strokeWidth="2"
+          />
+        </>
+      ) : null}
     </svg>
   );
 }

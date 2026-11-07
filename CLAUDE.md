@@ -63,7 +63,9 @@ Next.js est une couche de présentation : rendu, formulaires, appels. Pas de cal
 ## Façon de travailler avec Ibrahima
 
 - Ibrahima est développeur autodidacte : **expliquer le pourquoi** des choix importants, pas seulement le comment.
-- **Résumé final en français.**
+- **Résumé final en français.** Il liste aussi **chaque point du brief non livré, avec la raison**.
+- **Tout brief reçu d'Ibrahima est recopié VERBATIM dans `docs/brief-phase-<n>.md`** avant de coder.
+  Un brief rédigé par Claude le dit en tête : sans cela, on ne sait plus ce qui a été demandé.
 - Une décision d'architecture → un fichier dans `docs/adr/`.
 - Ne rien créer chez un tiers (projet Supabase, Vercel, dépôt distant, nom de domaine) sans accord explicite.
 - Fin de session : mettre `TACHES.md` à jour. Idée hors sujet → section Idées, jamais démarrée sans accord.
