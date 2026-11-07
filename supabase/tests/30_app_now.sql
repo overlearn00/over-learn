@@ -21,7 +21,7 @@ values ('00000000-0000-4000-8000-0000000000a1', 172800);
 set local role authenticated;
 select set_config(
   'request.jwt.claims',
-  json_build_object('sub', '00000000-0000-4000-8000-0000000000a1', 'role', 'authenticated')::text,
+  json_build_object('sub', '00000000-0000-4000-8000-0000000000a1', 'role', 'authenticated', 'aal', 'aal2')::text,
   true
 );
 
@@ -38,7 +38,7 @@ select ok(
 -- Le point que cette migration corrige : emprunter l'heure d'un autre compte.
 select set_config(
   'request.jwt.claims',
-  json_build_object('sub', '00000000-0000-4000-8000-0000000000b1', 'role', 'authenticated')::text,
+  json_build_object('sub', '00000000-0000-4000-8000-0000000000b1', 'role', 'authenticated', 'aal', 'aal2')::text,
   true
 );
 
@@ -63,7 +63,7 @@ values ('00000000-0000-4000-8000-0000000000b1', 'admin');
 set local role authenticated;
 select set_config(
   'request.jwt.claims',
-  json_build_object('sub', '00000000-0000-4000-8000-0000000000b1', 'role', 'authenticated')::text,
+  json_build_object('sub', '00000000-0000-4000-8000-0000000000b1', 'role', 'authenticated', 'aal', 'aal2')::text,
   true
 );
 

@@ -35,6 +35,11 @@ export interface AccountState {
   max_children: number;
   can_add_child: boolean;
   staff_role: string | null;
+  /** aal1 = mot de passe seul, aal2 = second facteur franchi. */
+  aal: string;
+  /** Membre d'équipe connecté sans second facteur : l'administration lui est fermée. */
+  staff_needs_mfa: boolean;
+  has_mfa_factor: boolean;
 }
 
 export interface ParentSession {

@@ -43,7 +43,7 @@ insert into public.exercises (
 set local role authenticated;
 select set_config(
   'request.jwt.claims',
-  json_build_object('sub', '00000000-0000-4000-8000-00000004a001', 'role', 'authenticated')::text,
+  json_build_object('sub', '00000000-0000-4000-8000-00000004a001', 'role', 'authenticated', 'aal', 'aal2')::text,
   true
 );
 
@@ -78,7 +78,7 @@ select isnt(
 set local role authenticated;
 select set_config(
   'request.jwt.claims',
-  json_build_object('sub', '00000000-0000-4000-8000-00000004a002', 'role', 'authenticated')::text,
+  json_build_object('sub', '00000000-0000-4000-8000-00000004a002', 'role', 'authenticated', 'aal', 'aal2')::text,
   true
 );
 
@@ -103,7 +103,7 @@ values ('00000000-0000-4000-8000-00000004a002', 'active', 2, now() + interval '2
 set local role authenticated;
 select set_config(
   'request.jwt.claims',
-  json_build_object('sub', '00000000-0000-4000-8000-00000004a002', 'role', 'authenticated')::text,
+  json_build_object('sub', '00000000-0000-4000-8000-00000004a002', 'role', 'authenticated', 'aal', 'aal2')::text,
   true
 );
 
@@ -127,7 +127,7 @@ update public.subscriptions
 set local role authenticated;
 select set_config(
   'request.jwt.claims',
-  json_build_object('sub', '00000000-0000-4000-8000-00000004a002', 'role', 'authenticated')::text,
+  json_build_object('sub', '00000000-0000-4000-8000-00000004a002', 'role', 'authenticated', 'aal', 'aal2')::text,
   true
 );
 
@@ -146,7 +146,7 @@ update public.subscriptions
 set local role authenticated;
 select set_config(
   'request.jwt.claims',
-  json_build_object('sub', '00000000-0000-4000-8000-00000004a002', 'role', 'authenticated')::text,
+  json_build_object('sub', '00000000-0000-4000-8000-00000004a002', 'role', 'authenticated', 'aal', 'aal2')::text,
   true
 );
 
@@ -190,7 +190,7 @@ select throws_ok(
 set local role authenticated;
 select set_config(
   'request.jwt.claims',
-  json_build_object('sub', '00000000-0000-4000-8000-00000004a001', 'role', 'authenticated')::text,
+  json_build_object('sub', '00000000-0000-4000-8000-00000004a001', 'role', 'authenticated', 'aal', 'aal2')::text,
   true
 );
 
@@ -219,7 +219,7 @@ update public.app_settings set value = '0' where key = 'subscription_trial_days'
 set local role authenticated;
 select set_config(
   'request.jwt.claims',
-  json_build_object('sub', '00000000-0000-4000-8000-00000004a001', 'role', 'authenticated')::text,
+  json_build_object('sub', '00000000-0000-4000-8000-00000004a001', 'role', 'authenticated', 'aal', 'aal2')::text,
   true
 );
 

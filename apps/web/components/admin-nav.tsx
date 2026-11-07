@@ -28,6 +28,9 @@ export function AdminNav({ t }: { t: Translator }) {
       <Link href="/admin/equipe">{t('admin.nav.team')}</Link>
       <Link href="/admin/journal">{t('admin.nav.journal')}</Link>
       <Link href="/admin/familles">{t('admin.nav.families')}</Link>
+      <Link href="/admin/medias">{t('admin.nav.media')}</Link>
+      <Link href="/admin/import">{t('admin.nav.import')}</Link>
+      <Link href="/admin/securite">{t('admin.nav.security')}</Link>
     </nav>
   );
 }
@@ -72,7 +75,7 @@ export function StatusActions({
   transitions,
   t,
 }: {
-  entity: 'exercise' | 'text' | 'theme' | 'badge' | 'avatar_item';
+  entity: 'exercise' | 'text' | 'theme' | 'badge' | 'avatar_item' | 'media';
   id: string;
   status: ContentStatus;
   next: string;

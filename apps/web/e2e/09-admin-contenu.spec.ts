@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { signIn } from './helpers';
+import { staffSignIn } from './helpers';
 
 /**
  * L'administration du contenu, de bout en bout.
@@ -34,9 +34,15 @@ function unique(prefix: string): string {
   return `${prefix}-${Date.now()}-${Math.floor(Math.random() * 1e4)}`;
 }
 
+/**
+ * Connexion d'équipe : mot de passe PUIS second facteur.
+ *
+ * Depuis la phase 3d, `is_staff()` exige `aal2`. Sans ce second passage, un
+ * éditeur ne verrait aucun brouillon et n'écrirait rien — les tests ci-dessous
+ * échoueraient tous, et pour la bonne raison.
+ */
 async function signInAs(page: Page, email: string, password: string): Promise<void> {
-  await signIn(page, email, password);
-  await page.waitForURL(/\/(espace-parent|apres-connexion|qui-joue|bienvenue)/);
+  await staffSignIn(page, email, password);
 }
 
 /**

@@ -47,6 +47,26 @@ export function createBrowserClient(): SupabaseClient {
   return createSsrBrowserClient<Database>(url, key);
 }
 
+/**
+ * Client navigateur dont l'adresse et la clé sont PASSÉES, au lieu d'être lues
+ * dans l'environnement.
+ *
+ * Pourquoi cette variante existe. `publicConfig()` lit
+ * `process.env[nom]` — un accès DYNAMIQUE. Next.js ne remplace que les accès
+ * ÉCRITS EN DUR (`process.env.NEXT_PUBLIC_…`) lors de la construction du
+ * bundle navigateur : dans un composant client, `process.env` est donc vide et
+ * `createBrowserClient()` lève « variable d'environnement manquante ». L'erreur
+ * n'apparaît qu'à l'exécution, dans le navigateur, et c'est un test de bout en
+ * bout qui l'a trouvée.
+ *
+ * Un composant client reçoit donc ces deux valeurs de la page qui le rend. La
+ * clé publiable est publique par construction — c'est la RLS qui protège les
+ * données, jamais le secret de cette clé.
+ */
+export function createBrowserClientWith(url: string, key: string): SupabaseClient {
+  return createSsrBrowserClient<Database>(url, key);
+}
+
 export function createServerClient(cookies: CookieStore): SupabaseClient {
   const { url, key } = publicConfig();
   return createSsrServerClient<Database>(url, key, {

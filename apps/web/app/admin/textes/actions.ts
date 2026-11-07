@@ -85,6 +85,11 @@ export async function updateTextAction(formData: FormData): Promise<void> {
   const id = String(formData.get('id') ?? '');
   const parsed = parse(formData);
   const themeSlug = String(formData.get('theme_slug') ?? '');
+  // Champ absent du formulaire anglais : `null` effacerait l'image, alors
+  // qu'on voulait seulement traduire un titre. On ne touche donc à
+  // `media_id` que quand le champ est présent.
+  const hasMedia = formData.has('media_id');
+  const mediaId = String(formData.get('media_id') ?? '');
   const back = `${LIST}/${id}?lang=${parsed.lang}`;
 
   const { client } = await requireStaff();
@@ -109,6 +114,7 @@ export async function updateTextAction(formData: FormData): Promise<void> {
       title: merge(current.title, parsed.lang, parsed.heading),
       body: merge(current.body, parsed.lang, parsed.body),
       ...(themeSlug.length > 0 ? { theme_slug: themeSlug } : {}),
+      ...(hasMedia ? { media_id: mediaId.length > 0 ? mediaId : null } : {}),
     })
     .eq('id', id);
 

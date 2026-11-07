@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { signIn } from './helpers';
+import { staffSignIn } from './helpers';
 
 /**
  * Le pilotage par l'administration, de bout en bout.
@@ -22,9 +22,15 @@ const ADMIN = 'admin@overlearn.test';
 
 const inMain = (page: Page) => page.locator('#contenu');
 
+/**
+ * Connexion d'équipe : mot de passe PUIS second facteur.
+ *
+ * Depuis la phase 3d, `is_staff()` exige `aal2`. Sans ce second passage, un
+ * éditeur ne verrait aucun brouillon et n'écrirait rien — les tests ci-dessous
+ * échoueraient tous, et pour la bonne raison.
+ */
 async function signInAs(page: Page, email: string, password: string): Promise<void> {
-  await signIn(page, email, password);
-  await page.waitForURL(/\/(espace-parent|apres-connexion|qui-joue|bienvenue)/);
+  await staffSignIn(page, email, password);
 }
 
 /** Écrit un texte d'interface par l'écran, et rend la main quand c'est enregistré. */

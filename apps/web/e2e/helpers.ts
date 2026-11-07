@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Page } from '@playwright/test';
 import { expect } from '@playwright/test';
@@ -159,4 +160,140 @@ export async function userIdByEmail(email: string): Promise<string | null> {
   }
 
   return null;
+}
+
+// =========================================================== second facteur
+/**
+ * CODE TOTP, calculé ici.
+ *
+ * Pourquoi pas une bibliothèque : l'algorithme tient en vingt lignes
+ * (RFC 6238), et ajouter une dépendance aux tests pour cela serait démesuré.
+ * Le calcul sert UNIQUEMENT aux tests : la clé est celle que l'écran
+ * d'inscription vient d'afficher, sur une base locale jetable.
+ */
+function base32Decode(input: string): Buffer {
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+  const clean = input.toUpperCase().replaceAll(/[^A-Z2-7]/gu, '');
+
+  let bits = 0;
+  let value = 0;
+  const out: number[] = [];
+
+  for (const char of clean) {
+    value = (value << 5) | alphabet.indexOf(char);
+    bits += 5;
+    if (bits >= 8) {
+      out.push((value >>> (bits - 8)) & 0xff);
+      bits -= 8;
+    }
+  }
+
+  return Buffer.from(out);
+}
+
+export function totpCode(secret: string, atMs = Date.now()): string {
+  const counter = Math.floor(atMs / 1000 / 30);
+
+  const buffer = Buffer.alloc(8);
+  buffer.writeUInt32BE(Math.floor(counter / 2 ** 32), 0);
+  buffer.writeUInt32BE(counter % 2 ** 32, 4);
+
+  const digest = createHmac('sha1', base32Decode(secret)).update(buffer).digest();
+  const offset = (digest[digest.length - 1] as number) & 0x0f;
+
+  const binary =
+    (((digest[offset] as number) & 0x7f) << 24) |
+    ((digest[offset + 1] as number) << 16) |
+    ((digest[offset + 2] as number) << 8) |
+    (digest[offset + 3] as number);
+
+  return String(binary % 1_000_000).padStart(6, '0');
+}
+
+/**
+ * Les clés inscrites pendant cette exécution, par adresse.
+ *
+ * Un facteur n'affiche sa clé QU'UNE FOIS, à l'inscription. Le premier test
+ * qui touche un compte d'équipe l'inscrit et garde la clé ici ; les suivants
+ * se contentent de présenter un code. Playwright tourne avec un seul worker
+ * dans ce projet, donc une variable de module suffit — et c'est exactement la
+ * situation d'un vrai membre d'équipe, qui inscrit une fois et vérifie ensuite.
+ */
+const STAFF_SECRETS = new Map<string, string>();
+
+/**
+ * Connexion d'un membre de l'équipe, second facteur compris.
+ *
+ * Depuis la phase 3d, `is_staff()` exige `aal2` : sans ce passage, un éditeur
+ * ne verrait aucun brouillon et n'écrirait rien. Ce n'est donc pas un détour
+ * de test, c'est le parcours réel.
+ */
+export async function staffSignIn(page: Page, email: string, password: string): Promise<void> {
+  await signIn(page, email, password);
+  await page.waitForURL(/\/(espace-parent|apres-connexion|qui-joue|bienvenue)/);
+
+  await page.goto('/admin');
+
+  // Déjà en aal2 (cas qui n'arrive pas avec un navigateur neuf, mais le test
+  // ne doit pas en dépendre).
+  if (!page.url().includes('/admin/securite')) return;
+
+  const known = STAFF_SECRETS.get(email);
+
+  if (known) {
+    await submitCode(page, known, 'Vérifier');
+    return;
+  }
+
+  // Aucune clé connue de CETTE exécution. Un facteur peut pourtant exister en
+  // base, laissé par une exécution précédente : l'écran proposerait alors
+  // d'entrer un code dont nous n'avons pas la clé, et le test attendrait un
+  // lien qui n'est pas là. On repart donc d'une base propre pour ce compte.
+  //
+  // Un facteur ne montre sa clé qu'à l'inscription : c'est vrai aussi pour un
+  // vrai membre d'équipe, qui n'a pas d'autre recours que d'en inscrire un
+  // nouveau s'il a perdu le premier.
+  await clearMfaFactors(email);
+
+  await page.goto('/admin/securite?nouveau=1');
+  const secret = (await page.locator('p.ol-reading').first().innerText()).trim();
+  STAFF_SECRETS.set(email, secret);
+  await submitCode(page, secret, "Confirmer l'inscription");
+}
+
+/**
+ * Entre un code, en évitant la fin de fenêtre.
+ *
+ * Un code calculé à la vingt-neuvième seconde d'un pas de trente peut être
+ * périmé au moment où le serveur le lit. Plutôt qu'un test qui échoue une fois
+ * sur trente, on attend le pas suivant.
+ */
+async function submitCode(page: Page, secret: string, button: string): Promise<void> {
+  const remaining = 30 - (Math.floor(Date.now() / 1000) % 30);
+  if (remaining < 3) {
+    await new Promise((resolve) => setTimeout(resolve, remaining * 1000 + 500));
+  }
+
+  await page.getByLabel('Code à six chiffres').fill(totpCode(secret));
+  await page.getByRole('button', { name: button }).click();
+  await page.waitForURL(/\/admin(\?|$)/);
+}
+
+/**
+ * Retire tous les facteurs d'un compte, avec la clé secrète.
+ *
+ * Usage de la clé conforme à la règle du fichier : PRÉPARER un décor qu'un
+ * client ne peut pas créer lui-même. Ici, remettre un compte de démonstration
+ * dans l'état « aucun second facteur » entre deux exécutions.
+ */
+async function clearMfaFactors(email: string): Promise<void> {
+  const userId = await userIdByEmail(email);
+  if (!userId) return;
+
+  const admin = adminClient();
+  const { data } = await admin.auth.admin.mfa.listFactors({ userId });
+
+  for (const factor of data?.factors ?? []) {
+    await admin.auth.admin.mfa.deleteFactor({ userId, id: factor.id });
+  }
 }
