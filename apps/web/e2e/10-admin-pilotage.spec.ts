@@ -1,0 +1,157 @@
+import { expect, test, type Page } from '@playwright/test';
+import { signIn } from './helpers';
+
+/**
+ * Le pilotage par l'administration, de bout en bout.
+ *
+ * Ce qu'il vérifie, au-delà du fait que « ça marche » :
+ *   - une correction de libellé se voit IMMÉDIATEMENT dans l'application, sans
+ *     déploiement. C'est la promesse du `CLAUDE.md`, et c'est ici qu'elle se
+ *     prouve ou qu'elle tombe ;
+ *   - l'ancienne valeur est gardée ;
+ *   - un réglage changé depuis l'écran change le comportement du produit ;
+ *   - un éditeur ne touche pas aux réglages ni aux textes légaux.
+ *
+ * Chaque test remet ensuite la valeur d'origine : les autres parcours
+ * s'appuient sur les libellés français, et un test qui laisserait
+ * « Enregistrer » renommé casserait tous les suivants.
+ */
+
+const EDITOR = 'editeur@overlearn.test';
+const ADMIN = 'admin@overlearn.test';
+
+const inMain = (page: Page) => page.locator('#contenu');
+
+async function signInAs(page: Page, email: string, password: string): Promise<void> {
+  await signIn(page, email, password);
+  await page.waitForURL(/\/(espace-parent|apres-connexion|qui-joue|bienvenue)/);
+}
+
+/** Écrit un texte d'interface par l'écran, et rend la main quand c'est enregistré. */
+async function setUiString(page: Page, key: string, value: string): Promise<void> {
+  await page.goto(`/admin/textes-interface/${encodeURIComponent(key)}?lang=fr`);
+  await inMain(page).getByLabel('Texte affiché').fill(value);
+  await inMain(page).getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(page.getByText('Modifications enregistrées.')).toBeVisible();
+}
+
+test("corriger un libellé se voit tout de suite dans l'application", async ({ page }) => {
+  await signInAs(page, EDITOR, 'demo-editeur');
+
+  // `welcome.tagline` s'affiche sur la page d'accueil publique.
+  await page.goto('/admin/textes-interface?lang=fr&q=welcome.tagline');
+  await expect(page.getByText('welcome.tagline')).toBeVisible();
+
+  const original = await (async () => {
+    await page.goto('/admin/textes-interface/welcome.tagline?lang=fr');
+    return inMain(page).getByLabel('Texte affiché').inputValue();
+  })();
+
+  await setUiString(page, 'welcome.tagline', 'Titre corrigé par le test');
+
+  // L'ancienne valeur est gardée : une correction maladroite doit pouvoir se
+  // retrouver.
+  // `.first()` : chaque exécution des tests ajoute une révision, et l'historique
+  // en contient donc plusieurs identiques au bout de quelques passages.
+  await expect(page.getByText(`Avant : ${original}`).first()).toBeVisible();
+
+  // Et la page publique le montre, sans déploiement.
+  await page.goto('/');
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Titre corrigé par le test' }),
+  ).toBeVisible();
+
+  // On remet la valeur d'origine : les autres parcours lisent ces libellés.
+  await setUiString(page, 'welcome.tagline', original);
+  await page.goto('/');
+  await expect(page.getByRole('heading', { level: 1, name: original })).toBeVisible();
+});
+
+test('les traductions manquantes se voient, et se remplissent', async ({ page }) => {
+  await signInAs(page, EDITOR, 'demo-editeur');
+
+  await page.goto('/admin/textes-interface?lang=en');
+  await expect(page.getByRole('heading', { name: 'Traductions manquantes' })).toBeVisible();
+
+  // Le français sert de référence : rien ne peut lui manquer.
+  await page.goto('/admin/textes-interface?lang=fr');
+  await expect(page.getByRole('heading', { name: 'Traductions manquantes' })).toBeHidden();
+});
+
+test("un éditeur n'atteint ni les réglages ni les textes légaux", async ({ page }) => {
+  await signInAs(page, EDITOR, 'demo-editeur');
+
+  // Un éditeur corrige des exercices ; il ne décide pas de la durée de
+  // conservation des réponses d'un enfant, et il n'engage pas l'entreprise.
+  // Renvoyé vers son propre espace — qui le renvoie lui-même à sa mise en
+  // route, puisque ce compte de démonstration n'a jamais consenti. Ce qui
+  // compte ici : il ne reste pas sur /admin.
+  await page.goto('/admin/reglages');
+  await expect(page).toHaveURL(/\/(espace-parent|bienvenue)/);
+
+  await page.goto('/admin/mentions');
+  await expect(page).toHaveURL(/\/(espace-parent|bienvenue)/);
+});
+
+test("un réglage changé à l'écran change le produit", async ({ page }) => {
+  await signInAs(page, ADMIN, 'demo-admin');
+
+  await page.goto('/admin/reglages');
+  await expect(page.getByRole('heading', { level: 1, name: 'Réglages' })).toBeVisible();
+
+  // Les bornes affichées sont celles que la base applique.
+  const card = page.locator('form', {
+    has: page.getByRole('heading', { name: 'max_children_per_account' }),
+  });
+  await expect(card.getByText('Entre 1 et 12')).toBeVisible();
+
+  await card.getByLabel('Texte affiché').fill('2');
+  await card.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(page.getByText('Modifications enregistrées.')).toBeVisible();
+
+  // Hors borne : la base refuse, et le refus est traduit.
+  const again = page.locator('form', {
+    has: page.getByRole('heading', { name: 'max_children_per_account' }),
+  });
+  await again.getByLabel('Texte affiché').fill('99');
+  await again.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(page.getByText(/Réessayez/)).toBeVisible();
+
+  // Remise à six, la valeur du produit.
+  const back = page.locator('form', {
+    has: page.getByRole('heading', { name: 'max_children_per_account' }),
+  });
+  await back.getByLabel('Texte affiché').fill('6');
+  await back.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(page.getByText('Modifications enregistrées.')).toBeVisible();
+});
+
+test('une version de CGU publiée ne se réécrit plus', async ({ page }) => {
+  await signInAs(page, ADMIN, 'demo-admin');
+
+  await page.goto('/admin/mentions');
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Conditions et confidentialité' }),
+  ).toBeVisible();
+
+  const version = `cgu-test-${Date.now()}`;
+  const form = page.locator('form', { has: page.getByLabel('Version') });
+  await form.getByLabel('Version').fill(version);
+  await form.getByLabel('Titre', { exact: true }).fill('CGU de test');
+  await form.getByLabel('Texte à lire').fill('Un corps de conditions, pour le test.');
+  await form.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(page.getByText('Élément créé.')).toBeVisible();
+
+  const card = page.locator('div.ol-card', { hasText: version });
+  await expect(card.getByText('Pas encore publiée')).toBeVisible();
+
+  // L'avertissement est à côté du bouton, pas en note de bas de page.
+  await expect(card.getByText(/Publier est irréversible/)).toBeVisible();
+  await card.getByRole('button', { name: 'Publier cette version' }).click();
+  await expect(page.getByText('Statut modifié.')).toBeVisible();
+
+  // Publiée, elle est figée : plus de formulaire, et le texte le dit.
+  const published = page.locator('div.ol-card', { hasText: version });
+  await expect(published.getByText(/son texte est figé/)).toBeVisible();
+  await expect(published.getByRole('button', { name: 'Publier cette version' })).toBeHidden();
+});

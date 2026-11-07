@@ -70,6 +70,12 @@ const NOW_ALLOWED_FILES = [
   // l'exercice — même raison qu'au-dessus, une publication est globale. Le
   // droit d'accès, lui, se calcule entièrement sur app_now.
   'supabase/migrations/20261107100000_subscriptions.sql',
+  // Textes légaux, phase 3b : `publish_legal_document` horodate avec
+  // l'horloge RÉELLE. Une publication de CGU est GLOBALE et juridiquement
+  // opposable ; si elle suivait app_now, un compte de test décalé lirait un
+  // texte non encore publié et consentirait à une version inexistante. Même
+  // raisonnement que l'ADR 0005 et que legal_documents.sql.
+  'supabase/migrations/20261107130000_admin_strings_settings_legal.sql',
   'supabase/seed.sql',
 ];
 
