@@ -49,6 +49,17 @@ export default async function ParentAreaPage({
         </Link>
       </nav>
 
+      {/* L'administration n'apparaît que pour l'équipe. Ce n'est pas une
+          protection — `/admin` vérifie le rôle, et la RLS ne rendrait aucun
+          brouillon à un parent — seulement l'absence d'un lien inutile. */}
+      {state.staff_role ? (
+        <nav className="ol-row">
+          <Link className="ol-button" href="/admin">
+            {t('admin.menu')}
+          </Link>
+        </nav>
+      ) : null}
+
       {children.length === 0 ? (
         <p className="ol-alert ol-alert--info">{t('parent.overview.noChildren')}</p>
       ) : (

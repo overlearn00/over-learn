@@ -554,6 +554,9 @@ isOneToOne: false
 "app_setting_int":
 { Args: { "p_default": number,"p_key": string }; Returns: number
                            },
+"app_setting_roles":
+{ Args: { "p_default": (Database["public"]['Enums']["staff_role"])[],"p_key": string }; Returns: (Database["public"]['Enums']["staff_role"])[]
+                           },
 "app_setting_text":
 { Args: { "p_default": string,"p_key": string }; Returns: string
                            },
@@ -586,6 +589,12 @@ isOneToOne: false
                            },
 "consent_is_current":
 { Args: { "p_parent_id": string }; Returns: boolean
+                           },
+"content_publish_blocker":
+{ Args: { "p_entity": string,"p_row": Json }; Returns: string
+                           },
+"content_publish_check":
+{ Args: { "p_entity": string,"p_id": string }; Returns: string
                            },
 "content_schema":
 { Args: { "p_kind": string,"p_version": number }; Returns: Json
@@ -637,6 +646,9 @@ isOneToOne: false
 "purge_attempt_details":
 { Args: Record<PropertyKey, never>; Returns: number
                            },
+"purge_content_revisions":
+{ Args: Record<PropertyKey, never>; Returns: number
+                           },
 "push_avatar_message":
 { Args: { "p_child_id": string,"p_message_key": string,"p_params"?: Json }; Returns: string
                            },
@@ -654,6 +666,9 @@ isOneToOne: false
                            },
 "reset_parent_pin":
 { Args: { "p_new_pin": string }; Returns: string
+                           },
+"restore_content_revision":
+{ Args: { "p_entity_id": string,"p_entity_type": string,"p_revision": number }; Returns: Json
                            },
 "set_child_avatar":
 { Args: { "p_avatar": Json,"p_child_id": string }; Returns: undefined

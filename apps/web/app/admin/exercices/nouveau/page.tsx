@@ -1,0 +1,67 @@
+import Link from 'next/link';
+import { AdminNav } from '@/components/admin-nav';
+import { ExerciseForm } from '@/components/exercise-form';
+import { Shell } from '@/components/shell';
+import { Card, FormStatus } from '@/components/ui';
+import { listAdminTexts, textTitle } from '@/lib/admin';
+import { getActiveSubjects } from '@/lib/content';
+import { getPage } from '@/lib/i18n';
+import { getActiveLevels } from '@/lib/reference';
+import { requireStaff } from '@/lib/staff';
+
+/**
+ * Création d'un exercice.
+ *
+ * Toujours en brouillon, sans choix de statut : publier est un geste à part,
+ * qui passe par la garde de la base. Un formulaire qui proposerait « créer et
+ * publier » ferait sauter la relecture sans le dire.
+ */
+export const dynamic = 'force-dynamic';
+
+export default async function NewExercisePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ e?: string; ok?: string }>;
+}) {
+  const { e, ok } = await searchParams;
+  const { client, state } = await requireStaff();
+  const { locale, t } = await getPage(client, state.locale);
+
+  const [subjects, levels, texts] = await Promise.all([
+    getActiveSubjects(client, locale),
+    getActiveLevels(client, locale),
+    listAdminTexts(client, {}),
+  ]);
+
+  return (
+    <Shell client={client} locale={locale} narrow signedIn t={t}>
+      <h1>{t('admin.exercise.new.title')}</h1>
+      <AdminNav t={t} />
+
+      <FormStatus errorKey={e} successKey={ok} t={t} />
+
+      <Card>
+        <ExerciseForm
+          answer={null}
+          defaults={{
+            type: 'reformulation',
+            subjectCode: subjects[0]?.code ?? '',
+            levelCode: levels[0]?.value ?? '',
+            textId: null,
+            body: null,
+          }}
+          lang="fr"
+          levels={levels}
+          mode="create"
+          subjects={subjects.map((subject) => ({ value: subject.code, label: subject.label }))}
+          t={t}
+          texts={texts.map((text) => ({ value: text.id, label: textTitle(text, locale) }))}
+        />
+      </Card>
+
+      <nav className="ol-row">
+        <Link href="/admin/exercices">{t('common.back')}</Link>
+      </nav>
+    </Shell>
+  );
+}

@@ -42,6 +42,7 @@ export const config = {
   // Seules les pages réservées. La page d'accueil, les CGU et les écrans
   // d'authentification doivent rester ouverts, y compris aux moteurs.
   matcher: [
+    '/admin/:path*',
     '/espace-parent/:path*',
     '/bienvenue/:path*',
     '/apres-connexion',

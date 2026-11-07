@@ -70,12 +70,58 @@ export function Field({
   );
 }
 
+export interface TextAreaProps {
+  name: string;
+  label: string;
+  defaultValue?: string;
+  hint?: string;
+  required?: boolean;
+  rows?: number;
+}
+
+/**
+ * Champ long : consigne, explication, corps d'un texte.
+ *
+ * `rows` donne une hauteur de départ, pas une limite : le navigateur laisse
+ * redimensionner, et un texte de lecture fait parfois vingt lignes.
+ */
+export function TextArea({
+  name,
+  label,
+  defaultValue,
+  hint,
+  required = true,
+  rows = 4,
+}: TextAreaProps) {
+  const hintId = hint ? `${name}-hint` : undefined;
+  return (
+    <p className="ol-field">
+      <label htmlFor={name}>{label}</label>
+      <textarea
+        aria-describedby={hintId}
+        className="ol-input"
+        defaultValue={defaultValue}
+        id={name}
+        name={name}
+        required={required}
+        rows={rows}
+      />
+      {hint ? (
+        <span className="ol-hint" id={hintId}>
+          {hint}
+        </span>
+      ) : null}
+    </p>
+  );
+}
+
 export interface SelectFieldProps {
   name: string;
   label: string;
   options: { value: string; label: string }[];
   defaultValue?: string;
   required?: boolean;
+  hint?: string;
 }
 
 export function SelectField({
@@ -84,15 +130,18 @@ export function SelectField({
   options,
   defaultValue,
   required = true,
+  hint,
 }: SelectFieldProps) {
+  const hintId = hint ? `${name}-hint` : undefined;
   return (
     <p className="ol-field">
       <label htmlFor={name}>{label}</label>
       <select
+        aria-describedby={hintId}
         className="ol-input"
+        defaultValue={defaultValue}
         id={name}
         name={name}
-        defaultValue={defaultValue}
         required={required}
       >
         {options.map((option) => (
@@ -101,6 +150,11 @@ export function SelectField({
           </option>
         ))}
       </select>
+      {hint ? (
+        <span className="ol-hint" id={hintId}>
+          {hint}
+        </span>
+      ) : null}
     </p>
   );
 }
