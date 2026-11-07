@@ -14,14 +14,16 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
 - [x] 2026-11-07 — **Phase 3d fusionnée dans `main`** (PR #8), CI verte sur
       `main` : double facteur de l'équipe, import/export en masse, images,
       aperçu téléphone
-- [x] 2026-11-07 — **Phase 4 livrée** sur `phase-4` (PR #9), non fusionnée :
-      outils de simulation, les sept scénarios en Playwright, les quatre
-      corrections de l'audit, `docs/test-familles.md`
-- [x] 2026-11-07 — **Audit de la phase 4 traité** sur `phase-4` : on ne
-      transforme plus une famille réelle en compte de test (domaine d'adresse
-      réservé, compte neuf et vide, trigger sur `parents`, interrupteur
-      `simulation_enabled` faux par défaut). ADR 0033 révisé
-- [ ] **Relire la PR #9** avant fusion
+- [x] 2026-11-07 — **Phase 4 fusionnée dans `main`** (PR #9), CI verte sur
+      `main`, branche supprimée : outils de simulation, les sept scénarios en
+      Playwright, les quatre corrections de l'audit, `docs/test-familles.md`,
+      et le durcissement demandé à l'audit — une famille réelle ne peut plus
+      devenir un compte de test (domaine d'adresse réservé, compte neuf et
+      vide, trigger sur `parents`, interrupteur `simulation_enabled` faux par
+      défaut donc en production ; ADR 0033 révisé)
+- [x] 2026-11-07 — **`main` porte les phases 0 à 4.** Les prochaines étapes ne
+      sont plus du code : appliquer les migrations sur Paris, puis la session
+      de test avec cinq familles
 - [ ] **Organiser la session de test avec cinq familles** :
       `docs/test-familles.md` dit comment (local ou préversion, ce qu'il faut
       observer, le questionnaire). Rien n'est déployé : le choix de
@@ -40,7 +42,7 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
 
 ## Fait
 
-### Phase 4 — tests et simulation (PR #9, non fusionnée)
+### Phase 4 — tests et simulation (fusionnée dans `main` le 2026-11-07, PR #9)
 
 - [x] 2026-11-07 — **Outils de simulation dans `/admin/simulation`**,
       administrateur seul et comptes de test seulement, la base refusant tout
