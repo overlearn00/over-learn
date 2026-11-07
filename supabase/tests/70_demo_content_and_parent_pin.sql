@@ -34,7 +34,7 @@ values ('reformulation', 'matiere-reelle', '4e',
 set local role authenticated;
 select set_config(
   'request.jwt.claims',
-  json_build_object('sub', '00000000-0000-4000-8000-0000000000f8', 'role', 'authenticated')::text,
+  json_build_object('sub', '00000000-0000-4000-8000-0000000000f8', 'role', 'authenticated', 'aal', 'aal2')::text,
   true
 );
 
@@ -46,7 +46,7 @@ select throws_ok(
 
 select set_config(
   'request.jwt.claims',
-  json_build_object('sub', '00000000-0000-4000-8000-0000000000f9', 'role', 'authenticated')::text,
+  json_build_object('sub', '00000000-0000-4000-8000-0000000000f9', 'role', 'authenticated', 'aal', 'aal2')::text,
   true
 );
 
@@ -70,7 +70,7 @@ set local role authenticated;
 -- la sous-requête rendrait NULL et le test échouerait pour la mauvaise raison.
 select set_config(
   'request.jwt.claims',
-  json_build_object('sub', 'dddddddd-0000-4000-8000-000000000004', 'role', 'authenticated')::text,
+  json_build_object('sub', 'dddddddd-0000-4000-8000-000000000004', 'role', 'authenticated', 'aal', 'aal2')::text,
   true
 );
 
@@ -109,7 +109,7 @@ select is(
 set local role authenticated;
 select set_config(
   'request.jwt.claims',
-  json_build_object('sub', '00000000-0000-4000-8000-0000000000f8', 'role', 'authenticated')::text,
+  json_build_object('sub', '00000000-0000-4000-8000-0000000000f8', 'role', 'authenticated', 'aal', 'aal2')::text,
   true
 );
 

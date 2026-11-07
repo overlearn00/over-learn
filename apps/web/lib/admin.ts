@@ -203,6 +203,7 @@ export interface AdminText {
   status: ContentStatus;
   title: unknown;
   body: unknown;
+  mediaId: string | null;
   updatedAt: string;
 }
 
@@ -212,7 +213,9 @@ export async function listAdminTexts(
 ): Promise<AdminText[]> {
   let query = client
     .from('texts')
-    .select('id, slug, subject_code, level_code, theme_slug, status, title, body, updated_at')
+    .select(
+      'id, slug, subject_code, level_code, theme_slug, status, title, body, media_id, updated_at',
+    )
     .order('updated_at', { ascending: false })
     .limit(200);
 
@@ -233,6 +236,7 @@ function toAdminText(row: {
   status: ContentStatus;
   title: unknown;
   body: unknown;
+  media_id: string | null;
   updated_at: string;
 }): AdminText {
   return {
@@ -244,6 +248,7 @@ function toAdminText(row: {
     status: row.status,
     title: row.title,
     body: row.body,
+    mediaId: row.media_id,
     updatedAt: row.updated_at,
   };
 }
@@ -251,7 +256,9 @@ function toAdminText(row: {
 export async function getAdminText(client: SupabaseClient, id: string): Promise<AdminText | null> {
   const { data } = await client
     .from('texts')
-    .select('id, slug, subject_code, level_code, theme_slug, status, title, body, updated_at')
+    .select(
+      'id, slug, subject_code, level_code, theme_slug, status, title, body, media_id, updated_at',
+    )
     .eq('id', id)
     .maybeSingle();
 
@@ -330,7 +337,7 @@ export async function listRevisions(
  */
 export async function publishBlocker(
   client: SupabaseClient,
-  entity: 'exercise' | 'text' | 'theme' | 'badge' | 'avatar_item',
+  entity: 'exercise' | 'text' | 'theme' | 'badge' | 'avatar_item' | 'media',
   id: string,
 ): Promise<string | null> {
   const { data } = await client.rpc('content_publish_check', { p_entity: entity, p_id: id });

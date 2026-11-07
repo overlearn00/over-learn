@@ -64,7 +64,7 @@ select ok(
 set local role authenticated;
 select set_config(
   'request.jwt.claims',
-  json_build_object('sub', '00000000-0000-4000-8000-00000007a002', 'role', 'authenticated')::text,
+  json_build_object('sub', '00000000-0000-4000-8000-00000007a002', 'role', 'authenticated', 'aal', 'aal2')::text,
   true
 );
 
@@ -92,7 +92,7 @@ select throws_ok(
 -- L'éditeur corrige.
 select set_config(
   'request.jwt.claims',
-  json_build_object('sub', '00000000-0000-4000-8000-00000007a001', 'role', 'authenticated')::text,
+  json_build_object('sub', '00000000-0000-4000-8000-00000007a001', 'role', 'authenticated', 'aal', 'aal2')::text,
   true
 );
 
@@ -131,7 +131,7 @@ select throws_ok(
 -- Un parent, lui, n'y touche pas.
 select set_config(
   'request.jwt.claims',
-  json_build_object('sub', '00000000-0000-4000-8000-00000007a003', 'role', 'authenticated')::text,
+  json_build_object('sub', '00000000-0000-4000-8000-00000007a003', 'role', 'authenticated', 'aal', 'aal2')::text,
   true
 );
 
@@ -162,7 +162,7 @@ update public.app_settings set value = '["admin"]' where key = 'ui_strings_edit_
 set local role authenticated;
 select set_config(
   'request.jwt.claims',
-  json_build_object('sub', '00000000-0000-4000-8000-00000007a001', 'role', 'authenticated')::text,
+  json_build_object('sub', '00000000-0000-4000-8000-00000007a001', 'role', 'authenticated', 'aal', 'aal2')::text,
   true
 );
 
@@ -199,7 +199,7 @@ select ok(
 set local role authenticated;
 select set_config(
   'request.jwt.claims',
-  json_build_object('sub', '00000000-0000-4000-8000-00000007a002', 'role', 'authenticated')::text,
+  json_build_object('sub', '00000000-0000-4000-8000-00000007a002', 'role', 'authenticated', 'aal', 'aal2')::text,
   true
 );
 
@@ -245,7 +245,7 @@ select throws_ok(
 set local role authenticated;
 select set_config(
   'request.jwt.claims',
-  json_build_object('sub', '00000000-0000-4000-8000-00000007a001', 'role', 'authenticated')::text,
+  json_build_object('sub', '00000000-0000-4000-8000-00000007a001', 'role', 'authenticated', 'aal', 'aal2')::text,
   true
 );
 
@@ -276,7 +276,7 @@ values ('p3b-piece', 'hair', '{"fr":"Pièce de test"}', 'hair-curly',
 set local role authenticated;
 select set_config(
   'request.jwt.claims',
-  json_build_object('sub', '00000000-0000-4000-8000-00000007a001', 'role', 'authenticated')::text,
+  json_build_object('sub', '00000000-0000-4000-8000-00000007a001', 'role', 'authenticated', 'aal', 'aal2')::text,
   true
 );
 

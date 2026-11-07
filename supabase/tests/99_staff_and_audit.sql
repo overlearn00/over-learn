@@ -44,7 +44,7 @@ insert into public.children (parent_id, first_name, level_code) values
 set local role authenticated;
 select set_config(
   'request.jwt.claims',
-  json_build_object('sub', '00000000-0000-4000-8000-00000008a001', 'role', 'authenticated')::text,
+  json_build_object('sub', '00000000-0000-4000-8000-00000008a001', 'role', 'authenticated', 'aal', 'aal2')::text,
   true
 );
 
@@ -176,7 +176,7 @@ delete from public.staff_members
 set local role authenticated;
 select set_config(
   'request.jwt.claims',
-  json_build_object('sub', '00000000-0000-4000-8000-00000008a001', 'role', 'authenticated')::text,
+  json_build_object('sub', '00000000-0000-4000-8000-00000008a001', 'role', 'authenticated', 'aal', 'aal2')::text,
   true
 );
 
@@ -191,7 +191,7 @@ select throws_ok(
 set local role authenticated;
 select set_config(
   'request.jwt.claims',
-  json_build_object('sub', '00000000-0000-4000-8000-00000008a005', 'role', 'authenticated')::text,
+  json_build_object('sub', '00000000-0000-4000-8000-00000008a005', 'role', 'authenticated', 'aal', 'aal2')::text,
   true
 );
 
@@ -217,7 +217,7 @@ select is(
 -- Le rôle `support` n'est pas un rôle d'administration.
 select set_config(
   'request.jwt.claims',
-  json_build_object('sub', '00000000-0000-4000-8000-00000008a003', 'role', 'authenticated')::text,
+  json_build_object('sub', '00000000-0000-4000-8000-00000008a003', 'role', 'authenticated', 'aal', 'aal2')::text,
   true
 );
 
@@ -269,7 +269,7 @@ select is(
 set local role authenticated;
 select set_config(
   'request.jwt.claims',
-  json_build_object('sub', '00000000-0000-4000-8000-00000008a001', 'role', 'authenticated')::text,
+  json_build_object('sub', '00000000-0000-4000-8000-00000008a001', 'role', 'authenticated', 'aal', 'aal2')::text,
   true
 );
 
@@ -283,7 +283,7 @@ select ok(
 -- Un parent, lui, ne cherche personne.
 select set_config(
   'request.jwt.claims',
-  json_build_object('sub', '00000000-0000-4000-8000-00000008a004', 'role', 'authenticated')::text,
+  json_build_object('sub', '00000000-0000-4000-8000-00000008a004', 'role', 'authenticated', 'aal', 'aal2')::text,
   true
 );
 

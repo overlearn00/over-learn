@@ -19,7 +19,7 @@ import { requireStaff } from '@/lib/staff';
  * une phrase que l'équipe éditoriale peut lire.
  */
 
-type Entity = 'exercise' | 'text' | 'theme' | 'badge' | 'avatar_item';
+type Entity = 'exercise' | 'text' | 'theme' | 'badge' | 'avatar_item' | 'media';
 
 /**
  * Ajoute un paramètre à un chemin de retour qui en porte peut-être déjà.
@@ -39,7 +39,8 @@ function isEntity(value: unknown): value is Entity {
     value === 'text' ||
     value === 'theme' ||
     value === 'badge' ||
-    value === 'avatar_item'
+    value === 'avatar_item' ||
+    value === 'media'
   );
 }
 
@@ -67,6 +68,10 @@ async function writeStatus(
   }
   if (entity === 'avatar_item') {
     const { error } = await client.from('avatar_items').update({ status }).eq('key', id);
+    return error;
+  }
+  if (entity === 'media') {
+    const { error } = await client.from('media').update({ status }).eq('id', id);
     return error;
   }
   const { error } = await client.from('badges').update({ status }).eq('code', id);

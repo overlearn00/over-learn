@@ -78,7 +78,7 @@ select is(
 set local role authenticated;
 select set_config(
   'request.jwt.claims',
-  json_build_object('sub', '00000000-0000-4000-8000-00000002a001', 'role', 'authenticated')::text,
+  json_build_object('sub', '00000000-0000-4000-8000-00000002a001', 'role', 'authenticated', 'aal', 'aal2')::text,
   true
 );
 
@@ -93,7 +93,7 @@ select throws_ok(
 set local role authenticated;
 select set_config(
   'request.jwt.claims',
-  json_build_object('sub', '00000000-0000-4000-8000-00000002a001', 'role', 'authenticated')::text,
+  json_build_object('sub', '00000000-0000-4000-8000-00000002a001', 'role', 'authenticated', 'aal', 'aal2')::text,
   true
 );
 
@@ -195,7 +195,7 @@ update public.app_settings set value = '3' where key = 'attempts_max_tries_per_i
 set local role authenticated;
 select set_config(
   'request.jwt.claims',
-  json_build_object('sub', '00000000-0000-4000-8000-00000002a001', 'role', 'authenticated')::text,
+  json_build_object('sub', '00000000-0000-4000-8000-00000002a001', 'role', 'authenticated', 'aal', 'aal2')::text,
   true
 );
 
@@ -237,7 +237,7 @@ select throws_ok(
 set local role authenticated;
 select set_config(
   'request.jwt.claims',
-  json_build_object('sub', '00000000-0000-4000-8000-00000002a001', 'role', 'authenticated')::text,
+  json_build_object('sub', '00000000-0000-4000-8000-00000002a001', 'role', 'authenticated', 'aal', 'aal2')::text,
   true
 );
 
@@ -258,7 +258,7 @@ update public.app_settings set value = '"detail"' where key = 'attempts_parent_v
 set local role authenticated;
 select set_config(
   'request.jwt.claims',
-  json_build_object('sub', '00000000-0000-4000-8000-00000002a001', 'role', 'authenticated')::text,
+  json_build_object('sub', '00000000-0000-4000-8000-00000002a001', 'role', 'authenticated', 'aal', 'aal2')::text,
   true
 );
 
@@ -270,7 +270,7 @@ select ok(
 -- L'autre famille reste invisible, quel que soit le réglage.
 select set_config(
   'request.jwt.claims',
-  json_build_object('sub', '00000000-0000-4000-8000-00000002a002', 'role', 'authenticated')::text,
+  json_build_object('sub', '00000000-0000-4000-8000-00000002a002', 'role', 'authenticated', 'aal', 'aal2')::text,
   true
 );
 
@@ -294,7 +294,7 @@ update public.app_settings set value = '"aggregate"' where key = 'attempts_paren
 set local role authenticated;
 select set_config(
   'request.jwt.claims',
-  json_build_object('sub', '00000000-0000-4000-8000-00000002a001', 'role', 'authenticated')::text,
+  json_build_object('sub', '00000000-0000-4000-8000-00000002a001', 'role', 'authenticated', 'aal', 'aal2')::text,
   true
 );
 

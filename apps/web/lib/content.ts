@@ -81,6 +81,9 @@ export async function listTexts(
 export interface TextDetail extends TextSummary {
   body: string;
   levelCode: string;
+  /** Image d'illustration : son chemin dans le seau, et son texte de remplacement. */
+  mediaPath: string | null;
+  mediaAlt: string;
 }
 
 export async function getText(
@@ -90,11 +93,17 @@ export async function getText(
 ): Promise<TextDetail | null> {
   const { data } = await client
     .from('texts')
-    .select('id, slug, title, body, theme_slug, subject_code, level_code')
+    .select('id, slug, title, body, theme_slug, subject_code, level_code, media(path, alt)')
     .eq('slug', slug)
     .maybeSingle();
 
   if (!data) return null;
+
+  // La jointure ne rend l'image que si sa fiche est publiée : la politique
+  // `media_read_published` s'applique à la jointure comme au reste. Un texte
+  // publié dont l'image est en brouillon s'affiche donc sans image, et non
+  // avec une image cassée.
+  const media = data.media as { path: string; alt: unknown } | null;
 
   return {
     id: data.id,
@@ -104,6 +113,8 @@ export async function getText(
     themeSlug: data.theme_slug,
     subjectCode: data.subject_code,
     levelCode: data.level_code,
+    mediaPath: media?.path ?? null,
+    mediaAlt: media ? pick(media.alt, locale) : '',
   };
 }
 

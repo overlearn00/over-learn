@@ -285,6 +285,12 @@ export const themelessTokens = [
     "token": "size.hidden",
     "cssVar": "--ol-size-hidden",
     "value": "0.0625rem"
+  },
+  {
+    "group": "size",
+    "token": "size.phone-width",
+    "cssVar": "--ol-size-phone-width",
+    "value": "23.4375rem"
   }
 ] as const;
 
@@ -392,5 +398,9 @@ export const componentTokens = [
   {
     "token": "hidden.size",
     "cssVar": "--ol-hidden-size"
+  },
+  {
+    "token": "preview.width",
+    "cssVar": "--ol-preview-width"
   }
 ] as const;

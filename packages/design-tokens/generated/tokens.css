@@ -65,6 +65,7 @@
   --ol-size-card-min-measure: 16rem;
   --ol-size-check-target: 1.25rem;
   --ol-size-hidden: 0.0625rem;
+  --ol-size-phone-width: 23.4375rem;
 }
 
 @layer base {
@@ -97,6 +98,7 @@
     --ol-card-min-measure: var(--ol-size-card-min-measure);
     --ol-check-size: var(--ol-size-check-target);
     --ol-hidden-size: var(--ol-size-hidden);
+    --ol-preview-width: var(--ol-size-phone-width);
   }
 
   /* Thème sombre : seules les couleurs semantic changent. */

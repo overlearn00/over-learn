@@ -11,6 +11,7 @@ import { Shell } from '@/components/shell';
 import { Submit } from '@/components/ui';
 import { getText, listExercises } from '@/lib/content';
 import { getPage } from '@/lib/i18n';
+import { signedMediaUrl } from '@/lib/media';
 import { getActiveChildId, isParentUnlocked, requireOnboardedParent } from '@/lib/session';
 
 /**
@@ -58,9 +59,22 @@ export default async function ReadTextPage({ params }: { params: Promise<{ slug:
     types: ['comprehension'],
   });
 
+  // Adresse signée, demandée avec la session de l'enfant : la politique du
+  // seau n'ouvre que les images dont la fiche est publiée.
+  const imageUrl = text.mediaPath ? await signedMediaUrl(client, text.mediaPath) : null;
+
   return (
     <Shell childMode client={client} locale={locale} signedIn t={t}>
       <h1>{text.title}</h1>
+
+      {/* L'image vient AVANT le texte, et son texte de remplacement est celui
+          de sa fiche : une illustration sans description n'existe pas pour un
+          enfant qui utilise un lecteur d'écran. */}
+      {imageUrl ? (
+        // `img` et non `next/image` : l'adresse signée expire, et
+        // l'optimiseur ne saurait pas la réutiliser.
+        <img alt={text.mediaAlt} className="ol-illustration" src={imageUrl} />
+      ) : null}
 
       <ReadingPane
         body={text.body}

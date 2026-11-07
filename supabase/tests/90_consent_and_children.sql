@@ -90,7 +90,7 @@ reset role;
 set local role authenticated;
 select set_config(
   'request.jwt.claims',
-  json_build_object('sub', '00000000-0000-4000-8000-0000000c0001', 'role', 'authenticated')::text,
+  json_build_object('sub', '00000000-0000-4000-8000-0000000c0001', 'role', 'authenticated', 'aal', 'aal2')::text,
   true
 );
 
@@ -239,7 +239,7 @@ update public.app_settings set value = '2' where key = 'max_children_per_account
 set local role authenticated;
 select set_config(
   'request.jwt.claims',
-  json_build_object('sub', '00000000-0000-4000-8000-0000000c0001', 'role', 'authenticated')::text,
+  json_build_object('sub', '00000000-0000-4000-8000-0000000c0001', 'role', 'authenticated', 'aal', 'aal2')::text,
   true
 );
 
@@ -282,7 +282,7 @@ select throws_ok(
 set local role authenticated;
 select set_config(
   'request.jwt.claims',
-  json_build_object('sub', '00000000-0000-4000-8000-0000000c0002', 'role', 'authenticated')::text,
+  json_build_object('sub', '00000000-0000-4000-8000-0000000c0002', 'role', 'authenticated', 'aal', 'aal2')::text,
   true
 );
 

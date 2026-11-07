@@ -322,3 +322,32 @@
     white-space: nowrap;
   }
 }
+
+/* --------------------------------------------------------------- aperçu
+   L'aperçu des éditeurs : la largeur d'un téléphone, matérialisée.
+
+   Pourquoi une bordure et un fond de page : sans cadre visible, un aperçu
+   étroit se lit comme une colonne de mise en page, et l'information « voilà
+   ce que verra l'enfant » se perd. Le cadre dit qu'on regarde un autre
+   appareil.
+
+   `max-width` et non `width` : sur un téléphone, l'aperçu ne doit pas être
+   plus large que l'écran qui l'affiche. */
+.ol-preview {
+  max-inline-size: var(--ol-preview-width);
+  border: var(--ol-border-hairline) solid var(--ol-card-border);
+  border-radius: var(--ol-card-radius);
+  padding: var(--ol-card-padding);
+  background: var(--ol-reading-bg);
+  color: var(--ol-reading-fg);
+  overflow-wrap: break-word;
+}
+
+/* Illustration d'un texte de lecture : jamais plus large que la colonne, et
+   elle garde ses proportions. `height: auto` évite l'écrasement quand les
+   attributs de dimension manquent (une image WebP sans en-tête VP8X). */
+.ol-illustration {
+  max-inline-size: 100%;
+  height: auto;
+  border-radius: var(--ol-card-radius);
+}

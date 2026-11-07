@@ -9,20 +9,49 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
 
 ## En cours
 
-- [x] 2026-11-07 — **Phase 3 livrée en trois PR empilées** (#5 contenu, #6
-      pilotage, #7 équipe et journal), non fusionnées. Brief :
-      `docs/brief-phase-3.md`.
-- [ ] **Relire les trois PR de la phase 3** avant fusion
-- [ ] **Appliquer les migrations des phases 2 et 3 sur Paris** avec
-      `supabase db push --remote`, puis redéployer : la base distante en est
-      restée aux 33 migrations de la phase 1, donc le site en ligne ne connaît
-      ni les thèmes, ni les badges, ni l'abonnement, ni l'administration
+- [x] 2026-11-07 — **Phase 3 fusionnée dans `main`** : PR #5 (3a), #6 (3b) et
+      #7 (3c), CI verte sur `main` après chacune
+- [x] 2026-11-07 — **Phase 3d livrée** sur `phase-3d` (PR #8), non fusionnée :
+      double facteur de l'équipe, import/export en masse, images, aperçu
+      téléphone
+- [ ] **Relire la PR #8** avant fusion
+- [ ] **Appliquer les migrations des phases 2, 3 et 3d sur Paris** avec
+      `supabase db push --remote`, puis redéployer. Deux points d'attention :
+      activer TOTP dans les réglages d'authentification du projet distant
+      (sinon personne ne peut inscrire de second facteur, et l'administration
+      est fermée à tous), et vérifier que le seau `media` est bien privé
 - [ ] **Créer le compte Stripe en mode test** (Ibrahima) : seul parcours qui
       n'est pas vérifié de bout en bout — voir « phase 2, finitions »
 
 ## Fait
 
-### Phase 3a — administration du contenu (PR #5, non fusionnée)
+### Phase 3d — sécurité de l'équipe, import en masse, images (PR #8, non fusionnée)
+
+- [x] 2026-11-07 — **Second facteur obligatoire pour l'équipe** : `is_staff()`
+      ne rend vrai qu'en `aal2`, donc un mot de passe seul ne donne accès à rien
+      — ni brouillons, ni écriture, ni écran d'administration. Écran
+      d'inscription et de vérification dans `/admin/securite` (ADR 0029)
+- [x] 2026-11-07 — **`content_publish_blocker` refermée** : elle était
+      exécutable par n'importe quel compte connecté, et un faux JSON permettait
+      de sonder quels textes et quels thèmes sont publiés
+- [x] 2026-11-07 — **Import et export en masse** : modèle CSV par type de
+      contenu, validation ligne par ligne EN BASE avec rapport avant écriture,
+      import des lignes valides en brouillon dans une seule transaction
+      (ADR 0030)
+- [x] 2026-11-07 — **Images** : seau de stockage privé, lecture par URL signée
+      limitée aux images publiées, types et taille contrôlés par le seau,
+      métadonnées (GPS, date, appareil) retirées avant le dépôt, description
+      obligatoire pour publier, sélecteur dans l'éditeur de textes et
+      affichage côté enfant (ADR 0031)
+- [x] 2026-11-07 — **Aperçu à la taille d'un téléphone** dans les éditeurs,
+      avec les quatre crans de confort de lecture. Greffé sur le formulaire :
+      son absence ne change rien à l'enregistrement (ADR 0032)
+- [x] 2026-11-07 — **350 tests pgTAP** (dont 38 nouveaux) et **61 parcours
+      Playwright** + 3 du webhook au vert. Les claims de tous les tests portent
+      désormais `aal2`, sans quoi ils décrivaient une session à mot de passe
+      seul
+
+### Phase 3a — administration du contenu (fusionnée dans `main` le 2026-11-07, PR #5)
 
 - [x] 2026-11-07 — **Garde de transition de statut** sur textes, exercices,
       thèmes et badges : `draft` → `review` → `published` → `archived`,
@@ -44,7 +73,7 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
 - [x] 2026-11-07 — **255 tests pgTAP** (dont 32 nouveaux) et **46 parcours
       Playwright** au vert
 
-### Phase 3b — pilotage par l'administration (PR #6, non fusionnée)
+### Phase 3b — pilotage par l'administration (fusionnée dans `main` le 2026-11-07, PR #6)
 
 - [x] 2026-11-07 — **Historique des textes d'interface**
       (`ui_string_revisions`) : le contenu en avait un depuis la phase 0, pas
@@ -63,7 +92,7 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
 - [x] 2026-11-07 — **282 tests pgTAP** (dont 27 nouveaux) et **51 parcours
       Playwright** au vert
 
-### Phase 3c — équipe, journal et assistance (PR #7, non fusionnée)
+### Phase 3c — équipe, journal et assistance (fusionnée dans `main` le 2026-11-07, PR #7)
 
 - [x] 2026-11-07 — **Journal d'audit** écrit par triggers, lecture `admin`,
       aucune écriture cliente, conservation réglable et purge nocturne
@@ -264,7 +293,19 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
 - [ ] **Pièces d'avatar** : l'écran les publie mais n'en crée pas. Ajouter une
       pièce demande une forme (`shape_key`) que le composant SVG sait dessiner,
       donc du code. À rouvrir si Aïda veut en ajouter seule.
-- [ ] **Médias** : toujours repoussée, aucun écran n'affiche d'image.
+- [x] 2026-11-07 — **Médias livrés en phase 3d** : seau privé, EXIF retiré,
+      description obligatoire, sélecteur dans l'éditeur de textes.
+- [ ] **Vraies images Excel (.xlsx)** : l'import et l'export passent par du
+      CSV, qu'Excel ouvre et enregistre. Un vrai fichier `.xlsx` demanderait
+      une bibliothèque de lecture de classeurs ; à faire seulement si Aïda
+      trouve le CSV pénible à l'usage.
+- [ ] **Colonne « correct » à l'export** : laissée vide, parce que
+      `correct_choice_id` n'est pas lisible dans la table depuis l'audit de la
+      phase 2. La remplir demande un appel de fonction par ligne.
+- [ ] **Deuxième facteur de secours** : aujourd'hui, un membre d'équipe qui
+      perd son téléphone doit faire effacer son facteur par un administrateur,
+      en base. Un code de récupération, ou un second facteur par courriel,
+      reste à décider.
 
 ## À faire — phase 2, finitions
 

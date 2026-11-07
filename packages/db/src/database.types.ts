@@ -319,6 +319,20 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"media": {
+                  Row: {
+                    "alt": NonNullable<Json>,"byte_size": number,"created_at": string,"created_by": string | null,"height": number | null,"id": string,"mime_type": string,"path": string,"status": Database["public"]['Enums']["content_status"],"updated_at": string,"width": number | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "alt": NonNullable<Json>,"byte_size": number,"created_at"?: string,"created_by"?: string | null,"height"?: number | null,"id"?: string,"mime_type": string,"path": string,"status"?: Database["public"]['Enums']["content_status"],"updated_at"?: string,"width"?: number | null
+                  }
+                  Update: {
+                    "alt"?: NonNullable<Json>,"byte_size"?: number,"created_at"?: string,"created_by"?: string | null,"height"?: number | null,"id"?: string,"mime_type"?: string,"path"?: string,"status"?: Database["public"]['Enums']["content_status"],"updated_at"?: string,"width"?: number | null
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"notifications": {
                   Row: {
                     "created_at": string,"id": string,"kind": string,"parent_id": string,"payload": NonNullable<Json>,"read_at": string | null,"sent_at": string | null
@@ -483,14 +497,14 @@ isOneToOne: true
                   ]
                 },"texts": {
                   Row: {
-                    "body": NonNullable<Json>,"created_at": string,"created_by": string | null,"id": string,"is_demo": boolean,"level_code": string,"publish_at": string | null,"slug": string,"status": Database["public"]['Enums']["content_status"],"subject_code": string,"theme_slug": string,"title": NonNullable<Json>,"updated_at": string
+                    "body": NonNullable<Json>,"created_at": string,"created_by": string | null,"id": string,"is_demo": boolean,"level_code": string,"media_id": string | null,"publish_at": string | null,"slug": string,"status": Database["public"]['Enums']["content_status"],"subject_code": string,"theme_slug": string,"title": NonNullable<Json>,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "body": NonNullable<Json>,"created_at"?: string,"created_by"?: string | null,"id"?: string,"is_demo"?: boolean,"level_code": string,"publish_at"?: string | null,"slug": string,"status"?: Database["public"]['Enums']["content_status"],"subject_code": string,"theme_slug": string,"title": NonNullable<Json>,"updated_at"?: string
+                    "body": NonNullable<Json>,"created_at"?: string,"created_by"?: string | null,"id"?: string,"is_demo"?: boolean,"level_code": string,"media_id"?: string | null,"publish_at"?: string | null,"slug": string,"status"?: Database["public"]['Enums']["content_status"],"subject_code": string,"theme_slug": string,"title": NonNullable<Json>,"updated_at"?: string
                   }
                   Update: {
-                    "body"?: NonNullable<Json>,"created_at"?: string,"created_by"?: string | null,"id"?: string,"is_demo"?: boolean,"level_code"?: string,"publish_at"?: string | null,"slug"?: string,"status"?: Database["public"]['Enums']["content_status"],"subject_code"?: string,"theme_slug"?: string,"title"?: NonNullable<Json>,"updated_at"?: string
+                    "body"?: NonNullable<Json>,"created_at"?: string,"created_by"?: string | null,"id"?: string,"is_demo"?: boolean,"level_code"?: string,"media_id"?: string | null,"publish_at"?: string | null,"slug"?: string,"status"?: Database["public"]['Enums']["content_status"],"subject_code"?: string,"theme_slug"?: string,"title"?: NonNullable<Json>,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -499,6 +513,12 @@ isOneToOne: true
 isOneToOne: false
       referencedRelation: "school_levels"
       referencedColumns: ["code"]
+    },{
+      foreignKeyName: "texts_media_id_fkey"
+      columns: ["media_id"]
+isOneToOne: false
+      referencedRelation: "media"
+      referencedColumns: ["id"]
     },{
       foreignKeyName: "texts_subject_code_fkey"
       columns: ["subject_code"]
@@ -591,6 +611,9 @@ isOneToOne: false
 "attempt_session_state":
 { Args: { "p_session_id": string }; Returns: Json
                            },
+"auth_assurance_level":
+{ Args: Record<PropertyKey, never>; Returns: string
+                           },
 "auth_login_age_seconds":
 { Args: Record<PropertyKey, never>; Returns: number
                            },
@@ -617,6 +640,12 @@ isOneToOne: false
                            },
 "consent_is_current":
 { Args: { "p_parent_id": string }; Returns: boolean
+                           },
+"content_import_columns":
+{ Args: { "p_kind": string }; Returns: (string)[]
+                           },
+"content_import_row_errors":
+{ Args: { "p_kind": string,"p_row": Json,"p_seen_slugs": (string)[] }; Returns: (string)[]
                            },
 "content_publish_blocker":
 { Args: { "p_entity": string,"p_row": Json }; Returns: string
@@ -656,6 +685,12 @@ isOneToOne: false
                            },
 "has_fr":
 { Args: { "p_value": Json }; Returns: boolean
+                           },
+"has_verified_mfa_factor":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"import_content":
+{ Args: { "p_kind": string,"p_rows": Json }; Returns: Json
                            },
 "is_known_timezone":
 { Args: { "p_name": string }; Returns: boolean
@@ -740,6 +775,9 @@ isOneToOne: false
 { Args: { "p_lang": string }; Returns: {
               "french": string,"key": string
             }[]
+                           },
+"validate_content_import":
+{ Args: { "p_kind": string,"p_rows": Json }; Returns: Json
                            },
 "verify_parent_pin":
 { Args: { "p_pin": string }; Returns: boolean

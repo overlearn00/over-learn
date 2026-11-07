@@ -30,7 +30,7 @@ values ('00000000-0000-4000-8000-00000000ab01', 0);
 set local role authenticated;
 select set_config(
   'request.jwt.claims',
-  json_build_object('sub', '00000000-0000-4000-8000-00000000ab01', 'role', 'authenticated')::text,
+  json_build_object('sub', '00000000-0000-4000-8000-00000000ab01', 'role', 'authenticated', 'aal', 'aal2')::text,
   true
 );
 
@@ -121,7 +121,7 @@ update public.app_time_offsets set offset_seconds = 960
 set local role authenticated;
 select set_config(
   'request.jwt.claims',
-  json_build_object('sub', '00000000-0000-4000-8000-00000000ab01', 'role', 'authenticated')::text,
+  json_build_object('sub', '00000000-0000-4000-8000-00000000ab01', 'role', 'authenticated', 'aal', 'aal2')::text,
   true
 );
 
@@ -145,7 +145,7 @@ select is(
 set local role authenticated;
 select set_config(
   'request.jwt.claims',
-  json_build_object('sub', '00000000-0000-4000-8000-00000000ab01', 'role', 'authenticated')::text,
+  json_build_object('sub', '00000000-0000-4000-8000-00000000ab01', 'role', 'authenticated', 'aal', 'aal2')::text,
   true
 );
 
@@ -161,7 +161,7 @@ select is(
 set local role authenticated;
 select set_config(
   'request.jwt.claims',
-  json_build_object('sub', '00000000-0000-4000-8000-00000000ab01', 'role', 'authenticated')::text,
+  json_build_object('sub', '00000000-0000-4000-8000-00000000ab01', 'role', 'authenticated', 'aal', 'aal2')::text,
   true
 );
 
@@ -184,7 +184,7 @@ select is(
 set local role authenticated;
 select set_config(
   'request.jwt.claims',
-  json_build_object('sub', '00000000-0000-4000-8000-00000000ab01', 'role', 'authenticated')::text,
+  json_build_object('sub', '00000000-0000-4000-8000-00000000ab01', 'role', 'authenticated', 'aal', 'aal2')::text,
   true
 );
 

@@ -1,0 +1,97 @@
+import Link from 'next/link';
+import { AdminNav } from '@/components/admin-nav';
+import { ImportPanel, type ImportLabels } from '@/components/import-panel';
+import { Shell } from '@/components/shell';
+import { Card, FormStatus } from '@/components/ui';
+import { publicEnv } from '@/lib/env';
+import { getPage } from '@/lib/i18n';
+import { requireStaff } from '@/lib/staff';
+
+/**
+ * IMPORT ET EXPORT EN MASSE.
+ *
+ * Saisir deux cents exercices un par un dans un formulaire n'est pas un
+ * travail. Aïda prépare son contenu dans un tableur, et l'administration doit
+ * savoir recevoir un tableau.
+ *
+ * Tout ce qui est importé entre en BROUILLON, sans exception. Importer n'est
+ * pas publier : deux cents lignes mises en ligne d'un coup sans relecture
+ * seraient le contraire de ce que la phase 3a a mis en place.
+ */
+export const dynamic = 'force-dynamic';
+
+export default async function AdminImportPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ e?: string; ok?: string }>;
+}) {
+  const { e, ok } = await searchParams;
+  const { client, state } = await requireStaff();
+  const { locale, t } = await getPage(client, state.locale);
+
+  // La clé publiable est publique par construction : c'est la RLS qui protège
+  // les données. Elle est passée au composant client plutôt que lue par lui.
+  const supabase = {
+    url: publicEnv.supabaseUrl(),
+    key: publicEnv.supabasePublishableKey(),
+  };
+
+  const importLabels: ImportLabels = {
+    file: t('admin.import.file'),
+    fileHint: t('admin.import.file.hint'),
+    empty: t('admin.import.empty'),
+    report: t('admin.import.report'),
+    line: t('admin.import.line'),
+    confirm: t('admin.import.confirm'),
+    done: t('admin.import.done'),
+  };
+
+  return (
+    <Shell client={client} locale={locale} signedIn t={t}>
+      <h1>{t('admin.import.title')}</h1>
+      <AdminNav t={t} />
+
+      <FormStatus errorKey={e} successKey={ok} t={t} />
+
+      <p className="ol-muted">{t('admin.import.intro')}</p>
+      <p className="ol-alert ol-alert--info">{t('admin.import.draftOnly')}</p>
+
+      <Card>
+        <h2>{t('admin.import.templates')}</h2>
+        <p className="ol-muted">{t('admin.import.templates.intro')}</p>
+        <nav className="ol-row">
+          <Link className="ol-button" href="/admin/import/modele/text">
+            {t('admin.import.template.text')}
+          </Link>
+          <Link className="ol-button" href="/admin/import/modele/exercise">
+            {t('admin.import.template.exercise')}
+          </Link>
+        </nav>
+      </Card>
+
+      <Card>
+        <h2>{t('admin.texts.title')}</h2>
+        <ImportPanel kind="text" labels={importLabels} supabase={supabase} />
+      </Card>
+
+      <Card>
+        <h2>{t('admin.exercises.title')}</h2>
+        <ImportPanel kind="exercise" labels={importLabels} supabase={supabase} />
+      </Card>
+
+      <Card>
+        <h2>{t('admin.export.title')}</h2>
+        <p className="ol-muted">{t('admin.export.intro')}</p>
+        <p className="ol-hint">{t('admin.export.answerColumn')}</p>
+        <nav className="ol-row">
+          <Link className="ol-button" href="/admin/export/text">
+            {t('admin.export.text')}
+          </Link>
+          <Link className="ol-button" href="/admin/export/exercise">
+            {t('admin.export.exercise')}
+          </Link>
+        </nav>
+      </Card>
+    </Shell>
+  );
+}

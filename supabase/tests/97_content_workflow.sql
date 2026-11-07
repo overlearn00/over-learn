@@ -68,7 +68,7 @@ insert into public.exercises (
 set local role authenticated;
 select set_config(
   'request.jwt.claims',
-  json_build_object('sub', '00000000-0000-4000-8000-00000006a001', 'role', 'authenticated')::text,
+  json_build_object('sub', '00000000-0000-4000-8000-00000006a001', 'role', 'authenticated', 'aal', 'aal2')::text,
   true
 );
 
@@ -117,7 +117,7 @@ update public.exercises set status = 'published'
 set local role authenticated;
 select set_config(
   'request.jwt.claims',
-  json_build_object('sub', '00000000-0000-4000-8000-00000006a001', 'role', 'authenticated')::text,
+  json_build_object('sub', '00000000-0000-4000-8000-00000006a001', 'role', 'authenticated', 'aal', 'aal2')::text,
   true
 );
 
@@ -162,7 +162,7 @@ update public.texts set status = 'published'
 set local role authenticated;
 select set_config(
   'request.jwt.claims',
-  json_build_object('sub', '00000000-0000-4000-8000-00000006a001', 'role', 'authenticated')::text,
+  json_build_object('sub', '00000000-0000-4000-8000-00000006a001', 'role', 'authenticated', 'aal', 'aal2')::text,
   true
 );
 
@@ -182,7 +182,7 @@ values ('00000000-0000-4000-8000-00000006d003', 'p3a-texte-theme-cache', 'franca
 set local role authenticated;
 select set_config(
   'request.jwt.claims',
-  json_build_object('sub', '00000000-0000-4000-8000-00000006a001', 'role', 'authenticated')::text,
+  json_build_object('sub', '00000000-0000-4000-8000-00000006a001', 'role', 'authenticated', 'aal', 'aal2')::text,
   true
 );
 
@@ -217,7 +217,7 @@ values ('p3a-badge-sans-regle', '{"fr":"Sans règle"}', '{"fr":"Une description.
 set local role authenticated;
 select set_config(
   'request.jwt.claims',
-  json_build_object('sub', '00000000-0000-4000-8000-00000006a001', 'role', 'authenticated')::text,
+  json_build_object('sub', '00000000-0000-4000-8000-00000006a001', 'role', 'authenticated', 'aal', 'aal2')::text,
   true
 );
 
@@ -231,7 +231,7 @@ select throws_ok(
 -- ============================================ archivage, en admin
 select set_config(
   'request.jwt.claims',
-  json_build_object('sub', '00000000-0000-4000-8000-00000006a002', 'role', 'authenticated')::text,
+  json_build_object('sub', '00000000-0000-4000-8000-00000006a002', 'role', 'authenticated', 'aal', 'aal2')::text,
   true
 );
 
@@ -263,7 +263,7 @@ update public.app_settings set value = 'true' where key = 'content_review_requir
 set local role authenticated;
 select set_config(
   'request.jwt.claims',
-  json_build_object('sub', '00000000-0000-4000-8000-00000006a002', 'role', 'authenticated')::text,
+  json_build_object('sub', '00000000-0000-4000-8000-00000006a002', 'role', 'authenticated', 'aal', 'aal2')::text,
   true
 );
 
@@ -323,7 +323,7 @@ update public.texts set status = 'draft'
 set local role authenticated;
 select set_config(
   'request.jwt.claims',
-  json_build_object('sub', '00000000-0000-4000-8000-00000006a001', 'role', 'authenticated')::text,
+  json_build_object('sub', '00000000-0000-4000-8000-00000006a001', 'role', 'authenticated', 'aal', 'aal2')::text,
   true
 );
 
@@ -358,7 +358,7 @@ select throws_ok(
 -- ============================================ ce qui est fermé aux parents
 select set_config(
   'request.jwt.claims',
-  json_build_object('sub', '00000000-0000-4000-8000-00000006a003', 'role', 'authenticated')::text,
+  json_build_object('sub', '00000000-0000-4000-8000-00000006a003', 'role', 'authenticated', 'aal', 'aal2')::text,
   true
 );
 

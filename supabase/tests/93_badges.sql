@@ -64,7 +64,7 @@ select throws_ok(
 set local role authenticated;
 select set_config(
   'request.jwt.claims',
-  json_build_object('sub', '00000000-0000-4000-8000-00000002b001', 'role', 'authenticated')::text,
+  json_build_object('sub', '00000000-0000-4000-8000-00000002b001', 'role', 'authenticated', 'aal', 'aal2')::text,
   true
 );
 
@@ -170,7 +170,7 @@ select is(
 set local role authenticated;
 select set_config(
   'request.jwt.claims',
-  json_build_object('sub', '00000000-0000-4000-8000-00000002b001', 'role', 'authenticated')::text,
+  json_build_object('sub', '00000000-0000-4000-8000-00000002b001', 'role', 'authenticated', 'aal', 'aal2')::text,
   true
 );
 
@@ -199,7 +199,7 @@ select throws_ok(
 -- Les badges d'une autre famille restent invisibles.
 select set_config(
   'request.jwt.claims',
-  json_build_object('sub', '00000000-0000-4000-8000-00000002b002', 'role', 'authenticated')::text,
+  json_build_object('sub', '00000000-0000-4000-8000-00000002b002', 'role', 'authenticated', 'aal', 'aal2')::text,
   true
 );
 

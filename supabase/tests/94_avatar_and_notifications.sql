@@ -29,7 +29,7 @@ insert into public.children (id, parent_id, first_name, level_code) values
 set local role authenticated;
 select set_config(
   'request.jwt.claims',
-  json_build_object('sub', '00000000-0000-4000-8000-00000003a001', 'role', 'authenticated')::text,
+  json_build_object('sub', '00000000-0000-4000-8000-00000003a001', 'role', 'authenticated', 'aal', 'aal2')::text,
   true
 );
 
@@ -84,7 +84,7 @@ values ('00000000-0000-4000-8000-00000003c001', 'trois-jours', now());
 set local role authenticated;
 select set_config(
   'request.jwt.claims',
-  json_build_object('sub', '00000000-0000-4000-8000-00000003a001', 'role', 'authenticated')::text,
+  json_build_object('sub', '00000000-0000-4000-8000-00000003a001', 'role', 'authenticated', 'aal', 'aal2')::text,
   true
 );
 
@@ -101,7 +101,7 @@ update public.app_settings set value = '"free"' where key = 'avatar_unlock_mode'
 set local role authenticated;
 select set_config(
   'request.jwt.claims',
-  json_build_object('sub', '00000000-0000-4000-8000-00000003a001', 'role', 'authenticated')::text,
+  json_build_object('sub', '00000000-0000-4000-8000-00000003a001', 'role', 'authenticated', 'aal', 'aal2')::text,
   true
 );
 
@@ -143,7 +143,7 @@ select is(
 set local role authenticated;
 select set_config(
   'request.jwt.claims',
-  json_build_object('sub', '00000000-0000-4000-8000-00000003a001', 'role', 'authenticated')::text,
+  json_build_object('sub', '00000000-0000-4000-8000-00000003a001', 'role', 'authenticated', 'aal', 'aal2')::text,
   true
 );
 
@@ -226,7 +226,7 @@ select isnt(
 set local role authenticated;
 select set_config(
   'request.jwt.claims',
-  json_build_object('sub', '00000000-0000-4000-8000-00000003a002', 'role', 'authenticated')::text,
+  json_build_object('sub', '00000000-0000-4000-8000-00000003a002', 'role', 'authenticated', 'aal', 'aal2')::text,
   true
 );
 

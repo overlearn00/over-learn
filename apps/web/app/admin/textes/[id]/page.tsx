@@ -15,7 +15,9 @@ import {
   themeLabel,
 } from '@/lib/admin';
 import { updateTextAction } from '@/app/admin/textes/actions';
+import { EditorPreview, type PreviewField, type PreviewLabels } from '@/components/editor-preview';
 import { getPage } from '@/lib/i18n';
+import { listMedia, mediaAlt } from '@/lib/media';
 import { requireStaff } from '@/lib/staff';
 
 /** Modification d'un texte, une langue à la fois. */
@@ -43,15 +45,33 @@ export default async function EditTextPage({
   const text = await getAdminText(client, id);
   if (!text) notFound();
 
-  const [blocker, settings, themes] = await Promise.all([
+  const [blocker, settings, themes, media] = await Promise.all([
     publishBlocker(client, 'text', id),
     getWorkflowSettings(client),
     listAdminThemes(client),
+    listMedia(client),
   ]);
 
   const heading = lineFor(text.title, lang);
   const body = lineFor(text.body, lang);
   const here = `/admin/textes/${id}`;
+  const formId = 'texte';
+
+  const previewFields: PreviewField[] = [
+    { name: 'heading', as: 'title' },
+    { name: 'body', as: 'body' },
+  ];
+
+  const previewLabels: PreviewLabels = {
+    comfort: t('admin.preview.comfort'),
+    width: t('admin.preview.width'),
+    sizes: {
+      small: t('reading.size.small'),
+      medium: t('reading.size.medium'),
+      large: t('reading.size.large'),
+      xlarge: t('reading.size.xlarge'),
+    },
+  };
 
   return (
     <Shell client={client} locale={locale} narrow signedIn t={t}>
@@ -92,7 +112,7 @@ export default async function EditTextPage({
       </Card>
 
       <Card>
-        <form action={updateTextAction} className="ol-stack">
+        <form action={updateTextAction} className="ol-stack" id={formId}>
           <input name="id" type="hidden" value={id} />
           <input name="lang" type="hidden" value={lang} />
 
@@ -107,6 +127,26 @@ export default async function EditTextPage({
                 value: theme.slug,
                 label: themeLabel(theme, locale),
               }))}
+            />
+          ) : null}
+
+          {/* L'image n'est pas un champ traduisible : une illustration ne
+              change pas avec la langue, seul son texte de remplacement le
+              fait — et celui-là se règle sur la fiche de l'image. */}
+          {lang === 'fr' ? (
+            <SelectField
+              defaultValue={text.mediaId ?? ''}
+              hint={t('admin.text.media.hint')}
+              label={t('admin.text.media')}
+              name="media_id"
+              options={[
+                { value: '', label: t('admin.text.media.none') },
+                ...media.map((item) => ({
+                  value: item.id,
+                  label: mediaAlt(item, locale),
+                })),
+              ]}
+              required={false}
             />
           ) : null}
 
@@ -125,6 +165,12 @@ export default async function EditTextPage({
           />
           <Submit label={t('common.save')} variant="primary" />
         </form>
+      </Card>
+
+      <Card>
+        <h2>{t('admin.preview.title')}</h2>
+        <p className="ol-muted">{t('admin.preview.intro')}</p>
+        <EditorPreview fields={previewFields} formId={formId} labels={previewLabels} />
       </Card>
 
       <nav className="ol-row">
