@@ -66,14 +66,14 @@ insert into public.badges (code, label, description, icon_name, status, sort_ord
    'flame', 'published', 2, true);
 
 -- ------------------------------------------------------------- textes (démo)
-insert into public.texts (id, slug, subject_code, level_code, theme, title, body, status, is_demo) values
+insert into public.texts (id, slug, subject_code, level_code, theme_slug, title, body, status, is_demo) values
   ('11111111-1111-4111-8111-111111111111',
-   'courses-budget-demo', 'francais', '4e', 'vie quotidienne',
+   'courses-budget-demo', 'francais', '4e', 'vie-quotidienne',
    '{"fr":"Les courses de la semaine","en":"The weekly shopping"}',
    '{"fr":"Samedi matin, Lina part faire les courses avec trente euros. Elle doit acheter de quoi préparer les repas de la semaine sans dépasser son budget. Au rayon fruits, elle hésite : les fraises coûtent cher, mais les pommes se gardent plus longtemps.","en":"On Saturday morning, Lina goes shopping with thirty euros. She has to buy enough to cook for the week without going over budget. In the fruit aisle she hesitates: strawberries are expensive, but apples keep longer."}',
    'published', true),
   ('22222222-2222-4222-8222-222222222222',
-   'draft-not-visible-demo', 'anglais', '3e', 'pop culture',
+   'draft-not-visible-demo', 'anglais', '3e', 'pop-culture',
    '{"fr":"Brouillon invisible","en":"Hidden draft"}',
    '{"fr":"Ce texte est en brouillon : aucun client ne doit pouvoir le lire.","en":"This text is a draft: no client should be able to read it."}',
    'draft', true);

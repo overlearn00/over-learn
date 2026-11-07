@@ -7,9 +7,9 @@ import { getActiveChild, isParentUnlocked, requireOnboardedParent } from '@/lib/
 import { leaveChildModeAction } from '@/app/auth/actions';
 
 /**
- * MODE ENFANT — la coquille. Les exercices arrivent en phase 2 ; ce qui est
- * livré ici, c'est le cadre : le bon prénom, le bon niveau, et une sortie qui
- * demande le code parental.
+ * MODE ENFANT — l'accueil. Le bon prénom, le bon niveau, les trois portes de
+ * la phase 2a (s'entraîner, lire, progrès), et une sortie qui demande le code
+ * parental.
  *
  * Le prénom affiché ne vient PAS du cookie (qui ne contient qu'un
  * identifiant), mais d'une lecture en base soumise à la RLS. Conséquence utile :
@@ -35,9 +35,26 @@ export default async function ChildHomePage() {
       <h1>{t('child.home.greeting', { name: child.first_name })}</h1>
       <p className="ol-muted">{t('child.home.level', { level: child.level_label })}</p>
 
-      <Card>
-        <p className="ol-prose">{t('child.home.placeholder')}</p>
-      </Card>
+      <div className="ol-grid">
+        <Card>
+          <h2>{t('child.menu.practice')}</h2>
+          <Link className="ol-button ol-button--primary" href="/enfant/entrainement">
+            {t('practice.start')}
+          </Link>
+        </Card>
+        <Card>
+          <h2>{t('child.menu.read')}</h2>
+          <Link className="ol-button" href="/enfant/lire">
+            {t('read.open')}
+          </Link>
+        </Card>
+        <Card>
+          <h2>{t('child.menu.progress')}</h2>
+          <Link className="ol-button" href="/enfant/progres">
+            {t('progress.title')}
+          </Link>
+        </Card>
+      </div>
 
       <div className="ol-row">
         <Link className="ol-button" href="/qui-joue">

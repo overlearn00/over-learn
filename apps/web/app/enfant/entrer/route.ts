@@ -1,4 +1,5 @@
-import { NextResponse, type NextRequest } from 'next/server';
+import { NextResponse } from 'next/server';
+import { appUrl } from '@/lib/env';
 import { cookieOptions, PARENT_UNLOCK_COOKIE } from '@/lib/signed-cookie';
 
 /**
@@ -15,13 +16,16 @@ import { cookieOptions, PARENT_UNLOCK_COOKIE } from '@/lib/signed-cookie';
  * Le défaut corrigé : après une connexion, l'espace parent reste ouvert trente
  * minutes. Un enfant qui entrait en mode enfant pendant cette fenêtre pouvait
  * revenir à `/qui-joue`, cliquer « espace parent » et entrer sans code.
+ *
+ * La destination vient d'`appUrl()`, jamais des en-têtes de la requête.
+ * `x-forwarded-host` et `x-forwarded-proto` sont écrits par le client : une
+ * requête forgée les remplaçait par un autre domaine, et la réponse renvoyait
+ * l'enfant chez l'attaquant — avec, au passage, l'adresse d'origine en
+ * `Referer`. L'application connaît sa propre adresse ; elle n'a pas à la
+ * demander à qui l'appelle.
  */
-export function GET(request: NextRequest): NextResponse {
-  const host = request.headers.get('x-forwarded-host') ?? request.headers.get('host');
-  const proto = request.headers.get('x-forwarded-proto') ?? 'http';
-  const origin = host ? `${proto}://${host}` : new URL(request.url).origin;
-
-  const response = NextResponse.redirect(new URL('/enfant', origin));
+export function GET(): NextResponse {
+  const response = NextResponse.redirect(new URL('/enfant', appUrl()));
 
   // Suppression explicite SUR LA RÉPONSE : un `cookies().delete()` ne part pas
   // avec une redirection construite à la main (même piège que le retour des

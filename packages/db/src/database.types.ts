@@ -55,6 +55,76 @@ isOneToOne: true
       referencedColumns: ["id"]
     }
                   ]
+                },"attempt_sessions": {
+                  Row: {
+                    "child_id": string,"ended_at": string | null,"id": string,"kind": Database["public"]['Enums']["attempt_session_kind"],"level_code": string | null,"result": NonNullable<Json>,"started_at": string,"subject_code": string | null,"text_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "child_id": string,"ended_at"?: string | null,"id"?: string,"kind": Database["public"]['Enums']["attempt_session_kind"],"level_code"?: string | null,"result"?: NonNullable<Json>,"started_at": string,"subject_code"?: string | null,"text_id"?: string | null
+                  }
+                  Update: {
+                    "child_id"?: string,"ended_at"?: string | null,"id"?: string,"kind"?: Database["public"]['Enums']["attempt_session_kind"],"level_code"?: string | null,"result"?: NonNullable<Json>,"started_at"?: string,"subject_code"?: string | null,"text_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "attempt_sessions_child_id_fkey"
+      columns: ["child_id"]
+isOneToOne: false
+      referencedRelation: "children"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "attempt_sessions_level_code_fkey"
+      columns: ["level_code"]
+isOneToOne: false
+      referencedRelation: "school_levels"
+      referencedColumns: ["code"]
+    },{
+      foreignKeyName: "attempt_sessions_subject_code_fkey"
+      columns: ["subject_code"]
+isOneToOne: false
+      referencedRelation: "subjects"
+      referencedColumns: ["code"]
+    },{
+      foreignKeyName: "attempt_sessions_text_id_fkey"
+      columns: ["text_id"]
+isOneToOne: false
+      referencedRelation: "texts"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"attempts": {
+                  Row: {
+                    "answer": Json | null,"answered_at": string | null,"attempt_no": number,"child_id": string,"client_elapsed_ms": number | null,"exercise_id": string,"hints_used": number,"id": string,"is_correct": boolean,"item_index": number,"outcome": Database["public"]['Enums']["attempt_outcome"],"session_id": string,"started_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "answer"?: Json | null,"answered_at"?: string | null,"attempt_no": number,"child_id": string,"client_elapsed_ms"?: number | null,"exercise_id": string,"hints_used"?: number,"id"?: string,"is_correct": boolean,"item_index"?: number,"outcome"?: Database["public"]['Enums']["attempt_outcome"],"session_id": string,"started_at": string
+                  }
+                  Update: {
+                    "answer"?: Json | null,"answered_at"?: string | null,"attempt_no"?: number,"child_id"?: string,"client_elapsed_ms"?: number | null,"exercise_id"?: string,"hints_used"?: number,"id"?: string,"is_correct"?: boolean,"item_index"?: number,"outcome"?: Database["public"]['Enums']["attempt_outcome"],"session_id"?: string,"started_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "attempts_child_id_fkey"
+      columns: ["child_id"]
+isOneToOne: false
+      referencedRelation: "children"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "attempts_exercise_id_fkey"
+      columns: ["exercise_id"]
+isOneToOne: false
+      referencedRelation: "exercises"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "attempts_session_id_fkey"
+      columns: ["session_id"]
+isOneToOne: false
+      referencedRelation: "attempt_sessions"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"badges": {
                   Row: {
                     "code": string,"description": NonNullable<Json>,"icon_name": string,"is_demo": boolean,"label": NonNullable<Json>,"sort_order": number,"status": Database["public"]['Enums']["content_status"]
@@ -279,14 +349,14 @@ isOneToOne: false
                   ]
                 },"texts": {
                   Row: {
-                    "body": NonNullable<Json>,"created_at": string,"created_by": string | null,"id": string,"is_demo": boolean,"level_code": string,"publish_at": string | null,"slug": string,"status": Database["public"]['Enums']["content_status"],"subject_code": string,"theme": string,"title": NonNullable<Json>,"updated_at": string
+                    "body": NonNullable<Json>,"created_at": string,"created_by": string | null,"id": string,"is_demo": boolean,"level_code": string,"publish_at": string | null,"slug": string,"status": Database["public"]['Enums']["content_status"],"subject_code": string,"theme_slug": string,"title": NonNullable<Json>,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "body": NonNullable<Json>,"created_at"?: string,"created_by"?: string | null,"id"?: string,"is_demo"?: boolean,"level_code": string,"publish_at"?: string | null,"slug": string,"status"?: Database["public"]['Enums']["content_status"],"subject_code": string,"theme": string,"title": NonNullable<Json>,"updated_at"?: string
+                    "body": NonNullable<Json>,"created_at"?: string,"created_by"?: string | null,"id"?: string,"is_demo"?: boolean,"level_code": string,"publish_at"?: string | null,"slug": string,"status"?: Database["public"]['Enums']["content_status"],"subject_code": string,"theme_slug": string,"title": NonNullable<Json>,"updated_at"?: string
                   }
                   Update: {
-                    "body"?: NonNullable<Json>,"created_at"?: string,"created_by"?: string | null,"id"?: string,"is_demo"?: boolean,"level_code"?: string,"publish_at"?: string | null,"slug"?: string,"status"?: Database["public"]['Enums']["content_status"],"subject_code"?: string,"theme"?: string,"title"?: NonNullable<Json>,"updated_at"?: string
+                    "body"?: NonNullable<Json>,"created_at"?: string,"created_by"?: string | null,"id"?: string,"is_demo"?: boolean,"level_code"?: string,"publish_at"?: string | null,"slug"?: string,"status"?: Database["public"]['Enums']["content_status"],"subject_code"?: string,"theme_slug"?: string,"title"?: NonNullable<Json>,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -301,7 +371,27 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "subjects"
       referencedColumns: ["code"]
+    },{
+      foreignKeyName: "texts_theme_slug_fkey"
+      columns: ["theme_slug"]
+isOneToOne: false
+      referencedRelation: "themes"
+      referencedColumns: ["slug"]
     }
+                  ]
+                },"themes": {
+                  Row: {
+                    "created_at": string,"description": Json | null,"is_active": boolean,"label": NonNullable<Json>,"slug": string,"sort_order": number,"status": Database["public"]['Enums']["content_status"],"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"description"?: Json | null,"is_active"?: boolean,"label": NonNullable<Json>,"slug": string,"sort_order"?: number,"status"?: Database["public"]['Enums']["content_status"],"updated_at"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"description"?: Json | null,"is_active"?: boolean,"label"?: NonNullable<Json>,"slug"?: string,"sort_order"?: number,"status"?: Database["public"]['Enums']["content_status"],"updated_at"?: string
+                  }
+                  Relationships: [
+                    
                   ]
                 },"ui_strings": {
                   Row: {
@@ -335,14 +425,32 @@ isOneToOne: false
 "app_now":
 { Args: { "p_parent_id"?: string }; Returns: string
                            },
+"app_setting_bool":
+{ Args: { "p_default": boolean,"p_key": string }; Returns: boolean
+                           },
 "app_setting_int":
 { Args: { "p_default": number,"p_key": string }; Returns: number
+                           },
+"app_setting_text":
+{ Args: { "p_default": string,"p_key": string }; Returns: string
+                           },
+"attempt_session_state":
+{ Args: { "p_session_id": string }; Returns: Json
                            },
 "auth_login_age_seconds":
 { Args: Record<PropertyKey, never>; Returns: number
                            },
+"child_parent_id":
+{ Args: { "p_child_id": string }; Returns: string
+                           },
+"child_progress":
+{ Args: { "p_child_id": string }; Returns: Json
+                           },
 "choices_contain_id":
 { Args: { "p_choices": Json,"p_id": string }; Returns: boolean
+                           },
+"close_abandoned_sessions":
+{ Args: Record<PropertyKey, never>; Returns: number
                            },
 "consent_is_current":
 { Args: { "p_parent_id": string }; Returns: boolean
@@ -362,6 +470,9 @@ isOneToOne: false
 "delete_demo_content":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"end_attempt_session":
+{ Args: { "p_result"?: Json,"p_session_id": string }; Returns: undefined
+                           },
 "exercise_choices_consistent":
 { Args: { "p_content": Json,"p_correct_choice_id": string }; Returns: boolean
                            },
@@ -373,6 +484,12 @@ isOneToOne: false
                            },
 "parent_pin_state":
 { Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"purge_attempt_details":
+{ Args: Record<PropertyKey, never>; Returns: number
+                           },
+"record_attempt":
+{ Args: { "p_choice_id": string,"p_client_elapsed_ms"?: number,"p_exercise_id": string,"p_hints_used"?: number,"p_item_index"?: number,"p_outcome"?: Database["public"]['Enums']["attempt_outcome"],"p_session_id": string }; Returns: Json
                            },
 "record_consent":
 { Args: { "p_privacy_version": string,"p_terms_version": string }; Returns: string
@@ -386,12 +503,15 @@ isOneToOne: false
 "set_parent_pin":
 { Args: { "p_current_pin"?: string,"p_new_pin": string }; Returns: string
                            },
+"start_attempt_session":
+{ Args: { "p_child_id": string,"p_kind": Database["public"]['Enums']["attempt_session_kind"],"p_level_code"?: string,"p_subject_code"?: string,"p_text_id"?: string }; Returns: string
+                           },
 "verify_parent_pin":
 { Args: { "p_pin": string }; Returns: boolean
                            }
           }
           Enums: {
-            "content_status": "draft"|"review"|"published"|"archived","exercise_type": "reformulation"|"comprehension"|"positioning","legal_document_type": "terms"|"privacy","school_cycle": "primaire"|"college"|"lycee","staff_role": "admin"|"editor"|"tutor"|"support"
+            "attempt_outcome": "answered"|"skipped"|"abandoned","attempt_session_kind": "placement"|"practice"|"review","content_status": "draft"|"review"|"published"|"archived","exercise_type": "reformulation"|"comprehension"|"positioning","legal_document_type": "terms"|"privacy","school_cycle": "primaire"|"college"|"lycee","staff_role": "admin"|"editor"|"tutor"|"support"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -507,7 +627,7 @@ export type CompositeTypes<
 export const Constants = {
   "public": {
           Enums: {
-            "content_status": ["draft", "review", "published", "archived"],"exercise_type": ["reformulation", "comprehension", "positioning"],"legal_document_type": ["terms", "privacy"],"school_cycle": ["primaire", "college", "lycee"],"staff_role": ["admin", "editor", "tutor", "support"]
+            "attempt_outcome": ["answered", "skipped", "abandoned"],"attempt_session_kind": ["placement", "practice", "review"],"content_status": ["draft", "review", "published", "archived"],"exercise_type": ["reformulation", "comprehension", "positioning"],"legal_document_type": ["terms", "privacy"],"school_cycle": ["primaire", "college", "lycee"],"staff_role": ["admin", "editor", "tutor", "support"]
           }
         }
 } as const

@@ -52,6 +52,19 @@ const NOW_ALLOWED_FILES = [
   'supabase/migrations/20261106160000_login_age_real_clock.sql',
   'supabase/migrations/20261106150600_legal_documents_first_version.sql',
   'supabase/migrations/20261106090000_foundations_helpers.sql',
+  // Tentatives (phase 2a). Trois now() et trois raisons, toutes écrites dans
+  // le fichier :
+  //   1. la porte de publication d'un exercice, qui suit la même règle que
+  //      publish_at_visibility — une publication est GLOBALE, et un compte de
+  //      test décalé ne doit pas répondre à un exercice non encore publié ;
+  //   2. la clôture des séries abandonnées, entretien global passé sur
+  //      l'horloge réelle. Conséquence connue : une série ouverte par un
+  //      compte de test décalé n'est pas close par cette fonction ;
+  //   3. la purge des réponses brutes, qui est une durée de conservation.
+  //      Comme une date de consentement, elle est opposable et ne se décale
+  //      pas (même raisonnement que l'ADR 0005).
+  // Les dates POSÉES sur une tentative, elles, viennent toutes d'app_now.
+  'supabase/migrations/20261106170200_attempts.sql',
   'supabase/seed.sql',
 ];
 

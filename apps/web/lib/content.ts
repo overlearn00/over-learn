@@ -1,0 +1,197 @@
+import type { Database, SupabaseClient } from '@over-learn/db';
+import { DEFAULT_LOCALE, type Locale } from '@over-learn/i18n';
+
+/**
+ * LECTURE DU CONTENU PÉDAGOGIQUE.
+ *
+ * Aucune de ces fonctions ne filtre sur `status = 'published'` : c'est la RLS
+ * qui le fait, et l'écrire ici en plus laisserait croire que la protection
+ * vient du code. Un brouillon est invisible même si on demande son identifiant.
+ *
+ * Les champs traduisibles suivent la cascade du projet : langue demandée,
+ * repli français, et jamais la clé brute à l'écran.
+ */
+
+function pick(value: unknown, locale: Locale, fallback = ''): string {
+  const byLang = value as Record<string, string> | null;
+  return byLang?.[locale] ?? byLang?.[DEFAULT_LOCALE] ?? fallback;
+}
+
+export interface Subject {
+  code: string;
+  label: string;
+}
+
+export async function getActiveSubjects(
+  client: SupabaseClient,
+  locale: Locale,
+): Promise<Subject[]> {
+  const { data } = await client
+    .from('subjects')
+    .select('code, label')
+    .eq('is_active', true)
+    .order('sort_order');
+
+  return (data ?? []).map((row) => ({ code: row.code, label: pick(row.label, locale, row.code) }));
+}
+
+export interface Theme {
+  slug: string;
+  label: string;
+}
+
+export async function getThemes(client: SupabaseClient, locale: Locale): Promise<Theme[]> {
+  const { data } = await client.from('themes').select('slug, label').order('sort_order');
+
+  return (data ?? []).map((row) => ({ slug: row.slug, label: pick(row.label, locale, row.slug) }));
+}
+
+export interface TextSummary {
+  id: string;
+  slug: string;
+  title: string;
+  themeSlug: string;
+  subjectCode: string;
+}
+
+export async function listTexts(
+  client: SupabaseClient,
+  locale: Locale,
+  filters: { levelCode: string; themeSlug?: string },
+): Promise<TextSummary[]> {
+  let query = client
+    .from('texts')
+    .select('id, slug, title, theme_slug, subject_code')
+    .eq('level_code', filters.levelCode)
+    .order('slug');
+
+  if (filters.themeSlug) query = query.eq('theme_slug', filters.themeSlug);
+
+  const { data } = await query;
+
+  return (data ?? []).map((row) => ({
+    id: row.id,
+    slug: row.slug,
+    title: pick(row.title, locale, row.slug),
+    themeSlug: row.theme_slug,
+    subjectCode: row.subject_code,
+  }));
+}
+
+export interface TextDetail extends TextSummary {
+  body: string;
+  levelCode: string;
+}
+
+export async function getText(
+  client: SupabaseClient,
+  locale: Locale,
+  slug: string,
+): Promise<TextDetail | null> {
+  const { data } = await client
+    .from('texts')
+    .select('id, slug, title, body, theme_slug, subject_code, level_code')
+    .eq('slug', slug)
+    .maybeSingle();
+
+  if (!data) return null;
+
+  return {
+    id: data.id,
+    slug: data.slug,
+    title: pick(data.title, locale, data.slug),
+    body: pick(data.body, locale),
+    themeSlug: data.theme_slug,
+    subjectCode: data.subject_code,
+    levelCode: data.level_code,
+  };
+}
+
+export interface ExerciseChoice {
+  id: string;
+  label: string;
+}
+
+/** Type d'exercice, repris du schéma : la liste vit en base, pas ici. */
+export type ExerciseType = Database['public']['Enums']['exercise_type'];
+
+export interface Exercise {
+  id: string;
+  type: ExerciseType;
+  subjectCode: string;
+  prompt: string;
+  explanation: string;
+  choices: ExerciseChoice[];
+}
+
+interface RawExerciseContent {
+  prompt?: string;
+  explanation?: string;
+  choices?: { id: string; label: string }[];
+}
+
+/**
+ * Le contenu d'un exercice est un objet par langue, validé en base par un
+ * schéma JSON versionné. Ici on choisit la langue, sans jamais rendre un
+ * exercice à moitié traduit : si la langue demandée manque, tout vient du
+ * français, choix et consigne ensemble. Mélanger les deux donnerait une
+ * consigne anglaise avec des réponses françaises.
+ */
+function localizeExercise(
+  row: {
+    id: string;
+    type: ExerciseType;
+    subject_code: string;
+    content: unknown;
+  },
+  locale: Locale,
+): Exercise | null {
+  const byLang = row.content as Record<string, RawExerciseContent> | null;
+  const content = byLang?.[locale] ?? byLang?.[DEFAULT_LOCALE];
+  if (!content?.prompt || !content.choices?.length) return null;
+
+  return {
+    id: row.id,
+    type: row.type,
+    subjectCode: row.subject_code,
+    prompt: content.prompt,
+    explanation: content.explanation ?? '',
+    choices: content.choices.map((choice) => ({ id: choice.id, label: choice.label })),
+  };
+}
+
+export async function listExercises(
+  client: SupabaseClient,
+  locale: Locale,
+  filters: { levelCode: string; subjectCode?: string; textId?: string; types?: ExerciseType[] },
+): Promise<Exercise[]> {
+  let query = client
+    .from('exercises')
+    .select('id, type, subject_code, content')
+    .eq('level_code', filters.levelCode)
+    .order('created_at');
+
+  if (filters.subjectCode) query = query.eq('subject_code', filters.subjectCode);
+  if (filters.textId) query = query.eq('text_id', filters.textId);
+  if (filters.types?.length) query = query.in('type', filters.types);
+
+  const { data } = await query;
+
+  return (data ?? [])
+    .map((row) => localizeExercise(row, locale))
+    .filter((exercise): exercise is Exercise => exercise !== null);
+}
+
+export async function getExercise(
+  client: SupabaseClient,
+  locale: Locale,
+  id: string,
+): Promise<Exercise | null> {
+  const { data } = await client
+    .from('exercises')
+    .select('id, type, subject_code, content')
+    .eq('id', id)
+    .maybeSingle();
+
+  return data ? localizeExercise(data, locale) : null;
+}

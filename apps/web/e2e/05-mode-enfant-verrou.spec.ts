@@ -70,3 +70,39 @@ test('le mode enfant atteint par son URL referme aussi le verrou', async ({ page
   await page.goto('/espace-parent');
   await expect(page).toHaveURL(/\/espace-parent\/verrou/);
 });
+
+/**
+ * `/enfant/entrer` ne suit pas l'en-tête `x-forwarded-host`.
+ *
+ * Ces en-têtes sont écrits par celui qui appelle. Tant que la destination en
+ * était déduite, une requête forgée faisait répondre à l'application une
+ * redirection vers un autre domaine : l'enfant atterrissait sur une copie de
+ * l'écran de jeu, et le site d'arrivée recevait l'adresse d'origine. La route
+ * lit maintenant `appUrl()`, qui ne dépend d'aucune requête.
+ *
+ * La requête part d'une session CONNECTÉE : anonyme, elle serait arrêtée par
+ * la protection de routes avant même d'atteindre le gestionnaire, et le test
+ * ne prouverait rien de la correction.
+ */
+test("une requête forgée ne détourne pas l'entrée en mode enfant", async ({ page }) => {
+  const email = uniqueEmail('forge-host');
+
+  await signUpAndConfirm(page, email);
+  await acceptConsent(page);
+  await createPin(page, '2648');
+  await addFirstChild(page, 'Sira', 'ce2');
+
+  const response = await page.request.get('/enfant/entrer', {
+    headers: {
+      'x-forwarded-host': 'evil.example',
+      'x-forwarded-proto': 'https',
+    },
+    maxRedirects: 0,
+  });
+
+  expect(response.status()).toBe(307);
+
+  const destination = response.headers()['location'] ?? '';
+  expect(destination).not.toContain('evil.example');
+  expect(destination.endsWith('/enfant')).toBe(true);
+});
