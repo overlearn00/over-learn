@@ -23,14 +23,14 @@ export type Database = {
                   ]
                 },"app_settings": {
                   Row: {
-                    "description": string | null,"key": string,"updated_at": string,"value": NonNullable<Json>
+                    "description": string | null,"editor": Json | null,"key": string,"updated_at": string,"value": NonNullable<Json>
                   }
                   ComputedFields: never
                   Insert: {
-                    "description"?: string | null,"key": string,"updated_at"?: string,"value": NonNullable<Json>
+                    "description"?: string | null,"editor"?: Json | null,"key": string,"updated_at"?: string,"value": NonNullable<Json>
                   }
                   Update: {
-                    "description"?: string | null,"key"?: string,"updated_at"?: string,"value"?: NonNullable<Json>
+                    "description"?: string | null,"editor"?: Json | null,"key"?: string,"updated_at"?: string,"value"?: NonNullable<Json>
                   }
                   Relationships: [
                     
@@ -513,6 +513,20 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"ui_string_revisions": {
+                  Row: {
+                    "changed_at": string,"changed_by": string | null,"id": string,"key": string,"lang": string,"previous_value": string | null,"revision": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "changed_at"?: string,"changed_by"?: string | null,"id"?: string,"key": string,"lang": string,"previous_value"?: string | null,"revision": number
+                  }
+                  Update: {
+                    "changed_at"?: string,"changed_by"?: string | null,"id"?: string,"key"?: string,"lang"?: string,"previous_value"?: string | null,"revision"?: number
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"ui_strings": {
                   Row: {
                     "context": string | null,"key": string,"lang": string,"updated_at": string,"value": string
@@ -643,10 +657,16 @@ isOneToOne: false
 "parent_pin_state":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"publish_legal_document":
+{ Args: { "p_id": string }; Returns: string
+                           },
 "purge_attempt_details":
 { Args: Record<PropertyKey, never>; Returns: number
                            },
 "purge_content_revisions":
+{ Args: Record<PropertyKey, never>; Returns: number
+                           },
+"purge_ui_string_revisions":
 { Args: Record<PropertyKey, never>; Returns: number
                            },
 "push_avatar_message":
@@ -681,6 +701,11 @@ isOneToOne: false
                            },
 "start_attempt_session":
 { Args: { "p_child_id": string,"p_kind": Database["public"]['Enums']["attempt_session_kind"],"p_level_code"?: string,"p_subject_code"?: string,"p_text_id"?: string }; Returns: string
+                           },
+"ui_strings_missing":
+{ Args: { "p_lang": string }; Returns: {
+              "french": string,"key": string
+            }[]
                            },
 "verify_parent_pin":
 { Args: { "p_pin": string }; Returns: boolean

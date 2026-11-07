@@ -330,7 +330,7 @@ export async function listRevisions(
  */
 export async function publishBlocker(
   client: SupabaseClient,
-  entity: 'exercise' | 'text' | 'theme' | 'badge',
+  entity: 'exercise' | 'text' | 'theme' | 'badge' | 'avatar_item',
   id: string,
 ): Promise<string | null> {
   const { data } = await client.rpc('content_publish_check', { p_entity: entity, p_id: id });

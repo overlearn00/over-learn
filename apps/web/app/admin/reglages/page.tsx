@@ -1,0 +1,145 @@
+import { updateSettingAction } from '@/app/admin/reglages/actions';
+import { AdminNav } from '@/components/admin-nav';
+import { Shell } from '@/components/shell';
+import { Card, Checkbox, Field, FormStatus, SelectField, Submit } from '@/components/ui';
+import { getPage } from '@/lib/i18n';
+import { groupSettings, listSettings, type SettingRow } from '@/lib/pilotage';
+import { requireStaff } from '@/lib/staff';
+
+/**
+ * Les réglages du produit.
+ *
+ * L'écran ne connaît aucune borne : il lit la nature de chaque réglage dans
+ * `app_settings.editor` et dessine le champ qui convient. Conséquence voulue —
+ * un réglage ajouté par migration apparaît ici, avec ses bornes, sans qu'on
+ * redéploie le web.
+ *
+ * Réservé à l'administration. Un éditeur corrige des textes ; il ne décide pas
+ * de la durée de conservation des réponses d'un enfant.
+ */
+export const dynamic = 'force-dynamic';
+
+function SettingField({
+  setting,
+  t,
+}: {
+  setting: SettingRow;
+  t: (key: string, vars?: Record<string, string | number>) => string;
+}) {
+  const editor = setting.editor;
+  if (!editor) return null;
+
+  const name = `value_${setting.key}`;
+  const current = setting.value;
+
+  if (editor.readonly) {
+    return (
+      <>
+        <p className="ol-prose">{String(current)}</p>
+        <p className="ol-hint">{t('admin.settings.readonly')}</p>
+      </>
+    );
+  }
+
+  if (editor.kind === 'bool') {
+    return (
+      <Checkbox
+        defaultChecked={current === true}
+        label={current === true ? t('admin.settings.bool.on') : t('admin.settings.bool.off')}
+        name={name}
+      />
+    );
+  }
+
+  if (editor.kind === 'enum') {
+    return (
+      <SelectField
+        defaultValue={String(current)}
+        label={t('admin.strings.value')}
+        name={name}
+        options={(editor.options ?? []).map((option) => ({ value: option, label: option }))}
+      />
+    );
+  }
+
+  if (editor.kind === 'roles') {
+    const chosen = Array.isArray(current) ? (current as string[]) : [];
+    return (
+      <>
+        {/* `admin` n'est pas une case : la base l'exige dans chaque liste de
+            rôles, et l'afficher décochable serait mentir. */}
+        <p className="ol-hint">{t('admin.settings.role.adminLocked')}</p>
+        {(editor.options ?? [])
+          .filter((role) => role !== 'admin')
+          .map((role) => (
+            <span className="ol-check" key={role}>
+              <input
+                defaultChecked={chosen.includes(role)}
+                id={`${name}-${role}`}
+                name={name}
+                type="checkbox"
+                value={role}
+              />
+              <label htmlFor={`${name}-${role}`}>{t(`admin.settings.role.${role}`)}</label>
+            </span>
+          ))}
+      </>
+    );
+  }
+
+  return (
+    <Field
+      autoComplete="off"
+      defaultValue={String(current)}
+      label={t('admin.strings.value')}
+      name={name}
+      {...(editor.kind === 'int' ? { inputMode: 'numeric' as const } : {})}
+      {...(editor.min !== undefined && editor.max !== undefined
+        ? { hint: t('admin.settings.bounds', { min: editor.min, max: editor.max }) }
+        : {})}
+    />
+  );
+}
+
+export default async function AdminSettingsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ e?: string; ok?: string }>;
+}) {
+  const { e, ok } = await searchParams;
+  const { client, state } = await requireStaff(['admin']);
+  const { locale, t } = await getPage(client, state.locale);
+
+  const groups = groupSettings(await listSettings(client));
+
+  return (
+    <Shell client={client} locale={locale} signedIn t={t}>
+      <h1>{t('admin.settings.title')}</h1>
+      <AdminNav t={t} />
+
+      <FormStatus errorKey={e} successKey={ok} t={t} />
+
+      <p className="ol-muted">{t('admin.settings.intro')}</p>
+
+      {groups.map((group) => (
+        <Card key={group.group}>
+          <h2>{t(`admin.settings.group.${group.group}`)}</h2>
+
+          {group.rows.map((setting) => (
+            <form
+              action={updateSettingAction}
+              className="ol-stack ol-stack--tight"
+              key={setting.key}
+            >
+              <input name="key" type="hidden" value={setting.key} />
+              <h3>{setting.key}</h3>
+              {setting.description ? <p className="ol-muted">{setting.description}</p> : null}
+              <SettingField setting={setting} t={t} />
+              {setting.editor?.readonly ? null : <Submit label={t('common.save')} />}
+            </form>
+          ))}
+        </Card>
+      ))}
+    </Shell>
+  );
+}
