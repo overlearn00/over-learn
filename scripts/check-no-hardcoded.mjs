@@ -80,6 +80,19 @@ const NOW_ALLOWED_FILES = [
   // Comme la purge des réponses brutes, c'est une durée opposable qui ne se
   // décale pas pour un compte de test (ADR 0005).
   'supabase/migrations/20261107140000_staff_and_audit.sql',
+  // Outils de simulation, phase 4 : deux now() et deux raisons.
+  //   1. la date de consentement d'une famille de test est posée sur
+  //      l'horloge RÉELLE, comme pour un vrai parent — un consentement est
+  //      opposable et ne se décale pas (ADR 0005) ;
+  //   2. `test_families()` rend l'heure réelle À CÔTÉ de l'heure simulée :
+  //      c'est tout l'objet de l'écran de simulation, montrer l'écart.
+  // Le décalage, lui, n'est jamais calculé ici : il passe par app_now.
+  'supabase/migrations/20261107160000_simulation.sql',
+  // Durcissement de la simulation, audit de la phase 4 : l'ÂGE d'un compte se
+  // mesure sur l'horloge réelle, comme l'âge de la connexion (ADR 0005). Un
+  // compte de test ne doit pas pouvoir rajeunir en décalant sa propre horloge
+  // — ce serait exactement le contournement que la règle cherche à fermer.
+  'supabase/migrations/20261107170000_simulation_hardening.sql',
   'supabase/seed.sql',
 ];
 

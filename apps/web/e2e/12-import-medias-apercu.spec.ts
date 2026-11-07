@@ -1,3 +1,4 @@
+import sharp from 'sharp';
 import { expect, test, type Page } from '@playwright/test';
 import {
   acceptConsent,
@@ -38,35 +39,27 @@ function csv(rows: string[][]): Buffer {
 const TEXT_HEADER = ['slug', 'subject_code', 'level_code', 'theme_slug', 'title_fr', 'body_fr'];
 
 /**
- * Un squelette de JPEG portant un segment APP1 reconnaissable.
+ * Une VRAIE image JPEG, portant des métadonnées reconnaissables.
  *
- * Pourquoi fabriqué à la main : il faut une chaîne qu'on puisse CHERCHER dans
- * les octets déposés. Avec une vraie photo, l'absence d'EXIF serait difficile à
- * prouver autrement qu'en relisant le code — c'est-à-dire en ne prouvant rien.
+ * POURQUOI UNE VRAIE IMAGE depuis la phase 4. Le dépôt ne retire plus des
+ * segments : il RÉENCODE les pixels avec `sharp`. Un squelette de JPEG
+ * fabriqué à la main — en-tête, segment APP1, quatre octets de données — ne se
+ * décode pas, et serait donc refusé avec raison. Le test doit éprouver le
+ * nettoyage, pas la détection d'un fichier cassé (vérifiée séparément).
+ *
+ * La chaîne cherchée est écrite dans l'EXIF. Sans elle, l'absence de
+ * métadonnées se « prouverait » en relisant le code, c'est-à-dire en ne
+ * prouvant rien.
  */
 const EXIF_MARKER = 'GPS-SECRET-DU-JARDIN';
 
-function jpegWithExif(): Buffer {
-  const payload = Buffer.from(`Exif\0\0${EXIF_MARKER}`, 'latin1');
-  const app1 = Buffer.concat([
-    Buffer.from([0xff, 0xe1]),
-    Buffer.from([((payload.length + 2) >> 8) & 0xff, (payload.length + 2) & 0xff]),
-    payload,
-  ]);
-
-  // SOF0 : précision 8 bits, hauteur 16, largeur 32, un composant.
-  const sof0 = Buffer.from([
-    0xff, 0xc0, 0x00, 0x0b, 0x08, 0x00, 0x10, 0x00, 0x20, 0x01, 0x01, 0x11, 0x00,
-  ]);
-
-  return Buffer.concat([
-    Buffer.from([0xff, 0xd8]),
-    app1,
-    sof0,
-    Buffer.from([0xff, 0xda, 0x00, 0x08, 0x01, 0x01, 0x00, 0x00, 0x3f, 0x00]),
-    Buffer.from([0x00, 0x01, 0x02, 0x03]),
-    Buffer.from([0xff, 0xd9]),
-  ]);
+async function jpegWithExif(): Promise<Buffer> {
+  return await sharp({
+    create: { width: 32, height: 16, channels: 3, background: { r: 120, g: 140, b: 90 } },
+  })
+    .withExif({ IFD0: { Copyright: EXIF_MARKER, Artist: EXIF_MARKER } })
+    .jpeg()
+    .toBuffer();
 }
 
 test("un membre d'équipe sans second facteur n'entre pas", async ({ page }) => {
@@ -180,11 +173,17 @@ test("les métadonnées d'une image sont réellement retirées", async ({ page }
   // réutilisé rendrait le repérage ambigu au deuxième passage.
   const alt = `Un plan de lavande sur un balcon ${Date.now()}`;
 
+  const original = await jpegWithExif();
+
+  // Préalable : la chaîne est bien DANS le fichier envoyé. Sans cette
+  // vérification, un test qui ne la trouve pas à l'arrivée ne prouverait rien.
+  expect(original.includes(Buffer.from(EXIF_MARKER, 'latin1'))).toBe(true);
+
   await page.goto('/admin/medias');
   await inMain(page).locator('input[type="file"]').setInputFiles({
     name: 'photo du jardin.jpg',
     mimeType: 'image/jpeg',
-    buffer: jpegWithExif(),
+    buffer: original,
   });
   await inMain(page).getByLabel("Description de l'image").fill(alt);
   await inMain(page).getByRole('button', { name: "Envoyer l'image" }).click();
@@ -203,21 +202,108 @@ test("les métadonnées d'une image sont réellement retirées", async ({ page }
   const media = rows?.[0];
   expect(media?.path).toMatch(/^photo-du-jardin-[a-z0-9]{6}\.jpg$/u);
 
-  // Les dimensions ont été lues dans le segment SOF0.
+  // Les dimensions sont celles que le décodeur a lues : le réencodage ne
+  // redimensionne pas.
   expect(media?.width).toBe(32);
   expect(media?.height).toBe(16);
 
   // LA VÉRIFICATION QUI COMPTE : les octets déposés ne contiennent plus la
-  // chaîne qui se trouvait dans le segment APP1.
+  // chaîne qui était dans l'EXIF.
   const { data: file } = await admin.storage.from('media').download(media?.path ?? '');
   const bytes = Buffer.from(await (file as Blob).arrayBuffer());
 
   expect(bytes.includes(Buffer.from(EXIF_MARKER, 'latin1'))).toBe(false);
-  expect(bytes.length).toBeLessThan(jpegWithExif().length);
 
-  // Et l'image reste une image : en-tête et marqueur de fin intacts.
+  // Et plus aucun segment EXIF du tout, pas seulement notre chaîne.
+  const reread = await sharp(bytes).metadata();
+  expect(reread.exif).toBeUndefined();
+
+  // L'image reste une image, et la même : en-tête, marqueur de fin, format.
   expect(bytes.subarray(0, 2)).toEqual(Buffer.from([0xff, 0xd8]));
   expect(bytes.subarray(-2)).toEqual(Buffer.from([0xff, 0xd9]));
+  expect(reread.format).toBe('jpeg');
+});
+
+/**
+ * Un fichier qui n'est pas une image est refusé par le DÉCODEUR.
+ *
+ * Avant la phase 4, la décision venait de notre lecture des segments. Elle
+ * vient maintenant de `sharp` : ce qui ne se décode pas ne se dépose pas, et
+ * on ne promet donc jamais un nettoyage qui n'a pas eu lieu.
+ */
+test("un fichier qui n'est pas une image n'est pas déposé", async ({ page }) => {
+  await staffSignIn(page, EDITOR, 'demo-editeur');
+
+  const admin = adminClient();
+  const { count: before } = await admin.from('media').select('id', { count: 'exact', head: true });
+
+  await page.goto('/admin/medias');
+  await inMain(page)
+    .locator('input[type="file"]')
+    .setInputFiles({
+      name: 'pas-une-image.jpg',
+      mimeType: 'image/jpeg',
+      buffer: Buffer.from("Ceci n'est pas une image, c'est une phrase.", 'utf8'),
+    });
+  await inMain(page).getByLabel("Description de l'image").fill('Un fichier qui ment sur son type');
+  await inMain(page).getByRole('button', { name: "Envoyer l'image" }).click();
+
+  await expect(page.getByRole('status')).toContainText("n'a pas la structure d'une image");
+
+  // Et rien n'a été créé : ni fiche, ni fichier orphelin dans le seau.
+  const { count: after } = await admin.from('media').select('id', { count: 'exact', head: true });
+  expect(after).toBe(before);
+});
+
+/**
+ * UNE CELLULE D'EXPORT NE DOIT PAS ÊTRE UNE FORMULE.
+ *
+ * Le défaut corrigé en phase 4 : un titre écrit `=HYPERLINK(...)` par
+ * quelqu'un qui a accès à l'import ressortait tel quel dans le fichier
+ * d'export, et Excel l'EXÉCUTE à l'ouverture — chez Aïda, sur sa machine,
+ * hors du navigateur et de toutes ses protections.
+ *
+ * La correction tient en une apostrophe devant la cellule. Ce test vérifie
+ * qu'elle y est, et que la relecture la retire (sans quoi un export réimporté
+ * accumulerait des apostrophes).
+ */
+test("une cellule d'export qui ressemble à une formule est neutralisée", async ({ page }) => {
+  await staffSignIn(page, EDITOR, 'demo-editeur');
+
+  const stamp = Date.now();
+  const slug = `formule-${stamp}`;
+  const titre = `=HYPERLINK("http://exemple.test";"Cliquez")`;
+
+  await page.goto('/admin/import');
+  const panel = page.locator('div.ol-card').filter({ has: page.locator('#fichier-text') });
+
+  await panel.locator('input[type="file"]').setInputFiles({
+    name: 'textes.csv',
+    mimeType: 'text/csv',
+    buffer: csv([
+      TEXT_HEADER,
+      [slug, 'francais', '4e', 'vie-quotidienne', titre, 'Un corps quelconque.'],
+    ]),
+  });
+
+  await expect(panel.getByText('1 lignes lues : 1 prêtes, 0 à corriger.')).toBeVisible();
+  await panel.getByRole('button', { name: /Importer 1 lignes en brouillon/ }).click();
+  await expect(panel.getByText('1 éléments créés en brouillon, 0 lignes refusées.')).toBeVisible();
+
+  // Le titre est enregistré TEL QUEL : on ne mutile pas le contenu de la base.
+  // C'est la sortie vers le tableur qui est neutralisée, pas la donnée.
+  const admin = adminClient();
+  const { data: texts } = await admin.from('texts').select('title').eq('slug', slug);
+  expect((texts?.[0]?.title as Record<string, string>).fr).toBe(titre);
+
+  const response = await page.request.get('/admin/export/text');
+  expect(response.status()).toBe(200);
+  const body = await response.text();
+
+  // L'apostrophe est là, devant le signe égal.
+  expect(body).toContain(`'=HYPERLINK`);
+  // Et nulle part la formule n'apparaît en tête de cellule.
+  expect(body).not.toContain(`;=HYPERLINK`);
 });
 
 test("l'aperçu suit la saisie et change avec le confort de lecture", async ({ page }) => {

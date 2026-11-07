@@ -14,6 +14,16 @@
  *     qu'on nous reprochera, et elle coûte trois octets.
  *   - le POINT-VIRGULE comme séparateur à l'écriture. Excel en français
  *     n'ouvre correctement que celui-là ; la lecture, elle, accepte les deux.
+ *
+ * ET UNE TROISIÈME, DE SÉCURITÉ. Une cellule qui commence par `=`, `+`, `-`,
+ * `@`, une tabulation ou un retour chariot est exécutée COMME UNE FORMULE par
+ * Excel et LibreOffice à l'ouverture du fichier. Un titre d'exercice écrit
+ * `=HYPERLINK(...)` par quelqu'un qui a accès à l'import deviendrait donc du
+ * code chez Aïda, sur sa machine, hors du navigateur et de toutes ses
+ * protections. À l'écriture, ces cellules sont préfixées d'une apostrophe, que
+ * le tableur comprend comme « ceci est du texte » ; à la lecture, l'apostrophe
+ * est retirée quand elle précède l'un de ces caractères, pour qu'un export
+ * réimporté rende exactement ce qui en était sorti.
  */
 
 const BOM = '﻿';
@@ -67,10 +77,10 @@ export function parseCsv(input: string): string[][] {
     if (char === '"') {
       quoted = true;
     } else if (char === separator) {
-      row.push(cell);
+      row.push(denormalizeFormula(cell));
       cell = '';
     } else if (char === '\n') {
-      row.push(cell);
+      row.push(denormalizeFormula(cell));
       rows.push(row);
       row = [];
       cell = '';
@@ -81,7 +91,7 @@ export function parseCsv(input: string): string[][] {
 
   // La dernière ligne n'est pas forcément terminée par un retour.
   if (cell.length > 0 || row.length > 0) {
-    row.push(cell);
+    row.push(denormalizeFormula(cell));
     rows.push(row);
   }
 
@@ -116,6 +126,38 @@ export function csvToObjects(rows: string[][]): Record<string, string>[] {
   });
 }
 
+/**
+ * Les premiers caractères qu'un tableur lit comme le début d'une formule.
+ *
+ * `-` en fait partie, et c'est le piège : « -5 » est un nombre pour un humain
+ * et une soustraction pour Excel. On préfixe quand même, parce que la colonne
+ * n'a aucun moyen de distinguer « -5 » de « -5+cmd|'/c calc'!A1 ».
+ */
+const FORMULA_STARTS = new Set(['=', '+', '-', '@', '\t', '\r']);
+
+function isFormulaStart(value: string): boolean {
+  const first = value.charAt(0);
+  return first.length > 0 && FORMULA_STARTS.has(first);
+}
+
+/** À l'écriture : une apostrophe devant, et le tableur n'exécute plus rien. */
+function neutralizeFormula(value: string): string {
+  return isFormulaStart(value) ? `'${value}` : value;
+}
+
+/**
+ * À la lecture : on retire l'apostrophe que NOUS avons posée.
+ *
+ * Seulement quand elle précède un caractère de formule — sinon un texte qui
+ * commence vraiment par une apostrophe («'tis») perdrait son premier
+ * caractère. Un texte qui commencerait par `'-` perdrait bien son apostrophe,
+ * et c'est le prix assumé de la symétrie entre export et import.
+ */
+function denormalizeFormula(value: string): string {
+  if (value.startsWith("'") && isFormulaStart(value.slice(1))) return value.slice(1);
+  return value;
+}
+
 /** Une cellule : entre guillemets dès qu'elle contient un caractère de structure. */
 function escapeCell(value: string, separator: string): string {
   if (
@@ -133,7 +175,9 @@ function escapeCell(value: string, separator: string): string {
 export function buildCsv(rows: string[][]): string {
   const separator = ';';
   const body = rows
-    .map((line) => line.map((cell) => escapeCell(cell, separator)).join(separator))
+    .map((line) =>
+      line.map((cell) => escapeCell(neutralizeFormula(cell), separator)).join(separator),
+    )
     .join('\r\n');
 
   return `${BOM}${body}\r\n`;

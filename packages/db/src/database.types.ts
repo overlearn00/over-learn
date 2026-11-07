@@ -695,6 +695,9 @@ isOneToOne: false
 "is_known_timezone":
 { Args: { "p_name": string }; Returns: boolean
                            },
+"is_reserved_test_email":
+{ Args: { "p_email": string }; Returns: boolean
+                           },
 "is_staff":
 { Args: { "p_roles": (Database["public"]['Enums']["staff_role"])[] }; Returns: boolean
                            },
@@ -748,6 +751,9 @@ isOneToOne: false
 "reset_parent_pin":
 { Args: { "p_new_pin": string }; Returns: string
                            },
+"reset_test_family":
+{ Args: { "p_parent_id": string }; Returns: Json
+                           },
 "restore_content_revision":
 { Args: { "p_entity_id": string,"p_entity_type": string,"p_revision": number }; Returns: Json
                            },
@@ -760,6 +766,18 @@ isOneToOne: false
 "set_parent_pin":
 { Args: { "p_current_pin"?: string,"p_new_pin": string }; Returns: string
                            },
+"set_test_time_offset":
+{ Args: { "p_offset_seconds": number,"p_parent_id": string }; Returns: Json
+                           },
+"setup_test_family":
+{ Args: { "p_children": Json,"p_display_name": string,"p_pin": string,"p_user_id": string }; Returns: Json
+                           },
+"simulation_is_enabled":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"simulation_state":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "staff_exercise_answer":
 { Args: { "p_exercise_id": string }; Returns: string
                            },
@@ -770,6 +788,15 @@ isOneToOne: false
                            },
 "start_attempt_session":
 { Args: { "p_child_id": string,"p_kind": Database["public"]['Enums']["attempt_session_kind"],"p_level_code"?: string,"p_subject_code"?: string,"p_text_id"?: string }; Returns: string
+                           },
+"test_account_email_allowed":
+{ Args: { "p_email": string }; Returns: boolean
+                           },
+"test_child_view":
+{ Args: { "p_child_id": string }; Returns: Json
+                           },
+"test_families":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "ui_strings_missing":
 { Args: { "p_lang": string }; Returns: {

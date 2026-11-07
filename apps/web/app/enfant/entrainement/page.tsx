@@ -47,6 +47,28 @@ export default async function PracticePage({
   const { e } = await searchParams;
   const subjects = await getActiveSubjects(client, locale);
 
+  /**
+   * LE TEST DE POSITIONNEMENT.
+   *
+   * Les exercices de type `positioning` existaient depuis la phase 2a, publiés
+   * et invisibles : aucun écran ne les proposait. Une série de type
+   * `placement` existait aussi en base, et n'était jamais ouverte. Les deux se
+   * rejoignent ici.
+   *
+   * CE QUE CE TEST NE FAIT PAS : changer le niveau de l'enfant. La règle qui
+   * traduirait un score en niveau suggéré n'est pas tranchée (décision
+   * d'Aïda), et l'inventer reviendrait à déplacer un enfant sur un critère que
+   * personne n'a validé. L'écran de fin annonce donc le score, et dit que le
+   * niveau reste celui qu'a choisi le parent.
+   *
+   * Toutes matières confondues : un positionnement par matière serait trois
+   * tests d'affilée pour un enfant qui vient d'arriver.
+   */
+  const placement = await listExercises(client, locale, {
+    levelCode: child.level_code,
+    types: ['positioning'],
+  });
+
   // Une requête par matière reste raisonnable : il y en a trois, et c'est la
   // seule façon de savoir ce qui est réellement jouable au niveau de l'enfant.
   const availability = await Promise.all(
@@ -70,6 +92,17 @@ export default async function PracticePage({
       <FormStatus errorKey={e} t={t} />
 
       <p>{t('practice.choose.subject')}</p>
+
+      {placement.length > 0 ? (
+        <Card>
+          <h2>{t('practice.placement.title')}</h2>
+          <p className="ol-prose">{t('practice.placement.intro')}</p>
+          <form action={startSessionAction}>
+            <input name="kind" type="hidden" value="placement" />
+            <Submit label={t('practice.placement.start')} />
+          </form>
+        </Card>
+      ) : null}
 
       <div className="ol-stack">
         {availability.map(({ subject, count }) => (

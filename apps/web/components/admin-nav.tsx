@@ -31,6 +31,7 @@ export function AdminNav({ t }: { t: Translator }) {
       <Link href="/admin/medias">{t('admin.nav.media')}</Link>
       <Link href="/admin/import">{t('admin.nav.import')}</Link>
       <Link href="/admin/securite">{t('admin.nav.security')}</Link>
+      <Link href="/admin/simulation">{t('admin.nav.simulation')}</Link>
     </nav>
   );
 }

@@ -183,7 +183,22 @@ begin
     );
   end loop;
 
+  -- LES OUTILS DE SIMULATION SONT OUVERTS ICI, et nulle part ailleurs.
+  --
+  -- Le réglage vaut `false` dans la migration, donc en production : un
+  -- environnement qui n'a jamais été configuré pour la simulation ne simule
+  -- rien. Ce fichier ne tourne que sur la base locale et dans la CI
+  -- (`supabase db reset`, `supabase start`), jamais sur Paris
+  -- (`supabase db push --remote` n'applique pas le jeu de données).
+  update public.app_settings set value = 'true'::jsonb where key = 'simulation_enabled';
+
   -- Le trigger on_auth_user_created a déjà créé les lignes public.parents.
+  --
+  -- `is_test_account` passe à true AVANT l'insertion des enfants et du
+  -- consentement, et ce n'est pas un hasard : depuis l'audit de la phase 4, un
+  -- compte qui a déjà des enfants ou un consentement ne peut plus devenir un
+  -- compte de test. L'adresse, elle, finit par `.test`, qui est l'un des
+  -- domaines réservés.
   update public.parents
      set display_name = 'Famille A (test)', locale = 'fr', is_test_account = true
    where id = v_parent_a;

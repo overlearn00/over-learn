@@ -77,7 +77,17 @@ export default async function SessionPage({
     levelCode: session.level_code ?? '',
     ...(session.subject_code ? { subjectCode: session.subject_code } : {}),
     ...(session.text_id ? { textId: session.text_id } : {}),
-    types: session.text_id ? ['comprehension'] : ['reformulation', 'comprehension'],
+    /*
+      Une série de POSITIONNEMENT ne pose que des exercices de ce type, toutes
+      matières confondues. Sans ce filtre, le test de positionnement servirait
+      les mêmes questions que l'entraînement — et ne positionnerait rien.
+    */
+    types:
+      session.kind === 'placement'
+        ? ['positioning']
+        : session.text_id
+          ? ['comprehension']
+          : ['reformulation', 'comprehension'],
   });
 
   const isSettled = (exercise: Exercise): boolean => {
@@ -136,6 +146,15 @@ export default async function SessionPage({
               total: String(exercises.length),
             })}
           </p>
+          {/*
+            Fin d'un POSITIONNEMENT : on dit le score et on dit aussi ce qui ne
+            se passe pas. Le niveau n'est pas changé — la règle qui traduirait
+            un score en niveau suggéré n'est pas tranchée, et un enfant déplacé
+            sur un critère inventé serait pire qu'un enfant non positionné.
+          */}
+          {session.kind === 'placement' ? (
+            <p className="ol-prose">{t('practice.placement.done')}</p>
+          ) : null}
         </Card>
         <div className="ol-row">
           {session.ended_at ? (

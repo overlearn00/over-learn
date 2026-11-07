@@ -297,3 +297,139 @@ async function clearMfaFactors(email: string): Promise<void> {
     await admin.auth.admin.mfa.deleteFactor({ userId, id: factor.id });
   }
 }
+
+// ============================================================ simulation
+/**
+ * Les comptes d'équipe du jeu de démonstration.
+ *
+ * Écrits ici et non dans chaque fichier : ils viennent de `supabase/seed.sql`,
+ * et une adresse recopiée à cinq endroits finit par diverger de la sixième.
+ */
+export const DEMO_ADMIN = { email: 'admin@overlearn.test', password: 'demo-admin' };
+export const DEMO_EDITOR = { email: 'editeur@overlearn.test', password: 'demo-editeur' };
+
+export interface TestFamilySpec {
+  name: string;
+  email: string;
+  pin: string;
+  children: { firstName: string; levelCode: string }[];
+}
+
+/**
+ * Crée une famille de test DEPUIS L'ÉCRAN d'administration.
+ *
+ * Pourquoi par l'écran et non par la clé secrète : c'est justement l'outil
+ * qu'on vient éprouver. Une famille posée en base par le test prouverait que la
+ * base marche, et laisserait l'écran — celui qu'Aïda utilisera — sans aucune
+ * vérification.
+ *
+ * `adminPage` doit déjà être connectée en administrateur, second facteur
+ * compris.
+ */
+export async function createTestFamily(adminPage: Page, spec: TestFamilySpec): Promise<void> {
+  await adminPage.goto('/admin/simulation');
+
+  const main = adminPage.locator('#contenu');
+
+  await main.getByLabel('Nom de la famille').fill(spec.name);
+  await main.getByLabel('Adresse électronique').fill(spec.email);
+  await main.getByLabel('Mot de passe').fill(STRONG_PASSWORD);
+  await main.getByLabel('Code parental', { exact: true }).fill(spec.pin);
+
+  for (const [index, child] of spec.children.entries()) {
+    await main.getByLabel(`Prénom de l'enfant ${index + 1}`).fill(child.firstName);
+    await main.getByLabel(`Niveau de l'enfant ${index + 1}`).selectOption(child.levelCode);
+  }
+
+  await main.getByRole('button', { name: 'Créer la famille' }).click();
+  await expect(adminPage.getByRole('status')).toContainText('Famille de test créée');
+}
+
+/**
+ * Déplace l'heure d'une famille de test, en jours, depuis l'écran.
+ *
+ * La valeur est ABSOLUE : `7` place le compte sept jours après l'heure réelle,
+ * quel que soit le décalage en place. C'est la règle de la fonction en base, et
+ * le test en dépend — une série de sept jours obtenue par additions
+ * successives ne serait pas le même scénario.
+ */
+export async function setTestFamilyDays(
+  adminPage: Page,
+  familyName: string,
+  days: number,
+): Promise<void> {
+  await adminPage.goto('/admin/simulation');
+
+  const card = adminPage.locator('div.ol-card').filter({ hasText: familyName });
+
+  await card.getByLabel(/Décalage, en jours/).fill(String(days));
+  await card.getByRole('button', { name: "Déplacer l'heure" }).click();
+  await expect(adminPage.getByRole('status')).toContainText('Heure du compte déplacée');
+}
+
+/** Entre dans le mode enfant depuis « qui joue ? ». */
+export async function enterChildMode(page: Page, name: string): Promise<void> {
+  await page.goto('/qui-joue');
+  await page.getByRole('button', { name: new RegExp(name) }).click();
+  await expect(page.getByRole('heading', { name: `Salut ${name} !` })).toBeVisible();
+}
+
+/**
+ * Répond juste à une question, dans la matière demandée.
+ *
+ * La bonne réponse du jeu de démonstration est toujours la première
+ * proposition ; c'est documenté dans `supabase/seed.sql` et les parcours de la
+ * phase 2 en dépendent déjà.
+ */
+export async function answerOneCorrectly(page: Page, subject = 'Français'): Promise<void> {
+  await page.goto('/enfant/entrainement');
+  await page
+    .locator('div.ol-card', { hasText: subject })
+    .getByRole('button', { name: 'Commencer' })
+    .click();
+
+  await expect(page.getByText('Question 1 sur')).toBeVisible();
+  await page.getByRole('radio').first().check();
+  await page.getByRole('button', { name: 'Valider ma réponse' }).click();
+  await expect(page.getByText("C'est juste !")).toBeVisible();
+}
+
+/**
+ * Ouvre une page de l'espace parent, en passant le code si on le demande.
+ *
+ * Pourquoi un helper plutôt qu'un test d'URL : le verrou peut arriver par
+ * plusieurs chemins (sortie du mode enfant, délai écoulé), et l'adresse
+ * observée juste après `goto` n'est pas toujours celle de la page finalement
+ * rendue. La présence du champ de code, elle, ne trompe pas.
+ */
+export async function openParentSpace(page: Page, path: string, pin: string): Promise<void> {
+  await page.goto(path);
+
+  // Le verrou peut arriver après une ou deux redirections (sortie du mode
+  // enfant, puis verrou). `count()` rendrait la main avant qu'elles soient
+  // finies et le test croirait la page ouverte : on ATTEND le champ, et son
+  // absence au bout de trois secondes signifie qu'il n'y en a pas.
+  const pinField = page.getByLabel('Code parental', { exact: true });
+
+  const locked = await pinField
+    .waitFor({ state: 'visible', timeout: 3000 })
+    .then(() => true)
+    .catch(() => false);
+
+  if (!locked) return;
+
+  await unlockWithPin(page, pin);
+  await page.goto(path);
+
+  // Le mode enfant et l'espace parent ne sont jamais ouverts en même temps :
+  // la sortie du mode enfant peut reposer le verrou une fois.
+  const stillLocked = await pinField
+    .waitFor({ state: 'visible', timeout: 3000 })
+    .then(() => true)
+    .catch(() => false);
+
+  if (stillLocked) {
+    await unlockWithPin(page, pin);
+    await page.goto(path);
+  }
+}
