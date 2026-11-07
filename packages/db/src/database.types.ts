@@ -21,6 +21,20 @@ export type Database = {
                   Relationships: [
                     
                   ]
+                },"admin_audit_log": {
+                  Row: {
+                    "action": string,"actor_id": string | null,"details": Json | null,"entity_id": string,"entity_type": string,"id": string,"occurred_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "action": string,"actor_id"?: string | null,"details"?: Json | null,"entity_id": string,"entity_type": string,"id"?: string,"occurred_at"?: string
+                  }
+                  Update: {
+                    "action"?: string,"actor_id"?: string | null,"details"?: Json | null,"entity_id"?: string,"entity_type"?: string,"id"?: string,"occurred_at"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"app_settings": {
                   Row: {
                     "description": string | null,"editor": Json | null,"key": string,"updated_at": string,"value": NonNullable<Json>
@@ -631,6 +645,12 @@ isOneToOne: false
 "exercise_choices_consistent":
 { Args: { "p_content": Json,"p_correct_choice_id": string }; Returns: boolean
                            },
+"find_family":
+{ Args: { "p_email": string }; Returns: Json
+                           },
+"grant_staff_role":
+{ Args: { "p_email": string,"p_role": Database["public"]['Enums']["staff_role"] }; Returns: string
+                           },
 "has_active_access":
 { Args: { "p_parent_id": string }; Returns: boolean
                            },
@@ -660,6 +680,9 @@ isOneToOne: false
 "publish_legal_document":
 { Args: { "p_id": string }; Returns: string
                            },
+"purge_admin_audit_log":
+{ Args: Record<PropertyKey, never>; Returns: number
+                           },
 "purge_attempt_details":
 { Args: Record<PropertyKey, never>; Returns: number
                            },
@@ -674,6 +697,9 @@ isOneToOne: false
                            },
 "record_attempt":
 { Args: { "p_choice_id": string,"p_client_elapsed_ms"?: number,"p_exercise_id": string,"p_hints_used"?: number,"p_item_index"?: number,"p_outcome"?: Database["public"]['Enums']["attempt_outcome"],"p_session_id": string }; Returns: Json
+                           },
+"record_audit":
+{ Args: { "p_action": string,"p_details"?: Json,"p_entity_id": string,"p_entity_type": string }; Returns: undefined
                            },
 "record_avatar_reply":
 { Args: { "p_choice": string,"p_message_id": string }; Returns: undefined
@@ -690,6 +716,9 @@ isOneToOne: false
 "restore_content_revision":
 { Args: { "p_entity_id": string,"p_entity_type": string,"p_revision": number }; Returns: Json
                            },
+"revoke_staff_role":
+{ Args: { "p_user_id": string }; Returns: undefined
+                           },
 "set_child_avatar":
 { Args: { "p_avatar": Json,"p_child_id": string }; Returns: undefined
                            },
@@ -698,6 +727,11 @@ isOneToOne: false
                            },
 "staff_exercise_answer":
 { Args: { "p_exercise_id": string }; Returns: string
+                           },
+"staff_list":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "email": string,"role": Database["public"]['Enums']["staff_role"],"since": string,"user_id": string
+            }[]
                            },
 "start_attempt_session":
 { Args: { "p_child_id": string,"p_kind": Database["public"]['Enums']["attempt_session_kind"],"p_level_code"?: string,"p_subject_code"?: string,"p_text_id"?: string }; Returns: string

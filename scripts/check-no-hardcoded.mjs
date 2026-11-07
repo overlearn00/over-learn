@@ -76,6 +76,10 @@ const NOW_ALLOWED_FILES = [
   // texte non encore publié et consentirait à une version inexistante. Même
   // raisonnement que l'ADR 0005 et que legal_documents.sql.
   'supabase/migrations/20261107130000_admin_strings_settings_legal.sql',
+  // Journal d'audit, phase 3c : la purge compte des jours de CONSERVATION.
+  // Comme la purge des réponses brutes, c'est une durée opposable qui ne se
+  // décale pas pour un compte de test (ADR 0005).
+  'supabase/migrations/20261107140000_staff_and_audit.sql',
   'supabase/seed.sql',
 ];
 
