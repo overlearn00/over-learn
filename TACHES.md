@@ -9,18 +9,74 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
 
 ## En cours
 
-- [x] 2026-11-07 — **Phase 2 fusionnée dans `main`** : PR #2 (2a), #3 (2b) puis
-      #4 (2c), dans cet ordre, CI verte sur `main` après chacune ; branches
-      `phase-2a`, `phase-2b` et `phase-2c` supprimées
-- [ ] **Appliquer les migrations de la phase 2 sur Paris** avec
+- [x] 2026-11-07 — **Phase 3 livrée en trois PR empilées** (#5 contenu, #6
+      pilotage, #7 équipe et journal), non fusionnées. Brief :
+      `docs/brief-phase-3.md`.
+- [ ] **Relire les trois PR de la phase 3** avant fusion
+- [ ] **Appliquer les migrations des phases 2 et 3 sur Paris** avec
       `supabase db push --remote`, puis redéployer : la base distante en est
       restée aux 33 migrations de la phase 1, donc le site en ligne ne connaît
-      encore ni les thèmes, ni les badges, ni l'abonnement
-- [ ] **Créer le compte Stripe en mode test** (Ibrahima) : seul parcours de la
-      phase 2 qui n'est pas vérifié de bout en bout — voir « phase 2,
-      finitions »
+      ni les thèmes, ni les badges, ni l'abonnement, ni l'administration
+- [ ] **Créer le compte Stripe en mode test** (Ibrahima) : seul parcours qui
+      n'est pas vérifié de bout en bout — voir « phase 2, finitions »
 
 ## Fait
+
+### Phase 3a — administration du contenu (PR #5, non fusionnée)
+
+- [x] 2026-11-07 — **Garde de transition de statut** sur textes, exercices,
+      thèmes et badges : `draft` → `review` → `published` → `archived`,
+      dépublication permise, republication directe d'un archivé refusée
+      (ADR 0024)
+- [x] 2026-11-07 — **Contrôle de publication qui dit POURQUOI** : explication
+      vide, texte rattaché non publié, thème non publié, badge sans règle. Le
+      motif vient de la base et s'affiche avant le clic
+- [x] 2026-11-07 — **Rôles de publication et d'archivage réglables**
+      (`content_publish_roles`, `content_archive_roles`), `admin` obligatoire
+      dans les deux
+- [x] 2026-11-07 — **Restauration d'une révision** : réécrit le contenu, jamais
+      le statut, et laisse une révision derrière elle. L'historique existait
+      depuis la phase 0 sans moyen de s'en servir
+- [x] 2026-11-07 — **Purge des révisions** par `pg_cron`, limite réglable
+- [x] 2026-11-07 — **Administration web** : tableau de bord par statut, listes
+      filtrables, formulaires une langue à la fois (ADR 0025), historique,
+      thèmes
+- [x] 2026-11-07 — **255 tests pgTAP** (dont 32 nouveaux) et **46 parcours
+      Playwright** au vert
+
+### Phase 3b — pilotage par l'administration (PR #6, non fusionnée)
+
+- [x] 2026-11-07 — **Historique des textes d'interface**
+      (`ui_string_revisions`) : le contenu en avait un depuis la phase 0, pas
+      les libellés — alors que ce sont eux qu'on corrige le plus souvent
+- [x] 2026-11-07 — **`ui_strings_edit_roles`** appliqué par trigger (OL036), et
+      vue des traductions manquantes
+- [x] 2026-11-07 — **Réglages qui se décrivent eux-mêmes** (`app_settings.editor`) :
+      l'écran dessine le champ et ses bornes depuis la base, donc un réglage
+      ajouté par migration apparaît sans redéploiement (ADR 0026)
+- [x] 2026-11-07 — **Textes légaux figés une fois publiés** (OL037) :
+      un consentement désigne une version, la réécrire viderait la trace de
+      sens (ADR 0027)
+- [x] 2026-11-07 — **Badges** : la règle se choisit dans une liste fermée,
+      jamais de JSON à taper. **Pièces d'avatar** rattrapées par la garde de
+      statut, oubliées en 3a
+- [x] 2026-11-07 — **282 tests pgTAP** (dont 27 nouveaux) et **51 parcours
+      Playwright** au vert
+
+### Phase 3c — équipe, journal et assistance (PR #7, non fusionnée)
+
+- [x] 2026-11-07 — **Journal d'audit** écrit par triggers, lecture `admin`,
+      aucune écriture cliente, conservation réglable et purge nocturne
+      (ADR 0028)
+- [x] 2026-11-07 — **Équipe gérée par adresse** : on ne crée pas de compte à la
+      place de quelqu'un (OL040) ; le garde-fou du dernier administrateur tient
+- [x] 2026-11-07 — **Écran d'assistance** : état d'un compte famille, prénom et
+      niveau des enfants, jamais leur travail. Chaque consultation est tracée
+- [x] 2026-11-07 — **Validation des réglages factorisée** : trois phases
+      l'avaient recopiée en entier pour ajouter une clé ; elle lit maintenant
+      les bornes dans `editor`
+- [x] 2026-11-07 — **312 tests pgTAP** (dont 30 nouveaux) et **57 parcours
+      Playwright** + 3 du webhook au vert
 
 ### Phase 2a — contenu et jeu (fusionnée dans `main` le 2026-11-07, PR #2)
 
@@ -193,7 +249,7 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       préférences de lecture sur `children`, code parental haché sur `parents`,
       `delete_demo_content()` — **67 tests pgTAP**
 
-## À faire — phase 3 et au-delà (plan daté : docs/plan-tables-restantes.md)
+## À faire — après la phase 3 (plan daté : docs/plan-tables-restantes.md)
 
 - [ ] `tutor_leads` (phase 3) — avec l'espace tuteur
 - [x] 2026-11-06 — **Décisions préalables tranchées** (par défaut, et toutes
@@ -203,7 +259,12 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       modèle Stripe. Tableau des défauts et de l'endroit où les changer :
       `docs/brief-phase-2.md`
 - [ ] Reste à obtenir : la liste réelle des thèmes (Aïda) et le compte Stripe en
-      mode test (Ibrahima)
+      mode test (Ibrahima). La liste des thèmes se change maintenant depuis
+      l'administration, sans migration.
+- [ ] **Pièces d'avatar** : l'écran les publie mais n'en crée pas. Ajouter une
+      pièce demande une forme (`shape_key`) que le composant SVG sait dessiner,
+      donc du code. À rouvrir si Aïda veut en ajouter seule.
+- [ ] **Médias** : toujours repoussée, aucun écran n'affiche d'image.
 
 ## À faire — phase 2, finitions
 

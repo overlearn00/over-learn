@@ -311,3 +311,114 @@ export async function listLegalDocuments(client: SupabaseClient): Promise<LegalD
     publishedAt: row.published_at,
   }));
 }
+
+// ------------------------------------------------------------------- équipe
+export interface StaffMember {
+  userId: string;
+  email: string;
+  role: string;
+  since: string;
+}
+
+/**
+ * Les membres de l'équipe avec leur adresse.
+ *
+ * Passe par une fonction en base : lister les membres demande de joindre
+ * `auth.users`, qu'un client ne peut pas lire. La fonction vérifie elle-même
+ * que l'appelant est administrateur — ce ne sont pas des adresses de clients,
+ * mais ce sont des adresses.
+ */
+export async function listStaff(client: SupabaseClient): Promise<StaffMember[]> {
+  const { data } = await client.rpc('staff_list');
+
+  return (
+    (data as { user_id: string; email: string; role: string; since: string }[] | null) ?? []
+  ).map((row) => ({
+    userId: row.user_id,
+    email: row.email,
+    role: row.role,
+    since: row.since,
+  }));
+}
+
+// ------------------------------------------------------------------ journal
+export interface AuditEntry {
+  id: string;
+  actorId: string | null;
+  action: string;
+  entityType: string;
+  entityId: string;
+  details: Json;
+  occurredAt: string;
+}
+
+export async function listAuditLog(client: SupabaseClient, limit = 100): Promise<AuditEntry[]> {
+  const { data } = await client
+    .from('admin_audit_log')
+    .select('id, actor_id, action, entity_type, entity_id, details, occurred_at')
+    .order('occurred_at', { ascending: false })
+    .limit(limit);
+
+  return (data ?? []).map((row) => ({
+    id: row.id,
+    actorId: row.actor_id,
+    action: row.action,
+    entityType: row.entity_type,
+    entityId: row.entity_id,
+    details: row.details,
+    occurredAt: row.occurred_at,
+  }));
+}
+
+// --------------------------------------------------------------- assistance
+export interface FamilyRecord {
+  parentId: string;
+  displayName: string | null;
+  locale: string;
+  isTestAccount: boolean;
+  createdAt: string;
+  consentIsCurrent: boolean;
+  subscriptionStatus: string;
+  children: { first_name: string; level_code: string }[];
+}
+
+/**
+ * L'état d'un compte famille, par adresse EXACTE.
+ *
+ * Ce qu'on en reçoit : consentement, abonnement, prénoms et niveaux. Ce qu'on
+ * n'en reçoit pas : les réponses de l'enfant, ses messages, son avatar.
+ * L'assistance n'a aucune raison de lire le travail d'un enfant, et la
+ * fonction en base ne le rend pas — l'écran ne peut donc pas l'afficher même
+ * par erreur.
+ *
+ * Chaque consultation est inscrite au journal, côté base.
+ */
+export async function findFamily(
+  client: SupabaseClient,
+  email: string,
+): Promise<FamilyRecord | null> {
+  const { data } = await client.rpc('find_family', { p_email: email });
+  if (!data) return null;
+
+  const row = data as {
+    parent_id: string;
+    display_name: string | null;
+    locale: string;
+    is_test_account: boolean;
+    created_at: string;
+    consent_is_current: boolean;
+    subscription_status: string;
+    children: { first_name: string; level_code: string }[];
+  };
+
+  return {
+    parentId: row.parent_id,
+    displayName: row.display_name,
+    locale: row.locale,
+    isTestAccount: row.is_test_account,
+    createdAt: row.created_at,
+    consentIsCurrent: row.consent_is_current,
+    subscriptionStatus: row.subscription_status,
+    children: row.children ?? [],
+  };
+}
