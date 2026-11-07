@@ -37,6 +37,14 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       donc rien à faire, mais c'est à vérifier après coup : ouvert, il
       donnerait accès au travail des enfants des comptes de test et à leur
       horloge
+- [ ] **Design v0 — CHOISIR UN DES TROIS THÈMES** (branche `design-v0`, PR en
+      brouillon). Les trois directions sont jouables : ouvrir
+      <http://localhost:3000/dev/themes> avec `OVERLEARN_DEV_THEMES=enabled`,
+      ou regarder `docs/screens/design-v0/` (42 captures, 375 px et 1280 px).
+      A « Encre & abricot », B « Forêt & soleil », C « Prune & corail ».
+      L'étape 2 du brief (finition de toute l'application, page d'accueil,
+      avatar provisoire, guide d'Aïda) **attend ce choix** et n'est pas commencée
+
 - [ ] **Créer le compte Stripe en mode test** (Ibrahima) : seul parcours qui
       n'est pas vérifié de bout en bout — voir « phase 2, finitions »
 

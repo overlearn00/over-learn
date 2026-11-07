@@ -1,10 +1,227 @@
 /* GÉNÉRÉ depuis packages/design-tokens/tokens.json — ne pas éditer.
    Régénérer avec : pnpm tokens:build */
 export const tokenMeta = {
-  "name": "over-learn-neutral-placeholder",
-  "version": "0.1.0",
-  "isPlaceholderTheme": true
+  "name": "over-learn-design-v0",
+  "version": "0.2.0",
+  "isPlaceholderTheme": true,
+  "defaultTheme": "a",
+  "$comment": "isPlaceholderTheme reste vrai : ces palettes sont provisoires et seront remplacées par la charte graphique, dans ce fichier et nulle part ailleurs. defaultTheme est le thème appliqué quand aucun choix n'est exprimé."
 } as const;
+
+export const themeAttribute = "data-design-theme" as const;
+
+export const defaultDesignTheme = "a" as const;
+
+/**
+ * Les trois thèmes de la design v0, valeurs résolues. La page /dev/themes s'en
+ * sert pour afficher les pastilles : aucune couleur n'y est donc écrite à la
+ * main, et une palette modifiée dans tokens.json se voit sans toucher au JSX.
+ */
+export const designThemes = [
+  {
+    "key": "a",
+    "label": "Encre & abricot",
+    "note": "Bleu d'encre profond, accent abricot, fond papier chaud. Registre calme et crédible : lisible pour un lycéen comme pour un parent.",
+    "light": {
+      "surface.page": "#FAF6EF",
+      "surface.card": "#FFFDF9",
+      "surface.sunken": "#F2ECE1",
+      "surface.inverse": "#0D1A30",
+      "surface.brand-subtle": "#EFF3FA",
+      "surface.accent-subtle": "#FDF2E6",
+      "text.primary": "#171510",
+      "text.secondary": "#443E35",
+      "text.muted": "#5C5447",
+      "text.on-inverse": "#EFF3FA",
+      "text.link": "#254471",
+      "text.brand": "#1A3157",
+      "brand.primary": "#1A3157",
+      "brand.primary-hover": "#254471",
+      "brand.on-primary": "#FFFDF9",
+      "brand.accent": "#A05415",
+      "brand.on-accent": "#FFFDF9",
+      "border.subtle": "#E4D9C8",
+      "border.default": "#C9BCA6",
+      "border.strong": "#786C5B",
+      "feedback.success.fg": "#1F5A3C",
+      "feedback.success.bg": "#DDEFE3",
+      "feedback.error.fg": "#8C241F",
+      "feedback.error.bg": "#FAE2DF",
+      "feedback.info.fg": "#254471",
+      "feedback.info.bg": "#DCE5F2",
+      "feedback.warning.fg": "#7A5312",
+      "feedback.warning.bg": "#F8ECD5",
+      "focus.ring": "#35598E"
+    },
+    "dark": {
+      "surface.page": "#0E0D0A",
+      "surface.card": "#2A2620",
+      "surface.sunken": "#171510",
+      "surface.inverse": "#FAF6EF",
+      "surface.brand-subtle": "#0D1A30",
+      "surface.accent-subtle": "#5C2F0C",
+      "text.primary": "#FAF6EF",
+      "text.secondary": "#E4D9C8",
+      "text.muted": "#C9BCA6",
+      "text.on-inverse": "#171510",
+      "text.link": "#B9C9E4",
+      "text.brand": "#B9C9E4",
+      "brand.primary": "#B9C9E4",
+      "brand.primary-hover": "#DCE5F2",
+      "brand.on-primary": "#0D1A30",
+      "brand.accent": "#F5C796",
+      "brand.on-accent": "#5C2F0C",
+      "border.subtle": "#443E35",
+      "border.default": "#5C5447",
+      "border.strong": "#9C8E78",
+      "feedback.success.fg": "#DDEFE3",
+      "feedback.success.bg": "#1F5A3C",
+      "feedback.error.fg": "#FAE2DF",
+      "feedback.error.bg": "#8C241F",
+      "feedback.info.fg": "#DCE5F2",
+      "feedback.info.bg": "#254471",
+      "feedback.warning.fg": "#F8ECD5",
+      "feedback.warning.bg": "#7A5312",
+      "focus.ring": "#B9C9E4"
+    }
+  },
+  {
+    "key": "b",
+    "label": "Forêt & soleil",
+    "note": "Vert forestier profond, accent jaune chaud. Registre nature et optimiste, moins institutionnel que A.",
+    "light": {
+      "surface.page": "#F8F7F1",
+      "surface.card": "#FFFEFB",
+      "surface.sunken": "#EFEEE5",
+      "surface.inverse": "#0C2418",
+      "surface.brand-subtle": "#ECF4EE",
+      "surface.accent-subtle": "#FDF6E0",
+      "text.primary": "#151510",
+      "text.secondary": "#403F37",
+      "text.muted": "#57564A",
+      "text.on-inverse": "#ECF4EE",
+      "text.link": "#1F5A39",
+      "text.brand": "#17432B",
+      "brand.primary": "#17432B",
+      "brand.primary-hover": "#1F5A39",
+      "brand.on-primary": "#FFFEFB",
+      "brand.accent": "#96700F",
+      "brand.on-accent": "#FFFEFB",
+      "border.subtle": "#DFDDCF",
+      "border.default": "#C3C1AE",
+      "border.strong": "#727061",
+      "feedback.success.fg": "#1F5A39",
+      "feedback.success.bg": "#D6E8DC",
+      "feedback.error.fg": "#8E2A20",
+      "feedback.error.bg": "#FAE3DF",
+      "feedback.info.fg": "#1C4F74",
+      "feedback.info.bg": "#DCEAF4",
+      "feedback.warning.fg": "#74560B",
+      "feedback.warning.bg": "#FAEBBE",
+      "focus.ring": "#2A7048"
+    },
+    "dark": {
+      "surface.page": "#0C0C09",
+      "surface.card": "#272621",
+      "surface.sunken": "#151510",
+      "surface.inverse": "#F8F7F1",
+      "surface.brand-subtle": "#0C2418",
+      "surface.accent-subtle": "#543D08",
+      "text.primary": "#F8F7F1",
+      "text.secondary": "#DFDDCF",
+      "text.muted": "#C3C1AE",
+      "text.on-inverse": "#151510",
+      "text.link": "#AAD0B8",
+      "text.brand": "#AAD0B8",
+      "brand.primary": "#AAD0B8",
+      "brand.primary-hover": "#D6E8DC",
+      "brand.on-primary": "#0C2418",
+      "brand.accent": "#F4D880",
+      "brand.on-accent": "#543D08",
+      "border.subtle": "#403F37",
+      "border.default": "#57564A",
+      "border.strong": "#95937E",
+      "feedback.success.fg": "#D6E8DC",
+      "feedback.success.bg": "#1F5A39",
+      "feedback.error.fg": "#FAE3DF",
+      "feedback.error.bg": "#8E2A20",
+      "feedback.info.fg": "#DCEAF4",
+      "feedback.info.bg": "#1C4F74",
+      "feedback.warning.fg": "#FAEBBE",
+      "feedback.warning.bg": "#74560B",
+      "focus.ring": "#AAD0B8"
+    }
+  },
+  {
+    "key": "c",
+    "label": "Prune & corail",
+    "note": "Prune profond, accent corail. Registre plus vif et plus jeune, assume de parler d'abord aux enfants.",
+    "light": {
+      "surface.page": "#FAF5F6",
+      "surface.card": "#FFFCFC",
+      "surface.sunken": "#F2EAEC",
+      "surface.inverse": "#27132C",
+      "surface.brand-subtle": "#F5EEF6",
+      "surface.accent-subtle": "#FFF0EC",
+      "text.primary": "#171215",
+      "text.secondary": "#43363C",
+      "text.muted": "#5B4A52",
+      "text.on-inverse": "#F5EEF6",
+      "text.link": "#63306F",
+      "text.brand": "#4B2454",
+      "brand.primary": "#4B2454",
+      "brand.primary-hover": "#63306F",
+      "brand.on-primary": "#FFFCFC",
+      "brand.accent": "#AE3F26",
+      "brand.on-accent": "#FFFCFC",
+      "border.subtle": "#E3D6DA",
+      "border.default": "#C7B3BA",
+      "border.strong": "#78636C",
+      "feedback.success.fg": "#1D5A3E",
+      "feedback.success.bg": "#DEEFE4",
+      "feedback.error.fg": "#93221F",
+      "feedback.error.bg": "#FBE1DF",
+      "feedback.info.fg": "#26487E",
+      "feedback.info.bg": "#E2E8F6",
+      "feedback.warning.fg": "#7D5010",
+      "feedback.warning.bg": "#F9EBD2",
+      "focus.ring": "#7A3F89"
+    },
+    "dark": {
+      "surface.page": "#0D0A0C",
+      "surface.card": "#2A2126",
+      "surface.sunken": "#171215",
+      "surface.inverse": "#FAF5F6",
+      "surface.brand-subtle": "#27132C",
+      "surface.accent-subtle": "#632316",
+      "text.primary": "#FAF5F6",
+      "text.secondary": "#E3D6DA",
+      "text.muted": "#C7B3BA",
+      "text.on-inverse": "#171215",
+      "text.link": "#D3B6DB",
+      "text.brand": "#D3B6DB",
+      "brand.primary": "#D3B6DB",
+      "brand.primary-hover": "#EADCEE",
+      "brand.on-primary": "#27132C",
+      "brand.accent": "#FFB8A6",
+      "brand.on-accent": "#632316",
+      "border.subtle": "#43363C",
+      "border.default": "#5B4A52",
+      "border.strong": "#9A838C",
+      "feedback.success.fg": "#DEEFE4",
+      "feedback.success.bg": "#1D5A3E",
+      "feedback.error.fg": "#FBE1DF",
+      "feedback.error.bg": "#93221F",
+      "feedback.info.fg": "#E2E8F6",
+      "feedback.info.bg": "#26487E",
+      "feedback.warning.fg": "#F9EBD2",
+      "feedback.warning.bg": "#7D5010",
+      "focus.ring": "#D3B6DB"
+    }
+  }
+] as const;
+
+export type DesignThemeKey = (typeof designThemes)[number]['key'];
 
 export const semanticColorTokens = [
   {
@@ -22,6 +239,14 @@ export const semanticColorTokens = [
   {
     "token": "surface.inverse",
     "cssVar": "--color-surface-inverse"
+  },
+  {
+    "token": "surface.brand-subtle",
+    "cssVar": "--color-surface-brand-subtle"
+  },
+  {
+    "token": "surface.accent-subtle",
+    "cssVar": "--color-surface-accent-subtle"
   },
   {
     "token": "text.primary",
@@ -42,6 +267,30 @@ export const semanticColorTokens = [
   {
     "token": "text.link",
     "cssVar": "--color-text-link"
+  },
+  {
+    "token": "text.brand",
+    "cssVar": "--color-text-brand"
+  },
+  {
+    "token": "brand.primary",
+    "cssVar": "--color-brand-primary"
+  },
+  {
+    "token": "brand.primary-hover",
+    "cssVar": "--color-brand-primary-hover"
+  },
+  {
+    "token": "brand.on-primary",
+    "cssVar": "--color-brand-on-primary"
+  },
+  {
+    "token": "brand.accent",
+    "cssVar": "--color-brand-accent"
+  },
+  {
+    "token": "brand.on-accent",
+    "cssVar": "--color-brand-on-accent"
   },
   {
     "token": "border.subtle",
@@ -98,13 +347,13 @@ export const themelessTokens = [
     "group": "typography",
     "token": "font.body",
     "cssVar": "--font-body",
-    "value": "'Atkinson Hyperlegible', 'Verdana', 'Tahoma', sans-serif"
+    "value": "var(--ol-font-lexend), 'Verdana', 'Tahoma', sans-serif"
   },
   {
     "group": "typography",
     "token": "font.heading",
     "cssVar": "--font-heading",
-    "value": "'Atkinson Hyperlegible', 'Verdana', 'Tahoma', sans-serif"
+    "value": "var(--ol-font-lexend), 'Verdana', 'Tahoma', sans-serif"
   },
   {
     "group": "typography",
@@ -159,6 +408,24 @@ export const themelessTokens = [
     "token": "leading.title",
     "cssVar": "--leading-title",
     "value": "1.25"
+  },
+  {
+    "group": "typography",
+    "token": "font.reading-lexend",
+    "cssVar": "--font-reading-lexend",
+    "value": "var(--ol-font-lexend), 'Verdana', 'Tahoma', sans-serif"
+  },
+  {
+    "group": "typography",
+    "token": "font.reading-atkinson",
+    "cssVar": "--font-reading-atkinson",
+    "value": "var(--ol-font-atkinson), 'Verdana', 'Tahoma', sans-serif"
+  },
+  {
+    "group": "typography",
+    "token": "font.reading-opendyslexic",
+    "cssVar": "--font-reading-opendyslexic",
+    "value": "var(--ol-font-opendyslexic), 'Verdana', 'Tahoma', sans-serif"
   },
   {
     "group": "space",
@@ -402,5 +669,45 @@ export const componentTokens = [
   {
     "token": "preview.width",
     "cssVar": "--ol-preview-width"
+  },
+  {
+    "token": "button.primary.bg-hover",
+    "cssVar": "--ol-button-primary-bg-hover"
+  },
+  {
+    "token": "button.accent.bg",
+    "cssVar": "--ol-button-accent-bg"
+  },
+  {
+    "token": "button.accent.fg",
+    "cssVar": "--ol-button-accent-fg"
+  },
+  {
+    "token": "hero.bg",
+    "cssVar": "--ol-hero-bg"
+  },
+  {
+    "token": "hero.fg",
+    "cssVar": "--ol-hero-fg"
+  },
+  {
+    "token": "highlight.bg",
+    "cssVar": "--ol-highlight-bg"
+  },
+  {
+    "token": "highlight.fg",
+    "cssVar": "--ol-highlight-fg"
+  },
+  {
+    "token": "reading.font-lexend",
+    "cssVar": "--ol-reading-font-lexend"
+  },
+  {
+    "token": "reading.font-atkinson",
+    "cssVar": "--ol-reading-font-atkinson"
+  },
+  {
+    "token": "reading.font-opendyslexic",
+    "cssVar": "--ol-reading-font-opendyslexic"
   }
 ] as const;

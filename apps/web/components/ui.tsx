@@ -222,13 +222,21 @@ export function FormStatus({
   );
 }
 
-export function Submit({ label, variant }: { label: string; variant?: 'primary' | 'danger' }) {
+export function Submit({
+  label,
+  variant,
+}: {
+  label: string;
+  variant?: 'primary' | 'accent' | 'danger';
+}) {
   const className =
     variant === 'danger'
       ? 'ol-button ol-button--danger'
-      : variant === 'primary'
-        ? 'ol-button ol-button--primary'
-        : 'ol-button';
+      : variant === 'accent'
+        ? 'ol-button ol-button--accent'
+        : variant === 'primary'
+          ? 'ol-button ol-button--primary'
+          : 'ol-button';
   return (
     <button className={className} type="submit">
       {label}

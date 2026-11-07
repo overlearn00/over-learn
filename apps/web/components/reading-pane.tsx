@@ -20,11 +20,25 @@ import { useEffect, useRef, useState } from 'react';
  * et l'échelle reste dans la feuille de style.
  */
 
+/**
+ * Les trois familles proposées. `lexend` est le défaut parce que c'est déjà la
+ * police de l'interface : l'enfant qui ne touche à rien lit dans la même, et
+ * un changement de police reste un acte volontaire.
+ *
+ * Aucune des trois n'est présentée comme un remède : il n'existe pas de police
+ * qui soigne la dyslexie, les études ne le montrent pas. Ce qui aide, c'est de
+ * pouvoir essayer. ADR 0034.
+ */
+export const READING_FONTS = ['lexend', 'atkinson', 'opendyslexic'] as const;
+
+export type ReadingFont = (typeof READING_FONTS)[number];
+
 export interface ReadingPreferences {
   size: number;
   line: number;
   letter: number;
   rate: number;
+  font: ReadingFont;
 }
 
 export const DEFAULT_READING_PREFERENCES: ReadingPreferences = {
@@ -32,6 +46,7 @@ export const DEFAULT_READING_PREFERENCES: ReadingPreferences = {
   line: 1.8,
   letter: 0,
   rate: 1,
+  font: 'lexend',
 };
 
 interface Labels {
@@ -40,6 +55,8 @@ interface Labels {
   lineHeight: string;
   letterSpacing: string;
   speed: string;
+  font: string;
+  fonts: Record<ReadingFont, string>;
   read: string;
   stop: string;
   unavailable: string;
@@ -188,6 +205,24 @@ export function ReadingPane({
               value={String(preferences.rate)}
             />
           </div>
+
+          {/* Police de lecture. Le libellé de chaque option est le nom de la
+              famille, pris dans ui_strings : rien n'est écrit ici. */}
+          <div className="ol-field">
+            <label htmlFor="reading-font">{labels.font}</label>
+            <select
+              className="ol-input"
+              id="reading-font"
+              onChange={(event) => update({ font: event.target.value as ReadingFont })}
+              value={preferences.font}
+            >
+              {READING_FONTS.map((font) => (
+                <option key={font} value={font}>
+                  {labels.fonts[font]}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
       </details>
 
@@ -210,6 +245,7 @@ export function ReadingPane({
 
       <div
         className="ol-reading-pane ol-prose"
+        data-reading-font={preferences.font}
         style={
           {
             '--ol-reading-size': String(preferences.size),

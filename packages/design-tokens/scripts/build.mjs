@@ -1,10 +1,13 @@
-// Génère, depuis tokens.json : CSS (Tailwind v4), TS (page de preuve), stubs Swift et Kotlin.
+// Génère, depuis tokens.json : CSS (Tailwind v4), TS (pages de preuve), stubs Swift et Kotlin.
 // Aucune de ces sorties ne doit être éditée à la main : la CI échoue si elles divergent.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   ROOT,
   tokens,
+  themeKeys,
+  themeOf,
+  defaultThemeKey,
   semanticColors,
   semanticThemeless,
   componentRefs,
@@ -16,13 +19,20 @@ import {
 const OUT = join(ROOT, 'generated');
 mkdirSync(OUT, { recursive: true });
 
-const light = semanticColors('light');
-const dark = semanticColors('dark');
 const themeless = semanticThemeless();
 const components = componentRefs();
+const defaultLight = semanticColors('light', defaultThemeKey);
 
 const HEADER = `/* GÉNÉRÉ depuis packages/design-tokens/tokens.json — ne pas éditer.
    Régénérer avec : pnpm tokens:build */`;
+
+/** Attribut qui porte le thème sur <html>. Un seul endroit le nomme. */
+const THEME_ATTRIBUTE = 'data-design-theme';
+
+const declarations = (colors, indent) =>
+  Object.entries(colors)
+    .map(([key, value]) => `${indent}${semanticVarName('color', key)}: ${value};`)
+    .join('\n');
 
 // --- CSS ---------------------------------------------------------------
 const lines = [HEADER, '', '@theme {'];
@@ -41,9 +51,11 @@ lines.push(
   '',
 );
 
-for (const [key, value] of Object.entries(light)) {
-  lines.push(`  ${semanticVarName('color', key)}: ${value};`);
-}
+lines.push(
+  `  /* Couleurs du thème par défaut (${defaultThemeKey}). Les autres thèmes les`,
+  `     redéclarent plus bas, sous [${THEME_ATTRIBUTE}]. */`,
+);
+lines.push(declarations(defaultLight, '  '));
 lines.push('');
 for (const group of THEMELESS_GROUPS) {
   for (const [key, value] of Object.entries(themeless[group])) {
@@ -63,29 +75,84 @@ for (const [key, value] of Object.entries(components)) {
 }
 lines.push('  }', '');
 
-const darkDecls = Object.entries(dark)
-  .map(([key, value]) => `    ${semanticVarName('color', key)}: ${value};`)
-  .join('\n');
+/**
+ * Pour chaque thème : le mode clair sous l'attribut, puis le mode sombre —
+ * d'abord à la préférence du système, ensuite forcé par data-theme.
+ *
+ * L'ordre et la spécificité comptent. Le bloc sombre d'un thème porte DEUX
+ * attributs : il gagne donc sur le bloc clair du même thème (un attribut) et
+ * sur le bloc sombre de la racine. Écrit dans l'autre ordre, un thème choisi
+ * repasserait en clair dès que le système est en sombre.
+ *
+ * Le sélecteur de thème ne porte PAS `:root`, volontairement : la page de choix
+ * doit pouvoir afficher les trois thèmes côte à côte, donc un conteneur
+ * quelconque doit pouvoir porter un thème. Un thème n'est que des variables de
+ * couleur ; rien n'exige qu'elles vivent sur le document.
+ */
+function themeBlocks(key, scoped) {
+  const light = semanticColors('light', key);
+  const dark = semanticColors('dark', key);
+  const base = scoped ? `[${THEME_ATTRIBUTE}='${key}']` : ':root';
+  const block = [];
+
+  if (scoped) {
+    block.push(`  /* Thème « ${themeOf(key).label} » */`);
+    block.push(`  ${base} {`);
+    block.push(declarations(light, '    '));
+    block.push('  }', '');
+  }
+
+  block.push('  @media (prefers-color-scheme: dark) {');
+  block.push(`    ${base}:not([data-theme='light']) {`);
+  block.push(declarations(dark, '      '));
+  block.push('    }');
+  block.push('  }', '');
+  block.push(`  ${base}[data-theme='dark'] {`);
+  block.push(declarations(dark, '    '));
+  block.push('  }', '');
+
+  return block;
+}
 
 lines.push('  /* Thème sombre : seules les couleurs semantic changent. */');
-lines.push('  @media (prefers-color-scheme: dark) {');
-lines.push("    :root:not([data-theme='light']) {");
-lines.push(darkDecls.replace(/^ {4}/gm, '      '));
-lines.push('    }');
-lines.push('  }', '');
-lines.push("  :root[data-theme='dark'] {");
-lines.push(darkDecls);
-lines.push('  }');
+lines.push(...themeBlocks(defaultThemeKey, false));
+for (const key of themeKeys) {
+  lines.push(...themeBlocks(key, true));
+}
+
 lines.push('}', '');
 
 writeFileSync(join(OUT, 'tokens.css'), lines.join('\n'));
 
-// --- TS (consommé par la page de preuve, pour n'y rien écrire en dur) --
+// --- TS (consommé par les pages de preuve, pour n'y rien écrire en dur) --
 const ts = `${HEADER}
 export const tokenMeta = ${JSON.stringify(tokens.meta, null, 2)} as const;
 
+export const themeAttribute = ${JSON.stringify(THEME_ATTRIBUTE)} as const;
+
+export const defaultDesignTheme = ${JSON.stringify(defaultThemeKey)} as const;
+
+/**
+ * Les trois thèmes de la design v0, valeurs résolues. La page /dev/themes s'en
+ * sert pour afficher les pastilles : aucune couleur n'y est donc écrite à la
+ * main, et une palette modifiée dans tokens.json se voit sans toucher au JSX.
+ */
+export const designThemes = ${JSON.stringify(
+  themeKeys.map((key) => ({
+    key,
+    label: themeOf(key).label,
+    note: themeOf(key).$comment ?? '',
+    light: semanticColors('light', key),
+    dark: semanticColors('dark', key),
+  })),
+  null,
+  2,
+)} as const;
+
+export type DesignThemeKey = (typeof designThemes)[number]['key'];
+
 export const semanticColorTokens = ${JSON.stringify(
-  Object.keys(light).map((key) => ({ token: key, cssVar: semanticVarName('color', key) })),
+  Object.keys(defaultLight).map((key) => ({ token: key, cssVar: semanticVarName('color', key) })),
   null,
   2,
 )} as const;
@@ -112,34 +179,59 @@ export const componentTokens = ${JSON.stringify(
 writeFileSync(join(OUT, 'tokens.ts'), ts);
 
 // --- Stubs natifs : générés dès maintenant pour que l'export casse ici, pas dans 6 mois ---
+// Un enum par thème : iOS et Android devront faire le même choix que le web, et
+// l'oubli d'un thème se verrait à la compilation.
 const swiftCase = (k) => k.replace(/[.-](\w)/g, (_, c) => c.toUpperCase());
+const pascal = (k) => k.charAt(0).toUpperCase() + swiftCase(k).slice(1);
+
+const swiftThemes = themeKeys
+  .map((key) => {
+    const colors = semanticColors('light', key);
+    return `    public enum ${pascal(key)} {
+${Object.entries(colors)
+  .map(([k, v]) => {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(v.replace('#', '').slice(i - 1, i + 1), 16));
+    return `        public static let ${swiftCase(k)} = Color(.sRGB, red: ${(r / 255).toFixed(4)}, green: ${(g / 255).toFixed(4)}, blue: ${(b / 255).toFixed(4)})`;
+  })
+  .join('\n')}
+    }`;
+  })
+  .join('\n');
+
 const swift = `// GÉNÉRÉ depuis tokens.json — ne pas éditer.
 import SwiftUI
 
-public enum OverLearnColor {
-${Object.entries(light)
-  .map(([k, v]) => {
-    const [r, g, b] = [1, 3, 5].map((i) => parseInt(v.replace('#', '').slice(i - 1, i + 1), 16));
-    return `    public static let ${swiftCase(k)} = Color(.sRGB, red: ${(r / 255).toFixed(4)}, green: ${(g / 255).toFixed(4)}, blue: ${(b / 255).toFixed(4)})`;
-  })
-  .join('\n')}
+public enum OverLearnTheme {
+${swiftThemes}
 }
 `;
 writeFileSync(join(OUT, 'Tokens.swift'), swift);
+
+const kotlinThemes = themeKeys
+  .map((key) => {
+    const colors = semanticColors('light', key);
+    return `    object ${pascal(key)} {
+${Object.entries(colors)
+  .map(([k, v]) => `        val ${swiftCase(k)} = Color(0xFF${v.replace('#', '').toUpperCase()})`)
+  .join('\n')}
+    }`;
+  })
+  .join('\n');
 
 const kotlin = `// GÉNÉRÉ depuis tokens.json — ne pas éditer.
 package fr.overlearn.designtokens
 
 import androidx.compose.ui.graphics.Color
 
-object OverLearnColor {
-${Object.entries(light)
-  .map(([k, v]) => `    val ${swiftCase(k)} = Color(0xFF${v.replace('#', '').toUpperCase()})`)
-  .join('\n')}
+object OverLearnTheme {
+${kotlinThemes}
 }
 `;
 writeFileSync(join(OUT, 'Tokens.kt'), kotlin);
 
 console.log(
-  `tokens: ${Object.keys(light).length} couleurs semantic, ${Object.keys(components).length} tokens de composant -> generated/{tokens.css,tokens.ts,Tokens.swift,Tokens.kt}`,
+  `tokens: ${themeKeys.length} thèmes (${themeKeys.join(', ')}), ` +
+    `${Object.keys(defaultLight).length} couleurs semantic par thème et par mode, ` +
+    `${Object.keys(components).length} tokens de composant ` +
+    `-> generated/{tokens.css,tokens.ts,Tokens.swift,Tokens.kt}`,
 );

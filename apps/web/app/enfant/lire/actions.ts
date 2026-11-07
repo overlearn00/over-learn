@@ -1,5 +1,7 @@
 'use server';
 
+import { DEFAULT_READING_PREFERENCES, READING_FONTS } from '@/components/reading-pane';
+import type { ReadingFont } from '@/components/reading-pane';
 import { requireOnboardedParent } from '@/lib/session';
 import { getActiveChildId } from '@/lib/session';
 
@@ -20,6 +22,7 @@ export async function saveReadingPreferencesAction(preferences: {
   line: number;
   letter: number;
   rate: number;
+  font: string;
 }): Promise<void> {
   const { client, userId } = await requireOnboardedParent();
   const childId = await getActiveChildId(userId);
@@ -31,6 +34,13 @@ export async function saveReadingPreferencesAction(preferences: {
   const clamp = (value: number, min: number, max: number, fallback: number): number =>
     Number.isFinite(value) ? Math.min(Math.max(value, min), max) : fallback;
 
+  // Même raisonnement pour la police : une valeur hors liste ne doit pas être
+  // écrite, sinon le panneau de lecture porterait un attribut inconnu et
+  // retomberait silencieusement sur la police d'interface.
+  const font = (READING_FONTS as readonly string[]).includes(preferences.font)
+    ? (preferences.font as ReadingFont)
+    : DEFAULT_READING_PREFERENCES.font;
+
   await client
     .from('children')
     .update({
@@ -39,6 +49,7 @@ export async function saveReadingPreferencesAction(preferences: {
         line: clamp(preferences.line, 1.4, 2.6, 1.8),
         letter: clamp(preferences.letter, 0, 0.12, 0),
         rate: clamp(preferences.rate, 0.5, 1.4, 1),
+        font,
       },
     })
     .eq('id', childId);

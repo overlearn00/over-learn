@@ -4,7 +4,9 @@ import { startSessionAction } from '@/app/enfant/entrainement/actions';
 import { saveReadingPreferencesAction } from '@/app/enfant/lire/actions';
 import {
   DEFAULT_READING_PREFERENCES,
+  READING_FONTS,
   ReadingPane,
+  type ReadingFont,
   type ReadingPreferences,
 } from '@/components/reading-pane';
 import { Shell } from '@/components/shell';
@@ -30,6 +32,9 @@ function readPreferences(value: unknown): ReadingPreferences {
     line: typeof stored.line === 'number' ? stored.line : DEFAULT_READING_PREFERENCES.line,
     letter: typeof stored.letter === 'number' ? stored.letter : DEFAULT_READING_PREFERENCES.letter,
     rate: typeof stored.rate === 'number' ? stored.rate : DEFAULT_READING_PREFERENCES.rate,
+    font: (READING_FONTS as readonly string[]).includes(stored.font ?? '')
+      ? (stored.font as ReadingFont)
+      : DEFAULT_READING_PREFERENCES.font,
   };
 }
 
@@ -85,6 +90,12 @@ export default async function ReadTextPage({ params }: { params: Promise<{ slug:
           lineHeight: t('reading.line.height'),
           letterSpacing: t('reading.letter.spacing'),
           speed: t('speech.rate'),
+          font: t('reading.font'),
+          fonts: {
+            lexend: t('reading.font.lexend'),
+            atkinson: t('reading.font.atkinson'),
+            opendyslexic: t('reading.font.opendyslexic'),
+          },
           read: t('speech.read'),
           stop: t('speech.stop'),
           unavailable: t('speech.unavailable'),

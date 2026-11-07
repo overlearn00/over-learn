@@ -297,14 +297,30 @@
      arrivent en variables posées sur l'élément, jamais en classes figées : une
      échelle de taille écrite ici serait un style en dur.
 
-     Pas de bascule « police dys » : la police du produit EST déjà
-     Atkinson Hyperlegible, dessinée pour la basse vision et la dyslexie
-     (décision de la phase 0). Un interrupteur qui ne change rien serait une
-     promesse vide. */
+     DESIGN V0 — la décision de la phase 0 a changé. La police d'interface est
+     maintenant Lexend, dessinée pour la vitesse de lecture ; le confort de
+     lecture, lui, devient un CHOIX, parce qu'aucune police ne convient à tout
+     le monde et qu'il n'existe pas de police « qui soigne la dyslexie ». Trois
+     familles sont proposées, toutes auto-hébergées : Lexend (défaut),
+     Atkinson Hyperlegible (basse vision) et OpenDyslexic. Voir ADR 0034. */
   .ol-reading-pane {
+    font-family: var(--ol-reading-font-lexend);
     font-size: calc(1em * var(--ol-reading-size, 1));
     line-height: var(--ol-reading-line, var(--leading-reading));
     letter-spacing: var(--ol-reading-letter, normal);
+  }
+
+  /* Le choix de police est posé en attribut sur le panneau de lecture, et non
+     en classe par police : l'attribut porte la valeur enregistrée telle quelle,
+     donc une police ajoutée demain ne demande qu'une règle de plus ici. */
+  [data-reading-font='atkinson'] .ol-reading-pane,
+  .ol-reading-pane[data-reading-font='atkinson'] {
+    font-family: var(--ol-reading-font-atkinson);
+  }
+
+  [data-reading-font='opendyslexic'] .ol-reading-pane,
+  .ol-reading-pane[data-reading-font='opendyslexic'] {
+    font-family: var(--ol-reading-font-opendyslexic);
   }
 
   .ol-word-spoken {
@@ -350,4 +366,81 @@
   max-inline-size: 100%;
   height: auto;
   border-radius: var(--ol-card-radius);
+}
+
+/* ---------------------------------------------------------------------------
+   DESIGN V0 — classes de marque.
+
+   Elles n'existent que pour rendre les nouveaux tokens visibles (bouton
+   d'accent, panneau de marque, surlignage). Aucune valeur n'est écrite ici :
+   un thème change dans tokens.json, ces classes ne bougent pas.
+   --------------------------------------------------------------------------- */
+@layer components {
+  .ol-button--primary:hover {
+    background-color: var(--ol-button-primary-bg-hover);
+    border-color: var(--ol-button-primary-bg-hover);
+  }
+
+  .ol-button--accent {
+    background-color: var(--ol-button-accent-bg);
+    color: var(--ol-button-accent-fg);
+    border-color: var(--ol-button-accent-bg);
+  }
+
+  /* Panneau de marque : la teinte primaire très diluée. Sert au bandeau d'une
+     page d'accueil et aux encarts. Le texte reste text.primary, dont le
+     contraste sur ce fond est vérifié par la CI. */
+  .ol-hero {
+    background-color: var(--ol-hero-bg);
+    color: var(--ol-hero-fg);
+    border-radius: var(--ol-card-radius);
+    padding: var(--ol-card-padding);
+  }
+
+  .ol-highlight {
+    background-color: var(--ol-highlight-bg);
+    color: var(--ol-highlight-fg);
+    border-radius: var(--ol-card-radius);
+    padding: var(--ol-card-padding);
+  }
+
+  /* Pastille de couleur de la page de choix des thèmes. Carrée, bordée, et
+     jamais seule : le nom du token l'accompagne toujours, sinon la page ne
+     serait lisible que par quelqu'un qui distingue les couleurs. */
+  .ol-swatch {
+    display: inline-block;
+    inline-size: var(--spacing-stack-lg);
+    block-size: var(--spacing-stack-md);
+    border: var(--ol-border-hairline) solid var(--color-border-default);
+    border-radius: var(--radius-control);
+    vertical-align: middle;
+  }
+
+  .ol-swatch-row {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: var(--spacing-inline-sm);
+    align-items: center;
+    font-size: var(--text-caption);
+  }
+
+  /* Deux colonnes clair / sombre côte à côte. Le mode est forcé par
+     data-theme sur le conteneur, donc on voit les deux sans changer de
+     réglage système. */
+  .ol-theme-modes {
+    display: grid;
+    gap: var(--spacing-stack-md);
+    grid-template-columns: repeat(auto-fit, minmax(var(--ol-card-min-measure), 1fr));
+  }
+
+  .ol-theme-panel {
+    background-color: var(--color-surface-page);
+    color: var(--color-text-primary);
+    border: var(--ol-border-hairline) solid var(--color-border-default);
+    border-radius: var(--ol-card-radius);
+    padding: var(--ol-card-padding);
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-stack-sm);
+  }
 }

@@ -39,6 +39,13 @@ pnpm dev                       # http://localhost:3000
 Page de preuve des fondations : <http://localhost:3000/foundations>
 (nécessite `OVERLEARN_FOUNDATIONS_PAGE=enabled`).
 
+Choix du thème (design v0) : <http://localhost:3000/dev/themes>
+(nécessite `OVERLEARN_DEV_THEMES=enabled`). Trois directions provisoires y sont
+affichées côte à côte, en clair et en sombre, avec les mêmes composants ; le
+bouton pose un cookie et toute l'application suit. Les captures correspondantes
+sont dans `docs/screens/design-v0/`, et la décision est écrite dans l'ADR 0037.
+Les trois thèmes disparaîtront au profit d'un seul.
+
 Les courriels envoyés en local (confirmation d'adresse, réinitialisation de mot
 de passe) ne partent nulle part : ils s'ouvrent dans la boîte de test,
 <http://127.0.0.1:54324>.
