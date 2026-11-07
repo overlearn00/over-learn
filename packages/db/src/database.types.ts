@@ -125,16 +125,56 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
-                },"badges": {
+                },"avatar_items": {
                   Row: {
-                    "code": string,"description": NonNullable<Json>,"icon_name": string,"is_demo": boolean,"label": NonNullable<Json>,"sort_order": number,"status": Database["public"]['Enums']["content_status"]
+                    "category": string,"created_at": string,"key": string,"label": NonNullable<Json>,"shape_key": string,"sort_order": number,"status": Database["public"]['Enums']["content_status"],"unlock_badge_code": string | null,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "code": string,"description": NonNullable<Json>,"icon_name": string,"is_demo"?: boolean,"label": NonNullable<Json>,"sort_order"?: number,"status"?: Database["public"]['Enums']["content_status"]
+                    "category": string,"created_at"?: string,"key": string,"label": NonNullable<Json>,"shape_key": string,"sort_order"?: number,"status"?: Database["public"]['Enums']["content_status"],"unlock_badge_code"?: string | null,"updated_at"?: string
                   }
                   Update: {
-                    "code"?: string,"description"?: NonNullable<Json>,"icon_name"?: string,"is_demo"?: boolean,"label"?: NonNullable<Json>,"sort_order"?: number,"status"?: Database["public"]['Enums']["content_status"]
+                    "category"?: string,"created_at"?: string,"key"?: string,"label"?: NonNullable<Json>,"shape_key"?: string,"sort_order"?: number,"status"?: Database["public"]['Enums']["content_status"],"unlock_badge_code"?: string | null,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "avatar_items_unlock_badge_code_fkey"
+      columns: ["unlock_badge_code"]
+isOneToOne: false
+      referencedRelation: "badges"
+      referencedColumns: ["code"]
+    }
+                  ]
+                },"avatar_messages": {
+                  Row: {
+                    "child_id": string,"id": string,"message_key": string,"params": NonNullable<Json>,"replied_at": string | null,"reply_choice": string | null,"shown_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "child_id": string,"id"?: string,"message_key": string,"params"?: NonNullable<Json>,"replied_at"?: string | null,"reply_choice"?: string | null,"shown_at": string
+                  }
+                  Update: {
+                    "child_id"?: string,"id"?: string,"message_key"?: string,"params"?: NonNullable<Json>,"replied_at"?: string | null,"reply_choice"?: string | null,"shown_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "avatar_messages_child_id_fkey"
+      columns: ["child_id"]
+isOneToOne: false
+      referencedRelation: "children"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"badges": {
+                  Row: {
+                    "code": string,"description": NonNullable<Json>,"icon_name": string,"is_demo": boolean,"label": NonNullable<Json>,"rule": Json | null,"rule_schema_version": number,"sort_order": number,"status": Database["public"]['Enums']["content_status"]
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "code": string,"description": NonNullable<Json>,"icon_name": string,"is_demo"?: boolean,"label": NonNullable<Json>,"rule"?: Json | null,"rule_schema_version"?: number,"sort_order"?: number,"status"?: Database["public"]['Enums']["content_status"]
+                  }
+                  Update: {
+                    "code"?: string,"description"?: NonNullable<Json>,"icon_name"?: string,"is_demo"?: boolean,"label"?: NonNullable<Json>,"rule"?: Json | null,"rule_schema_version"?: number,"sort_order"?: number,"status"?: Database["public"]['Enums']["content_status"]
                   }
                   Relationships: [
                     
@@ -265,6 +305,26 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"notifications": {
+                  Row: {
+                    "created_at": string,"id": string,"kind": string,"parent_id": string,"payload": NonNullable<Json>,"read_at": string | null,"sent_at": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at": string,"id"?: string,"kind": string,"parent_id": string,"payload"?: NonNullable<Json>,"read_at"?: string | null,"sent_at"?: string | null
+                  }
+                  Update: {
+                    "created_at"?: string,"id"?: string,"kind"?: string,"parent_id"?: string,"payload"?: NonNullable<Json>,"read_at"?: string | null,"sent_at"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "notifications_parent_id_fkey"
+      columns: ["parent_id"]
+isOneToOne: false
+      referencedRelation: "parents"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"parent_pin_attempts": {
                   Row: {
                     "failed_count": number,"last_failed_at": string | null,"locked_until": string | null,"parent_id": string
@@ -287,14 +347,14 @@ isOneToOne: true
                   ]
                 },"parents": {
                   Row: {
-                    "created_at": string,"display_name": string | null,"id": string,"is_test_account": boolean,"locale": string,"pin_hash": string | null
+                    "created_at": string,"display_name": string | null,"id": string,"is_test_account": boolean,"locale": string,"notification_prefs": NonNullable<Json>,"pin_hash": string | null,"timezone": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"display_name"?: string | null,"id": string,"is_test_account"?: boolean,"locale"?: string,"pin_hash"?: string | null
+                    "created_at"?: string,"display_name"?: string | null,"id": string,"is_test_account"?: boolean,"locale"?: string,"notification_prefs"?: NonNullable<Json>,"pin_hash"?: string | null,"timezone"?: string
                   }
                   Update: {
-                    "created_at"?: string,"display_name"?: string | null,"id"?: string,"is_test_account"?: boolean,"locale"?: string,"pin_hash"?: string | null
+                    "created_at"?: string,"display_name"?: string | null,"id"?: string,"is_test_account"?: boolean,"locale"?: string,"notification_prefs"?: NonNullable<Json>,"pin_hash"?: string | null,"timezone"?: string
                   }
                   Relationships: [
                     {
@@ -332,6 +392,32 @@ isOneToOne: false
                   }
                   Relationships: [
                     
+                  ]
+                },"student_badges": {
+                  Row: {
+                    "awarded_at": string,"badge_code": string,"child_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "awarded_at": string,"badge_code": string,"child_id": string
+                  }
+                  Update: {
+                    "awarded_at"?: string,"badge_code"?: string,"child_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "student_badges_badge_code_fkey"
+      columns: ["badge_code"]
+isOneToOne: false
+      referencedRelation: "badges"
+      referencedColumns: ["code"]
+    },{
+      foreignKeyName: "student_badges_child_id_fkey"
+      columns: ["child_id"]
+isOneToOne: false
+      referencedRelation: "children"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"subjects": {
                   Row: {
@@ -440,6 +526,15 @@ isOneToOne: false
 "auth_login_age_seconds":
 { Args: Record<PropertyKey, never>; Returns: number
                            },
+"avatar_item_is_unlocked":
+{ Args: { "p_child_id": string,"p_item_key": string }; Returns: boolean
+                           },
+"award_badges":
+{ Args: { "p_child_id": string }; Returns: number
+                           },
+"badge_rule_is_met":
+{ Args: { "p_child_id": string,"p_rule": Json }; Returns: boolean
+                           },
 "child_parent_id":
 { Args: { "p_child_id": string }; Returns: string
                            },
@@ -479,8 +574,17 @@ isOneToOne: false
 "has_fr":
 { Args: { "p_value": Json }; Returns: boolean
                            },
+"is_known_timezone":
+{ Args: { "p_name": string }; Returns: boolean
+                           },
 "is_staff":
 { Args: { "p_roles": (Database["public"]['Enums']["staff_role"])[] }; Returns: boolean
+                           },
+"mark_notifications_read":
+{ Args: Record<PropertyKey, never>; Returns: number
+                           },
+"notify_parent":
+{ Args: { "p_kind": string,"p_parent_id": string,"p_payload"?: Json }; Returns: string
                            },
 "parent_pin_state":
 { Args: Record<PropertyKey, never>; Returns: Json
@@ -488,8 +592,14 @@ isOneToOne: false
 "purge_attempt_details":
 { Args: Record<PropertyKey, never>; Returns: number
                            },
+"push_avatar_message":
+{ Args: { "p_child_id": string,"p_message_key": string,"p_params"?: Json }; Returns: string
+                           },
 "record_attempt":
 { Args: { "p_choice_id": string,"p_client_elapsed_ms"?: number,"p_exercise_id": string,"p_hints_used"?: number,"p_item_index"?: number,"p_outcome"?: Database["public"]['Enums']["attempt_outcome"],"p_session_id": string }; Returns: Json
+                           },
+"record_avatar_reply":
+{ Args: { "p_choice": string,"p_message_id": string }; Returns: undefined
                            },
 "record_consent":
 { Args: { "p_privacy_version": string,"p_terms_version": string }; Returns: string
@@ -499,6 +609,9 @@ isOneToOne: false
                            },
 "reset_parent_pin":
 { Args: { "p_new_pin": string }; Returns: string
+                           },
+"set_child_avatar":
+{ Args: { "p_avatar": Json,"p_child_id": string }; Returns: undefined
                            },
 "set_parent_pin":
 { Args: { "p_current_pin"?: string,"p_new_pin": string }; Returns: string

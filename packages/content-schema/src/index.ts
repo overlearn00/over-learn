@@ -33,3 +33,26 @@ export type ExerciseContent = { fr: ExerciseContentPayload } & Record<
 export function choiceIds(content: ExerciseContent): string[] {
   return content.fr.choices.map((choice) => choice.id);
 }
+
+import badgeRuleV1 from '../schemas/badge-rule.v1.json';
+
+export const badgeRuleSchemaV1 = badgeRuleV1;
+
+/** Version de schéma écrite dans `badges.rule_schema_version`. */
+export const BADGE_RULE_SCHEMA_VERSION = 1;
+
+/**
+ * Règles d'obtention d'un badge. Le type est fermé des deux côtés : le schéma
+ * JSON refuse une règle inconnue à l'écriture, et la fonction SQL ne saurait
+ * pas l'évaluer. Ajouter un type demande donc les deux, ce qui est voulu — un
+ * badge impossible à gagner est pire qu'un badge absent.
+ */
+export type BadgeRule =
+  | { type: 'correct_answers'; count: number; without_hints?: boolean; subject_code?: string }
+  | { type: 'streak_days'; count: number }
+  | {
+      type: 'subject_mastery';
+      subject_code: string;
+      threshold_pct: number;
+      min_answers: number;
+    };

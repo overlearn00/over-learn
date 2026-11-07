@@ -159,10 +159,25 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
 - [ ] `media` : repoussée tant qu'aucun écran n'affiche d'image. L'avatar est en
       SVG tokenisé, les exercices sont textuels
 
-## À faire — phases 2b et 2c (plan daté : docs/plan-tables-restantes.md)
+## En cours — phase 2b (branche `phase-2b`, partie de `phase-2a`)
 
-- [ ] **2b, motivation** : règles de badge en JSONB, `student_badges`,
-      `avatar_items`, `avatar_messages`, notifications
+- [x] 2026-11-07 — **Règles de badge en JSONB validé** (`badge-rule.v1`), cinq
+      badges livrés par migration, attribution par trigger après chaque
+      tentative (ADR 0019)
+- [x] 2026-11-07 — **Avatar** : catalogue `avatar_items`, rendu SVG tokenisé
+      sans visage, déblocage par badge vérifié en base (ADR 0020)
+- [x] 2026-11-07 — **Messages de l'avatar sans texte libre de l'enfant**, et
+      carte d'aide permanente avec 119 / 3114 / 15 (ADR 0018)
+- [x] 2026-11-07 — **Notifications** : boîte dans l'application, heures calmes
+      évaluées dans le fuseau de la famille, plafond hebdomadaire (ADR 0021)
+- [x] 2026-11-07 — **196 tests pgTAP** (dont 34 nouveaux) et **39 parcours
+      Playwright** au vert ; `pnpm verify` vert
+- [x] 2026-11-07 — **14 captures d'écran** dans `docs/screens/phase-2b/`
+- [ ] Relire la PR 2b une fois la 2a fusionnée : la 2b part de `phase-2a`, donc
+      un changement demandé sur l'audit de la 2a devra être répercuté
+
+## À faire — phase 2c (plan daté : docs/plan-tables-restantes.md)
+
 - [ ] **2c, abonnement** : `subscriptions`, Stripe en mode test, paywall,
       webhook, écran de facturation
 - [ ] `tutor_leads` (phase 3) — avec l'espace tuteur
