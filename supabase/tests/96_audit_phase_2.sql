@@ -158,10 +158,15 @@ select is(
 );
 
 -- ======================================== l'entretien est programmé
+-- On nomme les deux tâches attendues au lieu de compter le total : la phase 3a
+-- en ajoute une troisième (la purge des révisions de contenu), et un test qui
+-- comptait « exactement deux » aurait échoué sans que rien ne soit cassé.
 select is(
-  (select count(*)::int from public.maintenance_jobs() where active),
+  (select count(*)::int from public.maintenance_jobs()
+    where active
+      and jobname in ('overlearn-close-abandoned-sessions', 'overlearn-purge-attempt-details')),
   2,
-  'Les deux tâches d''entretien sont planifiées et actives : une purge que personne n''appelle n''est pas une politique de conservation'
+  'Les deux tâches d''entretien de la phase 2 sont planifiées et actives : une purge que personne n''appelle n''est pas une politique de conservation'
 );
 
 select ok(

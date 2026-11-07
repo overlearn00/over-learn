@@ -1,0 +1,427 @@
+import type { Database, Json, SupabaseClient } from '@over-learn/db';
+import { DEFAULT_LOCALE, type Locale } from '@over-learn/i18n';
+
+/**
+ * LECTURES DE L'ADMINISTRATION.
+ *
+ * Différence avec `lib/content.ts` : ici on veut TOUS les statuts, brouillons
+ * compris. Aucun filtre n'est écrit pour autant — c'est la politique RLS
+ * `*_write_staff` qui, parce qu'elle couvre aussi le SELECT, rend les
+ * brouillons à l'équipe et à elle seule. Un parent qui appellerait ces mêmes
+ * requêtes ne verrait que le contenu publié.
+ *
+ * Les libellés traduisibles suivent la cascade du projet : langue demandée,
+ * repli français, et jamais la clé brute à l'écran.
+ */
+
+export type ContentStatus = Database['public']['Enums']['content_status'];
+export type ExerciseType = Database['public']['Enums']['exercise_type'];
+
+export const STATUSES: ContentStatus[] = ['draft', 'review', 'published', 'archived'];
+export const EXERCISE_TYPES: ExerciseType[] = ['reformulation', 'comprehension', 'positioning'];
+
+/** Les langues d'édition : le français est obligatoire, le reste est optionnel. */
+export const EDIT_LANGS = ['fr', 'en'] as const;
+export type EditLang = (typeof EDIT_LANGS)[number];
+
+export function isEditLang(value: unknown): value is EditLang {
+  return typeof value === 'string' && (EDIT_LANGS as readonly string[]).includes(value);
+}
+
+export function isStatus(value: unknown): value is ContentStatus {
+  return typeof value === 'string' && (STATUSES as string[]).includes(value);
+}
+
+export function isExerciseType(value: unknown): value is ExerciseType {
+  return typeof value === 'string' && (EXERCISE_TYPES as string[]).includes(value);
+}
+
+function pick(value: unknown, locale: Locale, fallback = ''): string {
+  const byLang = value as Record<string, string> | null;
+  return byLang?.[locale] ?? byLang?.[DEFAULT_LOCALE] ?? fallback;
+}
+
+// ------------------------------------------------------------ contenu d'exercice
+export interface ExerciseChoice {
+  id: string;
+  label: string;
+}
+
+export interface ExerciseBody {
+  prompt: string;
+  explanation: string;
+  choices: ExerciseChoice[];
+}
+
+/** Au plus quatre propositions : au-delà, l'enfant lit une liste, pas une question. */
+export const MAX_CHOICES = 4;
+
+/** Identifiants fixes et positionnels : ils doivent être les mêmes dans toutes les langues. */
+export const CHOICE_IDS = ['a', 'b', 'c', 'd'] as const;
+
+export function readExerciseBody(content: unknown, lang: EditLang): ExerciseBody | null {
+  const byLang = content as Record<string, unknown> | null;
+  const body = byLang?.[lang] as
+    { prompt?: string; explanation?: string; choices?: ExerciseChoice[] } | undefined;
+  if (!body) return null;
+
+  return {
+    prompt: body.prompt ?? '',
+    explanation: body.explanation ?? '',
+    choices: Array.isArray(body.choices) ? body.choices : [],
+  };
+}
+
+/**
+ * Remplace une langue dans le contenu, en laissant les autres intactes.
+ *
+ * Les identifiants de proposition viennent de la POSITION, jamais du
+ * formulaire : si l'anglais renommait `a` en `1`, la bonne réponse
+ * enregistrée ne désignerait plus rien et l'exercice deviendrait
+ * incorrigeable.
+ */
+export function writeExerciseBody(
+  content: unknown,
+  lang: EditLang,
+  body: { prompt: string; explanation: string; labels: string[] },
+): NonNullable<Json> {
+  const existing = (content as Record<string, Json> | null) ?? {};
+
+  const choices = body.labels
+    .map((label, index) => ({ id: CHOICE_IDS[index] ?? String(index), label: label.trim() }))
+    .filter((choice) => choice.label.length > 0);
+
+  return {
+    ...existing,
+    [lang]: {
+      prompt: body.prompt.trim(),
+      explanation: body.explanation.trim(),
+      choices,
+    },
+  };
+}
+
+// ------------------------------------------------------------------- exercices
+export interface AdminExercise {
+  id: string;
+  type: ExerciseType;
+  subjectCode: string;
+  levelCode: string;
+  textId: string | null;
+  status: ContentStatus;
+  schemaVersion: number;
+  content: unknown;
+  updatedAt: string;
+}
+
+export interface ExerciseFilters {
+  status?: ContentStatus | undefined;
+  subjectCode?: string | undefined;
+  levelCode?: string | undefined;
+}
+
+export async function listExercises(
+  client: SupabaseClient,
+  filters: ExerciseFilters,
+): Promise<AdminExercise[]> {
+  let query = client
+    .from('exercises')
+    .select(
+      'id, type, subject_code, level_code, text_id, status, schema_version, content, updated_at',
+    )
+    .order('updated_at', { ascending: false })
+    .limit(200);
+
+  if (filters.status) query = query.eq('status', filters.status);
+  if (filters.subjectCode) query = query.eq('subject_code', filters.subjectCode);
+  if (filters.levelCode) query = query.eq('level_code', filters.levelCode);
+
+  const { data } = await query;
+  return (data ?? []).map(toAdminExercise);
+}
+
+function toAdminExercise(row: {
+  id: string;
+  type: ExerciseType;
+  subject_code: string;
+  level_code: string;
+  text_id: string | null;
+  status: ContentStatus;
+  schema_version: number;
+  content: unknown;
+  updated_at: string;
+}): AdminExercise {
+  return {
+    id: row.id,
+    type: row.type,
+    subjectCode: row.subject_code,
+    levelCode: row.level_code,
+    textId: row.text_id,
+    status: row.status,
+    schemaVersion: row.schema_version,
+    content: row.content,
+    updatedAt: row.updated_at,
+  };
+}
+
+export async function getExercise(
+  client: SupabaseClient,
+  id: string,
+): Promise<AdminExercise | null> {
+  const { data } = await client
+    .from('exercises')
+    .select(
+      'id, type, subject_code, level_code, text_id, status, schema_version, content, updated_at',
+    )
+    .eq('id', id)
+    .maybeSingle();
+
+  return data ? toAdminExercise(data) : null;
+}
+
+/**
+ * La bonne réponse n'est PAS lisible dans la table : l'audit de la phase 2 a
+ * retiré ce privilège de colonne, parce qu'un enfant connecté pouvait la lire
+ * avant de répondre. L'équipe éditoriale passe donc par une fonction qui
+ * vérifie son rôle.
+ */
+export async function getExerciseAnswer(
+  client: SupabaseClient,
+  id: string,
+): Promise<string | null> {
+  const { data } = await client.rpc('staff_exercise_answer', { p_exercise_id: id });
+  return (data as string | null) ?? null;
+}
+
+// ---------------------------------------------------------------------- textes
+export interface AdminText {
+  id: string;
+  slug: string;
+  subjectCode: string;
+  levelCode: string;
+  themeSlug: string;
+  status: ContentStatus;
+  title: unknown;
+  body: unknown;
+  updatedAt: string;
+}
+
+export async function listAdminTexts(
+  client: SupabaseClient,
+  filters: ExerciseFilters,
+): Promise<AdminText[]> {
+  let query = client
+    .from('texts')
+    .select('id, slug, subject_code, level_code, theme_slug, status, title, body, updated_at')
+    .order('updated_at', { ascending: false })
+    .limit(200);
+
+  if (filters.status) query = query.eq('status', filters.status);
+  if (filters.subjectCode) query = query.eq('subject_code', filters.subjectCode);
+  if (filters.levelCode) query = query.eq('level_code', filters.levelCode);
+
+  const { data } = await query;
+  return (data ?? []).map(toAdminText);
+}
+
+function toAdminText(row: {
+  id: string;
+  slug: string;
+  subject_code: string;
+  level_code: string;
+  theme_slug: string;
+  status: ContentStatus;
+  title: unknown;
+  body: unknown;
+  updated_at: string;
+}): AdminText {
+  return {
+    id: row.id,
+    slug: row.slug,
+    subjectCode: row.subject_code,
+    levelCode: row.level_code,
+    themeSlug: row.theme_slug,
+    status: row.status,
+    title: row.title,
+    body: row.body,
+    updatedAt: row.updated_at,
+  };
+}
+
+export async function getAdminText(client: SupabaseClient, id: string): Promise<AdminText | null> {
+  const { data } = await client
+    .from('texts')
+    .select('id, slug, subject_code, level_code, theme_slug, status, title, body, updated_at')
+    .eq('id', id)
+    .maybeSingle();
+
+  return data ? toAdminText(data) : null;
+}
+
+/** Titre d'un texte dans la langue d'affichage : pour les listes et les liens. */
+export function textTitle(text: AdminText, locale: Locale): string {
+  return pick(text.title, locale, text.slug);
+}
+
+// ---------------------------------------------------------------------- thèmes
+export interface AdminTheme {
+  slug: string;
+  label: unknown;
+  description: unknown;
+  sortOrder: number;
+  isActive: boolean;
+  status: ContentStatus;
+}
+
+export async function listAdminThemes(client: SupabaseClient): Promise<AdminTheme[]> {
+  const { data } = await client
+    .from('themes')
+    .select('slug, label, description, sort_order, is_active, status')
+    .order('sort_order');
+
+  return (data ?? []).map((row) => ({
+    slug: row.slug,
+    label: row.label,
+    description: row.description,
+    sortOrder: row.sort_order,
+    isActive: row.is_active,
+    status: row.status,
+  }));
+}
+
+export function themeLabel(theme: AdminTheme, locale: Locale): string {
+  return pick(theme.label, locale, theme.slug);
+}
+
+// ------------------------------------------------------------------ historique
+export interface Revision {
+  id: string;
+  revision: number;
+  changedAt: string;
+  changedBy: string | null;
+}
+
+export async function listRevisions(
+  client: SupabaseClient,
+  entityType: 'text' | 'exercise',
+  entityId: string,
+): Promise<Revision[]> {
+  const { data } = await client
+    .from('content_revisions')
+    .select('id, revision, changed_at, changed_by')
+    .eq('entity_type', entityType)
+    .eq('entity_id', entityId)
+    .order('revision', { ascending: false })
+    .limit(100);
+
+  return (data ?? []).map((row) => ({
+    id: row.id,
+    revision: row.revision,
+    changedAt: row.changed_at,
+    changedBy: row.changed_by,
+  }));
+}
+
+// --------------------------------------------------------- contrôle de publication
+/**
+ * La raison qui empêche de publier, ou `null`. Calculée par la BASE : c'est la
+ * même fonction que celle appelée par la garde de statut, donc l'écran ne peut
+ * pas annoncer « publiable » sur un élément que l'écriture refusera.
+ */
+export async function publishBlocker(
+  client: SupabaseClient,
+  entity: 'exercise' | 'text' | 'theme' | 'badge',
+  id: string,
+): Promise<string | null> {
+  const { data } = await client.rpc('content_publish_check', { p_entity: entity, p_id: id });
+  return (data as string | null) ?? null;
+}
+
+// ----------------------------------------------------- réglages du flux
+/**
+ * Les réglages qui décident des boutons affichés.
+ *
+ * Ils sont lus en base et jamais recopiés ici : si l'administration resserre
+ * `content_review_required`, le bouton « Publier » disparaît du brouillon sans
+ * qu'on redéploie. Et ce n'est pas une barrière — la garde de statut refuse de
+ * toute façon la transition, même si l'écran proposait encore le bouton.
+ */
+export interface WorkflowSettings {
+  reviewRequired: boolean;
+  publishRoles: string[];
+  archiveRoles: string[];
+}
+
+export async function getWorkflowSettings(client: SupabaseClient): Promise<WorkflowSettings> {
+  const { data } = await client
+    .from('app_settings')
+    .select('key, value')
+    .in('key', ['content_review_required', 'content_publish_roles', 'content_archive_roles']);
+
+  const byKey = new Map((data ?? []).map((row) => [row.key, row.value]));
+
+  const roles = (value: unknown, fallback: string[]): string[] =>
+    Array.isArray(value) ? (value as string[]) : fallback;
+
+  return {
+    reviewRequired: byKey.get('content_review_required') === true,
+    publishRoles: roles(byKey.get('content_publish_roles'), ['admin', 'editor']),
+    archiveRoles: roles(byKey.get('content_archive_roles'), ['admin']),
+  };
+}
+
+/** Les statuts vers lesquels cet élément peut aller, pour CE membre de l'équipe. */
+export function allowedTransitions(
+  status: ContentStatus,
+  role: string,
+  settings: WorkflowSettings,
+): ContentStatus[] {
+  const canPublish = settings.publishRoles.includes(role);
+  const canArchive = settings.archiveRoles.includes(role);
+
+  if (status === 'draft') {
+    const next: ContentStatus[] = ['review'];
+    if (canPublish && !settings.reviewRequired) next.push('published');
+    return next;
+  }
+
+  if (status === 'review') {
+    const next: ContentStatus[] = ['draft'];
+    if (canPublish) next.unshift('published');
+    return next;
+  }
+
+  if (status === 'published') {
+    const next: ContentStatus[] = ['draft'];
+    if (canArchive) next.push('archived');
+    return next;
+  }
+
+  return ['draft'];
+}
+
+// ------------------------------------------------------------------- comptages
+export interface StatusCount {
+  status: ContentStatus;
+  count: number;
+}
+
+async function countBy(
+  client: SupabaseClient,
+  table: 'exercises' | 'texts',
+  status: ContentStatus,
+): Promise<number> {
+  const { count } = await client
+    .from(table)
+    .select('*', { count: 'exact', head: true })
+    .eq('status', status);
+  return count ?? 0;
+}
+
+export async function statusCounts(
+  client: SupabaseClient,
+  table: 'exercises' | 'texts',
+): Promise<StatusCount[]> {
+  const counts = await Promise.all(STATUSES.map((status) => countBy(client, table, status)));
+  return STATUSES.map((status, index) => ({ status, count: counts[index] ?? 0 }));
+}

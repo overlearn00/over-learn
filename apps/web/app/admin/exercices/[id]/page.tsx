@@ -1,0 +1,124 @@
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { AdminNav, PublishState, StatusActions, StatusTag } from '@/components/admin-nav';
+import { ExerciseForm } from '@/components/exercise-form';
+import { Shell } from '@/components/shell';
+import { Card, FormStatus } from '@/components/ui';
+import {
+  allowedTransitions,
+  EDIT_LANGS,
+  getExercise,
+  getExerciseAnswer,
+  getWorkflowSettings,
+  isEditLang,
+  listAdminTexts,
+  publishBlocker,
+  readExerciseBody,
+  textTitle,
+} from '@/lib/admin';
+import { getActiveSubjects } from '@/lib/content';
+import { getPage } from '@/lib/i18n';
+import { getActiveLevels } from '@/lib/reference';
+import { requireStaff } from '@/lib/staff';
+
+/**
+ * Modification d'un exercice.
+ *
+ * L'écran annonce le motif de non-publication AVANT le clic, et ce motif vient
+ * de la base : c'est la même fonction que celle appelée par la garde
+ * d'écriture. Un écran qui calculerait ce motif lui-même finirait par dire
+ * « prêt à publier » sur un élément que la base refuse.
+ */
+export const dynamic = 'force-dynamic';
+
+export default async function EditExercisePage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ lang?: string; e?: string; ok?: string }>;
+}) {
+  const { id } = await params;
+  const query = await searchParams;
+  const lang = isEditLang(query.lang) ? query.lang : 'fr';
+
+  const { client, state, role } = await requireStaff();
+  const { locale, t } = await getPage(client, state.locale);
+
+  const exercise = await getExercise(client, id);
+  if (!exercise) notFound();
+
+  const [answer, blocker, settings, subjects, levels, texts] = await Promise.all([
+    getExerciseAnswer(client, id),
+    publishBlocker(client, 'exercise', id),
+    getWorkflowSettings(client),
+    getActiveSubjects(client, locale),
+    getActiveLevels(client, locale),
+    listAdminTexts(client, {}),
+  ]);
+
+  const body = readExerciseBody(exercise.content, lang);
+  const here = `/admin/exercices/${id}`;
+
+  return (
+    <Shell client={client} locale={locale} narrow signedIn t={t}>
+      <h1>{t('admin.exercise.edit.title')}</h1>
+      <AdminNav t={t} />
+
+      <FormStatus errorKey={query.e} successKey={query.ok} t={t} />
+
+      <Card>
+        <h2>{t(`admin.type.${exercise.type}`)}</h2>
+        <StatusTag status={exercise.status} t={t} />
+        <PublishState blocker={blocker} t={t} />
+        <StatusActions
+          entity="exercise"
+          id={id}
+          next={here}
+          status={exercise.status}
+          t={t}
+          transitions={allowedTransitions(exercise.status, role, settings)}
+        />
+        <nav className="ol-row">
+          <Link href={`${here}/historique`}>{t('admin.action.history')}</Link>
+        </nav>
+      </Card>
+
+      <Card>
+        <h2>{t('admin.lang.legend')}</h2>
+        <nav className="ol-row">
+          {EDIT_LANGS.map((code) => (
+            <Link href={`${here}?lang=${code}`} key={code}>
+              {t(`admin.lang.${code}`)}
+            </Link>
+          ))}
+        </nav>
+        {body ? null : <p className="ol-alert ol-alert--info">{t('admin.lang.missing')}</p>}
+      </Card>
+
+      <Card>
+        <ExerciseForm
+          answer={answer}
+          defaults={{
+            id,
+            type: exercise.type,
+            subjectCode: exercise.subjectCode,
+            levelCode: exercise.levelCode,
+            textId: exercise.textId,
+            body,
+          }}
+          lang={lang}
+          levels={levels}
+          mode="update"
+          subjects={subjects.map((subject) => ({ value: subject.code, label: subject.label }))}
+          t={t}
+          texts={texts.map((text) => ({ value: text.id, label: textTitle(text, locale) }))}
+        />
+      </Card>
+
+      <nav className="ol-row">
+        <Link href="/admin/exercices">{t('common.back')}</Link>
+      </nav>
+    </Shell>
+  );
+}
