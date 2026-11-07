@@ -9,17 +9,79 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
 
 ## En cours
 
-- [ ] **Brief de la phase 2 écrit, prêt à coller dans Claude Code** :
-      `docs/brief-phase-2.md`. Trois PR attendues (2a contenu et jeu,
-      2b motivation, 2c abonnement). Bloquant avant 2c : Ibrahima crée le compte
-      Stripe en mode test. Entrée attendue d'Aïda : la vraie liste des thèmes
-      (le brief sème une liste provisoire en attendant).
-- [ ] **Phase 1 livrée en local, à relire par Ibrahima** (brief :
-      `docs/brief-phase-1.md`, captures : `docs/screens/phase-1/`).
-      Reste à décider : mise en ligne (migrations + Vercel) ou démarrage de la
-      phase 2.
+- [x] 2026-11-07 — **Phase 2 fusionnée dans `main`** : PR #2 (2a), #3 (2b) puis
+      #4 (2c), dans cet ordre, CI verte sur `main` après chacune ; branches
+      `phase-2a`, `phase-2b` et `phase-2c` supprimées
+- [ ] **Appliquer les migrations de la phase 2 sur Paris** avec
+      `supabase db push --remote`, puis redéployer : la base distante en est
+      restée aux 33 migrations de la phase 1, donc le site en ligne ne connaît
+      encore ni les thèmes, ni les badges, ni l'abonnement
+- [ ] **Créer le compte Stripe en mode test** (Ibrahima) : seul parcours de la
+      phase 2 qui n'est pas vérifié de bout en bout — voir « phase 2,
+      finitions »
 
 ## Fait
+
+### Phase 2a — contenu et jeu (fusionnée dans `main` le 2026-11-07, PR #2)
+
+- [x] 2026-11-06 — **`/enfant/entrer` corrigé** : la destination vient
+      d'`appUrl()` et non de `x-forwarded-host`, avec un test qui envoie un
+      en-tête forgé depuis une session connectée
+- [x] 2026-11-06 — **Huit réglages de la phase 2** dans `app_settings`, bornés
+      et validés par trigger ; `app_setting_bool` et `app_setting_text` ajoutés
+- [x] 2026-11-06 — **`themes`** : référentiel éditable, `texts.theme` migré en
+      `theme_slug`, liste semée provisoire (ADR 0016)
+- [x] 2026-11-06 — **`attempt_sessions` et `attempts`** : une ligne par réponse,
+      aucune valeur calculée stockée, aucune écriture cliente, justesse tranchée
+      en base, purge des réponses brutes (ADR 0015)
+- [x] 2026-11-06 — **Lecteur d'exercice** : explication à la question réglée,
+      essais suivant le réglage, aucun état gardé côté navigateur (ADR 0017)
+- [x] 2026-11-06 — **Lecture thématique** : filtre par thème, confort de lecture
+      enregistré par enfant, lecture à voix haute par la synthèse du terminal
+- [x] 2026-11-06 — **Progression** : positive côté enfant, agrégée côté parent,
+      avec la raison écrite à l'écran
+- [x] 2026-11-06 — **162 tests pgTAP** (dont 30 nouveaux) et **36 parcours
+      Playwright** au vert ; `pnpm verify` vert
+- [x] 2026-11-06 — **20 captures d'écran** dans `docs/screens/phase-2a/`
+
+### Phase 2b — motivation (fusionnée dans `main` le 2026-11-07, PR #3)
+
+- [x] 2026-11-07 — **Règles de badge en JSONB validé** (`badge-rule.v1`), cinq
+      badges livrés par migration, attribution par trigger après chaque
+      tentative (ADR 0019)
+- [x] 2026-11-07 — **Avatar** : catalogue `avatar_items`, rendu SVG tokenisé
+      sans visage, déblocage par badge vérifié en base (ADR 0020)
+- [x] 2026-11-07 — **Messages de l'avatar sans texte libre de l'enfant**, et
+      carte d'aide permanente avec 119 / 3114 / 15 (ADR 0018)
+- [x] 2026-11-07 — **Notifications** : boîte dans l'application, heures calmes
+      évaluées dans le fuseau de la famille, plafond hebdomadaire (ADR 0021)
+- [x] 2026-11-07 — **196 tests pgTAP** (dont 34 nouveaux) et **39 parcours
+      Playwright** au vert ; `pnpm verify` vert
+- [x] 2026-11-07 — **14 captures d'écran** dans `docs/screens/phase-2b/`
+
+### Phase 2c — abonnement (fusionnée dans `main` le 2026-11-07, PR #4)
+
+- [x] 2026-11-07 — **Droit d'accès calculé en base** : abonnement actif,
+      période payée restante, ou essai gratuit depuis la création du compte.
+      Vérifié dans `start_attempt_session` et `record_attempt`, pas seulement à
+      l'écran (ADR 0022)
+- [x] 2026-11-07 — **`subscriptions` et `stripe_events`** : aucune écriture
+      cliente, webhook seul écrivain, rejeux neutralisés (ADR 0023)
+- [x] 2026-11-07 — **Paiement Stripe en mode test** : session créée côté
+      serveur, tarif retrouvé par `lookup_key`, clé `sk_live_` refusée
+- [x] 2026-11-07 — **Paywall** côté enfant (exercices et lecture fermés,
+      progression et badges intacts) et écran d'abonnement côté parent
+- [x] 2026-11-07 — **212 tests pgTAP** (dont 16 nouveaux) et **41 parcours
+      Playwright** au vert ; `pnpm verify` vert
+- [x] 2026-11-07 — **6 captures d'écran** dans `docs/screens/phase-2c/`
+- [x] 2026-11-07 — **Audit de la phase 2 traité** (7 points) : le webhook ne
+      marque plus un événement traité avant que l'écriture ait réussi et rend
+      500 pour que Stripe rejoue ; l'état de l'abonnement est relu chez Stripe
+      au lieu d'être cru sur parole (l'ordre de livraison n'est pas garanti) ;
+      l'entretien est programmé par `pg_cron` ; la bonne réponse d'un exercice
+      n'est plus lisible par un client ; `has_active_access` redevient interne ;
+      les séries de jours se comptent dans le fuseau de la famille —
+      **223 tests pgTAP** et **44 parcours Playwright** au vert
 
 ### Phase 1 — comptes familles (2026-11-06)
 
@@ -131,80 +193,32 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       préférences de lecture sur `children`, code parental haché sur `parents`,
       `delete_demo_content()` — **67 tests pgTAP**
 
-## En cours — phase 2a (branche `phase-2a`)
+## À faire — phase 3 et au-delà (plan daté : docs/plan-tables-restantes.md)
 
-- [x] 2026-11-06 — **`/enfant/entrer` corrigé** : la destination vient
-      d'`appUrl()` et non de `x-forwarded-host`, avec un test qui envoie un
-      en-tête forgé depuis une session connectée
-- [x] 2026-11-06 — **Huit réglages de la phase 2** dans `app_settings`, bornés
-      et validés par trigger ; `app_setting_bool` et `app_setting_text` ajoutés
-- [x] 2026-11-06 — **`themes`** : référentiel éditable, `texts.theme` migré en
-      `theme_slug`, liste semée provisoire (ADR 0016)
-- [x] 2026-11-06 — **`attempt_sessions` et `attempts`** : une ligne par réponse,
-      aucune valeur calculée stockée, aucune écriture cliente, justesse tranchée
-      en base, purge des réponses brutes (ADR 0015)
-- [x] 2026-11-06 — **Lecteur d'exercice** : explication à la question réglée,
-      essais suivant le réglage, aucun état gardé côté navigateur (ADR 0017)
-- [x] 2026-11-06 — **Lecture thématique** : filtre par thème, confort de lecture
-      enregistré par enfant, lecture à voix haute par la synthèse du terminal
-- [x] 2026-11-06 — **Progression** : positive côté enfant, agrégée côté parent,
-      avec la raison écrite à l'écran
-- [x] 2026-11-06 — **162 tests pgTAP** (dont 30 nouveaux) et **36 parcours
-      Playwright** au vert ; `pnpm verify` vert
-- [x] 2026-11-06 — **20 captures d'écran** dans `docs/screens/phase-2a/`
-- [ ] **Test de positionnement** : le parcours est prêt côté base, une série de
-      type `placement`. Mais la règle qui traduit un score en niveau suggéré est
-      une décision pédagogique qui n'est pas prise. À trancher avec Aïda avant
-      d'écrire l'écran — voir « Décisions à trancher »
-- [ ] `media` : repoussée tant qu'aucun écran n'affiche d'image. L'avatar est en
-      SVG tokenisé, les exercices sont textuels
+- [ ] `tutor_leads` (phase 3) — avec l'espace tuteur
+- [x] 2026-11-06 — **Décisions préalables tranchées** (par défaut, et toutes
+      modifiables sans migration) : ce que mesure `attempts`, pas de texte libre
+      de l'enfant vers l'avatar + carte d'aide permanente, thèmes en référentiel
+      éditable, avatar en SVG géométrique tokenisé, règles de badge en JSONB,
+      modèle Stripe. Tableau des défauts et de l'endroit où les changer :
+      `docs/brief-phase-2.md`
+- [ ] Reste à obtenir : la liste réelle des thèmes (Aïda) et le compte Stripe en
+      mode test (Ibrahima)
 
-## En cours — phase 2b (branche `phase-2b`, partie de `phase-2a`)
+## À faire — phase 2, finitions
 
-- [x] 2026-11-07 — **Règles de badge en JSONB validé** (`badge-rule.v1`), cinq
-      badges livrés par migration, attribution par trigger après chaque
-      tentative (ADR 0019)
-- [x] 2026-11-07 — **Avatar** : catalogue `avatar_items`, rendu SVG tokenisé
-      sans visage, déblocage par badge vérifié en base (ADR 0020)
-- [x] 2026-11-07 — **Messages de l'avatar sans texte libre de l'enfant**, et
-      carte d'aide permanente avec 119 / 3114 / 15 (ADR 0018)
-- [x] 2026-11-07 — **Notifications** : boîte dans l'application, heures calmes
-      évaluées dans le fuseau de la famille, plafond hebdomadaire (ADR 0021)
-- [x] 2026-11-07 — **196 tests pgTAP** (dont 34 nouveaux) et **39 parcours
-      Playwright** au vert ; `pnpm verify` vert
-- [x] 2026-11-07 — **14 captures d'écran** dans `docs/screens/phase-2b/`
-- [ ] Relire la PR 2b une fois la 2a fusionnée : la 2b part de `phase-2a`, donc
-      un changement demandé sur l'audit de la 2a devra être répercuté
-
-## En cours — phase 2c (branche `phase-2c`, partie de `phase-2b`)
-
-- [x] 2026-11-07 — **Droit d'accès calculé en base** : abonnement actif,
-      période payée restante, ou essai gratuit depuis la création du compte.
-      Vérifié dans `start_attempt_session` et `record_attempt`, pas seulement à
-      l'écran (ADR 0022)
-- [x] 2026-11-07 — **`subscriptions` et `stripe_events`** : aucune écriture
-      cliente, webhook seul écrivain, rejeux neutralisés (ADR 0023)
-- [x] 2026-11-07 — **Paiement Stripe en mode test** : session créée côté
-      serveur, tarif retrouvé par `lookup_key`, clé `sk_live_` refusée
-- [x] 2026-11-07 — **Paywall** côté enfant (exercices et lecture fermés,
-      progression et badges intacts) et écran d'abonnement côté parent
-- [x] 2026-11-07 — **212 tests pgTAP** (dont 16 nouveaux) et **41 parcours
-      Playwright** au vert ; `pnpm verify` vert
-- [x] 2026-11-07 — **6 captures d'écran** dans `docs/screens/phase-2c/`
-- [x] 2026-11-07 — **Audit de la phase 2 traité** (7 points) : le webhook ne
-      marque plus un événement traité avant que l'écriture ait réussi et rend
-      500 pour que Stripe rejoue ; l'état de l'abonnement est relu chez Stripe
-      au lieu d'être cru sur parole (l'ordre de livraison n'est pas garanti) ;
-      l'entretien est programmé par `pg_cron` ; la bonne réponse d'un exercice
-      n'est plus lisible par un client ; `has_active_access` redevient interne ;
-      les séries de jours se comptent dans le fuseau de la famille —
-      **223 tests pgTAP** et **44 parcours Playwright** au vert
 - [ ] **Créer le compte Stripe en mode test** (Ibrahima), puis coller
       `STRIPE_SECRET_KEY` dans `apps/web/.env.local` et créer le tarif avec la
       clé `overlearn_famille_mensuel`
 - [ ] **Vérifier le parcours de paiement de bout en bout** une fois le compte
       créé : `stripe listen --forward-to localhost:3000/api/stripe/webhook`,
       paiement avec une carte de test, puis vérifier la ligne `subscriptions`
+- [ ] **Test de positionnement** : le parcours est prêt côté base, une série de
+      type `placement`. Mais la règle qui traduit un score en niveau suggéré est
+      une décision pédagogique qui n'est pas prise. À trancher avec Aïda avant
+      d'écrire l'écran — voir « Décisions à trancher »
+- [ ] `media` : repoussée tant qu'aucun écran n'affiche d'image. L'avatar est en
+      SVG tokenisé, les exercices sont textuels
 - [ ] Décider du modèle tarifaire définitif (prix, mensuel ou annuel, palier
       d'enfants) — aujourd'hui : par compte, palier à 2 enfants, mensuel
 - [ ] **Portail client Stripe** avant l'ouverture : aujourd'hui, la résiliation
@@ -218,20 +232,6 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       moyen de paiement côté Stripe (`trial_settings`), ou par adresse
       normalisée. Sans intérêt tant qu'il n'y a pas de clients ; coûteux dès
       qu'il y en a.
-
-## À faire — phase 3 et au-delà (plan daté : docs/plan-tables-restantes.md)
-
-- [ ] **2c, abonnement** : `subscriptions`, Stripe en mode test, paywall,
-      webhook, écran de facturation
-- [ ] `tutor_leads` (phase 3) — avec l'espace tuteur
-- [x] 2026-11-06 — **Décisions préalables tranchées** (par défaut, et toutes
-      modifiables sans migration) : ce que mesure `attempts`, pas de texte libre
-      de l'enfant vers l'avatar + carte d'aide permanente, thèmes en référentiel
-      éditable, avatar en SVG géométrique tokenisé, règles de badge en JSONB,
-      modèle Stripe. Tableau des défauts et de l'endroit où les changer :
-      `docs/brief-phase-2.md`
-- [ ] Reste à obtenir : la liste réelle des thèmes (Aïda) et le compte Stripe en
-      mode test (Ibrahima)
 
 ## À faire — phase 1, finitions
 
@@ -280,7 +280,8 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
 - [ ] Prévoir un projet Supabase distinct pour les déploiements de preview :
       aujourd'hui les variables ne sont posées que sur Production, donc les
       previews de PR ne tournent pas
-- [ ] Lancer la CI sur GitHub et constater qu'elle passe
+- [x] 2026-11-07 — **CI verte sur `main`** après chacune des trois fusions de
+      la phase 2 (jobs `quality`, `database`, `e2e`)
 
 ## Décisions à trancher
 
