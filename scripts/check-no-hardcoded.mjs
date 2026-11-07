@@ -65,6 +65,11 @@ const NOW_ALLOWED_FILES = [
   //      pas (même raisonnement que l'ADR 0005).
   // Les dates POSÉES sur une tentative, elles, viennent toutes d'app_now.
   'supabase/migrations/20261106170200_attempts.sql',
+  // Abonnement (phase 2c) : `record_attempt` est redéfinie ici pour y ajouter
+  // le contrôle du droit d'accès, et reprend donc la porte de publication de
+  // l'exercice — même raison qu'au-dessus, une publication est globale. Le
+  // droit d'accès, lui, se calcule entièrement sur app_now.
+  'supabase/migrations/20261107100000_subscriptions.sql',
   'supabase/seed.sql',
 ];
 

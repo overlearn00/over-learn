@@ -393,6 +393,20 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"stripe_events": {
+                  Row: {
+                    "id": string,"received_at": string,"type": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "id": string,"received_at"?: string,"type": string
+                  }
+                  Update: {
+                    "id"?: string,"received_at"?: string,"type"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"student_badges": {
                   Row: {
                     "awarded_at": string,"badge_code": string,"child_id": string
@@ -432,6 +446,26 @@ isOneToOne: false
                   }
                   Relationships: [
                     
+                  ]
+                },"subscriptions": {
+                  Row: {
+                    "cancel_at": string | null,"child_count": number,"created_at": string,"current_period_end": string | null,"parent_id": string,"price_lookup_key": string | null,"status": Database["public"]['Enums']["subscription_status"],"stripe_customer_id": string | null,"stripe_subscription_id": string | null,"trial_end": string | null,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "cancel_at"?: string | null,"child_count"?: number,"created_at"?: string,"current_period_end"?: string | null,"parent_id": string,"price_lookup_key"?: string | null,"status"?: Database["public"]['Enums']["subscription_status"],"stripe_customer_id"?: string | null,"stripe_subscription_id"?: string | null,"trial_end"?: string | null,"updated_at"?: string
+                  }
+                  Update: {
+                    "cancel_at"?: string | null,"child_count"?: number,"created_at"?: string,"current_period_end"?: string | null,"parent_id"?: string,"price_lookup_key"?: string | null,"status"?: Database["public"]['Enums']["subscription_status"],"stripe_customer_id"?: string | null,"stripe_subscription_id"?: string | null,"trial_end"?: string | null,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "subscriptions_parent_id_fkey"
+      columns: ["parent_id"]
+isOneToOne: true
+      referencedRelation: "parents"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"texts": {
                   Row: {
@@ -505,7 +539,10 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "account_state":
+            "access_state":
+{ Args: { "p_parent_id"?: string }; Returns: Json
+                           },
+"account_state":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
 "app_now":
@@ -571,6 +608,9 @@ isOneToOne: false
 "exercise_choices_consistent":
 { Args: { "p_content": Json,"p_correct_choice_id": string }; Returns: boolean
                            },
+"has_active_access":
+{ Args: { "p_parent_id": string }; Returns: boolean
+                           },
 "has_fr":
 { Args: { "p_value": Json }; Returns: boolean
                            },
@@ -579,6 +619,11 @@ isOneToOne: false
                            },
 "is_staff":
 { Args: { "p_roles": (Database["public"]['Enums']["staff_role"])[] }; Returns: boolean
+                           },
+"maintenance_jobs":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "active": boolean,"jobname": string,"schedule": string
+            }[]
                            },
 "mark_notifications_read":
 { Args: Record<PropertyKey, never>; Returns: number
@@ -616,6 +661,9 @@ isOneToOne: false
 "set_parent_pin":
 { Args: { "p_current_pin"?: string,"p_new_pin": string }; Returns: string
                            },
+"staff_exercise_answer":
+{ Args: { "p_exercise_id": string }; Returns: string
+                           },
 "start_attempt_session":
 { Args: { "p_child_id": string,"p_kind": Database["public"]['Enums']["attempt_session_kind"],"p_level_code"?: string,"p_subject_code"?: string,"p_text_id"?: string }; Returns: string
                            },
@@ -624,7 +672,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "attempt_outcome": "answered"|"skipped"|"abandoned","attempt_session_kind": "placement"|"practice"|"review","content_status": "draft"|"review"|"published"|"archived","exercise_type": "reformulation"|"comprehension"|"positioning","legal_document_type": "terms"|"privacy","school_cycle": "primaire"|"college"|"lycee","staff_role": "admin"|"editor"|"tutor"|"support"
+            "attempt_outcome": "answered"|"skipped"|"abandoned","attempt_session_kind": "placement"|"practice"|"review","content_status": "draft"|"review"|"published"|"archived","exercise_type": "reformulation"|"comprehension"|"positioning","legal_document_type": "terms"|"privacy","school_cycle": "primaire"|"college"|"lycee","staff_role": "admin"|"editor"|"tutor"|"support","subscription_status": "trialing"|"active"|"past_due"|"canceled"|"incomplete"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -740,7 +788,7 @@ export type CompositeTypes<
 export const Constants = {
   "public": {
           Enums: {
-            "attempt_outcome": ["answered", "skipped", "abandoned"],"attempt_session_kind": ["placement", "practice", "review"],"content_status": ["draft", "review", "published", "archived"],"exercise_type": ["reformulation", "comprehension", "positioning"],"legal_document_type": ["terms", "privacy"],"school_cycle": ["primaire", "college", "lycee"],"staff_role": ["admin", "editor", "tutor", "support"]
+            "attempt_outcome": ["answered", "skipped", "abandoned"],"attempt_session_kind": ["placement", "practice", "review"],"content_status": ["draft", "review", "published", "archived"],"exercise_type": ["reformulation", "comprehension", "positioning"],"legal_document_type": ["terms", "privacy"],"school_cycle": ["primaire", "college", "lycee"],"staff_role": ["admin", "editor", "tutor", "support"],"subscription_status": ["trialing", "active", "past_due", "canceled", "incomplete"]
           }
         }
 } as const

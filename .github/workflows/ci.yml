@@ -180,6 +180,9 @@ jobs:
       - name: Tests de bout en bout
         run: pnpm --filter @over-learn/web exec playwright test
 
+      - name: Webhook Stripe (serveur dédié, clés de test factices)
+        run: pnpm --filter @over-learn/web exec playwright test --config playwright.webhook.config.ts
+
       - name: Rapport Playwright (en cas d'échec)
         if: failure()
         uses: actions/upload-artifact@v4

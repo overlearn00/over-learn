@@ -94,3 +94,22 @@ export const appUrl = (): string => {
   if (vercel) return `https://${vercel}`;
   return 'http://127.0.0.1:3000';
 };
+
+/**
+ * STRIPE, EN MODE TEST.
+ *
+ * Les deux valeurs sont OPTIONNELLES, volontairement. Tant qu'elles manquent,
+ * le paiement est simplement indisponible : l'écran le dit, et le reste de
+ * l'application fonctionne. Les rendre obligatoires empêcherait de démarrer le
+ * projet en local et ferait échouer la CI pour une fonction qui n'est pas
+ * encore branchée.
+ *
+ * La clé secrète ne quitte jamais le serveur : aucune n'est préfixée
+ * NEXT_PUBLIC_, et la barrière « rien en dur » refuse qu'elle le soit un jour.
+ */
+export const stripeSecretKey = (): string | undefined => optional('STRIPE_SECRET_KEY');
+
+export const stripeWebhookSecret = (): string | undefined => optional('STRIPE_WEBHOOK_SECRET');
+
+/** Le paiement est-il branché ? Un écran honnête doit pouvoir répondre non. */
+export const stripeIsConfigured = (): boolean => Boolean(stripeSecretKey());
