@@ -1,10 +1,182 @@
 /* GÉNÉRÉ depuis packages/design-tokens/tokens.json — ne pas éditer.
    Régénérer avec : pnpm tokens:build */
 export const tokenMeta = {
-  "name": "over-learn-neutral-placeholder",
-  "version": "0.1.0",
-  "isPlaceholderTheme": true
+  "name": "over-learn-charte-v2",
+  "version": "1.0.0",
+  "isPlaceholderTheme": false,
+  "source": "docs/sources/design/Charte graphique — Over’learn.html",
+  "$comment": "isPlaceholderTheme passe à faux : ces couleurs ne sont plus un décor d'attente, elles viennent de la charte. Elles restent susceptibles d'ajustement après tests avec de vrais élèves — mais l'ajustement se fait ICI, et nulle part ailleurs."
 } as const;
+
+/**
+ * Les deux modes de la charte, valeurs résolues. La page de preuve s'en sert
+ * pour afficher les pastilles : aucune couleur n'y est donc écrite à la main,
+ * et une valeur modifiée dans tokens.json se voit sans toucher au JSX.
+ */
+export const paletteModes = [
+  {
+    "mode": "light",
+    "colors": {
+      "surface.page": "#FAF7F2",
+      "surface.card": "#FFFFFF",
+      "surface.sunken": "#F1EBE1",
+      "surface.inverse": "#2E3457",
+      "surface.brand-subtle": "#E6DDEC",
+      "surface.accent-subtle": "#F5A38F",
+      "surface.celebrate": "#F4C95D",
+      "text.primary": "#232049",
+      "text.secondary": "#5A5678",
+      "text.muted": "#5A5678",
+      "text.on-inverse": "#FAF7F2",
+      "text.on-celebrate": "#1D2140",
+      "text.link": "#2E3457",
+      "text.brand": "#2E3457",
+      "text.accent": "#B8442B",
+      "brand.primary": "#2E3457",
+      "brand.primary-hover": "#1D2140",
+      "brand.on-primary": "#FAF7F2",
+      "brand.accent": "#E8735A",
+      "brand.accent-hover": "#E26A50",
+      "brand.on-accent": "#1D2140",
+      "border.subtle": "rgba(35, 32, 73, 0.12)",
+      "border.default": "rgba(35, 32, 73, 0.28)",
+      "border.strong": "#2E3457",
+      "nav.bg": "#2E3457",
+      "nav.fg": "#FAF7F2",
+      "nav.fg-active": "#F4C95D",
+      "track.bg": "#D9D2C4",
+      "track.fill": "#2E3457",
+      "feedback.success.fg": "#2F7D6B",
+      "feedback.success.bg": "#F0F7F4",
+      "feedback.success.solid": "#2F7D6B",
+      "feedback.success.on-solid": "#FFFFFF",
+      "feedback.error.fg": "#B3402F",
+      "feedback.error.bg": "#FCEDEA",
+      "feedback.error.solid": "#B3402F",
+      "feedback.error.on-solid": "#FFFFFF",
+      "feedback.warning.fg": "#1D2140",
+      "feedback.warning.bg": "#F4C95D",
+      "feedback.warning.solid": "#F4C95D",
+      "feedback.warning.on-solid": "#1D2140",
+      "feedback.info.fg": "#2E3457",
+      "feedback.info.bg": "#E6DDEC",
+      "feedback.info.solid": "#E6DDEC",
+      "feedback.info.on-solid": "#2E3457",
+      "focus.ring": "#2E3457",
+      "avatar.bg": "#E6DDEC",
+      "avatar.outline": "rgba(35, 32, 73, 0.3)",
+      "avatar.skin.1": "#F6DFCB",
+      "avatar.skin.2": "#EBC7A3",
+      "avatar.skin.3": "#D9A97C",
+      "avatar.skin.4": "#C08A5D",
+      "avatar.skin.5": "#A06A44",
+      "avatar.skin.6": "#7F4E31",
+      "avatar.skin.7": "#5E3722",
+      "avatar.skin.8": "#3E2518",
+      "avatar.hair.1": "#1C1A17",
+      "avatar.hair.2": "#3E2518",
+      "avatar.hair.3": "#7F4E31",
+      "avatar.hair.4": "#C9A47A",
+      "avatar.outfit.streetwear.1": "#1C1C22",
+      "avatar.outfit.streetwear.2": "#3A3A44",
+      "avatar.outfit.streetwear.3": "#E8735A",
+      "avatar.outfit.gothique.1": "#14101F",
+      "avatar.outfit.gothique.2": "#3D1F3F",
+      "avatar.outfit.gothique.3": "#8B6F9E",
+      "avatar.outfit.classique.1": "#2E3457",
+      "avatar.outfit.classique.2": "#FAF7F2",
+      "avatar.outfit.classique.3": "#C9A47A",
+      "avatar.outfit.boheme.1": "#C97B5A",
+      "avatar.outfit.boheme.2": "#9DAE8F",
+      "avatar.outfit.boheme.3": "#F4C95D",
+      "avatar.outfit.sportif.1": "#3B4CCA",
+      "avatar.outfit.sportif.2": "#FAF7F2",
+      "avatar.outfit.sportif.3": "#E8735A"
+    }
+  },
+  {
+    "mode": "dark",
+    "colors": {
+      "surface.page": "#1A1830",
+      "surface.card": "#232049",
+      "surface.sunken": "#2A2750",
+      "surface.inverse": "#1D2140",
+      "surface.brand-subtle": "#322C4D",
+      "surface.accent-subtle": "#3C2733",
+      "surface.celebrate": "#F4C95D",
+      "text.primary": "#F2EFE9",
+      "text.secondary": "#C9C5DE",
+      "text.muted": "#C9C5DE",
+      "text.on-inverse": "#FAF7F2",
+      "text.on-celebrate": "#1D2140",
+      "text.link": "#B9C0E0",
+      "text.brand": "#B9C0E0",
+      "text.accent": "#F5A38F",
+      "brand.primary": "#B9C0E0",
+      "brand.primary-hover": "#D5DAEE",
+      "brand.on-primary": "#1D2140",
+      "brand.accent": "#F5A38F",
+      "brand.accent-hover": "#E8735A",
+      "brand.on-accent": "#1D2140",
+      "border.subtle": "rgba(242, 239, 233, 0.14)",
+      "border.default": "rgba(242, 239, 233, 0.32)",
+      "border.strong": "#B9C0E0",
+      "nav.bg": "#1D2140",
+      "nav.fg": "#FAF7F2",
+      "nav.fg-active": "#F4C95D",
+      "track.bg": "#3A3660",
+      "track.fill": "#B9C0E0",
+      "feedback.success.fg": "#9FD8C7",
+      "feedback.success.bg": "#1E3B35",
+      "feedback.success.solid": "#9FD8C7",
+      "feedback.success.on-solid": "#1E3B35",
+      "feedback.error.fg": "#F2B5AA",
+      "feedback.error.bg": "#3D201A",
+      "feedback.error.solid": "#F2B5AA",
+      "feedback.error.on-solid": "#3D201A",
+      "feedback.warning.fg": "#F4C95D",
+      "feedback.warning.bg": "#2A2750",
+      "feedback.warning.solid": "#F4C95D",
+      "feedback.warning.on-solid": "#1D2140",
+      "feedback.info.fg": "#D6C9E2",
+      "feedback.info.bg": "#322C4D",
+      "feedback.info.solid": "#D6C9E2",
+      "feedback.info.on-solid": "#322C4D",
+      "focus.ring": "#F4C95D",
+      "avatar.bg": "#322C4D",
+      "avatar.outline": "rgba(242, 239, 233, 0.32)",
+      "avatar.skin.1": "#F6DFCB",
+      "avatar.skin.2": "#EBC7A3",
+      "avatar.skin.3": "#D9A97C",
+      "avatar.skin.4": "#C08A5D",
+      "avatar.skin.5": "#A06A44",
+      "avatar.skin.6": "#7F4E31",
+      "avatar.skin.7": "#5E3722",
+      "avatar.skin.8": "#3E2518",
+      "avatar.hair.1": "#1C1A17",
+      "avatar.hair.2": "#3E2518",
+      "avatar.hair.3": "#7F4E31",
+      "avatar.hair.4": "#C9A47A",
+      "avatar.outfit.streetwear.1": "#1C1C22",
+      "avatar.outfit.streetwear.2": "#3A3A44",
+      "avatar.outfit.streetwear.3": "#E8735A",
+      "avatar.outfit.gothique.1": "#14101F",
+      "avatar.outfit.gothique.2": "#3D1F3F",
+      "avatar.outfit.gothique.3": "#8B6F9E",
+      "avatar.outfit.classique.1": "#2E3457",
+      "avatar.outfit.classique.2": "#FAF7F2",
+      "avatar.outfit.classique.3": "#C9A47A",
+      "avatar.outfit.boheme.1": "#C97B5A",
+      "avatar.outfit.boheme.2": "#9DAE8F",
+      "avatar.outfit.boheme.3": "#F4C95D",
+      "avatar.outfit.sportif.1": "#3B4CCA",
+      "avatar.outfit.sportif.2": "#FAF7F2",
+      "avatar.outfit.sportif.3": "#E8735A"
+    }
+  }
+] as const;
+
+export type PaletteMode = (typeof paletteModes)[number]['mode'];
 
 export const semanticColorTokens = [
   {
@@ -24,6 +196,18 @@ export const semanticColorTokens = [
     "cssVar": "--color-surface-inverse"
   },
   {
+    "token": "surface.brand-subtle",
+    "cssVar": "--color-surface-brand-subtle"
+  },
+  {
+    "token": "surface.accent-subtle",
+    "cssVar": "--color-surface-accent-subtle"
+  },
+  {
+    "token": "surface.celebrate",
+    "cssVar": "--color-surface-celebrate"
+  },
+  {
     "token": "text.primary",
     "cssVar": "--color-text-primary"
   },
@@ -40,8 +224,44 @@ export const semanticColorTokens = [
     "cssVar": "--color-text-on-inverse"
   },
   {
+    "token": "text.on-celebrate",
+    "cssVar": "--color-text-on-celebrate"
+  },
+  {
     "token": "text.link",
     "cssVar": "--color-text-link"
+  },
+  {
+    "token": "text.brand",
+    "cssVar": "--color-text-brand"
+  },
+  {
+    "token": "text.accent",
+    "cssVar": "--color-text-accent"
+  },
+  {
+    "token": "brand.primary",
+    "cssVar": "--color-brand-primary"
+  },
+  {
+    "token": "brand.primary-hover",
+    "cssVar": "--color-brand-primary-hover"
+  },
+  {
+    "token": "brand.on-primary",
+    "cssVar": "--color-brand-on-primary"
+  },
+  {
+    "token": "brand.accent",
+    "cssVar": "--color-brand-accent"
+  },
+  {
+    "token": "brand.accent-hover",
+    "cssVar": "--color-brand-accent-hover"
+  },
+  {
+    "token": "brand.on-accent",
+    "cssVar": "--color-brand-on-accent"
   },
   {
     "token": "border.subtle",
@@ -56,12 +276,40 @@ export const semanticColorTokens = [
     "cssVar": "--color-border-strong"
   },
   {
+    "token": "nav.bg",
+    "cssVar": "--color-nav-bg"
+  },
+  {
+    "token": "nav.fg",
+    "cssVar": "--color-nav-fg"
+  },
+  {
+    "token": "nav.fg-active",
+    "cssVar": "--color-nav-fg-active"
+  },
+  {
+    "token": "track.bg",
+    "cssVar": "--color-track-bg"
+  },
+  {
+    "token": "track.fill",
+    "cssVar": "--color-track-fill"
+  },
+  {
     "token": "feedback.success.fg",
     "cssVar": "--color-feedback-success-fg"
   },
   {
     "token": "feedback.success.bg",
     "cssVar": "--color-feedback-success-bg"
+  },
+  {
+    "token": "feedback.success.solid",
+    "cssVar": "--color-feedback-success-solid"
+  },
+  {
+    "token": "feedback.success.on-solid",
+    "cssVar": "--color-feedback-success-on-solid"
   },
   {
     "token": "feedback.error.fg",
@@ -72,12 +320,12 @@ export const semanticColorTokens = [
     "cssVar": "--color-feedback-error-bg"
   },
   {
-    "token": "feedback.info.fg",
-    "cssVar": "--color-feedback-info-fg"
+    "token": "feedback.error.solid",
+    "cssVar": "--color-feedback-error-solid"
   },
   {
-    "token": "feedback.info.bg",
-    "cssVar": "--color-feedback-info-bg"
+    "token": "feedback.error.on-solid",
+    "cssVar": "--color-feedback-error-on-solid"
   },
   {
     "token": "feedback.warning.fg",
@@ -88,23 +336,163 @@ export const semanticColorTokens = [
     "cssVar": "--color-feedback-warning-bg"
   },
   {
+    "token": "feedback.warning.solid",
+    "cssVar": "--color-feedback-warning-solid"
+  },
+  {
+    "token": "feedback.warning.on-solid",
+    "cssVar": "--color-feedback-warning-on-solid"
+  },
+  {
+    "token": "feedback.info.fg",
+    "cssVar": "--color-feedback-info-fg"
+  },
+  {
+    "token": "feedback.info.bg",
+    "cssVar": "--color-feedback-info-bg"
+  },
+  {
+    "token": "feedback.info.solid",
+    "cssVar": "--color-feedback-info-solid"
+  },
+  {
+    "token": "feedback.info.on-solid",
+    "cssVar": "--color-feedback-info-on-solid"
+  },
+  {
     "token": "focus.ring",
     "cssVar": "--color-focus-ring"
+  },
+  {
+    "token": "avatar.bg",
+    "cssVar": "--color-avatar-bg"
+  },
+  {
+    "token": "avatar.outline",
+    "cssVar": "--color-avatar-outline"
+  },
+  {
+    "token": "avatar.skin.1",
+    "cssVar": "--color-avatar-skin-1"
+  },
+  {
+    "token": "avatar.skin.2",
+    "cssVar": "--color-avatar-skin-2"
+  },
+  {
+    "token": "avatar.skin.3",
+    "cssVar": "--color-avatar-skin-3"
+  },
+  {
+    "token": "avatar.skin.4",
+    "cssVar": "--color-avatar-skin-4"
+  },
+  {
+    "token": "avatar.skin.5",
+    "cssVar": "--color-avatar-skin-5"
+  },
+  {
+    "token": "avatar.skin.6",
+    "cssVar": "--color-avatar-skin-6"
+  },
+  {
+    "token": "avatar.skin.7",
+    "cssVar": "--color-avatar-skin-7"
+  },
+  {
+    "token": "avatar.skin.8",
+    "cssVar": "--color-avatar-skin-8"
+  },
+  {
+    "token": "avatar.hair.1",
+    "cssVar": "--color-avatar-hair-1"
+  },
+  {
+    "token": "avatar.hair.2",
+    "cssVar": "--color-avatar-hair-2"
+  },
+  {
+    "token": "avatar.hair.3",
+    "cssVar": "--color-avatar-hair-3"
+  },
+  {
+    "token": "avatar.hair.4",
+    "cssVar": "--color-avatar-hair-4"
+  },
+  {
+    "token": "avatar.outfit.streetwear.1",
+    "cssVar": "--color-avatar-outfit-streetwear-1"
+  },
+  {
+    "token": "avatar.outfit.streetwear.2",
+    "cssVar": "--color-avatar-outfit-streetwear-2"
+  },
+  {
+    "token": "avatar.outfit.streetwear.3",
+    "cssVar": "--color-avatar-outfit-streetwear-3"
+  },
+  {
+    "token": "avatar.outfit.gothique.1",
+    "cssVar": "--color-avatar-outfit-gothique-1"
+  },
+  {
+    "token": "avatar.outfit.gothique.2",
+    "cssVar": "--color-avatar-outfit-gothique-2"
+  },
+  {
+    "token": "avatar.outfit.gothique.3",
+    "cssVar": "--color-avatar-outfit-gothique-3"
+  },
+  {
+    "token": "avatar.outfit.classique.1",
+    "cssVar": "--color-avatar-outfit-classique-1"
+  },
+  {
+    "token": "avatar.outfit.classique.2",
+    "cssVar": "--color-avatar-outfit-classique-2"
+  },
+  {
+    "token": "avatar.outfit.classique.3",
+    "cssVar": "--color-avatar-outfit-classique-3"
+  },
+  {
+    "token": "avatar.outfit.boheme.1",
+    "cssVar": "--color-avatar-outfit-boheme-1"
+  },
+  {
+    "token": "avatar.outfit.boheme.2",
+    "cssVar": "--color-avatar-outfit-boheme-2"
+  },
+  {
+    "token": "avatar.outfit.boheme.3",
+    "cssVar": "--color-avatar-outfit-boheme-3"
+  },
+  {
+    "token": "avatar.outfit.sportif.1",
+    "cssVar": "--color-avatar-outfit-sportif-1"
+  },
+  {
+    "token": "avatar.outfit.sportif.2",
+    "cssVar": "--color-avatar-outfit-sportif-2"
+  },
+  {
+    "token": "avatar.outfit.sportif.3",
+    "cssVar": "--color-avatar-outfit-sportif-3"
   }
 ] as const;
 
-export const themelessTokens = [
+export const modelessTokens = [
   {
     "group": "typography",
     "token": "font.body",
     "cssVar": "--font-body",
-    "value": "'Atkinson Hyperlegible', 'Verdana', 'Tahoma', sans-serif"
+    "value": "var(--ol-font-lexend), 'Verdana', 'Tahoma', sans-serif"
   },
   {
     "group": "typography",
     "token": "font.heading",
     "cssVar": "--font-heading",
-    "value": "'Atkinson Hyperlegible', 'Verdana', 'Tahoma', sans-serif"
+    "value": "var(--ol-font-fraunces), 'Georgia', 'Times New Roman', serif"
   },
   {
     "group": "typography",
@@ -116,31 +504,49 @@ export const themelessTokens = [
     "group": "typography",
     "token": "text.body",
     "cssVar": "--text-body",
-    "value": "1.0625rem"
+    "value": "1rem"
   },
   {
     "group": "typography",
     "token": "text.body-small",
     "cssVar": "--text-body-small",
-    "value": "0.9375rem"
+    "value": "0.875rem"
+  },
+  {
+    "group": "typography",
+    "token": "text.label",
+    "cssVar": "--text-label",
+    "value": "0.875rem"
+  },
+  {
+    "group": "typography",
+    "token": "text.meta",
+    "cssVar": "--text-meta",
+    "value": "0.8125rem"
   },
   {
     "group": "typography",
     "token": "text.caption",
     "cssVar": "--text-caption",
-    "value": "0.8125rem"
+    "value": "0.75rem"
+  },
+  {
+    "group": "typography",
+    "token": "text.card-title",
+    "cssVar": "--text-card-title",
+    "value": "1.25rem"
   },
   {
     "group": "typography",
     "token": "text.title",
     "cssVar": "--text-title",
-    "value": "1.5rem"
+    "value": "1.625rem"
   },
   {
     "group": "typography",
     "token": "text.display",
     "cssVar": "--text-display",
-    "value": "2.375rem"
+    "value": "1.875rem"
   },
   {
     "group": "typography",
@@ -152,13 +558,67 @@ export const themelessTokens = [
     "group": "typography",
     "token": "leading.reading",
     "cssVar": "--leading-reading",
-    "value": "1.8"
+    "value": "1.9"
   },
   {
     "group": "typography",
     "token": "leading.title",
     "cssVar": "--leading-title",
-    "value": "1.25"
+    "value": "1.2"
+  },
+  {
+    "group": "typography",
+    "token": "weight.regular",
+    "cssVar": "--ol-weight-regular",
+    "value": "400"
+  },
+  {
+    "group": "typography",
+    "token": "weight.medium",
+    "cssVar": "--ol-weight-medium",
+    "value": "500"
+  },
+  {
+    "group": "typography",
+    "token": "weight.heading",
+    "cssVar": "--ol-weight-heading",
+    "value": "600"
+  },
+  {
+    "group": "typography",
+    "token": "weight.bold",
+    "cssVar": "--ol-weight-bold",
+    "value": "700"
+  },
+  {
+    "group": "typography",
+    "token": "tracking.title",
+    "cssVar": "--ol-tracking-title",
+    "value": "-0.01em"
+  },
+  {
+    "group": "typography",
+    "token": "font.reading-lexend",
+    "cssVar": "--font-reading-lexend",
+    "value": "var(--ol-font-lexend), 'Verdana', 'Tahoma', sans-serif"
+  },
+  {
+    "group": "typography",
+    "token": "font.reading-atkinson",
+    "cssVar": "--font-reading-atkinson",
+    "value": "var(--ol-font-atkinson), 'Verdana', 'Tahoma', sans-serif"
+  },
+  {
+    "group": "typography",
+    "token": "font.reading-opendyslexic",
+    "cssVar": "--font-reading-opendyslexic",
+    "value": "var(--ol-font-opendyslexic), 'Verdana', 'Tahoma', sans-serif"
+  },
+  {
+    "group": "space",
+    "token": "space.none",
+    "cssVar": "--spacing-none",
+    "value": "0rem"
   },
   {
     "group": "space",
@@ -174,9 +634,33 @@ export const themelessTokens = [
   },
   {
     "group": "space",
+    "token": "space.inline-tight",
+    "cssVar": "--spacing-inline-tight",
+    "value": "0.625rem"
+  },
+  {
+    "group": "space",
     "token": "space.inline-md",
     "cssVar": "--spacing-inline-md",
     "value": "1rem"
+  },
+  {
+    "group": "space",
+    "token": "space.inline-lg",
+    "cssVar": "--spacing-inline-lg",
+    "value": "1.25rem"
+  },
+  {
+    "group": "space",
+    "token": "space.stack-xs",
+    "cssVar": "--spacing-stack-xs",
+    "value": "0.25rem"
+  },
+  {
+    "group": "space",
+    "token": "space.stack-2xs",
+    "cssVar": "--spacing-stack-2xs",
+    "value": "0.375rem"
   },
   {
     "group": "space",
@@ -188,30 +672,90 @@ export const themelessTokens = [
     "group": "space",
     "token": "space.stack-md",
     "cssVar": "--spacing-stack-md",
-    "value": "1.5rem"
+    "value": "1rem"
   },
   {
     "group": "space",
     "token": "space.stack-lg",
     "cssVar": "--spacing-stack-lg",
+    "value": "2rem"
+  },
+  {
+    "group": "space",
+    "token": "space.stack-xl",
+    "cssVar": "--spacing-stack-xl",
     "value": "3rem"
+  },
+  {
+    "group": "space",
+    "token": "space.card-padding-block",
+    "cssVar": "--spacing-card-padding-block",
+    "value": "0.75rem"
+  },
+  {
+    "group": "space",
+    "token": "space.card-padding-inline",
+    "cssVar": "--spacing-card-padding-inline",
+    "value": "0.875rem"
+  },
+  {
+    "group": "space",
+    "token": "space.panel-padding",
+    "cssVar": "--spacing-panel-padding",
+    "value": "1rem"
+  },
+  {
+    "group": "space",
+    "token": "space.reading-padding",
+    "cssVar": "--spacing-reading-padding",
+    "value": "1.125rem"
+  },
+  {
+    "group": "space",
+    "token": "space.chip-padding-block",
+    "cssVar": "--spacing-chip-padding-block",
+    "value": "0.375rem"
+  },
+  {
+    "group": "space",
+    "token": "space.chip-padding-inline",
+    "cssVar": "--spacing-chip-padding-inline",
+    "value": "0.625rem"
   },
   {
     "group": "space",
     "token": "space.page-gutter",
     "cssVar": "--spacing-page-gutter",
-    "value": "1.5rem"
+    "value": "1.25rem"
+  },
+  {
+    "group": "space",
+    "token": "space.page-top",
+    "cssVar": "--spacing-page-top",
+    "value": "1.75rem"
+  },
+  {
+    "group": "shape",
+    "token": "radius.small",
+    "cssVar": "--radius-small",
+    "value": "0.375rem"
   },
   {
     "group": "shape",
     "token": "radius.control",
     "cssVar": "--radius-control",
-    "value": "0.5rem"
+    "value": "0.75rem"
   },
   {
     "group": "shape",
     "token": "radius.card",
     "cssVar": "--radius-card",
+    "value": "1rem"
+  },
+  {
+    "group": "shape",
+    "token": "radius.bubble",
+    "cssVar": "--radius-bubble",
     "value": "0.875rem"
   },
   {
@@ -225,6 +769,12 @@ export const themelessTokens = [
     "token": "border.hairline",
     "cssVar": "--ol-border-hairline",
     "value": "0.0625rem"
+  },
+  {
+    "group": "shape",
+    "token": "border.control",
+    "cssVar": "--ol-border-control",
+    "value": "0.09375rem"
   },
   {
     "group": "shape",
@@ -252,6 +802,42 @@ export const themelessTokens = [
   },
   {
     "group": "size",
+    "token": "size.control",
+    "cssVar": "--ol-size-control",
+    "value": "3rem"
+  },
+  {
+    "group": "size",
+    "token": "size.control-tall",
+    "cssVar": "--ol-size-control-tall",
+    "value": "3.25rem"
+  },
+  {
+    "group": "size",
+    "token": "size.nav-height",
+    "cssVar": "--ol-size-nav-height",
+    "value": "4.5rem"
+  },
+  {
+    "group": "size",
+    "token": "size.avatar-large",
+    "cssVar": "--ol-size-avatar-large",
+    "value": "5.25rem"
+  },
+  {
+    "group": "size",
+    "token": "size.avatar-small",
+    "cssVar": "--ol-size-avatar-small",
+    "value": "3.25rem"
+  },
+  {
+    "group": "size",
+    "token": "size.track-height",
+    "cssVar": "--ol-size-track-height",
+    "value": "0.375rem"
+  },
+  {
+    "group": "size",
     "token": "size.reading-measure",
     "cssVar": "--ol-size-reading-measure",
     "value": "68ch"
@@ -261,6 +847,12 @@ export const themelessTokens = [
     "token": "size.page-measure",
     "cssVar": "--ol-size-page-measure",
     "value": "64rem"
+  },
+  {
+    "group": "size",
+    "token": "size.child-measure",
+    "cssVar": "--ol-size-child-measure",
+    "value": "26rem"
   },
   {
     "group": "size",
@@ -304,6 +896,10 @@ export const componentTokens = [
     "cssVar": "--ol-button-primary-fg"
   },
   {
+    "token": "button.primary.bg-hover",
+    "cssVar": "--ol-button-primary-bg-hover"
+  },
+  {
     "token": "button.secondary.bg",
     "cssVar": "--ol-button-secondary-bg"
   },
@@ -314,6 +910,18 @@ export const componentTokens = [
   {
     "token": "button.secondary.border",
     "cssVar": "--ol-button-secondary-border"
+  },
+  {
+    "token": "button.accent.bg",
+    "cssVar": "--ol-button-accent-bg"
+  },
+  {
+    "token": "button.accent.fg",
+    "cssVar": "--ol-button-accent-fg"
+  },
+  {
+    "token": "button.accent.bg-hover",
+    "cssVar": "--ol-button-accent-bg-hover"
   },
   {
     "token": "button.radius",
@@ -332,6 +940,14 @@ export const componentTokens = [
     "cssVar": "--ol-button-min-size"
   },
   {
+    "token": "button.height",
+    "cssVar": "--ol-button-height"
+  },
+  {
+    "token": "button.height-tall",
+    "cssVar": "--ol-button-height-tall"
+  },
+  {
     "token": "card.bg",
     "cssVar": "--ol-card-bg"
   },
@@ -346,6 +962,102 @@ export const componentTokens = [
   {
     "token": "card.padding",
     "cssVar": "--ol-card-padding"
+  },
+  {
+    "token": "card.padding-block",
+    "cssVar": "--ol-card-padding-block"
+  },
+  {
+    "token": "card.padding-inline",
+    "cssVar": "--ol-card-padding-inline"
+  },
+  {
+    "token": "panel.bg",
+    "cssVar": "--ol-panel-bg"
+  },
+  {
+    "token": "panel.radius",
+    "cssVar": "--ol-panel-radius"
+  },
+  {
+    "token": "panel.padding",
+    "cssVar": "--ol-panel-padding"
+  },
+  {
+    "token": "outline-card.border",
+    "cssVar": "--ol-outline-card-border"
+  },
+  {
+    "token": "outline-card.width",
+    "cssVar": "--ol-outline-card-width"
+  },
+  {
+    "token": "bubble.bg",
+    "cssVar": "--ol-bubble-bg"
+  },
+  {
+    "token": "bubble.fg",
+    "cssVar": "--ol-bubble-fg"
+  },
+  {
+    "token": "bubble.radius",
+    "cssVar": "--ol-bubble-radius"
+  },
+  {
+    "token": "chip.bg",
+    "cssVar": "--ol-chip-bg"
+  },
+  {
+    "token": "chip.fg",
+    "cssVar": "--ol-chip-fg"
+  },
+  {
+    "token": "chip.radius",
+    "cssVar": "--ol-chip-radius"
+  },
+  {
+    "token": "chip.padding-block",
+    "cssVar": "--ol-chip-padding-block"
+  },
+  {
+    "token": "chip.padding-inline",
+    "cssVar": "--ol-chip-padding-inline"
+  },
+  {
+    "token": "celebrate.bg",
+    "cssVar": "--ol-celebrate-bg"
+  },
+  {
+    "token": "celebrate.fg",
+    "cssVar": "--ol-celebrate-fg"
+  },
+  {
+    "token": "nav.bg",
+    "cssVar": "--ol-nav-bg"
+  },
+  {
+    "token": "nav.fg",
+    "cssVar": "--ol-nav-fg"
+  },
+  {
+    "token": "nav.fg-active",
+    "cssVar": "--ol-nav-fg-active"
+  },
+  {
+    "token": "nav.height",
+    "cssVar": "--ol-nav-height"
+  },
+  {
+    "token": "track.bg",
+    "cssVar": "--ol-track-bg"
+  },
+  {
+    "token": "track.fill",
+    "cssVar": "--ol-track-fill"
+  },
+  {
+    "token": "track.height",
+    "cssVar": "--ol-track-height"
   },
   {
     "token": "field.bg",
@@ -380,8 +1092,48 @@ export const componentTokens = [
     "cssVar": "--ol-reading-measure"
   },
   {
+    "token": "reading.font-lexend",
+    "cssVar": "--ol-reading-font-lexend"
+  },
+  {
+    "token": "reading.font-atkinson",
+    "cssVar": "--ol-reading-font-atkinson"
+  },
+  {
+    "token": "reading.font-opendyslexic",
+    "cssVar": "--ol-reading-font-opendyslexic"
+  },
+  {
+    "token": "reading.padding",
+    "cssVar": "--ol-reading-padding"
+  },
+  {
+    "token": "reading.radius",
+    "cssVar": "--ol-reading-radius"
+  },
+  {
+    "token": "title.font",
+    "cssVar": "--ol-title-font"
+  },
+  {
+    "token": "title.weight",
+    "cssVar": "--ol-title-weight"
+  },
+  {
+    "token": "title.tracking",
+    "cssVar": "--ol-title-tracking"
+  },
+  {
+    "token": "logo.mark",
+    "cssVar": "--ol-logo-mark"
+  },
+  {
     "token": "page.measure",
     "cssVar": "--ol-page-measure"
+  },
+  {
+    "token": "child.measure",
+    "cssVar": "--ol-child-measure"
   },
   {
     "token": "form.measure",
@@ -402,5 +1154,129 @@ export const componentTokens = [
   {
     "token": "preview.width",
     "cssVar": "--ol-preview-width"
+  },
+  {
+    "token": "hero.bg",
+    "cssVar": "--ol-hero-bg"
+  },
+  {
+    "token": "hero.fg",
+    "cssVar": "--ol-hero-fg"
+  },
+  {
+    "token": "highlight.bg",
+    "cssVar": "--ol-highlight-bg"
+  },
+  {
+    "token": "highlight.fg",
+    "cssVar": "--ol-highlight-fg"
+  },
+  {
+    "token": "avatar.bg",
+    "cssVar": "--ol-avatar-bg"
+  },
+  {
+    "token": "avatar.outline",
+    "cssVar": "--ol-avatar-outline"
+  },
+  {
+    "token": "avatar.size-large",
+    "cssVar": "--ol-avatar-size-large"
+  },
+  {
+    "token": "avatar.size-small",
+    "cssVar": "--ol-avatar-size-small"
+  }
+] as const;
+
+/**
+ * Les huit teints de peau de l'avatar, dans l'ordre de la charte. Numérotés, et
+ * jamais nommés par une référence ethnique : c'est une décision de la charte,
+ * pas une précaution de langage.
+ */
+export const avatarSkinTokens = [
+  {
+    "token": "avatar.skin.1",
+    "number": 1,
+    "cssVar": "--color-avatar-skin-1"
+  },
+  {
+    "token": "avatar.skin.2",
+    "number": 2,
+    "cssVar": "--color-avatar-skin-2"
+  },
+  {
+    "token": "avatar.skin.3",
+    "number": 3,
+    "cssVar": "--color-avatar-skin-3"
+  },
+  {
+    "token": "avatar.skin.4",
+    "number": 4,
+    "cssVar": "--color-avatar-skin-4"
+  },
+  {
+    "token": "avatar.skin.5",
+    "number": 5,
+    "cssVar": "--color-avatar-skin-5"
+  },
+  {
+    "token": "avatar.skin.6",
+    "number": 6,
+    "cssVar": "--color-avatar-skin-6"
+  },
+  {
+    "token": "avatar.skin.7",
+    "number": 7,
+    "cssVar": "--color-avatar-skin-7"
+  },
+  {
+    "token": "avatar.skin.8",
+    "number": 8,
+    "cssVar": "--color-avatar-skin-8"
+  }
+] as const;
+
+/** Palettes vestimentaires de la charte : trois couleurs par style. */
+export const avatarOutfitPalettes = [
+  {
+    "style": "streetwear",
+    "cssVars": [
+      "--color-avatar-outfit-streetwear-1",
+      "--color-avatar-outfit-streetwear-2",
+      "--color-avatar-outfit-streetwear-3"
+    ]
+  },
+  {
+    "style": "gothique",
+    "cssVars": [
+      "--color-avatar-outfit-gothique-1",
+      "--color-avatar-outfit-gothique-2",
+      "--color-avatar-outfit-gothique-3"
+    ]
+  },
+  {
+    "style": "classique",
+    "cssVars": [
+      "--color-avatar-outfit-classique-1",
+      "--color-avatar-outfit-classique-2",
+      "--color-avatar-outfit-classique-3"
+    ]
+  },
+  {
+    "style": "boheme",
+    "cssVars": [
+      "--color-avatar-outfit-boheme-1",
+      "--color-avatar-outfit-boheme-2",
+      "--color-avatar-outfit-boheme-3"
+    ]
+  },
+  {
+    "style": "sportif",
+    "cssVars": [
+      "--color-avatar-outfit-sportif-1",
+      "--color-avatar-outfit-sportif-2",
+      "--color-avatar-outfit-sportif-3"
+    ]
   }
 ] as const;

@@ -35,7 +35,7 @@ select set_config(
 
 select lives_ok(
   $$select public.set_child_avatar('00000000-0000-4000-8000-00000003c001',
-      '{"skin":"teint-moyen","hair":"cheveux-courts"}')$$,
+      '{"skin":"teint-4","hair":"cheveux-courts"}')$$,
   'Les pièces libres sont acceptées'
 );
 
@@ -190,8 +190,13 @@ select is(
 
 -- Heures calmes couvrant l'heure courante du parent, dans SON fuseau : c'est
 -- le fuseau de la famille qui décide, pas celui du serveur.
+-- La fenêtre part de l'heure COURANTE et non de minuit. Avec un début figé à
+-- 0 h, la fenêtre devenait [0 h, 0 h[ — donc vide — chaque fois que la CI
+-- tournait à 23 h, et le test échouait une heure par jour.
 set local role postgres;
-update public.app_settings set value = '0' where key = 'notifications_quiet_hours_start';
+update public.app_settings
+   set value = to_jsonb(extract(hour from (now() at time zone 'Europe/Paris'))::integer)
+ where key = 'notifications_quiet_hours_start';
 update public.app_settings
    set value = to_jsonb(
          ((extract(hour from (now() at time zone 'Europe/Paris'))::integer + 1) % 24))
@@ -204,7 +209,9 @@ select is(
 );
 
 -- Fenêtre vide (début = fin) : les notifications repassent, et c'est le
--- plafond qui doit alors mordre.
+-- plafond qui doit alors mordre. Le DÉBUT est remis à zéro lui aussi, sinon la
+-- fenêtre resterait celle de l'heure courante et passerait minuit.
+update public.app_settings set value = '0' where key = 'notifications_quiet_hours_start';
 update public.app_settings set value = '0' where key = 'notifications_quiet_hours_end';
 update public.app_settings set value = '1' where key = 'notifications_max_per_week';
 

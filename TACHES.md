@@ -37,10 +37,80 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       donc rien à faire, mais c'est à vérifier après coup : ouvert, il
       donnerait accès au travail des enfants des comptes de test et à leur
       horloge
+- [x] 2026-11-08 — ~~**Design v0 — choisir un des trois thèmes**~~ —
+      **abandonné** : Aïda a livré la charte graphique v2 et les maquettes. Les
+      trois directions provisoires, la page `/dev/themes`, le cookie de thème
+      et le drapeau `OVERLEARN_DEV_THEMES` sont supprimés (ADR 0038). Les
+      captures `docs/screens/design-v0/` restent comme trace du travail.
+- [ ] **Design v1 — relire la PR** (branche `design-v1`) : la charte v2 est
+      appliquée, les deux écrans maquettés sont construits, l'onglet « Cours »,
+      les leçons, la pagination et l'avancement de lecture existent. Les
+      comparaisons maquette/écran sont dans
+      `docs/screens/design-v1/comparaison-*.png`
+
 - [ ] **Créer le compte Stripe en mode test** (Ibrahima) : seul parcours qui
       n'est pas vérifié de bout en bout — voir « phase 2, finitions »
 
 ## Fait
+
+### Design v1 — charte graphique v2 appliquée (branche `design-v1`, 2026-11-08)
+
+- [x] **Charte v2 dans `tokens.json`** : indigo, indigo profond, encre, corail,
+      corail doux, lilas, or, papier, carte, ligne translucide, teinte crème des
+      panneaux. Couleurs d'état de la charte (succès, erreur, attention, info),
+      huit teints de peau numérotés, cinq palettes vestimentaires. Trois couches
+      conservées, une seule palette, deux modes. 92 paires de contraste
+      vérifiées en AA, clair et sombre (ADR 0038)
+- [x] **Trois thèmes provisoires supprimés** : `/dev/themes`,
+      `lib/design-theme.ts`, le cookie `ol_design_theme` et le drapeau
+      `OVERLEARN_DEV_THEMES`
+- [x] **Fraunces auto-hébergée** (titres et moments clés uniquement), à côté de
+      Lexend, Atkinson Hyperlegible et OpenDyslexic. Aucun appel à un CDN de
+      polices ; licences OFL dans `apps/web/app/fonts/licences/`
+- [x] **Règles dys de la charte tenues par la CI** : barrière `lisibilite-dys`
+      — ni texte justifié, ni italique, ni capitales dans le code applicatif
+- [x] **Logotype** « Over’learn » en Fraunces, apostrophe corail, trois
+      variantes de fond. Le nom vient de `ui_strings`, jamais du code
+- [x] **Avatar refait** : huit teints, cinq palettes de tenue, formes rondes et
+      contours doux, sans visage. Deux défauts corrigés au passage —
+      `@theme static` (Tailwind supprimait les tokens non utilisés par une
+      classe) et `style={{ fill }}` au lieu de l'attribut `fill` (le `var()`
+      d'un attribut de présentation n'est pas résolu : la forme tombait en noir)
+- [x] **Accueil de l'élève et écran de lecture** construits d'après les
+      maquettes, comparaisons côte à côte dans `docs/screens/design-v1/`
+- [x] **Onglet « Cours »** : textes et leçons dans une seule bibliothèque,
+      filtres par type et par matière, avancement affiché
+- [x] **Type de contenu `lesson`** : schéma JSON versionné, table avec RLS,
+      flux de publication, historique et restauration, éditeur avec aperçu
+      téléphone, modèle CSV (une ligne par section), 35 tests pgTAP
+- [x] **Pagination et avancement de lecture** : `paginate_body`,
+      `resource_pages`, `reading_progress` (pages vues, pas un compteur),
+      `resume_reading`, `child_library` — tout en base, pour que les trois
+      clients découpent à l'identique (ADR 0039)
+- [x] **Exercice du jour et série en cours** : `daily_exercise` (rotation par
+      matière la moins récente) et `child_streak` (série vivante, pas la plus
+      longue jamais atteinte)
+- [x] **Toucher un mot pour l'écouter** (Web Speech API, rien ne sort de
+      l'appareil). Les définitions restent fermées derrière un réglage
+- [x] **Ton revu d'après la charte** : « Bien vu ! », « Pas tout à fait… »,
+      jamais « Faux » ; le nom devient « Over’learn »
+- [x] **Entrée en mode enfant qui revient à la page demandée** : sans cela,
+      « Reprendre une ressource » faisait perdre sa page à l'enfant quand le
+      verrou parental était encore ouvert
+- [x] **Guide d'Aïda** (`docs/guide-admin.md`) et section « Entrer dans
+      l'administration » du README
+- [x] **Espace professeur — les deux maquettes d'Aïda (pages 3 et 4 du PDF),
+      en composants partagés.** ⚠️ **LA LOGIQUE DU TUTORAT RESTE EN V2** :
+      réservation, visioconférence, Stripe Connect, vérification des profils —
+      rien n'est branché, rien n'est décidé. Ce qui existe : les briques
+      (pastille de décompte, carte de revenus, carte de prochain cours, cartes
+      de demande, carte de remplacement urgent, barre d'onglets, sélecteur de
+      jour, lignes de créneau, liste à cocher, boutons à deux états) dans la
+      bibliothèque commune, et une page d'aperçu `/dev/espace-professeur`
+      fermée par défaut (`OVERLEARN_TUTOR_PREVIEW`), qu'aucun écran ne
+      référence. Les montants perçus par un professeur viennent des réglages
+      `tutor_rate_individual_cents` et `tutor_rate_group2_cents` — **non
+      confirmés**
 
 ### Phase 4 — tests et simulation (fusionnée dans `main` le 2026-11-07, PR #9)
 
@@ -490,6 +560,87 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
 - [x] 2026-11-07 — **CI verte sur `main`** après chacune des trois fusions de
       la phase 2 (jobs `quality`, `database`, `e2e`)
 
+### Design v1 — relecture d'Ibrahima (2026-11-08)
+
+- [x] **Fraunces remise à sa place.** Les étiquettes de section (« Mes
+      matières », « Reprendre une ressource », « Demandes de réservation »,
+      « Mercredi : créneaux », « Types de cours proposés », « Matières ») et les
+      titres de ressource passent en Lexend 500. Elles étaient des `h2`, et la
+      règle de base met Fraunces sur tous les titres : la famille est désormais
+      redéclarée par la classe. Fraunces ne reste que sur les titres de page, le
+      titre de la carte d'exercice et du prochain cours, et le montant du mois
+- [x] **Libellé court de matière** (`subjects.short_label`, traduisible,
+      facultatif, repli sur le libellé complet) et écran `/admin/matieres` pour
+      le régler. « Mathématiques » tient maintenant dans un bouton étroit sans
+      césure
+- [x] **Écran de lecture repris** : le panneau « Confort de lecture » part dans
+      un écran à l'élève (`/enfant/reglages`), le texte occupe la hauteur
+      disponible, l'aide de l'avatar reprend la carte teintée de l'accueil, plus
+      de barre d'onglets (la sortie est « Retour »), et tourner la page se fait
+      par deux chevrons discrets à côté du compteur — plus de rangée de boutons
+      sous le texte
+- [x] **Accueil du professeur capturé en page entière** : la carte
+      « Remplacement urgent » tombe sous la ligne de flottaison, et la maquette
+      la montre
+- [x] **Disponibilités** : les trois matières en grille de largeurs égales, et
+      « Enregistrer mes disponibilités » collé au bas de l'écran (`sticky`,
+      zone sûre respectée)
+- [x] **`daily_exercise` prend le jour dans le fuseau de la famille**, comme
+      `child_streak`. Il le prenait dans celui du serveur : passé minuit UTC —
+      une heure du matin en France — l'exercice du jour changeait alors que la
+      journée de l'enfant n'était pas finie
+
+## À faire — espace professeur (V2)
+
+**Rien de ce qui suit n'est commencé, et rien ne doit l'être sans l'accord
+d'Ibrahima.** La design v1 n'a livré que des FORMES : deux maquettes assemblées
+avec les composants partagés, sur une page de chantier fermée par défaut.
+
+- [ ] **Confirmer les montants perçus par un professeur.** Aujourd'hui 15 €/h
+      en individuel et 21 €/h pour un collectif à deux élèves, affichés sur la
+      maquette. Ce sont des **décisions d'affaires non confirmées**, posées en
+      réglages (`tutor_rate_individual_cents`, `tutor_rate_group2_cents`) pour
+      qu'elles ne soient jamais à chercher dans le code.
+- [ ] **Modèle de données du tutorat** : professeur, disponibilités, créneau,
+      réservation, cours donné, versement. Rien n'existe en base.
+- [ ] **Réservation** : qui réserve, qui annule, sous quel délai, et ce qui
+      arrive à un cours non honoré.
+- [ ] **Visioconférence** : quel fournisseur, et ce qu'il voit des mineurs.
+      Point RGPD à part entière.
+- [ ] **Stripe Connect** : versements aux professeurs, statut (auto-entrepreneur
+      ou autre), facturation, seuils.
+- [ ] **Vérification des profils** : diplômes, casier judiciaire (bulletin
+      n° 3), et ce qu'on fait d'un refus.
+- [ ] **Le rôle `tutor` existe déjà** dans `staff_role` depuis la phase 0, sans
+      aucun droit associé. C'est par là que cela commencera.
+
+## À faire — design v1, suites
+
+- [ ] **Définition d'un mot touché** : les maquettes la promettent, elle n'est
+      pas faite. Le réglage `reading_word_definitions_enabled` est **fermé**,
+      et l'écran n'affiche la promesse que s'il est ouvert — plutôt qu'un
+      bouton qui ne fait rien. **Décision d'Aïda** : d'où viennent les
+      définitions (dictionnaire sous licence, rédaction interne, API tierce) ;
+      chacune a un coût et des conséquences RGPD différentes. Le jour où la
+      source existe, ouvrir le réglage et brancher l'appel.
+- [ ] **Questions rattachées à une leçon** : un texte peut porter des exercices
+      de compréhension, une leçon non. L'écran de lecture d'une leçon n'affiche
+      donc pas « Passer aux questions ». À décider avec Aïda : une leçon se
+      termine-t-elle par des questions, et sont-elles du même type ?
+- [ ] **Logotype définitif, baseline et taille minimale** : la charte les
+      laisse ouverts (« à définir après la maquette finale du logo »). Le
+      logotype actuel est le wordmark Fraunces avec l'apostrophe corail, dans
+      ses trois variantes de fond.
+- [ ] **Palette à revoir après les tests avec de vrais élèves** : la charte le
+      dit elle-même (« document de travail — palette et typographie sujettes à
+      ajustement »). Tout se change dans `tokens.json`, et nulle part ailleurs.
+- [ ] **Avatar dessiné par un illustrateur** : l'avatar actuel est provisoire
+      (formes rondes, contours doux, sans visage). Les dessins se brancheront
+      sur les mêmes clés de forme — un changement de données, pas de code.
+- [ ] **Captures du guide d'Aïda** : `docs/guide-admin.md` renvoie aux captures
+      de `docs/screens/design-v1/` plutôt que d'en embarquer. À reprendre si
+      Aïda préfère des images dans le guide lui-même.
+
 ## Décisions à trancher
 
 - [x] ~~Niveaux du MVP~~ — **tranché le 2026-11-06 : CP→Terminale**, le Pitch
@@ -513,4 +664,12 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
 
 ## Idées
 
-- (vide)
+- **Un « mode nuit » choisi par l'enfant** plutôt que suivi du système. Les
+  tokens portent déjà les deux modes et `data-theme` force l'un ou l'autre :
+  il ne manque qu'un réglage et un bouton. À ne pas démarrer sans l'accord
+  d'Ibrahima.
+- **Lire à voix haute depuis la page en cours**, et non depuis le début de la
+  ressource, quand l'élève revient sur une page déjà lue.
+- **Un indicateur « déjà lu » dans la bibliothèque**, distinct de la barre
+  d'avancement : aujourd'hui une ressource terminée affiche « Terminé », mais
+  rien ne dit quand.

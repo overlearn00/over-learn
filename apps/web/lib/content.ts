@@ -20,6 +20,15 @@ function pick(value: unknown, locale: Locale, fallback = ''): string {
 export interface Subject {
   code: string;
   label: string;
+  /**
+   * Libellé court, pour les boutons étroits (« Maths »).
+   *
+   * Repli sur le libellé complet : une matière sans libellé court s'affiche
+   * entière, et rien ne casse. C'est la colonne `subjects.short_label`, donc
+   * une donnée qu'Aïda règle depuis l'administration — pas une abréviation
+   * inventée par l'écran.
+   */
+  shortLabel: string;
 }
 
 export async function getActiveSubjects(
@@ -28,11 +37,14 @@ export async function getActiveSubjects(
 ): Promise<Subject[]> {
   const { data } = await client
     .from('subjects')
-    .select('code, label')
+    .select('code, label, short_label')
     .eq('is_active', true)
     .order('sort_order');
 
-  return (data ?? []).map((row) => ({ code: row.code, label: pick(row.label, locale, row.code) }));
+  return (data ?? []).map((row) => {
+    const label = pick(row.label, locale, row.code);
+    return { code: row.code, label, shortLabel: pick(row.short_label, locale, label) };
+  });
 }
 
 export interface Theme {

@@ -63,13 +63,38 @@ insert into public.texts (id, slug, subject_code, level_code, theme_slug, title,
   ('11111111-1111-4111-8111-111111111111',
    'courses-budget-demo', 'francais', '4e', 'vie-quotidienne',
    '{"fr":"Les courses de la semaine","en":"The weekly shopping"}',
-   '{"fr":"Samedi matin, Lina part faire les courses avec trente euros. Elle doit acheter de quoi préparer les repas de la semaine sans dépasser son budget. Au rayon fruits, elle hésite : les fraises coûtent cher, mais les pommes se gardent plus longtemps.","en":"On Saturday morning, Lina goes shopping with thirty euros. She has to buy enough to cook for the week without going over budget. In the fruit aisle she hesitates: strawberries are expensive, but apples keep longer."}',
+   '{"fr": "Samedi matin, Lina part faire les courses avec trente euros. Elle doit acheter de quoi préparer les repas de la semaine sans dépasser son budget. Au rayon fruits, elle hésite : les fraises coûtent cher, mais les pommes se gardent plus longtemps.\n\nAu rayon des pâtes, le calcul change. Le grand paquet coûte presque deux fois le prix du petit, mais il contient trois fois plus. Lina compare les prix au kilo, écrits en tout petit sous l’étiquette, et comprend que le grand paquet revient moins cher à chaque repas.\n\nÀ la caisse, il lui reste quatre euros. Elle repense aux fraises. Elle pourrait les prendre, mais il faudrait alors renoncer au fromage prévu pour mardi. Elle garde les quatre euros : la semaine n’est pas finie, et un imprévu coûte toujours quelque chose.\n\nAu rayon des conserves, une affiche annonce deux boîtes pour le prix d’une. Lina s’arrête. Elle n’avait pas prévu de haricots, et deux boîtes ne coûtent pas moins cher qu’une boîte dont elle n’a pas besoin. Elle repart sans les prendre.\n\nElle pèse ses fruits elle-même, sur la balance du rayon. L’étiquette sort avec un prix, et ce prix la surprend : elle avait pris plus de pommes qu’elle ne croyait. Elle en remet trois dans le bac, et l’étiquette repart avec le bon poids.\n\nEn rentrant, elle note sur un papier ce qu’elle a payé et ce qu’elle avait prévu. L’écart est de deux euros, en sa faveur. Ce papier, elle le gardera : la semaine prochaine, il lui dira où elle s’était trompée.\n\nLe samedi suivant, elle part avec la même somme et sa liste de la semaine passée. Elle sait déjà où regarder le prix au kilo, et quelles promotions ne sont pas des économies. Les courses lui prennent dix minutes de moins, et il lui reste six euros.", "en": "On Saturday morning, Lina goes shopping with thirty euros. She has to buy enough to cook for the week without going over budget. In the fruit aisle she hesitates: strawberries are expensive, but apples keep longer.\n\nIn the pasta aisle the sums change. The large pack costs almost twice the price of the small one, but it holds three times as much. Lina compares the price per kilo, printed very small under the label, and works out that the large pack costs less per meal.\n\nAt the till she has four euros left. She thinks about the strawberries again. She could buy them, but then she would have to give up the cheese planned for Tuesday. She keeps the four euros: the week is not over, and the unexpected always costs something.\n\nIn the tinned food aisle a sign offers two tins for the price of one. Lina stops. She had not planned on beans, and two tins are no cheaper than one tin she does not need. She walks on without them.\n\nShe weighs her fruit herself, on the scales in the aisle. The label prints a price, and the price surprises her: she had taken more apples than she thought. She puts three back, and the label prints again with the right weight.\n\nOn the way home she writes down what she paid and what she had planned. The gap is two euros, in her favour. She will keep that piece of paper: next week it will tell her where she went wrong.\n\nThe next Saturday she sets out with the same amount and last week''s list. She already knows where to look for the price per kilo, and which offers are not savings at all. The shopping takes her ten minutes less, and she has six euros left."}',
    'published', true),
   ('22222222-2222-4222-8222-222222222222',
    'draft-not-visible-demo', 'anglais', '3e', 'pop-culture',
    '{"fr":"Brouillon invisible","en":"Hidden draft"}',
    '{"fr":"Ce texte est en brouillon : aucun client ne doit pouvoir le lire.","en":"This text is a draft: no client should be able to read it."}',
    'draft', true);
+
+-- --------------------------------------------------------- leçons (démo)
+-- Trois sections, donc trois pages pour l'élève. Le découpage est celui de
+-- l'autrice : c'est tout l'intérêt d'une leçon par rapport à un texte.
+insert into public.lessons (id, slug, subject_code, level_code, title, content, status, is_demo) values
+  ('33333333-3333-4333-8333-333333333333',
+   'pourcentages-demo', 'maths', '4e',
+   '{"fr":"Lire un pourcentage","en":"Reading a percentage"}',
+   '{"fr":{"summary":"À quoi sert un pourcentage, et comment le lire sans se tromper.",
+           "sections":[
+             {"kind":"notion","heading":"Ce qu''un pourcentage raconte",
+              "body":"Un pourcentage compare une partie à un tout ramené à cent. « 20 % des élèves » veut dire : sur cent élèves, vingt. Le nombre ne dit rien tant qu''on ignore de quoi il est le pourcentage.\n\nC''est pour cela qu''un pourcentage sans son tout ne veut rien dire. « Les ventes ont augmenté de 50 % » : cinquante pour cent de quoi, et sur quelle période ?"},
+             {"kind":"exemple","heading":"Un exemple chiffré",
+              "body":"Un pull coûte 40 euros. Il est soldé à 25 %. La remise vaut 25 sur 100 de 40 euros, soit 10 euros. Le pull coûte donc 30 euros.\n\nAttention au piège : une remise de 25 % suivie d''une remise de 10 % ne fait pas 35 %. La seconde remise s''applique au prix DÉJÀ baissé."},
+             {"kind":"astuce","heading":"Le réflexe qui sauve",
+              "body":"Avant de calculer, demande-toi toujours : pourcentage DE QUOI ? Écris le tout à côté du pourcentage. Les erreurs de pourcentage viennent presque toujours de là, et pas du calcul."}]},
+     "en":{"summary":"What a percentage is for, and how to read one without getting it wrong.",
+           "sections":[
+             {"kind":"notion","heading":"What a percentage says",
+              "body":"A percentage compares a part to a whole scaled to one hundred. \"20% of pupils\" means: out of one hundred pupils, twenty. The number says nothing until you know what it is a percentage of.\n\nThat is why a percentage without its whole means nothing. \"Sales rose by 50%\": fifty per cent of what, and over what period?"},
+             {"kind":"exemple","heading":"A worked example",
+              "body":"A jumper costs 40 euros. It is reduced by 25%. The discount is 25 out of 100 of 40 euros, so 10 euros. The jumper costs 30 euros.\n\nMind the trap: a 25% discount followed by a 10% discount is not 35%. The second discount applies to the ALREADY reduced price."},
+             {"kind":"astuce","heading":"The habit that saves you",
+              "body":"Before you calculate, always ask: a percentage OF WHAT? Write the whole down next to the percentage. Percentage mistakes almost always come from there, not from the arithmetic."}]}}',
+   'published', true);
 
 -- --------------------------------------------------------- exercices (démo)
 -- Nouveau modèle : une colonne `content` par langue, validée par le schéma

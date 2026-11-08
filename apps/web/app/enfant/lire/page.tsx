@@ -1,93 +1,161 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
+import { ChildShell } from '@/components/child-shell';
 import { Paywall } from '@/components/paywall';
-import { Shell } from '@/components/shell';
-import { Card } from '@/components/ui';
-import { getThemes, listTexts } from '@/lib/content';
+import { ProgressBar } from '@/components/progress-bar';
+import { getActiveSubjects } from '@/lib/content';
 import { getPage } from '@/lib/i18n';
-import { getActiveChild, isParentUnlocked, requireOnboardedParent } from '@/lib/session';
+import { getChildLibrary, resourceHref, type ResourceType } from '@/lib/resources';
+import {
+  childEntryPath,
+  getActiveChild,
+  isParentUnlocked,
+  requireOnboardedParent,
+} from '@/lib/session';
 
 /**
- * LISTE DES TEXTES, filtrée par thème.
+ * ONGLET « COURS » — la bibliothèque de l'élève.
  *
- * Le filtre passe par l'URL et non par un état client : un thème choisi reste
- * dans l'adresse, donc dans l'historique et dans un signet. C'est aussi ce qui
- * permet au parent de retrouver ce que son enfant lisait.
+ * Textes thématiques ET leçons, dans une seule liste. Les maquettes montrent
+ * les deux côte à côte (« Anglais · Texte thématique », « Maths · Leçon ») :
+ * l'enfant cherche quelque chose à lire, pas un type de contenu.
+ *
+ * LA LISTE VIENT DE LA BASE (`child_library`), avec l'avancement déjà joint.
+ * Deux requêtes côté web obligeraient à trier et fusionner dans l'écran, et
+ * chaque client le ferait un peu différemment.
+ *
+ * Les filtres passent par l'URL et non par un état client : un filtre choisi
+ * reste dans l'adresse, donc dans l'historique et dans un signet. C'est aussi
+ * ce qui permet au parent de retrouver ce que son enfant lisait.
  */
 export const dynamic = 'force-dynamic';
 
-export default async function ReadListPage({
+const FILTERS: readonly { key: string; type?: ResourceType; labelKey: string }[] = [
+  { key: 'tout', labelKey: 'courses.filter.all' },
+  { key: 'textes', type: 'text', labelKey: 'courses.filter.texts' },
+  { key: 'lecons', type: 'lesson', labelKey: 'courses.filter.lessons' },
+];
+
+export default async function CoursesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ theme?: string }>;
+  searchParams: Promise<{ type?: string; matiere?: string }>;
 }) {
   const { client, userId, state } = await requireOnboardedParent();
   const { locale, t } = await getPage(client, state.locale);
 
-  if (await isParentUnlocked(userId)) redirect('/enfant/entrer');
+  if (await isParentUnlocked(userId)) redirect(childEntryPath('/enfant/lire'));
 
   const child = await getActiveChild(client, userId, locale);
   if (!child) redirect('/qui-joue');
 
-  // Droit d'accès : la base tranche, l'écran se contente d'obéir. Les mêmes
-  // fonctions refuseraient la série de toute façon, mais afficher une liste
-  // d'exercices qu'on ne peut pas commencer serait une promesse en l'air.
+  // Droit d'accès : la base tranche, l'écran se contente d'obéir. Afficher une
+  // bibliothèque qu'on ne peut pas ouvrir serait une promesse en l'air.
   const { data: access } = await client.rpc('access_state');
   if ((access as { has_access?: boolean } | null)?.has_access === false) {
     return (
-      <Shell childMode client={client} locale={locale} signedIn t={t}>
-        <h1>{t('read.title')}</h1>
+      <ChildShell t={t} tab="courses">
+        <h1 className="ol-screen-title">{t('courses.title')}</h1>
         <Paywall t={t} />
-      </Shell>
+      </ChildShell>
     );
   }
 
-  const { theme } = await searchParams;
-  const themes = await getThemes(client, locale);
-  const texts = await listTexts(client, locale, {
-    levelCode: child.level_code,
-    ...(theme ? { themeSlug: theme } : {}),
-  });
+  const { type: typeParam, matiere } = await searchParams;
+  const active = FILTERS.find((filter) => filter.key === typeParam) ?? FILTERS[0]!;
+
+  const [subjects, entries] = await Promise.all([
+    getActiveSubjects(client, locale),
+    getChildLibrary(client, locale, child.id, {
+      ...(active.type ? { type: active.type } : {}),
+      ...(matiere ? { subjectCode: matiere } : {}),
+    }),
+  ]);
+
+  const subjectLabel = new Map(subjects.map((subject) => [subject.code, subject.label]));
+  const keep = (next: Record<string, string | undefined>): string => {
+    const query = new URLSearchParams();
+    const merged = { type: typeParam, matiere, ...next };
+    for (const [key, value] of Object.entries(merged)) {
+      if (value) query.set(key, value);
+    }
+    const suffix = query.toString();
+    return suffix ? `/enfant/lire?${suffix}` : '/enfant/lire';
+  };
 
   return (
-    <Shell childMode client={client} locale={locale} signedIn t={t}>
-      <h1>{t('read.title')}</h1>
+    <ChildShell t={t} tab="courses">
+      <header className="ol-section">
+        <h1 className="ol-screen-title">{t('courses.title')}</h1>
+        <p className="ol-card-meta">{t('courses.intro')}</p>
+      </header>
 
-      <nav aria-label={t('read.theme')} className="ol-row">
-        <Link className="ol-button" href="/enfant/lire">
-          {t('read.theme.all')}
-        </Link>
-        {themes.map((item) => (
-          <Link className="ol-button" href={`/enfant/lire?theme=${item.slug}`} key={item.slug}>
-            {item.label}
+      {/* Filtre par type. L'état actif ne repose pas sur la couleur seule :
+          `aria-current` le dit, et la pastille change de fond. */}
+      <nav aria-label={t('courses.filter.all')} className="ol-chip-row">
+        {FILTERS.map((filter) => (
+          <Link
+            className="ol-toolbar__button"
+            href={keep({ type: filter.key === 'tout' ? undefined : filter.key })}
+            key={filter.key}
+            {...(filter.key === active.key ? { 'aria-current': 'page' as const } : {})}
+          >
+            {t(filter.labelKey)}
           </Link>
         ))}
       </nav>
 
-      {texts.length === 0 ? (
-        <Card>
-          <p className="ol-muted">{t('read.empty')}</p>
-        </Card>
+      {/* Filtre par matière, avec les mêmes boutons que « Mes matières » sur
+          l'accueil : un même geste doit avoir une même apparence. */}
+      <nav aria-label={t('child.home.subjects')} className="ol-subject-row">
+        <Link
+          className="ol-subject-button"
+          href={keep({ matiere: undefined })}
+          {...(matiere ? {} : { 'aria-current': 'page' as const })}
+        >
+          {t('courses.filter.all')}
+        </Link>
+        {subjects.map((subject) => (
+          <Link
+            className="ol-subject-button"
+            href={keep({ matiere: subject.code })}
+            key={subject.code}
+            {...(matiere === subject.code ? { 'aria-current': 'page' as const } : {})}
+          >
+            {subject.shortLabel}
+          </Link>
+        ))}
+      </nav>
+
+      {entries.length === 0 ? (
+        <p className="ol-card-meta">{t('courses.empty')}</p>
       ) : (
         <ul className="ol-list">
-          {texts.map((text) => (
-            <li key={text.id}>
-              <Card>
-                <h2>{text.title}</h2>
-                <Link className="ol-button ol-button--primary" href={`/enfant/lire/${text.slug}`}>
-                  {t('read.open')}
-                </Link>
-              </Card>
+          {entries.map((entry) => (
+            <li key={`${entry.type}-${entry.id}`}>
+              <Link
+                className="ol-resource-card"
+                href={resourceHref(entry.type, entry.slug, entry.lastPage)}
+              >
+                <h2 className="ol-resource-card__title">{entry.title}</h2>
+                <span className="ol-card-meta">
+                  {t('resource.meta', {
+                    subject: subjectLabel.get(entry.subjectCode) ?? '',
+                    type: t(`resource.type.${entry.type}`),
+                  })}
+                </span>
+                {entry.summary ? <span className="ol-card-meta">{entry.summary}</span> : null}
+                <ProgressBar
+                  completed={entry.completed}
+                  read={entry.pagesRead}
+                  t={t}
+                  total={entry.pagesTotal}
+                />
+              </Link>
             </li>
           ))}
         </ul>
       )}
-
-      <nav className="ol-row">
-        <Link className="ol-button" href="/enfant">
-          {t('common.back')}
-        </Link>
-      </nav>
-    </Shell>
+    </ChildShell>
   );
 }

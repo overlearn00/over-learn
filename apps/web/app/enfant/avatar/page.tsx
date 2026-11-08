@@ -2,10 +2,15 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { saveAvatarAction } from '@/app/enfant/avatar/actions';
 import { Avatar, type AvatarChoice } from '@/components/avatar';
-import { Shell } from '@/components/shell';
+import { ChildShell } from '@/components/child-shell';
 import { Card, FormStatus, Submit } from '@/components/ui';
 import { getPage } from '@/lib/i18n';
-import { getActiveChild, isParentUnlocked, requireOnboardedParent } from '@/lib/session';
+import {
+  childEntryPath,
+  getActiveChild,
+  isParentUnlocked,
+  requireOnboardedParent,
+} from '@/lib/session';
 import { DEFAULT_LOCALE } from '@over-learn/i18n';
 
 /**
@@ -34,7 +39,7 @@ export default async function AvatarPage({
   const { client, userId, state } = await requireOnboardedParent();
   const { locale, t } = await getPage(client, state.locale);
 
-  if (await isParentUnlocked(userId)) redirect('/enfant/entrer');
+  if (await isParentUnlocked(userId)) redirect(childEntryPath('/enfant/avatar'));
 
   const child = await getActiveChild(client, userId, locale);
   if (!child) redirect('/qui-joue');
@@ -80,8 +85,8 @@ export default async function AvatarPage({
   }
 
   return (
-    <Shell childMode client={client} locale={locale} signedIn t={t}>
-      <h1>{t('avatar.title')}</h1>
+    <ChildShell t={t} tab="home">
+      <h1 className="ol-screen-title">{t('avatar.title')}</h1>
 
       <FormStatus errorKey={e} successKey={ok} t={t} />
 
@@ -158,6 +163,6 @@ export default async function AvatarPage({
           {t('common.back')}
         </Link>
       </nav>
-    </Shell>
+    </ChildShell>
   );
 }

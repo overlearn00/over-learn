@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { cookies } from 'next/headers';
 import { getDirection, resolveLocale } from '@over-learn/i18n';
+import { fontVariables } from '@/lib/fonts';
 import { LOCALE_COOKIE } from '@/lib/signed-cookie';
 import './globals.css';
 
@@ -20,7 +21,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   const locale = resolveLocale(store.get(LOCALE_COOKIE)?.value);
 
   return (
-    <html dir={getDirection(locale)} lang={locale}>
+    <html className={fontVariables} dir={getDirection(locale)} lang={locale}>
       <body>{children}</body>
     </html>
   );

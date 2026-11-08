@@ -1,10 +1,15 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { Shell } from '@/components/shell';
+import { ChildShell } from '@/components/child-shell';
 import { Card } from '@/components/ui';
 import { getActiveSubjects } from '@/lib/content';
 import { getPage } from '@/lib/i18n';
-import { getActiveChild, isParentUnlocked, requireOnboardedParent } from '@/lib/session';
+import {
+  childEntryPath,
+  getActiveChild,
+  isParentUnlocked,
+  requireOnboardedParent,
+} from '@/lib/session';
 
 /**
  * MES PROGRÈS, côté enfant.
@@ -31,7 +36,7 @@ export default async function ChildProgressPage() {
   const { client, userId, state } = await requireOnboardedParent();
   const { locale, t } = await getPage(client, state.locale);
 
-  if (await isParentUnlocked(userId)) redirect('/enfant/entrer');
+  if (await isParentUnlocked(userId)) redirect(childEntryPath('/enfant/progres'));
 
   const child = await getActiveChild(client, userId, locale);
   if (!child) redirect('/qui-joue');
@@ -42,8 +47,8 @@ export default async function ChildProgressPage() {
   const subjects = await getActiveSubjects(client, locale);
 
   return (
-    <Shell childMode client={client} locale={locale} signedIn t={t}>
-      <h1>{t('progress.title')}</h1>
+    <ChildShell t={t} tab="progress">
+      <h1 className="ol-screen-title">{t('progress.title')}</h1>
 
       {answered === 0 ? (
         <Card>
@@ -97,6 +102,6 @@ export default async function ChildProgressPage() {
           {t('child.menu.practice')}
         </Link>
       </nav>
-    </Shell>
+    </ChildShell>
   );
 }

@@ -17,7 +17,7 @@ import { acceptConsent, addFirstChild, createPin, signUpAndConfirm, uniqueEmail 
 async function enterChildMode(page: Page, name: string): Promise<void> {
   await page.goto('/qui-joue');
   await page.getByRole('button', { name: new RegExp(name) }).click();
-  await expect(page.getByRole('heading', { name: `Salut ${name} !` })).toBeVisible();
+  await expect(page.getByRole('heading', { name: `Salut ${name}` })).toBeVisible();
 }
 
 test("l'explication attend que la question soit réglée", async ({ page }) => {
@@ -29,7 +29,8 @@ test("l'explication attend que la question soit réglée", async ({ page }) => {
   await addFirstChild(page, 'Lina', '4e');
   await enterChildMode(page, 'Lina');
 
-  await page.getByRole('link', { name: 'Commencer' }).click();
+  // La barre d'onglets de la design v1 remplace les cartes de l'accueil.
+  await page.getByRole('link', { name: 'Exercices' }).click();
   await expect(page.getByRole('heading', { level: 1, name: "S'entraîner" })).toBeVisible();
 
   // Français : la matière du jeu de démonstration pour ce niveau.
@@ -51,7 +52,7 @@ test("l'explication attend que la question soit réglée", async ({ page }) => {
   await page.getByRole('radio').first().check();
   await page.getByRole('button', { name: 'Valider ma réponse' }).click();
 
-  await expect(page.getByText("C'est juste !")).toBeVisible();
+  await expect(page.getByText('Bien vu !')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Pourquoi' })).toBeVisible();
 
   // Question suivante, puis fin de série.

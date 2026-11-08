@@ -154,14 +154,14 @@ test('un fichier fautif donne un rapport, le fichier corrigé crée des brouillo
   await addFirstChild(page, 'Imane', '4e');
 
   await page.getByRole('button', { name: /Imane/ }).click();
-  await page.getByRole('link', { name: 'Lire', exact: true }).click();
+  await page.getByRole('link', { name: 'Cours', exact: true }).click();
 
   // Le titre du texte importé, dans la liste de lecture de son niveau : c'est
   // la seule preuve que l'import sert à quelque chose.
   await expect(page.getByRole('heading', { name: titre })).toBeVisible();
 
   // Et il s'ouvre.
-  await page.locator('div.ol-card', { hasText: titre }).getByRole('link', { name: 'Lire' }).click();
+  await page.locator('a.ol-resource-card', { hasText: titre }).click();
   await expect(page.getByRole('heading', { level: 1, name: titre })).toBeVisible();
   await expect(page.getByText('Un corps importé.')).toBeVisible();
 });

@@ -21,7 +21,7 @@ import {
 async function enterChildMode(page: Page, name: string): Promise<void> {
   await page.goto('/qui-joue');
   await page.getByRole('button', { name: new RegExp(name) }).click();
-  await expect(page.getByRole('heading', { name: `Salut ${name} !` })).toBeVisible();
+  await expect(page.getByRole('heading', { name: `Salut ${name}` })).toBeVisible();
 }
 
 async function answerOneCorrectly(page: Page): Promise<void> {
@@ -33,7 +33,7 @@ async function answerOneCorrectly(page: Page): Promise<void> {
   await expect(page.getByText('Question 1 sur')).toBeVisible();
   await page.getByRole('radio').first().check();
   await page.getByRole('button', { name: 'Valider ma réponse' }).click();
-  await expect(page.getByText("C'est juste !")).toBeVisible();
+  await expect(page.getByText('Bien vu !')).toBeVisible();
 }
 
 test("un badge tombe tout seul et ouvre une pièce d'avatar", async ({ page }) => {

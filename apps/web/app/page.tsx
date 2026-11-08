@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { Logo } from '@/components/logo';
 import { Shell } from '@/components/shell';
 import { Card } from '@/components/ui';
 import { getPage } from '@/lib/i18n';
@@ -20,13 +21,20 @@ export default async function WelcomePage() {
 
   return (
     <Shell client={client} locale={locale} signedIn={Boolean(userId)} t={t}>
-      <h1>{t('welcome.tagline')}</h1>
-      <p className="ol-prose">{t('welcome.intro')}</p>
+      {/* Le bandeau de marque : le logotype en grand, la promesse en Fraunces,
+          et UN seul bouton corail — celui qui fait avancer. */}
+      <section className="ol-hero ol-stack ol-stack--tight">
+        <p>
+          <Logo display name={t('app.name')} />
+        </p>
+        <h1>{t('welcome.tagline')}</h1>
+        <p className="ol-prose">{t('welcome.intro')}</p>
+      </section>
 
       <div className="ol-row">
         {userId ? (
           <>
-            <Link className="ol-button ol-button--primary" href="/espace-parent">
+            <Link className="ol-button ol-button--accent" href="/espace-parent">
               {t('nav.parentArea')}
             </Link>
             <Link className="ol-button" href="/qui-joue">
@@ -35,7 +43,7 @@ export default async function WelcomePage() {
           </>
         ) : (
           <>
-            <Link className="ol-button ol-button--primary" href="/inscription">
+            <Link className="ol-button ol-button--accent" href="/inscription">
               {t('welcome.cta.signUp')}
             </Link>
             <Link className="ol-button" href="/connexion">

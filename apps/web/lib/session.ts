@@ -195,3 +195,19 @@ export async function getActiveChild(
   const children = await listChildren(client, locale);
   return children.find((child) => child.id === childId) ?? null;
 }
+
+/**
+ * Adresse d'entrée en mode enfant qui REVIENT à la page demandée.
+ *
+ * Les écrans de l'enfant constatent que le verrou parental est encore ouvert et
+ * délèguent sa fermeture à `/enfant/entrer`. Sans destination, l'enfant
+ * retombait sur l'accueil — et perdait la page qu'il voulait ouvrir, par
+ * exemple celle que lui propose « Reprendre une ressource ».
+ *
+ * Le chemin est passé par l'appelant parce qu'un composant serveur ne connaît
+ * pas sa propre adresse. Il est validé à l'arrivée, pas ici : un contrôle fait
+ * au départ ne protège pas d'un lien forgé.
+ */
+export function childEntryPath(back: string): string {
+  return `/enfant/entrer?next=${encodeURIComponent(back)}`;
+}

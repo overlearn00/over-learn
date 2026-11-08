@@ -222,13 +222,25 @@ export function FormStatus({
   );
 }
 
-export function Submit({ label, variant }: { label: string; variant?: 'primary' | 'danger' }) {
-  const className =
+export function Submit({
+  label,
+  variant,
+  block = false,
+}: {
+  label: string;
+  variant?: 'primary' | 'accent' | 'danger';
+  /** Pleine largeur et haut : l'action principale d'un écran d'enfant. */
+  block?: boolean;
+}) {
+  const base =
     variant === 'danger'
       ? 'ol-button ol-button--danger'
-      : variant === 'primary'
-        ? 'ol-button ol-button--primary'
-        : 'ol-button';
+      : variant === 'accent'
+        ? 'ol-button ol-button--accent'
+        : variant === 'primary'
+          ? 'ol-button ol-button--primary'
+          : 'ol-button';
+  const className = block ? `${base} ol-button--block ol-button--tall` : base;
   return (
     <button className={className} type="submit">
       {label}
