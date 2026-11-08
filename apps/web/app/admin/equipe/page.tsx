@@ -1,7 +1,6 @@
 import { formatDate } from '@over-learn/i18n';
 import { inviteStaffAction, revokeStaffRoleAction } from '@/app/admin/equipe/actions';
-import { AdminNav } from '@/components/admin-nav';
-import { Shell } from '@/components/shell';
+import { AdminShell } from '@/components/admin-shell';
 import { Card, Field, FormStatus, SelectField, Submit } from '@/components/ui';
 import { getPage } from '@/lib/i18n';
 import { listStaff } from '@/lib/pilotage';
@@ -31,17 +30,23 @@ export default async function AdminTeamPage({
   searchParams: Promise<{ e?: string; ok?: string }>;
 }) {
   const { e, ok } = await searchParams;
-  const { client, state } = await requireStaff(['admin']);
+  const { client, state, role } = await requireStaff(['admin']);
   const { locale, t } = await getPage(client, state.locale);
 
   const members = await listStaff(client);
   const admins = members.filter((member) => member.role === 'admin').length;
 
   return (
-    <Shell client={client} locale={locale} signedIn t={t}>
+    <AdminShell
+      accountName={state.display_name}
+      client={client}
+      current="team"
+      hasMfa={state.has_mfa_factor}
+      locale={locale}
+      role={role}
+      t={t}
+    >
       <h1>{t('admin.team.title')}</h1>
-      <AdminNav t={t} />
-
       <FormStatus errorKey={e} successKey={ok} t={t} />
 
       <p className="ol-muted">{t('admin.team.intro')}</p>
@@ -85,6 +90,6 @@ export default async function AdminTeamPage({
           <Submit label={t('admin.team.invite')} variant="primary" />
         </form>
       </Card>
-    </Shell>
+    </AdminShell>
   );
 }

@@ -1,6 +1,5 @@
 import Link from 'next/link';
-import { AdminNav } from '@/components/admin-nav';
-import { Shell } from '@/components/shell';
+import { AdminShell } from '@/components/admin-shell';
 import { Card, Field, FormStatus, SelectField, Submit } from '@/components/ui';
 import { EDIT_LANGS, isEditLang } from '@/lib/admin';
 import { getPage } from '@/lib/i18n';
@@ -30,7 +29,7 @@ export default async function AdminUiStringsPage({
   const lang = isEditLang(params.lang) ? params.lang : 'fr';
   const needle = (params.q ?? '').trim();
 
-  const { client, state } = await requireStaff();
+  const { client, state, role } = await requireStaff();
   const { locale, t } = await getPage(client, state.locale);
 
   const [rows, missing] = await Promise.all([
@@ -43,10 +42,16 @@ export default async function AdminUiStringsPage({
   const here = '/admin/textes-interface';
 
   return (
-    <Shell client={client} locale={locale} signedIn t={t}>
+    <AdminShell
+      accountName={state.display_name}
+      client={client}
+      current="strings"
+      hasMfa={state.has_mfa_factor}
+      locale={locale}
+      role={role}
+      t={t}
+    >
       <h1>{t('admin.strings.title')}</h1>
-      <AdminNav t={t} />
-
       <FormStatus errorKey={params.e} successKey={params.ok} t={t} />
 
       <p className="ol-muted">{t('admin.strings.intro')}</p>
@@ -110,6 +115,6 @@ export default async function AdminUiStringsPage({
           </nav>
         </Card>
       ))}
-    </Shell>
+    </AdminShell>
   );
 }

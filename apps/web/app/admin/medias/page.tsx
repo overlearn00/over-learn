@@ -3,8 +3,8 @@ import {
   updateMediaAltAction,
   uploadMediaAction,
 } from '@/app/admin/medias/actions';
-import { AdminNav, PublishState, StatusActions, StatusTag } from '@/components/admin-nav';
-import { Shell } from '@/components/shell';
+import { PublishState, StatusActions, StatusTag } from '@/components/admin-nav';
+import { AdminShell } from '@/components/admin-shell';
 import { Card, Field, FormStatus, Submit } from '@/components/ui';
 import { allowedTransitions, getWorkflowSettings, publishBlocker } from '@/lib/admin';
 import { getPage } from '@/lib/i18n';
@@ -41,10 +41,16 @@ export default async function AdminMediaPage({
   ]);
 
   return (
-    <Shell client={client} locale={locale} signedIn t={t}>
+    <AdminShell
+      accountName={state.display_name}
+      client={client}
+      current="media"
+      hasMfa={state.has_mfa_factor}
+      locale={locale}
+      role={role}
+      t={t}
+    >
       <h1>{t('admin.media.title')}</h1>
-      <AdminNav t={t} />
-
       <FormStatus errorKey={e} successKey={ok} t={t} />
 
       <p className="ol-muted">{t('admin.media.intro')}</p>
@@ -128,6 +134,6 @@ export default async function AdminMediaPage({
           </Card>
         );
       })}
-    </Shell>
+    </AdminShell>
   );
 }

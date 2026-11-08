@@ -1,8 +1,8 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { AdminNav, PublishState, StatusActions, StatusTag } from '@/components/admin-nav';
+import { PublishState, StatusActions, StatusTag } from '@/components/admin-nav';
 import { LessonForm } from '@/components/lesson-form';
-import { Shell } from '@/components/shell';
+import { AdminShell } from '@/components/admin-shell';
 import { Card, FormStatus } from '@/components/ui';
 import {
   allowedTransitions,
@@ -54,10 +54,17 @@ export default async function EditLessonPage({
   const here = `/admin/lecons/${id}`;
 
   return (
-    <Shell client={client} locale={locale} narrow signedIn t={t}>
+    <AdminShell
+      accountName={state.display_name}
+      client={client}
+      current="lessons"
+      hasMfa={state.has_mfa_factor}
+      locale={locale}
+      narrow
+      role={role}
+      t={t}
+    >
       <h1>{t('admin.lesson.edit.title')}</h1>
-      <AdminNav t={t} />
-
       <FormStatus errorKey={query.e} successKey={query.ok} t={t} />
 
       <Card>
@@ -108,6 +115,6 @@ export default async function EditLessonPage({
         <Link href={`${here}/historique`}>{t('admin.action.history')}</Link>
         <Link href="/admin/lecons">{t('common.back')}</Link>
       </nav>
-    </Shell>
+    </AdminShell>
   );
 }

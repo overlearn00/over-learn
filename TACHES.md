@@ -76,10 +76,9 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
 - [ ] **Créer le compte Brevo** (Ibrahima) puis brancher le SMTP dédié :
       sans lui, le serveur intégré de Supabase plafonne à quelques courriels par
       heure, donc trois invitations d'affilée suffisent à bloquer la quatrième
-- [ ] **Charger le contenu de démonstration sur Paris** :
-      `supabase/snippets/contenu-demo.sql` dans le SQL Editor (rejouable, tout
-      est `is_demo`, et le bouton de `/admin/simulation` l'emporte d'un clic —
-      leçons comprises depuis aujourd'hui)
+- [x] 2026-11-08 — **Contenu de démonstration chargé sur Paris** (Ibrahima) :
+      4 exercices, 2 textes, 1 leçon, tous `is_demo` — donc supprimables d'un
+      clic depuis `/admin/simulation`
 - [ ] **Les trois vérifications d'après-déploiement sur Paris** : activer TOTP
       dans les réglages d'authentification du projet distant (sinon personne ne
       peut inscrire de second facteur, et l'administration est fermée à tous),
@@ -87,13 +86,14 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       `simulation_enabled` à faux** — c'est sa valeur de migration, donc rien à
       faire, mais c'est à vérifier après coup : ouvert, il donnerait accès au
       travail des enfants des comptes de test et à leur horloge
-- [ ] **Nommer le premier administrateur sur Paris** :
-      `docs/premier-admin.md`, à jouer une seule fois dans l'éditeur
-      SQL par le propriétaire du projet, puis inscrire deux seconds facteurs et
-      inviter Aïda en `editor` depuis `/admin/equipe`. **Pas encore fait** :
-      Ibrahima n'a pas donné son accord pour écrire sur la base de production
-- [ ] **Publier du contenu** : la base de production ne contient aucun
-      exercice, aucun texte, aucune leçon. Le site est en ligne mais vide
+- [x] 2026-11-08 — **Premier administrateur nommé sur Paris** (Ibrahima) :
+      connexion à `https://over-learn.vercel.app/admin` avec second facteur, et
+      le contenu s'affiche. **Phase A terminée.** Reste à inviter Aïda en
+      `editor` depuis `/admin/equipe`, ce qui demande d'abord le modèle de
+      courriel `token_hash` sur le projet distant (voir plus haut)
+- [ ] **Publier du contenu réel** : la base de recette ne porte pour l'instant
+      que le contenu de démonstration (4 exercices, 2 textes, 1 leçon). Le vrai
+      contenu est le travail d'Aïda, depuis `/admin`
 - [ ] **Classer les codes de récupération Vercel** dans un gestionnaire de mots
       de passe, puis supprimer
       `~/ClaudeScratch/over-learn/2026-11-08/vercel-recovery-codes-*.txt`
@@ -109,6 +109,17 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       de lecture existent. Les comparaisons maquette/écran sont dans
       `docs/screens/design-v1/comparaison-*.png`
 
+- [ ] **Phase B — fondations visuelles** (branche `feat/design-v2-fondations`) :
+      quatre points de rupture en tokens (375/768/1024/1440), conteneur de
+      1 200 px, grille de 12 colonnes, échelle de titres en `clamp()`, texte
+      borné à 65 caractères, tokens d'ombre (couleur dépendante du mode), icônes
+      `lucide-react` par un registre fermé, barre du haut refaite (logotype une
+      fois, langue compacte sans « Enregistrer », menu de compte), et trois
+      coquilles — enfant, parent, administration — qui passent de barre à
+      colonne latérale à 1024 px. ADR 0041.
+      **Non livré dans cette PR** : les intitulés des cinq groupes de la colonne
+      d'administration, qui demandent cinq clés `ui_strings`, donc une migration
+      — réservée à l'audit par la politique de fusion du plan
 - [ ] **Créer le compte Stripe en mode test** (Ibrahima) : seul parcours qui
       n'est pas vérifié de bout en bout — voir « phase 2, finitions »
 

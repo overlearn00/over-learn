@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { Shell } from '@/components/shell';
+import { ParentShell } from '@/components/parent-shell';
 import { Card, Checkbox, Field, FormStatus, SelectField, Submit } from '@/components/ui';
 import { getActiveLanguages, getPage } from '@/lib/i18n';
 import { requireUnlockedParent } from '@/lib/session';
@@ -33,7 +33,15 @@ export default async function SettingsPage({
   const languages = await getActiveLanguages(client, locale);
 
   return (
-    <Shell client={client} locale={locale} narrow signedIn t={t}>
+    <ParentShell
+      accountName={state.display_name}
+      client={client}
+      current="settings"
+      locale={locale}
+      narrow
+      staffRole={state.staff_role}
+      t={t}
+    >
       <h1>{t('settings.title')}</h1>
 
       <FormStatus errorKey={e} successKey={ok} t={t} />
@@ -119,6 +127,6 @@ export default async function SettingsPage({
       <nav className="ol-row">
         <Link href="/espace-parent">{t('common.back')}</Link>
       </nav>
-    </Shell>
+    </ParentShell>
   );
 }

@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { AdminNav, PublishState, StatusActions, StatusTag } from '@/components/admin-nav';
-import { Shell } from '@/components/shell';
+import { PublishState, StatusActions, StatusTag } from '@/components/admin-nav';
+import { AdminShell } from '@/components/admin-shell';
 import { Card, Field, FormStatus, SelectField, Submit, TextArea } from '@/components/ui';
 import {
   allowedTransitions,
@@ -74,10 +74,17 @@ export default async function EditTextPage({
   };
 
   return (
-    <Shell client={client} locale={locale} narrow signedIn t={t}>
+    <AdminShell
+      accountName={state.display_name}
+      client={client}
+      current="texts"
+      hasMfa={state.has_mfa_factor}
+      locale={locale}
+      narrow
+      role={role}
+      t={t}
+    >
       <h1>{t('admin.text.edit.title')}</h1>
-      <AdminNav t={t} />
-
       <FormStatus errorKey={query.e} successKey={query.ok} t={t} />
 
       <Card>
@@ -176,6 +183,6 @@ export default async function EditTextPage({
       <nav className="ol-row">
         <Link href="/admin/textes">{t('common.back')}</Link>
       </nav>
-    </Shell>
+    </AdminShell>
   );
 }

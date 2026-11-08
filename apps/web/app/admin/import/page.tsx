@@ -1,7 +1,6 @@
 import Link from 'next/link';
-import { AdminNav } from '@/components/admin-nav';
 import { ImportPanel, type ImportLabels } from '@/components/import-panel';
-import { Shell } from '@/components/shell';
+import { AdminShell } from '@/components/admin-shell';
 import { Card, FormStatus } from '@/components/ui';
 import { publicEnv } from '@/lib/env';
 import { getPage } from '@/lib/i18n';
@@ -26,7 +25,7 @@ export default async function AdminImportPage({
   searchParams: Promise<{ e?: string; ok?: string }>;
 }) {
   const { e, ok } = await searchParams;
-  const { client, state } = await requireStaff();
+  const { client, state, role } = await requireStaff();
   const { locale, t } = await getPage(client, state.locale);
 
   // La clé publiable est publique par construction : c'est la RLS qui protège
@@ -47,10 +46,16 @@ export default async function AdminImportPage({
   };
 
   return (
-    <Shell client={client} locale={locale} signedIn t={t}>
+    <AdminShell
+      accountName={state.display_name}
+      client={client}
+      current="import"
+      hasMfa={state.has_mfa_factor}
+      locale={locale}
+      role={role}
+      t={t}
+    >
       <h1>{t('admin.import.title')}</h1>
-      <AdminNav t={t} />
-
       <FormStatus errorKey={e} successKey={ok} t={t} />
 
       <p className="ol-muted">{t('admin.import.intro')}</p>
@@ -103,6 +108,6 @@ export default async function AdminImportPage({
           </Link>
         </nav>
       </Card>
-    </Shell>
+    </AdminShell>
   );
 }

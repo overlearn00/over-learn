@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { Shell } from '@/components/shell';
+import { ParentShell } from '@/components/parent-shell';
 import { Card, FormStatus } from '@/components/ui';
 import { getPage } from '@/lib/i18n';
 import { listChildren, requireUnlockedParent } from '@/lib/session';
@@ -25,7 +25,14 @@ export default async function ParentAreaPage({
   const children = await listChildren(client, locale);
 
   return (
-    <Shell client={client} locale={locale} signedIn t={t}>
+    <ParentShell
+      accountName={state.display_name}
+      client={client}
+      current="overview"
+      locale={locale}
+      staffRole={state.staff_role}
+      t={t}
+    >
       <h1>{t('parent.area.title')}</h1>
       <p className="ol-prose">{t('parent.area.intro')}</p>
 
@@ -73,6 +80,6 @@ export default async function ParentAreaPage({
           ))}
         </div>
       )}
-    </Shell>
+    </ParentShell>
   );
 }

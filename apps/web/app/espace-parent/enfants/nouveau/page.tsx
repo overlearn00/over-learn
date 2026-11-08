@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { Shell } from '@/components/shell';
+import { ParentShell } from '@/components/parent-shell';
 import { Field, FormStatus, SelectField, Submit } from '@/components/ui';
 import { getPage } from '@/lib/i18n';
 import { getActiveLevels } from '@/lib/reference';
@@ -20,7 +20,15 @@ export default async function NewChildPage({
   const levels = await getActiveLevels(client, locale);
 
   return (
-    <Shell client={client} locale={locale} narrow signedIn t={t}>
+    <ParentShell
+      accountName={state.display_name}
+      client={client}
+      current="children"
+      locale={locale}
+      narrow
+      staffRole={state.staff_role}
+      t={t}
+    >
       <h1>{t('children.add.title')}</h1>
 
       <FormStatus errorKey={e} t={t} />
@@ -42,6 +50,6 @@ export default async function NewChildPage({
       <nav className="ol-row">
         <Link href="/espace-parent/enfants">{t('common.cancel')}</Link>
       </nav>
-    </Shell>
+    </ParentShell>
   );
 }

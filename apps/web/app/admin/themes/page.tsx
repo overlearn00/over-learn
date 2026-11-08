@@ -1,5 +1,5 @@
-import { AdminNav, PublishState, StatusActions, StatusTag } from '@/components/admin-nav';
-import { Shell } from '@/components/shell';
+import { PublishState, StatusActions, StatusTag } from '@/components/admin-nav';
+import { AdminShell } from '@/components/admin-shell';
 import { Card, Checkbox, Field, FormStatus, Submit, TextArea } from '@/components/ui';
 import {
   allowedTransitions,
@@ -44,10 +44,16 @@ export default async function AdminThemesPage({
   );
 
   return (
-    <Shell client={client} locale={locale} signedIn t={t}>
+    <AdminShell
+      accountName={state.display_name}
+      client={client}
+      current="themes"
+      hasMfa={state.has_mfa_factor}
+      locale={locale}
+      role={role}
+      t={t}
+    >
       <h1>{t('admin.themes.title')}</h1>
-      <AdminNav t={t} />
-
       <FormStatus errorKey={e} successKey={ok} t={t} />
 
       <p className="ol-muted">{t('admin.themes.intro')}</p>
@@ -120,6 +126,6 @@ export default async function AdminThemesPage({
           <Submit label={t('common.save')} variant="primary" />
         </form>
       </Card>
-    </Shell>
+    </AdminShell>
   );
 }

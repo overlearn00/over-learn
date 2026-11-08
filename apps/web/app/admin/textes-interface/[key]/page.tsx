@@ -1,8 +1,7 @@
 import Link from 'next/link';
 import { formatDate } from '@over-learn/i18n';
 import { updateUiStringAction } from '@/app/admin/textes-interface/actions';
-import { AdminNav } from '@/components/admin-nav';
-import { Shell } from '@/components/shell';
+import { AdminShell } from '@/components/admin-shell';
 import { Card, FormStatus, Submit, TextArea } from '@/components/ui';
 import { EDIT_LANGS, isEditLang } from '@/lib/admin';
 import { getPage } from '@/lib/i18n';
@@ -37,7 +36,7 @@ export default async function EditUiStringPage({
   const lang = isEditLang(query.lang) ? query.lang : 'fr';
   const needle = (query.q ?? '').trim();
 
-  const { client, state } = await requireStaff();
+  const { client, state, role } = await requireStaff();
   const { locale, t } = await getPage(client, state.locale);
 
   const [row, revisions, french] = await Promise.all([
@@ -52,10 +51,17 @@ export default async function EditUiStringPage({
   }`;
 
   return (
-    <Shell client={client} locale={locale} narrow signedIn t={t}>
+    <AdminShell
+      accountName={state.display_name}
+      client={client}
+      current="strings"
+      hasMfa={state.has_mfa_factor}
+      locale={locale}
+      narrow
+      role={role}
+      t={t}
+    >
       <h1>{t('admin.strings.title')}</h1>
-      <AdminNav t={t} />
-
       <FormStatus errorKey={query.e} successKey={query.ok} t={t} />
 
       <Card>
@@ -119,6 +125,6 @@ export default async function EditUiStringPage({
       <nav className="ol-row">
         <Link href={listHref}>{t('common.back')}</Link>
       </nav>
-    </Shell>
+    </AdminShell>
   );
 }

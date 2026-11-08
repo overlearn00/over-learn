@@ -1,5 +1,4 @@
-import { AdminNav } from '@/components/admin-nav';
-import { Shell } from '@/components/shell';
+import { AdminShell } from '@/components/admin-shell';
 import { Card, Checkbox, Field, FormStatus, Submit } from '@/components/ui';
 import { updateSubjectAction } from '@/app/admin/matieres/actions';
 import { getPage } from '@/lib/i18n';
@@ -29,7 +28,7 @@ export default async function AdminSubjectsPage({
   searchParams: Promise<{ e?: string; ok?: string }>;
 }) {
   const { e, ok } = await searchParams;
-  const { client, state } = await requireStaff();
+  const { client, state, role } = await requireStaff();
   const { locale, t } = await getPage(client, state.locale);
 
   // Toutes les matières, actives ou non : on vient ici justement pour en
@@ -40,10 +39,16 @@ export default async function AdminSubjectsPage({
     .order('sort_order');
 
   return (
-    <Shell client={client} locale={locale} signedIn t={t}>
+    <AdminShell
+      accountName={state.display_name}
+      client={client}
+      current="subjects"
+      hasMfa={state.has_mfa_factor}
+      locale={locale}
+      role={role}
+      t={t}
+    >
       <h1>{t('admin.subjects.title')}</h1>
-      <AdminNav t={t} />
-
       <FormStatus errorKey={e} successKey={ok} t={t} />
 
       <p className="ol-muted">{t('admin.subjects.intro')}</p>
@@ -82,6 +87,6 @@ export default async function AdminSubjectsPage({
           </form>
         </Card>
       ))}
-    </Shell>
+    </AdminShell>
   );
 }

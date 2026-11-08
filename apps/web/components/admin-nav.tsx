@@ -1,42 +1,21 @@
-import Link from 'next/link';
 import type { Translator } from '@over-learn/i18n';
 import { changeStatusAction } from '@/app/admin/actions';
 import { Submit } from '@/components/ui';
 import type { ContentStatus } from '@/lib/admin';
 
 /**
- * Navigation de l'administration, et les deux petites briques qui reviennent
- * sur chaque écran : l'étiquette de statut et le motif de non-publication.
+ * Les petites briques qui reviennent sur chaque écran d'administration :
+ * l'étiquette de statut, le motif de non-publication, les boutons de
+ * transition.
+ *
+ * La NAVIGATION, elle, a quitté ce fichier au design v2 : elle est devenue une
+ * coquille (`components/admin-shell.tsx`), parce qu'une colonne latérale n'est
+ * pas une brique qu'on pose au milieu du contenu — c'est une enveloppe.
  *
  * Rendues côté serveur comme tout le reste. Aucun texte écrit ici : le statut
  * `draft` s'affiche par la clé `admin.status.draft`, donc il se traduit et se
  * corrige depuis la base.
  */
-
-export function AdminNav({ t }: { t: Translator }) {
-  return (
-    <nav className="ol-row">
-      <Link href="/admin">{t('admin.nav.home')}</Link>
-      <Link href="/admin/exercices">{t('admin.nav.exercises')}</Link>
-      <Link href="/admin/textes">{t('admin.nav.texts')}</Link>
-      <Link href="/admin/lecons">{t('admin.nav.lessons')}</Link>
-      <Link href="/admin/themes">{t('admin.nav.themes')}</Link>
-      <Link href="/admin/matieres">{t('admin.nav.subjects')}</Link>
-      <Link href="/admin/textes-interface">{t('admin.nav.strings')}</Link>
-      <Link href="/admin/badges">{t('admin.nav.badges')}</Link>
-      <Link href="/admin/avatar">{t('admin.nav.avatar')}</Link>
-      <Link href="/admin/reglages">{t('admin.nav.settings')}</Link>
-      <Link href="/admin/mentions">{t('admin.nav.legal')}</Link>
-      <Link href="/admin/equipe">{t('admin.nav.team')}</Link>
-      <Link href="/admin/journal">{t('admin.nav.journal')}</Link>
-      <Link href="/admin/familles">{t('admin.nav.families')}</Link>
-      <Link href="/admin/medias">{t('admin.nav.media')}</Link>
-      <Link href="/admin/import">{t('admin.nav.import')}</Link>
-      <Link href="/admin/securite">{t('admin.nav.security')}</Link>
-      <Link href="/admin/simulation">{t('admin.nav.simulation')}</Link>
-    </nav>
-  );
-}
 
 export function StatusTag({ status, t }: { status: ContentStatus; t: Translator }) {
   return <span className="ol-muted">{t(`admin.status.${status}`)}</span>;

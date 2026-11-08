@@ -2,8 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { formatDate } from '@over-learn/i18n';
 import { restoreRevisionAction } from '@/app/admin/actions';
-import { AdminNav } from '@/components/admin-nav';
-import { Shell } from '@/components/shell';
+import { AdminShell } from '@/components/admin-shell';
 import { Card, FormStatus, Submit } from '@/components/ui';
 import { getExercise, listRevisions } from '@/lib/admin';
 import { getPage } from '@/lib/i18n';
@@ -32,7 +31,7 @@ export default async function ExerciseHistoryPage({
   const { id } = await params;
   const { e, ok } = await searchParams;
 
-  const { client, state } = await requireStaff();
+  const { client, state, role } = await requireStaff();
   const { locale, t } = await getPage(client, state.locale);
 
   const exercise = await getExercise(client, id);
@@ -42,10 +41,17 @@ export default async function ExerciseHistoryPage({
   const here = `/admin/exercices/${id}/historique`;
 
   return (
-    <Shell client={client} locale={locale} narrow signedIn t={t}>
+    <AdminShell
+      accountName={state.display_name}
+      client={client}
+      current="exercises"
+      hasMfa={state.has_mfa_factor}
+      locale={locale}
+      narrow
+      role={role}
+      t={t}
+    >
       <h1>{t('admin.history.title')}</h1>
-      <AdminNav t={t} />
-
       <FormStatus errorKey={e} successKey={ok} t={t} />
 
       <p className="ol-muted">{t('admin.history.note')}</p>
@@ -71,6 +77,6 @@ export default async function ExerciseHistoryPage({
       <nav className="ol-row">
         <Link href={`/admin/exercices/${id}`}>{t('common.back')}</Link>
       </nav>
-    </Shell>
+    </AdminShell>
   );
 }

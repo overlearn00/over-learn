@@ -1,6 +1,5 @@
 import { formatDate } from '@over-learn/i18n';
-import { AdminNav } from '@/components/admin-nav';
-import { Shell } from '@/components/shell';
+import { AdminShell } from '@/components/admin-shell';
 import { Card, Field, FormStatus, Submit } from '@/components/ui';
 import { getPage } from '@/lib/i18n';
 import { findFamily } from '@/lib/pilotage';
@@ -37,7 +36,7 @@ export default async function AdminFamiliesPage({
   const params = await searchParams;
   const email = (params.q ?? '').trim();
 
-  const { client, state } = await requireStaff(['admin', 'support']);
+  const { client, state, role } = await requireStaff(['admin', 'support']);
   const { locale, t } = await getPage(client, state.locale);
 
   const [family, levels] = await Promise.all([
@@ -48,10 +47,17 @@ export default async function AdminFamiliesPage({
   const levelLabel = new Map(levels.map((level) => [level.value, level.label]));
 
   return (
-    <Shell client={client} locale={locale} narrow signedIn t={t}>
+    <AdminShell
+      accountName={state.display_name}
+      client={client}
+      current="families"
+      hasMfa={state.has_mfa_factor}
+      locale={locale}
+      narrow
+      role={role}
+      t={t}
+    >
       <h1>{t('admin.families.title')}</h1>
-      <AdminNav t={t} />
-
       <FormStatus errorKey={params.e} successKey={params.ok} t={t} />
 
       <p className="ol-alert ol-alert--info">{t('admin.families.intro')}</p>
@@ -119,6 +125,6 @@ export default async function AdminFamiliesPage({
           </Card>
         </>
       ) : null}
-    </Shell>
+    </AdminShell>
   );
 }

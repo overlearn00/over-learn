@@ -1,8 +1,8 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { AdminNav, PublishState, StatusActions, StatusTag } from '@/components/admin-nav';
+import { PublishState, StatusActions, StatusTag } from '@/components/admin-nav';
 import { ExerciseForm } from '@/components/exercise-form';
-import { Shell } from '@/components/shell';
+import { AdminShell } from '@/components/admin-shell';
 import { Card, FormStatus } from '@/components/ui';
 import {
   allowedTransitions,
@@ -61,10 +61,17 @@ export default async function EditExercisePage({
   const here = `/admin/exercices/${id}`;
 
   return (
-    <Shell client={client} locale={locale} narrow signedIn t={t}>
+    <AdminShell
+      accountName={state.display_name}
+      client={client}
+      current="exercises"
+      hasMfa={state.has_mfa_factor}
+      locale={locale}
+      narrow
+      role={role}
+      t={t}
+    >
       <h1>{t('admin.exercise.edit.title')}</h1>
-      <AdminNav t={t} />
-
       <FormStatus errorKey={query.e} successKey={query.ok} t={t} />
 
       <Card>
@@ -119,6 +126,6 @@ export default async function EditExercisePage({
       <nav className="ol-row">
         <Link href="/admin/exercices">{t('common.back')}</Link>
       </nav>
-    </Shell>
+    </AdminShell>
   );
 }

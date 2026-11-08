@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { Shell } from '@/components/shell';
+import { ParentShell } from '@/components/parent-shell';
 import { Card } from '@/components/ui';
 import { getActiveSubjects } from '@/lib/content';
 import { getPage } from '@/lib/i18n';
@@ -64,7 +64,14 @@ export default async function ParentChildProgressPage({
   const suggested = (placement?.result as { suggested_level?: string } | null)?.suggested_level;
 
   return (
-    <Shell client={client} locale={locale} signedIn t={t}>
+    <ParentShell
+      accountName={state.display_name}
+      client={client}
+      current="children"
+      locale={locale}
+      staffRole={state.staff_role}
+      t={t}
+    >
       <h1>{t('progress.parent.title', { name: child.first_name })}</h1>
 
       {answered === 0 ? (
@@ -131,6 +138,6 @@ export default async function ParentChildProgressPage({
           {t('common.back')}
         </Link>
       </nav>
-    </Shell>
+    </ParentShell>
   );
 }
