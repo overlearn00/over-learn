@@ -39,3 +39,18 @@ Child: tutoiement, short, encouraging; never "Faux" → "Pas tout à fait…". P
 ## Deliverables
 
 Branch design-v1, one PR. Side-by-side screenshots (wireframe vs build) for the 2 wireframed screens + all screens at 375/1280 px in docs/screens/design-v1/. README "Getting into the admin" section and docs/guide-admin.md for Aïda (from the previous brief). Final French report listing anything not delivered, with the reason.
+
+---
+
+## Addendum (reçu d'Ibrahima le 2026-11-08, recopié verbatim)
+
+Addendum to docs/brief-design-v1.md (save it verbatim at the end of that file).
+
+Aïda updated "Wireframes MVP — Accueil élève et consultation d'une ressource.pdf" (now 4 pages). Replace the copy in docs/sources/design/ with the new version from the project root. Pages 1–2 are unchanged. Pages 3–4 are the tutor space ("Espace professeur" home and "Mes disponibilités").
+
+Tutor features stay V2 (booking, video, Stripe Connect, vetting): do NOT build that logic now. In design-v1:
+
+1. Build the tutor UI components in the shared component library, matching pages 3–4: greeting header with gold count chip, revenue card (Fraunces amount), "next lesson" card with coral primary + outlined secondary buttons, booking request cards (Accept / Refuse), urgent-replacement card with gold inline-start border, tutor bottom tab bar (Accueil, Agenda, Élèves, Revenus), weekday selector (selected = indigo filled), time-slot rows with status (Disponible = indigo filled, Indisponible = outlined, Réservé = gold pill), checkbox list for lesson types, subject toggle buttons, full-width coral save button.
+2. Assemble both screens on a dev-only preview route (/dev/espace-professeur) with demo data, not linked from the app, not reachable in production.
+3. Tutor pay amounts shown (15 €/h individual, 21 €/h group of 2) must come from settings / ui_strings, never hard-coded: they are business decisions still to confirm.
+   Add side-by-side screenshots (wireframe vs build) for pages 3–4 in docs/screens/design-v1/. Note in TACHES.md that the tutor logic is V2.

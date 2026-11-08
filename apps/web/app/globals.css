@@ -163,6 +163,12 @@
     gap: var(--spacing-stack-sm);
   }
 
+  /* Deux lignes qui vont ensemble : un titre et son horaire, un libellé et sa
+     valeur. Plus serré que `--tight`, qui sépare deux blocs. */
+  .ol-stack--pair {
+    gap: var(--spacing-stack-xs);
+  }
+
   .ol-row {
     display: flex;
     flex-wrap: wrap;
@@ -853,6 +859,174 @@
   .ol-word[data-spoken='true'] {
     background-color: var(--ol-celebrate-bg);
     color: var(--ol-celebrate-fg);
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   DESIGN V1 — briques de l'ESPACE PROFESSEUR (maquettes 3 et 4 d'Aïda).
+
+   Elles vivent dans la bibliothèque commune, à côté de celles de l'élève, et
+   réemploient les mêmes tokens : le professeur n'a pas sa propre charte.
+
+   AUCUNE LOGIQUE N'EST BRANCHÉE DERRIÈRE. Le tutorat — réservation,
+   visioconférence, versement, vérification des profils — est une fonction de la
+   V2. Ce qui est construit ici, ce sont les formes : si la charte manque d'une
+   brique pour ce registre, mieux vaut s'en apercevoir maintenant.
+   --------------------------------------------------------------------------- */
+@layer components {
+  /* Pastille de décompte : l'or de la charte, mais sur deux lignes si besoin —
+     « 12 cours cette semaine » ne tient pas sur une ligne à 375 px. */
+  .ol-count-chip {
+    display: inline-flex;
+    align-items: center;
+    background-color: var(--ol-celebrate-bg);
+    color: var(--ol-celebrate-fg);
+    border-radius: var(--ol-chip-radius);
+    padding-block: var(--spacing-stack-sm);
+    padding-inline: var(--spacing-card-padding-inline);
+    font-size: var(--text-meta);
+    font-weight: var(--ol-weight-medium);
+    max-inline-size: 50%;
+  }
+
+  /* Le montant du mois. En Fraunces, parce que c'est un moment clé : c'est la
+     seule raison pour laquelle un professeur ouvre cet écran. */
+  .ol-amount {
+    font-family: var(--font-heading);
+    font-size: var(--text-display);
+    line-height: var(--leading-title);
+    letter-spacing: var(--ol-tracking-title);
+    font-weight: var(--ol-weight-bold);
+  }
+
+  /* Carte d'urgence : un liseré or au DÉBUT de la ligne — propriété logique,
+     donc à droite en écriture arabe. L'or ne porte pas l'information seul : le
+     titre dit « Remplacement urgent ». */
+  .ol-panel--urgent {
+    border-inline-start: var(--ol-border-focus) solid var(--ol-celebrate-bg);
+  }
+
+  /* Deux boutons de même poids côte à côte (Accepter / Refuser).
+     Taille de texte réduite et marge intérieure resserrée : « Rejoindre la
+     visio » doit tenir sur UNE ligne dans la moitié d'un écran de 390 px, et
+     deux boutons de hauteurs différentes se lisent comme deux poids
+     différents. */
+  .ol-button-pair {
+    display: flex;
+    gap: var(--spacing-inline-tight);
+  }
+
+  .ol-button-pair > * {
+    flex: 1;
+    min-inline-size: 0;
+    font-size: var(--text-body-small);
+    padding-inline: var(--spacing-inline-sm);
+  }
+
+  /* Bouton à deux états, utilisé par les jours, les créneaux et les matières.
+     L'état actif porte `aria-pressed` : jamais la couleur seule. */
+  .ol-toggle {
+    min-block-size: var(--ol-size-touch-target);
+    padding-inline: var(--spacing-card-padding-inline);
+    border: var(--ol-border-control) solid var(--ol-outline-card-border);
+    border-radius: var(--radius-control);
+    background-color: transparent;
+    color: var(--color-text-brand);
+    font: inherit;
+    font-size: var(--text-body-small);
+    font-weight: var(--ol-weight-medium);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .ol-toggle[aria-pressed='true'] {
+    background-color: var(--ol-button-primary-bg);
+    border-color: var(--ol-button-primary-bg);
+    color: var(--ol-button-primary-fg);
+  }
+
+  /* Les sept jours. Ils défilent latéralement plutôt que de rétrécir : sept
+     cibles de 44 px ne tiennent pas dans 375 px, et les rapetisser casserait la
+     règle de taille tactile de la charte. */
+  .ol-day-row {
+    display: flex;
+    /* Écart minimal : sept cibles de 44 px et six écarts doivent tenir dans la
+       largeur utile d'un téléphone de 390 px. Au-delà, le dernier jour sort de
+       l'écran — il reste atteignable en faisant défiler, mais on ne le voit
+       plus, et un jour invisible n'est pas proposé. */
+    gap: var(--spacing-inline-xs);
+    overflow-x: auto;
+    padding-block-end: var(--spacing-inline-xs);
+  }
+
+  .ol-day-row > * {
+    flex: 1 1 0;
+    min-inline-size: var(--ol-size-touch-target);
+    padding-inline: var(--spacing-inline-xs);
+  }
+
+  /* Un créneau : l'heure au début, son état à la fin. */
+  .ol-slot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--spacing-inline-sm);
+    background-color: var(--ol-panel-bg);
+    border-radius: var(--radius-control);
+    padding-block: var(--spacing-inline-sm);
+    padding-inline: var(--spacing-card-padding-inline);
+  }
+
+  .ol-slot__time {
+    font-size: var(--text-body-small);
+  }
+
+  /* État non modifiable (« Réservé ») : une pastille, pas un bouton. Un bouton
+     qui ne fait rien est une promesse en l'air. */
+  .ol-status-pill {
+    background-color: var(--ol-celebrate-bg);
+    color: var(--ol-celebrate-fg);
+    border-radius: var(--ol-chip-radius);
+    padding-block: var(--spacing-chip-padding-block);
+    padding-inline: var(--spacing-card-padding-inline);
+    font-size: var(--text-meta);
+    font-weight: var(--ol-weight-medium);
+    white-space: nowrap;
+  }
+
+  /* Liste de cases à cocher sur fond crème (types de cours proposés). */
+  .ol-check-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-stack-sm);
+    background-color: var(--ol-panel-bg);
+    border-radius: var(--ol-panel-radius);
+    padding: var(--ol-panel-padding);
+  }
+
+  .ol-check-list .ol-check {
+    align-items: center;
+  }
+
+  /* Taille d'étiquette, comme les autres libellés de formulaire : ce n'est pas
+     du texte courant, la règle des 16 px ne s'y applique pas. */
+  .ol-check-list label {
+    font-size: var(--text-label);
+  }
+
+  .ol-check-list .ol-check input {
+    margin-block-start: 0;
+    accent-color: var(--ol-button-primary-bg);
+  }
+
+  /* Rangée de boutons à deux états qui peut passer à la ligne (matières). */
+  .ol-toggle-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--spacing-inline-tight);
   }
 }
 

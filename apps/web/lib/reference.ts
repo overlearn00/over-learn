@@ -47,3 +47,18 @@ export async function getAppSettingBool(
 
   return typeof data?.value === 'boolean' ? data.value : fallback;
 }
+
+/**
+ * Un réglage entier, lu en base. Même raisonnement que `getAppSettingBool` :
+ * certains réglages ne changent pas une règle, ils changent un MONTANT ou un
+ * nombre affiché. Le repli est la valeur de la migration.
+ */
+export async function getAppSettingInt(
+  client: SupabaseClient,
+  key: string,
+  fallback: number,
+): Promise<number> {
+  const { data } = await client.from('app_settings').select('value').eq('key', key).maybeSingle();
+
+  return typeof data?.value === 'number' ? data.value : fallback;
+}

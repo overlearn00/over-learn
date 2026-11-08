@@ -99,6 +99,18 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       verrou parental était encore ouvert
 - [x] **Guide d'Aïda** (`docs/guide-admin.md`) et section « Entrer dans
       l'administration » du README
+- [x] **Espace professeur — les deux maquettes d'Aïda (pages 3 et 4 du PDF),
+      en composants partagés.** ⚠️ **LA LOGIQUE DU TUTORAT RESTE EN V2** :
+      réservation, visioconférence, Stripe Connect, vérification des profils —
+      rien n'est branché, rien n'est décidé. Ce qui existe : les briques
+      (pastille de décompte, carte de revenus, carte de prochain cours, cartes
+      de demande, carte de remplacement urgent, barre d'onglets, sélecteur de
+      jour, lignes de créneau, liste à cocher, boutons à deux états) dans la
+      bibliothèque commune, et une page d'aperçu `/dev/espace-professeur`
+      fermée par défaut (`OVERLEARN_TUTOR_PREVIEW`), qu'aucun écran ne
+      référence. Les montants perçus par un professeur viennent des réglages
+      `tutor_rate_individual_cents` et `tutor_rate_group2_cents` — **non
+      confirmés**
 
 ### Phase 4 — tests et simulation (fusionnée dans `main` le 2026-11-07, PR #9)
 
@@ -547,6 +559,30 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       previews de PR ne tournent pas
 - [x] 2026-11-07 — **CI verte sur `main`** après chacune des trois fusions de
       la phase 2 (jobs `quality`, `database`, `e2e`)
+
+## À faire — espace professeur (V2)
+
+**Rien de ce qui suit n'est commencé, et rien ne doit l'être sans l'accord
+d'Ibrahima.** La design v1 n'a livré que des FORMES : deux maquettes assemblées
+avec les composants partagés, sur une page de chantier fermée par défaut.
+
+- [ ] **Confirmer les montants perçus par un professeur.** Aujourd'hui 15 €/h
+      en individuel et 21 €/h pour un collectif à deux élèves, affichés sur la
+      maquette. Ce sont des **décisions d'affaires non confirmées**, posées en
+      réglages (`tutor_rate_individual_cents`, `tutor_rate_group2_cents`) pour
+      qu'elles ne soient jamais à chercher dans le code.
+- [ ] **Modèle de données du tutorat** : professeur, disponibilités, créneau,
+      réservation, cours donné, versement. Rien n'existe en base.
+- [ ] **Réservation** : qui réserve, qui annule, sous quel délai, et ce qui
+      arrive à un cours non honoré.
+- [ ] **Visioconférence** : quel fournisseur, et ce qu'il voit des mineurs.
+      Point RGPD à part entière.
+- [ ] **Stripe Connect** : versements aux professeurs, statut (auto-entrepreneur
+      ou autre), facturation, seuils.
+- [ ] **Vérification des profils** : diplômes, casier judiciaire (bulletin
+      n° 3), et ce qu'on fait d'un refus.
+- [ ] **Le rôle `tutor` existe déjà** dans `staff_role` depuis la phase 0, sans
+      aucun droit associé. C'est par là que cela commencera.
 
 ## À faire — design v1, suites
 

@@ -30,6 +30,20 @@ export const publicEnv = {
 export const foundationsPageEnabled = (): boolean =>
   optional('OVERLEARN_FOUNDATIONS_PAGE') === 'enabled';
 
+/**
+ * APERÇU DE L'ESPACE PROFESSEUR (design v1).
+ *
+ * Fermé par défaut. Ce n'est pas une porte de sécurité — la page n'affiche que
+ * des données inventées et n'écrit rien — mais un interrupteur de chantier :
+ * deux maquettes d'une fonction de la V2 ne doivent pas être joignables dans un
+ * produit livré, et surtout pas par un parent qui en conclurait que le tutorat
+ * existe.
+ *
+ * Le jour où l'espace professeur devient un vrai parcours, ce drapeau et la
+ * page disparaissent ensemble.
+ */
+export const tutorPreviewEnabled = (): boolean => optional('OVERLEARN_TUTOR_PREVIEW') === 'enabled';
+
 /** Comptes de démonstration de la base locale. Jamais définis en production. */
 export const demoAccounts = () => ({
   parentA: {

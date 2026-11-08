@@ -213,6 +213,54 @@ test('captures de la design v1', async ({ page, browser }, testInfo) => {
 
   await adminContext.close();
 
+  // ------------------------------------------- aperçu de l'espace professeur
+  //
+  // Page de chantier, fermée par défaut : elle n'existe que pour montrer que
+  // les briques du professeur tiennent sur un téléphone. Rien n'est branché
+  // derrière — le tutorat est une fonction de la V2.
+  //
+  // Capturée à 390 px, la largeur des maquettes d'Aïda, et non à la largeur du
+  // projet : c'est la seule façon de comparer à l'identique.
+  const tutorContext = await browser.newContext({
+    viewport: WIREFRAME_VIEWPORT,
+    locale: testInfo.project.use.locale ?? 'fr-FR',
+  });
+  const tutorPage = await tutorContext.newPage();
+
+  const shootTutor = async (name: string, path: string): Promise<string> => {
+    const file = `ecran-${name}-390.png`;
+    await tutorPage.goto(path);
+    await expect(tutorPage.getByRole('heading', { level: 1 })).toBeVisible();
+    await tutorPage.evaluate(() => document.fonts.ready);
+    await tutorPage.screenshot({ path: join(DIRECTORY, file) });
+    return file;
+  };
+
+  const tutorHomeShot = await shootTutor(
+    'espace-professeur',
+    '/dev/espace-professeur?ecran=accueil',
+  );
+  const tutorSlotsShot = await shootTutor(
+    'mes-disponibilites',
+    '/dev/espace-professeur?ecran=disponibilites',
+  );
+
+  // Les mêmes écrans en page entière, pour voir ce qui dépasse de l'écran.
+  index += 1;
+  await tutorPage.goto('/dev/espace-professeur?ecran=accueil');
+  await tutorPage.screenshot({
+    path: join(DIRECTORY, `${String(index).padStart(2, '0')}-espace-professeur-390.png`),
+    fullPage: true,
+  });
+  index += 1;
+  await tutorPage.goto('/dev/espace-professeur?ecran=disponibilites');
+  await tutorPage.screenshot({
+    path: join(DIRECTORY, `${String(index).padStart(2, '0')}-mes-disponibilites-390.png`),
+    fullPage: true,
+  });
+
+  await tutorContext.close();
+
   // ------------------------------------------------- comparaisons côte à côte
   if (!isPhone) return;
 
@@ -251,6 +299,21 @@ test('captures de la design v1', async ({ page, browser }, testInfo) => {
       ),
       build: readingShot,
       out: 'comparaison-2-consultation-ressource.png',
+    },
+    // Pages 3 et 4 : Aïda ne les a livrées qu'en PDF. Les images de référence
+    // sont exportées une fois et versionnées (la commande est dans le README du
+    // dossier) : un PDF ne se rend pas dans un navigateur.
+    {
+      title: 'Espace professeur — accueil',
+      wireframe: 'maquette-espace-professeur.png',
+      build: tutorHomeShot,
+      out: 'comparaison-3-espace-professeur.png',
+    },
+    {
+      title: 'Espace professeur — mes disponibilités',
+      wireframe: 'maquette-mes-disponibilites.png',
+      build: tutorSlotsShot,
+      out: 'comparaison-4-mes-disponibilites.png',
     },
   ];
 

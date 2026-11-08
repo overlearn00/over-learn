@@ -27,8 +27,22 @@ export function formatNumber(
 }
 
 /** Les montants circulent en centimes : un prix ne doit jamais être un flottant. */
-export function formatPriceFromCents(cents: number, locale: Locale, currency = 'EUR'): string {
-  return new Intl.NumberFormat(locale, { style: 'currency', currency }).format(cents / 100);
+export function formatPriceFromCents(
+  cents: number,
+  locale: Locale,
+  currency = 'EUR',
+  options: { hideWholeCents?: boolean } = {},
+): string {
+  // `hideWholeCents` : un tarif rond s'écrit « 15 € » et non « 15,00 € ».
+  // Deux décimales inutiles sur un tarif horaire donnent un air de facture, et
+  // la maquette les écrit sans. La règle ne s'applique QUE si le montant tombe
+  // juste : 15,50 € garde ses centimes, sinon on mentirait sur le prix.
+  const whole = options.hideWholeCents === true && cents % 100 === 0;
+  return new Intl.NumberFormat(locale, {
+    style: 'currency',
+    currency,
+    ...(whole ? { minimumFractionDigits: 0, maximumFractionDigits: 0 } : {}),
+  }).format(cents / 100);
 }
 
 export function formatRelativeDays(days: number, locale: Locale): string {

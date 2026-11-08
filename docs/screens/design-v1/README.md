@@ -12,9 +12,36 @@ démonstration soit en place).
 | `comparaison-N-*.png`   | Maquette et écran construit **côte à côte**, à 390 px           |
 | `comparaison-N-*.html`  | Le gabarit qui assemble les deux images (jetable, regénéré)     |
 
-Les deux comparaisons portent sur les **deux écrans maquettés** par Aïda :
-l'accueil de l'élève et la consultation d'une ressource. C'est la seule preuve
-qui compte : « ça ressemble » ne se vérifie pas, deux images alignées oui.
+Les quatre comparaisons portent sur les **quatre écrans maquettés** par Aïda :
+l'accueil de l'élève, la consultation d'une ressource, et les deux écrans de
+l'espace professeur. C'est la seule preuve qui compte : « ça ressemble » ne se
+vérifie pas, deux images alignées oui.
+
+## D'où viennent les images de maquette
+
+Les pages **1 et 2** sont rendues par Playwright depuis le balisage d'Aïda
+(`docs/sources/design/wireframe-*.html`), à chaque exécution.
+
+Les pages **3 et 4** (espace professeur) n'existent qu'en PDF. Leurs images de
+référence sont exportées **une fois** et versionnées, parce qu'un PDF ne se rend
+pas dans un navigateur :
+
+```bash
+pdftoppm -png -r 150 -f 3 -l 4 "docs/sources/design/Wireframes MVP — Accueil élève et consultation d'une ressource.pdf" /tmp/wf-page
+```
+
+puis mises à l'échelle sur 390 px de large (la largeur des maquettes) et
+enregistrées sous `maquette-espace-professeur.png` et
+`maquette-mes-disponibilites.png`. `pdftoppm` vient de poppler
+(`brew install poppler`) et n'est **pas** une dépendance du projet : il ne sert
+qu'à ce travail ponctuel.
+
+## L'espace professeur
+
+Les captures `ecran-espace-professeur-390.png` et
+`ecran-mes-disponibilites-390.png` viennent de `/dev/espace-professeur`, une
+page de chantier fermée par défaut (`OVERLEARN_TUTOR_PREVIEW=enabled`). **Rien
+n'est branché derrière** : le tutorat est une fonction de la V2.
 
 Les maquettes de référence (`docs/sources/design/wireframe-*.html`) sont le
 balisage livré par Aïda, extrait de son fichier, avec **deux modifications et
