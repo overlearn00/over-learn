@@ -80,7 +80,11 @@ jobs:
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
-        run: supabase db push --linked
+        # `--yes` : sans terminal, le CLI refuse d'appliquer des migrations sans
+        # confirmation et rend la main sans rien changer. La confirmation a déjà
+        # eu lieu, en amont : CI verte sur une pull request relue avant fusion.
+        # C'est la SEULE commande du workflow qui écrit.
+        run: supabase db push --linked --yes
 
   # ---------------------------------------------------------------------------
   # Déploiement en production du projet Vercel de recette.
