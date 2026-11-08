@@ -51,11 +51,17 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
 - [x] 2026-11-08 — **Migrations de Paris : rien à appliquer.** Les 76 migrations
       locales sont toutes présentes sur le projet distant
       (`supabase migration list`), et le site en ligne sert bien la design v1
-- [ ] **Poser les six secrets GitHub** (Ibrahima) : `SUPABASE_ACCESS_TOKEN`,
-      `SUPABASE_DB_PASSWORD`, `SUPABASE_PROJECT_REF`, `VERCEL_TOKEN`,
-      `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`. Pas à pas dans
-      `docs/environnements.md`. Tant qu'ils manquent, le workflow « Recette »
-      échoue sur l'étape `migrate`
+- [x] 2026-11-08 — **Six secrets GitHub posés** (Ibrahima) et **la chaîne de
+      mise en ligne tourne de bout en bout** : run « Recette » entièrement vert
+      (CI → `migrate` → `deploy`), les deux migrations de la PR 12 appliquées
+      sur Paris, `Remote database is up to date.` au run suivant. 78 migrations
+      locales, 78 à distance.
+      Deux corrections ont été nécessaires sur `deploy.yml`, et elles valent
+      d'être retenues : le CLI 3.0 vise la base **locale** par défaut même après
+      `supabase link` (d'où `--remote`, l'orthographe non dépréciée de
+      `--linked`), et `db push` refuse d'écrire sans confirmation quand la
+      sortie n'est pas un terminal (d'où `--yes`, la relecture ayant eu lieu en
+      amont sur la PR). Les deux workflows sont passés en `contents: read`
 - [ ] **Vérifier `OVERLEARN_COOKIE_SECRET` sur Vercel** : seule variable
       obligatoire qui ne vient de nulle part (elle se génère). Son absence ne
       casse pas l'accueil mais le premier écran qui signe un cookie
