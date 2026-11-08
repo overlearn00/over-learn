@@ -28,6 +28,12 @@ on:
   # par exemple).
   workflow_dispatch:
 
+# Le jeton de ce workflow ne lit que le dépôt. Il ne pousse rien, n'ouvre rien,
+# ne commente rien : les deux services qu'il pilote s'authentifient avec leurs
+# propres secrets.
+permissions:
+  contents: read
+
 concurrency:
   group: recette
   cancel-in-progress: false
@@ -65,13 +71,16 @@ jobs:
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
-        run: supabase migration list
+        # `--linked` : sans lui, le CLI 3.0 vise la base LOCALE (127.0.0.1:54322),
+        # qui n'existe pas sur un runner — « connect ECONNREFUSED ». Le projet
+        # distant n'est jamais la cible par défaut, même après `supabase link`.
+        run: supabase migration list --linked
 
       - name: Application des migrations
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
-        run: supabase db push
+        run: supabase db push --linked
 
   # ---------------------------------------------------------------------------
   # Déploiement en production du projet Vercel de recette.
