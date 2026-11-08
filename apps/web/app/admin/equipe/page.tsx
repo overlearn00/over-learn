@@ -1,5 +1,5 @@
 import { formatDate } from '@over-learn/i18n';
-import { grantStaffRoleAction, revokeStaffRoleAction } from '@/app/admin/equipe/actions';
+import { inviteStaffAction, revokeStaffRoleAction } from '@/app/admin/equipe/actions';
 import { AdminNav } from '@/components/admin-nav';
 import { Shell } from '@/components/shell';
 import { Card, Field, FormStatus, SelectField, Submit } from '@/components/ui';
@@ -9,6 +9,10 @@ import { requireStaff } from '@/lib/staff';
 
 /**
  * L'équipe.
+ *
+ * On invite par ADRESSE : le lien envoyé laisse la personne poser son mot de
+ * passe, puis inscrire son second facteur. Une adresse déjà connue reçoit
+ * simplement son rôle — il n'y a rien à lui envoyer.
  *
  * Les adresses affichées ici sont celles de COLLÈGUES, pas de clients, et la
  * fonction qui les rend vérifie elle-même le rôle de l'appelant.
@@ -63,8 +67,9 @@ export default async function AdminTeamPage({
       ))}
 
       <Card>
-        <h2>{t('admin.team.grant')}</h2>
-        <form action={grantStaffRoleAction} className="ol-stack ol-stack--tight">
+        <h2>{t('admin.team.invite')}</h2>
+        <p className="ol-hint">{t('admin.team.invite.explained')}</p>
+        <form action={inviteStaffAction} className="ol-stack ol-stack--tight">
           <Field
             autoComplete="off"
             hint={t('admin.team.email.hint')}
@@ -77,7 +82,7 @@ export default async function AdminTeamPage({
             name="role"
             options={ROLES.map((role) => ({ value: role, label: t(`admin.role.${role}`) }))}
           />
-          <Submit label={t('admin.team.grant')} variant="primary" />
+          <Submit label={t('admin.team.invite')} variant="primary" />
         </form>
       </Card>
     </Shell>

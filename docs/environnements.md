@@ -1,0 +1,241 @@
+# Environnements, variables et mise en ligne
+
+Ce fichier dit **où tourne Over'Learn**, **quelles variables chaque
+environnement exige**, et **comment une fusion dans `main` arrive en ligne**.
+Aucune valeur de secret n'y figure, et aucune n'y figurera jamais : un dépôt
+privé reste un dépôt, et un secret recopié dans un fichier survit à sa rotation.
+
+## Les deux environnements
+
+|                          | **Recette** (aujourd'hui)                                | **Production** (plus tard)    |
+| ------------------------ | -------------------------------------------------------- | ----------------------------- |
+| Web                      | <https://over-learn.vercel.app>                          | à créer                       |
+| Supabase                 | projet `over-learn`, Paris (`eu-west-3`)                 | projet séparé, à créer        |
+| Familles                 | aucune famille réelle — comptes de test et démonstration | les vraies familles           |
+| Inscriptions publiques   | **fermées**                                              | ouvertes le jour du lancement |
+| Outils de simulation     | `simulation_enabled` à **faux**                          | faux, et pour toujours        |
+| Contenu de démonstration | chargé, `is_demo`, supprimable d'un clic                 | aucun                         |
+
+**Pourquoi deux projets plutôt qu'un seul réglé différemment.** Le jour du
+lancement, la base de recette contiendra des comptes de test, du contenu de
+démonstration et des horloges décalées. Rien de tout cela ne doit côtoyer le
+travail d'un enfant réel. Un environnement de recette sert justement à casser
+des choses : il ne peut pas être celui des familles.
+
+La décision d'Ibrahima (plan design v2) : le projet Vercel et le projet
+Supabase actuels **deviennent la recette**. La production sera créée à part, et
+ne contiendra ni compte de test, ni contenu `is_demo`.
+
+---
+
+## Variables d'environnement de l'application web
+
+Toutes sont lues en **un seul endroit** : `apps/web/lib/env.ts`. Une règle
+ESLint interdit `process.env` ailleurs — sans cela, une clé secrète finirait un
+jour lue depuis un composant client, donc envoyée au navigateur.
+
+### Obligatoires
+
+| Variable                               | Où la prendre                                     | Pourquoi elle est obligatoire                                                                                                                                                                                                                       |
+| -------------------------------------- | ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NEXT_PUBLIC_SUPABASE_URL`             | Supabase → Project Settings → Data API            | Adresse de la base. Publique par nature.                                                                                                                                                                                                            |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Supabase → Project Settings → API Keys            | Clé publiable. **Publique par construction** : ce n'est pas elle qui protège les données, c'est la RLS.                                                                                                                                             |
+| `SUPABASE_SECRET_KEY`                  | Supabase → Project Settings → API Keys (`secret`) | **Contourne la RLS.** Ne quitte jamais le serveur : aucun préfixe `NEXT_PUBLIC_`, et `createServiceClient()` refuse de s'exécuter dans un navigateur. Sert à l'invitation d'un membre d'équipe et au webhook Stripe.                                |
+| `OVERLEARN_COOKIE_SECRET`              | à générer : `openssl rand -base64 48`             | Signe le verrou parental et le choix du profil enfant. **En production, l'application refuse de démarrer sans lui** (32 octets minimum) : sans signature, un enfant qui ouvre les outils de développement écrit `deverrouille=1` et passe la porte. |
+| `OVERLEARN_APP_URL`                    | `https://over-learn.vercel.app`                   | URL écrite dans les liens envoyés par courriel. Sans elle, Vercel fournit `VERCEL_URL`, qui change à chaque déploiement : un lien d'invitation pointerait sur une URL de prévisualisation.                                                          |
+
+### Optionnelles, et ce que coûte leur absence
+
+| Variable                | Absente ?                                                             |
+| ----------------------- | --------------------------------------------------------------------- |
+| `STRIPE_SECRET_KEY`     | Le paiement est indisponible, et l'écran le dit. Le reste fonctionne. |
+| `STRIPE_WEBHOOK_SECRET` | Idem. Un webhook non signé est refusé.                                |
+
+### À ne JAMAIS poser en ligne
+
+| Variable                                                       | Pourquoi                                                                                                 |
+| -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `OVERLEARN_DEMO_PARENT_A_EMAIL` / `…_PASSWORD`, `…_PARENT_B_…` | Comptes de la base locale, mots de passe triviaux.                                                       |
+| `OVERLEARN_FOUNDATIONS_PAGE`                                   | Ouvre `/foundations`, qui se connecte à ces comptes.                                                     |
+| `OVERLEARN_TUTOR_PREVIEW`                                      | Ouvre deux maquettes d'une fonction de la V2. Un parent qui les trouve en conclut que le tutorat existe. |
+
+> **Vérifier `OVERLEARN_COOKIE_SECRET` sur Vercel avant tout.** C'est la seule
+> variable obligatoire qui n'existe nulle part ailleurs : elle se génère, donc
+> personne ne pense à la poser. Son absence ne casse pas l'accueil — elle casse
+> le premier écran qui signe un cookie (`/qui-joue`, le verrou parental). Dans
+> Vercel : Project Settings → Environment Variables → Production. Après l'avoir
+> ajoutée, **relancer un déploiement** : les variables sont lues à la
+> construction.
+
+---
+
+## Mise en ligne : la base d'abord, l'application ensuite
+
+Deux fichiers dans `.github/workflows/` :
+
+- **`ci.yml`** — les barrières. Se déclenche sur chaque _pull request_, et est
+  appelé (`workflow_call`) par le workflow de recette. Trois jobs : `quality`
+  (tokens, textes en dur, format, lint, types, build), `database` (migrations
+  sur une base jetable, `supabase db lint`, tests pgTAP, dérive des types et du
+  repli français), `e2e` (parcours dans un vrai navigateur).
+- **`deploy.yml`** (« Recette ») — se déclenche sur `push` dans `main` :
+  `ci` → `migrate` (`supabase db push` sur Paris) → `deploy` (`vercel deploy
+--prod`). Chaque étape attend la précédente.
+
+**Pourquoi cet ordre, et pourquoi Vercel ne déploie plus tout seul.** Un
+déploiement Git part dès que `main` bouge ; la base, elle, n'avance que si
+quelqu'un lance `supabase db push`. L'application neuve rencontrait donc
+l'ancienne base : colonne absente, fonction inconnue, écrans en erreur le temps
+que la migration soit jouée à la main. Le déploiement automatique de Vercel est
+donc coupé par `apps/web/vercel.json` :
+
+```json
+{ "git": { "deploymentEnabled": { "main": false } } }
+```
+
+Ce réglage ne concerne que les déploiements **issus de Git** : `vercel deploy`
+par jeton continue de fonctionner, et c'est ce que fait le workflow.
+
+**Effet de bord bienvenu.** Le plan Hobby de Vercel refuse un déploiement Git
+dont l'auteur du commit n'est pas membre de l'équipe — c'est ce qui bloquait la
+mise en ligne le 2026-11-07, et ce qui obligeait à fusionner depuis une seule
+machine. Un déploiement par jeton ne passe pas par cette vérification.
+
+**Minutes d'Actions.** Le dépôt est privé, donc les minutes sont comptées.
+Deux économies : `ci.yml` ne se déclenche plus sur `push: main` (il y était
+appelé par `deploy.yml`, donc tournait deux fois), et le job `e2e` est sauté
+quand le changement ne touche que `docs/` et des `.md`. La construction de
+l'application, elle, est faite par Vercel et non par le runner.
+
+> **Protection de branche.** Si un jour `main` exige des vérifications, les noms
+> attendus deviennent `Recette / ci / quality`, `… / ci / database`,
+> `… / ci / e2e` : les jobs d'un workflow appelé sont préfixés par le workflow
+> appelant.
+
+### Les six secrets GitHub, pas à pas
+
+À créer **par Ibrahima**, dans
+`Settings → Secrets and variables → Actions → New repository secret` du dépôt
+`overlearn00/over-learn`. Les valeurs ne passent ni par cette conversation, ni
+par un fichier du dépôt : une fois collées dans GitHub, elles ne sont plus
+lisibles, même par leur auteur.
+
+| Secret                  | Où le prendre                                                                                                                                                                                    |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `SUPABASE_ACCESS_TOKEN` | <https://supabase.com/dashboard/account/tokens> → _Generate new token_, nommé `github-actions-recette`. Visible **une seule fois**.                                                              |
+| `SUPABASE_DB_PASSWORD`  | Mot de passe de la base du projet (celui donné à la création). Perdu : Project Settings → Database → _Reset database password_. Le réinitialiser **invalide les chaînes de connexion en cours**. |
+| `SUPABASE_PROJECT_REF`  | `rpqlcqtzoeqyaajoxlrz` — la référence du projet, lisible dans son URL. Pas un secret, mais rangée au même endroit que les autres.                                                                |
+| `VERCEL_TOKEN`          | <https://vercel.com/account/settings/tokens>, **connecté avec le compte `overlearn00@gmail.com`** (propriétaire du projet), portée _Over_Learn_, nommé `github-actions-recette`.                 |
+| `VERCEL_ORG_ID`         | Vercel → Team Settings → General → _Team ID_.                                                                                                                                                    |
+| `VERCEL_PROJECT_ID`     | Vercel → projet `over-learn` → Settings → General → _Project ID_.                                                                                                                                |
+
+Une fois les six posés : onglet **Actions** → workflow **Recette** → _Run
+workflow_. Il doit passer les trois jobs de CI, afficher « Migrations à
+appliquer » (vide si tout est déjà en place), puis déployer.
+
+**Si `migrate` échoue** sur l'authentification, le secret en cause est
+`SUPABASE_ACCESS_TOKEN` ou `SUPABASE_DB_PASSWORD` ; sur une migration, lire son
+message : elle n'a rien appliqué, et l'application n'a pas été déployée — c'est
+exactement le but de l'ordre.
+
+---
+
+## Réglages du projet Supabase de recette
+
+Ces réglages ne sont pas dans le dépôt : ils vivent dans le tableau de bord du
+projet. À vérifier après chaque intervention.
+
+1. **TOTP activé** — Authentication → Multi-Factor → _TOTP (App Authenticator)_.
+   Sans lui, personne ne peut inscrire de second facteur, et comme `is_staff()`
+   exige `aal2`, **l'administration est fermée à tout le monde**.
+2. **Inscriptions publiques fermées** — Authentication → Sign In / Up →
+   _Allow new users to sign up_ décoché. C'est la décision du plan design v2 :
+   les visiteurs passent par la démonstration, les familles de test sont créées
+   depuis `/admin/simulation`, l'équipe est invitée depuis `/admin/equipe`.
+   Fermer côté projet et non côté application, c'est fermer aussi l'API : un
+   appel direct à `/auth/v1/signup` est refusé lui aussi.
+3. **URL d'authentification** — Site URL `https://over-learn.vercel.app`,
+   redirections autorisées `…/auth/callback` **et** `…/auth/callback**`. La
+   seconde est nécessaire parce que l'application ajoute `?next=/chemin`, et
+   qu'un `*` simple ne franchit pas les barres obliques.
+4. **Seau `media` privé** — Storage → `media` → pas de lecture publique. Les
+   images sont servies par URL signée.
+5. **Modèle de courriel d'invitation** — Authentication → Email Templates →
+   _Invite user_. Remplacer le lien `{{ .ConfirmationURL }}` par :
+
+   ```
+   {{ .SiteURL }}/auth/callback?token_hash={{ .TokenHash }}&type=invite&next=%2Fnouveau-mot-de-passe
+   ```
+
+   **Ce n'est pas cosmétique.** `ConfirmationURL` ramène la session dans le
+   _fragment_ de l'URL (`#access_token=…`), et un fragment ne part jamais vers
+   le serveur : `/auth/callback` ne voit alors ni `code` ni `token_hash`, et la
+   personne invitée tombe sur « ce lien n'est plus valable ». Avec
+   `token_hash`, le serveur vérifie lui-même le jeton. Le contenu français du
+   message est dans `supabase/templates/invite.html` — recopier son corps dans
+   le tableau de bord, qui n'a pas accès au dépôt. La pile locale lit ce
+   fichier depuis `supabase/config.toml`, et un test de bout en bout suit le
+   lien jusqu'à l'écran du second facteur.
+
+6. **`simulation_enabled` à faux** — c'est sa valeur de migration, donc rien à
+   faire, mais c'est à **vérifier** : ouvert, il donnerait accès au travail des
+   enfants des comptes de test et à leur horloge.
+
+---
+
+## Courriels sortants : SMTP dédié (Brevo)
+
+**Pourquoi c'est bloquant, et pas un raffinement.** Le serveur de courriel
+intégré de Supabase est limité à quelques messages par heure et n'est pas prévu
+pour la production : il est explicitement destiné aux tests. Les invitations
+d'équipe, la confirmation d'adresse et la réinitialisation de mot de passe
+passent par lui. Trois invitations d'affilée, et la quatrième est refusée avec
+`over_email_send_rate_limit` — l'écran dira « trop de tentatives », ce qui est
+vrai sans être utile.
+
+**Fournisseur proposé : Brevo** (ex-Sendinblue), société française, serveurs en
+Europe — cohérent avec le choix de la région EU pour la base, et avec le RGPD
+puisque les adresses des familles transitent par ce service. Palier gratuit :
+300 courriels par jour, largement au-delà de ce que la recette consomme.
+
+**Le compte est créé par Ibrahima** (rien n'est créé chez un tiers sans son
+accord). Ensuite :
+
+1. Brevo → _Senders, Domains & Dedicated IPs_ → **authentifier un domaine**
+   (ou, en recette, déclarer l'adresse d'expédition et valider le courriel de
+   vérification). L'authentification de domaine demande d'ajouter des
+   enregistrements **DKIM** et **SPF** chez le registraire : sans eux, les
+   courriels partent en indésirables, ce qui est pire qu'une limite de débit —
+   l'invitation semble envoyée et n'arrive jamais.
+2. Brevo → _SMTP & API_ → onglet **SMTP** : relever le serveur
+   (`smtp-relay.brevo.com`), le port (`587`), l'identifiant (l'adresse du
+   compte) et **créer une clé SMTP**. La clé est affichée une seule fois.
+3. Supabase → Project Settings → Authentication → **SMTP Settings** →
+   _Enable custom SMTP_, puis : hôte, port 587, identifiant, clé SMTP comme mot
+   de passe, adresse d'expédition (`no-reply@` du domaine authentifié) et nom
+   d'expéditeur `Over'Learn`.
+4. Authentication → Rate Limits : relever la limite d'envoi, qui reste basse
+   tant que le SMTP intégré est en place.
+5. **Éprouver avant d'en avoir besoin** : inviter une adresse à soi depuis
+   `/admin/equipe`, et vérifier que le courriel arrive, que le lien ramène sur
+   `https://over-learn.vercel.app`, et qu'il n'est pas classé en indésirable.
+
+> Les **modèles** de courriel (Authentication → Email Templates) sont encore
+> ceux de Supabase, en anglais. Ils seront à traduire — ce n'est pas du contenu
+> `ui_strings` : ils vivent dans le projet Supabase, et leur traduction est une
+> tâche à part.
+
+---
+
+## Pour mémoire : ce qui n'est pas automatisé, et pourquoi
+
+- **Nommer le premier administrateur** : une écriture SQL faite une seule fois
+  par le propriétaire du projet (`docs/premier-admin.md`). Une migration
+  donnerait l'administration à une adresse personnelle sur **toute** base où
+  les migrations tournent, celle de la CI comprise.
+- **Charger le contenu de démonstration** :
+  `supabase/snippets/contenu-demo.sql`, à jouer dans le SQL Editor. Du contenu
+  n'est pas du schéma, et il doit pouvoir partir d'un clic
+  (`/admin/simulation` → supprimer le contenu de démonstration).
+- **Les réglages du tableau de bord Supabase** ci-dessus : ils n'ont pas de
+  représentation dans le dépôt. D'où cette liste.

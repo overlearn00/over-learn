@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(13);
+select plan(15);
 
 insert into auth.users (
   instance_id, id, aud, role, email, encrypted_password, created_at, updated_at,
@@ -64,6 +64,14 @@ select ok(
   'Le seed a bien posé du contenu marqué comme démonstration'
 );
 
+-- Les leçons sont arrivées avec la design v1, APRÈS la fonction. Vérifier
+-- qu'elles existent avant l'appel, sinon l'assertion d'après passerait pour une
+-- base vide.
+select ok(
+  (select count(*) from public.lessons where is_demo) > 0,
+  'Le seed a bien posé une leçon de démonstration'
+);
+
 set local role authenticated;
 -- Identifiant littéral de l'administrateur du seed : lire staff_members ici
 -- serait fait avec les droits de l'éditeur, qui ne voit que sa propre ligne —
@@ -91,6 +99,12 @@ select is(
   (select count(*)::int from public.texts where is_demo),
   0,
   'Plus aucun texte de démonstration'
+);
+
+select is(
+  (select count(*)::int from public.lessons where is_demo),
+  0,
+  'Plus aucune leçon de démonstration : la fonction les emporte aussi'
 );
 
 select is(

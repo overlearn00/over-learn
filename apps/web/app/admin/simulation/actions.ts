@@ -186,7 +186,12 @@ export async function deleteDemoContentAction(): Promise<void> {
 
   if (error) redirect(`${PAGE}?e=${rpcErrorKey(error)}`);
 
-  const counts = (data ?? {}) as { exercises?: number; texts?: number; badges?: number };
+  const counts = (data ?? {}) as {
+    exercises?: number;
+    texts?: number;
+    lessons?: number;
+    badges?: number;
+  };
 
   // Les comptes passent par l'adresse, et c'est volontaire : « supprimé » sans
   // chiffre laisse croire que rien n'a bougé quand le contenu était déjà parti.
@@ -194,6 +199,7 @@ export async function deleteDemoContentAction(): Promise<void> {
     ok: 'admin.simulation.demo.deleted',
     exercises: String(counts.exercises ?? 0),
     texts: String(counts.texts ?? 0),
+    lessons: String(counts.lessons ?? 0),
     badges: String(counts.badges ?? 0),
   });
 
