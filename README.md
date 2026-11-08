@@ -143,6 +143,12 @@ pnpm db:reset && pnpm dev
 Le guide complet, écrit pour Aïda et sans vocabulaire de développeur, est dans
 [`docs/guide-admin.md`](docs/guide-admin.md).
 
+Sur une base **neuve** — la production, ou une base locale sans le jeu de
+données — personne n'est administrateur et `grant_staff_role` refuse de nommer
+qui que ce soit : il faut d'abord un premier administrateur, nommé à la main une
+seule fois. La procédure est dans
+[`docs/premier-admin.md`](docs/premier-admin.md).
+
 ## Comptes de démonstration (base locale uniquement)
 
 | Compte                                      | Rôle                                                    |

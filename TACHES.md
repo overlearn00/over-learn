@@ -28,24 +28,38 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       `docs/test-familles.md` dit comment (local ou préversion, ce qu'il faut
       observer, le questionnaire). Rien n'est déployé : le choix de
       l'environnement est à trancher
-- [ ] **Appliquer les migrations des phases 2, 3, 3d et 4 sur Paris** avec
-      `supabase db push --remote`, puis redéployer. Trois points d'attention :
-      activer TOTP dans les réglages d'authentification du projet distant
-      (sinon personne ne peut inscrire de second facteur, et l'administration
-      est fermée à tous), vérifier que le seau `media` est bien privé, et
-      **laisser `simulation_enabled` à faux** — c'est sa valeur de migration,
-      donc rien à faire, mais c'est à vérifier après coup : ouvert, il
-      donnerait accès au travail des enfants des comptes de test et à leur
-      horloge
+- [x] 2026-11-08 — **Migrations appliquées sur Paris** : les 76 migrations des
+      phases 0 à 4 et de design v1 sont en place (`supabase db push --linked`,
+      lancé par Ibrahima), et `main` est déployé. Le blocage venait du plan
+      Hobby de Vercel, qui refuse un déploiement dont l'auteur du commit n'est
+      pas contributeur sur un dépôt privé : les fusions se font donc en local.
+- [ ] **Les trois vérifications d'après-déploiement sur Paris** : activer TOTP
+      dans les réglages d'authentification du projet distant (sinon personne ne
+      peut inscrire de second facteur, et l'administration est fermée à tous),
+      vérifier que le seau `media` est bien privé, et **laisser
+      `simulation_enabled` à faux** — c'est sa valeur de migration, donc rien à
+      faire, mais c'est à vérifier après coup : ouvert, il donnerait accès au
+      travail des enfants des comptes de test et à leur horloge
+- [ ] **Nommer le premier administrateur sur Paris** :
+      `docs/premier-admin.md`, à jouer une seule fois dans l'éditeur
+      SQL par le propriétaire du projet, puis inscrire deux seconds facteurs et
+      inviter Aïda en `editor` depuis `/admin/equipe`. **Pas encore fait** :
+      Ibrahima n'a pas donné son accord pour écrire sur la base de production
+- [ ] **Publier du contenu** : la base de production ne contient aucun
+      exercice, aucun texte, aucune leçon. Le site est en ligne mais vide
+- [ ] **Classer les codes de récupération Vercel** dans un gestionnaire de mots
+      de passe, puis supprimer
+      `~/ClaudeScratch/over-learn/2026-11-08/vercel-recovery-codes-*.txt`
+      (sorti de la racine du dépôt le 2026-11-08, jamais suivi par git)
 - [x] 2026-11-08 — ~~**Design v0 — choisir un des trois thèmes**~~ —
       **abandonné** : Aïda a livré la charte graphique v2 et les maquettes. Les
       trois directions provisoires, la page `/dev/themes`, le cookie de thème
       et le drapeau `OVERLEARN_DEV_THEMES` sont supprimés (ADR 0038). Les
       captures `docs/screens/design-v0/` restent comme trace du travail.
-- [ ] **Design v1 — relire la PR** (branche `design-v1`) : la charte v2 est
-      appliquée, les deux écrans maquettés sont construits, l'onglet « Cours »,
-      les leçons, la pagination et l'avancement de lecture existent. Les
-      comparaisons maquette/écran sont dans
+- [x] 2026-11-08 — **Design v1 fusionnée dans `main`** (PR #11), CI verte sur
+      `main` : la charte v2 est appliquée, les quatre écrans maquettés sont
+      construits, l'onglet « Cours », les leçons, la pagination et l'avancement
+      de lecture existent. Les comparaisons maquette/écran sont dans
       `docs/screens/design-v1/comparaison-*.png`
 
 - [ ] **Créer le compte Stripe en mode test** (Ibrahima) : seul parcours qui
