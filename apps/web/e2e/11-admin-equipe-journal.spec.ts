@@ -1,11 +1,19 @@
 import { expect, test, type Page } from '@playwright/test';
-import { signUpAndConfirm, staffSignIn, uniqueEmail } from './helpers';
+import {
+  STRONG_PASSWORD,
+  signUpAndConfirm,
+  staffSignIn,
+  uniqueEmail,
+  waitForEmailLink,
+} from './helpers';
 
 /**
  * Équipe, journal d'audit et assistance, de bout en bout.
  *
  * Ce qu'il vérifie, au-delà du fait que « ça marche » :
- *   - on nomme quelqu'un par son ADRESSE, et seulement un compte qui existe ;
+ *   - on invite quelqu'un par son ADRESSE, et le lien reçu le mène de son mot
+ *     de passe à son second facteur, sans passer par le parcours parent ;
+ *   - une adresse qui a déjà un compte reçoit son rôle, sans courriel ;
  *   - le journal s'écrit tout seul, et l'écran dit qui a fait quoi ;
  *   - l'écran d'assistance montre l'état d'un compte et JAMAIS le travail d'un
  *     enfant ;
@@ -28,22 +36,40 @@ async function signInAs(page: Page, email: string, password: string): Promise<vo
   await staffSignIn(page, email, password);
 }
 
-test('on ne nomme pas une adresse sans compte', async ({ page }) => {
+test('une invitation mène au mot de passe puis au second facteur', async ({ page }) => {
+  const email = uniqueEmail('invitee.editrice');
+
   await signInAs(page, ADMIN, 'demo-admin');
 
   await page.goto('/admin/equipe');
   await expect(page.getByRole('heading', { level: 1, name: 'Équipe' })).toBeVisible();
 
-  await inMain(page).getByLabel('Adresse électronique').fill('personne.inconnue@overlearn.test');
+  await inMain(page).getByLabel('Adresse électronique').fill(email);
   await inMain(page).getByLabel('Rôle').selectOption('editor');
-  await inMain(page).getByRole('button', { name: 'Donner ce rôle' }).click();
+  await inMain(page).getByRole('button', { name: 'Inviter un membre' }).click();
 
-  // On ne crée pas de compte à la place de quelqu'un : il faudrait choisir son
-  // mot de passe, donc le connaître.
-  await expect(page.getByText(/La personne doit d'abord s'inscrire/)).toBeVisible();
+  await expect(page.getByText('Invitation envoyée, et rôle attribué.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: email })).toBeVisible();
+
+  // Le lien reçu, suivi depuis un navigateur qui n'a plus la session de
+  // l'administrateur : c'est ce que vit la personne invitée.
+  const link = await waitForEmailLink(email);
+  await page.context().clearCookies();
+  await page.goto(link);
+
+  // Elle pose son mot de passe. Personne d'autre ne l'a choisi pour elle.
+  await expect(page).toHaveURL(/nouveau-mot-de-passe/);
+  await page.getByLabel('Mot de passe', { exact: true }).fill(STRONG_PASSWORD);
+  await page.getByLabel('Confirmer le mot de passe').fill(STRONG_PASSWORD);
+  await page.getByRole('button', { name: 'Enregistrer le mot de passe' }).click();
+
+  // Et elle arrive sur son second facteur, PAS sur le consentement parental :
+  // sans `aal2`, `is_staff()` répond faux et l'administration reste fermée.
+  await expect(page).toHaveURL(/\/admin\/securite/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Second facteur' })).toBeVisible();
 });
 
-test("nommer un membre l'inscrit au journal", async ({ page }) => {
+test("une adresse déjà inscrite reçoit son rôle, et le journal l'inscrit", async ({ page }) => {
   // Un vrai compte, créé par le parcours d'inscription : c'est la condition
   // pour recevoir un rôle.
   const email = uniqueEmail('futur.editeur');
@@ -55,7 +81,10 @@ test("nommer un membre l'inscrit au journal", async ({ page }) => {
 
   await inMain(page).getByLabel('Adresse électronique').fill(email);
   await inMain(page).getByLabel('Rôle').selectOption('support');
-  await inMain(page).getByRole('button', { name: 'Donner ce rôle' }).click();
+  await inMain(page).getByRole('button', { name: 'Inviter un membre' }).click();
+
+  // Aucun courriel ne part : le compte existe déjà, il n'y a qu'un rôle à
+  // donner.
   await expect(page.getByText('Rôle attribué.')).toBeVisible();
 
   await expect(page.getByRole('heading', { name: email })).toBeVisible();

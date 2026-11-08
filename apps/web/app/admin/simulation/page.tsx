@@ -42,6 +42,7 @@ export default async function AdminSimulationPage({
     ok?: string;
     exercises?: string;
     texts?: string;
+    lessons?: string;
     badges?: string;
   }>;
 }) {
@@ -89,6 +90,7 @@ export default async function AdminSimulationPage({
         vars={{
           exercises: params.exercises ?? '0',
           texts: params.texts ?? '0',
+          lessons: params.lessons ?? '0',
           badges: params.badges ?? '0',
         }}
       />

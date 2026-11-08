@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="fr">
+  <body>
+    <h2>Vous êtes invitée dans l'administration d'Over'Learn</h2>
+
+    <p>
+      Bonjour,<br />
+      Un administrateur d'Over'Learn vous a ouvert un accès à l'administration pour l'adresse {{
+      .Email }}.
+    </p>
+
+    <p>
+      <a
+        href="{{ .SiteURL }}/auth/callback?token_hash={{ .TokenHash }}&amp;type=invite&amp;next=%2Fnouveau-mot-de-passe"
+        >Choisir mon mot de passe</a
+      >
+    </p>
+
+    <p>
+      Vous choisirez votre mot de passe vous-même : personne chez Over'Learn ne le connaît. Juste
+      après, vous inscrirez un second facteur (une application d'authentification) — sans lui,
+      l'administration reste fermée, y compris pour vous.
+    </p>
+
+    <p>Si vous n'attendiez pas cette invitation, ignorez ce message : rien ne sera créé.</p>
+  </body>
+</html>

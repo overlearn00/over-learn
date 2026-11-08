@@ -254,10 +254,25 @@ otp_expiry = 3600
 # admin_email = "admin@email.com"
 # sender_name = "Admin"
 
-# Uncomment to customize email template
-# [auth.email.template.invite]
-# subject = "You have been invited"
-# content_path = "./supabase/templates/invite.html"
+# INVITATION D'UN MEMBRE DE L'ÉQUIPE : modèle à nous.
+#
+# Deux raisons de ne pas garder celui de Supabase :
+#
+#  1. il est en anglais, et il s'adresse à Aïda ;
+#  2. surtout, son lien passe par `{{ .ConfirmationURL }}`, qui ramène la
+#     session dans le FRAGMENT de l'URL (`#access_token=…`). Un fragment ne
+#     part jamais vers le serveur : notre gestionnaire `/auth/callback` ne
+#     voyait donc ni `code`, ni `token_hash`, et la personne invitée arrivait
+#     sur « ce lien n'est plus valable ». Le modèle ci-dessous envoie
+#     `token_hash`, que le serveur peut vérifier lui-même — et l'écran du mot
+#     de passe s'ouvre sans une ligne de JavaScript.
+#
+# Le même réglage est à refaire dans le tableau de bord du projet distant
+# (Authentication → Email Templates → Invite user) : ce fichier ne vaut que
+# pour la pile locale. Voir docs/environnements.md.
+[auth.email.template.invite]
+subject = "Votre accès à l'administration d'Over'Learn"
+content_path = "./supabase/templates/invite.html"
 
 # Uncomment to customize notification email template
 # [auth.email.notification.password_changed]
