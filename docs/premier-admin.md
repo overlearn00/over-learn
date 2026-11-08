@@ -164,7 +164,15 @@ Si les deux clés sont perdues :
 **Cette procédure ne resservira pas.** Une fois le premier administrateur en
 place, l'équipe se gère depuis **`/admin/equipe`** :
 
-- saisir l'adresse d'un compte **existant** et choisir son rôle ;
+- saisir une adresse, choisir un rôle, **inviter**. La personne reçoit un lien,
+  pose son mot de passe, puis arrive sur `/admin/securite` pour inscrire son
+  second facteur. Son mot de passe ne nous regarde pas, et les inscriptions
+  publiques peuvent rester fermées ;
+- une adresse qui a **déjà** un compte (une famille, un ancien membre) ne reçoit
+  aucun courriel : elle reçoit seulement son rôle ;
+- l'invitation part du serveur de courriel du projet Supabase. Tant que le SMTP
+  dédié n'est pas branché, la limite est de quelques messages par heure :
+  `docs/environnements.md` explique comment poser Brevo ;
 - `admin` : tout, y compris nommer et retirer des membres ;
 - `editor` : le contenu — textes, leçons, exercices, thèmes, matières, images,
   import, textes d'interface. **C'est le rôle d'Aïda** ;

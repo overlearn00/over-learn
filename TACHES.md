@@ -33,6 +33,47 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       lancé par Ibrahima), et `main` est déployé. Le blocage venait du plan
       Hobby de Vercel, qui refuse un déploiement dont l'auteur du commit n'est
       pas contributeur sur un dépôt privé : les fusions se font donc en local.
+- [x] 2026-11-08 — **Plan design v2 reçu et recopié** dans
+      `docs/plan-design-v2.md` (verbatim). Sept phases, une PR par phase ; A et
+      F, et toute PR portant une migration, s'arrêtent pour l'audit
+- [x] 2026-11-08 — **Phase A — chaîne de mise en ligne** (branche
+      `docs/premier-admin`) : `deploy.yml` enchaîne CI → `supabase db push` →
+      `vercel deploy --prod` sur chaque fusion dans `main`, le déploiement
+      automatique de Vercel est coupé par `apps/web/vercel.json`, `ci.yml`
+      devient appelable (`workflow_call`) et saute le job `e2e` sur un
+      changement de documentation seule. `docs/environnements.md` liste les
+      variables, les six secrets et les réglages du tableau de bord ; ADR 0040
+- [x] 2026-11-08 — **Invitation d'un membre d'équipe depuis `/admin/equipe`** :
+      courriel d'invitation (modèle français, `supabase/templates/invite.html`),
+      mot de passe choisi par la personne, puis `/admin/securite` pour le second
+      facteur. Un compte déjà inscrit reçoit seulement son rôle. Parcours
+      vérifié de bout en bout (Mailpit → lien → mot de passe → second facteur)
+- [x] 2026-11-08 — **Migrations de Paris : rien à appliquer.** Les 76 migrations
+      locales sont toutes présentes sur le projet distant
+      (`supabase migration list`), et le site en ligne sert bien la design v1
+- [ ] **Poser les six secrets GitHub** (Ibrahima) : `SUPABASE_ACCESS_TOKEN`,
+      `SUPABASE_DB_PASSWORD`, `SUPABASE_PROJECT_REF`, `VERCEL_TOKEN`,
+      `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`. Pas à pas dans
+      `docs/environnements.md`. Tant qu'ils manquent, le workflow « Recette »
+      échoue sur l'étape `migrate`
+- [ ] **Vérifier `OVERLEARN_COOKIE_SECRET` sur Vercel** : seule variable
+      obligatoire qui ne vient de nulle part (elle se génère). Son absence ne
+      casse pas l'accueil mais le premier écran qui signe un cookie
+      (`/qui-joue`, verrou parental). Le CLI Vercel de cette machine est
+      connecté à `ibou1003`, pas au compte propriétaire du projet : la
+      vérification se fait depuis le tableau de bord
+- [ ] **Régler le modèle de courriel d'invitation sur le projet distant**
+      (Authentication → Email Templates → Invite user) : le lien doit porter
+      `token_hash`, pas `{{ .ConfirmationURL }}` — sinon la session arrive dans
+      le fragment de l'URL, que le serveur ne voit pas, et l'invitation tombe
+      sur « ce lien n'est plus valable »
+- [ ] **Créer le compte Brevo** (Ibrahima) puis brancher le SMTP dédié :
+      sans lui, le serveur intégré de Supabase plafonne à quelques courriels par
+      heure, donc trois invitations d'affilée suffisent à bloquer la quatrième
+- [ ] **Charger le contenu de démonstration sur Paris** :
+      `supabase/snippets/contenu-demo.sql` dans le SQL Editor (rejouable, tout
+      est `is_demo`, et le bouton de `/admin/simulation` l'emporte d'un clic —
+      leçons comprises depuis aujourd'hui)
 - [ ] **Les trois vérifications d'après-déploiement sur Paris** : activer TOTP
       dans les réglages d'authentification du projet distant (sinon personne ne
       peut inscrire de second facteur, et l'administration est fermée à tous),
