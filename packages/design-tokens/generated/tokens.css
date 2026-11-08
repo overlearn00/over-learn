@@ -110,6 +110,7 @@
   --font-reading-lexend: var(--ol-font-lexend), 'Verdana', 'Tahoma', sans-serif;
   --font-reading-atkinson: var(--ol-font-atkinson), 'Verdana', 'Tahoma', sans-serif;
   --font-reading-opendyslexic: var(--ol-font-opendyslexic), 'Verdana', 'Tahoma', sans-serif;
+  --spacing-none: 0rem;
   --spacing-inline-xs: 0.25rem;
   --spacing-inline-sm: 0.5rem;
   --spacing-inline-tight: 0.625rem;

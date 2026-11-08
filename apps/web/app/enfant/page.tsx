@@ -139,7 +139,7 @@ export default async function ChildHomePage() {
               href={`/enfant/entrainement?matiere=${subject.code}`}
               key={subject.code}
             >
-              {subject.label}
+              {subject.shortLabel}
             </Link>
           ))}
         </div>
@@ -185,6 +185,9 @@ export default async function ChildHomePage() {
       <footer className="ol-row">
         <Link className="ol-button" href="/enfant/aide">
           {t('help.menu')}
+        </Link>
+        <Link className="ol-button" href="/enfant/reglages">
+          {t('child.settings.menu')}
         </Link>
         <Link className="ol-button" href="/enfant/avatar">
           {t('avatar.menu')}

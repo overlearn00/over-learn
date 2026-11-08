@@ -110,6 +110,7 @@ const NOW_ALLOWED_FILES = [
   'supabase/migrations/20261108090100_lessons.sql',
   'supabase/migrations/20261108090200_reading_progress.sql',
   'supabase/migrations/20261108090300_daily_exercise.sql',
+  'supabase/migrations/20261108110100_daily_exercise_timezone.sql',
 ];
 
 /**

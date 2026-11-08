@@ -23,6 +23,7 @@ import {
   TutorUrgentCard,
   type SlotState,
 } from '@/components/tutor';
+import { getActiveSubjects } from '@/lib/content';
 import { tutorPreviewEnabled } from '@/lib/env';
 import { getAppSettingInt } from '@/lib/reference';
 
@@ -76,11 +77,9 @@ const DEMO = {
     { key: 's3', start: 16, state: 'unavailable' as SlotState },
     { key: 's4', start: 17, state: 'booked' as SlotState },
   ],
-  subjects: [
-    { key: 'francais', label: 'Français', on: true },
-    { key: 'anglais', label: 'Anglais', on: true },
-    { key: 'maths', label: 'Maths', on: false },
-  ],
+  // Les libellés viennent de la base comme partout : un professeur enseigne
+  // les matières du produit, pas une liste écrite dans cet écran.
+  subjectState: { francais: true, anglais: true, maths: false } as Record<string, boolean>,
 };
 
 /** Heure seule, dans la locale : « 17 h » en français, « 5 PM » en anglais. */
@@ -242,6 +241,7 @@ export default async function TutorPreviewPage({
 
   const days = weekdays(locale);
   const selected = String(DEMO.selectedDay);
+  const subjects = await getActiveSubjects(client, locale);
 
   return (
     <div className="ol-child">
@@ -311,7 +311,15 @@ export default async function TutorPreviewPage({
         </TutorSection>
 
         <TutorSection title={t('tutor.subjects.title')}>
-          <TutorToggleRow label={t('tutor.subjects.title')} options={DEMO.subjects} />
+          <TutorToggleRow
+            grid
+            label={t('tutor.subjects.title')}
+            options={subjects.map((subject) => ({
+              key: subject.code,
+              label: subject.shortLabel,
+              on: DEMO.subjectState[subject.code] === true,
+            }))}
+          />
         </TutorSection>
 
         <button

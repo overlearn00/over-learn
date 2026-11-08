@@ -274,16 +274,28 @@ export function TutorCheckList({
   );
 }
 
-/** Rangée de boutons à deux états : les matières enseignées. */
+/**
+ * Rangée de boutons à deux états : les matières enseignées.
+ *
+ * `grid` répartit les trois matières en colonnes de MÊME largeur, comme sur la
+ * maquette. En rangée souple, « Français » serait plus large que « Maths », et
+ * trois choix de même rang se liraient comme trois poids différents.
+ */
 export function TutorToggleRow({
   label,
   options,
+  grid = false,
 }: {
   label: string;
   options: { key: string; label: string; on: boolean }[];
+  grid?: boolean;
 }) {
   return (
-    <div aria-label={label} className="ol-toggle-row" role="group">
+    <div
+      aria-label={label}
+      className={grid ? 'ol-toggle-row ol-toggle-row--grid' : 'ol-toggle-row'}
+      role="group"
+    >
       {options.map((option) => (
         <button aria-pressed={option.on} className="ol-toggle" key={option.key} type="button">
           {option.label}

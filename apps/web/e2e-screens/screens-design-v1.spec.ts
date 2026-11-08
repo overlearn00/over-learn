@@ -134,7 +134,8 @@ test('captures de la design v1', async ({ page, browser }, testInfo) => {
   await expect(page.getByText('Page 2 sur')).toBeVisible();
   await shoot('lecture-texte-page-2');
 
-  await page.getByRole('link', { name: 'Cours', exact: true }).click();
+  // L'écran de lecture n'a plus de barre d'onglets : la sortie est « Retour ».
+  await page.getByRole('link', { name: 'Retour', exact: true }).click();
   const lecon = page.locator('a.ol-resource-card').filter({ hasText: 'Leçon' }).first();
   await lecon.click();
   await expect(page.getByText('Page 1 sur')).toBeVisible();
@@ -142,6 +143,7 @@ test('captures de la design v1', async ({ page, browser }, testInfo) => {
 
   // L'accueil, maintenant qu'il a de quoi se remplir : série, exercice du
   // jour, et une ressource à reprendre.
+  await page.getByRole('link', { name: 'Retour', exact: true }).click();
   await page.getByRole('link', { name: 'Accueil' }).click();
   await expect(page.getByRole('heading', { name: `Salut ${CHILD}` })).toBeVisible();
   await shoot('accueil-enfant');
@@ -150,6 +152,10 @@ test('captures de la design v1', async ({ page, browser }, testInfo) => {
   await page.getByRole('link', { name: 'Progression' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await shoot('progression-enfant');
+
+  await page.goto('/enfant/reglages');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await shoot('reglages-enfant');
 
   await page.goto('/enfant/avatar');
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
@@ -236,24 +242,33 @@ test('captures de la design v1', async ({ page, browser }, testInfo) => {
     return file;
   };
 
-  const tutorHomeShot = await shootTutor(
-    'espace-professeur',
-    '/dev/espace-professeur?ecran=accueil',
-  );
+  await shootTutor('espace-professeur', '/dev/espace-professeur?ecran=accueil');
   const tutorSlotsShot = await shootTutor(
     'mes-disponibilites',
     '/dev/espace-professeur?ecran=disponibilites',
   );
 
-  // Les mêmes écrans en page entière, pour voir ce qui dépasse de l'écran.
+  // Les mêmes écrans en PAGE ENTIÈRE. C'est cette version-là que la
+  // comparaison utilise pour l'accueil du professeur : la carte « Remplacement
+  // urgent » tombe sous la ligne de flottaison, et la maquette la montre. Une
+  // capture d'écran seul laisserait croire qu'elle manque.
   index += 1;
+  const tutorHomeShot = `${String(index).padStart(2, '0')}-espace-professeur-390.png`;
   await tutorPage.goto('/dev/espace-professeur?ecran=accueil');
-  await tutorPage.screenshot({
-    path: join(DIRECTORY, `${String(index).padStart(2, '0')}-espace-professeur-390.png`),
-    fullPage: true,
+  // La barre d'onglets est FIXÉE au bas de l'écran. Dans une capture pleine
+  // page, elle reste donc à la hauteur de l'écran et se retrouve au MILIEU de
+  // l'image, par-dessus le contenu. Le temps de la capture, on la rend
+  // statique : elle se range à la fin du document, là où la maquette la montre,
+  // et plus rien n'est recouvert. Aucune règle de l'application n'est modifiée.
+  await tutorPage.addStyleTag({
+    content: '.ol-tabbar { position: static !important; }',
   });
+  await tutorPage.evaluate(() => document.fonts.ready);
+  await tutorPage.screenshot({ path: join(DIRECTORY, tutorHomeShot), fullPage: true });
+
   index += 1;
   await tutorPage.goto('/dev/espace-professeur?ecran=disponibilites');
+  await tutorPage.evaluate(() => document.fonts.ready);
   await tutorPage.screenshot({
     path: join(DIRECTORY, `${String(index).padStart(2, '0')}-mes-disponibilites-390.png`),
     fullPage: true,

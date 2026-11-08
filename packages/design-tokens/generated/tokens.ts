@@ -616,6 +616,12 @@ export const modelessTokens = [
   },
   {
     "group": "space",
+    "token": "space.none",
+    "cssVar": "--spacing-none",
+    "value": "0rem"
+  },
+  {
+    "group": "space",
     "token": "space.inline-xs",
     "cssVar": "--spacing-inline-xs",
     "value": "0.25rem"

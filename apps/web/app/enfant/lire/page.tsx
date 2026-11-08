@@ -122,7 +122,7 @@ export default async function CoursesPage({
             key={subject.code}
             {...(matiere === subject.code ? { 'aria-current': 'page' as const } : {})}
           >
-            {subject.label}
+            {subject.shortLabel}
           </Link>
         ))}
       </nav>
@@ -137,7 +137,7 @@ export default async function CoursesPage({
                 className="ol-resource-card"
                 href={resourceHref(entry.type, entry.slug, entry.lastPage)}
               >
-                <h2 className="ol-card-title">{entry.title}</h2>
+                <h2 className="ol-resource-card__title">{entry.title}</h2>
                 <span className="ol-card-meta">
                   {t('resource.meta', {
                     subject: subjectLabel.get(entry.subjectCode) ?? '',

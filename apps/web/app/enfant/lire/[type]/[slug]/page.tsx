@@ -103,7 +103,7 @@ export default async function ReadResourcePage({
   const initialPage = Number.isFinite(requested) ? Math.trunc(requested) : 1;
 
   return (
-    <ChildShell fixed t={t} tab="courses">
+    <ChildShell bare fixed t={t} tab="courses">
       {/* L'image vient AVANT le texte, et son texte de remplacement est celui
           de sa fiche : une illustration sans description n'existe pas pour un
           enfant qui utilise un lecteur d'écran. */}
@@ -126,7 +126,9 @@ export default async function ReadResourcePage({
           back: t('common.back'),
           pageCounter: t('reading.page.counter'),
           previous: t('reading.page.previous'),
+          previousGlyph: t('reading.page.previous.glyph'),
           next: t('reading.page.next'),
+          nextGlyph: t('reading.page.next.glyph'),
           listen: t('speech.listen'),
           stop: t('speech.stop'),
           unavailable: t('speech.unavailable'),
@@ -140,23 +142,6 @@ export default async function ReadResourcePage({
           panel: t('reading.panel'),
           toQuestions: t('reading.to.questions'),
           finished: t('reading.finished'),
-          settings: t('reading.settings'),
-          textSize: t('reading.text.size'),
-          lineHeight: t('reading.line.height'),
-          letterSpacing: t('reading.letter.spacing'),
-          speed: t('speech.rate'),
-          font: t('reading.font'),
-          fonts: {
-            lexend: t('reading.font.lexend'),
-            atkinson: t('reading.font.atkinson'),
-            opendyslexic: t('reading.font.opendyslexic'),
-          },
-          sizes: {
-            small: t('reading.size.small'),
-            medium: t('reading.size.medium'),
-            large: t('reading.size.large'),
-            xlarge: t('reading.size.xlarge'),
-          },
           sectionKinds: {
             notion: t('lesson.kind.notion'),
             exemple: t('lesson.kind.exemple'),

@@ -515,14 +515,14 @@ isOneToOne: false
                   ]
                 },"subjects": {
                   Row: {
-                    "code": string,"is_active": boolean,"label": NonNullable<Json>,"sort_order": number
+                    "code": string,"is_active": boolean,"label": NonNullable<Json>,"short_label": Json | null,"sort_order": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "code": string,"is_active"?: boolean,"label": NonNullable<Json>,"sort_order"?: number
+                    "code": string,"is_active"?: boolean,"label": NonNullable<Json>,"short_label"?: Json | null,"sort_order"?: number
                   }
                   Update: {
-                    "code"?: string,"is_active"?: boolean,"label"?: NonNullable<Json>,"sort_order"?: number
+                    "code"?: string,"is_active"?: boolean,"label"?: NonNullable<Json>,"short_label"?: Json | null,"sort_order"?: number
                   }
                   Relationships: [
                     

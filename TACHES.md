@@ -560,6 +560,36 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
 - [x] 2026-11-07 — **CI verte sur `main`** après chacune des trois fusions de
       la phase 2 (jobs `quality`, `database`, `e2e`)
 
+### Design v1 — relecture d'Ibrahima (2026-11-08)
+
+- [x] **Fraunces remise à sa place.** Les étiquettes de section (« Mes
+      matières », « Reprendre une ressource », « Demandes de réservation »,
+      « Mercredi : créneaux », « Types de cours proposés », « Matières ») et les
+      titres de ressource passent en Lexend 500. Elles étaient des `h2`, et la
+      règle de base met Fraunces sur tous les titres : la famille est désormais
+      redéclarée par la classe. Fraunces ne reste que sur les titres de page, le
+      titre de la carte d'exercice et du prochain cours, et le montant du mois
+- [x] **Libellé court de matière** (`subjects.short_label`, traduisible,
+      facultatif, repli sur le libellé complet) et écran `/admin/matieres` pour
+      le régler. « Mathématiques » tient maintenant dans un bouton étroit sans
+      césure
+- [x] **Écran de lecture repris** : le panneau « Confort de lecture » part dans
+      un écran à l'élève (`/enfant/reglages`), le texte occupe la hauteur
+      disponible, l'aide de l'avatar reprend la carte teintée de l'accueil, plus
+      de barre d'onglets (la sortie est « Retour »), et tourner la page se fait
+      par deux chevrons discrets à côté du compteur — plus de rangée de boutons
+      sous le texte
+- [x] **Accueil du professeur capturé en page entière** : la carte
+      « Remplacement urgent » tombe sous la ligne de flottaison, et la maquette
+      la montre
+- [x] **Disponibilités** : les trois matières en grille de largeurs égales, et
+      « Enregistrer mes disponibilités » collé au bas de l'écran (`sticky`,
+      zone sûre respectée)
+- [x] **`daily_exercise` prend le jour dans le fuseau de la famille**, comme
+      `child_streak`. Il le prenait dans celui du serveur : passé minuit UTC —
+      une heure du matin en France — l'exercice du jour changeait alors que la
+      journée de l'enfant n'était pas finie
+
 ## À faire — espace professeur (V2)
 
 **Rien de ce qui suit n'est commencé, et rien ne doit l'être sans l'accord

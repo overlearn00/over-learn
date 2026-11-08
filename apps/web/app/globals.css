@@ -476,6 +476,12 @@
     flex-direction: column;
   }
 
+  /* Écran sans barre d'onglets : rien à réserver en bas, sinon l'espace libéré
+     par la barre resterait vide sous le bouton d'action. */
+  .ol-child--bare .ol-child__main {
+    padding-block-end: var(--spacing-page-top);
+  }
+
   /* Écran à hauteur fixe : seule la zone de lecture défile. */
   .ol-child--fixed {
     block-size: 100dvh;
@@ -626,9 +632,20 @@
     color: var(--color-text-secondary);
   }
 
+  /* Étiquette de section : Lexend 500, PAS Fraunces.
+     La charte réserve Fraunces aux titres et aux moments clés — le titre de la
+     page, celui de la carte d'exercice, le montant du mois. « Mes matières » ou
+     « Types de cours proposés » ne sont pas des moments clés : ce sont des
+     repères. En empattements, ils prennent le poids d'un titre et l'écran n'a
+     plus de hiérarchie.
+     La famille est REDÉCLARÉE parce que ces étiquettes sont des `h2` : la règle
+     de base met Fraunces sur tous les titres du document. */
   .ol-section-label {
+    font-family: var(--font-body);
     font-size: var(--text-label);
     font-weight: var(--ol-weight-medium);
+    letter-spacing: normal;
+    line-height: var(--leading-body);
   }
 
   .ol-section {
@@ -697,8 +714,15 @@
     color: inherit;
   }
 
+  /* Titre d'une ressource : Lexend 500, pour la même raison. Le titre d'un
+     texte dans une liste n'est pas un moment clé ; c'est le titre de la PAGE
+     de lecture qui en est un, et lui est bien en Fraunces. */
   .ol-resource-card__title {
+    font-family: var(--font-body);
     font-size: var(--text-body-small);
+    font-weight: var(--ol-weight-medium);
+    letter-spacing: normal;
+    line-height: var(--leading-body);
   }
 
   /* Barre d'avancement. `progress` serait le bon élément, mais son rendu n'est
@@ -746,6 +770,44 @@
   .ol-page-count {
     font-size: var(--text-meta);
     color: var(--color-text-secondary);
+  }
+
+  /* Tourner la page : deux commandes discrètes à côté du compteur, et non une
+     rangée de boutons de plus. La maquette n'en montre aucune — elle ne montre
+     qu'une page — mais il faut bien pouvoir avancer, et l'endroit le plus
+     honnête est à côté du numéro de page.
+
+     Elles gardent une cible de 44 px : « discret » parle de l'apparence, pas
+     de la surface touchable. */
+  .ol-pager {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-inline-xs);
+  }
+
+  .ol-pager__button {
+    min-inline-size: var(--ol-size-touch-target);
+    min-block-size: var(--ol-size-touch-target);
+    border: 0;
+    background-color: transparent;
+    color: var(--color-text-brand);
+    border-radius: var(--radius-control);
+    font: inherit;
+    font-size: var(--text-card-title);
+    line-height: 1;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .ol-pager__button:hover:not(:disabled) {
+    background-color: var(--ol-chip-bg);
+  }
+
+  .ol-pager__button:disabled {
+    opacity: 0.35;
+    cursor: default;
   }
 
   .ol-screen-title {
@@ -1022,11 +1084,42 @@
     accent-color: var(--ol-button-primary-bg);
   }
 
-  /* Rangée de boutons à deux états qui peut passer à la ligne (matières). */
+  /* Rangée de boutons à deux états qui peut passer à la ligne. */
   .ol-toggle-row {
     display: flex;
     flex-wrap: wrap;
     gap: var(--spacing-inline-tight);
+  }
+
+  /* Trois colonnes de MÊME largeur (les matières de la maquette). En flex, un
+     bouton s'étire à la longueur de son mot : « Français » devient plus large
+     que « Maths », et trois matières ne se lisent plus comme trois choix de
+     même rang. */
+  .ol-toggle-row--grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .ol-toggle-row--grid > * {
+    min-inline-size: 0;
+  }
+
+  /* Action principale collée au bas de l'écran.
+     `sticky` et non `fixed` : elle reste dans le flux, donc elle ne recouvre
+     jamais la fin du contenu, et la zone sûre du téléphone (barre de geste) est
+     respectée. Le fond est opaque, sinon le texte qui défile dessous se lit à
+     travers le bouton. */
+  .ol-sticky-action {
+    position: sticky;
+    inset-block-end: 0;
+    margin-block-start: auto;
+    padding-block-start: var(--spacing-stack-sm);
+    /* `env()` exige une unité dans son repli : le zéro vient donc d'un token,
+       comme toute autre valeur d'espacement. */
+    padding-block-end: calc(
+      var(--spacing-stack-sm) + env(safe-area-inset-bottom, var(--spacing-none))
+    );
+    background-color: var(--color-surface-page);
   }
 }
 

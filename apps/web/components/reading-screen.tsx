@@ -2,13 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import {
-  DYS_FONT,
-  READING_FONTS,
-  READING_SIZES,
-  type ReadingFont,
-  type ReadingPreferences,
-} from '@/lib/reading';
+import { DYS_FONT, READING_SIZES, type ReadingPreferences } from '@/lib/reading';
 
 /**
  * ÉCRAN DE LECTURE — la maquette d'Aïda, écran 2.
@@ -51,7 +45,10 @@ export interface ReadingLabels {
   back: string;
   pageCounter: string;
   previous: string;
+  /** Le chevron lui-même : il vient de `ui_strings` pour pouvoir se retourner. */
+  previousGlyph: string;
   next: string;
+  nextGlyph: string;
   listen: string;
   stop: string;
   unavailable: string;
@@ -66,14 +63,6 @@ export interface ReadingLabels {
   finished: string;
   /** Nom de la zone de texte, pour les lecteurs d'écran. */
   panel: string;
-  settings: string;
-  textSize: string;
-  lineHeight: string;
-  letterSpacing: string;
-  speed: string;
-  font: string;
-  fonts: Record<ReadingFont, string>;
-  sizes: { small: string; medium: string; large: string; xlarge: string };
   sectionKinds: Record<string, string>;
 }
 
@@ -223,11 +212,37 @@ export function ReadingScreen({
         <Link className="ol-toolbar__button" href={backHref}>
           {labels.back}
         </Link>
-        {/* `aria-live` : tourner la page doit être annoncé, sinon un lecteur
-            d'écran ne signale rien et l'enfant ne sait pas où il en est. */}
-        <p aria-live="polite" className="ol-page-count">
-          {labels.pageCounter.replace('{current}', String(page)).replace('{total}', String(total))}
-        </p>
+        <div className="ol-pager">
+          {/* `aria-live` : tourner la page doit être annoncé, sinon un lecteur
+              d'écran ne signale rien et l'enfant ne sait pas où il en est. */}
+          <p aria-live="polite" className="ol-page-count">
+            {labels.pageCounter
+              .replace('{current}', String(page))
+              .replace('{total}', String(total))}
+          </p>
+          {total > 1 ? (
+            <>
+              <button
+                aria-label={labels.previous}
+                className="ol-pager__button"
+                disabled={page <= 1}
+                onClick={() => goTo(page - 1)}
+                type="button"
+              >
+                {labels.previousGlyph}
+              </button>
+              <button
+                aria-label={labels.next}
+                className="ol-pager__button"
+                disabled={isLast}
+                onClick={() => goTo(page + 1)}
+                type="button"
+              >
+                {labels.nextGlyph}
+              </button>
+            </>
+          ) : null}
+        </div>
       </div>
 
       {/* ------------------------------------------------- étiquettes */}
@@ -287,91 +302,6 @@ export function ReadingScreen({
         </button>
       </div>
 
-      {/* ------------------------------------------------- confort de lecture
-          Replié : la maquette met en avant trois gestes (écouter, grossir,
-          police). Le reste — interligne, espacement, vitesse — reste accessible,
-          mais ne doit pas encombrer l'écran d'un enfant qui vient lire. */}
-      <details className="ol-card">
-        <summary>{labels.settings}</summary>
-
-        <div className="ol-stack ol-stack--tight">
-          <div className="ol-field">
-            <label htmlFor="reading-size">{labels.textSize}</label>
-            <select
-              className="ol-input"
-              id="reading-size"
-              onChange={(event) => update({ size: Number(event.target.value) })}
-              value={String(preferences.size)}
-            >
-              <option value="1">{labels.sizes.small}</option>
-              <option value="1.15">{labels.sizes.medium}</option>
-              <option value="1.35">{labels.sizes.large}</option>
-              <option value="1.6">{labels.sizes.xlarge}</option>
-            </select>
-          </div>
-
-          <div className="ol-field">
-            <label htmlFor="reading-line">{labels.lineHeight}</label>
-            <input
-              className="ol-input"
-              id="reading-line"
-              max="2.6"
-              min="1.4"
-              onChange={(event) => update({ line: Number(event.target.value) })}
-              step="0.2"
-              type="range"
-              value={String(preferences.line)}
-            />
-          </div>
-
-          <div className="ol-field">
-            <label htmlFor="reading-letter">{labels.letterSpacing}</label>
-            <input
-              className="ol-input"
-              id="reading-letter"
-              max="0.12"
-              min="0"
-              onChange={(event) => update({ letter: Number(event.target.value) })}
-              step="0.02"
-              type="range"
-              value={String(preferences.letter)}
-            />
-          </div>
-
-          <div className="ol-field">
-            <label htmlFor="reading-rate">{labels.speed}</label>
-            <input
-              className="ol-input"
-              id="reading-rate"
-              max="1.4"
-              min="0.5"
-              onChange={(event) => update({ rate: Number(event.target.value) })}
-              step="0.1"
-              type="range"
-              value={String(preferences.rate)}
-            />
-          </div>
-
-          {/* Le libellé de chaque option est le nom de la famille, pris dans
-              ui_strings : rien n'est écrit ici. */}
-          <div className="ol-field">
-            <label htmlFor="reading-font">{labels.font}</label>
-            <select
-              className="ol-input"
-              id="reading-font"
-              onChange={(event) => update({ font: event.target.value as ReadingFont })}
-              value={preferences.font}
-            >
-              {READING_FONTS.map((font) => (
-                <option key={font} value={font}>
-                  {labels.fonts[font]}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-      </details>
-
       {/* ------------------------------------------------- panneau de texte */}
       <section
         aria-label={labels.panel}
@@ -413,43 +343,26 @@ export function ReadingScreen({
         </p>
       </section>
 
-      {/* ------------------------------------------------- aide de l'avatar */}
-      <div className="ol-hint-row">
+      {/* ------------------------------------------------- aide de l'avatar
+          Même carte que sur l'accueil : l'avatar et sa bulle sur fond crème.
+          Deux présentations différentes pour la même chose — l'avatar qui
+          parle — donneraient deux personnages. */}
+      <section className="ol-panel ol-panel--row">
         {avatar}
         <p className="ol-bubble">{hint}</p>
-      </div>
+      </section>
 
       {isLast ? <p className="ol-card-meta">{labels.finished}</p> : null}
 
-      {/* ------------------------------------------------- tourner la page */}
-      {total > 1 ? (
-        <div className="ol-toolbar">
-          {page > 1 ? (
-            <button className="ol-toolbar__button" onClick={() => goTo(page - 1)} type="button">
-              {labels.previous}
-            </button>
-          ) : null}
-
-          {!isLast ? (
-            <button
-              className={
-                questions
-                  ? 'ol-toolbar__button'
-                  : 'ol-button ol-button--accent ol-button--block ol-button--tall'
-              }
-              onClick={() => goTo(page + 1)}
-              type="button"
-            >
-              {labels.next}
-            </button>
-          ) : null}
-        </div>
-      ) : null}
-
       {/* ------------------------------------------------- l'action principale
-          Le bouton corail de la maquette. Présent dès la première page quand la
-          ressource a des questions : l'élève qui connaît déjà le texte ne doit
-          pas avoir à le feuilleter pour y arriver. */}
+          Le bouton corail de la maquette, et le SEUL bouton du bas. Tourner la
+          page se fait dans l'en-tête : une rangée de boutons de plus repousse
+          l'action hors de l'écran, et c'est elle qu'on vient chercher.
+
+          Présent dès la première page quand la ressource a des questions :
+          l'élève qui connaît déjà le texte ne doit pas avoir à le feuilleter
+          pour y arriver. Sans questions — une leçon — l'action est la sortie,
+          sur la dernière page seulement. */}
       {questions ??
         (isLast ? (
           <Link

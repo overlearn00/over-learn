@@ -41,10 +41,20 @@ export function ChildShell({
   t,
   tab,
   fixed = false,
+  bare = false,
   children,
 }: {
   t: Translator;
   tab: ChildTab;
+  /**
+   * Écran SANS barre d'onglets.
+   *
+   * La lecture occupe tout l'écran : la maquette d'Aïda ne montre aucune barre
+   * sous le texte, et elle a raison — quatre destinations au bas d'une page de
+   * lecture, c'est quatre façons de sortir pendant qu'on lit. La sortie est le
+   * bouton « Retour », en haut, là où on l'attend.
+   */
+  bare?: boolean;
   /**
    * Écran à hauteur fixe, dont une zone intérieure défile.
    *
@@ -58,7 +68,11 @@ export function ChildShell({
   children: ReactNode;
 }) {
   return (
-    <div className={fixed ? 'ol-child ol-child--fixed' : 'ol-child'}>
+    <div
+      className={['ol-child', fixed ? 'ol-child--fixed' : '', bare ? 'ol-child--bare' : '']
+        .filter(Boolean)
+        .join(' ')}
+    >
       <a className="ol-skip-link" href="#contenu">
         {t('common.skipToContent')}
       </a>
@@ -67,20 +81,22 @@ export function ChildShell({
         {children}
       </main>
 
-      <nav aria-label={t('nav.tabs.label')} className="ol-tabbar">
-        <div className="ol-tabbar__inner">
-          {TABS.map((item) => (
-            <Link
-              className="ol-tabbar__item"
-              href={item.href}
-              key={item.tab}
-              {...(item.tab === tab ? { 'aria-current': 'page' as const } : {})}
-            >
-              {t(item.labelKey)}
-            </Link>
-          ))}
-        </div>
-      </nav>
+      {bare ? null : (
+        <nav aria-label={t('nav.tabs.label')} className="ol-tabbar">
+          <div className="ol-tabbar__inner">
+            {TABS.map((item) => (
+              <Link
+                className="ol-tabbar__item"
+                href={item.href}
+                key={item.tab}
+                {...(item.tab === tab ? { 'aria-current': 'page' as const } : {})}
+              >
+                {t(item.labelKey)}
+              </Link>
+            ))}
+          </div>
+        </nav>
+      )}
     </div>
   );
 }
