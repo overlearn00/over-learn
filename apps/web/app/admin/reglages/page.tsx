@@ -1,6 +1,5 @@
 import { updateSettingAction } from '@/app/admin/reglages/actions';
-import { AdminNav } from '@/components/admin-nav';
-import { Shell } from '@/components/shell';
+import { AdminShell } from '@/components/admin-shell';
 import { Card, Checkbox, Field, FormStatus, SelectField, Submit } from '@/components/ui';
 import { getPage } from '@/lib/i18n';
 import { groupSettings, listSettings, type SettingRow } from '@/lib/pilotage';
@@ -107,16 +106,22 @@ export default async function AdminSettingsPage({
   searchParams: Promise<{ e?: string; ok?: string }>;
 }) {
   const { e, ok } = await searchParams;
-  const { client, state } = await requireStaff(['admin']);
+  const { client, state, role } = await requireStaff(['admin']);
   const { locale, t } = await getPage(client, state.locale);
 
   const groups = groupSettings(await listSettings(client));
 
   return (
-    <Shell client={client} locale={locale} signedIn t={t}>
+    <AdminShell
+      accountName={state.display_name}
+      client={client}
+      current="settings"
+      hasMfa={state.has_mfa_factor}
+      locale={locale}
+      role={role}
+      t={t}
+    >
       <h1>{t('admin.settings.title')}</h1>
-      <AdminNav t={t} />
-
       <FormStatus errorKey={e} successKey={ok} t={t} />
 
       <p className="ol-muted">{t('admin.settings.intro')}</p>
@@ -140,6 +145,6 @@ export default async function AdminSettingsPage({
           ))}
         </Card>
       ))}
-    </Shell>
+    </AdminShell>
   );
 }

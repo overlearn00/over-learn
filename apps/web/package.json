@@ -16,6 +16,7 @@
     "@over-learn/db": "workspace:*",
     "@over-learn/design-tokens": "workspace:*",
     "@over-learn/i18n": "workspace:*",
+    "lucide-react": "1.70.0",
     "next": "16.4.5",
     "react": "19.3.1",
     "react-dom": "19.3.1",

@@ -1,7 +1,6 @@
 import Link from 'next/link';
-import { AdminNav } from '@/components/admin-nav';
 import { LessonForm } from '@/components/lesson-form';
-import { Shell } from '@/components/shell';
+import { AdminShell } from '@/components/admin-shell';
 import { FormStatus } from '@/components/ui';
 import { getActiveSubjects } from '@/lib/content';
 import { getPage } from '@/lib/i18n';
@@ -20,7 +19,7 @@ export default async function NewLessonPage({
   searchParams: Promise<{ e?: string; ok?: string }>;
 }) {
   const { e, ok } = await searchParams;
-  const { client, state } = await requireStaff();
+  const { client, state, role } = await requireStaff();
   const { locale, t } = await getPage(client, state.locale);
 
   const [subjects, levels] = await Promise.all([
@@ -29,10 +28,17 @@ export default async function NewLessonPage({
   ]);
 
   return (
-    <Shell client={client} locale={locale} narrow signedIn t={t}>
+    <AdminShell
+      accountName={state.display_name}
+      client={client}
+      current="lessons"
+      hasMfa={state.has_mfa_factor}
+      locale={locale}
+      narrow
+      role={role}
+      t={t}
+    >
       <h1>{t('admin.lesson.new.title')}</h1>
-      <AdminNav t={t} />
-
       <FormStatus errorKey={e} successKey={ok} t={t} />
 
       <LessonForm
@@ -47,6 +53,6 @@ export default async function NewLessonPage({
       <nav className="ol-row">
         <Link href="/admin/lecons">{t('common.back')}</Link>
       </nav>
-    </Shell>
+    </AdminShell>
   );
 }

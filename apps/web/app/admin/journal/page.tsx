@@ -1,6 +1,5 @@
 import { formatDate } from '@over-learn/i18n';
-import { AdminNav } from '@/components/admin-nav';
-import { Shell } from '@/components/shell';
+import { AdminShell } from '@/components/admin-shell';
 import { Card, FormStatus } from '@/components/ui';
 import { getPage } from '@/lib/i18n';
 import { listAuditLog, listStaff } from '@/lib/pilotage';
@@ -47,7 +46,7 @@ export default async function AdminJournalPage({
   searchParams: Promise<{ e?: string; ok?: string }>;
 }) {
   const { e, ok } = await searchParams;
-  const { client, state } = await requireStaff(['admin']);
+  const { client, state, role } = await requireStaff(['admin']);
   const { locale, t } = await getPage(client, state.locale);
 
   const [entries, members] = await Promise.all([listAuditLog(client), listStaff(client)]);
@@ -57,10 +56,16 @@ export default async function AdminJournalPage({
   const who = new Map(members.map((member) => [member.userId, member.email]));
 
   return (
-    <Shell client={client} locale={locale} signedIn t={t}>
+    <AdminShell
+      accountName={state.display_name}
+      client={client}
+      current="journal"
+      hasMfa={state.has_mfa_factor}
+      locale={locale}
+      role={role}
+      t={t}
+    >
       <h1>{t('admin.journal.title')}</h1>
-      <AdminNav t={t} />
-
       <FormStatus errorKey={e} successKey={ok} t={t} />
 
       <p className="ol-muted">{t('admin.journal.intro')}</p>
@@ -84,6 +89,6 @@ export default async function AdminJournalPage({
           </p>
         </Card>
       ))}
-    </Shell>
+    </AdminShell>
   );
 }

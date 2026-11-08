@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { startCheckoutAction } from '@/app/espace-parent/abonnement/actions';
-import { Shell } from '@/components/shell';
+import { ParentShell } from '@/components/parent-shell';
 import { Card, FormStatus, Submit } from '@/components/ui';
 import { stripeIsConfigured } from '@/lib/env';
 import { getPage } from '@/lib/i18n';
@@ -42,7 +42,14 @@ export default async function BillingPage({
   const status = access.status ?? 'none';
 
   return (
-    <Shell client={client} locale={locale} signedIn t={t}>
+    <ParentShell
+      accountName={state.display_name}
+      client={client}
+      current="billing"
+      locale={locale}
+      staffRole={state.staff_role}
+      t={t}
+    >
       <h1>{t('billing.title')}</h1>
 
       <FormStatus errorKey={e} successKey={ok} t={t} />
@@ -85,6 +92,6 @@ export default async function BillingPage({
           {t('common.back')}
         </Link>
       </nav>
-    </Shell>
+    </ParentShell>
   );
 }

@@ -5,11 +5,18 @@ import { getActiveLanguages } from '@/lib/i18n';
 import { TopBar } from '@/components/top-bar';
 
 /**
- * Enveloppe commune : barre du haut, lien d'évitement, zone de contenu.
+ * Enveloppe commune : barre du haut, lien d'évitement, zone de contenu, et —
+ * au design v2 — une colonne latérale optionnelle.
  *
  * Chaque page l'appelle elle-même plutôt que de l'hériter d'un layout, parce
  * que le mode enfant doit pouvoir retirer le bouton de déconnexion, et qu'un
  * layout Next ne connaît pas la page qu'il enveloppe.
+ *
+ * `sidebar` est rendue AVANT le contenu dans le document. Sur un grand écran,
+ * l'ordre de tabulation suit donc l'ordre visuel (navigation à gauche, contenu
+ * à droite) ; sur un écran étroit, la navigation est une bande qui défile en
+ * haut du contenu, ce qui est aussi l'ordre du document. Le lien d'évitement
+ * reste là pour aller droit au contenu dans les deux cas.
  */
 export async function Shell({
   client,
@@ -18,6 +25,10 @@ export async function Shell({
   signedIn = false,
   childMode = false,
   narrow = false,
+  accountName,
+  staffRole,
+  status,
+  sidebar,
   children,
 }: {
   client: SupabaseClient;
@@ -26,9 +37,20 @@ export async function Shell({
   signedIn?: boolean;
   childMode?: boolean;
   narrow?: boolean;
+  /** Nom affiché du compte, à défaut son adresse : le menu du compte s'en sert. */
+  accountName?: string | null | undefined;
+  staffRole?: string | null | undefined;
+  /** Information d'état posée dans la barre du haut (rôle, second facteur). */
+  status?: ReactNode | undefined;
+  sidebar?: ReactNode | undefined;
   children: ReactNode;
 }) {
   const languages = await getActiveLanguages(client, locale);
+  const main = (
+    <main className={narrow ? 'ol-page ol-page--narrow' : 'ol-page'} id="contenu">
+      {children}
+    </main>
+  );
 
   return (
     <>
@@ -36,15 +58,23 @@ export async function Shell({
         {t('common.skipToContent')}
       </a>
       <TopBar
+        accountName={accountName}
         childMode={childMode}
         languages={languages}
         locale={locale}
         signedIn={signedIn}
+        staffRole={staffRole}
+        status={status}
         t={t}
       />
-      <main className={narrow ? 'ol-page ol-page--narrow' : 'ol-page'} id="contenu">
-        {children}
-      </main>
+      {sidebar ? (
+        <div className="ol-app">
+          {sidebar}
+          {main}
+        </div>
+      ) : (
+        main
+      )}
     </>
   );
 }

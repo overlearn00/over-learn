@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import type { Translator } from '@over-learn/i18n';
+import { Icon, type IconName } from '@/components/icon';
 
 /**
  * COQUILLE DU MODE ENFANT.
@@ -17,6 +18,17 @@ import type { Translator } from '@over-learn/i18n';
  *    d'enfant qui occupe 1 280 px perd sa hiérarchie et ses cibles tactiles se
  *    dispersent. La largeur est bornée par un token (`child.measure`).
  *
+ *  - À PARTIR DE 1024 px, LA BARRE D'ONGLETS DEVIENT UNE COLONNE INDIGO. Une
+ *    barre collée au bas d'un écran de bureau est à dix centimètres de
+ *    l'endroit où l'enfant regarde, et la souris doit traverser l'écran pour
+ *    l'atteindre. C'est le même élément et le même balisage : seule la mise en
+ *    page change (globals.css), donc il n'y a pas deux navigations à tenir.
+ *
+ *  - LA NAVIGATION EST AVANT LE CONTENU DANS LE DOCUMENT. Sur un grand écran,
+ *    l'ordre de tabulation suit ainsi l'ordre visuel ; sur un téléphone, la
+ *    barre est posée en bas par `position: fixed`, et l'ordre du document n'y
+ *    change rien. Le lien d'évitement permet d'aller droit au contenu.
+ *
  * `tab` dit quel onglet est actif. L'état n'est pas porté par la couleur seule :
  * `aria-current="page"` le dit aux lecteurs d'écran, et la graisse le dit à
  * ceux qui ne distinguent pas l'or de l'ivoire.
@@ -28,13 +40,19 @@ interface TabDefinition {
   tab: ChildTab;
   href: string;
   labelKey: string;
+  icon: IconName;
 }
 
 const TABS: readonly TabDefinition[] = [
-  { tab: 'home', href: '/enfant', labelKey: 'nav.tab.home' },
-  { tab: 'exercises', href: '/enfant/entrainement', labelKey: 'nav.tab.exercises' },
-  { tab: 'courses', href: '/enfant/lire', labelKey: 'nav.tab.courses' },
-  { tab: 'progress', href: '/enfant/progres', labelKey: 'nav.tab.progress' },
+  { tab: 'home', href: '/enfant', labelKey: 'nav.tab.home', icon: 'home' },
+  {
+    tab: 'exercises',
+    href: '/enfant/entrainement',
+    labelKey: 'nav.tab.exercises',
+    icon: 'exercises',
+  },
+  { tab: 'courses', href: '/enfant/lire', labelKey: 'nav.tab.courses', icon: 'courses' },
+  { tab: 'progress', href: '/enfant/progres', labelKey: 'nav.tab.progress', icon: 'progress' },
 ];
 
 export function ChildShell({
@@ -77,10 +95,6 @@ export function ChildShell({
         {t('common.skipToContent')}
       </a>
 
-      <main className="ol-child__main" id="contenu">
-        {children}
-      </main>
-
       {bare ? null : (
         <nav aria-label={t('nav.tabs.label')} className="ol-tabbar">
           <div className="ol-tabbar__inner">
@@ -91,12 +105,17 @@ export function ChildShell({
                 key={item.tab}
                 {...(item.tab === tab ? { 'aria-current': 'page' as const } : {})}
               >
+                <Icon name={item.icon} />
                 {t(item.labelKey)}
               </Link>
             ))}
           </div>
         </nav>
       )}
+
+      <main className="ol-child__main" id="contenu">
+        {children}
+      </main>
     </div>
   );
 }

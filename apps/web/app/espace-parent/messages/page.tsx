@@ -3,7 +3,7 @@ import {
   markNotificationsReadAction,
   setNotificationPrefsAction,
 } from '@/app/espace-parent/messages/actions';
-import { Shell } from '@/components/shell';
+import { ParentShell } from '@/components/parent-shell';
 import { Card, Checkbox, FormStatus, Submit } from '@/components/ui';
 import { formatDateTime } from '@over-learn/i18n';
 import { getPage } from '@/lib/i18n';
@@ -58,7 +58,14 @@ export default async function MessagesPage({
   const prefs = (parent?.notification_prefs ?? {}) as { in_app?: boolean };
 
   return (
-    <Shell client={client} locale={locale} signedIn t={t}>
+    <ParentShell
+      accountName={state.display_name}
+      client={client}
+      current="notifications"
+      locale={locale}
+      staffRole={state.staff_role}
+      t={t}
+    >
       <h1>{t('notifications.title')}</h1>
 
       <FormStatus errorKey={e} successKey={ok} t={t} />
@@ -116,6 +123,6 @@ export default async function MessagesPage({
           {t('common.back')}
         </Link>
       </nav>
-    </Shell>
+    </ParentShell>
   );
 }

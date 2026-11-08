@@ -98,6 +98,11 @@
     border: var(--ol-border-hairline) solid var(--ol-card-border);
     border-radius: var(--ol-card-radius);
     padding: var(--ol-card-padding);
+    /* Une ombre très courte, pas un relief : sur le papier chaud, la carte doit
+       se décoller du fond sans flotter. La couleur de l'ombre est un token
+       semantic, donc elle change en mode sombre — une ombre d'encre bleutée ne
+       se voit pas sur un fond nocturne. */
+    box-shadow: var(--ol-card-shadow);
   }
 
   .ol-button {
@@ -140,7 +145,7 @@
    --------------------------------------------------------------------------- */
 @layer components {
   .ol-page {
-    max-inline-size: var(--ol-page-measure);
+    max-inline-size: var(--ol-page-container);
     margin-inline: auto;
     padding-inline: var(--spacing-page-gutter);
     padding-block: var(--spacing-stack-md);
@@ -292,7 +297,7 @@
   }
 
   .ol-prose {
-    max-inline-size: var(--ol-size-reading-measure);
+    max-inline-size: var(--ol-prose-measure);
     line-height: var(--leading-reading);
     white-space: pre-wrap;
   }
@@ -1150,4 +1155,408 @@
   max-inline-size: 100%;
   height: auto;
   border-radius: var(--ol-card-radius);
+}
+
+/* ---------------------------------------------------------------------------
+   DESIGN V2 — FONDATIONS DE MISE EN PAGE.
+
+   Quatre largeurs de référence, et elles ne sont pas écrites ici : elles
+   viennent des tokens `--breakpoint-*`, lus par `theme()`. Une media query ne
+   sait pas lire une variable CSS — `@media (width >= var(--x))` ne marche pas —
+   mais Tailwind résout `theme(--breakpoint-lg)` à la compilation. C'est ce qui
+   permet de garder les points de rupture dans tokens.json avec le reste.
+
+     xs 375  : la largeur la plus étroite tenue. Pas un point de rupture : la
+               base. Rien ne doit déborder en dessous (vérifié à 320 px).
+     md 768  : la tablette. Deux colonnes deviennent possibles.
+     lg 1024 : le seuil des COQUILLES. En dessous, la navigation est une barre ;
+               au-dessus, c'est une colonne latérale.
+     xl 1440 : le conteneur atteint sa largeur maximale (1 200 px) et les
+               gouttières s'élargissent.
+   --------------------------------------------------------------------------- */
+@layer components {
+  /* ----------------------------------------------------- conteneur et grille
+     Le conteneur est la largeur de contenu du produit : 1 200 px au maximum,
+     centré, avec une gouttière qui grandit avec l'écran. `.ol-page` en hérite,
+     c'est le même objet. */
+  .ol-container {
+    inline-size: 100%;
+    max-inline-size: var(--ol-page-container);
+    margin-inline: auto;
+    padding-inline: var(--spacing-page-gutter);
+  }
+
+  /* Grille de 12 colonnes. Le NOMBRE de colonnes est un token : il est lu ici
+     et nulle part ailleurs, et un `repeat(12, …)` écrit en dur se retrouverait
+     dans quinze fichiers.
+
+     Sous 768 px, tout occupe la largeur entière : une colonne de 1/12e sur un
+     téléphone ne contient pas un mot. Les classes de portée ne s'appliquent
+     donc qu'à partir de `md`. */
+  .ol-grid-12 {
+    display: grid;
+    gap: var(--ol-grid-gutter);
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+  }
+
+  @media (width >= theme(--breakpoint-md)) {
+    .ol-grid-12 {
+      grid-template-columns: repeat(var(--ol-grid-columns), minmax(0, 1fr));
+    }
+
+    .ol-col-3 {
+      grid-column: span 3;
+    }
+
+    .ol-col-4 {
+      grid-column: span 4;
+    }
+
+    .ol-col-6 {
+      grid-column: span 6;
+    }
+
+    .ol-col-8 {
+      grid-column: span 8;
+    }
+
+    .ol-col-9 {
+      grid-column: span 9;
+    }
+
+    .ol-col-12 {
+      grid-column: span 12;
+    }
+  }
+
+  @media (width >= theme(--breakpoint-xl)) {
+    .ol-page,
+    .ol-container {
+      padding-inline: var(--spacing-stack-lg);
+    }
+  }
+
+  /* ----------------------------------------------------- icônes
+     lucide-react (licence ISC) rend un `<svg>` sans dimension imposée : la
+     taille vient d'un token, posée par ce conteneur. Une icône n'est JAMAIS
+     seule porteuse d'un sens — elle accompagne un libellé, et le SVG est
+     `aria-hidden`. Le trait suit la couleur du texte (`currentColor`), donc
+     une icône reste lisible en mode sombre sans seconde déclaration. */
+  .ol-icon {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    inline-size: var(--ol-icon-size);
+    block-size: var(--ol-icon-size);
+  }
+
+  .ol-icon > svg {
+    inline-size: 100%;
+    block-size: 100%;
+  }
+
+  .ol-icon--large {
+    inline-size: var(--ol-icon-size-large);
+    block-size: var(--ol-icon-size-large);
+  }
+
+  /* ----------------------------------------------------- barre du haut
+     Le logotype une fois, à gauche ; le reste groupé à la fin de la ligne. */
+  .ol-topbar__end {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--spacing-inline-sm);
+  }
+
+  /* ----------------------------------------------------- menu replié
+     Un `<details>` et non un bouton piloté par du JavaScript : il s'ouvre au
+     clavier, s'annonce comme un groupe dépliable, et marche sans JavaScript.
+     Le panneau est posé par-dessus le contenu, donc il porte l'ombre la plus
+     marquée des trois. */
+  .ol-menu {
+    position: relative;
+  }
+
+  .ol-menu > summary {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--spacing-inline-sm);
+    min-block-size: var(--ol-size-touch-target);
+    padding-inline: var(--spacing-inline-sm);
+    border-radius: var(--ol-menu-radius);
+    cursor: pointer;
+    list-style: none;
+    color: var(--color-text-primary);
+    font-weight: var(--ol-weight-medium);
+  }
+
+  .ol-menu > summary::-webkit-details-marker {
+    display: none;
+  }
+
+  /* Un `<details>` fermé masque ses enfants avec `content-visibility: hidden`,
+     posé par le navigateur sur le conteneur — mais un enfant SORTI DU FLUX
+     (`position: absolute`) y échappe : le panneau restait rendu, donc
+     atteignable au clavier et lu par les lecteurs d'écran alors que le menu
+     était fermé. On le masque donc explicitement. */
+  .ol-menu:not([open]) .ol-menu__panel {
+    display: none;
+  }
+
+  .ol-menu__panel {
+    position: absolute;
+    z-index: 20;
+    inset-inline-end: 0;
+    inset-block-start: 100%;
+    min-inline-size: var(--ol-size-card-min-measure);
+    margin-block-start: var(--spacing-stack-xs);
+    padding: var(--spacing-stack-sm);
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-stack-xs);
+    background-color: var(--ol-menu-bg);
+    border: var(--ol-border-hairline) solid var(--ol-menu-border);
+    border-radius: var(--ol-menu-radius);
+    box-shadow: var(--ol-menu-shadow);
+  }
+
+  .ol-menu__item {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-inline-sm);
+    min-block-size: var(--ol-size-touch-target);
+    padding-inline: var(--spacing-inline-sm);
+    border-radius: var(--ol-menu-radius);
+    color: var(--color-text-primary);
+    text-decoration: none;
+  }
+
+  .ol-menu__item:hover {
+    background-color: var(--color-surface-sunken);
+  }
+
+  /* Le menu contient des formulaires (changer de langue, se déconnecter) :
+     ils ne doivent pas ajouter de marge propre. */
+  .ol-menu__panel form {
+    display: contents;
+  }
+
+  /* Une entrée de menu est parfois un bouton (se déconnecter est une écriture,
+     donc un POST). Il doit se présenter comme les liens qui l'entourent, sans
+     cesser d'être un bouton pour le lecteur d'écran. */
+  button.ol-menu__item {
+    border: 0;
+    background-color: transparent;
+    font: inherit;
+    cursor: pointer;
+    inline-size: 100%;
+    text-align: start;
+  }
+
+  /* Pastilles d'état : la couleur ne porte jamais seule l'information, le texte
+     de la pastille le dit (« Second facteur actif », « Aucun second facteur
+     inscrit »). */
+  .ol-chip--ok {
+    background-color: var(--color-feedback-success-bg);
+    color: var(--color-feedback-success-fg);
+  }
+
+  .ol-chip--alert {
+    background-color: var(--color-feedback-error-bg);
+    color: var(--color-feedback-error-fg);
+  }
+
+  /* ----------------------------------------------------- coquille à colonne latérale
+     Sous 1024 px : une seule colonne, la navigation est une bande horizontale
+     qui défile. Au-dessus : deux colonnes, la navigation devient une colonne
+     latérale qui reste à l'écran.
+
+     La navigation est AVANT le contenu dans le document. Ainsi l'ordre de
+     tabulation suit l'ordre visuel sur grand écran, et le lien d'évitement
+     reste la façon d'aller droit au contenu. */
+  .ol-app {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  @media (width >= theme(--breakpoint-lg)) {
+    .ol-app {
+      grid-template-columns: var(--ol-sidebar-measure) minmax(0, 1fr);
+      align-items: start;
+    }
+  }
+
+  /* Bande de navigation, version étroite : elle défile horizontalement plutôt
+     que de s'enrouler sur quatre lignes. */
+  .ol-sidebar {
+    display: flex;
+    gap: var(--spacing-inline-sm);
+    padding-inline: var(--spacing-page-gutter);
+    padding-block: var(--spacing-stack-sm);
+    overflow-x: auto;
+    border-block-end: var(--ol-border-hairline) solid var(--color-border-subtle);
+  }
+
+  .ol-sidebar__group {
+    display: flex;
+    gap: var(--spacing-inline-sm);
+  }
+
+  /* Un séparateur entre deux groupes : sur la bande horizontale un filet
+     vertical, dans la colonne latérale un filet horizontal. */
+  .ol-sidebar__group + .ol-sidebar__group {
+    padding-inline-start: var(--spacing-inline-sm);
+    border-inline-start: var(--ol-border-hairline) solid var(--color-border-subtle);
+  }
+
+  .ol-sidebar__item {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-inline-sm);
+    min-block-size: var(--ol-size-touch-target);
+    padding-inline: var(--spacing-inline-sm);
+    border-radius: var(--ol-menu-radius);
+    color: var(--color-text-primary);
+    text-decoration: none;
+    white-space: nowrap;
+  }
+
+  .ol-sidebar__item:hover {
+    background-color: var(--color-surface-sunken);
+  }
+
+  /* L'état actif ne repose pas sur la couleur seule : `aria-current="page"` le
+     dit au lecteur d'écran, le fond et la graisse le disent à l'oeil. */
+  .ol-sidebar__item[aria-current='page'] {
+    background-color: var(--color-surface-brand-subtle);
+    color: var(--color-text-brand);
+    font-weight: var(--ol-weight-medium);
+  }
+
+  @media (width >= theme(--breakpoint-lg)) {
+    .ol-sidebar {
+      flex-direction: column;
+      gap: var(--spacing-stack-sm);
+      overflow-x: visible;
+      position: sticky;
+      inset-block-start: 0;
+      border-block-end: 0;
+      border-inline-end: var(--ol-border-hairline) solid var(--color-border-subtle);
+      min-block-size: 100%;
+    }
+
+    .ol-sidebar__group {
+      flex-direction: column;
+      gap: var(--spacing-stack-xs);
+    }
+
+    .ol-sidebar__group + .ol-sidebar__group {
+      padding-inline-start: 0;
+      padding-block-start: var(--spacing-stack-sm);
+      border-inline-start: 0;
+      border-block-start: var(--ol-border-hairline) solid var(--color-border-subtle);
+    }
+
+    .ol-sidebar__item {
+      white-space: normal;
+    }
+  }
+
+  /* Colonne latérale sur fond indigo : celle du mode enfant. */
+  .ol-sidebar--inverse {
+    background-color: var(--ol-sidebar-bg);
+    border-color: transparent;
+  }
+
+  .ol-sidebar--inverse .ol-sidebar__item {
+    color: var(--ol-sidebar-fg);
+  }
+
+  .ol-sidebar--inverse .ol-sidebar__item[aria-current='page'] {
+    background-color: transparent;
+    color: var(--ol-sidebar-fg-active);
+  }
+
+  /* ----------------------------------------------------- état d'un compte d'équipe
+     Qui est connecté, avec quel rôle, et si le second facteur est inscrit. Posé
+     dans la barre du haut de l'administration : c'est l'information qu'on
+     cherche quand un écran refuse une écriture. */
+  .ol-identity {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-stack-xs);
+    font-size: var(--text-meta);
+    color: var(--color-text-secondary);
+  }
+
+  .ol-identity__row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--spacing-inline-xs);
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   MODE ENFANT SUR GRAND ÉCRAN.
+
+   La maquette d'Aïda est un téléphone, et elle le reste : sur 1 280 px, la
+   colonne de contenu garde sa largeur et se centre. Ce qui change, c'est la
+   NAVIGATION — la barre d'onglets posée en bas devient une colonne latérale
+   indigo, parce qu'une barre collée au bas d'un écran de 27 pouces est à dix
+   centimètres de l'endroit où l'on regarde.
+   --------------------------------------------------------------------------- */
+@layer components {
+  /* AUCUNE COMMANDE SOUS UNE BARRE FIXE.
+     La barre d'onglets est posée par-dessus le contenu : une action collée en
+     bas de l'écran passerait dessous. Elle s'arrête donc au-dessus de la barre,
+     et retrouve le bas de l'écran quand la barre devient colonne. */
+  .ol-child:not(.ol-child--bare) .ol-sticky-action {
+    inset-block-end: var(--ol-nav-height);
+  }
+
+  @media (width >= theme(--breakpoint-lg)) {
+    .ol-child {
+      flex-direction: row;
+      align-items: stretch;
+    }
+
+    .ol-child__main {
+      /* La barre n'est plus en bas : l'espace qu'on lui réservait n'a plus de
+         raison d'être, et le laisser ouvrirait un trou sous le contenu. */
+      padding-block-end: var(--spacing-stack-xl);
+    }
+
+    .ol-child:not(.ol-child--bare) .ol-sticky-action {
+      inset-block-end: 0;
+    }
+
+    .ol-tabbar {
+      position: static;
+      flex: none;
+      inline-size: var(--ol-sidebar-measure);
+      min-block-size: 100dvh;
+      padding-block-end: 0;
+      padding-block-start: var(--spacing-page-top);
+    }
+
+    .ol-tabbar__inner {
+      flex-direction: column;
+      max-inline-size: none;
+      gap: var(--spacing-stack-xs);
+      padding-inline: var(--spacing-inline-sm);
+    }
+
+    .ol-tabbar__item {
+      flex: none;
+      flex-direction: row;
+      justify-content: flex-start;
+      gap: var(--spacing-inline-sm);
+      padding-inline: var(--spacing-inline-sm);
+      border-radius: var(--ol-menu-radius);
+      font-size: var(--text-label);
+    }
+  }
 }

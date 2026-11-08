@@ -1,9 +1,8 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { formatDateTime, formatNumber } from '@over-learn/i18n';
-import { AdminNav } from '@/components/admin-nav';
 import { Avatar } from '@/components/avatar';
-import { Shell } from '@/components/shell';
+import { AdminShell } from '@/components/admin-shell';
 import { Card } from '@/components/ui';
 import { getPage } from '@/lib/i18n';
 import { getTestChildView } from '@/lib/simulation';
@@ -37,7 +36,7 @@ export default async function AdminSimulationChildPage({
 }) {
   const { id } = await params;
 
-  const { client, state } = await requireStaff(['admin']);
+  const { client, state, role } = await requireStaff(['admin']);
   const { locale, t } = await getPage(client, state.locale);
 
   const view = await getTestChildView(client, id);
@@ -49,10 +48,17 @@ export default async function AdminSimulationChildPage({
   const shapes = Object.fromEntries((items ?? []).map((item) => [item.key, item.shape_key]));
 
   return (
-    <Shell client={client} locale={locale} narrow signedIn t={t}>
+    <AdminShell
+      accountName={state.display_name}
+      client={client}
+      current="simulation"
+      hasMfa={state.has_mfa_factor}
+      locale={locale}
+      narrow
+      role={role}
+      t={t}
+    >
       <h1>{t('admin.simulation.child.title', { name: view.firstName })}</h1>
-      <AdminNav t={t} />
-
       <p className="ol-alert ol-alert--info">{t('admin.simulation.child.readOnly')}</p>
 
       <Card>
@@ -97,6 +103,6 @@ export default async function AdminSimulationChildPage({
       <nav className="ol-row">
         <Link href="/admin/simulation">{t('common.back')}</Link>
       </nav>
-    </Shell>
+    </AdminShell>
   );
 }

@@ -1,6 +1,5 @@
 import Link from 'next/link';
-import { AdminNav } from '@/components/admin-nav';
-import { Shell } from '@/components/shell';
+import { AdminShell } from '@/components/admin-shell';
 import { Card, Field, FormStatus, SelectField, Submit, TextArea } from '@/components/ui';
 import { listAdminThemes, themeLabel } from '@/lib/admin';
 import { createTextAction } from '@/app/admin/textes/actions';
@@ -25,7 +24,7 @@ export default async function NewTextPage({
   searchParams: Promise<{ e?: string; ok?: string }>;
 }) {
   const { e, ok } = await searchParams;
-  const { client, state } = await requireStaff();
+  const { client, state, role } = await requireStaff();
   const { locale, t } = await getPage(client, state.locale);
 
   const [subjects, levels, themes] = await Promise.all([
@@ -35,10 +34,17 @@ export default async function NewTextPage({
   ]);
 
   return (
-    <Shell client={client} locale={locale} narrow signedIn t={t}>
+    <AdminShell
+      accountName={state.display_name}
+      client={client}
+      current="texts"
+      hasMfa={state.has_mfa_factor}
+      locale={locale}
+      narrow
+      role={role}
+      t={t}
+    >
       <h1>{t('admin.text.new.title')}</h1>
-      <AdminNav t={t} />
-
       <FormStatus errorKey={e} successKey={ok} t={t} />
 
       <Card>
@@ -73,6 +79,6 @@ export default async function NewTextPage({
       <nav className="ol-row">
         <Link href="/admin/textes">{t('common.back')}</Link>
       </nav>
-    </Shell>
+    </AdminShell>
   );
 }

@@ -1,7 +1,7 @@
 import { createBadgeAction, updateBadgeAction } from '@/app/admin/badges/actions';
-import { AdminNav, PublishState, StatusActions, StatusTag } from '@/components/admin-nav';
+import { PublishState, StatusActions, StatusTag } from '@/components/admin-nav';
 import { BadgeRuleFields } from '@/components/badge-rule-form';
-import { Shell } from '@/components/shell';
+import { AdminShell } from '@/components/admin-shell';
 import { Card, Field, FormStatus, Submit, TextArea } from '@/components/ui';
 import { allowedTransitions, getWorkflowSettings, publishBlocker } from '@/lib/admin';
 import { getActiveSubjects } from '@/lib/content';
@@ -49,10 +49,16 @@ export default async function AdminBadgesPage({
     subjects.find((subject) => subject.code === code)?.label ?? code;
 
   return (
-    <Shell client={client} locale={locale} signedIn t={t}>
+    <AdminShell
+      accountName={state.display_name}
+      client={client}
+      current="badges"
+      hasMfa={state.has_mfa_factor}
+      locale={locale}
+      role={role}
+      t={t}
+    >
       <h1>{t('admin.badges.title')}</h1>
-      <AdminNav t={t} />
-
       <FormStatus errorKey={e} successKey={ok} t={t} />
 
       <p className="ol-muted">{t('admin.badges.intro')}</p>
@@ -126,6 +132,6 @@ export default async function AdminBadgesPage({
           <Submit label={t('common.save')} variant="primary" />
         </form>
       </Card>
-    </Shell>
+    </AdminShell>
   );
 }

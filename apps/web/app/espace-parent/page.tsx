@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { Shell } from '@/components/shell';
+import { ParentShell } from '@/components/parent-shell';
 import { Card, FormStatus } from '@/components/ui';
 import { getPage } from '@/lib/i18n';
 import { listChildren, requireUnlockedParent } from '@/lib/session';
@@ -25,40 +25,29 @@ export default async function ParentAreaPage({
   const children = await listChildren(client, locale);
 
   return (
-    <Shell client={client} locale={locale} signedIn t={t}>
+    <ParentShell
+      accountName={state.display_name}
+      client={client}
+      current="overview"
+      locale={locale}
+      staffRole={state.staff_role}
+      t={t}
+    >
       <h1>{t('parent.area.title')}</h1>
       <p className="ol-prose">{t('parent.area.intro')}</p>
 
       <FormStatus errorKey={e} successKey={ok} t={t} />
 
-      <nav className="ol-row">
-        <Link className="ol-button" href="/espace-parent/enfants">
-          {t('nav.children')}
-        </Link>
-        <Link className="ol-button" href="/espace-parent/messages">
-          {t('notifications.title')}
-        </Link>
-        <Link className="ol-button" href="/espace-parent/abonnement">
-          {t('billing.menu')}
-        </Link>
-        <Link className="ol-button" href="/espace-parent/reglages">
-          {t('nav.settings')}
-        </Link>
+      {/* Les quatre destinations de l'espace parent sont dans la coquille, et
+          l'entrée vers l'administration dans le menu du compte. Ne reste ici
+          que l'ACTION de l'écran : passer en mode enfant. Répéter la
+          navigation dans le contenu la rendait seulement deux fois plus
+          longue à lire. */}
+      <p className="ol-row">
         <Link className="ol-button ol-button--primary" href="/qui-joue">
           {t('nav.childMode')}
         </Link>
-      </nav>
-
-      {/* L'administration n'apparaît que pour l'équipe. Ce n'est pas une
-          protection — `/admin` vérifie le rôle, et la RLS ne rendrait aucun
-          brouillon à un parent — seulement l'absence d'un lien inutile. */}
-      {state.staff_role ? (
-        <nav className="ol-row">
-          <Link className="ol-button" href="/admin">
-            {t('admin.menu')}
-          </Link>
-        </nav>
-      ) : null}
+      </p>
 
       {children.length === 0 ? (
         <p className="ol-alert ol-alert--info">{t('parent.overview.noChildren')}</p>
@@ -73,6 +62,6 @@ export default async function ParentAreaPage({
           ))}
         </div>
       )}
-    </Shell>
+    </ParentShell>
   );
 }

@@ -52,6 +52,11 @@ lines.push(
   '  --font-*: initial;',
   '  --leading-*: initial;',
   '  --radius-*: initial;',
+  '  --shadow-*: initial;',
+  // Les points de rupture de Tailwind (sm 640, md 768, …) sont remplacés par
+  // les quatre largeurs du plan : `sm:` ne doit pas exister, sinon une classe
+  // responsive viserait une largeur qui n'est pas une largeur de référence.
+  '  --breakpoint-*: initial;',
   '',
 );
 

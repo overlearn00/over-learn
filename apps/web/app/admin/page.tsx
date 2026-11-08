@@ -1,6 +1,5 @@
 import Link from 'next/link';
-import { AdminNav } from '@/components/admin-nav';
-import { Shell } from '@/components/shell';
+import { AdminShell } from '@/components/admin-shell';
 import { Card, FormStatus } from '@/components/ui';
 import { statusCounts } from '@/lib/admin';
 import { getPage } from '@/lib/i18n';
@@ -31,14 +30,18 @@ export default async function AdminHomePage({
   ]);
 
   return (
-    <Shell client={client} locale={locale} signedIn t={t}>
+    <AdminShell
+      accountName={state.display_name}
+      client={client}
+      current="home"
+      hasMfa={state.has_mfa_factor}
+      locale={locale}
+      role={role}
+      t={t}
+    >
       <h1>{t('admin.title')}</h1>
       <p className="ol-muted">{t('admin.intro')}</p>
-      <AdminNav t={t} />
-
       <FormStatus errorKey={e} successKey={ok} t={t} />
-
-      <p className="ol-hint">{t(`admin.role.${role}`)}</p>
 
       <div className="ol-grid">
         <Card>
@@ -73,6 +76,6 @@ export default async function AdminHomePage({
           </ul>
         </Card>
       </div>
-    </Shell>
+    </AdminShell>
   );
 }

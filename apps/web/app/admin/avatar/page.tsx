@@ -1,5 +1,5 @@
-import { AdminNav, StatusActions, StatusTag } from '@/components/admin-nav';
-import { Shell } from '@/components/shell';
+import { StatusActions, StatusTag } from '@/components/admin-nav';
+import { AdminShell } from '@/components/admin-shell';
 import { Card, FormStatus } from '@/components/ui';
 import { allowedTransitions, getWorkflowSettings } from '@/lib/admin';
 import { getPage } from '@/lib/i18n';
@@ -40,10 +40,16 @@ export default async function AdminAvatarPage({
   const badgeLabel = new Map(badges.map((badge) => [badge.code, lineFor(badge.label, 'fr')]));
 
   return (
-    <Shell client={client} locale={locale} signedIn t={t}>
+    <AdminShell
+      accountName={state.display_name}
+      client={client}
+      current="avatar"
+      hasMfa={state.has_mfa_factor}
+      locale={locale}
+      role={role}
+      t={t}
+    >
       <h1>{t('admin.avatar.title')}</h1>
-      <AdminNav t={t} />
-
       <FormStatus errorKey={e} successKey={ok} t={t} />
 
       <p className="ol-muted">{t('admin.avatar.intro')}</p>
@@ -73,6 +79,6 @@ export default async function AdminAvatarPage({
           />
         </Card>
       ))}
-    </Shell>
+    </AdminShell>
   );
 }

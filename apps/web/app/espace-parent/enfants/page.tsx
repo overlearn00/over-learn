@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { Shell } from '@/components/shell';
+import { ParentShell } from '@/components/parent-shell';
 import { Card, FormStatus } from '@/components/ui';
 import { getPage } from '@/lib/i18n';
 import { listChildren, requireUnlockedParent } from '@/lib/session';
@@ -19,7 +19,14 @@ export default async function ChildrenPage({
   const children = await listChildren(client, locale);
 
   return (
-    <Shell client={client} locale={locale} signedIn t={t}>
+    <ParentShell
+      accountName={state.display_name}
+      client={client}
+      current="children"
+      locale={locale}
+      staffRole={state.staff_role}
+      t={t}
+    >
       <h1>{t('children.title')}</h1>
       <p className="ol-prose">{t('children.intro')}</p>
 
@@ -60,6 +67,6 @@ export default async function ChildrenPage({
         )}
         <Link href="/espace-parent">{t('common.back')}</Link>
       </nav>
-    </Shell>
+    </ParentShell>
   );
 }

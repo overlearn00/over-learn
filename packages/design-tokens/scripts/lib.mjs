@@ -40,6 +40,13 @@ export function semanticVarName(group, key) {
     if (key.startsWith('text.')) return `--text-${dashed.replace(/^text-/, '')}`;
     if (key.startsWith('leading.')) return `--leading-${dashed.replace(/^leading-/, '')}`;
   }
+  // Deux namespaces Tailwind de plus : `--shadow-*` alimente les utilitaires
+  // d'ombre, et `--breakpoint-*` les variantes responsives (`lg:`) ET la
+  // fonction `theme()` que le CSS écrit à la main emploie dans ses media
+  // queries. Sans ce nommage, les points de rupture seraient des variables
+  // comme les autres — inutilisables dans une media query.
+  if (group === 'shadow') return `--shadow-${dashed.replace(/^shadow-/, '')}`;
+  if (group === 'breakpoint') return `--breakpoint-${dashed.replace(/^breakpoint-/, '')}`;
   if (group === 'shape') {
     if (key.startsWith('radius.')) return `--radius-${dashed.replace(/^radius-/, '')}`;
     return `--ol-${dashed}`;
@@ -52,7 +59,15 @@ export function componentVarName(key) {
 }
 
 /** Groupes semantic qui ne dépendent pas du mode (tout sauf les couleurs). */
-export const MODELESS_GROUPS = ['typography', 'space', 'shape', 'motion', 'size'];
+export const MODELESS_GROUPS = [
+  'typography',
+  'space',
+  'shape',
+  'motion',
+  'size',
+  'shadow',
+  'breakpoint',
+];
 
 /**
  * Valeurs littérales des couleurs semantic d'un mode :

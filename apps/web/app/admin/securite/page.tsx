@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { unenrollFactorAction, verifyFactorAction } from '@/app/admin/securite/actions';
-import { Shell } from '@/components/shell';
+import { AdminShell } from '@/components/admin-shell';
 import { Card, Field, FormStatus, SelectField, Submit } from '@/components/ui';
 import { getPage } from '@/lib/i18n';
 import { requireStaffPendingMfa } from '@/lib/staff';
@@ -78,7 +78,16 @@ export default async function StaffSecurityPage({
   }
 
   return (
-    <Shell client={client} locale={locale} narrow signedIn t={t}>
+    <AdminShell
+      accountName={state.display_name}
+      client={client}
+      current="security"
+      hasMfa={state.has_mfa_factor}
+      locale={locale}
+      narrow
+      role={role}
+      t={t}
+    >
       <h1>{t('admin.mfa.title')}</h1>
 
       <FormStatus errorKey={params.e} successKey={params.ok} t={t} />
@@ -195,6 +204,6 @@ export default async function StaffSecurityPage({
       <nav className="ol-row">
         <Link href="/espace-parent">{t('common.back')}</Link>
       </nav>
-    </Shell>
+    </AdminShell>
   );
 }

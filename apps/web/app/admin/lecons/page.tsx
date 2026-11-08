@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { formatDate } from '@over-learn/i18n';
-import { AdminNav, StatusActions, StatusTag } from '@/components/admin-nav';
-import { Shell } from '@/components/shell';
+import { StatusActions, StatusTag } from '@/components/admin-nav';
+import { AdminShell } from '@/components/admin-shell';
 import { Card, FormStatus, SelectField, Submit } from '@/components/ui';
 import {
   allowedTransitions,
@@ -54,10 +54,16 @@ export default async function AdminLessonsPage({
   const backTo = withFilters(here, { status, subjectCode, levelCode });
 
   return (
-    <Shell client={client} locale={locale} signedIn t={t}>
+    <AdminShell
+      accountName={state.display_name}
+      client={client}
+      current="lessons"
+      hasMfa={state.has_mfa_factor}
+      locale={locale}
+      role={role}
+      t={t}
+    >
       <h1>{t('admin.lessons.title')}</h1>
-      <AdminNav t={t} />
-
       <FormStatus errorKey={params.e} successKey={params.ok} t={t} />
 
       <nav className="ol-row">
@@ -137,6 +143,6 @@ export default async function AdminLessonsPage({
           </Card>
         );
       })}
-    </Shell>
+    </AdminShell>
   );
 }

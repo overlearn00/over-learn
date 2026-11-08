@@ -1,15 +1,31 @@
+import type { ReactNode } from 'react';
 import Link from 'next/link';
 import type { Translator } from '@over-learn/i18n';
+import { AccountMenu } from '@/components/account-menu';
+import { LanguageSelect } from '@/components/language-select';
 import { Logo } from '@/components/logo';
-import { setLocaleAction, signOutAction } from '@/app/actions';
 
 /**
- * Barre du haut : le nom du produit, le choix de langue, la sortie.
+ * BARRE DU HAUT : le logotype une fois, et le compte à l'autre bout.
  *
- * Le sélecteur de langue est un formulaire et non un lien : changer de langue
- * écrit un cookie (et la préférence du compte), ce qui est une écriture, donc
- * un POST. Un lien GET qui modifie l'état est aussi une mauvaise idée côté
- * navigateur (préchargement) que côté accessibilité.
+ * Ce qui a changé au design v2, et pourquoi :
+ *
+ *  - LE LOGOTYPE UNE SEULE FOIS PAR ÉCRAN. Il était à la fois ici et dans le
+ *    titre de plusieurs pages. Deux fois le même nom à dix centimètres d'écart
+ *    ne renforce pas une marque, il encombre le haut de l'écran.
+ *
+ *  - LE CHOIX DE LANGUE EST COMPACT : un globe et une liste qui s'applique à la
+ *    sélection, sans bouton « Enregistrer ». Ce bouton entrait en concurrence
+ *    avec celui des formulaires de la page.
+ *
+ *  - LA SORTIE EST DANS UN MENU DE COMPTE, avec les deux destinations qu'on y
+ *    cherche. Un bouton « Se déconnecter » posé en permanence à côté du
+ *    sélecteur de langue est le bouton le plus facile à cliquer par erreur de
+ *    toute l'application.
+ *
+ * `status` reçoit ce que l'administration affiche à côté du compte : rôle et
+ * état du second facteur. La barre ne le compose pas elle-même — elle ne sait
+ * pas qui la rend, et c'est très bien ainsi.
  */
 export function TopBar({
   t,
@@ -17,12 +33,20 @@ export function TopBar({
   locale,
   signedIn,
   childMode,
+  accountName,
+  staffRole,
+  status,
 }: {
   t: Translator;
   languages: { code: string; label: string }[];
   locale: string;
   signedIn: boolean;
-  childMode?: boolean;
+  childMode?: boolean | undefined;
+  /** Nom affiché du compte, à défaut son adresse. Donnée, jamais une clé. */
+  accountName?: string | null | undefined;
+  /** Rôle d'équipe, s'il y en a un : ouvre l'entrée vers l'administration. */
+  staffRole?: string | null | undefined;
+  status?: ReactNode | undefined;
 }) {
   return (
     <header className="ol-topbar">
@@ -34,33 +58,22 @@ export function TopBar({
         <Logo name={t('app.name')} />
       </Link>
 
-      <div className="ol-row">
+      <div className="ol-topbar__end">
+        {status}
+
         {languages.length > 1 ? (
-          <form action={setLocaleAction} className="ol-row">
-            <label className="ol-muted" htmlFor="locale">
-              {t('common.language')}
-            </label>
-            <select className="ol-input" defaultValue={locale} id="locale" name="locale">
-              {languages.map((language) => (
-                <option key={language.code} value={language.code}>
-                  {language.label}
-                </option>
-              ))}
-            </select>
-            <button className="ol-button" type="submit">
-              {t('common.save')}
-            </button>
-          </form>
+          <LanguageSelect
+            label={t('common.language')}
+            languages={languages}
+            locale={locale}
+            submitLabel={t('common.save')}
+          />
         ) : null}
 
-        {/* En mode enfant, aucun bouton de déconnexion : la sortie passe par le
-            code parental, sinon l'enfant déconnecterait son parent. */}
+        {/* En mode enfant, aucune sortie de compte : elle passe par le code
+            parental, sinon l'enfant déconnecterait son parent. */}
         {signedIn && !childMode ? (
-          <form action={signOutAction}>
-            <button className="ol-button" type="submit">
-              {t('common.signOut')}
-            </button>
-          </form>
+          <AccountMenu name={accountName} staffRole={staffRole} t={t} />
         ) : null}
       </div>
     </header>
