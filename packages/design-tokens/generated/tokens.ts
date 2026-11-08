@@ -63,6 +63,8 @@ export const paletteModes = [
       "feedback.info.solid": "#E6DDEC",
       "feedback.info.on-solid": "#2E3457",
       "focus.ring": "#2E3457",
+      "shadow.soft": "rgba(35, 32, 73, 0.07)",
+      "shadow.ambient": "rgba(35, 32, 73, 0.12)",
       "avatar.bg": "#E6DDEC",
       "avatar.outline": "rgba(35, 32, 73, 0.3)",
       "avatar.skin.1": "#F6DFCB",
@@ -143,6 +145,8 @@ export const paletteModes = [
       "feedback.info.solid": "#D6C9E2",
       "feedback.info.on-solid": "#322C4D",
       "focus.ring": "#F4C95D",
+      "shadow.soft": "rgba(10, 8, 24, 0.45)",
+      "shadow.ambient": "rgba(10, 8, 24, 0.65)",
       "avatar.bg": "#322C4D",
       "avatar.outline": "rgba(242, 239, 233, 0.32)",
       "avatar.skin.1": "#F6DFCB",
@@ -364,6 +368,14 @@ export const semanticColorTokens = [
     "cssVar": "--color-focus-ring"
   },
   {
+    "token": "shadow.soft",
+    "cssVar": "--color-shadow-soft"
+  },
+  {
+    "token": "shadow.ambient",
+    "cssVar": "--color-shadow-ambient"
+  },
+  {
     "token": "avatar.bg",
     "cssVar": "--color-avatar-bg"
   },
@@ -534,19 +546,19 @@ export const modelessTokens = [
     "group": "typography",
     "token": "text.card-title",
     "cssVar": "--text-card-title",
-    "value": "1.25rem"
+    "value": "clamp(1.25rem, 1.15rem + 0.5vw, 1.375rem)"
   },
   {
     "group": "typography",
     "token": "text.title",
     "cssVar": "--text-title",
-    "value": "1.625rem"
+    "value": "clamp(1.375rem, 1.1rem + 1.4vw, 1.625rem)"
   },
   {
     "group": "typography",
     "token": "text.display",
     "cssVar": "--text-display",
-    "value": "1.875rem"
+    "value": "clamp(1.5rem, 1.05rem + 2.2vw, 1.875rem)"
   },
   {
     "group": "typography",
@@ -883,6 +895,90 @@ export const modelessTokens = [
     "token": "size.phone-width",
     "cssVar": "--ol-size-phone-width",
     "value": "23.4375rem"
+  },
+  {
+    "group": "size",
+    "token": "size.container-measure",
+    "cssVar": "--ol-size-container-measure",
+    "value": "75rem"
+  },
+  {
+    "group": "size",
+    "token": "size.text-measure",
+    "cssVar": "--ol-size-text-measure",
+    "value": "65ch"
+  },
+  {
+    "group": "size",
+    "token": "size.sidebar-measure",
+    "cssVar": "--ol-size-sidebar-measure",
+    "value": "15.5rem"
+  },
+  {
+    "group": "size",
+    "token": "size.icon",
+    "cssVar": "--ol-size-icon",
+    "value": "1.25rem"
+  },
+  {
+    "group": "size",
+    "token": "size.icon-large",
+    "cssVar": "--ol-size-icon-large",
+    "value": "1.5rem"
+  },
+  {
+    "group": "size",
+    "token": "size.grid-columns",
+    "cssVar": "--ol-size-grid-columns",
+    "value": "12"
+  },
+  {
+    "group": "shadow",
+    "token": "shadow.none",
+    "cssVar": "--shadow-none",
+    "value": "none"
+  },
+  {
+    "group": "shadow",
+    "token": "shadow.card",
+    "cssVar": "--shadow-card",
+    "value": "0 0.0625rem 0.125rem var(--color-shadow-soft)"
+  },
+  {
+    "group": "shadow",
+    "token": "shadow.raised",
+    "cssVar": "--shadow-raised",
+    "value": "0 0.125rem 0.25rem var(--color-shadow-soft), 0 0.5rem 1rem var(--color-shadow-ambient)"
+  },
+  {
+    "group": "shadow",
+    "token": "shadow.overlay",
+    "cssVar": "--shadow-overlay",
+    "value": "0 0.75rem 2rem var(--color-shadow-ambient)"
+  },
+  {
+    "group": "breakpoint",
+    "token": "breakpoint.xs",
+    "cssVar": "--breakpoint-xs",
+    "value": "23.4375rem"
+  },
+  {
+    "group": "breakpoint",
+    "token": "breakpoint.md",
+    "cssVar": "--breakpoint-md",
+    "value": "48rem"
+  },
+  {
+    "group": "breakpoint",
+    "token": "breakpoint.lg",
+    "cssVar": "--breakpoint-lg",
+    "value": "64rem"
+  },
+  {
+    "group": "breakpoint",
+    "token": "breakpoint.xl",
+    "cssVar": "--breakpoint-xl",
+    "value": "90rem"
   }
 ] as const;
 
@@ -1186,6 +1282,66 @@ export const componentTokens = [
   {
     "token": "avatar.size-small",
     "cssVar": "--ol-avatar-size-small"
+  },
+  {
+    "token": "card.shadow",
+    "cssVar": "--ol-card-shadow"
+  },
+  {
+    "token": "menu.shadow",
+    "cssVar": "--ol-menu-shadow"
+  },
+  {
+    "token": "menu.bg",
+    "cssVar": "--ol-menu-bg"
+  },
+  {
+    "token": "menu.border",
+    "cssVar": "--ol-menu-border"
+  },
+  {
+    "token": "menu.radius",
+    "cssVar": "--ol-menu-radius"
+  },
+  {
+    "token": "sidebar.bg",
+    "cssVar": "--ol-sidebar-bg"
+  },
+  {
+    "token": "sidebar.fg",
+    "cssVar": "--ol-sidebar-fg"
+  },
+  {
+    "token": "sidebar.fg-active",
+    "cssVar": "--ol-sidebar-fg-active"
+  },
+  {
+    "token": "sidebar.measure",
+    "cssVar": "--ol-sidebar-measure"
+  },
+  {
+    "token": "page.container",
+    "cssVar": "--ol-page-container"
+  },
+  {
+    "token": "prose.measure",
+    "cssVar": "--ol-prose-measure"
+  },
+  {
+    "token": "icon.size",
+    "cssVar": "--ol-icon-size"
+  },
+  {
+    "token": "icon.size-large",
+    "cssVar": "--ol-icon-size-large"
+  },
+  {
+    "token": "grid.columns",
+    "cssVar": "--ol-grid-columns"
+  },
+  {
+    "token": "grid.gutter",
+    "cssVar": "--ol-grid-gutter"
   }
 ] as const;
 

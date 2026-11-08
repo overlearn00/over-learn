@@ -10,6 +10,8 @@
   --font-*: initial;
   --leading-*: initial;
   --radius-*: initial;
+  --shadow-*: initial;
+  --breakpoint-*: initial;
 
   /* Couleurs de la charte, mode clair. Le mode sombre les redéclare plus bas. */
   --color-surface-page: #FAF7F2;
@@ -58,6 +60,8 @@
   --color-feedback-info-solid: #E6DDEC;
   --color-feedback-info-on-solid: #2E3457;
   --color-focus-ring: #2E3457;
+  --color-shadow-soft: rgba(35, 32, 73, 0.07);
+  --color-shadow-ambient: rgba(35, 32, 73, 0.12);
   --color-avatar-bg: #E6DDEC;
   --color-avatar-outline: rgba(35, 32, 73, 0.3);
   --color-avatar-skin-1: #F6DFCB;
@@ -96,9 +100,9 @@
   --text-label: 0.875rem;
   --text-meta: 0.8125rem;
   --text-caption: 0.75rem;
-  --text-card-title: 1.25rem;
-  --text-title: 1.625rem;
-  --text-display: 1.875rem;
+  --text-card-title: clamp(1.25rem, 1.15rem + 0.5vw, 1.375rem);
+  --text-title: clamp(1.375rem, 1.1rem + 1.4vw, 1.625rem);
+  --text-display: clamp(1.5rem, 1.05rem + 2.2vw, 1.875rem);
   --leading-body: 1.6;
   --leading-reading: 1.9;
   --leading-title: 1.2;
@@ -155,6 +159,20 @@
   --ol-size-check-target: 1.25rem;
   --ol-size-hidden: 0.0625rem;
   --ol-size-phone-width: 23.4375rem;
+  --ol-size-container-measure: 75rem;
+  --ol-size-text-measure: 65ch;
+  --ol-size-sidebar-measure: 15.5rem;
+  --ol-size-icon: 1.25rem;
+  --ol-size-icon-large: 1.5rem;
+  --ol-size-grid-columns: 12;
+  --shadow-none: none;
+  --shadow-card: 0 0.0625rem 0.125rem var(--color-shadow-soft);
+  --shadow-raised: 0 0.125rem 0.25rem var(--color-shadow-soft), 0 0.5rem 1rem var(--color-shadow-ambient);
+  --shadow-overlay: 0 0.75rem 2rem var(--color-shadow-ambient);
+  --breakpoint-xs: 23.4375rem;
+  --breakpoint-md: 48rem;
+  --breakpoint-lg: 64rem;
+  --breakpoint-xl: 90rem;
 }
 
 @layer base {
@@ -236,6 +254,21 @@
     --ol-avatar-outline: var(--color-avatar-outline);
     --ol-avatar-size-large: var(--ol-size-avatar-large);
     --ol-avatar-size-small: var(--ol-size-avatar-small);
+    --ol-card-shadow: var(--shadow-card);
+    --ol-menu-shadow: var(--shadow-overlay);
+    --ol-menu-bg: var(--color-surface-card);
+    --ol-menu-border: var(--color-border-subtle);
+    --ol-menu-radius: var(--radius-control);
+    --ol-sidebar-bg: var(--color-nav-bg);
+    --ol-sidebar-fg: var(--color-nav-fg);
+    --ol-sidebar-fg-active: var(--color-nav-fg-active);
+    --ol-sidebar-measure: var(--ol-size-sidebar-measure);
+    --ol-page-container: var(--ol-size-container-measure);
+    --ol-prose-measure: var(--ol-size-text-measure);
+    --ol-icon-size: var(--ol-size-icon);
+    --ol-icon-size-large: var(--ol-size-icon-large);
+    --ol-grid-columns: var(--ol-size-grid-columns);
+    --ol-grid-gutter: var(--spacing-stack-md);
   }
 
   /* Mode sombre : seules les couleurs semantic changent. */
@@ -287,6 +320,8 @@
       --color-feedback-info-solid: #D6C9E2;
       --color-feedback-info-on-solid: #322C4D;
       --color-focus-ring: #F4C95D;
+      --color-shadow-soft: rgba(10, 8, 24, 0.45);
+      --color-shadow-ambient: rgba(10, 8, 24, 0.65);
       --color-avatar-bg: #322C4D;
       --color-avatar-outline: rgba(242, 239, 233, 0.32);
       --color-avatar-skin-1: #F6DFCB;
@@ -366,6 +401,8 @@
     --color-feedback-info-solid: #D6C9E2;
     --color-feedback-info-on-solid: #322C4D;
     --color-focus-ring: #F4C95D;
+    --color-shadow-soft: rgba(10, 8, 24, 0.45);
+    --color-shadow-ambient: rgba(10, 8, 24, 0.65);
     --color-avatar-bg: #322C4D;
     --color-avatar-outline: rgba(242, 239, 233, 0.32);
     --color-avatar-skin-1: #F6DFCB;
