@@ -71,10 +71,12 @@ jobs:
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
-        # `--linked` : sans lui, le CLI 3.0 vise la base LOCALE (127.0.0.1:54322),
-        # qui n'existe pas sur un runner — « connect ECONNREFUSED ». Le projet
-        # distant n'est jamais la cible par défaut, même après `supabase link`.
-        run: supabase migration list --linked
+        # `--remote` : sans lui, le CLI 3.0 vise la base LOCALE
+        # (127.0.0.1:54322), qui n'existe pas sur un runner — « connect
+        # ECONNREFUSED ». Le projet distant n'est jamais la cible par défaut,
+        # même après `supabase link`. (`--linked` fait la même chose, mais le
+        # CLI l'annonce déprécié et le retirera en v4.)
+        run: supabase migration list --remote
 
       - name: Application des migrations
         env:
@@ -84,7 +86,7 @@ jobs:
         # confirmation et rend la main sans rien changer. La confirmation a déjà
         # eu lieu, en amont : CI verte sur une pull request relue avant fusion.
         # C'est la SEULE commande du workflow qui écrit.
-        run: supabase db push --linked --yes
+        run: supabase db push --remote --yes
 
   # ---------------------------------------------------------------------------
   # Déploiement en production du projet Vercel de recette.
