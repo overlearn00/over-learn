@@ -48,8 +48,13 @@ test('inscription, consentement, code parental, premier enfant', async ({ page }
   // Qui joue ? puis le mode enfant.
   await expect(page).toHaveURL(/\/qui-joue/);
   await page.getByRole('button', { name: /Nour/ }).click();
-  await expect(page.getByRole('heading', { name: 'Salut Nour !' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Salut Nour' })).toBeVisible();
+  // Le niveau n'est plus sur l'accueil : la maquette de la design v1 y met la
+  // salutation, la série et l'exercice du jour. Il reste affiché sur l'onglet
+  // « Exercices », qui est l'endroit où il sert.
+  await page.getByRole('link', { name: 'Exercices' }).click();
   await expect(page.getByText('CM1')).toBeVisible();
+  await page.getByRole('link', { name: 'Accueil' }).click();
 
   // En mode enfant, aucun bouton de déconnexion : l'enfant ne doit pas pouvoir
   // sortir le parent de sa session.

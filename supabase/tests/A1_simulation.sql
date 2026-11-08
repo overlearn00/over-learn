@@ -360,7 +360,7 @@ select is(
 
 select is(
   (select shape_key from public.avatar_items where key = 'medaille'),
-  'acc-4',
+  'acc-medaille',
   'La médaille porte une forme que le composant sait dessiner : sans cela, l''enfant gagnerait du vide'
 );
 

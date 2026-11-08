@@ -19,7 +19,7 @@ import { requireStaff } from '@/lib/staff';
  * une phrase que l'équipe éditoriale peut lire.
  */
 
-type Entity = 'exercise' | 'text' | 'theme' | 'badge' | 'avatar_item' | 'media';
+type Entity = 'exercise' | 'text' | 'lesson' | 'theme' | 'badge' | 'avatar_item' | 'media';
 
 /**
  * Ajoute un paramètre à un chemin de retour qui en porte peut-être déjà.
@@ -37,6 +37,7 @@ function isEntity(value: unknown): value is Entity {
   return (
     value === 'exercise' ||
     value === 'text' ||
+    value === 'lesson' ||
     value === 'theme' ||
     value === 'badge' ||
     value === 'avatar_item' ||
@@ -60,6 +61,10 @@ async function writeStatus(
   }
   if (entity === 'text') {
     const { error } = await client.from('texts').update({ status }).eq('id', id);
+    return error;
+  }
+  if (entity === 'lesson') {
+    const { error } = await client.from('lessons').update({ status }).eq('id', id);
     return error;
   }
   if (entity === 'theme') {
@@ -103,7 +108,7 @@ export async function restoreRevisionAction(formData: FormData): Promise<void> {
   const back = internalPath(formData.get('next'), '/admin');
 
   if (
-    (entity !== 'exercise' && entity !== 'text') ||
+    (entity !== 'exercise' && entity !== 'text' && entity !== 'lesson') ||
     id.length === 0 ||
     !Number.isInteger(revision)
   ) {

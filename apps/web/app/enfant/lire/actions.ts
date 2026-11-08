@@ -1,9 +1,8 @@
 'use server';
 
-import { DEFAULT_READING_PREFERENCES, READING_FONTS } from '@/components/reading-pane';
-import type { ReadingFont } from '@/components/reading-pane';
-import { requireOnboardedParent } from '@/lib/session';
-import { getActiveChildId } from '@/lib/session';
+import { DEFAULT_READING_PREFERENCES, isReadingFont } from '@/lib/reading';
+import { getLocale } from '@/lib/i18n';
+import { getActiveChildId, requireOnboardedParent } from '@/lib/session';
 
 /**
  * Confort de lecture : des PRÉFÉRENCES, pas une donnée sur l'enfant.
@@ -37,8 +36,8 @@ export async function saveReadingPreferencesAction(preferences: {
   // Même raisonnement pour la police : une valeur hors liste ne doit pas être
   // écrite, sinon le panneau de lecture porterait un attribut inconnu et
   // retomberait silencieusement sur la police d'interface.
-  const font = (READING_FONTS as readonly string[]).includes(preferences.font)
-    ? (preferences.font as ReadingFont)
+  const font = isReadingFont(preferences.font)
+    ? preferences.font
     : DEFAULT_READING_PREFERENCES.font;
 
   await client
@@ -53,4 +52,41 @@ export async function saveReadingPreferencesAction(preferences: {
       },
     })
     .eq('id', childId);
+}
+
+/**
+ * NOTER UNE PAGE LUE.
+ *
+ * Tout le travail est en base : `record_reading_progress` vérifie la filiation,
+ * compte les pages à partir de la RESSOURCE (jamais à partir de ce que dit le
+ * client), refuse une page hors de la ressource et pose les dates sur l'heure
+ * applicative. Cette action ne fait que transmettre — et avaler l'échec.
+ *
+ * POURQUOI AVALER L'ÉCHEC : noter une page est un effet de bord de la lecture,
+ * pas le but de l'enfant. Une barre d'avancement qui ne bouge pas est un petit
+ * défaut ; une page de lecture qui affiche une erreur au milieu d'un texte est
+ * une interruption. L'échec reste visible côté serveur.
+ */
+export async function recordReadingProgressAction(
+  resourceType: 'text' | 'lesson',
+  resourceId: string,
+  page: number,
+): Promise<void> {
+  const { client, userId, state } = await requireOnboardedParent();
+  const childId = await getActiveChildId(userId);
+  if (!childId) return;
+
+  const locale = await getLocale(state.locale);
+
+  const { error } = await client.rpc('record_reading_progress', {
+    p_child_id: childId,
+    p_resource_type: resourceType,
+    p_resource_id: resourceId,
+    p_page: Math.max(1, Math.trunc(page)),
+    p_lang: locale,
+  });
+
+  if (error) {
+    console.error(`Avancement de lecture non enregistré : ${error.message}`);
+  }
 }

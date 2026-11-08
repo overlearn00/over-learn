@@ -319,6 +319,38 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"lessons": {
+                  Row: {
+                    "content": NonNullable<Json>,"created_at": string,"created_by": string | null,"id": string,"is_demo": boolean,"level_code": string,"media_id": string | null,"publish_at": string | null,"schema_version": number,"slug": string,"status": Database["public"]['Enums']["content_status"],"subject_code": string,"title": NonNullable<Json>,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "content": NonNullable<Json>,"created_at"?: string,"created_by"?: string | null,"id"?: string,"is_demo"?: boolean,"level_code": string,"media_id"?: string | null,"publish_at"?: string | null,"schema_version"?: number,"slug": string,"status"?: Database["public"]['Enums']["content_status"],"subject_code": string,"title": NonNullable<Json>,"updated_at"?: string
+                  }
+                  Update: {
+                    "content"?: NonNullable<Json>,"created_at"?: string,"created_by"?: string | null,"id"?: string,"is_demo"?: boolean,"level_code"?: string,"media_id"?: string | null,"publish_at"?: string | null,"schema_version"?: number,"slug"?: string,"status"?: Database["public"]['Enums']["content_status"],"subject_code"?: string,"title"?: NonNullable<Json>,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "lessons_level_code_fkey"
+      columns: ["level_code"]
+isOneToOne: false
+      referencedRelation: "school_levels"
+      referencedColumns: ["code"]
+    },{
+      foreignKeyName: "lessons_media_id_fkey"
+      columns: ["media_id"]
+isOneToOne: false
+      referencedRelation: "media"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "lessons_subject_code_fkey"
+      columns: ["subject_code"]
+isOneToOne: false
+      referencedRelation: "subjects"
+      referencedColumns: ["code"]
+    }
+                  ]
                 },"media": {
                   Row: {
                     "alt": NonNullable<Json>,"byte_size": number,"created_at": string,"created_by": string | null,"height": number | null,"id": string,"mime_type": string,"path": string,"status": Database["public"]['Enums']["content_status"],"updated_at": string,"width": number | null
@@ -391,6 +423,26 @@ isOneToOne: true
 isOneToOne: false
       referencedRelation: "languages"
       referencedColumns: ["code"]
+    }
+                  ]
+                },"reading_progress": {
+                  Row: {
+                    "child_id": string,"completed_at": string | null,"last_page": number,"pages_seen": (number)[],"pages_total": number,"resource_id": string,"resource_type": string,"started_at": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "child_id": string,"completed_at"?: string | null,"last_page": number,"pages_seen"?: (number)[],"pages_total": number,"resource_id": string,"resource_type": string,"started_at": string,"updated_at": string
+                  }
+                  Update: {
+                    "child_id"?: string,"completed_at"?: string | null,"last_page"?: number,"pages_seen"?: (number)[],"pages_total"?: number,"resource_id"?: string,"resource_type"?: string,"started_at"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "reading_progress_child_id_fkey"
+      columns: ["child_id"]
+isOneToOne: false
+      referencedRelation: "children"
+      referencedColumns: ["id"]
     }
                   ]
                 },"school_levels": {
@@ -626,11 +678,19 @@ isOneToOne: false
 "badge_rule_is_met":
 { Args: { "p_child_id": string,"p_rule": Json }; Returns: boolean
                            },
+"child_library":
+{ Args: { "p_child_id": string,"p_lang"?: string,"p_resource_type"?: string,"p_subject_code"?: string }; Returns: {
+              "completed": boolean,"last_page": number,"level_code": string,"pages_read": number,"pages_total": number,"resource_id": string,"resource_type": string,"slug": string,"subject_code": string,"summary": Json,"title": Json
+            }[]
+                           },
 "child_parent_id":
 { Args: { "p_child_id": string }; Returns: string
                            },
 "child_progress":
 { Args: { "p_child_id": string }; Returns: Json
+                           },
+"child_streak":
+{ Args: { "p_child_id": string }; Returns: number
                            },
 "choices_contain_id":
 { Args: { "p_choices": Json,"p_id": string }; Returns: boolean
@@ -661,6 +721,9 @@ isOneToOne: false
                            },
 "current_staff_role":
 { Args: Record<PropertyKey, never>; Returns: Database["public"]['Enums']["staff_role"]
+                           },
+"daily_exercise":
+{ Args: { "p_child_id": string }; Returns: Json
                            },
 "delete_account":
 { Args: { "p_parent_id": string }; Returns: undefined
@@ -712,6 +775,9 @@ isOneToOne: false
 "notify_parent":
 { Args: { "p_kind": string,"p_parent_id": string,"p_payload"?: Json }; Returns: string
                            },
+"paginate_body":
+{ Args: { "p_body": string,"p_chars": number }; Returns: Json
+                           },
 "parent_pin_state":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
@@ -745,6 +811,9 @@ isOneToOne: false
 "record_consent":
 { Args: { "p_privacy_version": string,"p_terms_version": string }; Returns: string
                            },
+"record_reading_progress":
+{ Args: { "p_child_id": string,"p_lang"?: string,"p_page": number,"p_resource_id": string,"p_resource_type": string }; Returns: Json
+                           },
 "require_fresh_login":
 { Args: { "p_max_age_seconds"?: number }; Returns: undefined
                            },
@@ -754,8 +823,16 @@ isOneToOne: false
 "reset_test_family":
 { Args: { "p_parent_id": string }; Returns: Json
                            },
+"resource_pages":
+{ Args: { "p_lang"?: string,"p_resource_id": string,"p_resource_type": string }; Returns: Json
+                           },
 "restore_content_revision":
 { Args: { "p_entity_id": string,"p_entity_type": string,"p_revision": number }; Returns: Json
+                           },
+"resume_reading":
+{ Args: { "p_child_id": string }; Returns: {
+              "last_page": number,"pages_read": number,"pages_total": number,"resource_id": string,"resource_type": string,"slug": string,"subject_code": string,"title": Json
+            }[]
                            },
 "revoke_staff_role":
 { Args: { "p_user_id": string }; Returns: undefined

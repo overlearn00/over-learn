@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <title>Accueil élève — maquette d'Aïda</title>
+    <!--
+  MAQUETTE DE RÉFÉRENCE, extraite telle quelle du fichier livré par Aïda
+  (« Wireframes MVP — Accueil élève et consultation d'une ressource.html »), dont
+  le contenu était empaqueté et compressé dans une archive interne.
+
+  DEUX SEULES MODIFICATIONS, et aucune sur le balisage :
+    1. les polices sont servies depuis le dépôt (apps/web/app/fonts) au lieu de
+       fonts.gstatic.com — la règle du projet interdit un appel à un CDN de
+       polices, et une capture doit être reproductible hors ligne ;
+    2. le corps de page est centré, pour que la capture ne porte que l'écran.
+
+  Ce fichier sert de RÉFÉRENCE aux comparaisons côte à côte de
+  docs/screens/design-v1/. Il n'est pas du code applicatif et n'est jamais
+  servi par l'application.
+-->
+    <style>
+      @font-face {
+        font-family: 'Fraunces';
+        src: url('../../../apps/web/app/fonts/fraunces-400-700-latin.woff2') format('woff2');
+        font-weight: 400 700;
+        font-display: block;
+      }
+      @font-face {
+        font-family: 'Lexend';
+        src: url('../../../apps/web/app/fonts/lexend-400-700-latin.woff2') format('woff2');
+        font-weight: 400 700;
+        font-display: block;
+      }
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      body {
+        display: flex;
+        justify-content: center;
+        background: #faf7f2;
+      }
+    </style>
+  </head>
+  <body>
+    <div
+      style="
+        width: 390px;
+        height: 844px;
+        box-sizing: border-box;
+        background: #faf7f2;
+        color: #2e3457;
+        font-family: 'Lexend', sans-serif;
+        position: relative;
+        padding: 28px 20px 0;
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+      "
+    >
+      <div style="display: flex; justify-content: space-between; align-items: center">
+        <div>
+          <div style="font-size: 13px; color: #5a6080">Bonjour</div>
+          <div style="font-family: 'Fraunces', serif; font-size: 26px">Salut [Prénom]</div>
+        </div>
+        <div
+          style="
+            background: #f4c95d;
+            color: #1d2140;
+            font-size: 13px;
+            font-weight: 500;
+            padding: 8px 12px;
+            border-radius: 999px;
+          "
+        >
+          Série : 5 jours
+        </div>
+      </div>
+      <div
+        style="
+          background: #f1ebe1;
+          border-radius: 16px;
+          padding: 16px;
+          display: flex;
+          align-items: center;
+          gap: 14px;
+        "
+      >
+        <div
+          style="
+            width: 84px;
+            height: 84px;
+            flex: none;
+            border-radius: 50%;
+            background: #e6ddec;
+            border: 2px dashed #8b6f9e;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            color: #4a3a57;
+          "
+        >
+          Avatar
+        </div>
+        <div
+          style="
+            background: #faf7f2;
+            border-radius: 14px;
+            padding: 12px 14px;
+            font-size: 14px;
+            line-height: 1.5;
+          "
+        >
+          Prêt pour un défi de reformulation ?
+        </div>
+      </div>
+      <div
+        style="
+          border: 1.5px solid #2e3457;
+          border-radius: 16px;
+          padding: 16px;
+          display: flex;
+          flex-direction: column;
+          gap: 6px;
+        "
+      >
+        <div style="font-size: 12px; color: #5a6080">Exercice du jour</div>
+        <div style="font-family: 'Fraunces', serif; font-size: 20px">
+          QCM reformulation · Français
+        </div>
+        <div style="font-size: 13px; color: #5a6080">5 questions · environ 8 min</div>
+        <button
+          style="
+            margin-top: 8px;
+            height: 48px;
+            border: 0;
+            border-radius: 12px;
+            background: #e8735a;
+            color: #1d2140;
+            font-family: inherit;
+            font-size: 16px;
+            font-weight: 500;
+          "
+        >
+          Commencer
+        </button>
+      </div>
+      <div>
+        <div style="font-size: 14px; font-weight: 500; margin-bottom: 8px">Mes matières</div>
+        <div style="display: flex; gap: 10px">
+          <button
+            style="
+              flex: 1;
+              height: 52px;
+              border: 1.5px solid #2e3457;
+              border-radius: 12px;
+              background: transparent;
+              color: #2e3457;
+              font-family: inherit;
+              font-size: 14px;
+            "
+          >
+            Français
+          </button>
+          <button
+            style="
+              flex: 1;
+              height: 52px;
+              border: 1.5px solid #2e3457;
+              border-radius: 12px;
+              background: transparent;
+              color: #2e3457;
+              font-family: inherit;
+              font-size: 14px;
+            "
+          >
+            Anglais
+          </button>
+          <button
+            style="
+              flex: 1;
+              height: 52px;
+              border: 1.5px solid #2e3457;
+              border-radius: 12px;
+              background: transparent;
+              color: #2e3457;
+              font-family: inherit;
+              font-size: 14px;
+            "
+          >
+            Maths
+          </button>
+        </div>
+      </div>
+      <div>
+        <div style="font-size: 14px; font-weight: 500; margin-bottom: 8px">
+          Reprendre une ressource
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 10px">
+          <div style="background: #f1ebe1; border-radius: 12px; padding: 12px 14px">
+            <div style="font-size: 14px">[Titre de la ressource]</div>
+            <div style="font-size: 12px; color: #5a6080; margin: 2px 0 8px">
+              Anglais · Texte thématique
+            </div>
+            <div style="height: 6px; border-radius: 3px; background: #d9d2c4">
+              <div style="width: 60%; height: 6px; border-radius: 3px; background: #2e3457"></div>
+            </div>
+          </div>
+          <div style="background: #f1ebe1; border-radius: 12px; padding: 12px 14px">
+            <div style="font-size: 14px">[Titre de la ressource]</div>
+            <div style="font-size: 12px; color: #5a6080; margin: 2px 0 8px">Maths · Leçon</div>
+            <div style="height: 6px; border-radius: 3px; background: #d9d2c4">
+              <div style="width: 25%; height: 6px; border-radius: 3px; background: #2e3457"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <nav
+        style="
+          position: absolute;
+          left: 0;
+          right: 0;
+          bottom: 0;
+          height: 72px;
+          background: #2e3457;
+          display: flex;
+        "
+      >
+        <button
+          style="
+            flex: 1;
+            border: 0;
+            background: transparent;
+            color: #f4c95d;
+            font-family: inherit;
+            font-size: 12px;
+            font-weight: 500;
+          "
+        >
+          Accueil
+        </button>
+        <button
+          style="
+            flex: 1;
+            border: 0;
+            background: transparent;
+            color: #faf7f2;
+            font-family: inherit;
+            font-size: 12px;
+          "
+        >
+          Exercices
+        </button>
+        <button
+          style="
+            flex: 1;
+            border: 0;
+            background: transparent;
+            color: #faf7f2;
+            font-family: inherit;
+            font-size: 12px;
+          "
+        >
+          Cours
+        </button>
+        <button
+          style="
+            flex: 1;
+            border: 0;
+            background: transparent;
+            color: #faf7f2;
+            font-family: inherit;
+            font-size: 12px;
+          "
+        >
+          Progression
+        </button>
+      </nav>
+    </div>
+  </body>
+</html>

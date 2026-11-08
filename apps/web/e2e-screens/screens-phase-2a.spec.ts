@@ -76,7 +76,7 @@ test('captures des écrans de la phase 2a', async ({ page }, testInfo) => {
   await page.goto('/enfant/lire');
   await shoot('lire-liste');
 
-  await page.getByRole('link', { name: 'Lire' }).first().click();
+  await page.locator('a.ol-resource-card').first().click();
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await shoot('lire-texte');
 

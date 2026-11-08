@@ -1,10 +1,11 @@
 import { NextResponse } from 'next/server';
 import { appUrl } from '@/lib/env';
+import { internalPath } from '@/lib/safe-next';
 import { cookieOptions, PARENT_UNLOCK_COOKIE } from '@/lib/signed-cookie';
 
 /**
- * ENTRÉE EN MODE ENFANT : referme le verrou parental, puis affiche l'écran de
- * l'enfant.
+ * ENTRÉE EN MODE ENFANT : referme le verrou parental, puis affiche l'écran
+ * DEMANDÉ.
  *
  * Pourquoi un gestionnaire de route et pas simplement la page. Une page rendue
  * côté serveur ne peut pas écrire de cookie : Next l'interdit pendant le rendu,
@@ -13,9 +14,18 @@ import { cookieOptions, PARENT_UNLOCK_COOKIE } from '@/lib/signed-cookie';
  * `/enfant` directement dans la barre d'adresse sans passer par « qui joue ? ».
  * La page constate donc, et renvoie ici ; ici on écrit, puis on y retourne.
  *
- * Le défaut corrigé : après une connexion, l'espace parent reste ouvert trente
- * minutes. Un enfant qui entrait en mode enfant pendant cette fenêtre pouvait
- * revenir à `/qui-joue`, cliquer « espace parent » et entrer sans code.
+ * Le défaut corrigé en phase 2 : après une connexion, l'espace parent reste
+ * ouvert trente minutes. Un enfant qui entrait en mode enfant pendant cette
+ * fenêtre pouvait revenir à `/qui-joue`, cliquer « espace parent » et entrer
+ * sans code.
+ *
+ * LE DÉFAUT CORRIGÉ EN DESIGN V1 : la destination était toujours `/enfant`.
+ * Tant que le mode enfant n'avait que des cartes sur son accueil, cela ne se
+ * voyait pas. Avec « Reprendre une ressource », l'accueil renvoie vers une page
+ * PRÉCISE (`/enfant/lire/texte/x?page=2`) : si le verrou était encore ouvert,
+ * l'enfant retombait sur l'accueil et perdait sa page. La page demandée est donc
+ * transportée en `?next=`, et validée comme partout ailleurs — une destination
+ * non vérifiée ferait de ce lien un outil de hameçonnage.
  *
  * La destination vient d'`appUrl()`, jamais des en-têtes de la requête.
  * `x-forwarded-host` et `x-forwarded-proto` sont écrits par le client : une
@@ -24,8 +34,17 @@ import { cookieOptions, PARENT_UNLOCK_COOKIE } from '@/lib/signed-cookie';
  * `Referer`. L'application connaît sa propre adresse ; elle n'a pas à la
  * demander à qui l'appelle.
  */
-export function GET(): NextResponse {
-  const response = NextResponse.redirect(new URL('/enfant', appUrl()));
+export function GET(request: Request): NextResponse {
+  const asked = new URL(request.url).searchParams.get('next');
+
+  // Chemin interne OBLIGATOIREMENT dans le mode enfant : un `?next=` qui
+  // pointerait vers l'espace parent referait exactement le trou que ce
+  // gestionnaire est là pour fermer.
+  const candidate = internalPath(asked, '/enfant');
+  const destination =
+    candidate === '/enfant' || candidate.startsWith('/enfant/') ? candidate : '/enfant';
+
+  const response = NextResponse.redirect(new URL(destination, appUrl()));
 
   // Suppression explicite SUR LA RÉPONSE : un `cookies().delete()` ne part pas
   // avec une redirection construite à la main (même piège que le retour des

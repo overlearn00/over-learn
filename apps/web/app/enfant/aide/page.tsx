@@ -1,9 +1,9 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { Shell } from '@/components/shell';
+import { ChildShell } from '@/components/child-shell';
 import { Card } from '@/components/ui';
 import { getPage } from '@/lib/i18n';
-import { isParentUnlocked, requireOnboardedParent } from '@/lib/session';
+import { childEntryPath, isParentUnlocked, requireOnboardedParent } from '@/lib/session';
 
 /**
  * LA CARTE D'AIDE.
@@ -21,13 +21,13 @@ export const dynamic = 'force-dynamic';
 
 export default async function HelpPage() {
   const { client, userId, state } = await requireOnboardedParent();
-  const { locale, t } = await getPage(client, state.locale);
+  const { t } = await getPage(client, state.locale);
 
-  if (await isParentUnlocked(userId)) redirect('/enfant/entrer');
+  if (await isParentUnlocked(userId)) redirect(childEntryPath('/enfant/aide'));
 
   return (
-    <Shell childMode client={client} locale={locale} signedIn t={t}>
-      <h1>{t('help.title')}</h1>
+    <ChildShell t={t} tab="home">
+      <h1 className="ol-screen-title">{t('help.title')}</h1>
 
       <Card>
         <p className="ol-prose">{t('help.intro')}</p>
@@ -45,6 +45,6 @@ export default async function HelpPage() {
           {t('common.back')}
         </Link>
       </nav>
-    </Shell>
+    </ChildShell>
   );
 }

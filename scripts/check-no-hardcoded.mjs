@@ -29,6 +29,12 @@ const ALLOWED_PATHS = [
   'packages/design-tokens/tokens.json',
   'packages/design-tokens/scripts',
   'scripts/check-no-hardcoded.mjs',
+  // La page d'assemblage des comparaisons « maquette / écran construit ». Ce
+  // n'est pas de l'interface : c'est un gabarit jetable qui pose deux images
+  // côte à côte pour produire un PNG de documentation. Ses dimensions sont
+  // celles de la MAQUETTE d'Aïda (390 px), et les exprimer en tokens du produit
+  // laisserait croire que ce cadre fait partie du produit.
+  'apps/web/e2e-screens/screens-design-v1.spec.ts',
 ];
 
 /** Le seul fichier où now() est légitime dans un calcul : la définition d'app_now. */
@@ -94,6 +100,16 @@ const NOW_ALLOWED_FILES = [
   // — ce serait exactement le contournement que la règle cherche à fermer.
   'supabase/migrations/20261107170000_simulation_hardening.sql',
   'supabase/seed.sql',
+  // Design v1. Trois fichiers, UNE seule raison, la même que
+  // publish_at_visibility.sql : la PORTE DE PUBLICATION se compare à l'horloge
+  // RÉELLE. Une publication est GLOBALE ; si elle suivait app_now, un compte de
+  // test décalé verrait une leçon, un texte ou un exercice que personne d'autre
+  // ne voit encore — et son retour serait faux. Tout ce qui est POSÉ sur une
+  // lecture (date de début, date de mise à jour, jour de l'exercice du jour,
+  // série en cours) passe, lui, par app_now.
+  'supabase/migrations/20261108090100_lessons.sql',
+  'supabase/migrations/20261108090200_reading_progress.sql',
+  'supabase/migrations/20261108090300_daily_exercise.sql',
 ];
 
 /**
@@ -143,6 +159,25 @@ const RULES = [
       'now() dans du SQL — la logique métier doit appeler app_now(parent_id) pour rester simulable',
     skipLine: (line) => /default\s+now\s*\(\s*\)/i.test(line) || /^\s*--/.test(line),
     allowedFiles: NOW_ALLOWED_FILES,
+  },
+  {
+    // RÈGLES DYS DE LA CHARTE, rendues non négociables.
+    //
+    // Les trois interdits viennent du « à éviter » de la charte graphique v2 :
+    // un long passage en italique ou en capitales se lit mal, et un texte
+    // justifié creuse des rivières blanches qui font perdre la ligne. Une
+    // règle qu'on doit se rappeler de respecter est une règle déjà perdue :
+    // celle-ci casse le build.
+    //
+    // `font-style: italic` reste possible pour une locution d'un mot, en
+    // ajoutant le chemin à ALLOWED_PATHS avec la raison — mais plus jamais par
+    // distraction.
+    id: 'lisibilite-dys',
+    extensions: ['.ts', '.tsx', '.css'],
+    pattern:
+      /text-align\s*:\s*justify|font-style\s*:\s*italic|fontStyle\s*:\s*'italic'|text-transform\s*:\s*uppercase|textTransform\s*:\s*'uppercase'/,
+    message:
+      'règle dys de la charte : ni texte justifié, ni italique, ni capitales (charte v2, « à éviter »)',
   },
   {
     id: 'cle-secrete-exposee',

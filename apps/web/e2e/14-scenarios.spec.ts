@@ -97,7 +97,7 @@ test('scénario 2 — avatar, positionnement, premiers exercices, explications',
 
   // ------------------------------------------------------------- l'avatar
   await page.goto('/enfant/avatar');
-  await page.getByRole('radio', { name: 'Teint foncé' }).check();
+  await page.getByRole('radio', { name: 'Teint 7' }).check();
   await inMain(page).getByRole('button', { name: 'Enregistrer' }).click();
   await expect(page.getByText('Avatar enregistré')).toBeVisible();
 
@@ -117,7 +117,7 @@ test('scénario 2 — avatar, positionnement, premiers exercices, explications',
   await page.getByRole('radio').first().check();
   await page.getByRole('button', { name: 'Valider ma réponse' }).click();
 
-  await expect(page.getByText("C'est juste !")).toBeVisible();
+  await expect(page.getByText('Bien vu !')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Pourquoi' })).toBeVisible();
   await expect(page.getByText('10 % de 240 font 24')).toBeVisible();
 
@@ -147,7 +147,7 @@ test('scénario 2 — avatar, positionnement, premiers exercices, explications',
   await page.getByRole('radio').first().check();
   await page.getByRole('button', { name: 'Valider ma réponse' }).click();
 
-  await expect(page.getByText("C'est juste !")).toBeVisible();
+  await expect(page.getByText('Bien vu !')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Pourquoi' })).toBeVisible();
 
   // Et la progression s'est remplie : les tentatives ont bien été écrites.
@@ -488,10 +488,7 @@ test('scénario 7 — import fautif, corrigé, publié, visible côté enfant', 
   await familyPage.goto('/enfant/lire');
   await expect(familyPage.getByRole('heading', { name: titre })).toBeVisible();
 
-  await familyPage
-    .locator('div.ol-card', { hasText: titre })
-    .getByRole('link', { name: 'Lire' })
-    .click();
+  await familyPage.locator('a.ol-resource-card', { hasText: titre }).click();
   await expect(familyPage.getByRole('heading', { level: 1, name: titre })).toBeVisible();
   await expect(familyPage.getByText('Un corps importé.')).toBeVisible();
 

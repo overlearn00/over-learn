@@ -34,7 +34,7 @@ test("entrer en mode enfant referme l'espace parent", async ({ page }) => {
   // L'enfant prend la main.
   await page.goto('/qui-joue');
   await page.getByRole('button', { name: /Keita/ }).click();
-  await expect(page.getByRole('heading', { name: 'Salut Keita !' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Salut Keita' })).toBeVisible();
 
   // Et le chemin de contournement : retour à « qui joue ? », lien vers
   // l'espace parent. Le code doit être demandé.
@@ -65,7 +65,7 @@ test('le mode enfant atteint par son URL referme aussi le verrou', async ({ page
   // Entrée en mode enfant SANS passer par « qui joue ? » : la page elle-même
   // doit refermer le verrou, sinon le contrôle ne tiendrait qu'à un bouton.
   await page.goto('/enfant');
-  await expect(page.getByRole('heading', { name: 'Salut Awa !' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Salut Awa' })).toBeVisible();
 
   await page.goto('/espace-parent');
   await expect(page).toHaveURL(/\/espace-parent\/verrou/);

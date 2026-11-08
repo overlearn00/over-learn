@@ -56,3 +56,31 @@ export type BadgeRule =
       threshold_pct: number;
       min_answers: number;
     };
+
+import lessonV1 from '../schemas/lesson.v1.json';
+
+export const lessonSchemaV1 = lessonV1;
+
+/** Version de schéma écrite dans `lessons.schema_version`. */
+export const LESSON_SCHEMA_VERSION = 1;
+
+/** Nature d'une section de leçon. La liste est fermée des deux côtés : le
+ *  schéma JSON la refuse à l'écriture si elle est inconnue, et l'écran ne
+ *  saurait pas quel mot afficher. */
+export const LESSON_SECTION_KINDS = ['notion', 'exemple', 'astuce'] as const;
+
+export type LessonSectionKind = (typeof LESSON_SECTION_KINDS)[number];
+
+export interface LessonSection {
+  heading: string;
+  body: string;
+  kind?: LessonSectionKind;
+}
+
+export interface LessonContentPayload {
+  summary: string;
+  sections: LessonSection[];
+}
+
+/** Clés = codes de langue. `fr` est toujours présent. */
+export type LessonContent = { fr: LessonContentPayload } & Record<string, LessonContentPayload>;

@@ -4,13 +4,36 @@
 /* Les classes utilitaires vivent dans apps/web : on l'indique à Tailwind. */
 @source './**/*.{ts,tsx}';
 
+/* ---------------------------------------------------------------------------
+   CHARTE GRAPHIQUE v2 (design v1).
+
+   Aucune couleur, aucune taille, aucune police n'est écrite dans ce fichier :
+   tout passe par les tokens de `packages/design-tokens/tokens.json`. Et aucune
+   propriété physique (left / right) : la mise en page doit survivre au passage
+   en arabe.
+
+   Les règles d'accessibilité dys de la charte sont tenues ICI, une fois, pour
+   toute l'application — et non écran par écran :
+     * texte courant à 16 px minimum -> --text-body
+     * interligne de 1,6 à 1,9       -> --leading-body / --leading-reading
+     * aligné au début, jamais étiré -> text-align: start, et la barrière
+       « lisibilite-dys » de la CI refuse l'alignement étiré
+     * ni italique long ni capitales -> la même barrière refuse l'italique et
+       la mise en capitales dans le code applicatif
+     * cibles tactiles de 44 px      -> --ol-size-touch-target
+     * une seule couleur d'accent par écran -> le corail n'habille qu'UN bouton
+       par écran, celui qui fait avancer
+   --------------------------------------------------------------------------- */
+
 @layer base {
   html {
     /* Taille de texte réglable : un seul levier, --ol-text-scale, piloté par
        l'utilisateur. En pourcentage et non en rem, sinon le calcul serait
        récursif. */
     font-size: calc(100% * var(--ol-text-scale));
-    /* Jamais left/right : la mise en page doit survivre au passage en RTL. */
+    /* Jamais left/right : la mise en page doit survivre au passage en RTL.
+       Et jamais `justify` : les « rivières » blanches d'un texte justifié sont
+       l'un des pièges de lecture les mieux documentés. */
     text-align: start;
   }
 
@@ -23,25 +46,29 @@
     margin: 0;
   }
 
+  /* Titres en Fraunces. La charte la réserve aux titres et aux moments clés :
+     elle ne doit jamais habiller un paragraphe. */
   h1,
   h2,
   h3 {
     font-family: var(--font-heading);
     line-height: var(--leading-title);
+    letter-spacing: var(--ol-tracking-title);
     margin-block: 0;
     /* Tailwind remet les titres à la taille du texte courant : on redonne la
        hiérarchie depuis les tokens, sinon un titre et un paragraphe se
        ressemblent, ce qui gêne tout le monde et pas seulement les lecteurs
        d'écran. */
-    font-weight: 700;
+    font-weight: var(--ol-weight-heading);
   }
 
   h1 {
-    font-size: var(--text-display);
+    font-size: var(--text-title);
+    font-weight: var(--ol-weight-bold);
   }
 
   h2 {
-    font-size: var(--text-title);
+    font-size: var(--text-card-title);
   }
 
   h3 {
@@ -81,9 +108,15 @@
     border-radius: var(--ol-button-radius);
     background-color: var(--ol-button-secondary-bg);
     color: var(--ol-button-secondary-fg);
-    border: var(--ol-border-hairline) solid var(--ol-button-secondary-border);
+    border: var(--ol-border-control) solid var(--ol-button-secondary-border);
     font: inherit;
+    font-weight: var(--ol-weight-medium);
     cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--spacing-inline-sm);
+    text-decoration: none;
   }
 
   .ol-button--primary {
@@ -103,10 +136,7 @@
 }
 
 /* ---------------------------------------------------------------------------
-   Classes de la phase 1.
-   Aucune couleur, aucune taille écrite ici : uniquement des tokens. Et
-   uniquement des propriétés logiques (inline-start / inline-end), pour que la
-   mise en page survive au passage en arabe.
+   Briques communes (phases 1 à 4), repeintes par les tokens de la charte.
    --------------------------------------------------------------------------- */
 @layer components {
   .ol-page {
@@ -183,6 +213,7 @@
 
   .ol-field > label {
     color: var(--color-text-secondary);
+    font-size: var(--text-label);
   }
 
   .ol-input {
@@ -277,7 +308,8 @@
   }
 
   .ol-choice:has(input:checked) {
-    border-color: var(--ol-button-primary-bg);
+    border-color: var(--ol-button-accent-bg);
+    border-width: var(--ol-border-control);
   }
 
   /* Libellé et mention de déblocage empilés : côte à côte, la mention
@@ -295,14 +327,7 @@
 
   /* Confort de lecture piloté par les préférences de l'enfant. Les valeurs
      arrivent en variables posées sur l'élément, jamais en classes figées : une
-     échelle de taille écrite ici serait un style en dur.
-
-     DESIGN V0 — la décision de la phase 0 a changé. La police d'interface est
-     maintenant Lexend, dessinée pour la vitesse de lecture ; le confort de
-     lecture, lui, devient un CHOIX, parce qu'aucune police ne convient à tout
-     le monde et qu'il n'existe pas de police « qui soigne la dyslexie ». Trois
-     familles sont proposées, toutes auto-hébergées : Lexend (défaut),
-     Atkinson Hyperlegible (basse vision) et OpenDyslexic. Voir ADR 0034. */
+     échelle de taille écrite ici serait un style en dur. */
   .ol-reading-pane {
     font-family: var(--ol-reading-font-lexend);
     font-size: calc(1em * var(--ol-reading-size, 1));
@@ -324,9 +349,9 @@
   }
 
   .ol-word-spoken {
-    background-color: var(--ol-button-primary-bg);
-    color: var(--ol-button-primary-fg);
-    border-radius: var(--ol-field-radius);
+    background-color: var(--ol-celebrate-bg);
+    color: var(--ol-celebrate-fg);
+    border-radius: var(--radius-small);
   }
 
   .ol-visually-hidden {
@@ -336,6 +361,498 @@
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
+  }
+
+  .ol-button--primary:hover {
+    background-color: var(--ol-button-primary-bg-hover);
+    border-color: var(--ol-button-primary-bg-hover);
+  }
+
+  /* L'ACCENT. Corail, et une seule fois par écran : c'est le bouton qui fait
+     avancer. Deux boutons corail sur le même écran, et aucun des deux ne dit
+     plus où aller. */
+  .ol-button--accent {
+    background-color: var(--ol-button-accent-bg);
+    color: var(--ol-button-accent-fg);
+    border-color: var(--ol-button-accent-bg);
+  }
+
+  .ol-button--accent:hover {
+    background-color: var(--ol-button-accent-bg-hover);
+    border-color: var(--ol-button-accent-bg-hover);
+  }
+
+  /* Bouton pleine largeur, hauteur de la maquette. */
+  .ol-button--block {
+    inline-size: 100%;
+    min-block-size: var(--ol-button-height);
+  }
+
+  .ol-button--tall {
+    min-block-size: var(--ol-button-height-tall);
+  }
+
+  /* Panneau de marque : la teinte lilas très diluée de la charte. Sert aux
+     encarts et aux bandeaux. Le texte reste text.primary, dont le contraste
+     sur ce fond est vérifié par la CI. */
+  .ol-hero {
+    background-color: var(--ol-hero-bg);
+    color: var(--ol-hero-fg);
+    border-radius: var(--ol-card-radius);
+    padding: var(--ol-card-padding);
+  }
+
+  .ol-highlight {
+    background-color: var(--ol-highlight-bg);
+    color: var(--ol-highlight-fg);
+    border-radius: var(--ol-card-radius);
+    padding: var(--ol-card-padding);
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   DESIGN V1 — les briques des maquettes d'Aïda.
+
+   Les deux écrans maquettés (accueil élève, consultation d'une ressource) sont
+   composés uniquement de ces classes. Les autres écrans réemploient les mêmes :
+   c'est ce qui fait un système plutôt que deux écrans soignés.
+   --------------------------------------------------------------------------- */
+@layer components {
+  /* ----------------------------------------------------- logotype
+     « Over’learn » en Fraunces, apostrophe en corail. Le NOM lui-même n'est
+     jamais écrit ici : il vient de `ui_strings` (clé `app.name`), parce qu'il
+     reste à valider (INPI, domaine, stores) et qu'un nom en dur se retrouverait
+     dans trente fichiers le jour du changement. */
+  .ol-logo {
+    font-family: var(--font-heading);
+    font-weight: var(--ol-weight-bold);
+    letter-spacing: var(--ol-tracking-title);
+    font-size: var(--text-card-title);
+    color: var(--color-text-brand);
+    text-decoration: none;
+    display: inline-block;
+  }
+
+  .ol-logo__mark {
+    color: var(--ol-logo-mark);
+    font-style: normal;
+  }
+
+  /* Variante sur fond indigo (barre de navigation, pied de page). */
+  .ol-logo--on-inverse {
+    color: var(--color-text-on-inverse);
+  }
+
+  /* Variante sur fond corail : le texte passe en indigo profond, et
+     l'apostrophe en papier — sinon elle disparaîtrait dans son propre fond. */
+  .ol-logo--on-accent {
+    color: var(--color-brand-on-accent);
+  }
+
+  .ol-logo--on-accent .ol-logo__mark,
+  .ol-logo--on-inverse .ol-logo__mark {
+    color: var(--color-nav-fg-active);
+  }
+
+  .ol-logo--display {
+    font-size: var(--text-display);
+  }
+
+  /* ----------------------------------------------------- coquille du mode enfant
+     La maquette est un téléphone. Sur un écran large, on ne l'étale pas : on la
+     centre. Un accueil d'enfant qui occupe 1 280 px de large n'a plus de
+     hiérarchie, et les cibles tactiles se perdent. */
+  .ol-child {
+    min-block-size: 100dvh;
+    background-color: var(--color-surface-page);
+    color: var(--color-text-primary);
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* Écran à hauteur fixe : seule la zone de lecture défile. */
+  .ol-child--fixed {
+    block-size: 100dvh;
+    overflow: hidden;
+  }
+
+  .ol-child--fixed .ol-child__main {
+    min-block-size: 0;
+    overflow: hidden;
+  }
+
+  .ol-child__main {
+    inline-size: 100%;
+    max-inline-size: var(--ol-child-measure);
+    margin-inline: auto;
+    padding-inline: var(--spacing-page-gutter);
+    padding-block-start: var(--spacing-page-top);
+    /* De la place pour la barre d'onglets, qui est posée par-dessus. */
+    padding-block-end: calc(var(--ol-nav-height) + var(--spacing-stack-lg));
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-stack-md);
+    flex: 1;
+  }
+
+  /* ----------------------------------------------------- barre d'onglets
+     Sur l'indigo, l'onglet actif en or. L'état actif ne repose PAS sur la
+     couleur seule : il porte aussi `aria-current="page"` et une graisse
+     différente — la charte l'exige pour les élèves daltoniens. */
+  .ol-tabbar {
+    position: fixed;
+    inset-inline: 0;
+    inset-block-end: 0;
+    z-index: 5;
+    background-color: var(--ol-nav-bg);
+    min-block-size: var(--ol-nav-height);
+    display: flex;
+    padding-block-end: env(safe-area-inset-bottom, 0);
+  }
+
+  .ol-tabbar__inner {
+    inline-size: 100%;
+    max-inline-size: var(--ol-child-measure);
+    margin-inline: auto;
+    display: flex;
+  }
+
+  .ol-tabbar__item {
+    flex: 1;
+    min-block-size: var(--ol-size-touch-target);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--spacing-inline-xs);
+    color: var(--ol-nav-fg);
+    font-size: var(--text-caption);
+    text-decoration: none;
+    border: 0;
+    background-color: transparent;
+    font-family: inherit;
+    cursor: pointer;
+  }
+
+  .ol-tabbar__item[aria-current='page'] {
+    color: var(--ol-nav-fg-active);
+    font-weight: var(--ol-weight-medium);
+  }
+
+  /* ----------------------------------------------------- en-tête de l'accueil */
+  .ol-child-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--spacing-inline-sm);
+  }
+
+  .ol-greeting {
+    font-size: var(--text-meta);
+    color: var(--color-text-secondary);
+  }
+
+  .ol-greeting__name {
+    font-family: var(--font-heading);
+    font-size: var(--text-title);
+    line-height: var(--leading-title);
+    letter-spacing: var(--ol-tracking-title);
+    font-weight: var(--ol-weight-heading);
+  }
+
+  /* Pastille de série : or, réservé aux moments de réussite. Avec un MOT, pas
+     seulement une couleur. */
+  .ol-streak {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--spacing-inline-xs);
+    background-color: var(--ol-celebrate-bg);
+    color: var(--ol-celebrate-fg);
+    border-radius: var(--ol-chip-radius);
+    padding-block: var(--spacing-inline-sm);
+    padding-inline: var(--spacing-stack-sm);
+    font-size: var(--text-meta);
+    font-weight: var(--ol-weight-medium);
+    white-space: nowrap;
+  }
+
+  /* ----------------------------------------------------- panneau teinté
+     Le fond crème des maquettes. Jamais blanc pur : la charte l'interdit, et
+     c'est l'un des réglages qui comptent le plus pour un lecteur dys. */
+  .ol-panel {
+    background-color: var(--ol-panel-bg);
+    border-radius: var(--ol-panel-radius);
+    padding: var(--ol-panel-padding);
+  }
+
+  .ol-panel--row {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-card-padding-inline);
+  }
+
+  /* Carte au contour indigo : l'exercice du jour. Un contour plutôt qu'un
+     fond, pour que le seul aplat coloré de l'écran soit le bouton corail. */
+  .ol-outline-card {
+    border: var(--ol-outline-card-width) solid var(--ol-outline-card-border);
+    border-radius: var(--ol-card-radius);
+    padding: var(--ol-panel-padding);
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-stack-2xs);
+  }
+
+  .ol-eyebrow {
+    font-size: var(--text-caption);
+    color: var(--color-text-secondary);
+  }
+
+  .ol-card-title {
+    font-family: var(--font-heading);
+    font-size: var(--text-card-title);
+    line-height: var(--leading-title);
+    letter-spacing: var(--ol-tracking-title);
+    font-weight: var(--ol-weight-heading);
+  }
+
+  .ol-card-meta {
+    font-size: var(--text-meta);
+    color: var(--color-text-secondary);
+  }
+
+  .ol-section-label {
+    font-size: var(--text-label);
+    font-weight: var(--ol-weight-medium);
+  }
+
+  .ol-section {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-inline-sm);
+  }
+
+  /* Bulle de l'avatar : ce qu'il dit arrive de la base, pas du code. */
+  .ol-bubble {
+    background-color: var(--ol-bubble-bg);
+    color: var(--ol-bubble-fg);
+    border-radius: var(--ol-bubble-radius);
+    padding-block: var(--spacing-card-padding-block);
+    padding-inline: var(--spacing-card-padding-inline);
+    font-size: var(--text-body-small);
+    line-height: var(--leading-body);
+  }
+
+  /* ----------------------------------------------------- mes matières */
+  .ol-subject-row {
+    display: flex;
+    gap: var(--spacing-inline-tight);
+  }
+
+  .ol-subject-row > * {
+    flex: 1;
+  }
+
+  /* Le libellé d'une matière vient de la base : « Mathématiques » doit tenir
+     à côté de « Français » sur un écran de 375 px. D'où la taille de méta et
+     le retour à la ligne autorisé — raccourcir le libellé serait décider à la
+     place d'Aïda. */
+  .ol-subject-button {
+    min-block-size: var(--ol-button-height-tall);
+    border: var(--ol-border-control) solid var(--ol-outline-card-border);
+    border-radius: var(--radius-control);
+    background-color: transparent;
+    color: var(--color-text-brand);
+    font-family: inherit;
+    font-size: var(--text-meta);
+    padding-inline: var(--spacing-inline-xs);
+    /* Césure d'abord (le document porte `lang`, donc le dictionnaire s'applique),
+       coupure brutale seulement en dernier recours. */
+    hyphens: auto;
+    overflow-wrap: break-word;
+    min-inline-size: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    text-decoration: none;
+    cursor: pointer;
+  }
+
+  /* ----------------------------------------------------- reprendre une ressource */
+  .ol-resource-card {
+    background-color: var(--ol-panel-bg);
+    border-radius: var(--radius-control);
+    padding-block: var(--spacing-card-padding-block);
+    padding-inline: var(--spacing-card-padding-inline);
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-stack-xs);
+    text-decoration: none;
+    color: inherit;
+  }
+
+  .ol-resource-card__title {
+    font-size: var(--text-body-small);
+  }
+
+  /* Barre d'avancement. `progress` serait le bon élément, mais son rendu n'est
+     pas stylable de la même façon d'un navigateur à l'autre ; on garde donc le
+     rôle ARIA et ses valeurs, qui sont ce que lit un lecteur d'écran. */
+  .ol-progress {
+    inline-size: 100%;
+    block-size: var(--ol-track-height);
+    border-radius: var(--radius-pill);
+    background-color: var(--ol-track-bg);
+    overflow: hidden;
+  }
+
+  .ol-progress__fill {
+    block-size: 100%;
+    border-radius: var(--radius-pill);
+    background-color: var(--ol-track-fill);
+  }
+
+  /* ----------------------------------------------------- pastilles d'étiquette */
+  .ol-chip-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--spacing-inline-sm);
+  }
+
+  .ol-chip {
+    background-color: var(--ol-chip-bg);
+    color: var(--ol-chip-fg);
+    border-radius: var(--ol-chip-radius);
+    padding-block: var(--spacing-chip-padding-block);
+    padding-inline: var(--spacing-chip-padding-inline);
+    font-size: var(--text-caption);
+    white-space: nowrap;
+  }
+
+  /* ----------------------------------------------------- écran de lecture */
+  .ol-reading-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--spacing-inline-sm);
+  }
+
+  .ol-page-count {
+    font-size: var(--text-meta);
+    color: var(--color-text-secondary);
+  }
+
+  .ol-screen-title {
+    font-family: var(--font-heading);
+    font-size: var(--text-title);
+    line-height: var(--leading-title);
+    letter-spacing: var(--ol-tracking-title);
+    font-weight: var(--ol-weight-heading);
+    margin-block: 0;
+  }
+
+  .ol-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--spacing-inline-sm);
+  }
+
+  .ol-toolbar__button {
+    min-block-size: var(--ol-size-touch-target);
+    min-inline-size: var(--ol-size-touch-target);
+    padding-inline: var(--spacing-card-padding-inline);
+    border: var(--ol-border-control) solid var(--ol-outline-card-border);
+    border-radius: var(--radius-control);
+    background-color: transparent;
+    color: var(--color-text-brand);
+    font-family: inherit;
+    font-size: var(--text-body-small);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--spacing-inline-xs);
+    cursor: pointer;
+    text-decoration: none;
+  }
+
+  .ol-toolbar__button[aria-pressed='true'] {
+    background-color: var(--ol-chip-bg);
+  }
+
+  .ol-toolbar__button--accent {
+    background-color: var(--ol-button-accent-bg);
+    border-color: var(--ol-button-accent-bg);
+    color: var(--ol-button-accent-fg);
+    font-weight: var(--ol-weight-medium);
+  }
+
+  .ol-toolbar__button:disabled {
+    opacity: 0.55;
+    cursor: default;
+  }
+
+  /* Le panneau de texte : fond crème, interligne large, et il prend la place
+     qui reste pour que le bouton d'action soit toujours en bas de l'écran. */
+  .ol-reading-panel {
+    flex: 1;
+    /* `min-block-size: 0` est indispensable : sans lui, un enfant de flex ne
+       descend jamais sous la taille de son contenu, et le panneau pousse le
+       bouton d'action hors de l'écran au lieu de défiler. */
+    min-block-size: 0;
+    overflow-y: auto;
+    background-color: var(--ol-reading-bg);
+    color: var(--ol-reading-fg);
+    border-radius: var(--ol-reading-radius);
+    padding: var(--ol-reading-padding);
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-stack-sm);
+  }
+
+  .ol-hint-row {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-card-padding-inline);
+  }
+
+  /* ----------------------------------------------------- avatar */
+  .ol-avatar {
+    display: block;
+    border-radius: var(--radius-pill);
+    background-color: var(--ol-avatar-bg);
+    flex: none;
+  }
+
+  .ol-avatar--large {
+    inline-size: var(--ol-avatar-size-large);
+    block-size: var(--ol-avatar-size-large);
+  }
+
+  .ol-avatar--small {
+    inline-size: var(--ol-avatar-size-small);
+    block-size: var(--ol-avatar-size-small);
+  }
+
+  /* ----------------------------------------------------- mot lu à voix haute
+     Toucher un mot le fait lire. La cible reste un bouton : au clavier comme au
+     doigt, et annoncé comme tel. */
+  .ol-word {
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    padding: 0;
+    cursor: pointer;
+    border-radius: var(--radius-small);
+  }
+
+  .ol-word:hover {
+    background-color: var(--ol-chip-bg);
+  }
+
+  .ol-word[data-spoken='true'] {
+    background-color: var(--ol-celebrate-bg);
+    color: var(--ol-celebrate-fg);
   }
 }
 
@@ -366,81 +883,4 @@
   max-inline-size: 100%;
   height: auto;
   border-radius: var(--ol-card-radius);
-}
-
-/* ---------------------------------------------------------------------------
-   DESIGN V0 — classes de marque.
-
-   Elles n'existent que pour rendre les nouveaux tokens visibles (bouton
-   d'accent, panneau de marque, surlignage). Aucune valeur n'est écrite ici :
-   un thème change dans tokens.json, ces classes ne bougent pas.
-   --------------------------------------------------------------------------- */
-@layer components {
-  .ol-button--primary:hover {
-    background-color: var(--ol-button-primary-bg-hover);
-    border-color: var(--ol-button-primary-bg-hover);
-  }
-
-  .ol-button--accent {
-    background-color: var(--ol-button-accent-bg);
-    color: var(--ol-button-accent-fg);
-    border-color: var(--ol-button-accent-bg);
-  }
-
-  /* Panneau de marque : la teinte primaire très diluée. Sert au bandeau d'une
-     page d'accueil et aux encarts. Le texte reste text.primary, dont le
-     contraste sur ce fond est vérifié par la CI. */
-  .ol-hero {
-    background-color: var(--ol-hero-bg);
-    color: var(--ol-hero-fg);
-    border-radius: var(--ol-card-radius);
-    padding: var(--ol-card-padding);
-  }
-
-  .ol-highlight {
-    background-color: var(--ol-highlight-bg);
-    color: var(--ol-highlight-fg);
-    border-radius: var(--ol-card-radius);
-    padding: var(--ol-card-padding);
-  }
-
-  /* Pastille de couleur de la page de choix des thèmes. Carrée, bordée, et
-     jamais seule : le nom du token l'accompagne toujours, sinon la page ne
-     serait lisible que par quelqu'un qui distingue les couleurs. */
-  .ol-swatch {
-    display: inline-block;
-    inline-size: var(--spacing-stack-lg);
-    block-size: var(--spacing-stack-md);
-    border: var(--ol-border-hairline) solid var(--color-border-default);
-    border-radius: var(--radius-control);
-    vertical-align: middle;
-  }
-
-  .ol-swatch-row {
-    display: grid;
-    grid-template-columns: auto 1fr auto;
-    gap: var(--spacing-inline-sm);
-    align-items: center;
-    font-size: var(--text-caption);
-  }
-
-  /* Deux colonnes clair / sombre côte à côte. Le mode est forcé par
-     data-theme sur le conteneur, donc on voit les deux sans changer de
-     réglage système. */
-  .ol-theme-modes {
-    display: grid;
-    gap: var(--spacing-stack-md);
-    grid-template-columns: repeat(auto-fit, minmax(var(--ol-card-min-measure), 1fr));
-  }
-
-  .ol-theme-panel {
-    background-color: var(--color-surface-page);
-    color: var(--color-text-primary);
-    border: var(--ol-border-hairline) solid var(--color-border-default);
-    border-radius: var(--ol-card-radius);
-    padding: var(--ol-card-padding);
-    display: flex;
-    flex-direction: column;
-    gap: var(--spacing-stack-sm);
-  }
 }

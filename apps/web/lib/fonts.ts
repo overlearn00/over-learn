@@ -11,12 +11,27 @@ import localFont from 'next/font/local';
  * dans `app/fonts/LICENCES.md`. Aucune adresse IP d'enfant ne part chez Google
  * au chargement d'une page, ce qui est la seule raison qui compte.
  *
- * Les trois familles exposent une variable CSS. Les tokens les consomment par
+ * Les quatre familles exposent une variable CSS. Les tokens les consomment par
  * `var(--ol-font-*)` : aucune famille n'est écrite en dur dans un composant.
+ *
+ * DESIGN V1 — la charte ajoute Fraunces, réservée aux TITRES et aux moments
+ * clés. Elle n'est jamais la police d'un texte courant : des empattements et
+ * une forte personnalité fatiguent sur un paragraphe, et c'est précisément
+ * l'inverse de ce que demande la règle dys.
  *
  * `display: 'swap'` : le texte s'affiche tout de suite dans la police de repli,
  * puis bascule. Un enfant ne doit pas attendre un fichier pour lire.
  */
+
+export const fraunces = localFont({
+  src: [
+    { path: '../app/fonts/fraunces-400-700-latin.woff2', weight: '400 700', style: 'normal' },
+    { path: '../app/fonts/fraunces-400-700-latin-ext.woff2', weight: '400 700', style: 'normal' },
+  ],
+  variable: '--ol-font-fraunces',
+  display: 'swap',
+  fallback: ['Georgia', 'Times New Roman', 'serif'],
+});
 
 export const lexend = localFont({
   src: [
@@ -58,5 +73,10 @@ export const openDyslexic = localFont({
   fallback: ['Verdana', 'Tahoma', 'sans-serif'],
 });
 
-/** Les trois variables à poser sur <html>, en une seule chaîne. */
-export const fontVariables = [lexend.variable, atkinson.variable, openDyslexic.variable].join(' ');
+/** Les quatre variables à poser sur <html>, en une seule chaîne. */
+export const fontVariables = [
+  fraunces.variable,
+  lexend.variable,
+  atkinson.variable,
+  openDyslexic.variable,
+].join(' ');

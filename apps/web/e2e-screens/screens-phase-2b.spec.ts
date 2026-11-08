@@ -59,7 +59,7 @@ test('captures des écrans de la phase 2b', async ({ page }, testInfo) => {
     .click();
   await page.getByRole('radio').first().check();
   await page.getByRole('button', { name: 'Valider ma réponse' }).click();
-  await expect(page.getByText("C'est juste !")).toBeVisible();
+  await expect(page.getByText('Bien vu !')).toBeVisible();
 
   await page.goto('/enfant/badges');
   await shoot('badges-gagne');

@@ -73,7 +73,7 @@ export function ImportPanel({
   labels,
   supabase,
 }: {
-  kind: 'text' | 'exercise';
+  kind: 'text' | 'exercise' | 'lesson';
   labels: ImportLabels;
   /** Adresse et clé publiable, passées par la page : voir createBrowserClientWith. */
   supabase: { url: string; key: string };

@@ -39,12 +39,11 @@ pnpm dev                       # http://localhost:3000
 Page de preuve des fondations : <http://localhost:3000/foundations>
 (nécessite `OVERLEARN_FOUNDATIONS_PAGE=enabled`).
 
-Choix du thème (design v0) : <http://localhost:3000/dev/themes>
-(nécessite `OVERLEARN_DEV_THEMES=enabled`). Trois directions provisoires y sont
-affichées côte à côte, en clair et en sombre, avec les mêmes composants ; le
-bouton pose un cookie et toute l'application suit. Les captures correspondantes
-sont dans `docs/screens/design-v0/`, et la décision est écrite dans l'ADR 0037.
-Les trois thèmes disparaîtront au profit d'un seul.
+La charte graphique (design v1) est appliquée : une seule palette, celle de la
+charte v2 d'Aïda (`docs/sources/design/`). Les trois directions provisoires de
+la design v0 ont été retirées, avec la page `/dev/themes` et le cookie de
+thème. Les captures sont dans `docs/screens/design-v1/`, et la décision est
+écrite dans l'ADR 0038.
 
 Les courriels envoyés en local (confirmation d'adresse, réinitialisation de mot
 de passe) ne partent nulle part : ils s'ouvrent dans la boîte de test,
@@ -106,6 +105,43 @@ Elles sont dans [`CLAUDE.md`](CLAUDE.md) et ne sont pas facultatives : la CI
 échoue sur une couleur en dur, un texte dans le JSX, une propriété physique
 `left`/`right`, une table sans RLS, un contraste sous AA, ou une sortie générée
 non régénérée. Le raisonnement derrière chaque règle est dans `docs/adr/`.
+
+## Entrer dans l'administration
+
+L'administration est à `/admin`. Elle est **fermée tant qu'un second facteur
+n'est pas inscrit** : un compte d'équipe donne accès au contenu que lisent des
+enfants, aux réglages et aux adresses des familles.
+
+```bash
+pnpm db:reset && pnpm dev
+```
+
+1. **Se connecter** : `/connexion`, avec `admin@overlearn.test` /
+   `demo-admin` (base locale uniquement).
+2. **Inscrire le second facteur** : `/admin/securite` → « Inscrire un second
+   facteur ». La clé s'affiche en texte ; dans votre application
+   d'authentification, choisissez « saisir une clé » plutôt que « scanner un
+   code ». Entrez le code à six chiffres, confirmez.
+   En local, un code valable se génère sans téléphone :
+
+   ```bash
+   python3 -c "import base64,hmac,struct,time,sys; k=base64.b32decode(sys.argv[1].upper()); print(str((lambda h: (int.from_bytes(h[h[19]&15:h[19]&15+4],'big')&0x7fffffff)%1000000)(hmac.new(k, struct.pack('>Q', int(time.time())//30), 'sha1').digest())).zfill(6))" LA_CLE_AFFICHEE
+   ```
+
+3. **Inscrire une SECONDE clé**, sur un autre appareil : c'est le seul moyen de
+   récupération. Avec une clé unique, un appareil perdu ferme l'administration
+   à son titulaire — et s'il est le dernier administrateur, à tout le monde
+   ([`docs/recuperation-second-facteur.md`](docs/recuperation-second-facteur.md)).
+4. **Importer un fichier** : `/admin/import` → télécharger un modèle (textes,
+   exercices, leçons), le remplir dans un tableur, l'enregistrer en CSV et le
+   déposer. Le rapport est rendu **avant** toute écriture, ligne par ligne.
+   Tout ce qui est importé entre en **brouillon**.
+5. **Publier** : ouvrir l'élément, lire le motif de non-publication s'il y en a
+   un, corriger, puis « Publier ». L'historique permet de revenir en arrière
+   sans republier en silence.
+
+Le guide complet, écrit pour Aïda et sans vocabulaire de développeur, est dans
+[`docs/guide-admin.md`](docs/guide-admin.md).
 
 ## Comptes de démonstration (base locale uniquement)
 

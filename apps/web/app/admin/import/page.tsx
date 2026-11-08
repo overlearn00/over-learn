@@ -66,6 +66,9 @@ export default async function AdminImportPage({
           <Link className="ol-button" href="/admin/import/modele/exercise">
             {t('admin.import.template.exercise')}
           </Link>
+          <Link className="ol-button" href="/admin/import/modele/lesson">
+            {t('admin.import.template.lesson')}
+          </Link>
         </nav>
       </Card>
 
@@ -77,6 +80,14 @@ export default async function AdminImportPage({
       <Card>
         <h2>{t('admin.exercises.title')}</h2>
         <ImportPanel kind="exercise" labels={importLabels} supabase={supabase} />
+      </Card>
+
+      <Card>
+        <h2>{t('admin.lessons.title')}</h2>
+        {/* La règle « une ligne par section » est dite ICI et non seulement dans
+            le modèle : c'est la seule chose qui surprend dans cet import. */}
+        <p className="ol-muted">{t('admin.import.lesson.hint')}</p>
+        <ImportPanel kind="lesson" labels={importLabels} supabase={supabase} />
       </Card>
 
       <Card>

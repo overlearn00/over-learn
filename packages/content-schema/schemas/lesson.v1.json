@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://overlearn.fr/schemas/lesson.v1.json",
+  "title": "Contenu d'une leçon, version 1",
+  "description": "Objet dont les clés sont des codes de langue. Le français est obligatoire : c'est la langue de repli, son absence rendrait la leçon inaffichable. Une leçon est une SUITE DE SECTIONS, et non un bloc de texte : chaque section devient une page dans l'écran de lecture, ce qui donne une pagination naturelle plutôt qu'un découpage au nombre de caractères.",
+  "type": "object",
+  "required": ["fr"],
+  "minProperties": 1,
+  "propertyNames": { "pattern": "^[a-z]{2}$" },
+  "additionalProperties": {
+    "type": "object",
+    "required": ["summary", "sections"],
+    "additionalProperties": false,
+    "properties": {
+      "summary": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 400,
+        "description": "Ce que la leçon apprend, en une phrase. Affiché dans la bibliothèque « Cours » : sans lui, l'élève choisit sur un titre seul."
+      },
+      "sections": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 20,
+        "description": "Une section = une page. Vingt pages est un plafond volontaire : au-delà, ce n'est plus une leçon.",
+        "items": {
+          "type": "object",
+          "required": ["heading", "body"],
+          "additionalProperties": false,
+          "properties": {
+            "heading": { "type": "string", "minLength": 1, "maxLength": 200 },
+            "body": { "type": "string", "minLength": 1, "maxLength": 4000 },
+            "kind": {
+              "type": "string",
+              "enum": ["notion", "exemple", "astuce"],
+              "description": "Nature de la section. Porte un MOT à l'écran, jamais une couleur seule : exigence de la charte pour les élèves daltoniens."
+            }
+          }
+        }
+      }
+    }
+  }
+}

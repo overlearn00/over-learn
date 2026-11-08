@@ -1,0 +1,622 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Charte graphique — Over’learn</title>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Lexend:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --ink: #232049;
+        --indigo: #2e3457;
+        --indigo-deep: #1d2140;
+        --coral: #e8735a;
+        --coral-soft: #f5a38f;
+        --lilas: #8b6f9e;
+        --or: #f4c95d;
+        --paper: #faf7f2;
+        --paper-card: #ffffff;
+        --line: rgba(35, 32, 73, 0.12);
+        --text: var(--ink);
+        --text-soft: #5a5678;
+        padding-top: env(safe-area-inset-top, 0px);
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+        box-sizing: border-box;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme='light']) {
+          --paper: #1a1830;
+          --paper-card: #232049;
+          --text: #f2efe9;
+          --text-soft: #c9c5de;
+          --line: rgba(242, 239, 233, 0.14);
+        }
+      }
+      :root[data-theme='dark'] {
+        --paper: #1a1830;
+        --paper-card: #232049;
+        --text: #f2efe9;
+        --text-soft: #c9c5de;
+        --line: rgba(242, 239, 233, 0.14);
+      }
+      html {
+        scroll-padding-top: env(safe-area-inset-top, 0px);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--paper);
+        color: var(--text);
+        font-family: 'Lexend', system-ui, sans-serif;
+        line-height: 1.6;
+      }
+      .wrap {
+        max-width: 920px;
+        margin: 0 auto;
+        padding: 48px 24px 80px;
+      }
+      h1,
+      h2,
+      h3 {
+        font-family: 'Fraunces', Georgia, serif;
+        margin: 0 0 8px;
+        color: var(--text);
+      }
+      h1 {
+        font-size: clamp(2rem, 6vw, 2.8rem);
+        font-weight: 700;
+      }
+      h2 {
+        font-size: clamp(1.3rem, 4vw, 1.7rem);
+        font-weight: 600;
+        margin-top: 56px;
+      }
+      p.lead {
+        color: var(--text-soft);
+        font-size: 1.05rem;
+        max-width: 60ch;
+        margin-top: 0;
+      }
+      .tag {
+        display: inline-block;
+        font-size: 0.8rem;
+        color: var(--coral);
+        font-weight: 600;
+        margin-bottom: 12px;
+      }
+      section {
+        margin-top: 8px;
+      }
+      .swatches {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+        gap: 16px;
+        margin-top: 20px;
+      }
+      .swatch {
+        border-radius: 14px;
+        overflow: hidden;
+        border: 1px solid var(--line);
+        background: var(--paper-card);
+      }
+      .swatch-color {
+        height: 90px;
+      }
+      .swatch-meta {
+        padding: 10px 12px;
+      }
+      .swatch-meta .name {
+        font-weight: 600;
+        font-size: 0.92rem;
+      }
+      .swatch-meta .hex {
+        font-size: 0.82rem;
+        color: var(--text-soft);
+      }
+      .type-sample {
+        background: var(--paper-card);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 24px;
+        margin-top: 20px;
+      }
+      .type-sample .h-demo {
+        font-family: 'Fraunces', serif;
+        font-size: 2rem;
+        font-weight: 700;
+      }
+      .type-sample .h-demo2 {
+        font-family: 'Fraunces', serif;
+        font-size: 1.3rem;
+        font-weight: 600;
+        margin-top: 14px;
+      }
+      .type-sample .body-demo {
+        margin-top: 14px;
+        max-width: 55ch;
+        color: var(--text-soft);
+      }
+      .row {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+        gap: 16px;
+        margin-top: 20px;
+      }
+      .card {
+        background: var(--paper-card);
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        padding: 20px;
+      }
+      .card h3 {
+        font-size: 1.05rem;
+        margin-bottom: 6px;
+      }
+      .card p {
+        color: var(--text-soft);
+        font-size: 0.95rem;
+        margin: 0;
+      }
+      .avatars {
+        display: flex;
+        gap: 16px;
+        flex-wrap: wrap;
+        margin-top: 20px;
+      }
+      .avatar-disc {
+        width: 84px;
+        height: 84px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: white;
+        font-family: 'Fraunces', serif;
+        font-weight: 700;
+        font-size: 1.4rem;
+      }
+      .btn-demo {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 12px 22px;
+        border-radius: 999px;
+        font-weight: 600;
+        font-family: 'Lexend', sans-serif;
+        margin-top: 16px;
+        margin-right: 12px;
+      }
+      .btn-primary {
+        background: var(--coral);
+        color: var(--indigo-deep);
+      }
+      .btn-secondary {
+        background: transparent;
+        border: 1.5px solid var(--indigo);
+        color: var(--indigo);
+      }
+      :root[data-theme='dark'] .btn-secondary,
+      @media (prefers-color-scheme: dark) {
+      }
+      .dowdont {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+        gap: 16px;
+        margin-top: 20px;
+      }
+      .dowdont .card.do {
+        border-left: 4px solid var(--coral);
+      }
+      .dowdont .card.dont {
+        border-left: 4px solid var(--text-soft);
+        opacity: 0.85;
+      }
+      .logo-tiles {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 16px;
+        margin-top: 20px;
+      }
+      .logo-tile {
+        border-radius: 16px;
+        padding: 32px 20px;
+        text-align: center;
+        border: 1px solid var(--line);
+      }
+      .wordmark {
+        font-family: 'Fraunces', Georgia, serif;
+        font-weight: 700;
+        font-size: 2.1rem;
+        letter-spacing: -0.01em;
+      }
+      .wordmark i {
+        font-style: normal;
+        color: var(--coral);
+      }
+      .skin {
+        display: grid;
+        grid-template-columns: repeat(8, 1fr);
+        gap: 6px;
+        margin-top: 16px;
+      }
+      .skin div {
+        height: 56px;
+        border-radius: 10px;
+        border: 1px solid var(--line);
+      }
+      .skin-labels {
+        display: grid;
+        grid-template-columns: repeat(8, 1fr);
+        gap: 6px;
+        font-size: 0.75rem;
+        color: var(--text-soft);
+        text-align: center;
+        margin-top: 4px;
+      }
+      .styles {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+        gap: 16px;
+        margin-top: 20px;
+      }
+      .style-card {
+        background: var(--paper-card);
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        padding: 14px;
+      }
+      .style-card h3 {
+        font-size: 1rem;
+        margin-bottom: 10px;
+      }
+      .dots {
+        display: flex;
+        gap: 6px;
+      }
+      .dots span {
+        width: 34px;
+        height: 34px;
+        border-radius: 50%;
+        border: 1px solid var(--line);
+      }
+      .states {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 12px;
+        margin-top: 20px;
+      }
+      .state {
+        border-radius: 12px;
+        padding: 14px;
+        font-size: 0.92rem;
+        font-weight: 500;
+      }
+      footer {
+        margin-top: 64px;
+        color: var(--text-soft);
+        font-size: 0.85rem;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <span class="tag">Charte graphique — v2</span>
+      <h1>Identité visuelle d’Over’learn</h1>
+      <p class="lead">
+        Une palette pensée pour rassurer et stimuler à la fois — chaleureuse plutôt que froide,
+        vivante sans être criarde, et accessible aux élèves dys.
+      </p>
+
+      <h2>Logo et nom</h2>
+      <p class="lead">
+        Direction : un logotype simple en Fraunces, avec l’apostrophe en corail comme seule
+        signature graphique. Lisible en petit, reconnaissable sans symbole.
+      </p>
+      <div class="logo-tiles">
+        <div class="logo-tile" style="background: #faf7f2">
+          <div class="wordmark" style="color: #2e3457">Over<i>’</i>learn</div>
+        </div>
+        <div class="logo-tile" style="background: #2e3457">
+          <div class="wordmark" style="color: #faf7f2">Over<i>’</i>learn</div>
+        </div>
+        <div class="logo-tile" style="background: #e8735a">
+          <div class="wordmark" style="color: #1d2140">
+            Over<i style="color: #faf7f2">’</i>learn
+          </div>
+        </div>
+      </div>
+      <div class="row">
+        <div class="card">
+          <h3>Zone de protection</h3>
+          <p>Laisser autour du logo un espace au moins égal à la hauteur de la lettre « O ».</p>
+        </div>
+        <div class="card">
+          <h3>Taille minimale</h3>
+          <p>[À définir après la maquette finale du logo.]</p>
+        </div>
+        <div class="card">
+          <h3>Baseline</h3>
+          <p>
+            [À définir.] Piste : un message de confiance et de progression plutôt que de quantité.
+          </p>
+        </div>
+      </div>
+
+      <h2>Palette de couleurs</h2>
+      <div class="swatches">
+        <div class="swatch">
+          <div class="swatch-color" style="background: #2e3457"></div>
+          <div class="swatch-meta">
+            <div class="name">Indigo — base</div>
+            <div class="hex">#2E3457</div>
+          </div>
+        </div>
+        <div class="swatch">
+          <div class="swatch-color" style="background: #1d2140"></div>
+          <div class="swatch-meta">
+            <div class="name">Indigo profond</div>
+            <div class="hex">#1D2140</div>
+          </div>
+        </div>
+        <div class="swatch">
+          <div class="swatch-color" style="background: #e8735a"></div>
+          <div class="swatch-meta">
+            <div class="name">Corail — accent</div>
+            <div class="hex">#E8735A</div>
+          </div>
+        </div>
+        <div class="swatch">
+          <div class="swatch-color" style="background: #8b6f9e"></div>
+          <div class="swatch-meta">
+            <div class="name">Lilas — diversité</div>
+            <div class="hex">#8B6F9E</div>
+          </div>
+        </div>
+        <div class="swatch">
+          <div class="swatch-color" style="background: #f4c95d"></div>
+          <div class="swatch-meta">
+            <div class="name">Or — réussite</div>
+            <div class="hex">#F4C95D</div>
+          </div>
+        </div>
+        <div class="swatch">
+          <div
+            class="swatch-color"
+            style="background: #faf7f2; border-bottom: 1px solid #eee"
+          ></div>
+          <div class="swatch-meta">
+            <div class="name">Papier — fond</div>
+            <div class="hex">#FAF7F2</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="row" style="margin-top: 24px">
+        <div class="card">
+          <h3>Indigo</h3>
+          <p>
+            Couleur de base : navigation, textes, éléments structurants. Porte la confiance et le
+            sérieux.
+          </p>
+        </div>
+        <div class="card">
+          <h3>Corail</h3>
+          <p>
+            Accent principal : boutons d'action, éléments interactifs. Apporte l'énergie sans
+            agressivité.
+          </p>
+        </div>
+        <div class="card">
+          <h3>Lilas</h3>
+          <p>
+            Touche secondaire : liée à l'univers des avatars et à l'idée de diversité/choix
+            personnel.
+          </p>
+        </div>
+        <div class="card">
+          <h3>Or</h3>
+          <p>
+            Réservé aux moments de réussite : badge, bonne réponse, points bonus. À utiliser avec
+            parcimonie.
+          </p>
+        </div>
+      </div>
+
+      <h2>Typographie</h2>
+      <div class="type-sample">
+        <div class="h-demo">Trouve ta bonne reformulation</div>
+        <div class="h-demo2">Fraunces — titres et moments clés</div>
+        <p class="body-demo">
+          Lexend — texte courant. Une police conçue pour améliorer la fluidité de lecture,
+          particulièrement adaptée aux élèves dys : formes de lettres claires, espacement généreux,
+          faible risque de confusion entre caractères.
+        </p>
+      </div>
+      <div class="row">
+        <div class="card">
+          <h3>Fraunces</h3>
+          <p>
+            Empattements souples, personnalité chaleureuse. Réservée aux titres, jamais au texte
+            courant.
+          </p>
+        </div>
+        <div class="card">
+          <h3>Lexend</h3>
+          <p>
+            Sans-serif accessible. Corps de texte, boutons, interface — la police du quotidien dans
+            l'app.
+          </p>
+        </div>
+      </div>
+
+      <h2>Avatars — direction</h2>
+      <p class="lead">
+        Les avatars portent la diversité identitaire du produit. Ils se composent par axes
+        indépendants (teint, cheveux ou couvre-chef, tenue, accessoires) plutôt que par « packs »
+        figés, avec une même construction visuelle : formes rondes, contours doux.
+      </p>
+      <div class="avatars">
+        <div class="avatar-disc" style="background: #2e3457">A</div>
+        <div class="avatar-disc" style="background: #e8735a">B</div>
+        <div class="avatar-disc" style="background: #8b6f9e">C</div>
+        <div class="avatar-disc" style="background: #1d2140">D</div>
+        <div class="avatar-disc" style="background: #f4c95d; color: #232049">E</div>
+      </div>
+
+      <h3 style="margin-top: 28px">Teint de peau : 8 nuances</h3>
+      <p class="lead">
+        Un dégradé continu, nommé par numéro et non par référence ethnique, indépendant de la
+        coiffure et de la tenue.
+      </p>
+      <div class="skin">
+        <div style="background: #f6dfcb"></div>
+        <div style="background: #ebc7a3"></div>
+        <div style="background: #d9a97c"></div>
+        <div style="background: #c08a5d"></div>
+        <div style="background: #a06a44"></div>
+        <div style="background: #7f4e31"></div>
+        <div style="background: #5e3722"></div>
+        <div style="background: #3e2518"></div>
+      </div>
+      <div class="skin-labels">
+        <span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span
+        ><span>7</span><span>8</span>
+      </div>
+
+      <h3 style="margin-top: 28px">Palettes par style vestimentaire</h3>
+      <div class="styles">
+        <div class="style-card">
+          <h3>Streetwear</h3>
+          <div class="dots">
+            <span style="background: #1c1c22"></span><span style="background: #3a3a44"></span
+            ><span style="background: #e8735a"></span>
+          </div>
+        </div>
+        <div class="style-card">
+          <h3>Gothique</h3>
+          <div class="dots">
+            <span style="background: #14101f"></span><span style="background: #3d1f3f"></span
+            ><span style="background: #8b6f9e"></span>
+          </div>
+        </div>
+        <div class="style-card">
+          <h3>Classique</h3>
+          <div class="dots">
+            <span style="background: #2e3457"></span><span style="background: #faf7f2"></span
+            ><span style="background: #c9a47a"></span>
+          </div>
+        </div>
+        <div class="style-card">
+          <h3>Bohème</h3>
+          <div class="dots">
+            <span style="background: #c97b5a"></span><span style="background: #9dae8f"></span
+            ><span style="background: #f4c95d"></span>
+          </div>
+        </div>
+        <div class="style-card">
+          <h3>Sportif</h3>
+          <div class="dots">
+            <span style="background: #3b4cca"></span><span style="background: #faf7f2"></span
+            ><span style="background: #e8735a"></span>
+          </div>
+        </div>
+      </div>
+
+      <h2>Couleurs d’état</h2>
+      <p class="lead">
+        Jamais la couleur seule : toujours un mot ou une icône avec elle, pour les élèves daltoniens
+        aussi.
+      </p>
+      <div class="states">
+        <div class="state" style="background: #2f7d6b; color: #ffffff">Succès · Bien vu !</div>
+        <div class="state" style="background: #b3402f; color: #ffffff">
+          Erreur · Pas tout à fait
+        </div>
+        <div class="state" style="background: #f4c95d; color: #1d2140">Attention · À vérifier</div>
+        <div class="state" style="background: #e6ddec; color: #1d2140">Info · Astuce</div>
+      </div>
+
+      <h2>Ton et voix</h2>
+      <p class="lead">Propositions à valider.</p>
+      <div class="row">
+        <div class="card">
+          <h3>À l’élève</h3>
+          <p>
+            Tutoiement, phrases courtes, encourageant. « Bien vu ! Tu as retrouvé la bonne
+            reformulation. »
+          </p>
+        </div>
+        <div class="card">
+          <h3>Face à l’erreur</h3>
+          <p>Jamais « Faux ». « Pas tout à fait. Regarde l’explication, tu y es presque. »</p>
+        </div>
+        <div class="card">
+          <h3>Aux parents et tuteurs</h3>
+          <p>
+            Vouvoiement, clair et factuel. « Votre enfant a terminé 4 exercices cette semaine. »
+          </p>
+        </div>
+      </div>
+
+      <h2>Règles d’accessibilité dys</h2>
+      <div class="row">
+        <div class="card">
+          <h3>Texte</h3>
+          <p>
+            Taille minimale de 16 px, interligne de 1,6 à 1,9, texte aligné à gauche et jamais
+            justifié, pas de longs passages en italique ou en capitales.
+          </p>
+        </div>
+        <div class="card">
+          <h3>Lecture</h3>
+          <p>
+            Fond papier, jamais blanc pur. Taille de texte réglable, lecture à voix haute, option de
+            police alternative [à spécifier].
+          </p>
+        </div>
+        <div class="card">
+          <h3>Interaction</h3>
+          <p>
+            Zones tactiles d’au moins 44 px, contrastes AA, jamais la couleur seule pour porter une
+            information.
+          </p>
+        </div>
+      </div>
+
+      <h2>Boutons & composants</h2>
+      <div>
+        <span class="btn-demo btn-primary">Commencer l'exercice</span>
+        <span class="btn-demo btn-secondary">En savoir plus</span>
+      </div>
+
+      <h2>À faire / à éviter</h2>
+      <div class="dowdont">
+        <div class="card do">
+          <h3>À faire</h3>
+          <p>
+            Fond légèrement teinté plutôt que blanc pur, contrastes conformes WCAG AA, une seule
+            couleur d'accent par écran.
+          </p>
+        </div>
+        <div class="card dont">
+          <h3>À éviter</h3>
+          <p>
+            Noir pur sur blanc pur, superposer plusieurs couleurs vives sur un même écran, texte en
+            tout capitales pour de longs passages.
+          </p>
+        </div>
+      </div>
+
+      <footer>
+        Document de travail — palette et typographie sujettes à ajustement après tests avec de vrais
+        élèves. Le nom Over’learn reste à valider (INPI, domaine, stores) : en cas de changement,
+        seuls le logotype et les textes sont à modifier.
+      </footer>
+    </div>
+  </body>
+</html>

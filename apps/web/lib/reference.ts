@@ -25,3 +25,25 @@ export async function getActiveLevels(
     };
   });
 }
+
+/**
+ * Un réglage booléen, lu en base.
+ *
+ * `app_settings` est lisible par tout client (politique `app_settings_read_all`) :
+ * ce sont des réglages de produit, pas des secrets. L'écriture, elle, est
+ * réservée à l'administration.
+ *
+ * Pourquoi le lire côté écran alors que les règles vivent en base : certains
+ * réglages ne changent pas une règle, ils changent une PROMESSE affichée. La
+ * définition d'un mot touché, par exemple : tant que la source n'existe pas,
+ * l'écran ne doit pas l'annoncer. Le repli est donc la valeur la plus prudente.
+ */
+export async function getAppSettingBool(
+  client: SupabaseClient,
+  key: string,
+  fallback: boolean,
+): Promise<boolean> {
+  const { data } = await client.from('app_settings').select('value').eq('key', key).maybeSingle();
+
+  return typeof data?.value === 'boolean' ? data.value : fallback;
+}

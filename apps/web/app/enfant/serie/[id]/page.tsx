@@ -1,11 +1,11 @@
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { answerAction, endSessionAction } from '@/app/enfant/serie/[id]/actions';
-import { Shell } from '@/components/shell';
+import { ChildShell } from '@/components/child-shell';
 import { Card, FormStatus, Submit } from '@/components/ui';
 import { listExercises, type Exercise } from '@/lib/content';
 import { getPage } from '@/lib/i18n';
-import { isParentUnlocked, requireOnboardedParent } from '@/lib/session';
+import { childEntryPath, isParentUnlocked, requireOnboardedParent } from '@/lib/session';
 
 /**
  * LE LECTEUR D'EXERCICE.
@@ -49,7 +49,7 @@ export default async function SessionPage({
   const { client, userId, state: account } = await requireOnboardedParent();
   const { locale, t } = await getPage(client, account.locale);
 
-  if (await isParentUnlocked(userId)) redirect('/enfant/entrer');
+  if (await isParentUnlocked(userId)) redirect(childEntryPath(`/enfant/serie/${id}`));
 
   // La RLS ne rend que les séries des enfants de ce compte : une série devinée
   // ne rend rien, et on tombe sur la page introuvable.
@@ -113,8 +113,8 @@ export default async function SessionPage({
     const wasCorrect = byExercise.get(settledFeedback.id)?.correct === true;
 
     return (
-      <Shell childMode client={client} locale={locale} signedIn t={t}>
-        <h1>{t('practice.title')}</h1>
+      <ChildShell t={t} tab="exercises">
+        <h1 className="ol-screen-title">{t('practice.title')}</h1>
         <Card>
           <p className="ol-prose">{settledFeedback.prompt}</p>
           <p
@@ -130,15 +130,15 @@ export default async function SessionPage({
             {current ? t('practice.next') : t('practice.finish')}
           </Link>
         </Card>
-      </Shell>
+      </ChildShell>
     );
   }
 
   // ------------------------------------------------------------ fin de série
   if (!current || session.ended_at) {
     return (
-      <Shell childMode client={client} locale={locale} signedIn t={t}>
-        <h1>{t('practice.done.title')}</h1>
+      <ChildShell t={t} tab="exercises">
+        <h1 className="ol-screen-title">{t('practice.done.title')}</h1>
         <Card>
           <p className="ol-prose">
             {t('practice.done.summary', {
@@ -171,7 +171,7 @@ export default async function SessionPage({
             {t('practice.again')}
           </Link>
         </div>
-      </Shell>
+      </ChildShell>
     );
   }
 
@@ -180,8 +180,8 @@ export default async function SessionPage({
   const stillTrying = f === 'wrong' && x === current.id && triesLeft > 0;
 
   return (
-    <Shell childMode client={client} locale={locale} signedIn t={t}>
-      <h1>{t('practice.title')}</h1>
+    <ChildShell t={t} tab="exercises">
+      <h1 className="ol-screen-title">{t('practice.title')}</h1>
       <p className="ol-muted">
         {t('practice.question.counter', {
           current: String(settledCount + 1),
@@ -224,6 +224,6 @@ export default async function SessionPage({
           <Submit label={t('practice.finish')} />
         </form>
       </nav>
-    </Shell>
+    </ChildShell>
   );
 }

@@ -310,7 +310,7 @@ export interface Revision {
 
 export async function listRevisions(
   client: SupabaseClient,
-  entityType: 'text' | 'exercise',
+  entityType: 'text' | 'exercise' | 'lesson',
   entityId: string,
 ): Promise<Revision[]> {
   const { data } = await client
@@ -337,7 +337,7 @@ export async function listRevisions(
  */
 export async function publishBlocker(
   client: SupabaseClient,
-  entity: 'exercise' | 'text' | 'theme' | 'badge' | 'avatar_item' | 'media',
+  entity: 'exercise' | 'text' | 'lesson' | 'theme' | 'badge' | 'avatar_item' | 'media',
   id: string,
 ): Promise<string | null> {
   const { data } = await client.rpc('content_publish_check', { p_entity: entity, p_id: id });
@@ -431,4 +431,173 @@ export async function statusCounts(
 ): Promise<StatusCount[]> {
   const counts = await Promise.all(STATUSES.map((status) => countBy(client, table, status)));
   return STATUSES.map((status, index) => ({ status, count: counts[index] ?? 0 }));
+}
+
+// --------------------------------------------------------------------- leçons
+/**
+ * Nature d'une section, reprise du schéma JSON : la liste est fermée des deux
+ * côtés, et l'ajouter ici seulement ne suffirait pas.
+ */
+export const LESSON_SECTION_KINDS = ['notion', 'exemple', 'astuce'] as const;
+export type LessonSectionKind = (typeof LESSON_SECTION_KINDS)[number];
+
+export function isLessonSectionKind(value: unknown): value is LessonSectionKind {
+  return typeof value === 'string' && (LESSON_SECTION_KINDS as readonly string[]).includes(value);
+}
+
+/**
+ * Plafond du schéma JSON. Au-delà de vingt sections, ce n'est plus une leçon :
+ * c'est un chapitre, et il se découpe en plusieurs leçons.
+ */
+export const MAX_LESSON_SECTIONS = 20;
+
+/**
+ * Nombre d'emplacements de section affichés par le formulaire.
+ *
+ * Deux de plus que ce qui est rempli, et six au minimum. C'est ce qui remplace
+ * un bouton « Ajouter une section » en JavaScript : l'autrice remplit
+ * l'emplacement vide suivant, enregistre, et deux nouveaux apparaissent. Le
+ * formulaire reste rendu côté serveur et marche sans JavaScript — derrière un
+ * filtre scolaire comme sur un vieil ordinateur.
+ */
+export function lessonSectionSlots(filled: number): number {
+  return Math.min(Math.max(filled + 2, 6), MAX_LESSON_SECTIONS);
+}
+
+export interface LessonSection {
+  heading: string;
+  body: string;
+  kind: LessonSectionKind | null;
+}
+
+export interface LessonBody {
+  summary: string;
+  sections: LessonSection[];
+}
+
+/** Contenu d'une leçon dans une langue, ou `null` si la langue n'existe pas. */
+export function readLessonBody(content: unknown, lang: EditLang): LessonBody | null {
+  const byLang = content as Record<string, unknown> | null;
+  const payload = byLang?.[lang] as { summary?: unknown; sections?: unknown[] } | undefined;
+  if (!payload) return null;
+
+  const sections = Array.isArray(payload.sections) ? payload.sections : [];
+
+  return {
+    summary: typeof payload.summary === 'string' ? payload.summary : '',
+    sections: sections.map((raw) => {
+      const section = (raw ?? {}) as { heading?: unknown; body?: unknown; kind?: unknown };
+      return {
+        heading: typeof section.heading === 'string' ? section.heading : '',
+        body: typeof section.body === 'string' ? section.body : '',
+        kind: isLessonSectionKind(section.kind) ? section.kind : null,
+      };
+    }),
+  };
+}
+
+/**
+ * Réécrit UNE langue du contenu, en gardant les autres.
+ *
+ * Les sections vides sont retirées : un emplacement laissé blanc n'est pas une
+ * section, et le schéma JSON refuserait un titre ou un corps vide. Une langue
+ * entièrement vidée est retirée elle aussi, pour que la cascade de repli voie
+ * un trou et retombe sur le français plutôt que d'afficher un blanc.
+ */
+export function writeLessonBody(
+  content: unknown,
+  lang: EditLang,
+  body: LessonBody,
+): Record<
+  string,
+  { summary: string; sections: { heading: string; body: string; kind?: string }[] }
+> {
+  type Payload = { summary: string; sections: { heading: string; body: string; kind?: string }[] };
+  const byLang = ((content as Record<string, Payload> | null) ?? {}) as Record<string, Payload>;
+
+  const sections = body.sections
+    .filter((section) => section.heading.trim().length > 0 && section.body.trim().length > 0)
+    .slice(0, MAX_LESSON_SECTIONS)
+    .map((section) => ({
+      heading: section.heading.trim(),
+      body: section.body.trim(),
+      ...(section.kind ? { kind: section.kind } : {}),
+    }));
+
+  if (body.summary.trim().length === 0 || sections.length === 0) {
+    return Object.fromEntries(Object.entries(byLang).filter(([code]) => code !== lang));
+  }
+
+  return { ...byLang, [lang]: { summary: body.summary.trim(), sections } };
+}
+
+export interface AdminLesson {
+  id: string;
+  slug: string;
+  subjectCode: string;
+  levelCode: string;
+  status: ContentStatus;
+  title: unknown;
+  content: unknown;
+  mediaId: string | null;
+  updatedAt: string;
+}
+
+function toAdminLesson(row: {
+  id: string;
+  slug: string;
+  subject_code: string;
+  level_code: string;
+  status: ContentStatus;
+  title: unknown;
+  content: unknown;
+  media_id: string | null;
+  updated_at: string;
+}): AdminLesson {
+  return {
+    id: row.id,
+    slug: row.slug,
+    subjectCode: row.subject_code,
+    levelCode: row.level_code,
+    status: row.status,
+    title: row.title,
+    content: row.content,
+    mediaId: row.media_id,
+    updatedAt: row.updated_at,
+  };
+}
+
+const LESSON_COLUMNS =
+  'id, slug, subject_code, level_code, status, title, content, media_id, updated_at';
+
+export async function listAdminLessons(
+  client: SupabaseClient,
+  filters: ExerciseFilters,
+): Promise<AdminLesson[]> {
+  let query = client
+    .from('lessons')
+    .select(LESSON_COLUMNS)
+    .order('updated_at', { ascending: false })
+    .limit(200);
+
+  if (filters.status) query = query.eq('status', filters.status);
+  if (filters.subjectCode) query = query.eq('subject_code', filters.subjectCode);
+  if (filters.levelCode) query = query.eq('level_code', filters.levelCode);
+
+  const { data } = await query;
+  return (data ?? []).map(toAdminLesson);
+}
+
+export async function getAdminLesson(
+  client: SupabaseClient,
+  id: string,
+): Promise<AdminLesson | null> {
+  const { data } = await client.from('lessons').select(LESSON_COLUMNS).eq('id', id).maybeSingle();
+
+  return data ? toAdminLesson(data) : null;
+}
+
+/** Titre d'une leçon dans la langue d'affichage : pour les listes et les liens. */
+export function lessonTitle(lesson: AdminLesson, locale: Locale): string {
+  return pick(lesson.title, locale, lesson.slug);
 }

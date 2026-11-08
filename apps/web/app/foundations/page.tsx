@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation';
 import {
   componentTokens,
   semanticColorTokens,
-  themelessTokens,
+  modelessTokens,
   tokenMeta,
 } from '@over-learn/design-tokens';
 import { createAnonClient, createSignedInClient } from '@over-learn/db';
@@ -301,7 +301,7 @@ export default async function FoundationsPage({
           <code>{tokenMeta.name}</code>
           <output>
             {formatNumber(
-              semanticColorTokens.length + themelessTokens.length + componentTokens.length,
+              semanticColorTokens.length + modelessTokens.length + componentTokens.length,
               locale,
             )}
           </output>

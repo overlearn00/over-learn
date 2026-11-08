@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import type { Translator } from '@over-learn/i18n';
+import { Logo } from '@/components/logo';
 import { setLocaleAction, signOutAction } from '@/app/actions';
 
 /**
@@ -25,7 +26,13 @@ export function TopBar({
 }) {
   return (
     <header className="ol-topbar">
-      <Link href={signedIn ? '/espace-parent' : '/'}>{t('app.name')}</Link>
+      {/* Le logotype de la charte : « Over’learn » en Fraunces, apostrophe en
+          corail. Le nom lui-même vient de `ui_strings` — il reste à valider
+          (INPI, domaine, stores), et la charte dit qu'en cas de changement
+          « seuls le logotype et les textes sont à modifier ». */}
+      <Link href={signedIn ? '/espace-parent' : '/'}>
+        <Logo name={t('app.name')} />
+      </Link>
 
       <div className="ol-row">
         {languages.length > 1 ? (

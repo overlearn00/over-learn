@@ -11,6 +11,7 @@ Lire `docs/brief-phase-0.md` pour le périmètre en cours, `TACHES.md` pour l'é
 - Rôles staff : `admin`, `editor`, `tutor` (V2), `support`.
 - Le contenu est géré par **Aïda, non développeuse**, depuis l'admin. Donc : rien qui exige une migration ou un déploiement pour corriger un texte ou publier un exercice.
 - Types d'exercice : `reformulation`, `comprehension`, `positioning`. Chacun **avec son explication**.
+- Types de **ressource de lecture** : `text` (texte thématique) et `lesson` (leçon en sections). Les deux se lisent dans le même écran paginé et vivent dans l'onglet « Cours ».
 
 ## Règles non négociables
 
@@ -25,12 +26,15 @@ Lire `docs/brief-phase-0.md` pour le périmètre en cours, `TACHES.md` pour l'é
 
 ### 2. Rien en dur — style
 
-- Source unique : `packages/design-tokens/tokens.json`. Thème **gris neutre de remplacement** ; la charte arrive plus tard, ne pas inventer de couleur de marque.
+- Source unique : `packages/design-tokens/tokens.json`. La palette est la **charte graphique v2 d'Aïda** (`docs/sources/design/`) : indigo, corail, lilas, or, papier chaud. Le thème neutre de remplacement a disparu, les trois directions provisoires de la design v0 aussi. **Ne pas inventer de couleur** : une couleur qui manque se décide avec Aïda, puis s'ajoute ici.
 - 3 couches : primitives → sémantiques → composants. Un composant ne référence **jamais** une primitive directement.
-- Web : variables CSS + preset Tailwind générés. La palette Tailwind par défaut est **remplacée**, pas étendue.
+- Web : variables CSS + preset Tailwind générés. La palette Tailwind par défaut est **remplacée**, pas étendue. Le bloc généré est `@theme static` : un token déclaré existe à l'exécution, même si aucune classe utilitaire ne l'emploie.
 - Aucun `#rrggbb`, `rgb()`, ni `px` arbitraire dans le code applicatif.
 - Structure exportable vers Swift et Kotlin (stubs générés dès maintenant).
 - Fond de page : **gris chaud, jamais blanc pur** (lisibilité dys).
+- **Typographie** : Fraunces pour les titres et les moments clés **uniquement**, Lexend pour tout le reste. Les deux sont auto-hébergées (`apps/web/app/fonts/`), jamais appelées sur un CDN.
+- **Un seul accent par écran** : le corail habille le bouton qui fait avancer, et lui seul.
+- **Règles dys de la charte**, tenues par la CI (barrière `lisibilite-dys`) : ni texte justifié, ni italique, ni capitales dans le code applicatif. Texte courant ≥ 16 px, interligne 1,6 à 1,9, cibles tactiles ≥ 44 px — tous portés par des tokens.
 
 ### 3. Temps
 

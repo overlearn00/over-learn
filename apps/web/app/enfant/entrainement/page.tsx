@@ -1,12 +1,16 @@
-import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { startSessionAction } from '@/app/enfant/entrainement/actions';
 import { Paywall } from '@/components/paywall';
-import { Shell } from '@/components/shell';
+import { ChildShell } from '@/components/child-shell';
 import { Card, FormStatus, Submit } from '@/components/ui';
 import { getActiveSubjects, listExercises } from '@/lib/content';
 import { getPage } from '@/lib/i18n';
-import { getActiveChild, isParentUnlocked, requireOnboardedParent } from '@/lib/session';
+import {
+  childEntryPath,
+  getActiveChild,
+  isParentUnlocked,
+  requireOnboardedParent,
+} from '@/lib/session';
 
 /**
  * CHOIX DE LA MATIÈRE avant une série d'exercices.
@@ -21,12 +25,12 @@ export const dynamic = 'force-dynamic';
 export default async function PracticePage({
   searchParams,
 }: {
-  searchParams: Promise<{ e?: string }>;
+  searchParams: Promise<{ e?: string; matiere?: string }>;
 }) {
   const { client, userId, state } = await requireOnboardedParent();
   const { locale, t } = await getPage(client, state.locale);
 
-  if (await isParentUnlocked(userId)) redirect('/enfant/entrer');
+  if (await isParentUnlocked(userId)) redirect(childEntryPath('/enfant/entrainement'));
 
   const child = await getActiveChild(client, userId, locale);
   if (!child) redirect('/qui-joue');
@@ -37,15 +41,21 @@ export default async function PracticePage({
   const { data: access } = await client.rpc('access_state');
   if ((access as { has_access?: boolean } | null)?.has_access === false) {
     return (
-      <Shell childMode client={client} locale={locale} signedIn t={t}>
-        <h1>{t('practice.title')}</h1>
+      <ChildShell t={t} tab="exercises">
+        <h1 className="ol-screen-title">{t('practice.title')}</h1>
         <Paywall t={t} />
-      </Shell>
+      </ChildShell>
     );
   }
 
-  const { e } = await searchParams;
-  const subjects = await getActiveSubjects(client, locale);
+  // `matiere` arrive des trois boutons « Mes matières » de l'accueil : la
+  // maquette y envoie directement, et l'élève ne doit pas rechoisir sa matière
+  // juste après l'avoir choisie.
+  const { e, matiere } = await searchParams;
+  const allSubjects = await getActiveSubjects(client, locale);
+  const subjects = matiere
+    ? allSubjects.filter((subject) => subject.code === matiere)
+    : allSubjects;
 
   /**
    * LE TEST DE POSITIONNEMENT.
@@ -85,9 +95,9 @@ export default async function PracticePage({
   );
 
   return (
-    <Shell childMode client={client} locale={locale} signedIn t={t}>
-      <h1>{t('practice.title')}</h1>
-      <p className="ol-muted">{t('child.home.level', { level: child.level_label })}</p>
+    <ChildShell t={t} tab="exercises">
+      <h1 className="ol-screen-title">{t('practice.title')}</h1>
+      <p className="ol-card-meta">{t('child.home.level', { level: child.level_label })}</p>
 
       <FormStatus errorKey={e} t={t} />
 
@@ -99,7 +109,7 @@ export default async function PracticePage({
           <p className="ol-prose">{t('practice.placement.intro')}</p>
           <form action={startSessionAction}>
             <input name="kind" type="hidden" value="placement" />
-            <Submit label={t('practice.placement.start')} />
+            <Submit label={t('practice.placement.start')} variant="accent" />
           </form>
         </Card>
       ) : null}
@@ -120,12 +130,6 @@ export default async function PracticePage({
           </Card>
         ))}
       </div>
-
-      <nav className="ol-row">
-        <Link className="ol-button" href="/enfant">
-          {t('common.back')}
-        </Link>
-      </nav>
-    </Shell>
+    </ChildShell>
   );
 }

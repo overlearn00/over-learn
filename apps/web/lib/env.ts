@@ -30,16 +30,6 @@ export const publicEnv = {
 export const foundationsPageEnabled = (): boolean =>
   optional('OVERLEARN_FOUNDATIONS_PAGE') === 'enabled';
 
-/**
- * Page de choix du thème (design v0) et prise en compte du cookie de thème.
- *
- * Fermée par défaut. Ce n'est pas une porte de sécurité — un thème ne donne
- * accès à rien — mais un interrupteur de chantier : trois palettes ne doivent
- * pas rester joignables dans un produit livré. Le jour du choix, le drapeau et
- * la page disparaissent avec les deux thèmes non retenus.
- */
-export const devThemesEnabled = (): boolean => optional('OVERLEARN_DEV_THEMES') === 'enabled';
-
 /** Comptes de démonstration de la base locale. Jamais définis en production. */
 export const demoAccounts = () => ({
   parentA: {

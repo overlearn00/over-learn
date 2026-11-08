@@ -1,0 +1,67 @@
+/**
+ * CONFORT DE LECTURE : les valeurs partagées par le serveur et le navigateur.
+ *
+ * Pourquoi un module à part et non une exportation du composant de lecture :
+ * `reading-screen.tsx` porte `'use client'`, et Next remplace les exportations
+ * d'un module client par des RÉFÉRENCES quand un composant serveur les importe.
+ * Un tableau devient alors un objet qui n'a plus de méthode `includes`, et la
+ * page de lecture échoue au rendu — exactement ce qui est arrivé.
+ *
+ * Les constantes et les types vivent donc ici, sans directive : les deux côtés
+ * importent la même chose, et la frontière ne transforme rien.
+ */
+
+/**
+ * Les trois familles proposées. `lexend` est le défaut parce que c'est déjà la
+ * police de l'interface : l'enfant qui ne touche à rien lit dans la même, et un
+ * changement de police reste un acte volontaire.
+ *
+ * Aucune des trois n'est présentée comme un remède : il n'existe pas de police
+ * qui soigne la dyslexie, les études ne le montrent pas. Ce qui aide, c'est de
+ * pouvoir essayer. ADR 0034.
+ */
+export const READING_FONTS = ['lexend', 'atkinson', 'opendyslexic'] as const;
+
+export type ReadingFont = (typeof READING_FONTS)[number];
+
+/** Police proposée par le bouton « Police dys » de la barre d'outils. */
+export const DYS_FONT: ReadingFont = 'opendyslexic';
+
+export interface ReadingPreferences {
+  size: number;
+  line: number;
+  letter: number;
+  rate: number;
+  font: ReadingFont;
+}
+
+export const DEFAULT_READING_PREFERENCES: ReadingPreferences = {
+  size: 1,
+  line: 1.8,
+  letter: 0,
+  rate: 1,
+  font: 'lexend',
+};
+
+/** Les quatre tailles proposées, dans l'ordre. A− et A+ se déplacent dedans. */
+export const READING_SIZES = [1, 1.15, 1.35, 1.6] as const;
+
+export function isReadingFont(value: unknown): value is ReadingFont {
+  return typeof value === 'string' && (READING_FONTS as readonly string[]).includes(value);
+}
+
+/**
+ * Préférences enregistrées, lues avec prudence : une valeur absente, d'un
+ * ancien format ou hors liste retombe sur le défaut plutôt que de casser la
+ * lecture.
+ */
+export function readPreferences(value: unknown): ReadingPreferences {
+  const stored = (value ?? {}) as Partial<ReadingPreferences>;
+  return {
+    size: typeof stored.size === 'number' ? stored.size : DEFAULT_READING_PREFERENCES.size,
+    line: typeof stored.line === 'number' ? stored.line : DEFAULT_READING_PREFERENCES.line,
+    letter: typeof stored.letter === 'number' ? stored.letter : DEFAULT_READING_PREFERENCES.letter,
+    rate: typeof stored.rate === 'number' ? stored.rate : DEFAULT_READING_PREFERENCES.rate,
+    font: isReadingFont(stored.font) ? stored.font : DEFAULT_READING_PREFERENCES.font,
+  };
+}

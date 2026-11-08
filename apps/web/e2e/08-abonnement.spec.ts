@@ -23,7 +23,7 @@ import {
 async function enterChildMode(page: Page, name: string): Promise<void> {
   await page.goto('/qui-joue');
   await page.getByRole('button', { name: new RegExp(name) }).click();
-  await expect(page.getByRole('heading', { name: `Salut ${name} !` })).toBeVisible();
+  await expect(page.getByRole('heading', { name: `Salut ${name}` })).toBeVisible();
 }
 
 test("l'essai écoulé ferme les exercices sans effacer la progression", async ({ page }) => {
