@@ -12,7 +12,7 @@ pouvoir construire les écrans du plan design v2 :
 1. **Aucun point de rupture nommé.** Le plan parle de 375, 768, 1024 et
    1440 px. Sans endroit unique pour ces quatre largeurs, chaque écran aurait
    écrit la sienne, et le projet se serait retrouvé avec `@media (min-width:
-   1000px)` à côté de `@media (min-width: 1024px)` — deux mises en page qui
+1000px)` à côté de `@media (min-width: 1024px)` — deux mises en page qui
    divergent de 24 pixels, donc une qui est fausse.
 2. **Aucune largeur de contenu.** `.ol-page` était bornée à 64 rem, valeur
    choisie pour un formulaire. Une page d'administration avec un tableau y
@@ -72,10 +72,10 @@ cesserait de grandir dès que l'utilisateur agrandit.
 
 Le seuil `lg` est celui des **coquilles** :
 
-| | sous 1024 px | à partir de 1024 px |
-|---|---|---|
-| Mode enfant | barre d'onglets fixée en bas | colonne indigo à gauche |
-| Espace parent | bande horizontale qui défile | colonne latérale |
+|                | sous 1024 px                 | à partir de 1024 px      |
+| -------------- | ---------------------------- | ------------------------ |
+| Mode enfant    | barre d'onglets fixée en bas | colonne indigo à gauche  |
+| Espace parent  | bande horizontale qui défile | colonne latérale         |
 | Administration | bande horizontale qui défile | colonne latérale groupée |
 
 C'est **le même balisage** dans les deux cas : un `<nav>` avec ses liens, et

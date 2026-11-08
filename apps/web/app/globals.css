@@ -1296,6 +1296,15 @@
     display: none;
   }
 
+  /* Un `<details>` fermé masque ses enfants avec `content-visibility: hidden`,
+     posé par le navigateur sur le conteneur — mais un enfant SORTI DU FLUX
+     (`position: absolute`) y échappe : le panneau restait rendu, donc
+     atteignable au clavier et lu par les lecteurs d'écran alors que le menu
+     était fermé. On le masque donc explicitement. */
+  .ol-menu:not([open]) .ol-menu__panel {
+    display: none;
+  }
+
   .ol-menu__panel {
     position: absolute;
     z-index: 20;
