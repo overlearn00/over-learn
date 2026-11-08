@@ -2,6 +2,11 @@ pnpm-lock.yaml
 packages/design-tokens/generated/
 packages/db/src/database.types.ts
 packages/i18n/fallback.fr.json
+# Les gabarits d'assemblage des comparaisons : RÉÉCRITS par Playwright à chaque
+# exécution de `pnpm screens`. Les formater reviendrait à les reformater après
+# chaque capture, et la CI échouerait sur un fichier que personne n'édite.
+docs/screens/
+
 # Les fichiers livrés par Aïda : ils doivent rester TELS QU'ELLE LES A ENVOYÉS.
 # Prettier a reformaté leur balisage lors de la design v1 — sans rien casser,
 # mais une source de référence qu'on reformate n'est plus une référence.
