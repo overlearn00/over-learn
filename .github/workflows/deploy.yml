@@ -1,0 +1,100 @@
+# =============================================================================
+# RECETTE — base migrée AVANT l'application, à chaque fusion dans `main`.
+#
+# Pourquoi ce fichier existe, et pourquoi Vercel ne déploie plus tout seul.
+#
+# Un déploiement Git de Vercel part dès que `main` bouge. La base, elle, ne
+# bouge que si quelqu'un lance `supabase db push`. L'application neuve
+# rencontrait donc l'ancienne base : une colonne absente, une fonction qui
+# n'existe pas encore, et des écrans en erreur le temps que la migration soit
+# jouée à la main. L'ordre est ici garanti par le `needs` : CI verte, puis
+# migrations, puis déploiement. Un échec de migration ne déploie rien.
+#
+# Deuxième raison : le plan Hobby de Vercel refuse un déploiement Git dont
+# l'auteur du commit n'est pas contributeur du dépôt privé. Le déploiement par
+# jeton (`vercel deploy`) ne passe pas par cette vérification — c'est aussi ce
+# qui débloque les fusions faites depuis une autre machine.
+#
+# Les trois secrets sont créés par Ibrahima dans GitHub :
+# docs/environnements.md explique où les prendre et comment les poser. Aucune
+# valeur n'est écrite ici, ni affichée dans les traces.
+# =============================================================================
+name: Recette
+
+on:
+  push:
+    branches: [main]
+  # Rejouer un déploiement sans pousser un commit (après un secret corrigé,
+  # par exemple).
+  workflow_dispatch:
+
+concurrency:
+  group: recette
+  cancel-in-progress: false
+
+jobs:
+  # La CI complète, celle des pull requests, réutilisée telle quelle. Un seul
+  # fichier de barrières : ce qui bloque une PR bloque une mise en ligne.
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  # ---------------------------------------------------------------------------
+  # Migrations sur le projet Supabase de recette (Paris).
+  #
+  # `supabase db push` n'applique que les migrations absentes de la table
+  # `supabase_migrations.schema_migrations` du projet distant : rejouer le
+  # workflow ne rejoue pas l'existant.
+  # ---------------------------------------------------------------------------
+  migrate:
+    needs: ci
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: supabase/setup-cli@v3
+        with:
+          version: 3.0.0
+
+      - name: Lien vers le projet distant
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: supabase link --project-ref "${{ secrets.SUPABASE_PROJECT_REF }}"
+
+      - name: Migrations à appliquer
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: supabase migration list
+
+      - name: Application des migrations
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: supabase db push
+
+  # ---------------------------------------------------------------------------
+  # Déploiement en production du projet Vercel de recette.
+  #
+  # La construction est faite PAR VERCEL, pas par le runner : les minutes
+  # d'Actions d'un dépôt privé sont comptées, celles de construction de Vercel
+  # non. `--archive=tgz` envoie l'arborescence en une archive, ce qui évite des
+  # milliers de requêtes sur un monorepo pnpm.
+  # ---------------------------------------------------------------------------
+  deploy:
+    needs: migrate
+    runs-on: ubuntu-latest
+    environment:
+      name: recette
+      url: https://over-learn.vercel.app
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Déploiement
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: |
+          npx --yes vercel@64.2.0 deploy --prod --yes --archive=tgz \
+            --token "$VERCEL_TOKEN"
