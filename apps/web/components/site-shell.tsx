@@ -1,0 +1,114 @@
+import type { ReactNode } from 'react';
+import Link from 'next/link';
+import type { SupabaseClient } from '@over-learn/db';
+import type { Locale, Translator } from '@over-learn/i18n';
+import { Logo } from '@/components/logo';
+import { LanguageSelect } from '@/components/language-select';
+import { getActiveLanguages } from '@/lib/i18n';
+import type { SiteSettings } from '@/lib/site';
+
+/**
+ * COQUILLE DU SITE PUBLIC.
+ *
+ * Elle n'est PAS la coquille de l'application. Un visiteur n'a pas de compte,
+ * donc ni menu de compte ni colonne latérale : une barre de navigation, le
+ * contenu, un pied de page indigo. C'est le seul endroit du produit où l'on
+ * s'adresse à quelqu'un qui ne sait pas encore ce qu'il regarde.
+ *
+ * UN SEUL BOUTON CORAIL PAR ÉCRAN, règle de la charte. Ici c'est l'appel à
+ * l'action de la barre — « Créer un compte » quand l'inscription est ouverte,
+ * « Essayer la démo » sinon. Tous les autres boutons de la page sont au
+ * contour, y compris ceux du bandeau : deux corails sur un écran, c'est aucun
+ * corail.
+ *
+ * Le choix entre les deux appels vient d'un RÉGLAGE, pas du code : tant que
+ * l'inscription publique est fermée, la démonstration est la porte d'entrée.
+ */
+export async function SiteShell({
+  client,
+  locale,
+  t,
+  settings,
+  children,
+}: {
+  client: SupabaseClient;
+  locale: Locale;
+  t: Translator;
+  settings: SiteSettings;
+  children: ReactNode;
+}) {
+  const languages = await getActiveLanguages(client, locale);
+
+  return (
+    <div className="ol-site">
+      <a className="ol-skip-link" href="#contenu">
+        {t('common.skipToContent')}
+      </a>
+
+      <header className="ol-site-header">
+        <div className="ol-site-header__inner ol-container">
+          <Link href="/">
+            <Logo name={t('app.name')} />
+          </Link>
+
+          <nav aria-label={t('site.nav.label')} className="ol-site-nav">
+            <Link className="ol-site-nav__link" href="/#comment">
+              {t('site.nav.how')}
+            </Link>
+            <Link className="ol-site-nav__link" href="/#parents">
+              {t('site.nav.parents')}
+            </Link>
+            <Link className="ol-site-nav__link" href="/etablissements">
+              {t('site.nav.schools')}
+            </Link>
+            <Link className="ol-site-nav__link" href="/#tarifs">
+              {t('site.nav.pricing')}
+            </Link>
+          </nav>
+
+          <div className="ol-site-header__end">
+            {languages.length > 1 ? (
+              <LanguageSelect
+                label={t('common.language')}
+                languages={languages}
+                locale={locale}
+                submitLabel={t('common.save')}
+              />
+            ) : null}
+
+            <Link className="ol-site-nav__link" href="/connexion">
+              {t('site.nav.signIn')}
+            </Link>
+
+            {settings.signUpOpen ? (
+              <Link className="ol-button ol-button--accent" href="/inscription">
+                {t('welcome.cta.signUp')}
+              </Link>
+            ) : (
+              <Link className="ol-button ol-button--accent" href="/demo">
+                {t('site.cta.demo')}
+              </Link>
+            )}
+          </div>
+        </div>
+      </header>
+
+      <main id="contenu">{children}</main>
+
+      <footer aria-label={t('site.footer.label')} className="ol-site-footer">
+        <div className="ol-container ol-site-footer__inner">
+          <p className="ol-stack ol-stack--pair">
+            <Logo name={t('app.name')} surface="inverse" />
+            <span>{t('site.footer.tagline')}</span>
+          </p>
+
+          <p className="ol-site-footer__links">
+            <Link href="/mentions/cgu">{t('legal.terms.link')}</Link>
+            <Link href="/mentions/confidentialite">{t('legal.privacy.link')}</Link>
+            <Link href="/etablissements">{t('site.nav.schools')}</Link>
+          </p>
+        </div>
+      </footer>
+    </div>
+  );
+}

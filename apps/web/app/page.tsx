@@ -1,71 +1,243 @@
 import Link from 'next/link';
+import { formatPriceFromCents } from '@over-learn/i18n';
+import { DemoHome } from '@/components/demo-home';
+import { Icon, type IconName } from '@/components/icon';
 import { Logo } from '@/components/logo';
-import { Shell } from '@/components/shell';
-import { Card } from '@/components/ui';
+import { SampleQuestion } from '@/components/sample-question';
+import { SiteShell } from '@/components/site-shell';
+import { getActiveSubjects } from '@/lib/content';
+import { stripeIsConfigured } from '@/lib/env';
 import { getPage } from '@/lib/i18n';
+import { getAppSettingInt } from '@/lib/reference';
 import { getOptionalUser } from '@/lib/session';
+import { getSiteSettings } from '@/lib/site';
 
 /**
- * Page d'accueil publique. Elle doit répondre à trois questions avant toute
- * inscription : à quoi ça sert, ce qu'on fait des données de l'enfant, et
- * comment c'est lisible. Les textes viennent tous de `ui_strings`.
+ * PAGE D'ACCUEIL PUBLIQUE.
+ *
+ * Elle doit répondre, dans l'ordre et avant toute inscription : à quoi ça
+ * sert, comment ça marche, ce qu'on fait des données de l'enfant, combien ça
+ * coûte. Tous les textes viennent de `ui_strings` — c'est la page qui change
+ * le plus souvent, donc celle où une chaîne écrite dans le code coûterait le
+ * plus cher.
+ *
+ * UN SEUL CORAIL. Le bouton d'appel de la barre de navigation le porte, et
+ * lui seul : les boutons du bandeau sont au contour, les cartes n'ont pas de
+ * bouton. La charte v2 dit « une seule couleur d'accent par écran », et sur
+ * une page de vente c'est exactement là qu'on est tenté de désobéir.
  */
-// Rendu à chaque requête : les textes vivent en base, un prérendu les figerait.
 export const dynamic = 'force-dynamic';
 
-const PROMISES = ['explanation', 'privacy', 'reading'] as const;
+const PROMISES: readonly { key: string; icon: IconName }[] = [
+  { key: 'explanation', icon: 'done' },
+  { key: 'privacy', icon: 'security' },
+  { key: 'reading', icon: 'courses' },
+];
+
+const STEPS = ['1', '2', '3'] as const;
+
+const AUDIENCES = ['schools', 'region', 'mission', 'university', 'social'] as const;
+
+const FAQ = ['1', '2', '3', '4', '5', '6'] as const;
+
+const SAMPLE_CHOICES = ['a', 'b', 'c'] as const;
 
 export default async function WelcomePage() {
   const { client, userId } = await getOptionalUser();
   const { locale, t } = await getPage(client);
+  const [settings, subjects, trialDays, tierChildren] = await Promise.all([
+    getSiteSettings(client),
+    getActiveSubjects(client, locale),
+    getAppSettingInt(client, 'subscription_trial_days', 7),
+    getAppSettingInt(client, 'subscription_tier_child_count', 2),
+  ]);
+
+  const price = formatPriceFromCents(settings.priceCents, locale, settings.currency, {
+    hideWholeCents: true,
+  });
 
   return (
-    <Shell client={client} locale={locale} signedIn={Boolean(userId)} t={t}>
-      {/* Le bandeau de marque : le logotype en grand, la promesse en Fraunces,
-          et UN seul bouton corail — celui qui fait avancer. */}
-      <section className="ol-hero ol-stack ol-stack--tight">
-        <p>
-          <Logo display name={t('app.name')} />
-        </p>
-        <h1>{t('welcome.tagline')}</h1>
-        <p className="ol-prose">{t('welcome.intro')}</p>
+    <SiteShell client={client} locale={locale} settings={settings} t={t}>
+      {/* ----------------------------------------------------------- bandeau */}
+      <section className="ol-section-band">
+        <div className="ol-container ol-split">
+          <div className="ol-stack">
+            <p>
+              <Logo display name={t('app.name')} />
+            </p>
+            <h1>{t('welcome.tagline')}</h1>
+            <p className="ol-prose">{t('welcome.intro')}</p>
+
+            <p className="ol-row">
+              {userId ? (
+                <Link className="ol-button ol-button--primary" href="/espace-parent">
+                  {t('nav.parentArea')}
+                </Link>
+              ) : (
+                <>
+                  <Link className="ol-button ol-button--primary" href="/demo">
+                    {t('site.cta.demo')}
+                  </Link>
+                  <Link className="ol-button" href="/connexion">
+                    {t('welcome.cta.signIn')}
+                  </Link>
+                </>
+              )}
+            </p>
+
+            <p className="ol-hint">{t('site.cta.demo.hint')}</p>
+            <p className="ol-muted">{t('site.hero.note')}</p>
+          </div>
+
+          {/* Le cadre de téléphone montre l'accueil de l'élève, avec les mêmes
+              classes que l'écran réel. Pas une image : une capture vieillit le
+              jour où l'écran change, ce balisage non. */}
+          <figure className="ol-phone">
+            <div className="ol-phone__screen">
+              <DemoHome subjects={subjects} t={t} />
+            </div>
+            <figcaption className="ol-muted">{t('site.hero.preview')}</figcaption>
+          </figure>
+        </div>
       </section>
 
-      <div className="ol-row">
-        {userId ? (
-          <>
-            <Link className="ol-button ol-button--accent" href="/espace-parent">
-              {t('nav.parentArea')}
-            </Link>
-            <Link className="ol-button" href="/qui-joue">
-              {t('children.picker.title')}
-            </Link>
-          </>
-        ) : (
-          <>
-            <Link className="ol-button ol-button--accent" href="/inscription">
-              {t('welcome.cta.signUp')}
-            </Link>
-            <Link className="ol-button" href="/connexion">
-              {t('welcome.cta.signIn')}
-            </Link>
-          </>
-        )}
-      </div>
+      {/* -------------------------------------------------------- trois promesses */}
+      <section className="ol-container ol-section-block">
+        <div className="ol-grid">
+          {PROMISES.map((promise) => (
+            <article className="ol-card ol-stack ol-stack--tight" key={promise.key}>
+              <p>
+                <Icon large name={promise.icon} />
+              </p>
+              <h2 className="ol-card-title">{t(`welcome.promise.${promise.key}.title`)}</h2>
+              <p className="ol-prose">{t(`welcome.promise.${promise.key}.body`)}</p>
+            </article>
+          ))}
+        </div>
+      </section>
 
-      <div className="ol-grid">
-        {PROMISES.map((promise) => (
-          <Card key={promise}>
-            <h2>{t(`welcome.promise.${promise}.title`)}</h2>
-            <p>{t(`welcome.promise.${promise}.body`)}</p>
-          </Card>
-        ))}
-      </div>
+      {/* ------------------------------------------------------- comment ça marche */}
+      <section className="ol-section-band" id="comment">
+        <div className="ol-container ol-stack">
+          <h2>{t('site.how.title')}</h2>
+          <ol className="ol-steps">
+            {STEPS.map((step) => (
+              <li className="ol-steps__item" key={step}>
+                <span aria-hidden="true" className="ol-steps__number">
+                  {step}
+                </span>
+                <h3 className="ol-card-title">{t(`site.how.${step}.title`)}</h3>
+                <p className="ol-prose">{t(`site.how.${step}.body`)}</p>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </section>
 
-      <nav className="ol-row">
-        <Link href="/mentions/cgu">{t('legal.terms.link')}</Link>
-        <Link href="/mentions/confidentialite">{t('legal.privacy.link')}</Link>
-      </nav>
-    </Shell>
+      {/* ----------------------------------------------------- question jouable */}
+      <section className="ol-container ol-section-block">
+        <div className="ol-stack ol-measure">
+          <h2>{t('site.sample.title')}</h2>
+          <p className="ol-prose">{t('site.sample.intro')}</p>
+
+          <div className="ol-card ol-stack ol-stack--tight">
+            <SampleQuestion
+              choices={SAMPLE_CHOICES.map((id) => ({ id, label: t(`site.sample.choice.${id}`) }))}
+              correctId="a"
+              labels={{
+                legend: t('practice.choose.answer'),
+                submit: t('practice.answer'),
+                correct: t('practice.correct'),
+                wrong: t('practice.wrong'),
+                explanationTitle: t('practice.explanation'),
+                explanation: t('site.sample.explanation'),
+                again: t('site.sample.again'),
+              }}
+              prompt={t('site.sample.prompt')}
+            />
+          </div>
+
+          <p className="ol-hint">{t('site.sample.note')}</p>
+        </div>
+      </section>
+
+      {/* ------------------------------------------------------------- parents */}
+      <section className="ol-section-band" id="parents">
+        <div className="ol-container ol-stack ol-measure">
+          <h2>{t('site.parents.title')}</h2>
+          <p className="ol-prose">{t('site.parents.body')}</p>
+          <ul className="ol-list">
+            {['1', '2', '3'].map((item) => (
+              <li className="ol-bullet" key={item}>
+                <Icon name="done" />
+                <span className="ol-bullet__text">{t(`site.parents.${item}`)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
+      {/* ----------------------------------------- établissements et collectivités */}
+      <section className="ol-container ol-section-block">
+        <div className="ol-stack">
+          <h2>{t('site.schools.title')}</h2>
+          <p className="ol-prose ol-measure">{t('site.schools.intro')}</p>
+
+          <div className="ol-grid">
+            {AUDIENCES.map((audience) => (
+              <article className="ol-card ol-stack ol-stack--tight" key={audience}>
+                <h3 className="ol-card-title">{t(`site.schools.${audience}.title`)}</h3>
+                <p className="ol-prose">{t(`site.schools.${audience}.body`)}</p>
+              </article>
+            ))}
+          </div>
+
+          <p>
+            <Link className="ol-button" href="/etablissements">
+              {t('site.schools.cta')}
+            </Link>
+          </p>
+        </div>
+      </section>
+
+      {/* -------------------------------------------------------------- tarifs */}
+      <section className="ol-section-band" id="tarifs">
+        <div className="ol-container ol-stack ol-measure">
+          <h2>{t('site.pricing.title')}</h2>
+          <p className="ol-prose">{t('site.pricing.intro')}</p>
+
+          <div className="ol-card ol-stack ol-stack--tight">
+            <p className="ol-amount">{t('site.pricing.month', { price })}</p>
+            <p className="ol-card-meta">
+              {t('billing.children.covered', { count: String(tierChildren) })}
+            </p>
+            <p className="ol-card-meta">{t('site.pricing.trial', { days: String(trialDays) })}</p>
+            {/* Tant que Stripe n'est pas branché, on le dit ici plutôt que
+                d'afficher un bouton qui ne mène nulle part. */}
+            {stripeIsConfigured() ? null : (
+              <p className="ol-alert ol-alert--info">{t('site.pricing.soon')}</p>
+            )}
+          </div>
+
+          <p className="ol-hint">{t('site.pricing.note')}</p>
+        </div>
+      </section>
+
+      {/* ------------------------------------------------------------- questions */}
+      <section className="ol-container ol-section-block">
+        <div className="ol-stack ol-measure">
+          <h2>{t('site.faq.title')}</h2>
+          {FAQ.map((item) => (
+            <details className="ol-faq" key={item}>
+              <summary>
+                {t(`site.faq.${item}.q`)}
+                <Icon name="expand" />
+              </summary>
+              <p className="ol-prose">{t(`site.faq.${item}.a`)}</p>
+            </details>
+          ))}
+        </div>
+      </section>
+    </SiteShell>
   );
 }

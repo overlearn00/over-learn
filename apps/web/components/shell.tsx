@@ -29,6 +29,7 @@ export async function Shell({
   staffRole,
   status,
   sidebar,
+  brandPanel,
   children,
 }: {
   client: SupabaseClient;
@@ -43,6 +44,15 @@ export async function Shell({
   /** Information d'état posée dans la barre du haut (rôle, second facteur). */
   status?: ReactNode | undefined;
   sidebar?: ReactNode | undefined;
+  /**
+   * Panneau de marque posé À CÔTÉ du formulaire, sur les écrans de connexion.
+   *
+   * Un formulaire de six champs centré sur 1 440 px laisse deux tiers de
+   * l'écran vides, et le vide n'inspire pas confiance au moment précis où l'on
+   * demande une adresse électronique. Sous 1 024 px, le panneau disparaît : il
+   * pousserait le formulaire sous la ligne de flottaison.
+   */
+  brandPanel?: ReactNode | undefined;
   children: ReactNode;
 }) {
   const languages = await getActiveLanguages(client, locale);
@@ -70,6 +80,11 @@ export async function Shell({
       {sidebar ? (
         <div className="ol-app">
           {sidebar}
+          {main}
+        </div>
+      ) : brandPanel ? (
+        <div className="ol-auth">
+          {brandPanel}
           {main}
         </div>
       ) : (

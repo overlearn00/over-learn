@@ -40,13 +40,13 @@ export function LanguageSelect({
   const form = useRef<HTMLFormElement>(null);
 
   return (
-    <form action={setLocaleAction} className="ol-row" ref={form}>
+    <form action={setLocaleAction} className="ol-language" ref={form}>
       <label className="ol-visually-hidden" htmlFor="locale">
         {label}
       </label>
       <Icon name="language" />
       <select
-        className="ol-input"
+        className="ol-input ol-language__select"
         defaultValue={locale}
         id="locale"
         name="locale"

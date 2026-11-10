@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { AuthPanel } from '@/components/auth-panel';
 import { Shell } from '@/components/shell';
 import { Field, FormStatus, Submit } from '@/components/ui';
 import { getPage } from '@/lib/i18n';
@@ -18,7 +19,7 @@ export default async function SignInPage({
   const { locale, t } = await getPage(client);
 
   return (
-    <Shell client={client} locale={locale} narrow t={t}>
+    <Shell brandPanel={<AuthPanel t={t} />} client={client} locale={locale} narrow t={t}>
       <h1>{t('auth.signIn.title')}</h1>
 
       <FormStatus errorKey={e} successKey={ok} t={t} />

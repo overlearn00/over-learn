@@ -1,8 +1,10 @@
 import Link from 'next/link';
+import { AuthPanel } from '@/components/auth-panel';
 import { Shell } from '@/components/shell';
 import { Field, FormStatus, Submit } from '@/components/ui';
 import { getPage } from '@/lib/i18n';
 import { getOptionalUser } from '@/lib/session';
+import { getSiteSettings } from '@/lib/site';
 import { signUpAction } from '@/app/auth/actions';
 
 export const dynamic = 'force-dynamic';
@@ -15,9 +17,34 @@ export default async function SignUpPage({
   const { e } = await searchParams;
   const { client } = await getOptionalUser();
   const { locale, t } = await getPage(client);
+  const settings = await getSiteSettings(client);
+
+  /*
+   * INSCRIPTION FERMÉE : on le dit, on ne cache pas la page.
+   *
+   * Cacher l'écran (un 404) ferait croire à une adresse morte, et ne
+   * fermerait rien du tout : la VRAIE fermeture est l'interrupteur
+   * d'authentification du projet Supabase. Celui-ci décide seulement de ce
+   * que le site raconte — et ce qu'il raconte ici, c'est pourquoi, et par où
+   * passer en attendant.
+   */
+  if (!settings.signUpOpen) {
+    return (
+      <Shell brandPanel={<AuthPanel t={t} />} client={client} locale={locale} narrow t={t}>
+        <h1>{t('signup.closed.title')}</h1>
+        <p className="ol-prose">{t('signup.closed.body')}</p>
+        <nav className="ol-row">
+          <Link className="ol-button ol-button--primary" href="/demo">
+            {t('site.cta.demo')}
+          </Link>
+          <Link href="/connexion">{t('auth.signUp.haveAccount')}</Link>
+        </nav>
+      </Shell>
+    );
+  }
 
   return (
-    <Shell client={client} locale={locale} narrow t={t}>
+    <Shell brandPanel={<AuthPanel t={t} />} client={client} locale={locale} narrow t={t}>
       <h1>{t('auth.signUp.title')}</h1>
       <p className="ol-prose">{t('auth.signUp.intro')}</p>
 

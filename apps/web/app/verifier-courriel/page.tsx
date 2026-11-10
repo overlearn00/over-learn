@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { AuthPanel } from '@/components/auth-panel';
 import { Shell } from '@/components/shell';
 import { getPage } from '@/lib/i18n';
 import { getOptionalUser } from '@/lib/session';
@@ -19,7 +20,7 @@ export default async function CheckEmailPage({
   const { locale, t } = await getPage(client);
 
   return (
-    <Shell client={client} locale={locale} narrow t={t}>
+    <Shell brandPanel={<AuthPanel t={t} />} client={client} locale={locale} narrow t={t}>
       <h1>{t('auth.confirm.title')}</h1>
       <p className="ol-prose">{t('auth.confirm.body', { email: email ?? '' })}</p>
       <nav className="ol-row">

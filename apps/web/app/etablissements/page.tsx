@@ -1,0 +1,75 @@
+import Link from 'next/link';
+import { SiteShell } from '@/components/site-shell';
+import { getPage } from '@/lib/i18n';
+import { getOptionalUser } from '@/lib/session';
+import { getSiteSettings } from '@/lib/site';
+
+/**
+ * LA PAGE DES ÉTABLISSEMENTS ET DES COLLECTIVITÉS.
+ *
+ * Elle existe séparément de l'accueil parce qu'elle ne s'adresse pas à la même
+ * personne : un chef d'établissement, un chargé de mission d'une région, un
+ * responsable de mission locale. Ceux-là ne cherchent pas « un abonnement pour
+ * mon enfant », ils cherchent à savoir si l'outil tient dans leur cadre.
+ *
+ * Elle reprend donc les cinq publics de l'accueil, mais au complet, et ajoute
+ * deux choses que la page d'accueil ne peut pas porter : le constat de départ,
+ * et les formes possibles de collaboration.
+ *
+ * Toute la matière vient du pitch d'Aïda (`docs/sources/Pitch.docx`). Rien n'y
+ * est inventé : ce qui n'est pas encore vrai — les tuteurs humains — est
+ * annoncé comme prévu, jamais comme disponible.
+ */
+export const dynamic = 'force-dynamic';
+
+const AUDIENCES = ['schools', 'region', 'mission', 'university', 'social'] as const;
+
+export default async function SchoolsPage() {
+  const { client } = await getOptionalUser();
+  const { locale, t } = await getPage(client);
+  const settings = await getSiteSettings(client);
+
+  return (
+    <SiteShell client={client} locale={locale} settings={settings} t={t}>
+      <section className="ol-section-band">
+        <div className="ol-container ol-stack ol-measure">
+          <h1>{t('schools.page.title')}</h1>
+          <p className="ol-prose">{t('schools.page.intro')}</p>
+        </div>
+      </section>
+
+      <section className="ol-container ol-section-block">
+        <div className="ol-stack">
+          <h2>{t('site.schools.title')}</h2>
+          <div className="ol-grid">
+            {AUDIENCES.map((audience) => (
+              <article className="ol-card ol-stack ol-stack--tight" key={audience}>
+                <h3 className="ol-card-title">{t(`site.schools.${audience}.title`)}</h3>
+                <p className="ol-prose">{t(`site.schools.${audience}.body`)}</p>
+              </article>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="ol-section-band">
+        <div className="ol-container ol-stack ol-measure">
+          <h2>{t('schools.page.how.title')}</h2>
+          <p className="ol-prose">{t('schools.page.how.body')}</p>
+        </div>
+      </section>
+
+      <section className="ol-container ol-section-block">
+        <div className="ol-stack ol-measure">
+          <h2>{t('schools.page.contact.title')}</h2>
+          <p className="ol-prose">{t('schools.page.contact.body')}</p>
+          <p>
+            <Link className="ol-button" href="/demo">
+              {t('site.cta.demo')}
+            </Link>
+          </p>
+        </div>
+      </section>
+    </SiteShell>
+  );
+}
