@@ -74,3 +74,36 @@ test('le traducteur résout le pluriel avec la langue demandée', () => {
   const en = createTranslator({ strings: { k: BADGES_EN }, locale: 'en' });
   expect(en('k', { earned: 0, total: 1 })).toBe('0 badges earned out of 1');
 });
+
+test('un nombre passe par Intl.NumberFormat : « 1 000 » en français, « 1,000 » en anglais', () => {
+  // En français, le séparateur des milliers est une espace fine insécable
+  // (U+202F) : « 1 000 » ne se coupe jamais en fin de ligne.
+  expect(formatMessage(SCORE, { correct: 1000, total: 1200 }, 'fr')).toBe(
+    'Tu as réussi 1\u202f000 questions sur 1\u202f200.',
+  );
+  expect(formatMessage(BADGES_EN, { earned: 1000, total: 1200 }, 'en')).toBe(
+    '1,000 badges earned out of 1,200',
+  );
+
+  // `#` est une quantité : formaté même quand l'écran l'a passé en chaîne.
+  expect(formatMessage(SCORE, { correct: '1000', total: 2 }, 'fr')).toBe(
+    'Tu as réussi 1\u202f000 questions sur 2.',
+  );
+
+  // Une variable simple reçue en CHAÎNE reste telle quelle : une version ou un
+  // code n'est pas une quantité, et « cgu-2026-01 » ne doit pas devenir autre
+  // chose.
+  expect(formatMessage('Version {version}', { version: '2026' }, 'fr')).toBe('Version 2026');
+});
+
+test('une variable héritée ne se résout jamais : {constructor} et {toString} restent tels quels', () => {
+  expect(formatMessage('{constructor} et {toString}', {}, 'fr')).toBe(
+    '{constructor} et {toString}',
+  );
+  expect(
+    formatMessage('{hasOwnProperty, plural, one {un} other {plusieurs}}', { total: 1 }, 'fr'),
+  ).toBe('{hasOwnProperty, plural, one {un} other {plusieurs}}');
+
+  // Une clé PROPRE portant ce nom, elle, est bien lue.
+  expect(formatMessage('{constructor}', { constructor: 'Aïda' }, 'fr')).toBe('Aïda');
+});

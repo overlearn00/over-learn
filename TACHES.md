@@ -858,3 +858,12 @@ avec les composants partagés, sur une page de chantier fermée par défaut.
   trois politiques et faire passer toute lecture d'équipe par des fonctions
   `security definer` journalisées, ou les garder en documentant pourquoi
   `/admin/familles` en a besoin
+- **Phase F — valider la syntaxe ICU quand un texte d'interface est
+  enregistré** (audit de la PR 19 — à ne pas démarrer sans l'accord
+  d'Ibrahima). Depuis la PR 19, un texte peut porter un pluriel
+  (`{count, plural, one {…} other {…}}`). Une accolade oubliée ou une branche
+  `other` manquante en administration et l'enfant verrait les accolades
+  brutes à l'écran. L'enregistrement d'un `ui_string` doit refuser : des
+  accolades déséquilibrées, un pluriel sans branche `other`, un sélecteur
+  inconnu. La règle a sa place en base (trigger ou fonction d'écriture), pour
+  qu'un import CSV ou un correctif direct soient tenus comme l'écran

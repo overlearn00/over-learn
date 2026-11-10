@@ -41,6 +41,38 @@ export type MessageVars = Readonly<Record<string, string | number>>;
 
 const PLURAL_HEAD = /^\s*(\w+)\s*,\s*plural\s*,([\s\S]*)$/;
 
+/**
+ * La valeur d'une variable — PROPRE à l'objet, jamais héritée.
+ *
+ * `name in vars` répondait vrai pour `{constructor}` ou `{toString}` : un texte
+ * qui contiendrait l'un de ces mots entre accolades aurait affiché le code
+ * source d'une fonction JavaScript au lieu de rester tel quel. `Object.hasOwn`
+ * ne regarde que les clés réellement passées par l'écran.
+ */
+function own(vars: MessageVars | undefined, name: string): string | number | undefined {
+  return vars && Object.hasOwn(vars, name) ? vars[name] : undefined;
+}
+
+/**
+ * UN NOMBRE S'ÉCRIT AVEC `Intl`, jamais à la main (règle du projet).
+ *
+ * `String(1000)` donne « 1000 » ; le français écrit « 1 000 », avec une espace
+ * fine insécable, et l'anglais « 1,000 ». Seules les valeurs de type `number`
+ * passent par ici : une chaîne reste telle que l'écran l'a donnée, parce
+ * qu'une version (« cgu-2026-01 ») ou un code n'est pas une quantité.
+ */
+function show(value: string | number, locale: string): string {
+  return typeof value === 'number' && Number.isFinite(value)
+    ? new Intl.NumberFormat(locale).format(value)
+    : String(value);
+}
+
+/** `#` est TOUJOURS une quantité : il passe par `Intl`, même reçu en chaîne. */
+function showCount(value: string | number, locale: string): string {
+  const number = typeof value === 'number' ? value : Number(value);
+  return Number.isFinite(number) ? new Intl.NumberFormat(locale).format(number) : String(value);
+}
+
 /** Rend l'indice de l'accolade fermante qui répond à celle de `start`. */
 function matchingBrace(text: string, start: number): number {
   let depth = 0;
@@ -133,21 +165,23 @@ export function formatMessage(
 
     if (plural) {
       const name = plural[1] ?? '';
-      const raw = vars?.[name];
+      const raw = own(vars, name);
       const branch =
         raw === undefined ? undefined : selectBranch(parseOptions(plural[2] ?? ''), raw, locale);
 
       if (branch === undefined) {
         out += template.slice(open, close + 1);
       } else {
-        out += formatMessage(branch.replaceAll('#', String(raw)), vars, locale);
+        out += formatMessage(
+          branch.replaceAll('#', showCount(raw as string | number, locale)),
+          vars,
+          locale,
+        );
       }
     } else {
       const name = inner.trim();
-      out +=
-        /^\w+$/.test(name) && vars && name in vars
-          ? String(vars[name])
-          : template.slice(open, close + 1);
+      const value = /^\w+$/.test(name) ? own(vars, name) : undefined;
+      out += value === undefined ? template.slice(open, close + 1) : show(value, locale);
     }
 
     i = close + 1;
