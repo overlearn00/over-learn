@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { authErrorKey } from '../lib/errors';
 import { adminClient } from './helpers';
 
 /**
@@ -106,14 +107,54 @@ test('inscription fermée : le site le dit, et propose la démonstration', async
     await expect(page.getByRole('link', { name: 'Essayer la démo' }).first()).toBeVisible();
     await expect(page.getByRole('link', { name: 'Créer un compte' })).toHaveCount(0);
 
+    // L'écran de connexion ne propose plus une porte close.
+    await page.goto('/connexion');
+    await expect(
+      page.getByRole('link', { name: 'Pas encore de compte ? Essayez la démo' }),
+    ).toBeVisible();
+    await expect(page.getByRole('link', { name: 'En créer un' })).toHaveCount(0);
+
     // La page d'inscription existe toujours, et explique.
     await page.goto('/inscription');
     await expect(
       page.getByRole('heading', { name: 'Les inscriptions ne sont pas encore ouvertes' }),
     ).toBeVisible();
     await expect(page.getByLabel('Adresse électronique')).toHaveCount(0);
+
+    /*
+     * LE CAS D'AÏDA, de bout en bout.
+     *
+     * Elle a envoyé le formulaire pendant que l'inscription était fermée côté
+     * Supabase. GoTrue répond `signup_disabled`, l'action redirige ici avec la
+     * clé traduite, et l'écran doit dire ce qui s'est passé ET par où passer —
+     * au lieu de « L'opération n'a pas abouti. Réessayez. », qui invitait à
+     * refaire ce qui venait d'échouer.
+     */
+    await page.goto('/inscription?e=auth.error.signUpClosed');
+    await expect(
+      page.getByText('Les inscriptions ouvrent bientôt. En attendant, essayez la démo.'),
+    ).toBeVisible();
+    await page.getByRole('link', { name: 'Essayer la démo' }).first().click();
+    await expect(page).toHaveURL(/\/demo$/);
   } finally {
     // Les parcours suivants créent des comptes : on rouvre, quoi qu'il arrive.
     await service.from('app_settings').update({ value: true }).eq('key', 'public_signup_open');
   }
+});
+
+/**
+ * Le code de refus de GoTrue doit avoir sa traduction.
+ *
+ * Test unitaire : c'est une table de correspondance, elle n'a besoin ni de
+ * navigateur ni de base. Et c'est précisément la ligne qui manquait — un code
+ * absent de la table retombe sur le message de repli, qui déguise une décision
+ * de produit en panne.
+ */
+test('un refus d’inscription de GoTrue a son message, pas le repli', () => {
+  expect(authErrorKey({ code: 'signup_disabled' } as never)).toBe('auth.error.signUpClosed');
+  expect(authErrorKey({ code: 'email_provider_disabled' } as never)).toBe(
+    'auth.error.signUpClosed',
+  );
+  // Témoin : un code inconnu doit, lui, retomber sur le repli.
+  expect(authErrorKey({ code: 'quelque_chose_dinconnu' } as never)).toBe('auth.error.generic');
 });

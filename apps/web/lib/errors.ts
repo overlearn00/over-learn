@@ -58,6 +58,11 @@ const AUTH_CODES: Record<string, string> = {
   weak_password: 'auth.error.weakPassword',
   validation_failed: 'auth.error.invalidEmail',
   email_address_invalid: 'auth.error.invalidEmail',
+  // Inscription publique fermée côté Supabase. Sans cette ligne, le refus
+  // retombait sur « L'opération n'a pas abouti. Réessayez. » — un message qui
+  // invite à refaire ce qui vient d'échouer, et qui ne peut pas réussir.
+  signup_disabled: 'auth.error.signUpClosed',
+  email_provider_disabled: 'auth.error.signUpClosed',
   over_email_send_rate_limit: 'auth.error.rateLimit',
   over_request_rate_limit: 'auth.error.rateLimit',
   same_password: 'auth.error.generic',

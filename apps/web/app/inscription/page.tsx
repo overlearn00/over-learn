@@ -27,11 +27,18 @@ export default async function SignUpPage({
    * d'authentification du projet Supabase. Celui-ci décide seulement de ce
    * que le site raconte — et ce qu'il raconte ici, c'est pourquoi, et par où
    * passer en attendant.
+   *
+   * La zone de message est là aussi : quand quelqu'un arrive ici APRÈS que
+   * GoTrue a refusé son inscription, il doit lire pourquoi son envoi n'est pas
+   * passé, et pas seulement une page qui a changé sous ses yeux.
    */
   if (!settings.signUpOpen) {
     return (
       <Shell brandPanel={<AuthPanel t={t} />} client={client} locale={locale} narrow t={t}>
         <h1>{t('signup.closed.title')}</h1>
+
+        <FormStatus errorKey={e} t={t} />
+
         <p className="ol-prose">{t('signup.closed.body')}</p>
         <nav className="ol-row">
           <Link className="ol-button ol-button--primary" href="/demo">
