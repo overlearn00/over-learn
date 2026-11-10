@@ -103,6 +103,7 @@
   --text-card-title: clamp(1.25rem, 1.15rem + 0.5vw, 1.375rem);
   --text-title: clamp(1.375rem, 1.1rem + 1.4vw, 1.625rem);
   --text-display: clamp(1.5rem, 1.05rem + 2.2vw, 1.875rem);
+  --text-hero: clamp(2rem, 1.2rem + 3.6vw, 3.5rem);
   --leading-body: 1.6;
   --leading-reading: 1.9;
   --leading-title: 1.2;

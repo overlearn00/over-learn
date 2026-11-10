@@ -4,6 +4,7 @@ import type { SupabaseClient } from '@over-learn/db';
 import type { Locale, Translator } from '@over-learn/i18n';
 import { Logo } from '@/components/logo';
 import { LanguageSelect } from '@/components/language-select';
+import { SiteNav } from '@/components/site-nav';
 import { getActiveLanguages } from '@/lib/i18n';
 import type { SiteSettings } from '@/lib/site';
 
@@ -51,45 +52,53 @@ export async function SiteShell({
             <Logo name={t('app.name')} />
           </Link>
 
-          <nav aria-label={t('site.nav.label')} className="ol-site-nav">
-            <Link className="ol-site-nav__link" href="/#comment">
-              {t('site.nav.how')}
-            </Link>
-            <Link className="ol-site-nav__link" href="/#parents">
-              {t('site.nav.parents')}
-            </Link>
-            <Link className="ol-site-nav__link" href="/etablissements">
-              {t('site.nav.schools')}
-            </Link>
-            <Link className="ol-site-nav__link" href="/#tarifs">
-              {t('site.nav.pricing')}
-            </Link>
-          </nav>
-
-          <div className="ol-site-header__end">
-            {languages.length > 1 ? (
-              <LanguageSelect
-                label={t('common.language')}
-                languages={languages}
-                locale={locale}
-                submitLabel={t('common.save')}
-              />
-            ) : null}
-
-            <Link className="ol-site-nav__link" href="/connexion">
-              {t('site.nav.signIn')}
-            </Link>
-
-            {settings.signUpOpen ? (
-              <Link className="ol-button ol-button--accent" href="/inscription">
-                {t('welcome.cta.signUp')}
+          {/* Sous 768 px, tout ce qui suit se replie derrière un bouton.
+              Au-dessus, c'est une barre ordinaire — même balisage, c'est le
+              CSS qui change, donc il n'y a pas deux navigations à tenir. */}
+          <SiteNav label={t('site.nav.label')}>
+            <nav aria-label={t('site.nav.label')} className="ol-site-nav">
+              <Link className="ol-site-nav__link" href="/#comment">
+                {t('site.nav.how')}
               </Link>
-            ) : (
-              <Link className="ol-button ol-button--accent" href="/demo">
-                {t('site.cta.demo')}
+              <Link className="ol-site-nav__link" href="/#parents">
+                {t('site.nav.parents')}
               </Link>
-            )}
-          </div>
+              <Link className="ol-site-nav__link" href="/etablissements">
+                {t('site.nav.schools')}
+              </Link>
+              <Link className="ol-site-nav__link" href="/#tarifs">
+                {t('site.nav.pricing')}
+              </Link>
+            </nav>
+
+            <div className="ol-site-header__end">
+              {languages.length > 1 ? (
+                <LanguageSelect
+                  label={t('common.language')}
+                  languages={languages}
+                  locale={locale}
+                  submitLabel={t('common.save')}
+                />
+              ) : null}
+
+              <Link className="ol-site-nav__link" href="/connexion">
+                {t('site.nav.signIn')}
+              </Link>
+
+              {/* AU CONTOUR, et non en corail. Le corail de l'écran est celui
+                  du bandeau — l'appel à l'action principal de la page. Deux
+                  aplats corail et aucun ne dit plus « c'est par là ». */}
+              {settings.signUpOpen ? (
+                <Link className="ol-button" href="/inscription">
+                  {t('welcome.cta.signUp')}
+                </Link>
+              ) : (
+                <Link className="ol-button" href="/demo">
+                  {t('site.cta.demo')}
+                </Link>
+              )}
+            </div>
+          </SiteNav>
         </div>
       </header>
 

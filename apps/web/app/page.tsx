@@ -2,7 +2,6 @@ import Link from 'next/link';
 import { formatPriceFromCents } from '@over-learn/i18n';
 import { DemoHome } from '@/components/demo-home';
 import { Icon, type IconName } from '@/components/icon';
-import { Logo } from '@/components/logo';
 import { SampleQuestion } from '@/components/sample-question';
 import { SiteShell } from '@/components/site-shell';
 import { getActiveSubjects } from '@/lib/content';
@@ -62,23 +61,29 @@ export default async function WelcomePage() {
       <section className="ol-section-band">
         <div className="ol-container ol-split">
           <div className="ol-stack">
-            <p>
-              <Logo display name={t('app.name')} />
-            </p>
-            <h1>{t('welcome.tagline')}</h1>
+            {/* Pas de logotype ici : il est déjà dans la barre, à dix
+                centimètres au-dessus. Deux fois le même nom ne renforce pas
+                une marque, il repousse la promesse sous la ligne de
+                flottaison. */}
+            <h1 className="ol-hero-title">{t('welcome.tagline')}</h1>
             <p className="ol-prose">{t('welcome.intro')}</p>
 
+            {/* LE SEUL APLAT CORAIL DE LA PAGE. La barre du haut porte le même
+                appel, mais au contour : c'est ici qu'on décide. */}
             <p className="ol-row">
               {userId ? (
-                <Link className="ol-button ol-button--primary" href="/espace-parent">
+                <Link className="ol-button ol-button--accent ol-button--tall" href="/espace-parent">
                   {t('nav.parentArea')}
                 </Link>
               ) : (
                 <>
-                  <Link className="ol-button ol-button--primary" href="/demo">
-                    {t('site.cta.demo')}
+                  <Link
+                    className="ol-button ol-button--accent ol-button--tall"
+                    href={settings.signUpOpen ? '/inscription' : '/demo'}
+                  >
+                    {settings.signUpOpen ? t('welcome.cta.signUp') : t('site.cta.demo')}
                   </Link>
-                  <Link className="ol-button" href="/connexion">
+                  <Link className="ol-button ol-button--tall" href="/connexion">
                     {t('welcome.cta.signIn')}
                   </Link>
                 </>

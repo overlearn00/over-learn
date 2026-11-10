@@ -2106,3 +2106,100 @@
     }
   }
 }
+
+/* ---------------------------------------------------------------------------
+   REVUE DE LA PHASE C — en-tête repliable, bandeau, page établissements.
+   --------------------------------------------------------------------------- */
+@layer components {
+  /* ----------------------------------------------------- en-tête repliable
+     Sous 768 px : une ligne, un bouton, et tout le reste dans un panneau posé
+     sous la barre. Au-dessus : le bouton disparaît et le panneau redevient une
+     barre ordinaire. Un seul balisage, deux mises en page. */
+  .ol-site-nav__toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-inline-size: var(--ol-size-touch-target);
+    min-block-size: var(--ol-size-touch-target);
+    border: var(--ol-border-control) solid var(--ol-button-secondary-border);
+    border-radius: var(--ol-button-radius);
+    background-color: var(--ol-button-secondary-bg);
+    color: var(--ol-button-secondary-fg);
+    cursor: pointer;
+  }
+
+  .ol-site-nav__panel {
+    display: none;
+    flex-direction: column;
+    gap: var(--spacing-stack-sm);
+    /* Posé PAR-DESSUS la page, et non inséré dedans : un panneau qui pousse le
+       contenu fait sauter la page sous le doigt au moment où l'on vise un
+       lien. */
+    position: absolute;
+    inset-inline: 0;
+    inset-block-start: 100%;
+    z-index: 20;
+    padding: var(--spacing-panel-padding);
+    background-color: var(--color-surface-card);
+    border-block-end: var(--ol-border-hairline) solid var(--color-border-subtle);
+    box-shadow: var(--ol-menu-shadow);
+  }
+
+  .ol-site-nav-zone[data-open='true'] .ol-site-nav__panel {
+    display: flex;
+  }
+
+  /* Dans le panneau, les rubriques s'empilent : quatre liens côte à côte sur
+     375 px redeviendraient trois lignes. */
+  .ol-site-nav-zone[data-open='true'] .ol-site-nav {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-stack-xs);
+  }
+
+  .ol-site-nav-zone[data-open='true'] .ol-site-header__end {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  @media (width >= theme(--breakpoint-md)) {
+    /* Le bouton n'a plus lieu d'être, et le panneau redevient une barre. */
+    .ol-site-nav__toggle {
+      display: none;
+    }
+
+    .ol-site-nav-zone {
+      display: contents;
+    }
+
+    .ol-site-nav__panel {
+      display: contents;
+    }
+  }
+
+  /* ----------------------------------------------------- titre d'accroche
+     De 44 px sur un téléphone à 56 px sur un grand écran. L'ancienne taille
+     (26 px, celle d'un titre de section) ne faisait pas la différence entre la
+     promesse du produit et un intertitre. */
+  .ol-hero-title {
+    font-family: var(--font-heading);
+    font-size: var(--text-hero);
+    line-height: var(--leading-title);
+    letter-spacing: var(--ol-tracking-title);
+    font-weight: var(--ol-weight-bold);
+  }
+
+  /* ----------------------------------------------------- cartes plus larges
+     Sur la page des établissements, cinq cartes à 16 rem donnent cinq colonnes
+     étroites sur un grand écran. Celles-ci respirent. */
+  .ol-grid--roomy {
+    grid-template-columns: repeat(auto-fit, minmax(var(--ol-form-measure), 1fr));
+    gap: var(--spacing-stack-lg);
+  }
+
+  .ol-illustration-figure {
+    inline-size: 100%;
+    max-inline-size: var(--ol-form-measure);
+    block-size: auto;
+  }
+}

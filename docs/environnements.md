@@ -112,6 +112,24 @@ l'application, elle, est faite par Vercel et non par le runner.
 > `… / ci / e2e` : les jobs d'un workflow appelé sont préfixés par le workflow
 > appelant.
 
+### Où tourne le serveur de l'application
+
+`apps/web/vercel.json` épingle la région de calcul :
+
+```json
+{ "regions": ["cdg1"] }
+```
+
+`cdg1` est Paris. Sans cette ligne, Vercel place les fonctions dans sa région
+par défaut (Washington), et la promesse de la page d'accueil — « Hébergé en
+France » — ne serait vraie que de la BASE. Or le serveur de l'application lit
+les prénoms des enfants et les adresses des familles à chaque rendu : il est
+tout autant concerné.
+
+La base, elle, est déjà en EU (`eu-west-3`, Paris) depuis la création du
+projet Supabase. Les deux moitiés sont maintenant dans le même pays, et la
+phrase du site est exacte.
+
 ### Règle de fusion : qui signe le commit de fusion
 
 **On ne fusionne JAMAIS une pull request depuis l'interface de GitHub ni avec

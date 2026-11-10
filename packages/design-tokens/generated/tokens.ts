@@ -562,6 +562,12 @@ export const modelessTokens = [
   },
   {
     "group": "typography",
+    "token": "text.hero",
+    "cssVar": "--text-hero",
+    "value": "clamp(2rem, 1.2rem + 3.6vw, 3.5rem)"
+  },
+  {
+    "group": "typography",
     "token": "leading.body",
     "cssVar": "--leading-body",
     "value": "1.6"
