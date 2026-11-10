@@ -1,3 +1,4 @@
+import { AuthPanel } from '@/components/auth-panel';
 import { Shell } from '@/components/shell';
 import { Field, FormStatus, Submit } from '@/components/ui';
 import { getPage } from '@/lib/i18n';
@@ -21,7 +22,7 @@ export default async function NewPasswordPage({
   const { locale, t } = await getPage(client, state.locale);
 
   return (
-    <Shell client={client} locale={locale} narrow signedIn t={t}>
+    <Shell brandPanel={<AuthPanel t={t} />} client={client} locale={locale} narrow signedIn t={t}>
       <h1>{t('auth.reset.update.title')}</h1>
 
       <FormStatus errorKey={e} t={t} />
@@ -43,7 +44,7 @@ export default async function NewPasswordPage({
           name="password_confirmation"
           type="password"
         />
-        <Submit label={t('auth.reset.update.submit')} variant="primary" />
+        <Submit label={t('auth.reset.update.submit')} variant="accent" />
       </form>
     </Shell>
   );

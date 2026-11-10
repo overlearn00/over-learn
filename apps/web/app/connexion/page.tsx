@@ -1,9 +1,11 @@
 import Link from 'next/link';
+import { AuthPanel } from '@/components/auth-panel';
 import { Shell } from '@/components/shell';
 import { Field, FormStatus, Submit } from '@/components/ui';
 import { getPage } from '@/lib/i18n';
 import { internalPath } from '@/lib/safe-next';
 import { getOptionalUser } from '@/lib/session';
+import { getSiteSettings } from '@/lib/site';
 import { signInAction } from '@/app/auth/actions';
 
 export const dynamic = 'force-dynamic';
@@ -16,9 +18,10 @@ export default async function SignInPage({
   const { e, ok, next } = await searchParams;
   const { client } = await getOptionalUser();
   const { locale, t } = await getPage(client);
+  const settings = await getSiteSettings(client);
 
   return (
-    <Shell client={client} locale={locale} narrow t={t}>
+    <Shell brandPanel={<AuthPanel t={t} />} client={client} locale={locale} narrow t={t}>
       <h1>{t('auth.signIn.title')}</h1>
 
       <FormStatus errorKey={e} successKey={ok} t={t} />
@@ -39,11 +42,18 @@ export default async function SignInPage({
           name="password"
           type="password"
         />
-        <Submit label={t('auth.signIn.submit')} variant="primary" />
+        <Submit label={t('auth.signIn.submit')} variant="accent" />
       </form>
 
       <nav className="ol-row">
-        <Link href="/inscription">{t('auth.signIn.noAccount')}</Link>
+        {/* « Pas encore de compte ? En créer un » mène à une porte close tant
+            que l'inscription est fermée. On propose alors la démonstration,
+            qui est la vraie destination du moment. */}
+        {settings.signUpOpen ? (
+          <Link href="/inscription">{t('auth.signIn.noAccount')}</Link>
+        ) : (
+          <Link href="/demo">{t('auth.signIn.tryDemo')}</Link>
+        )}
         <Link href="/mot-de-passe-oublie">{t('auth.signIn.forgotPassword')}</Link>
       </nav>
     </Shell>

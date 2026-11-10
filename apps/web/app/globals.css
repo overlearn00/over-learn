@@ -31,6 +31,10 @@
        l'utilisateur. En pourcentage et non en rem, sinon le calcul serait
        récursif. */
     font-size: calc(100% * var(--ol-text-scale));
+    /* La barre du site est collante : sans cette réserve, un lien d'ancre
+       (« Tarifs », « Comment ça marche ») amène la cible SOUS la barre, et le
+       titre qu'on venait lire est le seul élément caché de l'écran. */
+    scroll-padding-block-start: var(--ol-nav-height);
     /* Jamais left/right : la mise en page doit survivre au passage en RTL.
        Et jamais `justify` : les « rivières » blanches d'un texte justifié sont
        l'un des pièges de lecture les mieux documentés. */
@@ -1270,6 +1274,21 @@
     gap: var(--spacing-inline-sm);
   }
 
+  /* Choix de la langue : le globe et la liste sur UNE ligne.
+     `.ol-input` pose `inline-size: 100%`, ce qui convient à un champ de
+     formulaire et pas du tout à une liste posée dans une barre : la liste
+     prenait toute la largeur et chassait le globe à la ligne au-dessus. */
+  .ol-language {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-inline-sm);
+  }
+
+  .ol-language__select {
+    inline-size: auto;
+    min-inline-size: 0;
+  }
+
   /* ----------------------------------------------------- menu replié
      Un `<details>` et non un bouton piloté par du JavaScript : il s'ouvre au
      clavier, s'annonce comme un groupe dépliable, et marche sans JavaScript.
@@ -1558,5 +1577,302 @@
       border-radius: var(--ol-menu-radius);
       font-size: var(--text-label);
     }
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   SITE PUBLIC (design v2, phase C).
+
+   Ces classes ne servent QU'aux pages publiques : accueil, établissements,
+   démonstration, écrans de connexion. Elles sont séparées du reste parce
+   qu'elles répondent à un besoin que l'application n'a pas — convaincre
+   quelqu'un qui ne sait pas encore ce qu'il regarde — et qu'elles emploient
+   donc des rythmes plus larges : bandes alternées, titres fluides, colonnes
+   qui se séparent sur grand écran.
+
+   Rien n'y est écrit en dur : les largeurs viennent des points de rupture en
+   tokens, les couleurs des tokens semantic, les espacements de l'échelle.
+   --------------------------------------------------------------------------- */
+@layer components {
+  .ol-site {
+    display: flex;
+    flex-direction: column;
+    min-block-size: 100dvh;
+  }
+
+  .ol-site > main {
+    flex: 1;
+  }
+
+  /* ----------------------------------------------------- barre de navigation */
+  .ol-site-header {
+    border-block-end: var(--ol-border-hairline) solid var(--color-border-subtle);
+    background-color: var(--color-surface-card);
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 10;
+  }
+
+  .ol-site-header__inner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--spacing-inline-md);
+    justify-content: space-between;
+    padding-block: var(--spacing-stack-sm);
+  }
+
+  .ol-site-header__end {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--spacing-inline-sm);
+  }
+
+  /* Les quatre entrées de rubrique disparaissent sous 768 px : la barre
+     garderait sinon deux lignes à elle seule sur un téléphone. Elles ne sont
+     pas perdues — ce sont des ancres vers des sections que la page déroule de
+     toute façon, et le pied de page reprend les destinations réelles. */
+  .ol-site-nav {
+    display: none;
+    gap: var(--spacing-inline-md);
+  }
+
+  @media (width >= theme(--breakpoint-md)) {
+    .ol-site-nav {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+  }
+
+  .ol-site-nav__link {
+    color: var(--color-text-primary);
+    text-decoration: none;
+    min-block-size: var(--ol-size-touch-target);
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .ol-site-nav__link:hover {
+    text-decoration: underline;
+  }
+
+  /* ----------------------------------------------------- rythme des sections
+     Une bande sur deux prend le fond crème : c'est ce qui donne à une longue
+     page de vente une structure lisible sans ajouter un seul trait. */
+  .ol-section-block {
+    padding-block: var(--spacing-stack-xl);
+  }
+
+  .ol-section-band {
+    background-color: var(--color-surface-sunken);
+    padding-block: var(--spacing-stack-xl);
+  }
+
+  /* Colonne de lecture : la même mesure que le texte courant du produit. */
+  .ol-measure {
+    max-inline-size: var(--ol-prose-measure);
+  }
+
+  /* Deux colonnes à partir de 1024 px, une seule en dessous. Le contenu passe
+     AVANT l'illustration dans le document : sur un téléphone, on lit la
+     promesse, pas le cadre du téléphone. */
+  .ol-split {
+    display: grid;
+    /* `minmax(0, 1fr)` et non la colonne implicite : une colonne `auto` prend
+       la largeur de son contenu le plus large, et le cadre de téléphone fait
+       375 px de large par construction. Sur un écran de 375 px, la colonne
+       débordait donc de la gouttière. */
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--spacing-stack-lg);
+    align-items: center;
+  }
+
+  @media (width >= theme(--breakpoint-lg)) {
+    .ol-split {
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: var(--spacing-stack-xl);
+    }
+  }
+
+  /* ----------------------------------------------------- cadre de téléphone
+     Ce n'est pas une image : c'est l'écran de l'élève, rendu avec ses vraies
+     classes, posé dans un cadre. Une capture vieillit le jour où l'écran
+     change ; ce balisage suit. */
+  .ol-phone {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--spacing-stack-sm);
+  }
+
+  .ol-phone__screen {
+    inline-size: var(--ol-preview-width);
+    max-inline-size: 100%;
+    border: var(--ol-border-control) solid var(--color-border-strong);
+    border-radius: var(--radius-card);
+    overflow: hidden;
+    box-shadow: var(--ol-menu-shadow);
+    background-color: var(--color-surface-page);
+  }
+
+  /* L'accueil en figurant ne défile pas et ne prend pas toute la hauteur de
+     l'écran : il est posé dans un cadre, pas dans un téléphone. */
+  .ol-demo-home {
+    min-block-size: 0;
+  }
+
+  .ol-demo-home .ol-child__main {
+    padding-block-end: var(--spacing-page-top);
+  }
+
+  /* Une puce illustrée : l'icône garde sa taille, le texte prend le reste.
+     Avec `.ol-row`, le texte portait la mesure de lecture et passait à la
+     ligne SOUS l'icône dès que la colonne était étroite. */
+  .ol-bullet {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--spacing-inline-sm);
+  }
+
+  /* La cible est le TEXTE, pas « le span » : l'icône est elle aussi un span,
+     et `.ol-bullet > span` l'emportait sur `.ol-icon { flex: none }` par
+     spécificité — les deux se partageaient alors la largeur à parts égales. */
+  .ol-bullet__text {
+    flex: 1;
+  }
+
+  /* ----------------------------------------------------- les trois étapes */
+  .ol-steps {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: var(--spacing-stack-md);
+  }
+
+  @media (width >= theme(--breakpoint-md)) {
+    .ol-steps {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: var(--spacing-stack-lg);
+    }
+  }
+
+  .ol-steps__item {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-stack-xs);
+  }
+
+  /* Le chiffre est décoratif : l'ordre est déjà porté par la liste ordonnée,
+     que le lecteur d'écran annonce. D'où `aria-hidden` dans le balisage. */
+  .ol-steps__number {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    inline-size: var(--ol-size-touch-target);
+    block-size: var(--ol-size-touch-target);
+    border-radius: var(--radius-pill);
+    background-color: var(--color-surface-brand-subtle);
+    color: var(--color-text-brand);
+    font-family: var(--font-heading);
+    font-size: var(--text-card-title);
+    font-weight: var(--ol-weight-bold);
+  }
+
+  /* ----------------------------------------------------- questions fréquentes
+     Un `<details>` par question : ouvrable au clavier, annoncé comme dépliable,
+     et lisible sans JavaScript. Une liste de six questions toutes ouvertes
+     ferait trois écrans de défilement. */
+  .ol-faq {
+    border-block-end: var(--ol-border-hairline) solid var(--color-border-subtle);
+    padding-block: var(--spacing-stack-sm);
+  }
+
+  .ol-faq > summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--spacing-inline-sm);
+    min-block-size: var(--ol-size-touch-target);
+    cursor: pointer;
+    list-style: none;
+    font-weight: var(--ol-weight-medium);
+  }
+
+  .ol-faq > summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .ol-faq[open] > summary .ol-icon {
+    transform: rotate(0.5turn);
+  }
+
+  /* ----------------------------------------------------- pied de page indigo */
+  .ol-site-footer {
+    background-color: var(--ol-nav-bg);
+    color: var(--color-text-on-inverse);
+    padding-block: var(--spacing-stack-lg);
+  }
+
+  .ol-site-footer__inner {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--spacing-stack-md);
+    justify-content: space-between;
+  }
+
+  .ol-site-footer__links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--spacing-inline-md);
+  }
+
+  .ol-site-footer a {
+    color: var(--color-text-on-inverse);
+  }
+
+  /* ----------------------------------------------------- écrans de connexion
+     Deux colonnes à partir de 1024 px : le panneau de marque à gauche, le
+     formulaire à droite. En dessous, le panneau disparaît — sur un téléphone,
+     tout ce qui précède le premier champ repousse le formulaire. */
+  .ol-auth__panel {
+    display: none;
+  }
+
+  @media (width >= theme(--breakpoint-lg)) {
+    .ol-auth {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      align-items: center;
+      /* 70 % de la hauteur visible, et non 100 % : la barre du haut occupe déjà
+         le reste, et `100dvh` ferait apparaître une barre de défilement sur un
+         écran court pour un formulaire de deux champs. Sans hauteur minimale,
+         le panneau se réduit à la hauteur de ses trois lignes et se lit comme
+         une bannière posée là, pas comme une colonne. */
+      min-block-size: 70dvh;
+    }
+
+    .ol-auth__panel {
+      display: flex;
+      align-items: center;
+      align-self: stretch;
+      padding-inline: var(--spacing-stack-lg);
+      padding-block: var(--spacing-stack-xl);
+      background-color: var(--ol-nav-bg);
+      color: var(--color-text-on-inverse);
+    }
+
+    .ol-auth__panel .ol-prose {
+      color: var(--color-text-on-inverse);
+    }
+  }
+
+  .ol-auth__tagline {
+    font-family: var(--font-heading);
+    font-size: var(--text-title);
+    line-height: var(--leading-title);
   }
 }

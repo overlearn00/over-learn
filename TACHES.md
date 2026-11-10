@@ -118,17 +118,27 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       `git push`, documentée dans `docs/environnements.md`), et un workflow qui
       ne peut plus attendre indéfiniment — `--no-wait` puis interrogation de
       l'API Vercel, échec au bout de dix minutes ou dès l'état `ERROR`
-- [ ] **Phase B — fondations visuelles** (branche `feat/design-v2-fondations`) :
-      quatre points de rupture en tokens (375/768/1024/1440), conteneur de
-      1 200 px, grille de 12 colonnes, échelle de titres en `clamp()`, texte
-      borné à 65 caractères, tokens d'ombre (couleur dépendante du mode), icônes
-      `lucide-react` par un registre fermé, barre du haut refaite (logotype une
-      fois, langue compacte sans « Enregistrer », menu de compte), et trois
-      coquilles — enfant, parent, administration — qui passent de barre à
-      colonne latérale à 1024 px. ADR 0041.
-      **Non livré dans cette PR** : les intitulés des cinq groupes de la colonne
-      d'administration, qui demandent cinq clés `ui_strings`, donc une migration
-      — réservée à l'audit par la politique de fusion du plan
+- [x] 2026-11-10 — **Phase B en ligne** (PR 13, fusionnée, run Recette vert) :
+      la barre du haut, les trois coquilles et les fondations de mise en page
+      sont servies par `https://over-learn.vercel.app`
+      (détail : quatre points de rupture en tokens, conteneur de 1 200 px,
+      grille de 12 colonnes, échelle de titres en `clamp()`, texte borné à
+      65 caractères, tokens d'ombre, icônes `lucide-react` par un registre
+      fermé ; ADR 0041. **Non livré** : les intitulés des cinq groupes de la
+      colonne d'administration, qui demandent cinq clés `ui_strings`, donc une
+      migration — réservée à l'audit, et reportée à la phase F)
+- [ ] **Phase C — site public** (branche `feat/design-v2-site-public`, PR en
+      attente d'audit car elle porte une migration) : accueil refait (bandeau
+      en deux colonnes avec l'écran de l'élève dans un cadre de téléphone,
+      trois étapes, question de reformulation jouable, section parents, cinq
+      publics d'établissements, tarif lu dans les réglages, six questions
+      fréquentes, pied de page indigo), page `/etablissements`, mode
+      démonstration `/demo` sans compte ni écriture, écrans de connexion en
+      deux colonnes avec panneau de marque, et fermeture des inscriptions
+      pilotée par le réglage `public_signup_open`. ADR 0042.
+      **Non livré** : l'adresse de contact de la page établissements (aucune
+      n'existe — en inventer une publierait une adresse morte), et la FAQ en
+      table ordonnée, qui appartient à la phase F
 - [ ] **Créer le compte Stripe en mode test** (Ibrahima) : seul parcours qui
       n'est pas vérifié de bout en bout — voir « phase 2, finitions »
 
