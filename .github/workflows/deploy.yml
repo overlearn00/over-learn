@@ -54,6 +54,10 @@ jobs:
   migrate:
     needs: ci
     runs-on: ubuntu-latest
+    # Un `db push` normal dure quelques secondes. Au-delà de vingt minutes, ce
+    # n'est plus une migration lente : c'est une commande qui attend quelque
+    # chose qui ne viendra pas.
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
 
@@ -99,17 +103,70 @@ jobs:
   deploy:
     needs: migrate
     runs-on: ubuntu-latest
+    # Le 2026-11-08, ce job a tourné SIX HEURES avant que GitHub ne le tue.
+    # `vercel deploy` attend par défaut la fin de la construction, et une
+    # construction que Vercel a refusée ne finit jamais : la commande attendait
+    # un état qui n'arrivait pas. Six heures de minutes d'Actions pour un
+    # déploiement qui n'a jamais eu lieu, et aucun message d'erreur.
+    timeout-minutes: 15
     environment:
       name: recette
       url: https://over-learn.vercel.app
     steps:
       - uses: actions/checkout@v7
 
+      # -----------------------------------------------------------------------
+      # Deux étapes au lieu d'une : on CRÉE le déploiement, puis on SURVEILLE
+      # son état. `--no-wait` rend la main tout de suite avec l'adresse ; c'est
+      # la boucle qui décide quand s'arrêter, et elle s'arrête toujours.
+      #
+      # Sans cela, un déploiement refusé (plan Hobby : l'auteur du commit doit
+      # être membre du dépôt privé) laisse la commande attendre indéfiniment, et
+      # le journal ne dit rien — l'échec ressemble à une construction lente.
+      # -----------------------------------------------------------------------
       - name: Déploiement
+        id: deploiement
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
         run: |
-          npx --yes vercel@64.2.0 deploy --prod --yes --archive=tgz \
-            --token "$VERCEL_TOKEN"
+          set -euo pipefail
+          url="$(npx --yes vercel@64.2.0 deploy --prod --yes --no-wait \
+            --archive=tgz --token "$VERCEL_TOKEN")"
+          echo "Déploiement créé : $url"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+
+      - name: Attente de la mise en ligne
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          URL: ${{ steps.deploiement.outputs.url }}
+        run: |
+          set -euo pipefail
+          host="${URL#https://}"
+          # Soixante tours de dix secondes : dix minutes. Une construction de
+          # cette application en prend deux, quatre quand une dépendance neuve
+          # vide le cache. Au-delà, ce n'est plus de la lenteur.
+          for _ in $(seq 1 60); do
+            body="$(curl -sS --fail-with-body \
+              -H "Authorization: Bearer $VERCEL_TOKEN" \
+              "https://api.vercel.com/v13/deployments/$host?teamId=$VERCEL_ORG_ID")"
+            state="$(jq -r '.readyState // .status // "INCONNU"' <<<"$body")"
+            echo "État : $state"
+            case "$state" in
+              READY)
+                echo "En ligne : $URL"
+                exit 0
+                ;;
+              ERROR | CANCELED)
+                # Le motif du refus, quand Vercel en donne un.
+                jq -r '.errorMessage // .errorCode // "aucun motif donné"' <<<"$body"
+                echo "::error::Déploiement $state — rien n'est en ligne."
+                exit 1
+                ;;
+            esac
+            sleep 10
+          done
+          echo "::error::Déploiement toujours « $state » après dix minutes."
+          exit 1

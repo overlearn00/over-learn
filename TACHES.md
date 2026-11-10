@@ -109,6 +109,15 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       de lecture existent. Les comparaisons maquette/écran sont dans
       `docs/screens/design-v1/comparaison-*.png`
 
+- [x] 2026-11-10 — **La fusion d'une PR se fait en local, jamais par GitHub.**
+      Le commit de fusion de la PR 13, créé par `gh pr merge`, portait l'auteur
+      `ibou1003` ; le plan Hobby de Vercel refuse un déploiement dont l'auteur
+      n'est pas membre du dépôt privé, et un dépôt privé sur ce plan n'accepte
+      aucun collaborateur. Le job `deploy` a attendu **six heures** sans un mot
+      d'erreur. Deux réponses : la règle de fusion (`git merge --no-ff` puis
+      `git push`, documentée dans `docs/environnements.md`), et un workflow qui
+      ne peut plus attendre indéfiniment — `--no-wait` puis interrogation de
+      l'API Vercel, échec au bout de dix minutes ou dès l'état `ERROR`
 - [ ] **Phase B — fondations visuelles** (branche `feat/design-v2-fondations`) :
       quatre points de rupture en tokens (375/768/1024/1440), conteneur de
       1 200 px, grille de 12 colonnes, échelle de titres en `clamp()`, texte

@@ -112,6 +112,36 @@ l'application, elle, est faite par Vercel et non par le runner.
 > `… / ci / e2e` : les jobs d'un workflow appelé sont préfixés par le workflow
 > appelant.
 
+### Règle de fusion : qui signe le commit de fusion
+
+**On ne fusionne JAMAIS une pull request depuis l'interface de GitHub ni avec
+`gh pr merge`.** La fusion se fait en local, puis se pousse :
+
+```bash
+git checkout main && git pull --ff-only
+git merge --no-ff <branche> && git push
+```
+
+**Pourquoi.** Une fusion faite par GitHub crée un commit dont l'auteur est le
+compte connecté — ici `ibou1003`, qui n'est pas propriétaire du projet Vercel.
+Le plan Hobby de Vercel **refuse** un déploiement dont l'auteur du commit n'est
+pas membre du dépôt privé, et un dépôt privé sur ce plan n'accepte aucun
+collaborateur. Le déploiement part alors dans un état qui ne se résout jamais :
+le 2026-11-08, le job `deploy` a attendu **six heures** avant que GitHub ne le
+tue, sans un mot d'erreur dans le journal.
+
+Une fusion locale, elle, porte l'identité configurée dans ce dépôt — celle du
+propriétaire :
+
+```bash
+git config user.email   # doit répondre overlearn00@gmail.com
+```
+
+Le workflow ne se contente plus de faire confiance : il crée le déploiement
+avec `--no-wait`, puis interroge l'API de Vercel toutes les dix secondes et
+échoue au bout de dix minutes, ou dès que l'état devient `ERROR` ou `CANCELED`.
+Un déploiement refusé coûte désormais dix minutes, pas six heures.
+
 ### Les six secrets GitHub, pas à pas
 
 À créer **par Ibrahima**, dans
