@@ -136,6 +136,19 @@ insert into public.ui_strings (key, lang, value, context) values
   ('admin.plans.stripe.none', 'fr', 'Pas encore de prix Stripe.', 'Formules : pas de prix'),
   ('admin.plans.stripe.none', 'en', 'No Stripe price yet.', 'Plans: no price'),
 
+  ('admin.plans.state.unsynced', 'fr', 'Non synchronisée', 'Formules : prix Stripe différent ou absent'),
+  ('admin.plans.state.unsynced', 'en', 'Not synced', 'Plans: Stripe price different or missing'),
+  ('admin.plans.state.synced', 'fr', 'Synchronisée', 'Formules : prix Stripe conforme'),
+  ('admin.plans.state.synced', 'en', 'Synced', 'Plans: Stripe price matches'),
+  ('admin.plans.resync', 'fr', 'Resynchroniser', 'Formules : action'),
+  ('admin.plans.resync', 'en', 'Resync', 'Plans: action'),
+  ('error.OL060', 'fr',
+   'La clé du prix Stripe ne peut plus changer : un prix existe déjà pour cette formule. Créez une nouvelle formule et retirez celle-ci de la vente.',
+   'Erreur : clé de prix Stripe gelée'),
+  ('error.OL060', 'en',
+   'The Stripe price key can no longer change: a price already exists for this plan. Create a new plan and take this one off sale.',
+   'Error: frozen Stripe price key'),
+
   -- ------------------------------------------------------ site public
   ('site.pricing.year', 'fr', '{price} par an', 'Tarifs : montant annuel'),
   ('site.pricing.year', 'en', '{price} per year', 'Pricing: yearly amount'),

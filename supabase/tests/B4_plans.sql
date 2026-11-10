@@ -4,11 +4,13 @@
 --   * lire une formule en préparation sans être administrateur ;
 --   * écrire une formule en étant parent, visiteur ou éditeur ;
 --   * mettre en vente une formule sans montant ;
---   * changer un prix sans laisser de trace au journal.
+--   * changer un prix sans laisser de trace au journal ;
+--   * supprimer une formule (elle se retire de la vente, elle ne disparaît pas) ;
+--   * changer la clé du prix Stripe une fois un prix créé.
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(14);
+select plan(19);
 
 -- ------------------------------------------------------------- fixtures
 insert into auth.users (
@@ -80,7 +82,13 @@ select throws_ok(
 -- Une mise à jour hors politique ne lève pas d'erreur : elle ne touche AUCUNE
 -- ligne. C'est le résultat qui se vérifie, plus bas, en tant que postgres.
 update public.plans set amount_cents = 1 where code = 'b4-en-vente';
-delete from public.plans where code = 'b4-en-vente';
+
+select throws_ok(
+  $$delete from public.plans where code = 'b4-en-vente'$$,
+  '42501',
+  null,
+  'Un parent ne supprime pas de formule'
+);
 
 -- ======================================================================
 -- 3. Un ÉDITEUR — membre d'équipe, mais pas administrateur
@@ -158,27 +166,60 @@ select throws_ok(
   'Un essai Stripe hors bornes est refusé'
 );
 
+-- Supprimer : refusé MÊME à un administrateur. Une formule supprimée laisserait
+-- chez Stripe un prix actif et des abonnés rattachés à une formule disparue.
+select throws_ok(
+  $$delete from public.plans where code = 'b4-en-preparation'$$,
+  '42501',
+  null,
+  'Même un administrateur ne supprime pas une formule : il la retire de la vente'
+);
+
+-- La clé du prix Stripe tant qu'AUCUN prix n'existe : elle se corrige encore.
+select lives_ok(
+  $$update public.plans set stripe_lookup_key = 'b4_cle_avant' where code = 'b4-en-vente'$$,
+  'Avant tout prix Stripe, la clé se corrige librement'
+);
+
+-- Un prix Stripe est créé (c'est la synchronisation qui l'écrit).
+update public.plans set stripe_price_id = 'price_b4_test' where code = 'b4-en-vente';
+
+select throws_ok(
+  $$update public.plans set stripe_lookup_key = 'b4_cle_apres' where code = 'b4-en-vente'$$,
+  'OL060',
+  null,
+  'Une fois un prix Stripe créé, la clé est gelée : l''ancien prix resterait actif sous l''ancienne clé'
+);
+
+select lives_ok(
+  $$update public.plans set amount_cents = 1300, stripe_lookup_key = 'b4_cle_avant'
+     where code = 'b4-en-vente'$$,
+  'Le reste se modifie toujours, et réécrire la MÊME clé ne bloque rien'
+);
+
 -- ======================================================================
 -- 5. Le journal
 -- ======================================================================
 reset role;
 
-select is(
-  (select details -> 'amount_cents' ->> 'to'
-     from public.admin_audit_log
-    where entity_type = 'plan' and entity_id = 'b4-en-vente' and action = 'plan_updated'
-    order by occurred_at desc
-    limit 1),
-  '1200',
+-- Dans une transaction, `now()` est figé : toutes les lignes du journal ont la
+-- même date. On cherche donc LA ligne attendue, pas « la dernière ».
+select ok(
+  exists (
+    select 1 from public.admin_audit_log
+     where entity_type = 'plan' and entity_id = 'b4-en-vente' and action = 'plan_updated'
+       and details -> 'amount_cents' ->> 'to' = '1300'
+  ),
   'Le changement de prix est au journal, avec la nouvelle valeur'
 );
 
-select is(
-  (select actor_id from public.admin_audit_log
-    where entity_type = 'plan' and entity_id = 'b4-en-vente' and action = 'plan_updated'
-    order by occurred_at desc
-    limit 1),
-  '00000000-0000-4000-8000-0000000b4a03'::uuid,
+select ok(
+  exists (
+    select 1 from public.admin_audit_log
+     where entity_type = 'plan' and entity_id = 'b4-en-vente' and action = 'plan_updated'
+       and details -> 'amount_cents' ->> 'to' = '1300'
+       and actor_id = '00000000-0000-4000-8000-0000000b4a03'::uuid
+  ),
   'Et il dit QUI l''a changé'
 );
 

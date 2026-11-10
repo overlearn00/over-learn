@@ -2,8 +2,9 @@
 
 import { redirect } from 'next/navigation';
 import { appUrl } from '@/lib/env';
+import { priceMatchesPlan } from '@/lib/plan-price';
 import { getPlanByCode } from '@/lib/plans';
-import { getStripe, findPriceId } from '@/lib/stripe';
+import { findActivePrice, getStripe } from '@/lib/stripe';
 import { requireUnlockedParent } from '@/lib/session';
 
 /**
@@ -27,9 +28,36 @@ export async function startCheckoutAction(formData: FormData): Promise<void> {
 
   const plan = await getPlanByCode(client, String(formData.get('plan') ?? ''));
   const lookupKey = plan?.isActive ? (plan.stripeLookupKey ?? '') : '';
-  const priceId = lookupKey ? await findPriceId(stripe, lookupKey) : null;
+  const price = lookupKey ? await findActivePrice(stripe, lookupKey) : null;
 
-  if (!priceId) redirect(`${back}?e=billing.no.price`);
+  if (!plan || !price) redirect(`${back}?e=billing.no.price`);
+
+  /*
+    LE PRIX FACTURÉ DOIT ÊTRE CELUI QU'ON A AFFICHÉ (audit de la PR 21).
+
+    L'écran a montré `plans.amount_cents` ; Stripe prélèverait le prix trouvé
+    par la clé. S'ils divergent — synchronisation ratée, Stripe absent au
+    moment d'enregistrer, prix modifié à la main dans Stripe —, on REFUSE de
+    partir au paiement plutôt que de faire payer à une famille un montant
+    qu'elle n'a pas lu. Le journal du serveur garde la trace, sans aucune donnée
+    personnelle : le code de la formule et les deux montants suffisent à
+    l'administration pour resynchroniser.
+  */
+  if (!priceMatchesPlan(price, plan)) {
+    console.error('[paiement] prix Stripe différent de la formule, paiement refusé', {
+      plan: plan.code,
+      price: price.id,
+      stripe: {
+        amount: price.unit_amount,
+        currency: price.currency,
+        interval: price.recurring?.interval,
+      },
+      formule: { amount: plan.amountCents, currency: plan.currency, interval: plan.interval },
+    });
+    redirect(`${back}?e=billing.no.price`);
+  }
+
+  const priceId = price.id;
 
   const { data: existing } = await client
     .from('subscriptions')

@@ -40,8 +40,16 @@ export function getStripe(): Stripe | null {
  * même clé, et le changement prend effet sans toucher au code.
  */
 export async function findPriceId(stripe: Stripe, lookupKey: string): Promise<string | null> {
+  return (await findActivePrice(stripe, lookupKey))?.id ?? null;
+}
+
+/** Le prix ACTIF qui porte cette clé de recherche, ou `null`. */
+export async function findActivePrice(
+  stripe: Stripe,
+  lookupKey: string,
+): Promise<Stripe.Price | null> {
   const prices = await stripe.prices.list({ lookup_keys: [lookupKey], active: true, limit: 1 });
-  return prices.data[0]?.id ?? null;
+  return prices.data[0] ?? null;
 }
 
 // ------------------------------------------------------------ formules

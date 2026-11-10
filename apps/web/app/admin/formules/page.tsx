@@ -1,10 +1,17 @@
 import Link from 'next/link';
-import { movePlanAction, savePlanAction, togglePlanAction } from '@/app/admin/formules/actions';
+import {
+  movePlanAction,
+  resyncPlanAction,
+  savePlanAction,
+  togglePlanAction,
+} from '@/app/admin/formules/actions';
 import { AdminShell } from '@/components/admin-shell';
 import { Card, Checkbox, Field, FormStatus, SelectField, Submit, TextArea } from '@/components/ui';
 import { stripeIsConfigured } from '@/lib/env';
 import { getPage } from '@/lib/i18n';
+import { planSyncState } from '@/lib/plan-price';
 import { listAllPlans, type PlanRow } from '@/lib/plans';
+import { findActivePrice, getStripe } from '@/lib/stripe';
 import { requireStaff } from '@/lib/staff';
 import { formatPriceFromCents } from '@over-learn/i18n';
 
@@ -49,6 +56,35 @@ export default async function PlansAdminPage({
   const { locale, t } = await getPage(client, state.locale);
 
   const plans = await listAllPlans(client);
+
+  /*
+    L'ÉTAT STRIPE DE CHAQUE FORMULE (audit de la PR 21, point 1).
+
+    Une formule n'est « synchronisée » que si le prix ACTIF pour sa clé est
+    bien celui qu'elle a enregistré, et dit le même montant, la même devise et
+    la même période. Sinon le paiement de cette formule est refusé — et l'écran
+    doit le montrer avant qu'une famille ne le découvre.
+
+    Lu à l'ouverture de l'écran, côté serveur, une requête Stripe par formule
+    vendable. Sans Stripe configuré, on ne peut rien vérifier : une formule
+    sans prix enregistré est « non synchronisée », les autres sans pastille.
+    Une formule sans montant ni clé n'a rien à synchroniser.
+  */
+  const stripe = getStripe();
+  const syncState = new Map(
+    await Promise.all(
+      plans.map(async (plan): Promise<[string, 'synced' | 'unsynced' | null]> => {
+        if (plan.amountCents === null || !plan.stripeLookupKey) return [plan.code, null];
+        if (!stripe) return [plan.code, plan.stripePriceId ? null : 'unsynced'];
+        try {
+          const active = await findActivePrice(stripe, plan.stripeLookupKey);
+          return [plan.code, planSyncState(active, plan)];
+        } catch {
+          return [plan.code, 'unsynced'];
+        }
+      }),
+    ),
+  );
   const editing: PlanRow | null = modifier
     ? (plans.find((plan) => plan.code === modifier) ?? null)
     : null;
@@ -108,6 +144,14 @@ export default async function PlansAdminPage({
                     {plan.isDemo ? (
                       <span className="ol-chip">{t('admin.plans.state.demo')}</span>
                     ) : null}
+                    {syncState.get(plan.code) === 'unsynced' ? (
+                      <span className="ol-chip ol-chip--alert">
+                        {t('admin.plans.state.unsynced')}
+                      </span>
+                    ) : null}
+                    {syncState.get(plan.code) === 'synced' ? (
+                      <span className="ol-chip ol-chip--ok">{t('admin.plans.state.synced')}</span>
+                    ) : null}
                   </p>
                 </div>
 
@@ -130,6 +174,15 @@ export default async function PlansAdminPage({
                       label={t(plan.isActive ? 'admin.plans.deactivate' : 'admin.plans.activate')}
                     />
                   </form>
+
+                  {/* Le recours, sur la formule même : tant qu'elle n'est pas
+                      resynchronisée, son paiement est refusé. */}
+                  {syncState.get(plan.code) === 'unsynced' && stripe ? (
+                    <form action={resyncPlanAction}>
+                      <input name="code" type="hidden" value={plan.code} />
+                      <Submit label={t('admin.plans.resync')} variant="primary" />
+                    </form>
+                  ) : null}
 
                   {index > 0 ? (
                     <form action={movePlanAction}>
@@ -189,6 +242,7 @@ export default async function PlansAdminPage({
               hint={t('admin.plans.field.features.hint')}
               label={t('admin.plans.field.features.fr')}
               name="features_fr"
+              required={false}
             />
             <TextArea
               defaultValue={(editing?.features.en ?? []).join('\n')}

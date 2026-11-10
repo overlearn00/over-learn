@@ -188,3 +188,17 @@ export async function movePlanAction(formData: FormData): Promise<void> {
   if (first.error || second.error) redirect(`${PAGE}?e=error.generic`);
   redirect(PAGE);
 }
+
+/**
+ * RESYNCHRONISER une formule avec Stripe, sans rien changer d'autre.
+ *
+ * Le recours quand l'écran affiche « non synchronisée » : une synchronisation
+ * a échoué, Stripe était absent au moment d'enregistrer, ou un prix a été
+ * modifié directement dans Stripe. Tant qu'elle n'est pas faite, le paiement
+ * de cette formule est refusé (le prix facturé ne serait pas celui affiché).
+ */
+export async function resyncPlanAction(formData: FormData): Promise<void> {
+  const code = text(formData, 'code');
+  if (!CODE.test(code)) redirect(`${PAGE}?e=error.generic`);
+  redirect(`${PAGE}?ok=${await syncWithStripe(code)}`);
+}

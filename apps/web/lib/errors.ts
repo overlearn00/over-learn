@@ -47,6 +47,8 @@ const OWN_CODES = new Set([
   'OL054',
   'OL055',
   'OL056',
+  // Formules : la clé du prix Stripe est gelée une fois un prix créé.
+  'OL060',
 ]);
 
 /** Codes GoTrue (authentification) et leur clé de texte. */

@@ -18,9 +18,17 @@
 -- l'essai que STRIPE accorde à l'abonnement payant, pas l'essai gratuit du
 -- produit.
 --
--- QUI ÉCRIT. Les administrateurs seulement, par la RLS. Chaque création,
--- modification et suppression est inscrite au journal d'audit par un trigger :
--- un prix qui change sans trace est exactement ce qu'un journal doit montrer.
+-- QUI ÉCRIT. Les administrateurs seulement, par la RLS. Chaque création et
+-- modification est inscrite au journal d'audit par un trigger : un prix qui
+-- change sans trace est exactement ce qu'un journal doit montrer.
+--
+-- CE QUI NE S'ÉCRIT JAMAIS (audit de la PR 21) :
+--   * une formule ne se SUPPRIME pas, par aucun client : elle se retire de la
+--     vente. Supprimée, elle laisserait chez Stripe un prix actif et des
+--     abonnés rattachés à une formule qui n'existe plus ;
+--   * sa clé de prix Stripe ne CHANGE plus une fois un prix créé : l'ancien
+--     prix resterait actif chez Stripe sous l'ancienne clé, et le paiement en
+--     chercherait un autre.
 --
 -- STRIPE. Les prix Stripe sont IMMUABLES : un montant ne se modifie pas, on en
 -- crée un nouveau. La synchronisation est faite côté serveur, par l'action
@@ -96,7 +104,9 @@ alter table public.plans enable row level security;
 
 revoke all on public.plans from public, anon, authenticated;
 grant select on public.plans to anon, authenticated;
-grant insert, update, delete on public.plans to authenticated;
+-- Pas de DELETE, pour personne : une formule se retire de la vente, elle ne
+-- disparaît pas. L'administration n'a d'ailleurs aucune action de suppression.
+grant insert, update on public.plans to authenticated;
 
 -- Le site public et les familles ne voient que les formules ACTIVES. Une
 -- formule en préparation (montant à confirmer, nom provisoire) n'existe pas
@@ -118,9 +128,35 @@ create policy plans_update_admin on public.plans
   using (public.is_staff(array['admin']::public.staff_role[]))
   with check (public.is_staff(array['admin']::public.staff_role[]));
 
-create policy plans_delete_admin on public.plans
-  for delete to authenticated
-  using (public.is_staff(array['admin']::public.staff_role[]));
+-- ------------------------------------------- la clé Stripe gelée après usage
+-- Une fois qu'un prix Stripe a été créé pour une formule, sa clé de recherche
+-- ne change plus. La changer laisserait l'ancien prix ACTIF chez Stripe, sous
+-- l'ancienne clé, sans que personne ne le voie — et un abonné pourrait y être
+-- rattaché. Pour vendre sous une autre clé, on crée une nouvelle formule et on
+-- retire l'ancienne de la vente.
+create or replace function public.plans_freeze_lookup_key()
+returns trigger
+language plpgsql
+set search_path = ''
+as $fn$
+begin
+  if old.stripe_price_id is not null
+     and new.stripe_lookup_key is distinct from old.stripe_lookup_key then
+    raise exception 'La clé du prix Stripe de la formule % ne peut plus changer : un prix Stripe existe déjà pour elle. Créez une nouvelle formule et retirez celle-ci de la vente.', old.code
+      using errcode = 'OL060';
+  end if;
+  return new;
+end;
+$fn$;
+
+comment on function public.plans_freeze_lookup_key is
+  'Refuse de changer stripe_lookup_key une fois un prix Stripe créé (OL060) : l''ancien prix resterait actif chez Stripe sous l''ancienne clé.';
+
+revoke execute on function public.plans_freeze_lookup_key() from public, anon, authenticated;
+
+create trigger plans_freeze_lookup_key
+  before update of stripe_lookup_key on public.plans
+  for each row execute function public.plans_freeze_lookup_key();
 
 -- ---------------------------------------------------------------------- audit
 -- Chaque changement de formule est inscrit au journal, avec ce qui a changé.

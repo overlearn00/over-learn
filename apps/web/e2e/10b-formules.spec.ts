@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { DEMO_ADMIN, DEMO_EDITOR, staffSignIn } from './helpers';
+import { adminClient, DEMO_ADMIN, DEMO_EDITOR, staffSignIn } from './helpers';
 
 /**
  * LES FORMULES D'ABONNEMENT, de l'administration au site public.
@@ -27,6 +27,11 @@ test('une formule se crée en préparation, se met en vente, et arrive sur le si
   // Les deux formules de démonstration de la migration.
   await expect(page.getByRole('heading', { name: 'Formule mensuelle' })).toBeVisible();
   await expect(page.getByText('Montant à décider')).toBeVisible();
+  // Stripe n'est pas configuré et la formule mensuelle n'a jamais été
+  // synchronisée : l'écran le dit. Son paiement serait refusé.
+  await expect(
+    page.locator('.ol-card', { hasText: 'Formule mensuelle' }).getByText('Non synchronisée'),
+  ).toBeVisible();
 
   // Création, SANS montant : elle reste en préparation.
   await page.getByRole('link', { name: 'Nouvelle formule' }).click();
@@ -79,4 +84,31 @@ test("un éditeur n'approche pas des formules", async ({ page }) => {
   // `requireStaff(['admin'])` renvoie un rôle insuffisant vers son espace.
   await expect(page).not.toHaveURL(/\/admin\/formules/);
   await expect(page.locator('#contenu').getByRole('link', { name: 'Formules' })).toHaveCount(0);
+});
+
+/**
+ * LA CLÉ DU PRIX STRIPE EST GELÉE dès qu'un prix existe (audit de la PR 21).
+ *
+ * Le prix Stripe est posé avec la clé secrète : c'est le décor qu'aurait laissé
+ * une synchronisation, qu'on ne peut pas jouer ici sans Stripe.
+ */
+test('une fois un prix Stripe créé, la clé ne se change plus', async ({ page }) => {
+  const code = `gel-${Date.now()}`;
+  const admin = adminClient();
+  await admin.from('plans').insert({
+    code,
+    name: { fr: 'Formule gelée' },
+    amount_cents: 500,
+    stripe_lookup_key: `gel_${Date.now()}`,
+    stripe_price_id: 'price_decor_test',
+    sort_order: 99,
+  });
+
+  await staffSignIn(page, DEMO_ADMIN.email, DEMO_ADMIN.password);
+  await page.goto(`/admin/formules?modifier=${code}`);
+  const main = page.locator('#contenu');
+  await main.getByLabel('Clé du prix Stripe').fill('autre_cle');
+  await main.getByRole('button', { name: 'Enregistrer la formule' }).click();
+
+  await expect(page.getByText('La clé du prix Stripe ne peut plus changer')).toBeVisible();
 });
