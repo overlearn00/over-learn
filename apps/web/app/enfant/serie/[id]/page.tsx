@@ -9,7 +9,7 @@ import { Card, FormStatus, Submit } from '@/components/ui';
 import { listExercises, type Exercise } from '@/lib/content';
 import { getPage } from '@/lib/i18n';
 import { getAvatarState, getChildMetrics, RESOURCE_SEGMENT } from '@/lib/resources';
-import { childEntryPath, isParentUnlocked, requireOnboardedParent } from '@/lib/session';
+import { childEntryPath, mustEnterChildMode, requireOnboardedParent } from '@/lib/session';
 import { DEFAULT_LOCALE } from '@over-learn/i18n';
 
 /**
@@ -59,7 +59,7 @@ export default async function SessionPage({
   const { client, userId, state: account } = await requireOnboardedParent();
   const { locale, t } = await getPage(client, account.locale);
 
-  if (await isParentUnlocked(userId)) redirect(childEntryPath(`/enfant/serie/${id}`));
+  if (await mustEnterChildMode(userId)) redirect(childEntryPath(`/enfant/serie/${id}`));
 
   // La RLS ne rend que les séries des enfants de ce compte : une série devinée
   // ne rend rien, et on tombe sur la page introuvable.

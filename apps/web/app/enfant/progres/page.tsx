@@ -10,7 +10,7 @@ import { getChildMetrics, getChildStreak, listChildBadges } from '@/lib/resource
 import {
   childEntryPath,
   getActiveChild,
-  isParentUnlocked,
+  mustEnterChildMode,
   requireOnboardedParent,
 } from '@/lib/session';
 
@@ -44,7 +44,7 @@ export default async function ChildProgressPage() {
   const { client, userId, state } = await requireOnboardedParent();
   const { locale, t } = await getPage(client, state.locale);
 
-  if (await isParentUnlocked(userId)) redirect(childEntryPath('/enfant/progres'));
+  if (await mustEnterChildMode(userId)) redirect(childEntryPath('/enfant/progres'));
 
   const child = await getActiveChild(client, userId, locale);
   if (!child) redirect('/qui-joue');

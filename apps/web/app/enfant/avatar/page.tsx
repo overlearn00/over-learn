@@ -10,7 +10,7 @@ import { listChildBadges } from '@/lib/resources';
 import {
   childEntryPath,
   getActiveChild,
-  isParentUnlocked,
+  mustEnterChildMode,
   requireOnboardedParent,
 } from '@/lib/session';
 import { DEFAULT_LOCALE } from '@over-learn/i18n';
@@ -46,7 +46,7 @@ export default async function AvatarPage({
   const { client, userId, state } = await requireOnboardedParent();
   const { locale, t } = await getPage(client, state.locale);
 
-  if (await isParentUnlocked(userId)) redirect(childEntryPath('/enfant/avatar'));
+  if (await mustEnterChildMode(userId)) redirect(childEntryPath('/enfant/avatar'));
 
   const child = await getActiveChild(client, userId, locale);
   if (!child) redirect('/qui-joue');

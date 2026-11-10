@@ -18,7 +18,7 @@ import {
 import {
   childEntryPath,
   getActiveChild,
-  isParentUnlocked,
+  mustEnterChildMode,
   requireOnboardedParent,
 } from '@/lib/session';
 import { startSessionAction } from '@/app/enfant/entrainement/actions';
@@ -60,7 +60,7 @@ export default async function ChildHomePage() {
   // Le mode enfant et l'espace parent ne sont jamais ouverts en même temps.
   // Une page ne peut pas écrire de cookie pendant son rendu : elle constate, et
   // délègue la fermeture au gestionnaire de route, qui revient ici.
-  if (await isParentUnlocked(userId)) redirect(childEntryPath('/enfant'));
+  if (await mustEnterChildMode(userId)) redirect(childEntryPath('/enfant'));
 
   const child = await getActiveChild(client, userId, locale);
   if (!child) redirect('/qui-joue');

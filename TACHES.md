@@ -822,3 +822,15 @@ avec les composants partagés, sur une page de chantier fermée par défaut.
 - **Un indicateur « déjà lu » dans la bibliothèque**, distinct de la barre
   d'avancement : aujourd'hui une ressource terminée affiche « Terminé », mais
   rien ne dit quand.
+- **Phase F — les lectures de familles par l'équipe passent-elles seulement
+  par des fonctions journalisées ?** (audit de la PR 18, point 6 — à ne pas
+  démarrer sans l'accord d'Ibrahima). `parents`, `children` et `consents`
+  portent des politiques RLS de lecture pour `admin` et `support`. Elles
+  contournent le chemin audité `find_family`, qui inscrit chaque consultation
+  au journal et ne rend jamais le travail d'un enfant : un membre d'équipe peut
+  lire ces tables par l'API REST sans laisser de trace. C'est aussi ce qui a
+  rendu possibles les trois fuites corrigées dans la PR 18 (« Qui joue ? », le
+  choix d'un profil, la progression par son adresse). À trancher : retirer ces
+  trois politiques et faire passer toute lecture d'équipe par des fonctions
+  `security definer` journalisées, ou les garder en documentant pourquoi
+  `/admin/familles` en a besoin

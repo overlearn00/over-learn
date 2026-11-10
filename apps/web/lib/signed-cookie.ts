@@ -66,7 +66,12 @@ export function cookieOptions(maxAgeSeconds: number) {
   sont réexportés ici pour que les appelants n'aient qu'un seul import. Le
   proxy, lui, n'importe que les noms : il n'a pas besoin de `node:crypto`.
 */
-export { ACTIVE_CHILD_COOKIE, LOCALE_COOKIE, PARENT_UNLOCK_COOKIE } from '@/lib/cookie-names';
+export {
+  ACTIVE_CHILD_COOKIE,
+  CHILD_LOCK_COOKIE,
+  LOCALE_COOKIE,
+  PARENT_UNLOCK_COOKIE,
+} from '@/lib/cookie-names';
 
 /**
  * Trente minutes. Assez pour régler un abonnement sans redemander le code à
@@ -77,3 +82,10 @@ export const PARENT_UNLOCK_SECONDS = 30 * 60;
 
 /** Un mois : le choix « qui joue ? » n'a pas à être refait chaque jour. */
 export const ACTIVE_CHILD_SECONDS = 30 * 24 * 60 * 60;
+
+/**
+ * Le marqueur « mode enfant engagé » vit aussi longtemps que le choix de
+ * l'enfant : il ne doit pas expirer pendant que l'enfant a le téléphone. S'il
+ * expire quand même, l'écran de l'enfant le repose (`mustEnterChildMode`).
+ */
+export const CHILD_LOCK_SECONDS = ACTIVE_CHILD_SECONDS;

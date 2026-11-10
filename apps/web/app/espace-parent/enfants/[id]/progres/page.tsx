@@ -26,13 +26,20 @@ export default async function ParentChildProgressPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const { client, state } = await requireUnlockedParent(`/espace-parent/enfants/${id}/progres`);
+  const { client, userId, state } = await requireUnlockedParent(
+    `/espace-parent/enfants/${id}/progres`,
+  );
   const { locale, t } = await getPage(client, state.locale);
 
+  // Filtré sur le compte, et pas seulement sur l'identifiant : un membre
+  // d'équipe lit tous les enfants par la RLS (`children_select_staff`), et
+  // cette page lui aurait montré la progression de l'enfant d'une autre
+  // famille dont il aurait tapé l'identifiant (audit de la PR 18, point 3).
   const { data: child } = await client
     .from('children')
     .select('id, first_name')
     .eq('id', id)
+    .eq('parent_id', userId)
     .maybeSingle();
 
   if (!child) notFound();

@@ -21,7 +21,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(14);
+select plan(18);
 
 -- ------------------------------------------------------------- fixtures
 insert into auth.users (
@@ -39,7 +39,10 @@ insert into auth.users (
 
 insert into public.children (id, parent_id, first_name, level_code) values
   ('00000000-0000-4000-8000-0000000b1c01', '00000000-0000-4000-8000-0000000b1a01', 'Lina', 'ce2'),
-  ('00000000-0000-4000-8000-0000000b1c02', '00000000-0000-4000-8000-0000000b1a02', 'Tom', 'ce2');
+  ('00000000-0000-4000-8000-0000000b1c02', '00000000-0000-4000-8000-0000000b1a02', 'Tom', 'ce2'),
+  -- Un enfant à part pour le cas de l'audit (point 5) : ses chiffres ne se
+  -- mêlent pas à ceux de Lina.
+  ('00000000-0000-4000-8000-0000000b1c03', '00000000-0000-4000-8000-0000000b1a01', 'Rejoue', 'ce2');
 
 insert into public.exercises (
   id, type, subject_code, level_code, content, correct_choice_id, status
@@ -83,6 +86,28 @@ insert into public.attempts (
   -- indices : « sans aide » doit l'exclure, « réussie » doit la compter.
   ('00000000-0000-4000-8000-0000000b1502', '00000000-0000-4000-8000-0000000b1c01',
    '00000000-0000-4000-8000-0000000b1e03', 0, 1, true, 2, now(), now(), 'answered');
+
+-- LE CAS DE L'AUDIT (point 5). « Rejoue » rate Q1 deux fois en série 1 — la
+-- bonne réponse lui est alors révélée — puis la trouve du premier coup en
+-- série 2, le lendemain. Trouvée : oui. Du premier coup : non.
+insert into public.attempt_sessions (id, child_id, kind, subject_code, level_code, started_at) values
+  ('00000000-0000-4000-8000-0000000b1511', '00000000-0000-4000-8000-0000000b1c03',
+   'practice', 'francais', 'ce2', now() - interval '1 day'),
+  ('00000000-0000-4000-8000-0000000b1512', '00000000-0000-4000-8000-0000000b1c03',
+   'practice', 'francais', 'ce2', now());
+
+insert into public.attempts (
+  session_id, child_id, exercise_id, item_index, attempt_no,
+  is_correct, hints_used, started_at, answered_at, outcome
+) values
+  ('00000000-0000-4000-8000-0000000b1511', '00000000-0000-4000-8000-0000000b1c03',
+   '00000000-0000-4000-8000-0000000b1e01', 0, 1, false, 0,
+   now() - interval '1 day', now() - interval '1 day', 'answered'),
+  ('00000000-0000-4000-8000-0000000b1511', '00000000-0000-4000-8000-0000000b1c03',
+   '00000000-0000-4000-8000-0000000b1e01', 0, 2, false, 0,
+   now() - interval '1 day', now() - interval '1 day' + interval '1 minute', 'answered'),
+  ('00000000-0000-4000-8000-0000000b1512', '00000000-0000-4000-8000-0000000b1c03',
+   '00000000-0000-4000-8000-0000000b1e01', 0, 1, true, 0, now(), now(), 'answered');
 
 -- Le décor, dit en chiffres : quatre essais pour trois questions. Tout le
 -- correctif tient dans cet écart.
@@ -161,6 +186,33 @@ select is(
      #>> '{by_subject,maths,solved}')::int,
   1,
   'Une question de maths trouvée'
+);
+
+-- ========================================== réponse révélée, puis refaite
+select is(
+  (public.child_metrics('00000000-0000-4000-8000-0000000b1c03') ->> 'solved')::int,
+  1,
+  'Ratée deux fois puis trouvée le lendemain : la question est trouvée'
+);
+
+select is(
+  (public.child_metrics('00000000-0000-4000-8000-0000000b1c03') ->> 'solved_first_try')::int,
+  0,
+  'Mais PAS du premier coup : la réponse lui avait été révélée en série 1, seule la première série compte'
+);
+
+select is(
+  (public.child_metrics('00000000-0000-4000-8000-0000000b1c03') ->> 'solved_without_hints')::int,
+  0,
+  'Ni « sans aide » : même règle, la première série où la question a été posée'
+);
+
+select is(
+  (public.child_metrics(
+     '00000000-0000-4000-8000-0000000b1c03',
+     '00000000-0000-4000-8000-0000000b1512') ->> 'solved_first_try')::int,
+  0,
+  'Restreinte à la série 2, la question n''y est toujours pas « du premier coup » : la première série se lit sur tout l''historique'
 );
 
 -- ========================================== child_progress ne dérive plus

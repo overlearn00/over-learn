@@ -25,8 +25,10 @@
 -- CE QUE LA FONCTION REND, et pourquoi chaque nombre existe :
 --   exercises_attempted   questions commencées (distinctes)
 --   solved                questions trouvées, au bout du compte
---   solved_first_try      questions trouvées du premier coup
---   solved_without_hints  questions trouvées sans aucun indice
+--   solved_first_try      questions trouvées du premier coup, dans la PREMIÈRE
+--                         série où elles ont été posées
+--   solved_without_hints  questions trouvées sans indice, dans cette même
+--                         première série
 --   hints_used            indices consultés, en tout
 --   abandoned             questions abandonnées
 --   minutes_spent         temps ANNONCÉ par le navigateur, donc indicatif
@@ -77,22 +79,57 @@ begin
     end if;
   end if;
 
-  with questions as (
-    -- UNE LIGNE PAR QUESTION, et c'est tout le correctif : l'agrégat se fait
-    -- ici, avant de compter quoi que ce soit.
-    select a.exercise_id,
-           a.item_index,
-           bool_or(a.is_correct) as solved,
-           bool_or(a.is_correct and a.attempt_no = 1) as solved_first_try,
-           bool_or(a.is_correct and a.hints_used = 0) as solved_without_hints,
-           sum(a.hints_used)::integer as hints,
-           bool_or(a.outcome = 'answered') as answered,
-           bool_or(a.outcome = 'abandoned') as abandoned,
-           sum(coalesce(a.client_elapsed_ms, 0))::bigint as elapsed_ms
+  with toutes as (
+    select a.*
       from public.attempts as a
      where a.child_id = p_child_id
-       and (p_session_id is null or a.session_id = p_session_id)
-     group by a.exercise_id, a.item_index
+  ),
+  -- LA PREMIÈRE SÉRIE où chaque question a reçu une réponse.
+  --
+  -- C'est elle, et elle seule, qui dit si une question a été trouvée « du
+  -- premier coup » ou « sans aide » (audit de la PR 18, point 5). Calculés sur
+  -- toutes les séries, ces deux nombres mentaient : une question ratée deux
+  -- fois — dont la bonne réponse est alors RÉVÉLÉE par
+  -- `settled_exercise_answer` — puis refaite juste dans une série suivante
+  -- comptait comme trouvée du premier coup. Elle l'était, mais après qu'on lui
+  -- avait donné la réponse.
+  --
+  -- Calculée sur TOUT l'historique de l'enfant, même quand on demande une
+  -- seule série : la série 2 d'une question déjà vue en série 1 n'est pas sa
+  -- première, et l'écran de fin de la série 2 ne doit pas l'oublier.
+  premiere_serie as (
+    select distinct on (t.exercise_id, t.item_index)
+           t.exercise_id,
+           t.item_index,
+           t.session_id
+      from toutes as t
+     where t.outcome = 'answered'
+     order by t.exercise_id, t.item_index,
+              coalesce(t.answered_at, t.started_at), t.attempt_no
+  ),
+  questions as (
+    -- UNE LIGNE PAR QUESTION, et c'est tout le correctif du point 15 : l'agrégat
+    -- se fait ici, avant de compter quoi que ce soit.
+    --
+    -- `solved` reste sur toutes les séries : une question trouvée plus tard
+    -- est trouvée. Les deux autres ne regardent que la première série.
+    select t.exercise_id,
+           t.item_index,
+           bool_or(t.is_correct) as solved,
+           bool_or(t.is_correct and t.attempt_no = 1 and t.session_id = p.session_id)
+             as solved_first_try,
+           bool_or(t.is_correct and t.hints_used = 0 and t.session_id = p.session_id)
+             as solved_without_hints,
+           sum(t.hints_used)::integer as hints,
+           bool_or(t.outcome = 'answered') as answered,
+           bool_or(t.outcome = 'abandoned') as abandoned,
+           sum(coalesce(t.client_elapsed_ms, 0))::bigint as elapsed_ms
+      from toutes as t
+      left join premiere_serie as p
+        on p.exercise_id = t.exercise_id
+       and p.item_index = t.item_index
+     where (p_session_id is null or t.session_id = p_session_id)
+     group by t.exercise_id, t.item_index
   ),
   par_matiere as (
     select e.subject_code,

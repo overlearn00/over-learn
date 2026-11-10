@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react';
 import { redirect } from 'next/navigation';
-import { isParentUnlocked, requireParent } from '@/lib/session';
+import { isChildLockEngaged, requireParent } from '@/lib/session';
 
 /**
- * LE VERROU PARENTAL DEVANT TOUTE L'ADMINISTRATION.
+ * LE MODE ENFANT FERME TOUTE L'ADMINISTRATION.
  *
  * Ce n'est pas la seule barrière, et c'est voulu : `requireStaff()` la pose
  * aussi, page par page, et c'est elle qui connaît le rôle et le second
@@ -21,7 +21,12 @@ import { isParentUnlocked, requireParent } from '@/lib/session';
  * ouvrait l'administration sans code — la session d'équipe était toujours en
  * aal2, et plus rien ne demandait le code.
  *
- * Ce layout ne vérifie QUE le verrou. Le rôle, le second facteur et la
+ * Ce qu'il vérifie : le marqueur signé « mode enfant engagé », et non la
+ * fenêtre de trente minutes du verrou parental — l'administration est déjà
+ * derrière un second facteur, et la menace est le mode enfant, pas le temps
+ * qui passe (audit de la PR 18, point 4 ; le détail est dans `lib/staff.ts`).
+ *
+ * Ce layout ne vérifie QUE ce marqueur. Le rôle, le second facteur et la
  * redirection vers l'inscription du facteur restent dans `lib/staff.ts` : les
  * dupliquer ici les ferait diverger, et un membre d'équipe sans second facteur
  * doit arriver sur `/admin/securite`, qui est justement sous ce layout.
@@ -29,7 +34,7 @@ import { isParentUnlocked, requireParent } from '@/lib/session';
 export default async function AdminLayout({ children }: { children: ReactNode }) {
   const session = await requireParent();
 
-  if (!(await isParentUnlocked(session.userId))) {
+  if (await isChildLockEngaged(session.userId)) {
     redirect(`/espace-parent/verrou?next=${encodeURIComponent('/admin')}`);
   }
 

@@ -7,7 +7,7 @@ import { listChildBadges } from '@/lib/resources';
 import {
   childEntryPath,
   getActiveChild,
-  isParentUnlocked,
+  mustEnterChildMode,
   requireOnboardedParent,
 } from '@/lib/session';
 
@@ -40,7 +40,7 @@ export default async function BadgesPage() {
   const { client, userId, state } = await requireOnboardedParent();
   const { locale, t } = await getPage(client, state.locale);
 
-  if (await isParentUnlocked(userId)) redirect(childEntryPath('/enfant/badges'));
+  if (await mustEnterChildMode(userId)) redirect(childEntryPath('/enfant/badges'));
 
   const child = await getActiveChild(client, userId, locale);
   if (!child) redirect('/qui-joue');

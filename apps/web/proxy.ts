@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { PARENT_UNLOCK_COOKIE } from '@/lib/cookie-names';
+import { CHILD_LOCK_COOKIE, PARENT_UNLOCK_COOKIE } from '@/lib/cookie-names';
 
 /**
  * PROTECTION DES ROUTES, côté serveur, avant le rendu.
@@ -18,9 +18,9 @@ import { PARENT_UNLOCK_COOKIE } from '@/lib/cookie-names';
  *
  * La vraie barrière est ailleurs, en trois couches : `requireParent()` valide
  * le jeton auprès du serveur d'authentification à chaque page,
- * `requireStaff()` et `requireUnlockedParent()` revérifient le verrou avec la
- * signature du cookie, et la RLS de Postgres refuse les données quoi qu'en
- * pense le navigateur. Si ce fichier disparaissait, rien ne fuiterait — on
+ * `requireStaff()`, `requireUnlockedParent()` et `mustEnterChildMode()`
+ * revérifient les cookies avec leur signature, et la RLS de Postgres refuse
+ * les données quoi qu'en pense le navigateur. Si ce fichier disparaissait, rien ne fuiterait — on
  * verrait seulement des pages se recharger pour finir sur le bon écran.
  */
 
@@ -32,22 +32,32 @@ function hasSessionCookie(request: NextRequest): boolean {
 }
 
 /**
- * LES PORTES D'ADULTE : l'espace parent ET l'administration.
+ * TROIS RÈGLES, PARCE QUE TROIS PORTES.
  *
- * DÉFAUT RELEVÉ À LA REVUE DE LA PHASE D. Après « Sortir du mode enfant »,
- * l'écran du code parental s'affichait bien — mais taper `/admin` à la main
- * ouvrait l'administration sans code. La session d'équipe était toujours en
- * aal2, `is_staff()` répondait vrai, et plus rien ne demandait le code : le
- * verrou protégeait l'espace parent et oubliait l'administration, qui est
- * pourtant la porte la plus sensible du produit — c'est de là qu'on lit les
- * familles, qu'on publie du contenu et qu'on crée des comptes d'équipe.
+ * 1. L'ESPACE PARENT demande le verrou parental (`ol_parent_unlocked`), qui
+ *    dure trente minutes : un téléphone posé sur la table redevient fermé.
  *
- * Le verrou est posé sur le NAVIGATEUR, et il vaut donc pour les deux. Entrer
- * en mode enfant efface ce cookie (`/enfant/entrer`), et sortir du mode enfant
- * aussi : « mode enfant engagé » et « verrou fermé » sont la même situation
- * vue de deux côtés, et toutes deux redemandent le code.
+ * 2. L'ADMINISTRATION se ferme dès que le marqueur « mode enfant engagé »
+ *    (`ol_child_lock`) est posé, et se rouvre au code parental. Pas sur la
+ *    fenêtre de trente minutes : elle est déjà derrière un second facteur, et
+ *    la menace est le mode enfant, pas le temps qui passe. La première version
+ *    de la PR 18 renvoyait un éditeur au code toutes les demi-heures et lui
+ *    faisait perdre un formulaire envoyé après l'expiration (audit, point 4).
+ *
+ *    Le défaut d'origine (revue de la phase D, point 14) : après « Sortir du
+ *    mode enfant », taper `/admin` ouvrait l'administration sans code — la
+ *    session d'équipe était toujours en aal2, et plus rien ne demandait le
+ *    code.
+ *
+ * 3. LES ÉCRANS DE L'ENFANT passent par `/enfant/entrer` quand le marqueur
+ *    manque, pour qu'il soit posé : une page ne peut pas écrire de cookie.
+ *    Sans cela, un parent qui laisse expirer ses trente minutes puis rend le
+ *    téléphone laisserait l'enfant sur `/enfant` sans marqueur, et
+ *    l'administration ouverte derrière lui.
  */
-const ADULT_PATHS = ['/admin', '/espace-parent'];
+function startsWith(pathname: string, path: string): boolean {
+  return pathname === path || pathname.startsWith(`${path}/`);
+}
 
 /**
  * Les deux écrans du parcours de déverrouillage lui-même.
@@ -57,27 +67,36 @@ const ADULT_PATHS = ['/admin', '/espace-parent'];
  */
 const LOCK_FLOW = ['/espace-parent/verrou', '/espace-parent/code/oublie'];
 
-function needsParentUnlock(pathname: string): boolean {
-  if (LOCK_FLOW.some((path) => pathname === path || pathname.startsWith(`${path}/`))) return false;
-  return ADULT_PATHS.some((path) => pathname === path || pathname.startsWith(`${path}/`));
+function redirectTo(request: NextRequest, pathname: string, target: string): NextResponse {
+  const url = request.nextUrl.clone();
+  url.pathname = pathname;
+  url.search = '';
+  url.searchParams.set('next', target);
+  return NextResponse.redirect(url);
 }
 
 export function proxy(request: NextRequest): NextResponse {
-  const url = request.nextUrl.clone();
-  const target = `${url.pathname}${url.search}`;
+  const { pathname, search } = request.nextUrl;
+  const target = `${pathname}${search}`;
 
-  if (!hasSessionCookie(request)) {
-    url.pathname = '/connexion';
-    url.search = '';
-    url.searchParams.set('next', target);
-    return NextResponse.redirect(url);
+  if (!hasSessionCookie(request)) return redirectTo(request, '/connexion', target);
+
+  if (LOCK_FLOW.some((path) => startsWith(pathname, path))) return NextResponse.next();
+
+  if (startsWith(pathname, '/admin') && request.cookies.has(CHILD_LOCK_COOKIE)) {
+    return redirectTo(request, '/espace-parent/verrou', target);
   }
 
-  if (needsParentUnlock(url.pathname) && !request.cookies.has(PARENT_UNLOCK_COOKIE)) {
-    url.pathname = '/espace-parent/verrou';
-    url.search = '';
-    url.searchParams.set('next', target);
-    return NextResponse.redirect(url);
+  if (startsWith(pathname, '/espace-parent') && !request.cookies.has(PARENT_UNLOCK_COOKIE)) {
+    return redirectTo(request, '/espace-parent/verrou', target);
+  }
+
+  if (
+    startsWith(pathname, '/enfant') &&
+    !startsWith(pathname, '/enfant/entrer') &&
+    !request.cookies.has(CHILD_LOCK_COOKIE)
+  ) {
+    return redirectTo(request, '/enfant/entrer', target);
   }
 
   return NextResponse.next();

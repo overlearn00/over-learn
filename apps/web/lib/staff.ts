@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation';
 import type { Database } from '@over-learn/db';
-import { isParentUnlocked, requireParent, type ParentSession } from '@/lib/session';
+import { isChildLockEngaged, requireParent, type ParentSession } from '@/lib/session';
 
 /**
  * ACCÈS À L'ADMINISTRATION.
@@ -20,7 +20,7 @@ import { isParentUnlocked, requireParent, type ParentSession } from '@/lib/sessi
  * ce sont celles du membre d'équipe, et sa session est la sienne — il protège
  * de l'ENFANT QUI A LE TÉLÉPHONE. Aucune RLS ne peut faire la différence entre
  * un parent et son enfant derrière la même session ; seule la présence du
- * cookie signé la fait. `requireUnlockedAdult` est donc une vraie barrière,
+ * cookie signé la fait. `requireAdultAtScreen` est donc une vraie barrière,
  * et c'est pour cela qu'elle vérifie la SIGNATURE du cookie et pas seulement
  * sa présence, contrairement au proxy.
  */
@@ -44,7 +44,7 @@ export interface StaffSession extends ParentSession {
  * « accès refusé » lui apprendrait seulement qu'une administration existe.
  */
 /**
- * LE VERROU PARENTAL, DEVANT L'ADMINISTRATION AUSSI.
+ * LE MODE ENFANT FERME L'ADMINISTRATION.
  *
  * Défaut relevé à la revue de la phase D : après « Sortir du mode enfant », le
  * code parental était redemandé pour l'espace parent — et pas pour `/admin`.
@@ -52,16 +52,23 @@ export interface StaffSession extends ParentSession {
  * taper l'adresse à la main ouvrait l'administration : les familles, le
  * contenu, les comptes d'équipe.
  *
- * Le second facteur ne remplace pas le code : il prouve QUI s'est connecté, il
- * ne prouve pas qui est devant l'écran maintenant. Le code parental, lui, est
- * redemandé à chaque fois que le mode enfant a été engagé ou que le verrou
- * s'est refermé — c'est exactement la question posée ici.
+ * Le second facteur prouve QUI s'est connecté, pas qui est devant l'écran
+ * maintenant. Ce qui répond à la seconde question, c'est le marqueur « mode
+ * enfant engagé » : posé dès qu'un enfant a eu la main sur ce navigateur,
+ * retiré par le code parental.
  *
- * `next` ramène à la page demandée après la saisie, sinon un administrateur
- * interrompu au milieu d'un écran repartirait de l'espace parent.
+ * PAS LA FENÊTRE DE TRENTE MINUTES du verrou parental (audit de la PR 18,
+ * point 4). La première version s'appuyait sur elle : un éditeur qui
+ * travaillait dans `/admin` sans jamais avoir lancé le mode enfant était
+ * renvoyé au code toutes les demi-heures, et une action serveur envoyée après
+ * l'expiration redirigeait — en perdant le formulaire. La menace est le mode
+ * enfant, pas le temps qui passe : l'administration est déjà derrière un
+ * second facteur.
+ *
+ * `next` ramène à la page demandée après la saisie du code.
  */
-async function requireUnlockedAdult(session: ParentSession, next: string): Promise<void> {
-  if (await isParentUnlocked(session.userId)) return;
+async function requireAdultAtScreen(session: ParentSession, next: string): Promise<void> {
+  if (!(await isChildLockEngaged(session.userId))) return;
   redirect(`/espace-parent/verrou?next=${encodeURIComponent(next)}`);
 }
 
@@ -80,7 +87,7 @@ export async function requireStaff(
 
   if (!roles.includes(role)) redirect('/espace-parent');
 
-  await requireUnlockedAdult(session, next);
+  await requireAdultAtScreen(session, next);
 
   return { ...session, role };
 }
@@ -97,10 +104,10 @@ export async function requireStaffPendingMfa(): Promise<StaffSession> {
 
   if (!role) redirect('/espace-parent');
 
-  // Le verrou vient AVANT le second facteur : l'écran de sécurité inscrit un
-  // facteur et montre sa clé. Un enfant qui a le téléphone ne doit pas pouvoir
-  // y arriver, même si la session est en aal1.
-  await requireUnlockedAdult(session, MFA_PATH);
+  // Le mode enfant ferme AUSSI l'écran de sécurité, avant le second facteur :
+  // il inscrit un facteur et montre sa clé. Un enfant qui a le téléphone ne
+  // doit pas pouvoir y arriver, même si la session est en aal1.
+  await requireAdultAtScreen(session, MFA_PATH);
 
   return { ...session, role };
 }

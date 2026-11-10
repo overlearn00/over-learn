@@ -4,7 +4,13 @@ import { redirect } from 'next/navigation';
 import { appUrl } from '@/lib/env';
 import { authErrorKey } from '@/lib/errors';
 import { internalPath } from '@/lib/safe-next';
-import { clearActiveChildId, lockParentArea, unlockParentArea } from '@/lib/session';
+import {
+  clearActiveChildId,
+  engageChildLock,
+  lockParentArea,
+  releaseChildLock,
+  unlockParentArea,
+} from '@/lib/session';
 import { getServerClient } from '@/lib/supabase';
 
 /**
@@ -56,6 +62,9 @@ export async function signInAction(formData: FormData): Promise<void> {
   // code juste après l'avoir saisi n'ajouterait aucune sécurité, seulement de
   // la friction. L'espace parent est donc ouvert pour trente minutes.
   await unlockParentArea(data.user.id);
+  // Le mot de passe vaut mieux que le code : le marqueur « mode enfant
+  // engagé » tombe avec lui.
+  await releaseChildLock();
   // Un nouveau compte connecté ne doit pas hériter du profil enfant choisi par
   // le compte précédent sur le même appareil.
   await clearActiveChildId();
@@ -90,6 +99,7 @@ export async function updatePasswordAction(formData: FormData): Promise<void> {
   if (error || !data.user) redirect(`/nouveau-mot-de-passe?e=${authErrorKey(error)}`);
 
   await unlockParentArea(data.user.id);
+  await releaseChildLock();
   redirect('/apres-connexion?ok=auth.reset.update.done');
 }
 
@@ -114,8 +124,20 @@ export async function changePasswordAction(formData: FormData): Promise<void> {
   redirect('/espace-parent/reglages?ok=settings.password.done');
 }
 
-/** Sortie du mode enfant : on referme le verrou et on redemande le code. */
+/**
+ * Sortie du mode enfant : on referme le verrou et on redemande le code.
+ *
+ * Le marqueur « mode enfant engagé » est REPOSÉ ici, pas retiré : sortir du
+ * mode enfant, c'est demander le code, pas l'avoir donné. Il l'est déjà depuis
+ * l'entrée ; le reposer couvre une session ouverte avant que ce marqueur
+ * existe, qui n'en porterait aucun.
+ */
 export async function leaveChildModeAction(): Promise<void> {
   await lockParentArea();
+
+  const client = await getServerClient();
+  const { data } = await client.auth.getUser();
+  if (data.user) await engageChildLock(data.user.id);
+
   redirect('/espace-parent/verrou?next=/espace-parent');
 }

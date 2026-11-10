@@ -24,7 +24,7 @@ import {
 import {
   childEntryPath,
   getActiveChild,
-  isParentUnlocked,
+  mustEnterChildMode,
   requireOnboardedParent,
 } from '@/lib/session';
 
@@ -59,7 +59,7 @@ export default async function ReadResourcePage({
   const { client, userId, state } = await requireOnboardedParent();
   const { locale, t } = await getPage(client, state.locale);
 
-  if (await isParentUnlocked(userId)) redirect(childEntryPath(`/enfant/lire/${segment}/${slug}`));
+  if (await mustEnterChildMode(userId)) redirect(childEntryPath(`/enfant/lire/${segment}/${slug}`));
 
   const child = await getActiveChild(client, userId, locale);
   if (!child) redirect('/qui-joue');

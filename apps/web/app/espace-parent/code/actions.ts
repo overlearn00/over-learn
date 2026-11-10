@@ -3,7 +3,7 @@
 import { redirect } from 'next/navigation';
 import { rpcErrorKey } from '@/lib/errors';
 import { internalPath } from '@/lib/safe-next';
-import { requireOnboardedParent, unlockParentArea } from '@/lib/session';
+import { releaseChildLock, requireOnboardedParent, unlockParentArea } from '@/lib/session';
 
 /**
  * Code parental : vérifier, changer, réinitialiser.
@@ -39,6 +39,10 @@ export async function verifyPinAction(formData: FormData): Promise<void> {
   if (data !== true) redirect(`${gate}&e=pin.gate.wrong`);
 
   await unlockParentArea(userId);
+  // Un adulte est revenu devant l'écran : le marqueur « mode enfant engagé »
+  // tombe, et l'administration se rouvre — durablement, pas pour trente
+  // minutes (audit de la PR 18, point 4).
+  await releaseChildLock();
   redirect(next);
 }
 
@@ -62,6 +66,7 @@ export async function changePinAction(formData: FormData): Promise<void> {
   if (data !== 'ok') redirect('/espace-parent/code?e=pin.gate.wrong');
 
   await unlockParentArea(userId);
+  await releaseChildLock();
   redirect('/espace-parent/reglages?ok=pin.change.done');
 }
 
@@ -84,5 +89,6 @@ export async function resetPinAction(formData: FormData): Promise<void> {
   if (data !== 'ok') redirect('/espace-parent/code/oublie?e=error.generic');
 
   await unlockParentArea(userId);
+  await releaseChildLock();
   redirect('/espace-parent/reglages?ok=pin.reset.done');
 }
