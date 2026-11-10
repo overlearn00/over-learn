@@ -1,34 +1,43 @@
 import type { Translator } from '@over-learn/i18n';
 
 /**
- * BARRE D'AVANCEMENT DE LECTURE.
+ * BARRE D'AVANCEMENT.
  *
  * `div` et non `progress` : le rendu de `progress` n'est pas stylable de la
  * même façon d'un navigateur à l'autre, et la maquette demande une barre fine
  * aux extrémités arrondies. Ce qui compte pour un lecteur d'écran — le rôle et
  * les trois valeurs — est porté par les attributs ARIA, et le texte sous la
  * barre dit la même chose en mots : jamais une information par la seule forme.
+ *
+ * `label` permet de la réemployer hors de la lecture — une série d'exercices
+ * dit « Question 2 sur 5 », pas « 2 pages lues sur 5 ». Le libellé par défaut
+ * reste celui des ressources, le cas le plus fréquent. Une seconde barre aurait
+ * voulu dire deux implémentations d'ARIA, donc une des deux fausse un jour.
  */
 export function ProgressBar({
   t,
   read,
   total,
   completed,
+  label: given,
 }: {
   t: Translator;
   read: number;
   total: number;
   completed: boolean;
+  label?: string | undefined;
 }) {
   const safeTotal = Math.max(total, 1);
   const ratio = Math.min(Math.max(read / safeTotal, 0), 1);
-  const label = completed
-    ? t('courses.completed')
-    : read === 0
-      ? t('courses.progress.none')
-      : read === 1
-        ? t('courses.progress.one', { total: safeTotal })
-        : t('courses.progress', { read, total: safeTotal });
+  const label =
+    given ??
+    (completed
+      ? t('courses.completed')
+      : read === 0
+        ? t('courses.progress.none')
+        : read === 1
+          ? t('courses.progress.one', { total: safeTotal })
+          : t('courses.progress', { read, total: safeTotal }));
 
   return (
     <>

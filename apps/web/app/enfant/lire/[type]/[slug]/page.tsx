@@ -103,7 +103,7 @@ export default async function ReadResourcePage({
   const initialPage = Number.isFinite(requested) ? Math.trunc(requested) : 1;
 
   return (
-    <ChildShell bare fixed t={t} tab="courses">
+    <ChildShell bare fixed t={t} tab="courses" wide>
       {/* L'image vient AVANT le texte, et son texte de remplacement est celui
           de sa fiche : une illustration sans description n'existe pas pour un
           enfant qui utilise un lecteur d'écran. */}

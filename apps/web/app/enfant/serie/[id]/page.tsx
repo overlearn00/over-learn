@@ -1,10 +1,13 @@
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { answerAction, endSessionAction } from '@/app/enfant/serie/[id]/actions';
+import { AnswerCards } from '@/components/answer-cards';
+import { Avatar } from '@/components/avatar';
 import { ChildShell } from '@/components/child-shell';
 import { Card, FormStatus, Submit } from '@/components/ui';
 import { listExercises, type Exercise } from '@/lib/content';
 import { getPage } from '@/lib/i18n';
+import { getAvatarState } from '@/lib/resources';
 import { childEntryPath, isParentUnlocked, requireOnboardedParent } from '@/lib/session';
 
 /**
@@ -111,25 +114,45 @@ export default async function SessionPage({
 
   if (settledFeedback) {
     const wasCorrect = byExercise.get(settledFeedback.id)?.correct === true;
+    const avatar = await getAvatarState(client, session.child_id);
 
     return (
-      <ChildShell t={t} tab="exercises">
-        <h1 className="ol-screen-title">{t('practice.title')}</h1>
-        <Card>
-          <p className="ol-prose">{settledFeedback.prompt}</p>
-          <p
-            aria-live="polite"
-            className={`ol-alert ol-alert--${wasCorrect ? 'success' : 'error'}`}
-          >
-            {t(wasCorrect ? 'practice.correct' : 'practice.wrong')}
-          </p>
-          <h2>{t('practice.explanation')}</h2>
-          <p className="ol-prose">{settledFeedback.explanation}</p>
-          {/* Recharger la série suffit : l'état recalculé désignera la suite. */}
-          <Link className="ol-button ol-button--primary" href={`/enfant/serie/${id}`}>
-            {current ? t('practice.next') : t('practice.finish')}
-          </Link>
-        </Card>
+      <ChildShell t={t} tab="exercises" wide>
+        <div className="ol-focus">
+          <h1 className="ol-screen-title">{t('practice.title')}</h1>
+
+          {/*
+            LE PANNEAU DE RETOUR.
+            Il porte la couleur d'état sur son FOND, et non sur un seul filet :
+            c'est le moment de l'écran où l'enfant cherche d'abord « est-ce que
+            c'est bon ? », avant même de lire. Mais jamais la couleur seule — la
+            phrase le dit (« Bien vu ! », « Pas tout à fait… »), et l'avatar est
+            là dans les deux cas, parce qu'un compagnon qui disparaît quand on
+            se trompe n'est pas un compagnon.
+          */}
+          <section className={`ol-feedback ol-feedback--${wasCorrect ? 'success' : 'error'}`}>
+            <div className="ol-feedback__head">
+              <Avatar choice={avatar.choice} shapes={avatar.shapes} size="small" />
+              <p aria-live="polite" className="ol-feedback__verdict">
+                {t(wasCorrect ? 'practice.correct' : 'practice.wrong')}
+              </p>
+            </div>
+
+            <p className="ol-prose ol-question">{settledFeedback.prompt}</p>
+
+            <h2 className="ol-card-title">{t('practice.explanation')}</h2>
+            <p className="ol-prose">{settledFeedback.explanation}</p>
+
+            {/* Recharger la série suffit : l'état recalculé désignera la suite.
+                C'est l'action qui fait avancer, donc le corail de l'écran. */}
+            <Link
+              className="ol-button ol-button--accent ol-button--block ol-button--tall"
+              href={`/enfant/serie/${id}`}
+            >
+              {current ? t('practice.next') : t('practice.finish')}
+            </Link>
+          </section>
+        </div>
       </ChildShell>
     );
   }
@@ -180,45 +203,55 @@ export default async function SessionPage({
   const stillTrying = f === 'wrong' && x === current.id && triesLeft > 0;
 
   return (
-    <ChildShell t={t} tab="exercises">
-      <h1 className="ol-screen-title">{t('practice.title')}</h1>
-      <p className="ol-muted">
-        {t('practice.question.counter', {
-          current: String(settledCount + 1),
-          total: String(exercises.length),
-        })}
-      </p>
+    <ChildShell t={t} tab="exercises" wide>
+      <div className="ol-focus">
+        <h1 className="ol-screen-title">{t('practice.title')}</h1>
 
-      <FormStatus errorKey={e} t={t} />
+        {/* L'avancement se VOIT, il ne se compte pas. « Question 2 sur 5 »
+            reste là pour le lecteur d'écran et pour qui préfère les chiffres,
+            mais une barre dit en un coup d'oeil combien il reste — ce qui est
+            la question que se pose un enfant au milieu d'une série. */}
+        <p className="ol-page-count">
+          {t('practice.question.counter', {
+            current: String(settledCount + 1),
+            total: String(exercises.length),
+          })}
+        </p>
+        <div aria-hidden="true" className="ol-progress">
+          <div
+            className="ol-progress__fill"
+            style={{ inlineSize: `${Math.round((settledCount / exercises.length) * 100)}%` }}
+          />
+        </div>
 
-      <Card>
-        <p className="ol-prose">{current.prompt}</p>
+        <FormStatus errorKey={e} t={t} />
 
-        <form action={answerAction}>
-          <input name="session_id" type="hidden" value={id} />
-          <input name="exercise_id" type="hidden" value={current.id} />
+        <Card>
+          <p className="ol-prose ol-question">{current.prompt}</p>
 
-          {stillTrying ? (
-            <p aria-live="polite" className="ol-alert ol-alert--error">
-              {t('practice.try.again', { count: String(triesLeft) })}
-            </p>
-          ) : null}
+          <form action={answerAction}>
+            <input name="session_id" type="hidden" value={id} />
+            <input name="exercise_id" type="hidden" value={current.id} />
 
-          <fieldset className="ol-stack ol-stack--tight">
-            <legend className="ol-muted">{t('practice.choose.answer')}</legend>
-            {current.choices.map((choice) => (
-              <label className="ol-choice" htmlFor={`choice-${choice.id}`} key={choice.id}>
-                <input id={`choice-${choice.id}`} name="choice_id" type="radio" value={choice.id} />
-                <span>{choice.label}</span>
-              </label>
-            ))}
-          </fieldset>
+            {stillTrying ? (
+              <p aria-live="polite" className="ol-alert ol-alert--error">
+                {t('practice.try.again', { count: String(triesLeft) })}
+              </p>
+            ) : null}
 
-          <Submit label={t('practice.answer')} variant="primary" />
-        </form>
-      </Card>
+            <AnswerCards
+              choices={current.choices}
+              legend={t('practice.choose.answer')}
+              name="choice_id"
+            />
 
-      <nav className="ol-row">
+            {/* Le seul aplat corail de l'écran : c'est lui qui fait avancer. */}
+            <Submit block label={t('practice.answer')} variant="accent" />
+          </form>
+        </Card>
+      </div>
+
+      <nav className="ol-focus ol-row">
         <form action={endSessionAction}>
           <input name="session_id" type="hidden" value={id} />
           <Submit label={t('practice.finish')} />
