@@ -265,3 +265,16 @@ begin
    where id = v_parent_b;
 end
 $$;
+
+-- ---------------------------------------------------------------------------
+-- INSCRIPTION PUBLIQUE OUVERTE — EN LOCAL SEULEMENT.
+--
+-- `public_signup_open` vaut FAUX dans sa migration : un projet neuf s'ouvre
+-- fermé, et c'est la bonne valeur pour la recette comme pour la production.
+-- Mais ce fichier n'est joué que par `supabase start` et `supabase db reset`,
+-- donc jamais à distance — et les parcours de bout en bout créent des comptes.
+-- Sans cette ligne, la moitié des tests ne pourrait plus commencer.
+--
+-- Autrement dit : le réglage est fermé partout où il compte, et ouvert
+-- uniquement là où il n'y a rien à protéger.
+update public.app_settings set value = 'true' where key = 'public_signup_open';
