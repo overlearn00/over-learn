@@ -225,6 +225,13 @@ La branche `other` est **obligatoire**. Depuis la phase F, un texte dont les
 accolades ou le pluriel sont incomplets est **refusé à l'enregistrement**, avec
 la raison : sans ce refus, l'élève verrait les accolades à l'écran.
 
+Le **nom** entre accolades est refusé lui aussi s'il ne se trouve pas dans la
+version **française** de la même clé. C'est ce qui attrape une faute de frappe :
+`{prenon}` au lieu de `{prenom}` s'afficherait tel quel à l'écran de l'enfant.
+Vous pouvez employer **moins** de trous qu'en français (une phrase sans prénom
+reste une phrase juste), jamais un nom que le français ne connaît pas. Une clé
+française toute neuve, elle, décide de ses noms : elle passe.
+
 ### Le ton
 
 - **À l'élève** : tutoiement, phrases courtes, encourageant.

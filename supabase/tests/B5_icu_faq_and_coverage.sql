@@ -14,7 +14,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(33);
+select plan(42);
 
 -- ------------------------------------------------------------- fixtures
 insert into auth.users (
@@ -166,6 +166,88 @@ select throws_ok(
   'OL061',
   null,
   'Une modification fautive est refusée comme une création'
+);
+
+-- ======================================================================
+-- 3bis. LES NOMS DES TROUS, CONTRE LEUR RÉFÉRENCE (audit de la PR 22)
+-- ======================================================================
+-- `{prenon}` est bien FORMÉ : la garde de syntaxe ne peut pas l'attraper. Ce
+-- qui le dit faux, c'est la référence — le français de la même clé, ou la
+-- valeur précédente quand on corrige le français.
+select is(
+  public.icu_placeholder_names('Salut {prenom}, {count, plural, one {# page de {titre}} other {# pages de {titre}}}'),
+  array['count', 'prenom', 'titre'],
+  'Les noms employés sont rendus, le nom du pluriel compris'
+);
+
+select lives_ok(
+  $$insert into public.ui_strings (key, lang, value)
+    values ('b5.noms', 'fr', 'Salut {prenom}, tu as {count, plural, one {# point} other {# points}}')$$,
+  'Une clé française neuve n''a pas de référence : elle passe'
+);
+
+select throws_ok(
+  $$insert into public.ui_strings (key, lang, value)
+    values ('b5.noms', 'en', 'Hi {prenon}, you have {count, plural, one {# point} other {# points}}')$$,
+  'OL063',
+  null,
+  'Une traduction qui emploie un nom inconnu du français est refusée'
+);
+
+-- L'ORDRE n'est pas une faute : une langue place ses trous où sa grammaire le
+-- veut.
+select lives_ok(
+  $$insert into public.ui_strings (key, lang, value)
+    values ('b5.noms', 'en', '{count, plural, one {# point} other {# points}} for you, {prenom}')$$,
+  'Les mêmes noms dans un autre ordre sont acceptés'
+);
+
+-- Un nom en MOINS est permis : « Bonjour » sans prénom reste une phrase juste,
+-- et rien ne s'affiche de cassé.
+select lives_ok(
+  $$update public.ui_strings set value = 'Hello there' where key = 'b5.noms' and lang = 'en'$$,
+  'Une traduction qui emploie moins de trous est acceptée'
+);
+
+select throws_ok(
+  $$update public.ui_strings
+       set value = 'Salut {prenon}, tu as {count, plural, one {# point} other {# points}}'
+     where key = 'b5.noms' and lang = 'fr'$$,
+  'OL063',
+  null,
+  'Une modification du français qui introduit un nom nouveau est refusée'
+);
+
+-- Le NOM DU PLURIEL compte comme un nom : une faute sur lui laisserait le bloc
+-- entier à l'écran, accolades comprises.
+select throws_ok(
+  $$update public.ui_strings
+       set value = 'Salut {prenom}, tu as {compte, plural, one {# point} other {# points}}'
+     where key = 'b5.noms' and lang = 'fr'$$,
+  'OL063',
+  null,
+  'Le nom d''un pluriel est tenu comme les autres'
+);
+
+-- Et le français reste modifiable tant qu'il n'invente rien.
+select lives_ok(
+  $$update public.ui_strings
+       set value = 'Bravo {prenom} ! {count, plural, one {# point} other {# points}}'
+     where key = 'b5.noms' and lang = 'fr'$$,
+  'Le français se corrige librement avec les mêmes noms'
+);
+
+select is(
+  (select count(*)::int
+     from public.ui_strings as s
+     join public.ui_strings as f on f.key = s.key and f.lang = 'fr'
+    where s.lang <> 'fr'
+      and exists (
+        select 1 from unnest(public.icu_placeholder_names(s.value)) as n
+         where not (n = any (public.icu_placeholder_names(f.value)))
+      )),
+  0,
+  'Aucune traduction livrée n''emploie un trou absent de son français'
 );
 
 -- ======================================================================
