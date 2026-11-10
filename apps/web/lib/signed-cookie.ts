@@ -61,9 +61,12 @@ export function cookieOptions(maxAgeSeconds: number) {
   };
 }
 
-export const PARENT_UNLOCK_COOKIE = 'ol_parent_unlocked';
-export const ACTIVE_CHILD_COOKIE = 'ol_child';
-export const LOCALE_COOKIE = 'ol_locale';
+/*
+  Les NOMS vivent dans `lib/cookie-names.ts`, un module sans dépendance, et
+  sont réexportés ici pour que les appelants n'aient qu'un seul import. Le
+  proxy, lui, n'importe que les noms : il n'a pas besoin de `node:crypto`.
+*/
+export { ACTIVE_CHILD_COOKIE, LOCALE_COOKIE, PARENT_UNLOCK_COOKIE } from '@/lib/cookie-names';
 
 /**
  * Trente minutes. Assez pour régler un abonnement sans redemander le code à

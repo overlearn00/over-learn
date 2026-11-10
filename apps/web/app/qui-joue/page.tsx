@@ -21,12 +21,12 @@ export default async function ChildPickerPage({
   searchParams: Promise<{ e?: string; ok?: string }>;
 }) {
   const { e, ok } = await searchParams;
-  const { client, state } = await requireOnboardedParent();
+  const { client, userId, state } = await requireOnboardedParent();
   const { locale, t } = await getPage(client, state.locale);
 
   if (state.children_count === 0) redirect('/bienvenue/enfant');
 
-  const children = await listChildren(client, locale);
+  const children = await listChildren(client, userId, locale);
 
   return (
     <Shell childMode client={client} locale={locale} narrow signedIn t={t}>

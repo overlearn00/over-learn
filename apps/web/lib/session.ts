@@ -162,16 +162,39 @@ export interface ChildProfile {
 }
 
 /**
- * Les profils de la famille. La RLS fait le tri : cette requête ne peut pas
- * rendre l'enfant d'un autre compte, même si on le lui demandait.
+ * LES PROFILS DE LA FAMILLE — ceux de CE compte, et le filtre est écrit ici.
+ *
+ * La version précédente s'en remettait entièrement à la RLS, avec ce
+ * commentaire : « cette requête ne peut pas rendre l'enfant d'un autre
+ * compte ». C'était faux pour une personne, et cette personne existe.
+ *
+ * `children` porte DEUX politiques de lecture : `children_owner_all` (ses
+ * propres enfants) et `children_select_staff` (toute la base, pour
+ * l'assistance et l'administration des familles). Un compte qui est à la fois
+ * une famille et un membre d'équipe — c'est le cas d'Ibrahima et d'Aïda —
+ * remplit la seconde : « Qui joue ? » lui listait alors les prénoms et les
+ * niveaux de TOUS les enfants du produit, et un clic l'installait en mode
+ * enfant sur le profil d'un inconnu. Le prénom et le niveau sont les deux
+ * seules données qu'on collecte sur un enfant : les montrer à un autre parent,
+ * c'est les montrer en entier.
+ *
+ * Le filtre est donc explicite. La RLS reste la barrière — elle refuserait
+ * toujours les tentatives, les lectures et les messages d'un enfant d'une
+ * autre famille — mais une barrière qui dépend de l'absence d'un rôle n'est
+ * pas une barrière : c'est une coïncidence.
+ *
+ * Trouvé en écrivant le test du verrou parental devant l'administration, qui
+ * demande justement un compte famille ET équipe.
  */
 export async function listChildren(
   client: SupabaseClient,
+  userId: string,
   locale: string,
 ): Promise<ChildProfile[]> {
   const { data } = await client
     .from('children')
     .select('id, first_name, level_code, school_levels(label)')
+    .eq('parent_id', userId)
     .order('created_at');
 
   return (data ?? []).map((row) => {
@@ -192,7 +215,7 @@ export async function getActiveChild(
 ): Promise<ChildProfile | null> {
   const childId = await getActiveChildId(userId);
   if (!childId) return null;
-  const children = await listChildren(client, locale);
+  const children = await listChildren(client, userId, locale);
   return children.find((child) => child.id === childId) ?? null;
 }
 

@@ -4,6 +4,7 @@ import { ParentShell } from '@/components/parent-shell';
 import { Card } from '@/components/ui';
 import { getActiveSubjects } from '@/lib/content';
 import { getPage } from '@/lib/i18n';
+import { getChildMetrics } from '@/lib/resources';
 import { requireUnlockedParent } from '@/lib/session';
 
 /**
@@ -18,14 +19,6 @@ import { requireUnlockedParent } from '@/lib/session';
  * pas le détail doit comprendre que c'est un choix, et lequel.
  */
 export const dynamic = 'force-dynamic';
-
-interface Progress {
-  answered?: number;
-  correct?: number;
-  without_hints?: number;
-  minutes_spent?: number;
-  by_subject?: Record<string, { answered: number; correct: number }>;
-}
 
 export default async function ParentChildProgressPage({
   params,
@@ -44,9 +37,15 @@ export default async function ParentChildProgressPage({
 
   if (!child) notFound();
 
-  const { data } = await client.rpc('child_progress', { p_child_id: id });
-  const progress = (data ?? {}) as Progress;
-  const answered = progress.answered ?? 0;
+  /*
+    LES MÊMES CHIFFRES QUE L'ENFANT, parce que c'est la même fonction.
+
+    Avant la revue de la phase D, cet écran lisait `child_progress`, qui
+    comptait des LIGNES de `attempts` : un parent et son enfant regardaient la
+    même série et lisaient deux nombres différents. Le parent demandait alors à
+    qui il devait croire, et la bonne réponse était « à personne ».
+  */
+  const metrics = await getChildMetrics(client, id);
   const subjects = await getActiveSubjects(client, locale);
 
   // Le dernier test de positionnement, s'il y en a un : son résultat est une
@@ -74,7 +73,7 @@ export default async function ParentChildProgressPage({
     >
       <h1>{t('progress.parent.title', { name: child.first_name })}</h1>
 
-      {answered === 0 ? (
+      {metrics.exercisesAttempted === 0 ? (
         <Card>
           <p className="ol-muted">{t('progress.parent.empty')}</p>
         </Card>
@@ -83,26 +82,26 @@ export default async function ParentChildProgressPage({
           <div className="ol-grid">
             <Card>
               <p className="ol-muted">{t('progress.answered')}</p>
-              <p>{answered}</p>
+              <p>{metrics.exercisesAttempted}</p>
             </Card>
             <Card>
               <p className="ol-muted">{t('progress.correct')}</p>
-              <p>{progress.correct ?? 0}</p>
+              <p>{metrics.solved}</p>
             </Card>
             <Card>
               <p className="ol-muted">{t('progress.without.hints')}</p>
-              <p>{progress.without_hints ?? 0}</p>
+              <p>{metrics.solvedWithoutHints}</p>
             </Card>
             <Card>
               <p className="ol-muted">{t('progress.minutes')}</p>
-              <p>{progress.minutes_spent ?? 0}</p>
+              <p>{metrics.minutesSpent}</p>
             </Card>
           </div>
 
           <h2>{t('progress.by.subject')}</h2>
           <ul className="ol-list">
             {subjects.map((subject) => {
-              const row = progress.by_subject?.[subject.code];
+              const row = metrics.bySubject[subject.code];
               if (!row) return null;
               return (
                 <li key={subject.code}>
@@ -110,8 +109,8 @@ export default async function ParentChildProgressPage({
                     <h3>{subject.label}</h3>
                     <p className="ol-muted">
                       {t('progress.ratio', {
-                        correct: String(row.correct),
-                        total: String(row.answered),
+                        correct: String(row.solved),
+                        total: String(row.attempted),
                       })}
                     </p>
                   </Card>

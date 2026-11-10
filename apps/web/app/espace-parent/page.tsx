@@ -19,10 +19,10 @@ export default async function ParentAreaPage({
   searchParams: Promise<{ e?: string; ok?: string }>;
 }) {
   const { e, ok } = await searchParams;
-  const { client, state } = await requireUnlockedParent('/espace-parent');
+  const { client, userId, state } = await requireUnlockedParent('/espace-parent');
   const { locale, t } = await getPage(client, state.locale);
 
-  const children = await listChildren(client, locale);
+  const children = await listChildren(client, userId, locale);
 
   return (
     <ParentShell

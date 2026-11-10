@@ -8,7 +8,7 @@ import { ChildShell } from '@/components/child-shell';
 import { Card, FormStatus, Submit } from '@/components/ui';
 import { listExercises, type Exercise } from '@/lib/content';
 import { getPage } from '@/lib/i18n';
-import { getAvatarState, RESOURCE_SEGMENT } from '@/lib/resources';
+import { getAvatarState, getChildMetrics, RESOURCE_SEGMENT } from '@/lib/resources';
 import { childEntryPath, isParentUnlocked, requireOnboardedParent } from '@/lib/session';
 import { DEFAULT_LOCALE } from '@over-learn/i18n';
 
@@ -108,7 +108,6 @@ export default async function SessionPage({
 
   const current = exercises.find((exercise) => !isSettled(exercise));
   const settledCount = exercises.filter(isSettled).length;
-  const correctCount = exercises.filter((exercise) => byExercise.get(exercise.id)?.correct).length;
 
   /**
    * « RELIRE LE TEXTE » — l'adresse du texte source de la question.
@@ -213,7 +212,19 @@ export default async function SessionPage({
 
   // ------------------------------------------------------------ fin de série
   if (!current || session.ended_at) {
-    const avatar = await getAvatarState(client, session.child_id);
+    /*
+      LE SCORE VIENT DE LA BASE, pas de cette page.
+
+      Il était compté ici, en TypeScript, sur la liste des exercices de la
+      série — et la page de progression comptait autrement, sur `attempts`. Pour
+      la même série, l'un disait « 2 bonnes réponses sur 2 » et l'autre
+      « 3 questions répondues ». `child_metrics` compte par QUESTION, une fois,
+      et les deux écrans lisent la même réponse (revue de la phase D, point 15).
+    */
+    const [avatar, metrics] = await Promise.all([
+      getAvatarState(client, session.child_id),
+      getChildMetrics(client, session.child_id, id),
+    ]);
 
     /**
      * LES BADGES GAGNÉS PENDANT CETTE SÉRIE.
@@ -241,7 +252,7 @@ export default async function SessionPage({
       };
     });
 
-    const perfect = exercises.length > 0 && correctCount === exercises.length;
+    const perfect = metrics.exercisesAttempted > 0 && metrics.solved === metrics.exercisesAttempted;
 
     return (
       <ChildShell t={t} tab="exercises" wide>
@@ -267,8 +278,8 @@ export default async function SessionPage({
                 n'apprend rien sur ce qu'il doit revoir. */}
             <p className="ol-reward__score">
               {t('practice.done.score', {
-                correct: String(correctCount),
-                total: String(exercises.length),
+                correct: String(metrics.solved),
+                total: String(metrics.exercisesAttempted),
               })}
             </p>
 

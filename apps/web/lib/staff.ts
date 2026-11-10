@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation';
 import type { Database } from '@over-learn/db';
-import { requireParent, type ParentSession } from '@/lib/session';
+import { isParentUnlocked, requireParent, type ParentSession } from '@/lib/session';
 
 /**
  * ACCÈS À L'ADMINISTRATION.
@@ -14,6 +14,15 @@ import { requireParent, type ParentSession } from '@/lib/session';
  * Ce que ce fichier apporte : emmener la personne au bon endroit. Un membre
  * d'équipe sans second facteur doit arriver sur l'écran d'inscription du
  * facteur — pas sur son espace parent, où il chercherait longtemps.
+ *
+ * UNE EXCEPTION À CET AVERTISSEMENT, depuis la revue de la phase D : le
+ * VERROU PARENTAL, lui, est bien tenu ici. Il ne protège pas des données —
+ * ce sont celles du membre d'équipe, et sa session est la sienne — il protège
+ * de l'ENFANT QUI A LE TÉLÉPHONE. Aucune RLS ne peut faire la différence entre
+ * un parent et son enfant derrière la même session ; seule la présence du
+ * cookie signé la fait. `requireUnlockedAdult` est donc une vraie barrière,
+ * et c'est pour cela qu'elle vérifie la SIGNATURE du cookie et pas seulement
+ * sa présence, contrairement au proxy.
  */
 
 export type StaffRole = Database['public']['Enums']['staff_role'];
@@ -34,7 +43,32 @@ export interface StaffSession extends ParentSession {
  * Un compte sans rôle est renvoyé vers son propre espace : lui afficher
  * « accès refusé » lui apprendrait seulement qu'une administration existe.
  */
-export async function requireStaff(roles: StaffRole[] = EDITORIAL): Promise<StaffSession> {
+/**
+ * LE VERROU PARENTAL, DEVANT L'ADMINISTRATION AUSSI.
+ *
+ * Défaut relevé à la revue de la phase D : après « Sortir du mode enfant », le
+ * code parental était redemandé pour l'espace parent — et pas pour `/admin`.
+ * La session d'équipe était toujours en aal2, `is_staff()` répondait vrai, et
+ * taper l'adresse à la main ouvrait l'administration : les familles, le
+ * contenu, les comptes d'équipe.
+ *
+ * Le second facteur ne remplace pas le code : il prouve QUI s'est connecté, il
+ * ne prouve pas qui est devant l'écran maintenant. Le code parental, lui, est
+ * redemandé à chaque fois que le mode enfant a été engagé ou que le verrou
+ * s'est refermé — c'est exactement la question posée ici.
+ *
+ * `next` ramène à la page demandée après la saisie, sinon un administrateur
+ * interrompu au milieu d'un écran repartirait de l'espace parent.
+ */
+async function requireUnlockedAdult(session: ParentSession, next: string): Promise<void> {
+  if (await isParentUnlocked(session.userId)) return;
+  redirect(`/espace-parent/verrou?next=${encodeURIComponent(next)}`);
+}
+
+export async function requireStaff(
+  roles: StaffRole[] = EDITORIAL,
+  next = '/admin',
+): Promise<StaffSession> {
   const session = await requireParent();
   const role = session.state.staff_role as StaffRole | null;
 
@@ -45,6 +79,8 @@ export async function requireStaff(roles: StaffRole[] = EDITORIAL): Promise<Staf
   if (session.state.staff_needs_mfa) redirect(MFA_PATH);
 
   if (!roles.includes(role)) redirect('/espace-parent');
+
+  await requireUnlockedAdult(session, next);
 
   return { ...session, role };
 }
@@ -60,6 +96,11 @@ export async function requireStaffPendingMfa(): Promise<StaffSession> {
   const role = session.state.staff_role as StaffRole | null;
 
   if (!role) redirect('/espace-parent');
+
+  // Le verrou vient AVANT le second facteur : l'écran de sécurité inscrit un
+  // facteur et montre sa clé. Un enfant qui a le téléphone ne doit pas pouvoir
+  // y arriver, même si la session est en aal1.
+  await requireUnlockedAdult(session, MFA_PATH);
 
   return { ...session, role };
 }
