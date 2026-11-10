@@ -7,6 +7,7 @@ import { SiteShell } from '@/components/site-shell';
 import { getActiveSubjects } from '@/lib/content';
 import { stripeIsConfigured } from '@/lib/env';
 import { getPage } from '@/lib/i18n';
+import { listActivePlans } from '@/lib/plans';
 import { getAppSettingInt } from '@/lib/reference';
 import { getOptionalUser } from '@/lib/session';
 import { getSiteSettings } from '@/lib/site';
@@ -44,16 +45,18 @@ const SAMPLE_CHOICES = ['a', 'b', 'c'] as const;
 export default async function WelcomePage() {
   const { client, userId } = await getOptionalUser();
   const { locale, t } = await getPage(client);
-  const [settings, subjects, trialDays, tierChildren] = await Promise.all([
+  const [settings, subjects, trialDays, tierChildren, plans] = await Promise.all([
     getSiteSettings(client),
     getActiveSubjects(client, locale),
+    // L'essai gratuit et le nombre d'enfants couverts restent des RÈGLES
+    // d'accès (`access_state`) : on affiche la règle réelle, pas une promesse
+    // recopiée dans la formule.
     getAppSettingInt(client, 'subscription_trial_days', 7),
     getAppSettingInt(client, 'subscription_tier_child_count', 2),
+    // Les prix viennent de `plans`, en vente seulement. Aucun montant n'est
+    // écrit dans cette page.
+    listActivePlans(client, locale),
   ]);
-
-  const price = formatPriceFromCents(settings.priceCents, locale, settings.currency, {
-    hideWholeCents: true,
-  });
 
   return (
     <SiteShell client={client} locale={locale} settings={settings} t={t}>
@@ -211,18 +214,47 @@ export default async function WelcomePage() {
           <h2>{t('site.pricing.title')}</h2>
           <p className="ol-prose">{t('site.pricing.intro')}</p>
 
-          <div className="ol-card ol-stack ol-stack--tight">
-            <p className="ol-amount">{t('site.pricing.month', { price })}</p>
-            <p className="ol-card-meta">
-              {t('billing.children.covered', { count: String(tierChildren) })}
-            </p>
-            <p className="ol-card-meta">{t('site.pricing.trial', { days: String(trialDays) })}</p>
-            {/* Tant que Stripe n'est pas branché, on le dit ici plutôt que
-                d'afficher un bouton qui ne mène nulle part. */}
-            {stripeIsConfigured() ? null : (
-              <p className="ol-alert ol-alert--info">{t('site.pricing.soon')}</p>
-            )}
-          </div>
+          {/* UNE CARTE PAR FORMULE EN VENTE, dans l'ordre choisi en
+              administration. Le montant passe par `Intl` avec la langue de la
+              page ; une formule de démonstration (montant pas encore confirmé)
+              le dit. */}
+          {plans.length === 0 ? (
+            <p className="ol-alert ol-alert--info">{t('site.pricing.none')}</p>
+          ) : (
+            <ul className="ol-plan-grid">
+              {plans.map((plan) => (
+                <li className="ol-card ol-stack ol-stack--tight" key={plan.code}>
+                  <h3>{plan.name}</h3>
+                  <p className="ol-amount">
+                    {t(plan.interval === 'year' ? 'site.pricing.year' : 'site.pricing.month', {
+                      price: formatPriceFromCents(plan.amountCents ?? 0, locale, plan.currency, {
+                        hideWholeCents: true,
+                      }),
+                    })}
+                  </p>
+                  {plan.isDemo ? <p className="ol-hint">{t('site.pricing.provisional')}</p> : null}
+                  {plan.features.length > 0 ? (
+                    <ul className="ol-check-list">
+                      {plan.features.map((feature) => (
+                        <li className="ol-bullet" key={feature}>
+                          <Icon name="done" />
+                          <span className="ol-bullet__text">{feature}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <p className="ol-card-meta">{t('billing.children.covered', { count: tierChildren })}</p>
+          <p className="ol-card-meta">{t('site.pricing.trial', { days: trialDays })}</p>
+          {/* Tant que Stripe n'est pas branché, on le dit ici plutôt que
+              d'afficher un bouton qui ne mène nulle part. */}
+          {stripeIsConfigured() ? null : (
+            <p className="ol-alert ol-alert--info">{t('site.pricing.soon')}</p>
+          )}
 
           <p className="ol-hint">{t('site.pricing.note')}</p>
         </div>

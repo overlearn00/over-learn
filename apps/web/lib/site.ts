@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@over-learn/db';
 import { publicEnv } from '@/lib/env';
-import { getAppSettingBool, getAppSettingInt } from '@/lib/reference';
+import { getAppSettingBool } from '@/lib/reference';
 
 /**
  * LES RÉGLAGES DU SITE PUBLIC.
@@ -25,15 +25,6 @@ import { getAppSettingBool, getAppSettingInt } from '@/lib/reference';
 export interface SiteSettings {
   signUpOpen: boolean;
   demoOpen: boolean;
-  priceCents: number;
-  currency: string;
-}
-
-const DEFAULT_CURRENCY = 'EUR';
-
-async function settingText(client: SupabaseClient, key: string, fallback: string): Promise<string> {
-  const { data } = await client.from('app_settings').select('value').eq('key', key).maybeSingle();
-  return typeof data?.value === 'string' && data.value.length > 0 ? data.value : fallback;
 }
 
 /**
@@ -68,13 +59,15 @@ async function authAllowsSignUp(): Promise<boolean> {
 }
 
 export async function getSiteSettings(client: SupabaseClient): Promise<SiteSettings> {
-  const [settingOpen, authOpen, demoOpen, priceCents, currency] = await Promise.all([
+  // Le PRIX n'est plus un réglage : il vit dans `plans`, que la page lit
+  // elle-même (`listActivePlans`). Un repli codé ici (« 990 ») affichait un
+  // prix inventé dès que le réglage manquait — c'est exactement ce qu'un prix
+  // ne doit jamais être.
+  const [settingOpen, authOpen, demoOpen] = await Promise.all([
     getAppSettingBool(client, 'public_signup_open', false),
     authAllowsSignUp(),
     getAppSettingBool(client, 'demo_mode_enabled', true),
-    getAppSettingInt(client, 'public_price_month_cents', 990),
-    settingText(client, 'public_price_currency', DEFAULT_CURRENCY),
   ]);
 
-  return { signUpOpen: settingOpen && authOpen, demoOpen, priceCents, currency };
+  return { signUpOpen: settingOpen && authOpen, demoOpen };
 }

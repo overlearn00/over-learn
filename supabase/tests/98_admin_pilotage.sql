@@ -53,10 +53,13 @@ select is(
   'Et sa borne haute est la même que celle du trigger'
 );
 
-select ok(
-  (select (editor ->> 'readonly')::boolean
-     from public.app_settings where key = 'subscription_price_lookup_key'),
-  'La clé de tarif Stripe est marquée non modifiable : mal saisie, elle casse le paiement sans message clair'
+-- La clé du prix Stripe n'est plus un réglage : elle vit sur chaque formule
+-- (`plans.stripe_lookup_key`, contrôlée par une contrainte de format). Un
+-- réglage restant aurait laissé croire qu'on change le prix ici.
+select is(
+  (select count(*)::int from public.app_settings where key = 'subscription_price_lookup_key'),
+  0,
+  'La clé de tarif Stripe n''est plus un réglage : elle appartient à chaque formule'
 );
 
 -- La DESCRIPTION du champ n'est pas à la portée d'un client, même admin :

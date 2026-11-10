@@ -42,6 +42,7 @@ export type AdminSection =
   | 'journal'
   | 'simulation'
   | 'settings'
+  | 'plans'
   | 'legal'
   | 'team'
   | 'security';
@@ -181,6 +182,15 @@ const GROUPS: readonly (readonly AdminEntry[])[] = [
       href: '/admin/reglages',
       labelKey: 'admin.nav.settings',
       icon: 'settings',
+      roles: ADMIN_ONLY,
+    },
+    {
+      // Les formules d'abonnement : un prix est un engagement envers les
+      // familles, réservé aux administrateurs comme les réglages.
+      section: 'plans',
+      href: '/admin/formules',
+      labelKey: 'admin.nav.plans',
+      icon: 'billing',
       roles: ADMIN_ONLY,
     },
     {
