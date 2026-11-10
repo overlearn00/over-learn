@@ -70,6 +70,12 @@ export default async function SettingsPage({
         </form>
       </Card>
 
+      {/* TROIS SECTIONS, et elles ne pèsent pas pareil (phase E) : le compte,
+          la sécurité, puis — séparée, en bas, et marquée comme telle — la
+          suppression. Elle était une carte de plus au milieu des autres, avec
+          le même poids visuel que « changer de langue ». */}
+      <h2 className="ol-section-label">{t('settings.section.security')}</h2>
+
       <Card>
         <h2>{t('settings.password.title')}</h2>
         <form action={changePasswordAction} className="ol-stack ol-stack--tight">
@@ -102,7 +108,9 @@ export default async function SettingsPage({
         </nav>
       </Card>
 
-      <Card>
+      <h2 className="ol-section-label">{t('settings.section.danger')}</h2>
+
+      <section className="ol-danger-zone ol-stack ol-stack--tight">
         <h2>{t('settings.delete.title')}</h2>
         <p className="ol-alert ol-alert--error">{t('settings.delete.warning')}</p>
         <form action={deleteAccountAction} className="ol-stack ol-stack--tight">
@@ -122,7 +130,7 @@ export default async function SettingsPage({
           <input name="next" type="hidden" value="/espace-parent/reglages" />
           <Submit label={t('settings.delete.freshLogin')} />
         </form>
-      </Card>
+      </section>
 
       <nav className="ol-row">
         <Link href="/espace-parent">{t('common.back')}</Link>

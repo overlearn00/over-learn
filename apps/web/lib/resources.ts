@@ -280,6 +280,28 @@ export async function getChildMetrics(
   };
 }
 
+/**
+ * La date de la dernière série commencée par un enfant, ou `null`.
+ *
+ * Une lecture, pas un calcul : `attempt_sessions` est lisible par le parent
+ * (RLS : ses enfants seulement), et la plus récente est une simple requête
+ * triée. Le détail des réponses, lui, reste fermé — on ne lit ici qu'une date.
+ */
+export async function getLastActivity(
+  client: SupabaseClient,
+  childId: string,
+): Promise<string | null> {
+  const { data } = await client
+    .from('attempt_sessions')
+    .select('started_at')
+    .eq('child_id', childId)
+    .order('started_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  return data?.started_at ?? null;
+}
+
 // ------------------------------------------------------------------- badges
 export interface ChildBadge {
   code: string;

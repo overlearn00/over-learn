@@ -283,7 +283,7 @@ test('scénario 4 — abonnement : souscription, renouvellement, résiliation, e
   await expect(familyPage.getByRole('heading', { name: "S'entraîner" })).toBeVisible();
 
   await openParentSpace(familyPage, '/espace-parent/abonnement', '4703');
-  await expect(familyPage.getByRole('heading', { name: 'Abonnement actif' })).toBeVisible();
+  await expect(familyPage.getByText('Abonnement actif', { exact: true })).toBeVisible();
   await expect(familyPage.getByText('Prochain renouvellement')).toBeVisible();
 
   // --------------------------------------------------------- renouvellement
@@ -305,7 +305,7 @@ test('scénario 4 — abonnement : souscription, renouvellement, résiliation, e
     .eq('parent_id', parentId);
 
   await familyPage.goto('/espace-parent/abonnement');
-  await expect(familyPage.getByRole('heading', { name: 'Abonnement résilié' })).toBeVisible();
+  await expect(familyPage.getByText('Abonnement résilié', { exact: true })).toBeVisible();
   await expect(familyPage.getByText(/Accès ouvert jusqu'au/)).toBeVisible();
 
   await familyPage.goto('/enfant/entrainement');

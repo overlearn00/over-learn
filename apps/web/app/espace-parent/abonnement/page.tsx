@@ -41,6 +41,19 @@ export default async function BillingPage({
   const access = (data ?? {}) as AccessState;
   const status = access.status ?? 'none';
 
+  /*
+    L'ÉTAT D'UN COUP D'ŒIL (phase E). Une pastille dont le ton suit la situation
+    — tout va bien, il faut agir, ou rien en cours — et dont le MOT dit la même
+    chose : jamais la couleur seule. Le ton est une présentation de l'état que
+    la base a déjà tranché (`access_state`), pas une règle de plus.
+  */
+  const tone =
+    status === 'active' || status === 'trialing'
+      ? 'ol-chip--ok'
+      : status === 'past_due' || status === 'incomplete'
+        ? 'ol-chip--alert'
+        : '';
+
   return (
     <ParentShell
       accountName={state.display_name}
@@ -55,7 +68,9 @@ export default async function BillingPage({
       <FormStatus errorKey={e} successKey={ok} t={t} />
 
       <Card>
-        <h2>{t(`billing.status.${status}`)}</h2>
+        <p>
+          <span className={`ol-chip ${tone}`}>{t(`billing.status.${status}`)}</span>
+        </p>
 
         {access.trial_ends_at ? (
           <p className="ol-prose">
@@ -72,7 +87,7 @@ export default async function BillingPage({
         ) : null}
 
         <p className="ol-muted">
-          {t('billing.children.covered', { count: String(access.tier_child_count ?? 2) })}
+          {t('billing.children.covered', { count: access.tier_child_count ?? 2 })}
         </p>
 
         {stripeIsConfigured() ? (

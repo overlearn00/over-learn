@@ -221,6 +221,27 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       (`avatar_message_today`), seulement le jour de la famille où il a été
       posé. Les clés `.one` ne sont plus lues : à supprimer depuis
       l'administration si Aïda le souhaite
+- [ ] **Phase E — espace parent** (branche `feat/design-v2-espace-parent`, PR
+      20, **arrêtée pour l'audit** : une migration de textes). Brief recopié
+      dans `docs/brief-phase-e-et-formules.md`. Une carte par enfant (dernière
+      série, série en cours, un anneau par matière lu dans `child_metrics`,
+      derniers badges), écran du code parental qui dit où l'on va et pourquoi
+      le code est demandé, réglages en sections avec zone sensible, état de
+      l'abonnement en pastille, états vides illustrés (SVG originaux). Deux
+      courses dans les e2e corrigées au passage
+- [ ] **Formules d'abonnement éditables** (branche `feat/plans-editables`, PR
+      21, **arrêtée pour l'audit** : table, RLS, trigger d'audit). Table
+      `plans`, écran `/admin/formules`, prix Stripe synchronisé côté serveur
+      (nouveau prix + ancien archivé), site public et abonnement qui lisent
+      `plans`, réglages de prix supprimés. **À décider par Ibrahima** : le
+      montant mensuel repris du site (9,90 €, jamais confirmé) et le montant
+      annuel (absent, la formule attend). La synchronisation Stripe n'est pas
+      testée contre Stripe : aucune clé de test n'est branchée
+- [ ] **Supprimer `supabase/migrations/20261110170000_plans_and_pricing.sql`**
+      (fichier non suivi laissé par une autre session, branche
+      `feat/formules-et-tarifs` sans commit) : la PR 21 le remplace, il invente
+      des prix (15 € et 20 €), et il crée la même table — les deux migrations
+      ne peuvent pas coexister
 - [ ] **Créer le compte Stripe en mode test** (Ibrahima) : seul parcours qui
       n'est pas vérifié de bout en bout — voir « phase 2, finitions »
 

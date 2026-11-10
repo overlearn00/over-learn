@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { EmptyState } from '@/components/empty-state';
 import { notFound } from 'next/navigation';
 import { ParentShell } from '@/components/parent-shell';
 import { Card } from '@/components/ui';
@@ -81,9 +82,11 @@ export default async function ParentChildProgressPage({
       <h1>{t('progress.parent.title', { name: child.first_name })}</h1>
 
       {metrics.exercisesAttempted === 0 ? (
-        <Card>
-          <p className="ol-muted">{t('progress.parent.empty')}</p>
-        </Card>
+        <EmptyState
+          body={t('progress.parent.empty')}
+          kind="activity"
+          title={t('progress.parent.empty.title')}
+        />
       ) : (
         <>
           <div className="ol-grid">
