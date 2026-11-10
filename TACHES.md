@@ -229,8 +229,10 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       le code est demandé, réglages en sections avec zone sensible, état de
       l'abonnement en pastille, états vides illustrés (SVG originaux). Deux
       courses dans les e2e corrigées au passage
-- [ ] **Formules d'abonnement éditables** (branche `feat/plans-editables`, PR
-      21, **arrêtée pour l'audit** : table, RLS, trigger d'audit). Table
+- [x] 2026-11-10 — **Formules d'abonnement éditables fusionnées dans `main`**
+      (branche `feat/plans-editables`, PR 21, auditée ; CI verte sur la PR —
+      `changes`, `quality`, `database`, `e2e` — fusion en local, commit
+      `b02376a`, Recette verte : migrations sur Paris puis déploiement). Table
       `plans`, écran `/admin/formules`, prix Stripe synchronisé côté serveur
       (nouveau prix + ancien archivé), site public et abonnement qui lisent
       `plans`, réglages de prix supprimés. **À décider par Ibrahima** : le
@@ -242,7 +244,12 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       période que la formule ; l'administration affiche « non synchronisée » et
       propose « Resynchroniser » ; la clé du prix Stripe est gelée dès qu'un
       prix existe (OL060) ; une formule ne se supprime plus, elle se retire de
-      la vente
+      la vente. **Dernière correction, après approbation de l'audit** : un prix
+      Stripe facturé « tous les N mois » (`interval_count` différent de 1) ne
+      correspond plus à une formule mensuelle — même montant, même unité, mais
+      prélevé trois fois moins souvent ; le paiement est refusé et
+      l'administration dit « non synchronisée » (test unitaire dans
+      `apps/web/e2e/00-prix-formule.spec.ts`)
 - [ ] **À trancher par Ibrahima : deux essais gratuits qui peuvent
       s'additionner.** L'essai Stripe d'une formule (`plans.trial_days`, appliqué
       à l'abonnement payant) et l'essai gratuit du produit (réglage
@@ -251,11 +258,11 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       gratuit, s'abonner, puis recevoir encore l'essai Stripe de la formule. Il
       faut en garder un seul — ou décider explicitement qu'ils se cumulent — et
       que le site l'annonce de la même façon
-- [ ] **Supprimer `supabase/migrations/20261110170000_plans_and_pricing.sql`**
-      (fichier non suivi laissé par une autre session, branche
-      `feat/formules-et-tarifs` sans commit) : la PR 21 le remplace, il invente
-      des prix (15 € et 20 €), et il crée la même table — les deux migrations
-      ne peuvent pas coexister
+- [x] 2026-11-10 — **`supabase/migrations/20261110170000_plans_and_pricing.sql`
+      mis à la corbeille** (fichier non suivi laissé par une autre session,
+      branche `feat/formules-et-tarifs` sans commit) : la PR 21 le remplace, il
+      invente des prix (15 € et 20 €), et il crée la même table — les deux
+      migrations ne pouvaient pas coexister
 - [ ] **Créer le compte Stripe en mode test** (Ibrahima) : seul parcours qui
       n'est pas vérifié de bout en bout — voir « phase 2, finitions »
 
