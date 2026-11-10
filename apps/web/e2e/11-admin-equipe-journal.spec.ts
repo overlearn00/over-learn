@@ -49,7 +49,8 @@ test('une invitation mène au mot de passe puis au second facteur', async ({ pag
   await inMain(page).getByRole('button', { name: 'Inviter un membre' }).click();
 
   await expect(page.getByText('Invitation envoyée, et rôle attribué.')).toBeVisible();
-  await expect(page.getByRole('heading', { name: email })).toBeVisible();
+  // Une rangée de la table de l'équipe (phase F), et non plus une carte.
+  await expect(page.getByRole('rowheader', { name: email })).toBeVisible();
 
   // Le lien reçu, suivi depuis un navigateur qui n'a plus la session de
   // l'administrateur : c'est ce que vit la personne invitée.
@@ -87,19 +88,21 @@ test("une adresse déjà inscrite reçoit son rôle, et le journal l'inscrit", a
   // donner.
   await expect(page.getByText('Rôle attribué.')).toBeVisible();
 
-  await expect(page.getByRole('heading', { name: email })).toBeVisible();
+  await expect(page.getByRole('rowheader', { name: email })).toBeVisible();
 
   // Le journal l'a inscrit sans qu'aucun écran ait eu à y penser, avec son
   // auteur.
   await page.goto('/admin/journal');
-  const entry = page.locator('div.ol-card', { hasText: 'Rôle attribué' }).first();
+  // La table du journal porte l'auteur dans sa colonne « Qui » : l'adresse
+  // seule, sans la tournure « Par … » que la carte écrivait (phase F).
+  const entry = page.locator('tbody tr', { hasText: 'Rôle attribué' }).first();
   await expect(entry).toBeVisible();
-  await expect(entry.getByText(`Par ${ADMIN}`)).toBeVisible();
+  await expect(entry.getByText(ADMIN)).toBeVisible();
 
   // Puis on le retire, pour ne pas laisser un rôle derrière soi.
   await page.goto('/admin/equipe');
   await page
-    .locator('div.ol-card', { hasText: email })
+    .locator('tbody tr', { hasText: email })
     .getByRole('button', { name: "Retirer de l'équipe" })
     .click();
   await expect(page.getByText('Rôle retiré.')).toBeVisible();
@@ -117,9 +120,12 @@ test('un changement de réglage apparaît au journal', async ({ page }) => {
   await expect(page.getByText('Modifications enregistrées.')).toBeVisible();
 
   await page.goto('/admin/journal');
-  const entry = page.locator('div.ol-card', { hasText: 'Réglage modifié' }).first();
+  // Repérée par la CLÉ du réglage et non par l'action : d'autres tests
+  // modifient des réglages en parallèle, et « la dernière ligne Réglage
+  // modifié » n'est pas forcément la nôtre.
+  const entry = page.locator('tbody tr', { hasText: 'attempts_abandon_after_minutes' }).first();
   await expect(entry).toBeVisible();
-  await expect(entry.getByText('attempts_abandon_after_minutes')).toBeVisible();
+  await expect(entry.getByText('Réglage modifié')).toBeVisible();
 
   // Remise à dix, la valeur du produit.
   await page.goto('/admin/reglages');
@@ -149,7 +155,7 @@ test("l'assistance voit l'état d'un compte, jamais le travail de l'enfant", asy
   // La consultation est elle-même tracée.
   await page.goto('/admin/journal');
   await expect(
-    page.locator('div.ol-card', { hasText: 'Dossier famille consulté' }).first(),
+    page.locator('tbody tr', { hasText: 'Dossier famille consulté' }).first(),
   ).toBeVisible();
 });
 

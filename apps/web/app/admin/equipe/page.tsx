@@ -1,6 +1,7 @@
 import { formatDate } from '@over-learn/i18n';
 import { inviteStaffAction, revokeStaffRoleAction } from '@/app/admin/equipe/actions';
 import { AdminShell } from '@/components/admin-shell';
+import { DataTable, EmptyRow, Pill, RowActions, RowHead } from '@/components/admin-table';
 import { Card, Field, FormStatus, SelectField, Submit } from '@/components/ui';
 import { getPage } from '@/lib/i18n';
 import { listStaff } from '@/lib/pilotage';
@@ -54,22 +55,37 @@ export default async function AdminTeamPage({
 
       {admins <= 1 ? <p className="ol-alert ol-alert--info">{t('admin.team.lastAdmin')}</p> : null}
 
-      {members.length === 0 ? <p className="ol-muted">{t('admin.team.empty')}</p> : null}
-
-      {members.map((member) => (
-        <Card key={member.userId}>
-          <h2>{member.email}</h2>
-          <p className="ol-muted">{t(`admin.role.${member.role}`)}</p>
-          <p className="ol-hint">
-            {t('admin.team.since', { date: formatDate(new Date(member.since), locale) })}
-          </p>
-
-          <form action={revokeStaffRoleAction}>
-            <input name="user_id" type="hidden" value={member.userId} />
-            <Submit label={t('admin.team.revoke')} variant="danger" />
-          </form>
-        </Card>
-      ))}
+      <DataTable
+        caption={t('admin.table.rows', { count: members.length })}
+        columns={[
+          { label: t('admin.table.email') },
+          { label: t('admin.table.role') },
+          { label: t('admin.table.since') },
+          { label: t('admin.table.actions') },
+        ]}
+      >
+        {members.length === 0 ? (
+          <EmptyRow columns={4}>{t('admin.team.empty')}</EmptyRow>
+        ) : (
+          members.map((member) => (
+            <tr key={member.userId}>
+              <RowHead>{member.email}</RowHead>
+              <td>
+                <Pill>{t(`admin.role.${member.role}`)}</Pill>
+              </td>
+              <td>{formatDate(new Date(member.since), locale)}</td>
+              <td>
+                <RowActions>
+                  <form action={revokeStaffRoleAction}>
+                    <input name="user_id" type="hidden" value={member.userId} />
+                    <Submit label={t('admin.team.revoke')} variant="danger" />
+                  </form>
+                </RowActions>
+              </td>
+            </tr>
+          ))
+        )}
+      </DataTable>
 
       <Card>
         <h2>{t('admin.team.invite')}</h2>

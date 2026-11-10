@@ -62,3 +62,21 @@ export async function getAppSettingInt(
 
   return typeof data?.value === 'number' ? data.value : fallback;
 }
+
+/**
+ * Un réglage texte, lu en base. Même raisonnement que les deux précédents.
+ *
+ * La chaîne VIDE est une valeur, pas une absence : le visuel du bandeau
+ * d'accueil vide veut dire « montre l'accueil réel de l'élève », et c'est le
+ * défaut voulu. Le repli ne s'applique donc qu'à un réglage absent ou d'un
+ * autre type.
+ */
+export async function getAppSettingText(
+  client: SupabaseClient,
+  key: string,
+  fallback: string,
+): Promise<string> {
+  const { data } = await client.from('app_settings').select('value').eq('key', key).maybeSingle();
+
+  return typeof data?.value === 'string' ? data.value : fallback;
+}

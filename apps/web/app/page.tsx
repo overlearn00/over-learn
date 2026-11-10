@@ -5,10 +5,12 @@ import { Icon, type IconName } from '@/components/icon';
 import { SampleQuestion } from '@/components/sample-question';
 import { SiteShell } from '@/components/site-shell';
 import { getActiveSubjects } from '@/lib/content';
+import { faqText, listPublishedFaq } from '@/lib/faq';
 import { stripeIsConfigured } from '@/lib/env';
 import { getPage } from '@/lib/i18n';
 import { listActivePlans } from '@/lib/plans';
-import { getAppSettingInt } from '@/lib/reference';
+import { getMedia, mediaAlt, signedMediaUrl } from '@/lib/media';
+import { getAppSettingInt, getAppSettingText } from '@/lib/reference';
 import { getOptionalUser } from '@/lib/session';
 import { getSiteSettings } from '@/lib/site';
 
@@ -38,14 +40,12 @@ const STEPS = ['1', '2', '3'] as const;
 
 const AUDIENCES = ['schools', 'region', 'mission', 'university', 'social'] as const;
 
-const FAQ = ['1', '2', '3', '4', '5', '6'] as const;
-
 const SAMPLE_CHOICES = ['a', 'b', 'c'] as const;
 
 export default async function WelcomePage() {
   const { client, userId } = await getOptionalUser();
   const { locale, t } = await getPage(client);
-  const [settings, subjects, trialDays, tierChildren, plans] = await Promise.all([
+  const [settings, subjects, trialDays, tierChildren, plans, faq, heroMediaId] = await Promise.all([
     getSiteSettings(client),
     getActiveSubjects(client, locale),
     // L'essai gratuit et le nombre d'enfants couverts restent des RÈGLES
@@ -56,7 +56,28 @@ export default async function WelcomePage() {
     // Les prix viennent de `plans`, en vente seulement. Aucun montant n'est
     // écrit dans cette page.
     listActivePlans(client, locale),
+    // Les questions fréquentes sont du CONTENU depuis la phase F : une table
+    // ordonnée et publiable, et non douze clés de texte avec leurs numéros
+    // écrits ici. Aïda en ajoute une septième sans développeur.
+    listPublishedFaq(client),
+    // Le visuel du bandeau : vide (le défaut), on garde l'accueil réel de
+    // l'élève dans son cadre de téléphone.
+    getAppSettingText(client, 'site_hero_media_id', ''),
   ]);
+
+  /*
+    L'IMAGE DU BANDEAU, SI ELLE EST LISIBLE — et rien de cassé sinon.
+
+    Trois raisons de ne rien afficher : aucun réglage posé, l'image a été
+    archivée depuis, ou l'adresse signée n'a pas pu être produite. Dans les
+    trois cas le repli est le même et il est bon : le téléphone qui montre
+    l'accueil réel. Un carré gris serait la seule mauvaise réponse.
+  */
+  const heroMedia = heroMediaId === '' ? null : await getMedia(client, heroMediaId);
+  const heroUrl =
+    heroMedia && heroMedia.status === 'published'
+      ? await signedMediaUrl(client, heroMedia.path)
+      : null;
 
   return (
     <SiteShell client={client} locale={locale} settings={settings} t={t}>
@@ -99,13 +120,32 @@ export default async function WelcomePage() {
 
           {/* Le cadre de téléphone montre l'accueil de l'élève, avec les mêmes
               classes que l'écran réel. Pas une image : une capture vieillit le
-              jour où l'écran change, ce balisage non. */}
-          <figure className="ol-phone">
-            <div className="ol-phone__screen">
-              <DemoHome subjects={subjects} t={t} />
-            </div>
-            <figcaption className="ol-muted">{t('site.hero.preview')}</figcaption>
-          </figure>
+              jour où l'écran change, ce balisage non.
+
+              Depuis la phase F, une image de la médiathèque peut le remplacer
+              (réglage `site_hero_media_id`) : le jour où Aïda a une
+              illustration, elle la pose sans déploiement, et elle revient en
+              arrière en vidant le champ. */}
+          {heroUrl && heroMedia ? (
+            <figure className="ol-phone ol-phone--image">
+              {/* `img` et non `next/image` : l'adresse est SIGNÉE et expire,
+                  donc l'optimiseur ne peut ni la mettre en cache ni la
+                  reconstruire. */}
+              <img
+                alt={mediaAlt(heroMedia, locale)}
+                height={heroMedia.height ?? undefined}
+                src={heroUrl}
+                width={heroMedia.width ?? undefined}
+              />
+            </figure>
+          ) : (
+            <figure className="ol-phone">
+              <div className="ol-phone__screen">
+                <DemoHome subjects={subjects} t={t} />
+              </div>
+              <figcaption className="ol-muted">{t('site.hero.preview')}</figcaption>
+            </figure>
+          )}
         </div>
       </section>
 
@@ -261,20 +301,24 @@ export default async function WelcomePage() {
       </section>
 
       {/* ------------------------------------------------------------- questions */}
-      <section className="ol-container ol-section-block">
-        <div className="ol-stack ol-measure">
-          <h2>{t('site.faq.title')}</h2>
-          {FAQ.map((item) => (
-            <details className="ol-faq" key={item}>
-              <summary>
-                {t(`site.faq.${item}.q`)}
-                <Icon name="expand" />
-              </summary>
-              <p className="ol-prose">{t(`site.faq.${item}.a`)}</p>
-            </details>
-          ))}
-        </div>
-      </section>
+      {faq.length === 0 ? null : (
+        <section className="ol-container ol-section-block">
+          <div className="ol-stack ol-measure">
+            <h2>{t('site.faq.title')}</h2>
+            {/* Aucune question publiée : la section ne s'affiche pas plutôt que
+              d'afficher un titre seul. */}
+            {faq.map((item) => (
+              <details className="ol-faq" key={item.id}>
+                <summary>
+                  {faqText(item.question, locale)}
+                  <Icon name="expand" />
+                </summary>
+                <p className="ol-prose">{faqText(item.answer, locale)}</p>
+              </details>
+            ))}
+          </div>
+        </section>
+      )}
     </SiteShell>
   );
 }

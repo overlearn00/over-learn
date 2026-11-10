@@ -57,7 +57,7 @@ export function StatusActions({
   transitions,
   t,
 }: {
-  entity: 'exercise' | 'text' | 'lesson' | 'theme' | 'badge' | 'avatar_item' | 'media';
+  entity: 'exercise' | 'text' | 'lesson' | 'theme' | 'badge' | 'avatar_item' | 'media' | 'faq_item';
   id: string;
   status: ContentStatus;
   next: string;

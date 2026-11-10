@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { AdminShell } from '@/components/admin-shell';
+import { DataTable, EmptyRow, RowHead, Toolbar } from '@/components/admin-table';
 import { Card, Field, FormStatus, SelectField, Submit } from '@/components/ui';
 import { EDIT_LANGS, isEditLang } from '@/lib/admin';
 import { getPage } from '@/lib/i18n';
@@ -20,6 +21,9 @@ import { requireStaff } from '@/lib/staff';
  */
 export const dynamic = 'force-dynamic';
 
+/** La liste est bornée : il y a plusieurs centaines de clés. */
+const LIMIT = 60;
+
 export default async function AdminUiStringsPage({
   searchParams,
 }: {
@@ -33,7 +37,7 @@ export default async function AdminUiStringsPage({
   const { locale, t } = await getPage(client, state.locale);
 
   const [rows, missing] = await Promise.all([
-    searchUiStrings(client, lang, needle),
+    searchUiStrings(client, lang, needle, LIMIT),
     // Les manquants n'existent que pour une autre langue que le français :
     // le français EST la référence, il ne peut rien lui manquer.
     lang === 'fr' ? Promise.resolve([]) : listMissingTranslations(client, lang),
@@ -54,33 +58,34 @@ export default async function AdminUiStringsPage({
       <h1>{t('admin.strings.title')}</h1>
       <FormStatus errorKey={params.e} successKey={params.ok} t={t} />
 
-      <p className="ol-muted">{t('admin.strings.intro')}</p>
+      <p className="ol-prose">{t('admin.strings.intro')}</p>
       <p className="ol-alert ol-alert--info">{t('admin.strings.placeholders')}</p>
+      {/* La syntaxe est maintenant VÉRIFIÉE à l'enregistrement (OL061 à
+          OL063) : on le dit avant la saisie, pas seulement au refus. */}
+      <p className="ol-alert ol-alert--info">{t('admin.strings.icu')}</p>
 
-      <Card>
-        <form action={here} className="ol-stack ol-stack--tight" method="get">
-          <SelectField
-            defaultValue={lang}
-            label={t('admin.lang.legend')}
-            name="lang"
-            options={EDIT_LANGS.map((code) => ({ value: code, label: t(`admin.lang.${code}`) }))}
-          />
-          <Field
-            autoComplete="off"
-            defaultValue={needle}
-            hint={t('admin.strings.search.hint')}
-            label={t('admin.strings.search')}
-            name="q"
-            required={false}
-          />
-          <Submit label={t('admin.filter.submit')} />
-        </form>
-      </Card>
+      <Toolbar action={here} legend={t('admin.filter.legend')}>
+        <SelectField
+          defaultValue={lang}
+          label={t('admin.lang.legend')}
+          name="lang"
+          options={EDIT_LANGS.map((code) => ({ value: code, label: t(`admin.lang.${code}`) }))}
+        />
+        <Field
+          autoComplete="off"
+          defaultValue={needle}
+          hint={t('admin.strings.search.hint')}
+          label={t('admin.strings.search')}
+          name="q"
+          required={false}
+        />
+        <Submit label={t('admin.filter.submit')} />
+      </Toolbar>
 
       {lang === 'fr' ? null : (
         <Card>
           <h2>{t('admin.strings.missing.title')}</h2>
-          <p className="ol-muted">{t('admin.strings.missing.intro')}</p>
+          <p className="ol-prose">{t('admin.strings.missing.intro')}</p>
           {missing.length === 0 ? (
             <p className="ol-hint">{t('admin.strings.missing.none')}</p>
           ) : (
@@ -97,24 +102,38 @@ export default async function AdminUiStringsPage({
         </Card>
       )}
 
-      {rows.length === 0 ? <p className="ol-muted">{t('admin.strings.empty')}</p> : null}
-
-      {rows.map((row) => (
-        <Card key={row.key}>
-          <h2>{row.value}</h2>
-          <p className="ol-hint">{row.key}</p>
-          {row.context ? <p className="ol-muted">{row.context}</p> : null}
-          <nav className="ol-row">
-            <Link
-              href={`${here}/${encodeURIComponent(row.key)}?lang=${lang}${
-                needle ? `&q=${encodeURIComponent(needle)}` : ''
-              }`}
-            >
-              {t('admin.action.edit')}
-            </Link>
-          </nav>
-        </Card>
-      ))}
+      <DataTable
+        caption={
+          rows.length >= LIMIT
+            ? t('admin.table.truncated', { shown: LIMIT })
+            : t('admin.table.rows', { count: rows.length })
+        }
+        columns={[
+          { label: t('admin.table.value') },
+          { label: t('admin.table.key') },
+          { label: t('admin.table.actions') },
+        ]}
+      >
+        {rows.length === 0 ? (
+          <EmptyRow columns={3}>{t('admin.strings.empty')}</EmptyRow>
+        ) : (
+          rows.map((row) => (
+            <tr key={row.key}>
+              <RowHead hint={row.context ?? undefined}>{row.value}</RowHead>
+              <td>{row.key}</td>
+              <td>
+                <Link
+                  href={`${here}/${encodeURIComponent(row.key)}?lang=${lang}${
+                    needle ? `&q=${encodeURIComponent(needle)}` : ''
+                  }`}
+                >
+                  {t('admin.action.edit')}
+                </Link>
+              </td>
+            </tr>
+          ))
+        )}
+      </DataTable>
     </AdminShell>
   );
 }

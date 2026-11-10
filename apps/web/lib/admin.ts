@@ -441,7 +441,7 @@ export interface StatusCount {
  */
 async function countBy(
   client: SupabaseClient,
-  table: 'exercises' | 'texts',
+  table: ContentTable,
   status: ContentStatus,
 ): Promise<number | null> {
   const { count, error } = await client
@@ -453,12 +453,47 @@ async function countBy(
   return count ?? 0;
 }
 
+/** Les trois tables de contenu que l'équipe écrit et publie. */
+export type ContentTable = 'exercises' | 'texts' | 'lessons';
+
+export const CONTENT_TABLES: ContentTable[] = ['exercises', 'texts', 'lessons'];
+
 export async function statusCounts(
   client: SupabaseClient,
-  table: 'exercises' | 'texts',
+  table: ContentTable,
 ): Promise<StatusCount[]> {
   const counts = await Promise.all(STATUSES.map((status) => countBy(client, table, status)));
   return STATUSES.map((status, index) => ({ status, count: counts[index] ?? null }));
+}
+
+/**
+ * Les tuiles du tableau de bord : un nombre par statut, TOUT contenu confondu.
+ *
+ * Les trois tables sont additionnées parce que la question du matin ne porte
+ * pas sur une table — « qu'est-ce qui attend une relecture » vaut pour un
+ * exercice comme pour une leçon. Le détail par table reste une ligne plus bas.
+ *
+ * UN REFUS NE DEVIENT PAS UN ZÉRO. Si l'une des trois requêtes est refusée, le
+ * total vaut `null` et la tuile dit « non disponible ». C'est exactement le
+ * défaut relevé à la revue de la phase D : quatre exercices existaient, le
+ * tableau de bord annonçait zéro, et rien ne disait que la question n'avait pas
+ * eu de réponse.
+ */
+export async function contentTotals(
+  client: SupabaseClient,
+): Promise<Record<ContentStatus, number | null>> {
+  const perTable = await Promise.all(CONTENT_TABLES.map((table) => statusCounts(client, table)));
+
+  const totals = {} as Record<ContentStatus, number | null>;
+
+  for (const status of STATUSES) {
+    const counts = perTable.map((rows) => rows.find((row) => row.status === status)?.count ?? null);
+    totals[status] = counts.some((count) => count === null)
+      ? null
+      : counts.reduce((sum, count) => (sum ?? 0) + (count ?? 0), 0);
+  }
+
+  return totals;
 }
 
 // --------------------------------------------------------------------- leçons

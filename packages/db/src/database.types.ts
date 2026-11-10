@@ -291,6 +291,20 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"faq_items": {
+                  Row: {
+                    "answer": NonNullable<Json>,"created_at": string,"id": string,"question": NonNullable<Json>,"sort_order": number,"status": Database["public"]['Enums']["content_status"],"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "answer": NonNullable<Json>,"created_at"?: string,"id"?: string,"question": NonNullable<Json>,"sort_order"?: number,"status"?: Database["public"]['Enums']["content_status"],"updated_at"?: string
+                  }
+                  Update: {
+                    "answer"?: NonNullable<Json>,"created_at"?: string,"id"?: string,"question"?: NonNullable<Json>,"sort_order"?: number,"status"?: Database["public"]['Enums']["content_status"],"updated_at"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"languages": {
                   Row: {
                     "code": string,"is_active": boolean,"is_rtl": boolean,"label": NonNullable<Json>,"sort_order": number
@@ -721,6 +735,11 @@ isOneToOne: false
 "consent_is_current":
 { Args: { "p_parent_id": string }; Returns: boolean
                            },
+"content_coverage":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "draft_exercises": number,"draft_resources": number,"level_code": string,"level_label": Json,"published_exercises": number,"published_resources": number,"sort_order": number,"subject_code": string,"subject_label": Json
+            }[]
+                           },
 "content_import_columns":
 { Args: { "p_kind": string }; Returns: (string)[]
                            },
@@ -772,6 +791,15 @@ isOneToOne: false
 "has_verified_mfa_factor":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
+"icu_block_error":
+{ Args: { "p_inner": string }; Returns: string
+                           },
+"icu_matching_brace":
+{ Args: { "p_start": number,"p_text": string }; Returns: number
+                           },
+"icu_message_error":
+{ Args: { "p_value": string }; Returns: string
+                           },
 "import_content":
 { Args: { "p_kind": string,"p_rows": Json }; Returns: Json
                            },
@@ -791,6 +819,9 @@ isOneToOne: false
                            },
 "mark_notifications_read":
 { Args: Record<PropertyKey, never>; Returns: number
+                           },
+"move_faq_item":
+{ Args: { "p_direction": string,"p_id": string }; Returns: undefined
                            },
 "notify_parent":
 { Args: { "p_kind": string,"p_parent_id": string,"p_payload"?: Json }; Returns: string

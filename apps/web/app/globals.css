@@ -150,6 +150,21 @@
 @layer components {
   .ol-page {
     max-inline-size: var(--ol-page-container);
+    /* UN ÉLÉMENT DE GRILLE NE SE RÉTRÉCIT PAS TOUT SEUL.
+       `min-width: auto` est la valeur par défaut d'un élément de grille ou de
+       flex : il refuse de descendre sous la largeur minimale de son contenu, et
+       déborde la colonne au lieu de la respecter. Une table d'administration
+       large suffisait à faire défiler la PAGE entière sur un téléphone, barre
+       du haut comprise.
+
+       `min-inline-size: 0` ne suffit PAS : `margin-inline: auto` annule
+       l'étirement de l'élément dans sa colonne (les marges automatiques
+       absorbent l'espace libre), et il reprend alors la largeur de son contenu.
+       Il faut donc lui donner explicitement la largeur de la colonne, que
+       `max-inline-size` borne ensuite sur grand écran. Avec les deux, c'est la
+       zone défilante de la table qui défile — et elle seule. */
+    min-inline-size: 0;
+    inline-size: 100%;
     margin-inline: auto;
     padding-inline: var(--spacing-page-gutter);
     padding-block: var(--spacing-stack-md);
@@ -2773,5 +2788,294 @@
     list-style: none;
     padding: var(--spacing-none);
     margin: var(--spacing-none);
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   LES TABLES DE L'ADMINISTRATION (phase F).
+
+   Les écrans de gestion étaient des piles de cartes : une carte par ligne,
+   quarante écrans de haut, et aucun moyen de comparer deux lignes sans
+   défiler entre les deux. Une table aligne, donc elle compare.
+
+   Trois partis pris de mise en page :
+
+    * la table DÉFILE horizontalement dans une zone atteignable au clavier
+      (`.ol-table-wrap` est `tabindex="0"` côté composant) plutôt que de
+      s'enrouler : huit colonnes enroulées sur un téléphone ne sont plus une
+      table, ce sont des lignes mélangées ;
+    * les cellules respirent autant qu'une carte (`--ol-card-padding` divisé
+      par la gouttière d'espacement) : une table serrée est illisible pour un
+      lecteur dys, et la charte demande 1,6 d'interligne partout ;
+    * l'en-tête reste visible quand on défile (`position: sticky`), parce
+      qu'une colonne sans son titre ne veut rien dire.
+   --------------------------------------------------------------------------- */
+@layer components {
+  .ol-table-wrap {
+    overflow-x: auto;
+    max-inline-size: 100%;
+    min-inline-size: 0;
+    border: var(--ol-border-hairline) solid var(--color-border-subtle);
+    border-radius: var(--ol-card-radius);
+    background-color: var(--ol-card-bg);
+  }
+
+  .ol-table {
+    inline-size: 100%;
+    border-collapse: collapse;
+    text-align: start;
+  }
+
+  /* La légende dit ce que la table montre et combien de lignes : c'est la
+     première chose qu'annonce un lecteur d'écran. */
+  .ol-table__caption {
+    caption-side: bottom;
+    padding: var(--spacing-stack-sm);
+    color: var(--color-text-muted);
+    font-size: var(--text-caption);
+    text-align: start;
+  }
+
+  .ol-table th,
+  .ol-table td {
+    padding-inline: var(--spacing-inline-md);
+    padding-block: var(--spacing-stack-sm);
+    border-block-end: var(--ol-border-hairline) solid var(--color-border-subtle);
+    text-align: start;
+    vertical-align: top;
+    line-height: var(--leading-reading);
+  }
+
+  .ol-table thead th {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 1;
+    background-color: var(--ol-panel-bg);
+    color: var(--color-text-secondary);
+    font-size: var(--text-label);
+    white-space: nowrap;
+  }
+
+  .ol-table tbody tr:last-child th,
+  .ol-table tbody tr:last-child td {
+    border-block-end: 0;
+  }
+
+  /* L'en-tête de rangée porte le titre de la ligne : il reste en tête de
+     lecture, et il est le seul élément de la ligne en couleur de texte
+     principale. */
+  .ol-table__head {
+    font-weight: inherit;
+  }
+
+  .ol-table__title {
+    display: block;
+    color: var(--color-text-primary);
+  }
+
+  .ol-table__num {
+    text-align: end;
+  }
+
+  .ol-table__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--spacing-inline-sm);
+    align-items: center;
+  }
+
+  .ol-table__empty {
+    padding: var(--ol-card-padding);
+    color: var(--color-text-muted);
+  }
+
+  /* Deux états de plus pour les pastilles : l'attente (en relecture) et
+     l'extinction (archivé). Le mot porte toujours l'information ; ces couleurs
+     ne font que la confirmer, et leurs paires sont vérifiées en AA. */
+  .ol-chip--wait {
+    background-color: var(--color-feedback-warning-bg);
+    color: var(--color-feedback-warning-fg);
+  }
+
+  .ol-chip--off {
+    background-color: var(--color-surface-sunken);
+    color: var(--color-text-secondary);
+  }
+
+  /* Barre de filtres : les champs sur une rangée qui s'enroule, le bouton au
+     bout. Jamais sous une barre fixe. */
+  .ol-toolbar {
+    padding: var(--spacing-stack-sm);
+    border: var(--ol-border-hairline) solid var(--color-border-subtle);
+    border-radius: var(--ol-card-radius);
+    background-color: var(--ol-card-bg);
+  }
+
+  .ol-toolbar__fields {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--spacing-inline-md);
+    align-items: flex-end;
+    border: 0;
+    margin: var(--spacing-none);
+    padding: var(--spacing-none);
+  }
+
+  .ol-toolbar__fields > * {
+    flex: 1 1 var(--ol-card-min-measure);
+  }
+
+  .ol-toolbar__fields > legend {
+    flex: 1 1 100%;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   TABLEAU DE BORD DE L'ÉQUIPE : tuiles de chiffres et grille de couverture.
+
+   Une tuile n'est pas une carte : elle porte UN chiffre et son libellé, donc
+   elle est large de ce qu'il faut pour le lire et pas plus. La grille de
+   couverture, elle, est une vraie table (matière × niveau) : les cases vides
+   sont ce qu'on vient y chercher, et elles le disent en mots.
+   --------------------------------------------------------------------------- */
+@layer components {
+  .ol-kpi-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(var(--ol-card-min-measure), 1fr));
+    gap: var(--spacing-stack-sm);
+    list-style: none;
+    padding: var(--spacing-none);
+    margin: var(--spacing-none);
+  }
+
+  .ol-kpi {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-inline-xs);
+    padding: var(--ol-card-padding);
+    border: var(--ol-border-hairline) solid var(--color-border-subtle);
+    border-radius: var(--ol-card-radius);
+    background-color: var(--ol-card-bg);
+  }
+
+  .ol-kpi__value {
+    font-family: var(--font-heading);
+    font-size: var(--text-display);
+    line-height: var(--leading-title);
+    color: var(--color-text-primary);
+  }
+
+  .ol-kpi__label {
+    color: var(--color-text-secondary);
+    font-size: var(--text-label);
+  }
+
+  /* Une case de la grille : les deux comptes l'un sous l'autre, et rien
+     d'autre. Une case sans contenu publié porte le filet de l'attention — avec
+     le mot « Rien de publié » à l'intérieur, jamais la couleur seule. */
+  .ol-matrix__cell {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-inline-xs);
+    font-size: var(--text-caption);
+  }
+
+  .ol-matrix__gap {
+    color: var(--color-feedback-warning-fg);
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   INTITULÉS DES GROUPES DE LA COLONNE D'ADMINISTRATION (phase F).
+
+   Sur la bande horizontale (sous 1024 px), l'intitulé précède ses liens sur la
+   même rangée : il sert d'étiquette à ce qui suit. Dans la colonne latérale, il
+   coiffe son groupe.
+   --------------------------------------------------------------------------- */
+@layer components {
+  .ol-sidebar__group-label {
+    align-self: center;
+    color: var(--color-text-muted);
+    font-size: var(--text-caption);
+    white-space: nowrap;
+  }
+
+  @media (width >= theme(--breakpoint-lg)) {
+    .ol-sidebar__group-label {
+      align-self: start;
+      padding-inline: var(--spacing-inline-sm);
+    }
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   BANDEAU D'ACCUEIL : LE CADRE QUI PORTE UNE IMAGE (phase F).
+
+   Le même cadre que le téléphone, sans écran à l'intérieur : l'image occupe
+   toute la largeur et garde ses proportions. Son texte de remplacement vient
+   de la médiathèque, donc il est traduit comme le reste.
+   --------------------------------------------------------------------------- */
+@layer components {
+  .ol-phone--image img {
+    display: block;
+    inline-size: 100%;
+    block-size: auto;
+    border-radius: var(--ol-card-radius);
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   VIGNETTE DE LA MÉDIATHÈQUE (phase F) : une image dans une cellule de table.
+   Bornée en hauteur, proportions gardées — une photo de portrait et une photo
+   de paysage occupent la même place dans la colonne.
+   --------------------------------------------------------------------------- */
+@layer components {
+  .ol-thumb {
+    display: block;
+    max-inline-size: var(--ol-size-thumb);
+    max-block-size: var(--ol-size-thumb);
+    inline-size: auto;
+    block-size: auto;
+    border-radius: var(--radius-control);
+    background-color: var(--color-surface-sunken);
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   GROUPE REPLIABLE DE L'ADMINISTRATION (phase F).
+
+   Les textes du site public sont rangés par page, et chaque page se replie :
+   dépliées, les sept listes font une page qu'on ne parcourt pas sur un
+   téléphone. Un `<details>` natif, donc sans JavaScript, ouvrable au clavier,
+   et annoncé comme repliable par un lecteur d'écran.
+   --------------------------------------------------------------------------- */
+@layer components {
+  .ol-disclosure {
+    border: var(--ol-border-hairline) solid var(--color-border-subtle);
+    border-radius: var(--ol-card-radius);
+    background-color: var(--ol-card-bg);
+    padding: var(--spacing-stack-sm);
+  }
+
+  .ol-disclosure > summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--spacing-inline-sm);
+    min-block-size: var(--ol-size-touch-target);
+    padding-inline: var(--spacing-inline-sm);
+    cursor: pointer;
+    font-weight: var(--ol-weight-medium);
+  }
+
+  .ol-disclosure[open] > summary {
+    border-block-end: var(--ol-border-hairline) solid var(--color-border-subtle);
+    margin-block-end: var(--spacing-stack-sm);
+  }
+
+  /* La table d'un groupe déplié n'a pas besoin d'un second cadre : elle est
+     déjà dans celui du groupe. */
+  .ol-disclosure .ol-table-wrap {
+    border: 0;
   }
 }

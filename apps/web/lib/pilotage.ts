@@ -100,7 +100,13 @@ export async function listMissingTranslations(
 }
 
 // ----------------------------------------------------------------- réglages
-export type SettingKind = 'int' | 'bool' | 'enum' | 'text' | 'roles';
+/**
+ * `media` (phase F) : une image de la médiathèque, ou rien. Son champ n'est pas
+ * dessiné dans l'écran des réglages mais dans « Contenu du site », où la liste
+ * des images publiées a du sens — un identifiant tapé à la main n'en aurait
+ * aucun.
+ */
+export type SettingKind = 'int' | 'bool' | 'enum' | 'text' | 'roles' | 'media';
 
 export interface SettingEditor {
   kind: SettingKind;

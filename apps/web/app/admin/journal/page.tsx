@@ -1,6 +1,7 @@
 import { formatDate } from '@over-learn/i18n';
 import { AdminShell } from '@/components/admin-shell';
-import { Card, FormStatus } from '@/components/ui';
+import { DataTable, EmptyRow, RowHead } from '@/components/admin-table';
+import { FormStatus } from '@/components/ui';
 import { getPage } from '@/lib/i18n';
 import { listAuditLog, listStaff } from '@/lib/pilotage';
 import { requireStaff } from '@/lib/staff';
@@ -68,27 +69,34 @@ export default async function AdminJournalPage({
       <h1>{t('admin.journal.title')}</h1>
       <FormStatus errorKey={e} successKey={ok} t={t} />
 
-      <p className="ol-muted">{t('admin.journal.intro')}</p>
+      <p className="ol-prose">{t('admin.journal.intro')}</p>
 
-      {entries.length === 0 ? <p className="ol-muted">{t('admin.journal.empty')}</p> : null}
-
-      {entries.map((entry) => (
-        <Card key={entry.id}>
-          <h2>{t(`admin.journal.action.${entry.action}`)}</h2>
-          <p className="ol-hint">{entry.entityId}</p>
-          <p className="ol-muted">{detail(entry.details, t)}</p>
-          <p className="ol-hint">
-            {t('admin.journal.by', {
-              who: entry.actorId
-                ? (who.get(entry.actorId) ?? entry.actorId)
-                : t('admin.journal.system'),
-            })}
-          </p>
-          <p className="ol-hint">
-            {t('admin.updatedAt', { date: formatDate(new Date(entry.occurredAt), locale) })}
-          </p>
-        </Card>
-      ))}
+      <DataTable
+        caption={t('admin.table.rows', { count: entries.length })}
+        columns={[
+          { label: t('admin.table.what') },
+          { label: t('admin.table.detail') },
+          { label: t('admin.table.who') },
+          { label: t('admin.table.when') },
+        ]}
+      >
+        {entries.length === 0 ? (
+          <EmptyRow columns={4}>{t('admin.journal.empty')}</EmptyRow>
+        ) : (
+          entries.map((entry) => (
+            <tr key={entry.id}>
+              <RowHead hint={entry.entityId}>{t(`admin.journal.action.${entry.action}`)}</RowHead>
+              <td>{detail(entry.details, t)}</td>
+              <td>
+                {entry.actorId
+                  ? (who.get(entry.actorId) ?? entry.actorId)
+                  : t('admin.journal.system')}
+              </td>
+              <td>{formatDate(new Date(entry.occurredAt), locale)}</td>
+            </tr>
+          ))
+        )}
+      </DataTable>
     </AdminShell>
   );
 }

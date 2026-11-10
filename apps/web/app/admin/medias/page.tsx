@@ -1,10 +1,12 @@
+import Link from 'next/link';
 import {
   deleteMediaAction,
   updateMediaAltAction,
   uploadMediaAction,
 } from '@/app/admin/medias/actions';
-import { PublishState, StatusActions, StatusTag } from '@/components/admin-nav';
+import { PublishState, StatusActions } from '@/components/admin-nav';
 import { AdminShell } from '@/components/admin-shell';
+import { DataTable, EmptyRow, RowActions, RowHead, StatusPill } from '@/components/admin-table';
 import { Card, Field, FormStatus, Submit } from '@/components/ui';
 import { allowedTransitions, getWorkflowSettings, publishBlocker } from '@/lib/admin';
 import { getPage } from '@/lib/i18n';
@@ -18,15 +20,22 @@ import { requireStaff } from '@/lib/staff';
  * chemin privilégié pour l'administration. Si une image n'apparaît pas ici,
  * elle n'apparaîtra pas non plus dans un texte — et c'est l'information qu'on
  * veut voir tout de suite.
+ *
+ * Une table avec vignette depuis la phase F : une médiathèque se parcourt du
+ * regard, et une pile de cartes d'une image chacune faisait défiler pour
+ * trouver celle qu'on cherche. Le texte de remplacement se corrige dans UN
+ * formulaire, ouvert par `?modifier=<id>`.
  */
 export const dynamic = 'force-dynamic';
+
+const PAGE = '/admin/medias';
 
 export default async function AdminMediaPage({
   searchParams,
 }: {
-  searchParams: Promise<{ e?: string; ok?: string }>;
+  searchParams: Promise<{ e?: string; ok?: string; modifier?: string }>;
 }) {
-  const { e, ok } = await searchParams;
+  const { e, ok, modifier } = await searchParams;
   const { client, state, role } = await requireStaff();
   const { locale, t } = await getPage(client, state.locale);
 
@@ -39,6 +48,16 @@ export default async function AdminMediaPage({
     ),
     Promise.all(items.map((item) => publishBlocker(client, 'media', item.id))),
   ]);
+  const blockerOf = new Map(items.map((item, index) => [item.id, blockers[index] ?? null]));
+
+  const editing = modifier ? (items.find((item) => item.id === modifier) ?? null) : null;
+
+  const columns = [
+    { label: t('admin.table.image') },
+    { label: t('admin.media.alt') },
+    { label: t('admin.table.status') },
+    { label: t('admin.table.actions') },
+  ];
 
   return (
     <AdminShell
@@ -53,7 +72,7 @@ export default async function AdminMediaPage({
       <h1>{t('admin.media.title')}</h1>
       <FormStatus errorKey={e} successKey={ok} t={t} />
 
-      <p className="ol-muted">{t('admin.media.intro')}</p>
+      <p className="ol-prose">{t('admin.media.intro')}</p>
       <p className="ol-alert ol-alert--info">{t('admin.media.exif')}</p>
 
       <Card>
@@ -79,61 +98,82 @@ export default async function AdminMediaPage({
         </form>
       </Card>
 
-      {items.length === 0 ? <p className="ol-muted">{t('admin.media.empty')}</p> : null}
+      <DataTable caption={t('admin.table.rows', { count: items.length })} columns={columns}>
+        {items.length === 0 ? (
+          <EmptyRow columns={columns.length}>{t('admin.media.empty')}</EmptyRow>
+        ) : (
+          items.map((item) => {
+            const url = urls.get(item.path);
+            return (
+              <tr key={item.id}>
+                <td>
+                  {url ? (
+                    // `img` et non `next/image` : l'adresse est SIGNÉE et
+                    // expire, donc l'optimiseur ne peut ni la mettre en cache
+                    // ni la reconstruire.
+                    <img
+                      alt={mediaAlt(item, locale)}
+                      className="ol-thumb"
+                      height={item.height ?? undefined}
+                      src={url}
+                      width={item.width ?? undefined}
+                    />
+                  ) : (
+                    <span className="ol-muted">{t('admin.media.notReadable')}</span>
+                  )}
+                </td>
+                <RowHead hint={item.path}>{mediaAlt(item, locale)}</RowHead>
+                <td>
+                  <StatusPill status={item.status} t={t} />
+                </td>
+                <td>
+                  <RowActions>
+                    <Link href={`${PAGE}?modifier=${item.id}`}>{t('admin.action.edit')}</Link>
+                    <StatusActions
+                      entity="media"
+                      id={item.id}
+                      next={PAGE}
+                      status={item.status}
+                      t={t}
+                      transitions={allowedTransitions(item.status, role, settings)}
+                    />
+                  </RowActions>
+                </td>
+              </tr>
+            );
+          })
+        )}
+      </DataTable>
 
-      {items.map((item, index) => {
-        const url = urls.get(item.path);
-        return (
-          <Card key={item.id}>
-            <h2>{mediaAlt(item, locale)}</h2>
-            <p className="ol-hint">{item.path}</p>
-            <StatusTag status={item.status} t={t} />
-            <PublishState blocker={blockers[index] ?? null} t={t} />
+      {editing ? (
+        <Card>
+          <h2>{mediaAlt(editing, locale)}</h2>
+          <p className="ol-hint">{editing.path}</p>
+          <PublishState blocker={blockerOf.get(editing.id) ?? null} t={t} />
 
-            {url ? (
-              // `img` et non `next/image` : l'adresse est SIGNÉE et expire,
-              // donc l'optimiseur ne peut ni la mettre en cache ni la
-              // reconstruire. Il faudrait en plus déclarer le domaine du
-              // stockage dans la configuration, et il change avec le projet.
-              <img
-                alt={mediaAlt(item, locale)}
-                height={item.height ?? undefined}
-                src={url}
-                width={item.width ?? undefined}
-              />
-            ) : (
-              <p className="ol-muted">{t('admin.media.notReadable')}</p>
-            )}
-
-            <form action={updateMediaAltAction} className="ol-stack ol-stack--tight">
-              <input name="id" type="hidden" value={item.id} />
-              <Field
-                defaultValue={mediaAlt(item, locale)}
-                hint={t('admin.media.alt.hint')}
-                label={t('admin.media.alt')}
-                name="alt"
-              />
-              <Submit label={t('common.save')} />
-            </form>
-
-            <StatusActions
-              entity="media"
-              id={item.id}
-              next="/admin/medias"
-              status={item.status}
-              t={t}
-              transitions={allowedTransitions(item.status, role, settings)}
+          <form action={updateMediaAltAction} className="ol-stack ol-stack--tight">
+            <input name="id" type="hidden" value={editing.id} />
+            <Field
+              defaultValue={mediaAlt(editing, locale)}
+              hint={t('admin.media.alt.hint')}
+              label={t('admin.media.alt')}
+              name="alt"
             />
+            <Submit label={t('common.save')} />
+          </form>
 
-            {role === 'admin' ? (
-              <form action={deleteMediaAction}>
-                <input name="id" type="hidden" value={item.id} />
-                <Submit label={t('admin.media.delete')} variant="danger" />
-              </form>
-            ) : null}
-          </Card>
-        );
-      })}
+          {role === 'admin' ? (
+            <form action={deleteMediaAction}>
+              <input name="id" type="hidden" value={editing.id} />
+              <Submit label={t('admin.media.delete')} variant="danger" />
+            </form>
+          ) : null}
+
+          <nav className="ol-row">
+            <Link href={PAGE}>{t('common.back')}</Link>
+          </nav>
+        </Card>
+      ) : null}
     </AdminShell>
   );
 }

@@ -473,7 +473,7 @@ test('scénario 7 — import fautif, corrigé, publié, visible côté enfant', 
   // Publication.
   await staffPage.goto('/admin/textes?statut=draft');
   await staffPage
-    .locator('div.ol-card', { hasText: titre })
+    .locator('tbody tr', { hasText: titre })
     .getByRole('button', { name: 'Publier', exact: true })
     .click();
   await expect(staffPage.getByText('Statut modifié.')).toBeVisible();

@@ -209,6 +209,22 @@ Tous les mots de l'application — boutons, titres, messages — vivent dans
 La correction est **immédiate** : ni migration, ni déploiement. L'historique
 garde la version précédente.
 
+### Les accolades, et le singulier/pluriel
+
+Les accolades sont des valeurs que l'application remplace : `{prenom}` devient
+un prénom. **Gardez-les telles quelles**, sans espace ni accent à l'intérieur.
+
+Pour un accord, le nombre s'écrit DANS le texte :
+
+```
+{count, plural, one {# question} other {# questions}}
+```
+
+`#` devient le nombre, `one` est la forme du singulier, `other` celle du reste.
+La branche `other` est **obligatoire**. Depuis la phase F, un texte dont les
+accolades ou le pluriel sont incomplets est **refusé à l'enregistrement**, avec
+la raison : sans ce refus, l'élève verrait les accolades à l'écran.
+
 ### Le ton
 
 - **À l'élève** : tutoiement, phrases courtes, encourageant.
@@ -235,7 +251,62 @@ développeur — parce que ses bornes doivent être écrites quelque part.
 
 ---
 
-## 7. Ce qu'il ne faut pas faire
+## 7. Le site public
+
+Tout ce qu'un visiteur lit se change depuis **Contenu du site**, sans
+développeur. L'écran rassemble les textes **par page** : bandeau d'accueil,
+page d'accueil, page établissements, tarifs, barre et pied de page,
+démonstration, connexion. Chaque ligne montre le texte tel qu'il s'affiche, et
+« Modifier » ouvre sa correction.
+
+Trois choses y figurent qui ne sont pas des textes :
+
+- **le visuel du bandeau.** Par défaut, le bandeau montre l'accueil RÉEL de
+  l'élève dans un cadre de téléphone : il suit donc le produit tout seul. Vous
+  pouvez poser à la place une image de la médiathèque — elle doit être
+  **publiée**, sinon un visiteur ne la verrait pas. Pour revenir en arrière,
+  rechoisissez « Aucune image ». (Réservé à un administrateur : c'est un
+  réglage.)
+- **les questions fréquentes** : leur propre écran, voir ci-dessous ;
+- **les tarifs** : ils viennent des **Formules**, jamais d'une phrase. Un prix
+  recopié dans un texte finirait par mentir.
+
+### Les questions fréquentes
+
+**Questions fréquentes** est une table ordonnée : la question, les langues
+remplies, le statut, le rang.
+
+- « Ajouter une question » ouvre un formulaire : question et réponse en
+  français (obligatoire), et en anglais si vous l'avez. Une langue vide retombe
+  sur le français.
+- « Monter » et « Descendre » changent l'ordre d'affichage sur le site.
+- Une question n'apparaît sur le site qu'une fois **publiée**, comme un
+  exercice.
+- Pour retirer une question du site **en la gardant**, remettez-la en
+  brouillon. « Supprimer » ne se récupère pas.
+
+S'il n'y a aucune question publiée, la section disparaît de la page d'accueil :
+mieux vaut pas de section qu'un titre seul.
+
+---
+
+## 8. Le tableau de bord
+
+En arrivant, quatre nombres : publié, en relecture, brouillons, et **cases
+vides**.
+
+La **grille de couverture** est la seule qui dise quoi écrire cette semaine :
+une rangée par matière, une colonne par niveau, et dans chaque case ce qui est
+publié. Une case qui dit « Rien de publié » est un élève de ce niveau qui ouvre
+l'application et ne trouve rien.
+
+Si un nombre dit « Non disponible », ce n'est pas zéro : la base n'a pas répondu
+à la question. Prévenez Ibrahima — un zéro affiché à la place serait un
+mensonge.
+
+---
+
+## 9. Ce qu'il ne faut pas faire
 
 - **Ne changez pas l'identifiant d'adresse** d'un contenu déjà publié : les
   liens partagés cassent.
