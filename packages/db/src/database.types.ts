@@ -800,6 +800,9 @@ isOneToOne: false
 "icu_message_error":
 { Args: { "p_value": string }; Returns: string
                            },
+"icu_placeholder_names":
+{ Args: { "p_value": string }; Returns: (string)[]
+                           },
 "import_content":
 { Args: { "p_kind": string,"p_rows": Json }; Returns: Json
                            },
