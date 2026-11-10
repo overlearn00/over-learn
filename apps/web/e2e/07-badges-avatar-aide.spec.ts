@@ -54,7 +54,9 @@ test("un badge tombe tout seul et ouvre une pièce d'avatar", async ({ page }) =
   await expect(page.getByRole('radio', { name: 'Tresses' })).toBeDisabled();
   // Verrouillée, mais VISIBLE, avec le badge qui l'ouvre : c'est un objectif,
   // pas une absence.
-  await expect(page.getByText('À gagner avec le badge « Premier pas »')).toBeVisible();
+  // En court depuis les finitions de la phase D : la phrase entière se cassait
+  // un mot par ligne dans une pastille étroite.
+  await expect(page.getByText('Badge : Premier pas')).toBeVisible();
 
   await answerOneCorrectly(page);
 

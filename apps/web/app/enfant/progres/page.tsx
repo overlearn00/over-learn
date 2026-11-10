@@ -91,9 +91,7 @@ export default async function ChildProgressPage() {
           {/* La série en cours, quand il y en a une. L'or est réservé aux
               moments de réussite, et une série en est un. */}
           {streak > 0 ? (
-            <p className="ol-streak">
-              {streak === 1 ? t('child.home.streak.one') : t('child.home.streak', { days: streak })}
-            </p>
+            <p className="ol-streak">{t('child.home.streak', { days: streak })}</p>
           ) : null}
 
           <section className="ol-section">

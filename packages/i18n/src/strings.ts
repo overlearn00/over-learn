@@ -8,6 +8,7 @@
  */
 import fallbackFr from '../fallback.fr.json';
 import { DEFAULT_LOCALE, type Locale } from './locale';
+import { formatMessage } from './message';
 import { applyTypography } from './typography';
 
 export type UiStrings = Readonly<Record<string, string>>;
@@ -30,14 +31,6 @@ export interface Translator {
   locale: Locale;
   /** Clés demandées et introuvables : remontées par la page de preuve et les tests. */
   readonly missing: ReadonlySet<string>;
-}
-
-/** Remplace {prenom} par sa valeur. Jamais de concaténation de phrases : l'ordre des mots change selon la langue. */
-function interpolate(template: string, vars?: Readonly<Record<string, string | number>>): string {
-  if (!vars) return template;
-  return template.replace(/\{(\w+)\}/g, (match, name: string) =>
-    name in vars ? String(vars[name]) : match,
-  );
 }
 
 export function createTranslator(options: TranslatorOptions): Translator {
@@ -64,7 +57,10 @@ export function createTranslator(options: TranslatorOptions): Translator {
       passent par la même règle. Le texte stocké dans `ui_strings` garde ses
       espaces ordinaires — c'est ce qu'Aïda tape, et c'est ce qu'elle relit.
     */
-    return applyTypography(interpolate(value, vars), locale);
+    // Variables ET pluriels : « {count, plural, one {# badge} other {# badges}} »
+    // est résolu ici avec la règle de la langue (`Intl.PluralRules`). Jamais
+    // de concaténation de phrases : l'ordre des mots change selon la langue.
+    return applyTypography(formatMessage(value, vars, locale), locale);
   };
 
   const t = translate as Translator;

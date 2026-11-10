@@ -35,9 +35,8 @@ export function ProgressBar({
       ? t('courses.completed')
       : read === 0
         ? t('courses.progress.none')
-        : read === 1
-          ? t('courses.progress.one', { total: safeTotal })
-          : t('courses.progress', { read, total: safeTotal }));
+        : // Le pluriel est dans le texte : « 1 page lue », « 3 pages lues ».
+          t('courses.progress', { read, total: safeTotal }));
 
   return (
     <>

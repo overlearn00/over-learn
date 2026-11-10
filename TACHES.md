@@ -175,9 +175,11 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       L'audit a demandé et obtenu 12 assertions pgTAP de plus
       (`B2_settled_answer_and_done_today.sql`), et les briefs recopiés sortent
       du périmètre de Prettier, qui fusionnait leurs listes numérotées
-- [ ] **Revue de la phase D — PR B, verrou parental et chiffres** (branche
-      `fix/admin-behind-parent-lock`, PR 18, rebasée sur `main` après la
-      fusion de la PR 17, **arrêtée pour la dernière vérification**) : `/admin` et `/espace-parent/*`
+- [x] 2026-11-10 — **Revue de la phase D — PR B, verrou parental et
+      chiffres** (branche `fix/admin-behind-parent-lock`, PR 18, approuvée à
+      l'audit, **fusionnée en local** dans `main`, commit de fusion signé
+      `overlearn00`, run Recette vert : CI, migration `child_metrics` appliquée
+      sur Paris, déploiement) : `/admin` et `/espace-parent/*`
       derrière le code parental (proxy, `requireStaff`, et un
       `app/admin/layout.tsx` pour que la vingt-et-unième page d'administration
       ne puisse pas l'oublier), et `child_metrics` — une seule définition des
@@ -207,6 +209,18 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       qui demande une session de famille connectée sur la production — à faire
       depuis le navigateur d'Ibrahima, en comptant simplement le temps entre le
       clic et le panneau de retour
+- [ ] **Finitions de la phase D** (branche `fix/phase-d-finitions`, PR
+      ouverte, **arrêtée pour l'audit** : deux migrations). Brief recopié dans
+      `docs/brief-phase-d-finitions.md`. Pluriels dans `t()` (forme ICU
+      `{count, plural, one {…} other {…}}`, règle de la langue par
+      `Intl.PluralRules`, sept tests unitaires) et 38 textes passés à cette
+      forme — sans écraser un texte déjà corrigé par Aïda ; éditeur d'avatar en
+      grille à largeur minimale, verrou en icône et ligne courte ; la bulle de
+      fin de série ne répète plus le titre ; « Faire une autre série » sur
+      l'accueil ; le message de l'avatar choisi en base
+      (`avatar_message_today`), seulement le jour de la famille où il a été
+      posé. Les clés `.one` ne sont plus lues : à supprimer depuis
+      l'administration si Aïda le souhaite
 - [ ] **Créer le compte Stripe en mode test** (Ibrahima) : seul parcours qui
       n'est pas vérifié de bout en bout — voir « phase 2, finitions »
 
@@ -844,3 +858,12 @@ avec les composants partagés, sur une page de chantier fermée par défaut.
   trois politiques et faire passer toute lecture d'équipe par des fonctions
   `security definer` journalisées, ou les garder en documentant pourquoi
   `/admin/familles` en a besoin
+- **Phase F — valider la syntaxe ICU quand un texte d'interface est
+  enregistré** (audit de la PR 19 — à ne pas démarrer sans l'accord
+  d'Ibrahima). Depuis la PR 19, un texte peut porter un pluriel
+  (`{count, plural, one {…} other {…}}`). Une accolade oubliée ou une branche
+  `other` manquante en administration et l'enfant verrait les accolades
+  brutes à l'écran. L'enregistrement d'un `ui_string` doit refuser : des
+  accolades déséquilibrées, un pluriel sans branche `other`, un sélecteur
+  inconnu. La règle a sa place en base (trigger ou fonction d'écriture), pour
+  qu'un import CSV ou un correctif direct soient tenus comme l'écran

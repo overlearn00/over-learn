@@ -132,13 +132,14 @@ export default async function ChildHomePage() {
                   <h2 className="ol-card-title">
                     {t('child.home.daily.title', { subject: dailySubject })}
                   </h2>
+                  {/* Le pluriel est dans le texte (`{count, plural, …}`), résolu
+                      par le traducteur avec la règle de la langue : l'écran ne
+                      choisit plus entre deux clés. */}
                   <p className="ol-card-meta">
-                    {daily.itemCount === 1
-                      ? t('child.home.daily.meta.one', { minutes: daily.minutes ?? 0 })
-                      : t('child.home.daily.meta', {
-                          count: daily.itemCount ?? 0,
-                          minutes: daily.minutes ?? 0,
-                        })}
+                    {t('child.home.daily.meta', {
+                      count: daily.itemCount ?? 0,
+                      minutes: daily.minutes ?? 0,
+                    })}
                   </p>
                 </>
               )}
@@ -146,9 +147,12 @@ export default async function ChildHomePage() {
               <form action={startSessionAction}>
                 <input name="subject_code" type="hidden" value={daily.subjectCode ?? ''} />
                 <input name="kind" type="hidden" value="practice" />
-                {/* Le seul aplat corail de l'écran. */}
+                {/* Le seul aplat corail de l'écran. Une fois la série du jour faite,
+                    il dit la même chose que l'écran de fin : « Faire une autre
+                    série ». « Recommencer » laissait croire qu'on refaisait la
+                    même. */}
                 <button className="ol-button ol-button--accent ol-button--block" type="submit">
-                  {daily.doneToday ? t('practice.again') : t('practice.start')}
+                  {daily.doneToday ? t('practice.done.next') : t('practice.start')}
                 </button>
               </form>
             </section>
@@ -221,24 +225,19 @@ export default async function ChildHomePage() {
             visible pendant qu'on fait défiler le reste. Même balisage dans les
             deux cas. */}
         <aside className="ol-child-rail">
-          {/* Le message vient de `avatar_messages` : c'est une donnée, pas une
-              phrase écrite dans l'écran. Sans message en attente, la bulle
-              porte l'aide de lecture — jamais une bulle vide. */}
+          {/* Le message est CHOISI PAR LA BASE (`avatar_message_today`) : celui
+              du jour de la famille, sinon un message neutre. L'écran affiche,
+              il ne décide pas — « Bravo ! Tu viens de gagner un badge » ne
+              reste plus affiché le lendemain. */}
           <section className="ol-panel ol-panel--row">
             <Avatar choice={avatar.choice} shapes={avatar.shapes} size="medium" />
-            <p className="ol-bubble">
-              {avatar.message
-                ? t(avatar.message.key, avatar.message.params)
-                : t('reading.word.hint')}
-            </p>
+            <p className="ol-bubble">{t(avatar.message.key, avatar.message.params)}</p>
           </section>
 
           {/* La pastille n'apparaît que s'il y a une série : « Série : 0 jour »
               n'encourage personne. L'or est réservé aux moments de réussite. */}
           {streak > 0 ? (
-            <p className="ol-streak">
-              {streak === 1 ? t('child.home.streak.one') : t('child.home.streak', { days: streak })}
-            </p>
+            <p className="ol-streak">{t('child.home.streak', { days: streak })}</p>
           ) : null}
 
           {/* L'AIDE RESTE SUR L'ÉCRAN, hors du menu. Une aide qu'il faut

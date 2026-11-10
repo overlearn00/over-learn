@@ -2259,18 +2259,6 @@
     padding: var(--ol-panel-padding);
   }
 
-  .ol-reward__head {
-    display: flex;
-    align-items: center;
-    gap: var(--spacing-inline-md);
-  }
-
-  .ol-reward__message {
-    font-family: var(--font-heading);
-    font-size: var(--text-card-title);
-    line-height: var(--leading-title);
-  }
-
   .ol-reward__score {
     font-family: var(--font-heading);
     font-size: var(--text-title);
@@ -2533,9 +2521,20 @@
     padding-block: var(--spacing-stack-xs);
   }
 
+  /*
+    LA GRILLE DES PIÈCES a une largeur MINIMALE par pastille.
+
+    Elle était bornée à la cible tactile (44 px) : sur tablette et ordinateur,
+    les noms se touchaient (« CheveuxCheveux »), la pastille « Aucune »
+    s'étirait sur la hauteur de la rangée, et le badge à gagner s'écrivait un mot
+    par ligne. La largeur minimale vient du token de l'avatar — deux avatars de
+    large, assez pour « Cheveux bouclés, châtains » — et chaque pastille garde
+    sa propre hauteur (`align-items: start`).
+  */
   .ol-chip-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(var(--ol-size-touch-target), 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(calc(var(--ol-avatar-size-small) * 2), 1fr));
+    align-items: start;
     gap: var(--spacing-inline-sm);
   }
 
@@ -2612,7 +2611,12 @@
     font-size: var(--text-meta);
   }
 
+  /* Le verrou : une icône et une ligne courte (« Badge : Dix sur dix »). La
+     phrase entière se cassait un mot par ligne dans une pastille étroite. */
   .ol-piece__lock {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--spacing-inline-xs);
     font-size: var(--text-caption);
     color: var(--color-text-muted);
   }

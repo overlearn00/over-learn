@@ -1,0 +1,7 @@
+Live check of phase D after PR #18 (by Claude). Security gate and latency confirmed (answer validation 0.7–1.3 s). Polish, one PR fix/phase-d-finitions:
+1. Plurals are wrong app-wide: "Tu as réussi 1 questions sur 2", "1 badges gagnés sur 6". Add plural support to t() (ICU-style {count, plural, one {...} other {...}} resolved with Intl.PluralRules for the locale), update every ui_strings value that takes a count, unit tests for fr (0 and 1 are singular) and en.
+2. Avatar editor at tablet/desktop widths: labels collide ("CheveuxCheveux"), the "Aucune" tile stretches to the row height, the lock hint wraps one word per line. Use a grid with a minimum chip width (auto-fill/minmax from tokens), align items to start, show the lock as an icon + short hint ("Badge : Dix sur dix").
+3. End-of-series screen says "Série terminée" twice (title + avatar bubble): give the avatar its own line.
+4. Home "Encore une série ?" button reads "Recommencer", which suggests redoing the same series: use the same label as the end screen ("Faire une autre série").
+5. Home avatar bubble keeps "Bravo ! Tu viens de gagner un badge." hours later. Show it only on the family day the badge was earned, otherwise a neutral message. The choice belongs in SQL (avatar message selection), not in Next.js.
+If any of this needs a migration (ui_strings values, avatar message rule), open the PR and STOP for audit; otherwise merge after green CI (merge commit authored by overlearn00). Report in French: done / not done with the reason.

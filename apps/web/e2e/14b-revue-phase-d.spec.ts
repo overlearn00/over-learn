@@ -180,7 +180,9 @@ test('la fin de série récompense, et l accueil affiche la série du jour comme
 
   await page.goto('/enfant');
   await expect(page.getByText('Fait aujourd')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Recommencer' })).toBeVisible();
+  // Même libellé que l'écran de fin : « Recommencer » laissait croire qu'on
+  // refaisait la même série.
+  await expect(page.getByRole('button', { name: 'Faire une autre série' })).toBeVisible();
 });
 
 // ===========================================================================
@@ -331,4 +333,34 @@ test('les espaces fines insécables arrivent jusqu au texte lu', async ({ page }
   await page.goto('/enfant/aide');
   const title = await page.getByRole('heading', { level: 1 }).innerText();
   expect(title).toContain(' ?');
+});
+
+// ===========================================================================
+// Finitions : le pluriel arrive jusqu'à l'écran.
+// ===========================================================================
+/**
+ * « Tu as réussi 1 questions sur 2 » : le défaut relevé au contrôle de la phase
+ * D. Les tests unitaires de `formatMessage` vivent dans `00-pluriels.spec.ts` ;
+ * celui-ci vérifie que la forme plurielle stockée en base est bien résolue sur
+ * l'écran de fin.
+ */
+test("l'écran de fin accorde le score au singulier", async ({ page }) => {
+  await freshChild(page, 'Inès');
+  await startFrenchSeries(page);
+
+  // Q1 : ratée deux fois. Q2 : juste. Une seule question réussie.
+  await page.getByRole('radio').nth(1).check();
+  await page.getByRole('button', { name: 'Valider ma réponse' }).click();
+  await expect(page.getByText('Il te reste 1 essai.')).toBeVisible();
+  await page.getByRole('radio').nth(2).check();
+  await page.getByRole('button', { name: 'Valider ma réponse' }).click();
+  await page.getByRole('link', { name: 'Question suivante' }).click();
+  await answerCorrectly(page);
+  await page.getByRole('link', { name: 'Terminer' }).click();
+
+  await expect(
+    page.locator('.ol-reward').getByText('Tu as réussi 1 question sur 2.'),
+  ).toBeVisible();
+  // Et l'avatar ne répète plus le titre : il a sa propre phrase.
+  await expect(page.locator('.ol-reward').getByText('Série terminée')).toHaveCount(0);
 });

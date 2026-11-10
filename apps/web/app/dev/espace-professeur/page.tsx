@@ -168,11 +168,9 @@ export default async function TutorPreviewPage({
       <div className="ol-child">
         <main className="ol-child__main" id="contenu">
           <TutorHeader
-            chip={
-              DEMO.lessonsThisWeek === 1
-                ? t('tutor.week.lessons.one')
-                : t('tutor.week.lessons', { count: DEMO.lessonsThisWeek })
-            }
+            // Le pluriel est dans le texte (`{count, plural, …}`) : l'écran ne
+            // choisit plus entre deux clés.
+            chip={t('tutor.week.lessons', { count: DEMO.lessonsThisWeek })}
             eyebrow={t('tutor.space')}
             greeting={t('tutor.hello', { name: DEMO.firstName })}
           />
@@ -181,11 +179,7 @@ export default async function TutorPreviewPage({
             amount={formatPriceFromCents(DEMO.monthlyEarningsCents, locale, 'EUR', {
               hideWholeCents: true,
             })}
-            meta={
-              DEMO.hoursTaught === 1
-                ? t('tutor.revenue.meta.one')
-                : t('tutor.revenue.meta', { hours: DEMO.hoursTaught })
-            }
+            meta={t('tutor.revenue.meta', { hours: DEMO.hoursTaught })}
             title={t('tutor.revenue.title')}
           />
 
