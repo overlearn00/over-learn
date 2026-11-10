@@ -236,7 +236,21 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       `plans`, réglages de prix supprimés. **À décider par Ibrahima** : le
       montant mensuel repris du site (9,90 €, jamais confirmé) et le montant
       annuel (absent, la formule attend). La synchronisation Stripe n'est pas
-      testée contre Stripe : aucune clé de test n'est branchée
+      testée contre Stripe : aucune clé de test n'est branchée.
+      **Audit (brief `docs/brief-formules-audit.md`)** : le paiement est refusé
+      si le prix Stripe ne dit pas le même montant, la même devise et la même
+      période que la formule ; l'administration affiche « non synchronisée » et
+      propose « Resynchroniser » ; la clé du prix Stripe est gelée dès qu'un
+      prix existe (OL060) ; une formule ne se supprime plus, elle se retire de
+      la vente
+- [ ] **À trancher par Ibrahima : deux essais gratuits qui peuvent
+      s'additionner.** L'essai Stripe d'une formule (`plans.trial_days`, appliqué
+      à l'abonnement payant) et l'essai gratuit du produit (réglage
+      `subscription_trial_days`, compté par `access_state` avant tout paiement)
+      sont deux mécanismes distincts : une famille peut avoir sept jours d'essai
+      gratuit, s'abonner, puis recevoir encore l'essai Stripe de la formule. Il
+      faut en garder un seul — ou décider explicitement qu'ils se cumulent — et
+      que le site l'annonce de la même façon
 - [ ] **Supprimer `supabase/migrations/20261110170000_plans_and_pricing.sql`**
       (fichier non suivi laissé par une autre session, branche
       `feat/formules-et-tarifs` sans commit) : la PR 21 le remplace, il invente

@@ -2759,3 +2759,19 @@
     background-color: var(--ol-card-bg);
   }
 }
+
+/* ---------------------------------------------------------------------------
+   LES FORMULES D'ABONNEMENT — une carte par formule, sur le site public comme
+   dans l'espace parent. Le même dessin aux deux endroits : un parent qui a lu
+   les tarifs sur l'accueil doit les reconnaître au moment de payer.
+   --------------------------------------------------------------------------- */
+@layer components {
+  .ol-plan-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(var(--ol-card-min-measure), 1fr));
+    gap: var(--spacing-stack-sm);
+    list-style: none;
+    padding: var(--spacing-none);
+    margin: var(--spacing-none);
+  }
+}

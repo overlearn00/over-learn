@@ -425,6 +425,20 @@ isOneToOne: false
       referencedColumns: ["code"]
     }
                   ]
+                },"plans": {
+                  Row: {
+                    "amount_cents": number | null,"billing_interval": Database["public"]['Enums']["billing_interval"],"code": string,"created_at": string,"currency": string,"features": NonNullable<Json>,"id": string,"is_active": boolean,"is_demo": boolean,"name": NonNullable<Json>,"sort_order": number,"stripe_lookup_key": string | null,"stripe_price_id": string | null,"trial_days": number,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount_cents"?: number | null,"billing_interval"?: Database["public"]['Enums']["billing_interval"],"code": string,"created_at"?: string,"currency"?: string,"features"?: NonNullable<Json>,"id"?: string,"is_active"?: boolean,"is_demo"?: boolean,"name": NonNullable<Json>,"sort_order"?: number,"stripe_lookup_key"?: string | null,"stripe_price_id"?: string | null,"trial_days"?: number,"updated_at"?: string
+                  }
+                  Update: {
+                    "amount_cents"?: number | null,"billing_interval"?: Database["public"]['Enums']["billing_interval"],"code"?: string,"created_at"?: string,"currency"?: string,"features"?: NonNullable<Json>,"id"?: string,"is_active"?: boolean,"is_demo"?: boolean,"name"?: NonNullable<Json>,"sort_order"?: number,"stripe_lookup_key"?: string | null,"stripe_price_id"?: string | null,"trial_days"?: number,"updated_at"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"reading_progress": {
                   Row: {
                     "child_id": string,"completed_at": string | null,"last_page": number,"pages_seen": (number)[],"pages_total": number,"resource_id": string,"resource_type": string,"started_at": string,"updated_at": string
@@ -897,7 +911,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "attempt_outcome": "answered"|"skipped"|"abandoned","attempt_session_kind": "placement"|"practice"|"review","content_status": "draft"|"review"|"published"|"archived","exercise_type": "reformulation"|"comprehension"|"positioning","legal_document_type": "terms"|"privacy","school_cycle": "primaire"|"college"|"lycee","staff_role": "admin"|"editor"|"tutor"|"support","subscription_status": "trialing"|"active"|"past_due"|"canceled"|"incomplete"
+            "attempt_outcome": "answered"|"skipped"|"abandoned","attempt_session_kind": "placement"|"practice"|"review","billing_interval": "month"|"year","content_status": "draft"|"review"|"published"|"archived","exercise_type": "reformulation"|"comprehension"|"positioning","legal_document_type": "terms"|"privacy","school_cycle": "primaire"|"college"|"lycee","staff_role": "admin"|"editor"|"tutor"|"support","subscription_status": "trialing"|"active"|"past_due"|"canceled"|"incomplete"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -1013,7 +1027,7 @@ export type CompositeTypes<
 export const Constants = {
   "public": {
           Enums: {
-            "attempt_outcome": ["answered", "skipped", "abandoned"],"attempt_session_kind": ["placement", "practice", "review"],"content_status": ["draft", "review", "published", "archived"],"exercise_type": ["reformulation", "comprehension", "positioning"],"legal_document_type": ["terms", "privacy"],"school_cycle": ["primaire", "college", "lycee"],"staff_role": ["admin", "editor", "tutor", "support"],"subscription_status": ["trialing", "active", "past_due", "canceled", "incomplete"]
+            "attempt_outcome": ["answered", "skipped", "abandoned"],"attempt_session_kind": ["placement", "practice", "review"],"billing_interval": ["month", "year"],"content_status": ["draft", "review", "published", "archived"],"exercise_type": ["reformulation", "comprehension", "positioning"],"legal_document_type": ["terms", "privacy"],"school_cycle": ["primaire", "college", "lycee"],"staff_role": ["admin", "editor", "tutor", "support"],"subscription_status": ["trialing", "active", "past_due", "canceled", "incomplete"]
           }
         }
 } as const

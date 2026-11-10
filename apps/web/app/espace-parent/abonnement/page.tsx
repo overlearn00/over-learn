@@ -4,8 +4,9 @@ import { ParentShell } from '@/components/parent-shell';
 import { Card, FormStatus, Submit } from '@/components/ui';
 import { stripeIsConfigured } from '@/lib/env';
 import { getPage } from '@/lib/i18n';
+import { listActivePlans } from '@/lib/plans';
 import { requireUnlockedParent } from '@/lib/session';
-import { formatDate } from '@over-learn/i18n';
+import { formatDate, formatPriceFromCents } from '@over-learn/i18n';
 
 /**
  * L'ABONNEMENT, côté parent.
@@ -14,8 +15,10 @@ import { formatDate } from '@over-learn/i18n';
  * compte Stripe n'est pas branché, il l'annonce au lieu d'afficher un bouton
  * qui ne mène nulle part.
  *
- * Aucun montant n'est affiché ici : le prix vit chez Stripe, et l'afficher de
- * mémoire garantirait qu'il diverge un jour de ce qui est prélevé.
+ * LES MONTANTS VIENNENT DE `plans`, la même table que le site public et que
+ * le paiement. Avant, l'écran n'en affichait aucun, de peur qu'un montant
+ * recopié diverge de ce qui est prélevé : c'est maintenant la même source pour
+ * les trois, et la synchronisation Stripe part de l'administration.
  */
 export const dynamic = 'force-dynamic';
 
@@ -37,7 +40,10 @@ export default async function BillingPage({
   const { locale, t } = await getPage(client, state.locale);
   const { ok, e } = await searchParams;
 
-  const { data } = await client.rpc('access_state');
+  const [{ data }, plans] = await Promise.all([
+    client.rpc('access_state'),
+    listActivePlans(client, locale),
+  ]);
   const access = (data ?? {}) as AccessState;
   const status = access.status ?? 'none';
 
@@ -90,14 +96,49 @@ export default async function BillingPage({
           {t('billing.children.covered', { count: access.tier_child_count ?? 2 })}
         </p>
 
-        {stripeIsConfigured() ? (
-          <form action={startCheckoutAction}>
-            <Submit label={t('billing.subscribe')} variant="primary" />
-          </form>
-        ) : (
+        {stripeIsConfigured() ? null : (
           <p className="ol-alert ol-alert--info">{t('billing.unavailable')}</p>
         )}
       </Card>
+
+      {/* ----------------------------------------------------- les formules
+          Une carte par formule en vente, chacune avec son bouton : le
+          paiement part de LA formule choisie. Sans Stripe branché, les
+          formules restent lisibles et le bouton n'apparaît pas — mieux vaut
+          une phrase honnête qu'un bouton qui ne mène nulle part. */}
+      <h2>{t('billing.plans.title')}</h2>
+      {plans.length === 0 ? (
+        <p className="ol-muted">{t('billing.plans.none')}</p>
+      ) : (
+        <ul className="ol-plan-grid">
+          {plans.map((plan) => (
+            <li className="ol-card ol-stack ol-stack--tight" key={plan.code}>
+              <h3>{plan.name}</h3>
+              <p className="ol-amount">
+                {t(plan.interval === 'year' ? 'site.pricing.year' : 'site.pricing.month', {
+                  price: formatPriceFromCents(plan.amountCents ?? 0, locale, plan.currency, {
+                    hideWholeCents: true,
+                  }),
+                })}
+              </p>
+              {plan.isDemo ? <p className="ol-hint">{t('site.pricing.provisional')}</p> : null}
+              {plan.features.length > 0 ? (
+                <ul className="ol-list">
+                  {plan.features.map((feature) => (
+                    <li key={feature}>{feature}</li>
+                  ))}
+                </ul>
+              ) : null}
+              {stripeIsConfigured() ? (
+                <form action={startCheckoutAction}>
+                  <input name="plan" type="hidden" value={plan.code} />
+                  <Submit label={t('billing.plans.choose')} variant="primary" />
+                </form>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      )}
 
       <p className="ol-muted ol-prose">{t('billing.cancel.note')}</p>
       <p className="ol-muted ol-prose">{t('billing.withdrawal')}</p>

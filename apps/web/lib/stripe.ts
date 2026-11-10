@@ -40,6 +40,91 @@ export function getStripe(): Stripe | null {
  * même clé, et le changement prend effet sans toucher au code.
  */
 export async function findPriceId(stripe: Stripe, lookupKey: string): Promise<string | null> {
+  return (await findActivePrice(stripe, lookupKey))?.id ?? null;
+}
+
+/** Le prix ACTIF qui porte cette clé de recherche, ou `null`. */
+export async function findActivePrice(
+  stripe: Stripe,
+  lookupKey: string,
+): Promise<Stripe.Price | null> {
   const prices = await stripe.prices.list({ lookup_keys: [lookupKey], active: true, limit: 1 });
-  return prices.data[0]?.id ?? null;
+  return prices.data[0] ?? null;
+}
+
+// ------------------------------------------------------------ formules
+export interface PlanForStripe {
+  code: string;
+  /** Nom français : c'est lui qui s'affiche dans le tableau de bord Stripe. */
+  name: string;
+  amountCents: number;
+  currency: string;
+  interval: 'month' | 'year';
+  lookupKey: string;
+}
+
+/**
+ * ALIGNE STRIPE SUR UNE FORMULE, côté serveur uniquement.
+ *
+ * Appelée par l'action d'enregistrement de l'administration, jamais par le
+ * navigateur : la clé secrète ne quitte pas le serveur, et `getStripe()`
+ * refuse une clé live — ce chemin ne tourne qu'en mode test.
+ *
+ * UN PRIX STRIPE EST IMMUABLE. On ne modifie pas un montant : on crée un
+ * nouveau prix, on lui TRANSFÈRE la clé de recherche (`transfer_lookup_key`),
+ * et on archive l'ancien. Les abonnés en cours gardent le prix qu'ils ont
+ * souscrit — Stripe les y laisse —, et le prochain paiement trouve le nouveau
+ * par la clé. Si rien n'a changé (même montant, même devise, même période), on
+ * ne crée rien : enregistrer deux fois une formule ne doit pas laisser deux
+ * prix.
+ *
+ * Le produit Stripe porte un identifiant DÉRIVÉ du code de la formule
+ * (`ol_plan_<code>`) : on le retrouve sans rien stocker, et une deuxième
+ * synchronisation ne crée pas un deuxième produit.
+ */
+export async function syncPlanPrice(
+  stripe: Stripe,
+  plan: PlanForStripe,
+): Promise<{ priceId: string; created: boolean }> {
+  const productId = `ol_plan_${plan.code.replaceAll('-', '_')}`;
+
+  try {
+    await stripe.products.retrieve(productId);
+    await stripe.products.update(productId, { name: plan.name, active: true });
+  } catch {
+    await stripe.products.create({
+      id: productId,
+      name: plan.name,
+      metadata: { plan_code: plan.code },
+    });
+  }
+
+  const current = (
+    await stripe.prices.list({ lookup_keys: [plan.lookupKey], active: true, limit: 1 })
+  ).data[0];
+
+  const unchanged =
+    current !== undefined &&
+    current.unit_amount === plan.amountCents &&
+    current.currency === plan.currency.toLowerCase() &&
+    current.recurring?.interval === plan.interval &&
+    current.product === productId;
+
+  if (unchanged) return { priceId: current.id, created: false };
+
+  const created = await stripe.prices.create({
+    product: productId,
+    unit_amount: plan.amountCents,
+    currency: plan.currency.toLowerCase(),
+    recurring: { interval: plan.interval },
+    lookup_key: plan.lookupKey,
+    transfer_lookup_key: true,
+    metadata: { plan_code: plan.code },
+  });
+
+  // L'ancien prix est ARCHIVÉ, pas supprimé : Stripe ne supprime pas un prix
+  // qui a servi, et les abonnements en cours y restent attachés.
+  if (current) await stripe.prices.update(current.id, { active: false });
+
+  return { priceId: created.id, created: true };
 }
