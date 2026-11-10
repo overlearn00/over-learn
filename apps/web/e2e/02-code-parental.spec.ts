@@ -28,6 +28,9 @@ test('cinq codes faux verrouillent, le mot de passe rouvre', async ({ page }) =>
 
   // On va chercher la porte : sortir du mode enfant referme le verrou.
   await page.getByRole('button', { name: /Imane/ }).click();
+  // Design v2 : la sortie est dans le menu de profil, derrière l'avatar et le
+  // prénom. C'est un geste d'adulte, il n'est plus posé au bas de l'accueil.
+  await page.getByRole('group').filter({ hasText: 'Imane' }).getByText('Imane').click();
   await page.getByRole('button', { name: 'Sortir du mode enfant' }).click();
   await expect(page).toHaveURL(/\/espace-parent\/verrou/);
 
@@ -69,6 +72,9 @@ test('cinq codes faux verrouillent, le mot de passe rouvre', async ({ page }) =>
   // Le verrou est tombé avec l'ancien code : le nouveau ouvre la porte.
   await page.goto('/qui-joue');
   await page.getByRole('button', { name: /Imane/ }).click();
+  // Design v2 : la sortie est dans le menu de profil, derrière l'avatar et le
+  // prénom. C'est un geste d'adulte, il n'est plus posé au bas de l'accueil.
+  await page.getByRole('group').filter({ hasText: 'Imane' }).getByText('Imane').click();
   await page.getByRole('button', { name: 'Sortir du mode enfant' }).click();
   await unlockWithPin(page, '1357');
   await expect(page.getByRole('heading', { name: 'Espace parent' })).toBeVisible();

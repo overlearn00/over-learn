@@ -1356,6 +1356,13 @@
     background-color: var(--color-surface-sunken);
   }
 
+  /* Filet entre deux groupes d'entrées : ce qui précède appartient à l'enfant,
+     ce qui suit est un geste d'adulte. */
+  .ol-menu__separator {
+    border-block-start: var(--ol-border-hairline) solid var(--color-border-subtle);
+    margin-block: var(--spacing-stack-xs);
+  }
+
   /* Le menu contient des formulaires (changer de langue, se déconnecter) :
      ils ne doivent pas ajouter de marge propre. */
   .ol-menu__panel form {
@@ -1874,5 +1881,228 @@
     font-family: var(--font-heading);
     font-size: var(--text-title);
     line-height: var(--leading-title);
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   APPLICATION DE L'ÉLÈVE SUR GRAND ÉCRAN (design v2, phase D).
+
+   La maquette d'Aïda est un téléphone et le reste : sur 1 440 px, la colonne
+   de contenu garde sa largeur et se centre. Deux écrans font exception, et
+   seulement parce que l'espace y sert à quelque chose :
+
+     * l'ACCUEIL pose une colonne latérale — avatar, série, badges — à côté du
+       contenu. Sur un téléphone, cette colonne est simplement EN PREMIER :
+       l'avatar et sa bulle ouvrent l'écran, comme dans la maquette ;
+     * l'EXERCICE agrandit ses cartes de réponse. Une cible de 56 px visée par
+       un doigt d'enfant n'est pas un luxe.
+
+   Partout ailleurs, `--ol-child-measure` continue de borner la colonne.
+   --------------------------------------------------------------------------- */
+@layer components {
+  @media (width >= theme(--breakpoint-lg)) {
+    .ol-child--wide .ol-child__main {
+      max-inline-size: var(--ol-page-container);
+    }
+  }
+
+  .ol-child-columns {
+    display: grid;
+    gap: var(--spacing-stack-md);
+  }
+
+  .ol-child-rail {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-stack-sm);
+  }
+
+  .ol-child-columns__main {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-stack-md);
+    min-inline-size: 0;
+  }
+
+  @media (width >= theme(--breakpoint-lg)) {
+    .ol-child-columns {
+      grid-template-columns: minmax(0, 1fr) var(--ol-sidebar-measure);
+      gap: var(--spacing-stack-lg);
+      align-items: start;
+    }
+
+    /* Placement EXPLICITE plutôt que `order` : la colonne latérale reste la
+       première du document (l'ordre du téléphone, celui de la maquette) et se
+       range visuellement à droite. Elle ne contient qu'un lien, donc l'écart
+       entre ordre de tabulation et ordre visuel reste d'un seul arrêt. */
+    .ol-child-rail {
+      grid-column: 2;
+      grid-row: 1;
+      position: sticky;
+      inset-block-start: var(--spacing-stack-md);
+    }
+
+    .ol-child-columns__main {
+      grid-column: 1;
+      grid-row: 1;
+    }
+  }
+
+  /* Le menu de profil : l'avatar et le prénom, pas un libellé. */
+  .ol-profile-menu > summary {
+    gap: var(--spacing-inline-sm);
+    font-family: var(--font-heading);
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   L'EXERCICE EN MODE FOCUS (design v2, phase D).
+
+   Un exercice n'est pas une page de plus : c'est le seul moment où l'élève a
+   une chose à faire et une seule. L'écran se resserre donc autour d'elle —
+   colonne unique, centrée, assez large pour des cartes confortables, et aucune
+   destination concurrente.
+   --------------------------------------------------------------------------- */
+@layer components {
+  .ol-focus {
+    inline-size: 100%;
+    max-inline-size: var(--ol-form-measure);
+    margin-inline: auto;
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-stack-sm);
+  }
+
+  /* La consigne est le texte qu'on relit trois fois : elle mérite la taille de
+     lecture, pas celle d'un paragraphe de carte. */
+  .ol-question {
+    font-size: var(--text-card-title);
+    line-height: var(--leading-body);
+  }
+
+  /* ----------------------------------------------------- cartes de réponse */
+  .ol-answers {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-stack-sm);
+    border: 0;
+    padding: 0;
+    margin: 0;
+  }
+
+  .ol-answer {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-inline-md);
+    /* 52 px : au-dessus du plancher de 44 px de la charte, et la hauteur des
+       boutons hauts des maquettes. Un doigt d'enfant ne vise pas un rond. */
+    min-block-size: var(--ol-button-height-tall);
+    padding-inline: var(--spacing-inline-md);
+    padding-block: var(--spacing-inline-sm);
+    border: var(--ol-border-hairline) solid var(--ol-field-border);
+    border-radius: var(--ol-card-radius);
+    background-color: var(--ol-field-bg);
+    color: var(--ol-field-fg);
+    cursor: pointer;
+  }
+
+  /* L'état coché ne repose pas sur la couleur seule. Le signal NON coloré est
+     le bouton radio lui-même, qui reste affiché dans la carte : sa pastille
+     pleine est une forme, visible quelle que soit la vision des couleurs, et
+     c'est elle que le lecteur d'écran annonce. Le corail de la bordure et du
+     numéro vient par-dessus, pour l'oeil qui balaie l'écran de loin. */
+  .ol-answer:has(input:checked) {
+    border-color: var(--ol-button-accent-bg);
+    border-width: var(--ol-border-control);
+  }
+
+  .ol-answer:has(input:checked) .ol-answer__key {
+    background-color: var(--ol-button-accent-bg);
+    color: var(--ol-button-accent-fg);
+  }
+
+  .ol-answer__input {
+    min-inline-size: var(--ol-check-size);
+    min-block-size: var(--ol-check-size);
+  }
+
+  /* Le numéro de la carte, qui est aussi son raccourci clavier. */
+  .ol-answer__key {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    inline-size: var(--ol-size-touch-target);
+    block-size: var(--ol-size-touch-target);
+    border-radius: var(--radius-pill);
+    background-color: var(--color-surface-sunken);
+    color: var(--color-text-secondary);
+    font-weight: var(--ol-weight-bold);
+  }
+
+  .ol-answer__label {
+    flex: 1;
+  }
+
+  /* ----------------------------------------------------- panneau de retour */
+  .ol-feedback {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-stack-sm);
+    padding: var(--ol-panel-padding);
+    border-radius: var(--ol-card-radius);
+    border: var(--ol-border-hairline) solid currentcolor;
+  }
+
+  .ol-feedback--success {
+    background-color: var(--color-feedback-success-bg);
+    color: var(--color-feedback-success-fg);
+  }
+
+  .ol-feedback--error {
+    background-color: var(--color-feedback-error-bg);
+    color: var(--color-feedback-error-fg);
+  }
+
+  /* Le corps du panneau revient à la couleur de texte normale : un paragraphe
+     d'explication entièrement en vert ou en rouge se lit mal, et la couleur
+     d'état n'a rien à dire sur l'explication elle-même. */
+  .ol-feedback .ol-prose,
+  .ol-feedback .ol-card-title {
+    color: var(--color-text-primary);
+  }
+
+  .ol-feedback__head {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-inline-md);
+  }
+
+  .ol-feedback__verdict {
+    font-family: var(--font-heading);
+    font-size: var(--text-title);
+    line-height: var(--leading-title);
+    font-weight: var(--ol-weight-heading);
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   LA LECTURE SUR GRAND ÉCRAN (design v2, phase D).
+
+   L'écran de lecture est le seul qui gagne vraiment à s'élargir — mais pas
+   jusqu'au bord. La colonne de texte s'arrête à la mesure de lecture du
+   projet (68 caractères, token `reading.measure`) : au-delà, l'oeil perd la
+   ligne en revenant à la marge, et c'est le piège de lecture le mieux
+   documenté après le texte justifié.
+
+   Tout le reste de l'écran — compteur de pages, barre d'outils, pagination —
+   suit la même colonne, sinon les commandes s'éloigneraient du texte qu'elles
+   commandent.
+   --------------------------------------------------------------------------- */
+@layer components {
+  @media (width >= theme(--breakpoint-lg)) {
+    .ol-child--fixed.ol-child--wide .ol-child__main {
+      max-inline-size: var(--ol-reading-measure);
+    }
   }
 }

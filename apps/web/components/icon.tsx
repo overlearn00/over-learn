@@ -4,6 +4,7 @@ import {
   BookOpen,
   Check,
   ChevronDown,
+  CircleHelp,
   CircleUser,
   CreditCard,
   FileText,
@@ -61,6 +62,7 @@ const ICONS = {
   progress: TrendingUp,
   badges: Award,
   avatar: Smile,
+  help: CircleHelp,
 
   // Espace parent
   dashboard: LayoutDashboard,

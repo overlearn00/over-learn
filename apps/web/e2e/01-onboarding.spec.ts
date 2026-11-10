@@ -60,7 +60,10 @@ test('inscription, consentement, code parental, premier enfant', async ({ page }
   // sortir le parent de sa session.
   await expect(page.getByRole('button', { name: 'Se déconnecter' })).toHaveCount(0);
 
-  // Sortir du mode enfant demande le code.
+  // Sortir du mode enfant demande le code. Depuis le design v2, la sortie est
+  // dans le menu de profil : on l'ouvre d'abord. C'est un geste d'adulte, et il
+  // n'a plus le même poids visuel que « Mes badges » au bas de l'accueil.
+  await page.getByRole('group').filter({ hasText: 'Nour' }).getByText('Nour').click();
   await page.getByRole('button', { name: 'Sortir du mode enfant' }).click();
   await expect(page).toHaveURL(/\/espace-parent\/verrou/);
 

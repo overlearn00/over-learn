@@ -60,6 +60,7 @@ export function ChildShell({
   tab,
   fixed = false,
   bare = false,
+  wide = false,
   children,
 }: {
   t: Translator;
@@ -83,11 +84,28 @@ export function ChildShell({
    * l'élève ne sait plus qu'il existe.
    */
   fixed?: boolean;
+  /**
+   * Écran qui sort de la largeur du téléphone sur grand écran.
+   *
+   * La maquette d'Aïda est un téléphone, et la colonne reste bornée partout —
+   * sauf là où l'espace sert à quelque chose. L'accueil en profite pour poser
+   * une colonne latérale (avatar, série, badges) à côté du contenu, et
+   * l'exercice pour montrer des cartes de réponse plus grandes.
+   *
+   * Ce n'est jamais le cas par défaut : un écran large qui n'a rien à mettre
+   * à côté perd sa hiérarchie et ses cibles tactiles se dispersent.
+   */
+  wide?: boolean;
   children: ReactNode;
 }) {
   return (
     <div
-      className={['ol-child', fixed ? 'ol-child--fixed' : '', bare ? 'ol-child--bare' : '']
+      className={[
+        'ol-child',
+        fixed ? 'ol-child--fixed' : '',
+        bare ? 'ol-child--bare' : '',
+        wide ? 'ol-child--wide' : '',
+      ]
         .filter(Boolean)
         .join(' ')}
     >

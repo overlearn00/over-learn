@@ -127,8 +127,8 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       fermé ; ADR 0041. **Non livré** : les intitulés des cinq groupes de la
       colonne d'administration, qui demandent cinq clés `ui_strings`, donc une
       migration — réservée à l'audit, et reportée à la phase F)
-- [ ] **Phase C — site public** (branche `feat/design-v2-site-public`, PR en
-      attente d'audit car elle porte une migration) : accueil refait (bandeau
+- [x] 2026-11-10 — **Phase C en ligne** (PR 14, auditée et fusionnée en local,
+      run Recette vert) : accueil refait (bandeau
       en deux colonnes avec l'écran de l'élève dans un cadre de téléphone,
       trois étapes, question de reformulation jouable, section parents, cinq
       publics d'établissements, tarif lu dans les réglages, six questions
@@ -139,6 +139,16 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       **Non livré** : l'adresse de contact de la page établissements (aucune
       n'existe — en inventer une publierait une adresse morte), et la FAQ en
       table ordonnée, qui appartient à la phase F
+- [ ] **Phase D — application de l'élève** (branche `feat/design-v2-app-enfant`,
+      PR ouverte, aucune migration donc fusionnable sans audit) : accueil en
+      deux colonnes avec colonne latérale (avatar, série, badges), menu de
+      profil derrière l'avatar et le prénom, exercice en mode focus (barre
+      d'avancement, cartes de réponse de 56 px et plus numérotées 1-4 avec le
+      clavier, corail sur « Valider », panneau de retour coloré avec avatar et
+      explication), lecture élargie à la mesure de lecture sur grand écran.
+      **Non livré** : bibliothèque, progrès, badges, éditeur d'avatar et
+      réglages gardent la colonne téléphone — ils fonctionnent, ils n'ont pas
+      été repris
 - [ ] **Créer le compte Stripe en mode test** (Ibrahima) : seul parcours qui
       n'est pas vérifié de bout en bout — voir « phase 2, finitions »
 
