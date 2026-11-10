@@ -19,6 +19,16 @@ import { childEntryPath, isParentUnlocked, requireOnboardedParent } from '@/lib/
  */
 export const dynamic = 'force-dynamic';
 
+/**
+ * Les trois numéros, dans cet ordre.
+ *
+ * Ils vivent ici et non en base : ce ne sont pas des contenus qu'Aïda règle,
+ * ce sont les numéros publics français de l'aide à l'enfance, et leur ordre est
+ * une décision — l'enfance en danger d'abord. Leurs libellés, eux, sont dans
+ * `ui_strings` comme tout le reste.
+ */
+const HELP_LINES = ['119', '3114', '15'] as const;
+
 export default async function HelpPage() {
   const { client, userId, state } = await requireOnboardedParent();
   const { t } = await getPage(client, state.locale);
@@ -31,10 +41,29 @@ export default async function HelpPage() {
 
       <Card>
         <p className="ol-prose">{t('help.intro')}</p>
-        <ul className="ol-list">
-          <li>{t('help.line.119')}</li>
-          <li>{t('help.line.3114')}</li>
-          <li>{t('help.line.15')}</li>
+
+        {/*
+          LES NUMÉROS SONT DES LIENS `tel:` (revue de la phase D, point 12).
+
+          Sur un téléphone — l'appareil pour lequel cet écran est dessiné — un
+          numéro écrit en texte oblige à le retenir, à quitter l'application, à
+          ouvrir le clavier et à le retaper. Au moment où un enfant ouvre cette
+          carte, c'est exactement trois occasions d'abandonner.
+
+          Le numéro et sa description sont deux clés distinctes : `tel:` ne
+          supporte ni espace ni tiret, et le libellé, lui, doit rester lisible
+          et traduisible. Une seule chaîne découpée par un `split` aurait fait
+          dépendre un numéro d'urgence de la ponctuation d'une traduction.
+        */}
+        <ul className="ol-list ol-help-lines">
+          {HELP_LINES.map((line) => (
+            <li key={line}>
+              <a className="ol-help-line" href={`tel:${t(`help.line.${line}.number`)}`}>
+                <span className="ol-help-line__number">{t(`help.line.${line}.number`)}</span>
+                <span className="ol-help-line__what">{t(`help.line.${line}.what`)}</span>
+              </a>
+            </li>
+          ))}
         </ul>
       </Card>
 

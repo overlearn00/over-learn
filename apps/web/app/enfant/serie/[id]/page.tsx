@@ -2,13 +2,15 @@ import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { answerAction, endSessionAction } from '@/app/enfant/serie/[id]/actions';
 import { AnswerCards } from '@/components/answer-cards';
+import { BadgeIcon } from '@/components/badge-icon';
 import { Avatar } from '@/components/avatar';
 import { ChildShell } from '@/components/child-shell';
 import { Card, FormStatus, Submit } from '@/components/ui';
 import { listExercises, type Exercise } from '@/lib/content';
 import { getPage } from '@/lib/i18n';
-import { getAvatarState } from '@/lib/resources';
+import { getAvatarState, RESOURCE_SEGMENT } from '@/lib/resources';
 import { childEntryPath, isParentUnlocked, requireOnboardedParent } from '@/lib/session';
+import { DEFAULT_LOCALE } from '@over-learn/i18n';
 
 /**
  * LE LECTEUR D'EXERCICE.
@@ -22,6 +24,11 @@ import { childEntryPath, isParentUnlocked, requireOnboardedParent } from '@/lib/
  * raté donnerait la réponse juste avant le second essai, et le second essai ne
  * mesurerait plus rien. La règle du produit — « chaque exercice s'explique » —
  * est tenue : aucune question ne se termine sans son explication.
+ *
+ * LA BONNE RÉPONSE EST DITE, elle aussi, et au même moment (revue de la phase
+ * D). Elle ne vient pas d'une colonne — un client ne peut pas lire
+ * `correct_choice_id` — mais de `settled_exercise_answer`, qui ne répond que
+ * sur une question déjà réglée dans CETTE série.
  */
 export const dynamic = 'force-dynamic';
 
@@ -58,7 +65,7 @@ export default async function SessionPage({
   // ne rend rien, et on tombe sur la page introuvable.
   const { data: session } = await client
     .from('attempt_sessions')
-    .select('id, child_id, subject_code, level_code, text_id, kind, ended_at')
+    .select('id, child_id, subject_code, level_code, text_id, kind, started_at, ended_at')
     .eq('id', id)
     .maybeSingle();
 
@@ -103,6 +110,26 @@ export default async function SessionPage({
   const settledCount = exercises.filter(isSettled).length;
   const correctCount = exercises.filter((exercise) => byExercise.get(exercise.id)?.correct).length;
 
+  /**
+   * « RELIRE LE TEXTE » — l'adresse du texte source de la question.
+   *
+   * Le défaut relevé à la revue : l'exercice du jour s'ouvre sur une MATIÈRE,
+   * pas sur un texte. Une question de compréhension rattachée à un texte
+   * arrivait donc sans le passage — « Pourquoi Lina hésite-t-elle au rayon
+   * fruits ? » posée à quelqu'un qui n'a jamais vu Lina.
+   *
+   * Le retour est transporté dans l'adresse (`?retour=`) et non dans un état :
+   * l'écran de lecture n'a alors rien à retenir, et le bouton d'action y
+   * ramène à LA MÊME question — l'état de la série vit en base, il n'a pas
+   * bougé pendant la relecture.
+   */
+  const rereadHref = (exercise: Exercise): string | null =>
+    exercise.textSlug
+      ? `/enfant/lire/${RESOURCE_SEGMENT.text}/${exercise.textSlug}?retour=${encodeURIComponent(
+          `/enfant/serie/${id}`,
+        )}`
+      : null;
+
   // ------------------------------------------------- retour sur la réponse
   // La question qui vient d'être réglée n'est plus la question « en cours » :
   // l'état recalculé désigne déjà la suivante. On affiche donc le retour sur
@@ -114,7 +141,19 @@ export default async function SessionPage({
 
   if (settledFeedback) {
     const wasCorrect = byExercise.get(settledFeedback.id)?.correct === true;
-    const avatar = await getAvatarState(client, session.child_id);
+    const [avatar, { data: correctChoiceId }] = await Promise.all([
+      getAvatarState(client, session.child_id),
+      // La base ne répond que sur une question réglée : tant qu'un essai reste,
+      // elle rend `null` et l'écran n'a rien à afficher.
+      client.rpc('settled_exercise_answer', {
+        p_session_id: id,
+        p_exercise_id: settledFeedback.id,
+      }),
+    ]);
+
+    const correctLabel =
+      settledFeedback.choices.find((choice) => choice.id === correctChoiceId)?.label ?? null;
+    const reread = rereadHref(settledFeedback);
 
     return (
       <ChildShell t={t} tab="exercises" wide>
@@ -140,6 +179,15 @@ export default async function SessionPage({
 
             <p className="ol-prose ol-question">{settledFeedback.prompt}</p>
 
+            {/* LA BONNE RÉPONSE, AVANT le « pourquoi ». Un élève qui s'est
+                trompé deux fois lit d'abord ce qu'il fallait répondre ;
+                l'explication n'a de sens qu'une fois la réponse connue. */}
+            {correctLabel ? (
+              <p className="ol-prose ol-answer-reveal">
+                {t('practice.correct.answer', { answer: correctLabel })}
+              </p>
+            ) : null}
+
             <h2 className="ol-card-title">{t('practice.explanation')}</h2>
             <p className="ol-prose">{settledFeedback.explanation}</p>
 
@@ -151,6 +199,12 @@ export default async function SessionPage({
             >
               {current ? t('practice.next') : t('practice.finish')}
             </Link>
+
+            {reread ? (
+              <Link className="ol-button ol-button--block" href={reread}>
+                {t('practice.reread')}
+              </Link>
+            ) : null}
           </section>
         </div>
       </ChildShell>
@@ -159,39 +213,110 @@ export default async function SessionPage({
 
   // ------------------------------------------------------------ fin de série
   if (!current || session.ended_at) {
+    const avatar = await getAvatarState(client, session.child_id);
+
+    /**
+     * LES BADGES GAGNÉS PENDANT CETTE SÉRIE.
+     *
+     * Lus par leur date d'attribution, bornée au début de la série : c'est la
+     * base qui attribue les badges (trigger sur `attempts`), et personne ne
+     * les lui demande. L'écran ne fait que montrer ceux qui sont tombés
+     * pendant qu'on travaillait — un badge gagné la semaine dernière n'est pas
+     * une récompense d'aujourd'hui.
+     */
+    const { data: fresh } = await client
+      .from('student_badges')
+      .select('badge_code, awarded_at, badges(label, icon_name)')
+      .eq('child_id', session.child_id)
+      .gte('awarded_at', session.started_at)
+      .order('awarded_at');
+
+    const earned = (fresh ?? []).map((row) => {
+      const badge = row.badges as { label: unknown; icon_name: string } | null;
+      const label = badge?.label as Record<string, string> | null;
+      return {
+        code: row.badge_code,
+        label: label?.[locale] ?? label?.[DEFAULT_LOCALE] ?? row.badge_code,
+        iconName: badge?.icon_name ?? '',
+      };
+    });
+
+    const perfect = exercises.length > 0 && correctCount === exercises.length;
+
     return (
-      <ChildShell t={t} tab="exercises">
-        <h1 className="ol-screen-title">{t('practice.done.title')}</h1>
-        <Card>
-          <p className="ol-prose">
-            {t('practice.done.summary', {
-              correct: String(correctCount),
-              total: String(exercises.length),
-            })}
-          </p>
-          {/*
-            Fin d'un POSITIONNEMENT : on dit le score et on dit aussi ce qui ne
-            se passe pas. Le niveau n'est pas changé — la règle qui traduirait
-            un score en niveau suggéré n'est pas tranchée, et un enfant déplacé
-            sur un critère inventé serait pire qu'un enfant non positionné.
-          */}
-          {session.kind === 'placement' ? (
-            <p className="ol-prose">{t('practice.placement.done')}</p>
-          ) : null}
-        </Card>
-        <div className="ol-row">
+      <ChildShell t={t} tab="exercises" wide>
+        <div className="ol-focus">
+          <h1 className="ol-screen-title">{t('practice.done.title')}</h1>
+
+          {/* LE MOMENT DE RÉCOMPENSE. Avant la revue de la phase D, cet écran
+              était une phrase et deux boutons : l'élève finissait une série
+              sans que rien ne le félicite. L'avatar est le même compagnon que
+              sur l'accueil et dans le panneau de retour — trois présentations
+              différentes auraient donné trois personnages. */}
+          <section className="ol-reward">
+            <div className="ol-reward__head">
+              <Avatar choice={avatar.choice} shapes={avatar.shapes} size="medium" />
+              <p className="ol-reward__message">
+                {t(perfect ? 'practice.done.perfect' : 'practice.done.praise')}
+              </p>
+            </div>
+
+            {/* LE SCORE, DIT POSITIVEMENT. « 2 bonnes réponses sur 2 » est un
+                constat ; « Tu as réussi 2 questions sur 2 » est un travail
+                reconnu. Et jamais de pourcentage : un enfant qui lit « 50 % »
+                n'apprend rien sur ce qu'il doit revoir. */}
+            <p className="ol-reward__score">
+              {t('practice.done.score', {
+                correct: String(correctCount),
+                total: String(exercises.length),
+              })}
+            </p>
+
+            {earned.length > 0 ? (
+              <div className="ol-reward__badges">
+                <h2 className="ol-section-label">{t('practice.done.badges')}</h2>
+                <ul className="ol-badge-row">
+                  {earned.map((badge) => (
+                    <li className="ol-badge-chip ol-badge-chip--earned" key={badge.code}>
+                      <BadgeIcon name={badge.iconName} />
+                      <span className="ol-badge-chip__name">{badge.label}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+
+            {/*
+              Fin d'un POSITIONNEMENT : on dit le score et on dit aussi ce qui ne
+              se passe pas. Le niveau n'est pas changé — la règle qui traduirait
+              un score en niveau suggéré n'est pas tranchée, et un enfant déplacé
+              sur un critère inventé serait pire qu'un enfant non positionné.
+            */}
+            {session.kind === 'placement' ? (
+              <p className="ol-prose">{t('practice.placement.done')}</p>
+            ) : null}
+          </section>
+
+          {/* UN SEUL APLAT CORAIL : l'étape suivante. La série est close par la
+              même action — un écran de fin qui laisse la série ouverte
+              compterait encore le temps passé. */}
           {session.ended_at ? (
-            <Link className="ol-button ol-button--primary" href="/enfant/progres">
-              {t('child.menu.progress')}
+            <Link
+              className="ol-button ol-button--accent ol-button--block ol-button--tall"
+              href="/enfant/entrainement"
+            >
+              {t('practice.done.next')}
             </Link>
           ) : (
             <form action={endSessionAction}>
               <input name="session_id" type="hidden" value={id} />
-              <Submit label={t('practice.finish')} variant="primary" />
+              <input name="next" type="hidden" value="/enfant/entrainement" />
+              <Submit block label={t('practice.done.next')} variant="accent" />
             </form>
           )}
-          <Link className="ol-button" href="/enfant/entrainement">
-            {t('practice.again')}
+
+          <Link className="ol-button ol-button--block" href="/enfant">
+            {t('practice.done.home')}
           </Link>
         </div>
       </ChildShell>
@@ -201,6 +326,7 @@ export default async function SessionPage({
   // Question encore en cours : il reste un essai. On annonce l'erreur, mais pas
   // l'explication — la donner ici rendrait le second essai sans objet.
   const stillTrying = f === 'wrong' && x === current.id && triesLeft > 0;
+  const reread = rereadHref(current);
 
   return (
     <ChildShell t={t} tab="exercises" wide>
@@ -228,6 +354,17 @@ export default async function SessionPage({
 
         <Card>
           <p className="ol-prose ol-question">{current.prompt}</p>
+
+          {/* Le lien vers le texte source est AU-DESSUS des réponses : il sert
+              avant de répondre, pas après. Il reste au contour — le corail est
+              réservé au bouton qui valide. */}
+          {reread ? (
+            <p className="ol-row">
+              <Link className="ol-button" href={reread}>
+                {t('practice.reread')}
+              </Link>
+            </p>
+          ) : null}
 
           <form action={answerAction}>
             <input name="session_id" type="hidden" value={id} />

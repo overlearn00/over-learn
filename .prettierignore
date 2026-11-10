@@ -12,6 +12,12 @@ docs/screens/
 # mais une source de référence qu'on reformate n'est plus une référence.
 docs/sources/
 
+# Les briefs d'Ibrahima : recopiés MOT POUR MOT avant de coder (CLAUDE.md).
+# Prettier fusionne une liste numérotée qui suit une ligne de texte en un seul
+# paragraphe : le brief de l'audit de la phase D en sortait méconnaissable. Un
+# brief reformaté n'est plus ce qui a été demandé.
+docs/brief-*.md
+
 # Généré par Next à chaque build
 apps/web/next-env.d.ts
 .next/

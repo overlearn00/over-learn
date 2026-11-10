@@ -1,9 +1,12 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
+import { BadgeIcon } from '@/components/badge-icon';
 import { ChildShell } from '@/components/child-shell';
 import { Card } from '@/components/ui';
+import { ProgressBar } from '@/components/progress-bar';
 import { getActiveSubjects } from '@/lib/content';
 import { getPage } from '@/lib/i18n';
+import { getChildStreak, listChildBadges } from '@/lib/resources';
 import {
   childEntryPath,
   getActiveChild,
@@ -21,6 +24,19 @@ import {
  *
  * Les chiffres viennent de `child_progress`, calculée en base. Rien n'est
  * recalculé ici : la même règle servira à iOS et à Android.
+ *
+ * CE QUE LA REVUE DE LA PHASE D A CHANGÉ. L'écran était une colonne de 430 px
+ * au milieu de 1 440, trois petites cartes identiques et une liste de phrases.
+ * Trois défauts, et le même remède :
+ *
+ *   - LES CHIFFRES SONT GROS. C'est la seule chose qu'on vient voir ; écrits à
+ *     la taille d'un paragraphe, ils se perdaient dans leur propre étiquette.
+ *   - UNE BARRE PAR MATIÈRE. « 3 bonnes réponses sur 7 » demande un calcul ;
+ *     une barre se lit sans compter. La phrase reste, sous la barre : jamais une
+ *     information portée par la seule forme.
+ *   - LA SÉRIE ET LES BADGES SONT ICI. C'est l'écran où un enfant vient voir ce
+ *     qu'il a accompli ; sa série en cours et ses badges gagnés y ont plus leur
+ *     place que sur l'accueil, où ils poussaient l'exercice du jour vers le bas.
  */
 export const dynamic = 'force-dynamic';
 
@@ -41,13 +57,19 @@ export default async function ChildProgressPage() {
   const child = await getActiveChild(client, userId, locale);
   if (!child) redirect('/qui-joue');
 
-  const { data } = await client.rpc('child_progress', { p_child_id: child.id });
+  const [{ data }, subjects, streak, badges] = await Promise.all([
+    client.rpc('child_progress', { p_child_id: child.id }),
+    getActiveSubjects(client, locale),
+    getChildStreak(client, child.id),
+    listChildBadges(client, locale, child.id),
+  ]);
+
   const progress = (data ?? {}) as Progress;
   const answered = progress.answered ?? 0;
-  const subjects = await getActiveSubjects(client, locale);
+  const earned = badges.filter((badge) => badge.earned);
 
   return (
-    <ChildShell t={t} tab="progress">
+    <ChildShell t={t} tab="progress" wide>
       <h1 className="ol-screen-title">{t('progress.title')}</h1>
 
       {answered === 0 ? (
@@ -56,41 +78,72 @@ export default async function ChildProgressPage() {
         </Card>
       ) : (
         <>
-          <div className="ol-grid">
-            <Card>
-              <p className="ol-muted">{t('progress.answered')}</p>
-              <p>{answered}</p>
-            </Card>
-            <Card>
-              <p className="ol-muted">{t('progress.correct')}</p>
-              <p>{progress.correct ?? 0}</p>
-            </Card>
-            <Card>
-              <p className="ol-muted">{t('progress.without.hints')}</p>
-              <p>{progress.without_hints ?? 0}</p>
-            </Card>
+          {/* LES TROIS CHIFFRES, EN GRAND. L'étiquette est au-dessus et en
+              petit : c'est le chiffre qu'on cherche, pas son nom. */}
+          <div className="ol-stat-row">
+            <p className="ol-stat">
+              <span className="ol-stat__label">{t('progress.answered')}</span>
+              <span className="ol-stat__value">{answered}</span>
+            </p>
+            <p className="ol-stat">
+              <span className="ol-stat__label">{t('progress.correct')}</span>
+              <span className="ol-stat__value">{progress.correct ?? 0}</span>
+            </p>
+            <p className="ol-stat">
+              <span className="ol-stat__label">{t('progress.without.hints')}</span>
+              <span className="ol-stat__value">{progress.without_hints ?? 0}</span>
+            </p>
           </div>
 
-          <h2>{t('progress.by.subject')}</h2>
-          <ul className="ol-list">
-            {subjects.map((subject) => {
-              const row = progress.by_subject?.[subject.code];
-              if (!row) return null;
-              return (
-                <li key={subject.code}>
-                  <Card>
-                    <h3>{subject.label}</h3>
-                    <p className="ol-muted">
-                      {t('progress.ratio', {
+          {/* La série en cours, quand il y en a une. L'or est réservé aux
+              moments de réussite, et une série en est un. */}
+          {streak > 0 ? (
+            <p className="ol-streak">
+              {streak === 1 ? t('child.home.streak.one') : t('child.home.streak', { days: streak })}
+            </p>
+          ) : null}
+
+          <section className="ol-section">
+            <h2 className="ol-section-label">{t('progress.by.subject')}</h2>
+            <ul className="ol-list">
+              {subjects.map((subject) => {
+                const row = progress.by_subject?.[subject.code];
+                if (!row) return null;
+                return (
+                  <li className="ol-panel ol-subject-progress" key={subject.code}>
+                    <h3 className="ol-card-title">{subject.label}</h3>
+                    {/* Une barre par matière, et la phrase dessous : la barre se
+                        lit d'un coup d'oeil, la phrase reste pour le lecteur
+                        d'écran et pour qui préfère les chiffres. */}
+                    <ProgressBar
+                      completed={false}
+                      label={t('progress.ratio', {
                         correct: String(row.correct),
                         total: String(row.answered),
                       })}
-                    </p>
-                  </Card>
-                </li>
-              );
-            })}
-          </ul>
+                      read={row.correct}
+                      t={t}
+                      total={row.answered}
+                    />
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+
+          {earned.length > 0 ? (
+            <section className="ol-section">
+              <h2 className="ol-section-label">{t('progress.badges')}</h2>
+              <ul className="ol-badge-row">
+                {earned.map((badge) => (
+                  <li className="ol-badge-chip ol-badge-chip--earned" key={badge.code}>
+                    <BadgeIcon name={badge.iconName} />
+                    <span className="ol-badge-chip__name">{badge.label}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
         </>
       )}
 

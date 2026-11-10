@@ -846,6 +846,9 @@ isOneToOne: false
 "set_test_time_offset":
 { Args: { "p_offset_seconds": number,"p_parent_id": string }; Returns: Json
                            },
+"settled_exercise_answer":
+{ Args: { "p_exercise_id": string,"p_item_index"?: number,"p_session_id": string }; Returns: string
+                           },
 "setup_test_family":
 { Args: { "p_children": Json,"p_display_name": string,"p_pin": string,"p_user_id": string }; Returns: Json
                            },

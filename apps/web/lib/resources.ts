@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@over-learn/db';
-import { DEFAULT_LOCALE, type Locale } from '@over-learn/i18n';
+import { applyTypography, DEFAULT_LOCALE, type Locale } from '@over-learn/i18n';
 import type { AvatarChoice } from '@/components/avatar';
 
 /**
@@ -19,7 +19,11 @@ export type ResourceType = 'text' | 'lesson';
 
 function pick(value: unknown, locale: Locale, fallback = ''): string {
   const byLang = value as Record<string, string> | null;
-  return byLang?.[locale] ?? byLang?.[DEFAULT_LOCALE] ?? fallback;
+  const text = byLang?.[locale] ?? byLang?.[DEFAULT_LOCALE] ?? fallback;
+  // La typographie française est posée À L'AFFICHAGE, jamais en base : le texte
+  // d'Aïda garde ses espaces ordinaires, et l'écran montre des fines
+  // insécables. Même fonction que pour `ui_strings`.
+  return applyTypography(text, locale);
 }
 
 export interface LibraryEntry {
@@ -110,15 +114,31 @@ export async function getResourcePages(
   });
 
   const pages = (data ?? []) as { heading?: string | null; body?: string; kind?: string | null }[];
+
+  // La typographie française est posée ICI, sur la prose la plus lue du
+  // produit : c'est sur une page de lecture qu'un guillemet fermant seul en
+  // début de ligne se voit le plus, et c'est là qu'un lecteur dys trébuche.
   return pages.map((page) => ({
-    heading: page.heading ?? null,
-    body: page.body ?? '',
+    heading:
+      page.heading === null || page.heading === undefined
+        ? null
+        : applyTypography(page.heading, locale),
+    body: applyTypography(page.body ?? '', locale),
     kind: page.kind ?? null,
   }));
 }
 
 export interface DailyExercise {
   available: boolean;
+  /**
+   * Une série d'entraînement a déjà été TERMINÉE aujourd'hui.
+   *
+   * « Aujourd'hui » est le jour de la famille, pris sur l'heure applicative :
+   * c'est la base qui le dit (`daily_exercise`), parce que le calculer ici
+   * donnerait le jour du serveur — UTC en production — et qu'il faudrait
+   * l'écrire une deuxième fois pour iOS.
+   */
+  doneToday: boolean;
   subjectCode?: string;
   itemCount?: number;
   minutes?: number;
@@ -131,15 +151,19 @@ export async function getDailyExercise(
   const { data } = await client.rpc('daily_exercise', { p_child_id: childId });
   const raw = (data ?? {}) as {
     available?: boolean;
+    done_today?: boolean;
     subject_code?: string;
     item_count?: number;
     minutes?: number;
   };
 
-  if (!raw.available) return { available: false };
+  const doneToday = raw.done_today === true;
+
+  if (!raw.available) return { available: false, doneToday };
 
   return {
     available: true,
+    doneToday,
     ...(raw.subject_code ? { subjectCode: raw.subject_code } : {}),
     ...(typeof raw.item_count === 'number' ? { itemCount: raw.item_count } : {}),
     ...(typeof raw.minutes === 'number' ? { minutes: raw.minutes } : {}),
@@ -187,6 +211,66 @@ export async function getAvatarState(
         }
       : null,
   };
+}
+
+// ------------------------------------------------------------------- badges
+export interface ChildBadge {
+  code: string;
+  label: string;
+  description: string;
+  iconName: string;
+  earned: boolean;
+  awardedAt: string | null;
+}
+
+/**
+ * LES BADGES DE L'ENFANT, GAGNÉS D'ABORD.
+ *
+ * Une seule fonction pour l'accueil, la galerie et l'éditeur d'avatar : le
+ * même badge doit porter le même nom et la même icône aux trois endroits.
+ *
+ * L'ORDRE EST UNE DÉCISION DE PRODUIT, pas un hasard de table. Avant la revue
+ * de la phase D, la carte de l'accueil annonçait « À gagner » alors que
+ * « Premier pas » venait d'être gagné : l'enfant lisait l'inverse de ce qui
+ * s'était passé. Les badges gagnés passent donc devant, du plus récent au plus
+ * ancien ; les autres suivent dans l'ordre d'affichage voulu par Aïda
+ * (`sort_order`), parce que ce sont des objectifs et qu'un objectif se présente
+ * dans l'ordre où on l'atteint.
+ *
+ * `badges` est lisible par un client (publié seulement, RLS), `student_badges`
+ * ne rend que les badges des enfants du compte : deux lectures, aucune règle.
+ */
+export async function listChildBadges(
+  client: SupabaseClient,
+  locale: Locale,
+  childId: string,
+): Promise<ChildBadge[]> {
+  const [{ data: badges }, { data: earned }] = await Promise.all([
+    client.from('badges').select('code, label, description, icon_name').order('sort_order'),
+    client.from('student_badges').select('badge_code, awarded_at').eq('child_id', childId),
+  ]);
+
+  const awardedAt = new Map((earned ?? []).map((row) => [row.badge_code, row.awarded_at]));
+
+  const all = (badges ?? []).map((row, order) => ({
+    code: row.code,
+    label: pick(row.label, locale, row.code),
+    description: pick(row.description, locale),
+    iconName: row.icon_name,
+    earned: awardedAt.has(row.code),
+    awardedAt: awardedAt.get(row.code) ?? null,
+    order,
+  }));
+
+  return all
+    .sort((left, right) => {
+      if (left.earned !== right.earned) return left.earned ? -1 : 1;
+      if (left.earned && right.earned) {
+        return (right.awardedAt ?? '').localeCompare(left.awardedAt ?? '');
+      }
+      return left.order - right.order;
+    })
+    .map(({ order: _order, ...badge }) => badge);
 }
 
 /**

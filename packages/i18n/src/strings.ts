@@ -8,6 +8,7 @@
  */
 import fallbackFr from '../fallback.fr.json';
 import { DEFAULT_LOCALE, type Locale } from './locale';
+import { applyTypography } from './typography';
 
 export type UiStrings = Readonly<Record<string, string>>;
 
@@ -57,7 +58,13 @@ export function createTranslator(options: TranslatorOptions): Translator {
       // « home.cta.start » affiché à un élève. Le trou se voit dans `missing`.
       return '';
     }
-    return interpolate(value, vars);
+    /*
+      LA TYPOGRAPHIE EST POSÉE ICI, au dernier moment, et pour tout le monde.
+      Après l'interpolation : « Série : {days} jours » et le prénom inséré
+      passent par la même règle. Le texte stocké dans `ui_strings` garde ses
+      espaces ordinaires — c'est ce qu'Aïda tape, et c'est ce qu'elle relit.
+    */
+    return applyTypography(interpolate(value, vars), locale);
   };
 
   const t = translate as Translator;

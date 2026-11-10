@@ -2203,3 +2203,417 @@
     block-size: auto;
   }
 }
+
+/* ---------------------------------------------------------------------------
+   REVUE DE LA PHASE D — récompense, badges, progression, filtres, pièces
+   d'avatar, et la lecture qui redevient une page qui défile.
+
+   Rien de nouveau dans la charte : ces briques réemploient les tokens posés
+   par la design v2. Une couleur qui manquerait se déciderait avec Aïda, pas
+   ici.
+   --------------------------------------------------------------------------- */
+@layer components {
+  /* ----------------------------------------------------- lecture, sur téléphone
+     LA PAGE DÉFILE, PAS UNE BOÎTE DANS LA PAGE.
+
+     L'écran de lecture tenait la hauteur de la fenêtre et faisait défiler le
+     seul panneau de texte : sur un grand écran c'est juste — le compteur reste
+     en haut, l'action en bas. Sur un téléphone, cela donnait une boîte de
+     quelques centimètres avec sa propre barre de défilement à l'intérieur de la
+     page, et deux gestes de défilement concurrents sous le pouce.
+
+     En dessous de 1024 px, la coquille retrouve donc sa hauteur naturelle et
+     c'est la page qui défile. Au-dessus, la mise en page de la maquette
+     reprend, sans rien changer au balisage. */
+  @media (width < theme(--breakpoint-lg)) {
+    .ol-child--fixed {
+      block-size: auto;
+      overflow: visible;
+    }
+
+    .ol-child--fixed .ol-child__main {
+      overflow: visible;
+    }
+
+    .ol-reading-panel {
+      flex: none;
+      overflow-y: visible;
+    }
+  }
+
+  /* ----------------------------------------------------- la bonne réponse */
+  .ol-answer-reveal {
+    font-weight: var(--ol-weight-medium);
+  }
+
+  /* ----------------------------------------------------- fin de série
+     Le moment de récompense : fond crème, l'avatar et son message en haut, le
+     score en grand. Ce n'est pas une carte de plus — c'est le seul écran du
+     parcours où il ne reste rien à faire. */
+  .ol-reward {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-stack-sm);
+    background-color: var(--ol-panel-bg);
+    border-radius: var(--ol-panel-radius);
+    padding: var(--ol-panel-padding);
+  }
+
+  .ol-reward__head {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-inline-md);
+  }
+
+  .ol-reward__message {
+    font-family: var(--font-heading);
+    font-size: var(--text-card-title);
+    line-height: var(--leading-title);
+  }
+
+  .ol-reward__score {
+    font-family: var(--font-heading);
+    font-size: var(--text-title);
+    line-height: var(--leading-title);
+  }
+
+  .ol-reward__badges {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-stack-xs);
+  }
+
+  /* ----------------------------------------------------- badges
+     Une pastille gagnée est PLEINE, un objectif est au contour et son icône
+     est atténuée. L'état est aussi écrit en mots : la charte interdit de le
+     porter par la seule couleur. */
+  .ol-badge-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    inline-size: var(--ol-icon-size-large);
+    block-size: var(--ol-icon-size-large);
+    flex: none;
+  }
+
+  .ol-badge-icon > svg {
+    inline-size: 100%;
+    block-size: 100%;
+  }
+
+  .ol-badge-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--spacing-inline-sm);
+    list-style: none;
+    padding: var(--spacing-none);
+    margin: var(--spacing-none);
+  }
+
+  .ol-badge-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--spacing-inline-xs);
+    padding-block: var(--spacing-chip-padding-block);
+    padding-inline: var(--spacing-chip-padding-inline);
+    border-radius: var(--ol-chip-radius);
+    font-size: var(--text-label);
+  }
+
+  .ol-badge-chip--earned {
+    background-color: var(--ol-celebrate-bg);
+    color: var(--ol-celebrate-fg);
+  }
+
+  .ol-badge-chip--locked {
+    background-color: transparent;
+    border: var(--ol-border-hairline) solid var(--color-border-default);
+    color: var(--color-text-muted);
+  }
+
+  .ol-badge-chip__name {
+    font-weight: var(--ol-weight-medium);
+  }
+
+  .ol-badge-chip__state {
+    font-size: var(--text-meta);
+  }
+
+  .ol-badge-rail {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-stack-xs);
+  }
+
+  /* La galerie : une vignette par badge, en grille. */
+  .ol-badge-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(var(--ol-card-min-measure), 1fr));
+    gap: var(--spacing-stack-sm);
+    list-style: none;
+    padding: var(--spacing-none);
+    margin: var(--spacing-none);
+  }
+
+  .ol-badge-card {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-stack-2xs);
+    block-size: 100%;
+    background-color: var(--ol-card-bg);
+    border: var(--ol-border-hairline) solid var(--ol-card-border);
+    border-radius: var(--ol-card-radius);
+    padding: var(--ol-card-padding);
+  }
+
+  .ol-badge-card__medal {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    inline-size: var(--ol-avatar-size-small);
+    block-size: var(--ol-avatar-size-small);
+    border-radius: var(--radius-pill);
+  }
+
+  .ol-badge-card--earned .ol-badge-card__medal {
+    background-color: var(--ol-celebrate-bg);
+    color: var(--ol-celebrate-fg);
+  }
+
+  .ol-badge-card--locked .ol-badge-card__medal {
+    background-color: var(--color-surface-sunken);
+    color: var(--color-text-muted);
+  }
+
+  .ol-badge-card--locked {
+    border-style: dashed;
+  }
+
+  .ol-badge-card__title {
+    font-family: var(--font-heading);
+    font-size: var(--text-card-title);
+    line-height: var(--leading-title);
+  }
+
+  .ol-badge-card__state {
+    font-size: var(--text-meta);
+    font-weight: var(--ol-weight-medium);
+  }
+
+  .ol-badge-card--earned .ol-badge-card__state {
+    color: var(--color-feedback-success-fg);
+  }
+
+  .ol-badge-card--locked .ol-badge-card__state {
+    color: var(--color-text-muted);
+  }
+
+  /* ----------------------------------------------------- « fait aujourd'hui » */
+  .ol-done-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--spacing-inline-xs);
+    color: var(--color-feedback-success-fg);
+    font-weight: var(--ol-weight-medium);
+  }
+
+  /* Un lien de liste, sans l'habit d'un bouton : il n'est pas une action. */
+  .ol-link {
+    color: var(--color-text-link);
+    font-size: var(--text-label);
+  }
+
+  /* ----------------------------------------------------- progression
+     LES CHIFFRES SONT GROS. C'est la seule chose qu'on vient voir : écrits à la
+     taille d'un paragraphe, ils se perdaient dans leur propre étiquette. */
+  .ol-stat-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(var(--ol-card-min-measure), 1fr));
+    gap: var(--spacing-stack-sm);
+  }
+
+  .ol-stat {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-stack-2xs);
+    background-color: var(--ol-panel-bg);
+    border-radius: var(--ol-panel-radius);
+    padding: var(--ol-panel-padding);
+  }
+
+  .ol-stat__label {
+    font-size: var(--text-meta);
+    color: var(--color-text-secondary);
+  }
+
+  .ol-stat__value {
+    font-family: var(--font-heading);
+    font-size: var(--text-display);
+    line-height: var(--leading-title);
+    font-weight: var(--ol-weight-heading);
+  }
+
+  .ol-subject-progress {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-stack-2xs);
+  }
+
+  /* ----------------------------------------------------- filtres nommés
+     La rangée porte son nom, et la pastille choisie se VOIT : `aria-current`
+     ne parlait qu'aux lecteurs d'écran, et un filtre qu'on ne voit pas
+     appliqué donne une bibliothèque qui semble vide. */
+  .ol-filter-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--spacing-inline-sm);
+  }
+
+  .ol-filter-row__label {
+    font-size: var(--text-meta);
+    color: var(--color-text-secondary);
+    font-weight: var(--ol-weight-medium);
+  }
+
+  .ol-filter-chip {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: var(--ol-button-min-size);
+    padding-block: var(--spacing-chip-padding-block);
+    padding-inline: var(--spacing-chip-padding-inline);
+    border: var(--ol-border-control) solid var(--ol-button-secondary-border);
+    border-radius: var(--ol-chip-radius);
+    background-color: var(--ol-button-secondary-bg);
+    color: var(--ol-button-secondary-fg);
+    font-size: var(--text-label);
+  }
+
+  .ol-filter-chip[aria-current='page'] {
+    background-color: var(--ol-button-primary-bg);
+    border-color: var(--ol-button-primary-bg);
+    color: var(--ol-button-primary-fg);
+    font-weight: var(--ol-weight-medium);
+  }
+
+  /* ----------------------------------------------------- aide, numéros */
+  .ol-help-lines {
+    gap: var(--spacing-stack-xs);
+  }
+
+  .ol-help-line {
+    display: flex;
+    align-items: baseline;
+    gap: var(--spacing-inline-sm);
+    min-block-size: var(--ol-button-min-size);
+  }
+
+  .ol-help-line__number {
+    font-family: var(--font-heading);
+    font-size: var(--text-card-title);
+    font-weight: var(--ol-weight-heading);
+  }
+
+  .ol-help-line__what {
+    color: var(--color-text-secondary);
+  }
+
+  /* ----------------------------------------------------- éditeur d'avatar
+     L'aperçu reste visible pendant qu'on fait défiler les catégories : un
+     aperçu qu'il faut remonter voir ne sert à rien. */
+  .ol-avatar-preview {
+    position: sticky;
+    inset-block-start: var(--spacing-none);
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--spacing-stack-2xs);
+    background-color: var(--color-surface-page);
+    padding-block: var(--spacing-stack-xs);
+  }
+
+  .ol-chip-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(var(--ol-size-touch-target), 1fr));
+    gap: var(--spacing-inline-sm);
+  }
+
+  /* Une pièce : la pastille, puis son nom. Le bouton radio est là, coché et
+     annoncé, mais il n'est pas dessiné — c'est la pastille qui montre l'état. */
+  .ol-piece {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--spacing-stack-2xs);
+    padding: var(--spacing-stack-2xs);
+    border: var(--ol-border-control) solid transparent;
+    border-radius: var(--radius-card);
+    cursor: pointer;
+    text-align: center;
+  }
+
+  /*
+    LE BOUTON RADIO COUVRE SA PIÈCE, transparent, au-dessus du dessin.
+
+    Il n'est pas « caché » : il est invisible mais il occupe toute la surface de
+    la pastille. C'est ce qui fait que la cible touchée est le bouton
+    lui-même — et non un `span` qui lui transmettrait le clic. Un bouton radio
+    réduit à un point et recouvert par son propre dessin reste inatteignable
+    au doigt comme à l'automate, alors qu'il est bien là dans l'arbre
+    d'accessibilité : l'écran semble marcher et ne marche pas.
+  */
+  .ol-piece__input {
+    position: absolute;
+    inset: 0;
+    inline-size: 100%;
+    block-size: 100%;
+    margin: var(--spacing-none);
+    opacity: 0;
+    cursor: inherit;
+  }
+
+  .ol-piece:has(input:checked) {
+    border-color: var(--color-brand-primary);
+    background-color: var(--color-surface-brand-subtle);
+  }
+
+  /* Le focus se voit sur la pièce entière : le bouton radio, lui, est caché. */
+  .ol-piece:has(input:focus-visible) {
+    outline: var(--ol-border-focus) solid var(--color-focus-ring);
+    outline-offset: var(--spacing-stack-2xs);
+  }
+
+  .ol-piece--locked {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  .ol-piece__visual {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    inline-size: var(--ol-avatar-size-small);
+    block-size: var(--ol-avatar-size-small);
+    border-radius: var(--radius-pill);
+  }
+
+  .ol-piece__visual--swatch {
+    border: var(--ol-border-control) solid var(--ol-avatar-outline);
+  }
+
+  .ol-piece__visual--none {
+    background-color: var(--color-surface-sunken);
+    color: var(--color-text-muted);
+  }
+
+  .ol-piece__name {
+    font-size: var(--text-meta);
+  }
+
+  .ol-piece__lock {
+    font-size: var(--text-caption);
+    color: var(--color-text-muted);
+  }
+}

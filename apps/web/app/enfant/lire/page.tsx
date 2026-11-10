@@ -90,42 +90,60 @@ export default async function CoursesPage({
         <p className="ol-card-meta">{t('courses.intro')}</p>
       </header>
 
-      {/* Filtre par type. L'état actif ne repose pas sur la couleur seule :
-          `aria-current` le dit, et la pastille change de fond. */}
-      <nav aria-label={t('courses.filter.all')} className="ol-chip-row">
-        {FILTERS.map((filter) => (
-          <Link
-            className="ol-toolbar__button"
-            href={keep({ type: filter.key === 'tout' ? undefined : filter.key })}
-            key={filter.key}
-            {...(filter.key === active.key ? { 'aria-current': 'page' as const } : {})}
-          >
-            {t(filter.labelKey)}
-          </Link>
-        ))}
-      </nav>
+      {/*
+        LES DEUX RANGÉES DE FILTRES SONT NOMMÉES, et leur sélection se voit.
 
-      {/* Filtre par matière, avec les mêmes boutons que « Mes matières » sur
-          l'accueil : un même geste doit avoir une même apparence. */}
-      <nav aria-label={t('child.home.subjects')} className="ol-subject-row">
-        <Link
-          className="ol-subject-button"
-          href={keep({ matiere: undefined })}
-          {...(matiere ? {} : { 'aria-current': 'page' as const })}
-        >
-          {t('courses.filter.all')}
-        </Link>
-        {subjects.map((subject) => (
+        Deux défauts relevés à la revue de la phase D, et ils se tenaient : les
+        deux rangées commençaient toutes les deux par « Tout », sans dire tout
+        DE QUOI ; et la pastille choisie ne se distinguait pas des autres, parce
+        qu'`aria-current` n'était lu que par les lecteurs d'écran. Un filtre
+        qu'on ne voit pas appliqué donne une bibliothèque qui semble vide.
+
+        Le nom de la rangée est maintenant écrit à côté d'elle, et il sert aussi
+        de nom accessible au groupe : un seul texte, pas deux à tenir d'accord.
+      */}
+      <div className="ol-filter-row">
+        <h2 className="ol-filter-row__label" id="filtre-type">
+          {t('courses.filter.type')}
+        </h2>
+        <nav aria-labelledby="filtre-type" className="ol-chip-row">
+          {FILTERS.map((filter) => (
+            <Link
+              className="ol-filter-chip"
+              href={keep({ type: filter.key === 'tout' ? undefined : filter.key })}
+              key={filter.key}
+              {...(filter.key === active.key ? { 'aria-current': 'page' as const } : {})}
+            >
+              {t(filter.labelKey)}
+            </Link>
+          ))}
+        </nav>
+      </div>
+
+      <div className="ol-filter-row">
+        <h2 className="ol-filter-row__label" id="filtre-matiere">
+          {t('courses.filter.subject')}
+        </h2>
+        <nav aria-labelledby="filtre-matiere" className="ol-chip-row">
           <Link
-            className="ol-subject-button"
-            href={keep({ matiere: subject.code })}
-            key={subject.code}
-            {...(matiere === subject.code ? { 'aria-current': 'page' as const } : {})}
+            className="ol-filter-chip"
+            href={keep({ matiere: undefined })}
+            {...(matiere ? {} : { 'aria-current': 'page' as const })}
           >
-            {subject.shortLabel}
+            {t('courses.filter.all')}
           </Link>
-        ))}
-      </nav>
+          {subjects.map((subject) => (
+            <Link
+              className="ol-filter-chip"
+              href={keep({ matiere: subject.code })}
+              key={subject.code}
+              {...(matiere === subject.code ? { 'aria-current': 'page' as const } : {})}
+            >
+              {subject.shortLabel}
+            </Link>
+          ))}
+        </nav>
+      </div>
 
       {entries.length === 0 ? (
         <p className="ol-card-meta">{t('courses.empty')}</p>

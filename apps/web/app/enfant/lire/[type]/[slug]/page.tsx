@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { startSessionAction } from '@/app/enfant/entrainement/actions';
 import {
@@ -11,6 +12,7 @@ import { Submit } from '@/components/ui';
 import { getActiveSubjects, listExercises } from '@/lib/content';
 import { getPage } from '@/lib/i18n';
 import { readPreferences } from '@/lib/reading';
+import { internalPath } from '@/lib/safe-next';
 import { signedMediaUrl } from '@/lib/media';
 import { getAppSettingBool } from '@/lib/reference';
 import {
@@ -46,10 +48,10 @@ export default async function ReadResourcePage({
   searchParams,
 }: {
   params: Promise<{ type: string; slug: string }>;
-  searchParams: Promise<{ page?: string }>;
+  searchParams: Promise<{ page?: string; retour?: string }>;
 }) {
   const { type: segment, slug } = await params;
-  const { page } = await searchParams;
+  const { page, retour } = await searchParams;
 
   const type = resourceTypeOfSegment(segment);
   if (!type) notFound();
@@ -102,6 +104,22 @@ export default async function ReadResourcePage({
   const requested = Number(page ?? '1');
   const initialPage = Number.isFinite(requested) ? Math.trunc(requested) : 1;
 
+  /**
+   * ON VIENT D'UNE QUESTION, ET ON Y RETOURNE.
+   *
+   * Une question de compréhension peut arriver dans une série ouverte sur une
+   * MATIÈRE, donc sans le texte sous les yeux (revue de la phase D, point 2).
+   * Le lien « Relire le texte » amène ici avec l'adresse de retour, et cet
+   * écran la rend : le bouton d'action ramène alors à LA MÊME question, parce
+   * que l'état de la série vit en base et n'a pas bougé pendant la relecture.
+   *
+   * La destination est ramenée à un chemin de notre propre site
+   * (lib/safe-next.ts) : un `retour` forgé ne peut pas emmener un enfant
+   * ailleurs. Vide = on n'est pas venu d'une série, et l'écran se comporte
+   * comme avant.
+   */
+  const back = retour ? internalPath(retour, '') : '';
+
   return (
     <ChildShell bare fixed t={t} tab="courses" wide>
       {/* L'image vient AVANT le texte, et son texte de remplacement est celui
@@ -115,7 +133,7 @@ export default async function ReadResourcePage({
 
       <ReadingScreen
         avatar={<Avatar choice={avatar.choice} shapes={avatar.shapes} size="small" />}
-        backHref="/enfant/lire"
+        backHref={back || '/enfant/lire'}
         chips={[subjectLabel, child.level_label, t(`resource.type.${type}`)].filter(Boolean)}
         // La promesse de définition n'est affichée que si la source existe.
         // Un bouton qui ne fait rien est pire qu'une fonction absente.
@@ -142,6 +160,7 @@ export default async function ReadResourcePage({
           panel: t('reading.panel'),
           toQuestions: t('reading.to.questions'),
           finished: t('reading.finished'),
+          wordsHelp: t('reading.words.help'),
           sectionKinds: {
             notion: t('lesson.kind.notion'),
             exemple: t('lesson.kind.exemple'),
@@ -155,7 +174,17 @@ export default async function ReadResourcePage({
         onSavePreferences={saveReadingPreferencesAction}
         pages={pages}
         questions={
-          exercises.length > 0 ? (
+          // Venu d'une série : l'action principale RAMÈNE à la question, elle
+          // n'en ouvre pas une nouvelle. Ouvrir une seconde série depuis ici
+          // laisserait la première en cours et compterait deux fois le travail.
+          back ? (
+            <Link
+              className="ol-button ol-button--accent ol-button--block ol-button--tall"
+              href={back}
+            >
+              {t('reading.back.to.questions')}
+            </Link>
+          ) : exercises.length > 0 ? (
             <form action={startSessionAction}>
               <input name="subject_code" type="hidden" value={resource.subjectCode} />
               <input name="text_id" type="hidden" value={resource.id} />

@@ -111,6 +111,12 @@ const NOW_ALLOWED_FILES = [
   'supabase/migrations/20261108090200_reading_progress.sql',
   'supabase/migrations/20261108090300_daily_exercise.sql',
   'supabase/migrations/20261108110100_daily_exercise_timezone.sql',
+  // Revue de la phase D : `daily_exercise` est redéfinie pour dire aussi si une
+  // série a été terminée aujourd'hui. Le corps reprend la PORTE DE PUBLICATION
+  // de l'exercice, donc son now() — même raison que ci-dessus : une publication
+  // est globale, et un compte de test décalé ne doit pas répondre à un exercice
+  // que personne ne voit encore. Le jour, lui, vient toujours d'app_now.
+  'supabase/migrations/20261110160100_daily_exercise_done_today.sql',
 ];
 
 /**
