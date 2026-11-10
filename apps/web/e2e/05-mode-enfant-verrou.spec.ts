@@ -6,7 +6,6 @@ import {
   createPin,
   enterChildMode,
   grantStaffRole,
-  signIn,
   signUpAndConfirm,
   staffSignIn,
   STRONG_PASSWORD,
@@ -62,8 +61,15 @@ test('le mode enfant atteint par son URL referme aussi le verrou', async ({ page
   await createPin(page, pin);
   await addFirstChild(page, 'Awa', '6e');
 
-  // Nouvelle connexion : la fenêtre de trente minutes se rouvre.
-  await signIn(page, email);
+  // L'espace parent est ouvert : le code vient d'être choisi à la mise en
+  // route, et le premier enfant est le profil actif.
+  //
+  // Ce test se reconnectait ici, pour « rouvrir la fenêtre ». Il ne passait
+  // que par une course : `click` rendait la main avant la fin de la connexion,
+  // le `goto` suivant l'interrompait, et le profil actif survivait. Une
+  // connexion menée à son terme oublie le profil actif — c'est voulu, un
+  // nouveau compte ne doit pas hériter de l'enfant du précédent — et `/enfant`
+  // renvoie alors à « qui joue ? ». La mise en route suffit.
   await page.goto('/espace-parent');
   await expect(page.getByRole('heading', { name: 'Espace parent' })).toBeVisible();
 

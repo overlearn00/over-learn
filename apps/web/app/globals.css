@@ -2621,3 +2621,141 @@
     color: var(--color-text-muted);
   }
 }
+
+/* ---------------------------------------------------------------------------
+   PHASE E — ESPACE PARENT : cartes d'enfant, anneaux de matière, états vides
+   illustrés, zone sensible des réglages.
+
+   Mêmes tokens que l'application de l'élève : le parent ne regarde pas un
+   autre produit, il regarde le même depuis l'autre côté.
+   --------------------------------------------------------------------------- */
+@layer components {
+  /* En-tête de page : le titre à gauche, l'action de l'écran à droite, et les
+     deux l'un sous l'autre sur un téléphone. */
+  .ol-page-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: var(--spacing-stack-sm);
+  }
+
+  /* ----------------------------------------------------- une carte par enfant */
+  .ol-child-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(var(--ol-card-min-measure), 1fr));
+    gap: var(--spacing-stack-md);
+    list-style: none;
+    padding: var(--spacing-none);
+    margin: var(--spacing-none);
+  }
+
+  .ol-child-card {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-stack-sm);
+    block-size: 100%;
+    background-color: var(--ol-card-bg);
+    border: var(--ol-border-hairline) solid var(--ol-card-border);
+    border-radius: var(--ol-card-radius);
+    box-shadow: var(--ol-card-shadow);
+    padding: var(--ol-card-padding);
+  }
+
+  .ol-child-card__head {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-inline-sm);
+  }
+
+  /* ----------------------------------------------------- anneaux de matière */
+  .ol-ring-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(var(--ol-avatar-size-large), 1fr));
+    gap: var(--spacing-stack-sm);
+  }
+
+  .ol-ring {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--spacing-stack-2xs);
+    margin: var(--spacing-none);
+    text-align: center;
+  }
+
+  .ol-ring__svg {
+    inline-size: var(--ol-avatar-size-small);
+    block-size: var(--ol-avatar-size-small);
+    /* Le trait part du haut, comme une aiguille : sans rotation, il partirait
+       de la droite. */
+    transform: rotate(-90deg);
+  }
+
+  .ol-ring__track,
+  .ol-ring__fill {
+    fill: none;
+    stroke-width: 5;
+  }
+
+  .ol-ring__track {
+    stroke: var(--ol-track-bg);
+  }
+
+  .ol-ring__fill {
+    stroke: var(--ol-track-fill);
+    stroke-linecap: round;
+  }
+
+  .ol-ring__caption {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .ol-ring__label {
+    font-weight: var(--ol-weight-medium);
+    font-size: var(--text-label);
+  }
+
+  .ol-ring__meta {
+    font-size: var(--text-caption);
+    color: var(--color-text-secondary);
+  }
+
+  /* ----------------------------------------------------- états vides */
+  .ol-empty {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--spacing-stack-md);
+    background-color: var(--ol-card-bg);
+    border: var(--ol-border-hairline) dashed var(--color-border-default);
+    border-radius: var(--ol-card-radius);
+    padding: var(--ol-card-padding);
+  }
+
+  .ol-empty__art {
+    flex: none;
+    inline-size: calc(var(--ol-avatar-size-large) * 2);
+  }
+
+  .ol-empty__text {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--spacing-stack-xs);
+    flex: 1;
+    min-inline-size: var(--ol-card-min-measure);
+  }
+
+  /* ----------------------------------------------------- zone sensible
+     La suppression du compte n'est pas une carte comme les autres : elle est
+     séparée, et son filet est celui de l'erreur. Le mot « Supprimer » et
+     l'avertissement disent la même chose : jamais la couleur seule. */
+  .ol-danger-zone {
+    border: var(--ol-border-control) solid var(--color-feedback-error-solid);
+    border-radius: var(--ol-card-radius);
+    padding: var(--ol-card-padding);
+    background-color: var(--ol-card-bg);
+  }
+}

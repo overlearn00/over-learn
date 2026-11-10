@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { EmptyState } from '@/components/empty-state';
 import { ParentShell } from '@/components/parent-shell';
 import { Card, FormStatus } from '@/components/ui';
 import { getPage } from '@/lib/i18n';
@@ -36,8 +37,14 @@ export default async function ChildrenPage({
         {t('children.count', { count: state.children_count, max: state.max_children })}
       </p>
 
+      {/* État vide illustré (phase E) : il dit ce qui manque, et l'action est
+          juste en dessous — le bouton d'ajout de cet écran. */}
       {children.length === 0 ? (
-        <p className="ol-alert ol-alert--info">{t('children.empty')}</p>
+        <EmptyState
+          body={t('children.empty')}
+          kind="children"
+          title={t('parent.overview.noChildren.title')}
+        />
       ) : null}
 
       <ul className="ol-list">

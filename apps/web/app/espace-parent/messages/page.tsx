@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { EmptyState } from '@/components/empty-state';
 import {
   markNotificationsReadAction,
   setNotificationPrefsAction,
@@ -71,9 +72,11 @@ export default async function MessagesPage({
       <FormStatus errorKey={e} successKey={ok} t={t} />
 
       {(notifications ?? []).length === 0 ? (
-        <Card>
-          <p className="ol-muted">{t('notifications.empty')}</p>
-        </Card>
+        <EmptyState
+          body={t('notifications.empty')}
+          kind="messages"
+          title={t('notifications.empty.title')}
+        />
       ) : (
         <>
           <ul className="ol-list">

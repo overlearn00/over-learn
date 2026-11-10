@@ -3,7 +3,7 @@ import { Shell } from '@/components/shell';
 import { Field, FormStatus, Submit } from '@/components/ui';
 import { getPage } from '@/lib/i18n';
 import { internalPath } from '@/lib/safe-next';
-import { requireOnboardedParent } from '@/lib/session';
+import { getActiveChildId, isChildLockEngaged, requireOnboardedParent } from '@/lib/session';
 import { verifyPinAction } from '@/app/espace-parent/code/actions';
 
 /**
@@ -15,6 +15,13 @@ import { verifyPinAction } from '@/app/espace-parent/code/actions';
  * sienne. C'est une barrière d'USAGE, contre l'enfant qui a le téléphone. Elle
  * tient parce que le comptage des échecs et le verrouillage (OL001) sont en
  * base : recharger la page ne remet rien à zéro.
+ *
+ * L'ÉCRAN DIT POURQUOI IL EST LÀ (phase E du plan design v2). Il apparaît dans
+ * des situations différentes — un enfant vient d'utiliser l'appareil, trente
+ * minutes sont passées, on demande l'administration — et un écran muet qui
+ * redemande un code passe pour un bug. Deux lignes, donc : où l'on va, et
+ * pourquoi le code est demandé. Rien n'est inventé : la destination vient de
+ * `next`, la raison du marqueur signé « mode enfant engagé ».
  */
 export const dynamic = 'force-dynamic';
 
@@ -24,17 +31,33 @@ export default async function PinGatePage({
   searchParams: Promise<{ e?: string; next?: string }>;
 }) {
   const { e, next } = await searchParams;
-  const { client, state } = await requireOnboardedParent();
+  const { client, userId, state } = await requireOnboardedParent();
   const { locale, t } = await getPage(client, state.locale);
 
   // L'action revérifie de toute façon, mais autant ne pas réafficher dans un
   // champ caché une destination qu'on sait déjà mauvaise.
   const target = internalPath(next, '/espace-parent');
 
+  // Où l'on va, et pourquoi le code est demandé.
+  const toAdmin = target === '/admin' || target.startsWith('/admin/');
+  const [childModeUsed, activeChild] = await Promise.all([
+    isChildLockEngaged(userId),
+    getActiveChildId(userId),
+  ]);
+
   return (
     <Shell client={client} locale={locale} narrow signedIn t={t}>
       <h1>{t('pin.gate.title')}</h1>
       <p className="ol-prose">{t('pin.gate.intro')}</p>
+
+      <div className="ol-panel ol-stack ol-stack--tight">
+        <p className="ol-prose">
+          {t(toAdmin ? 'pin.gate.context.admin' : 'pin.gate.context.parent')}
+        </p>
+        <p className="ol-card-meta">
+          {t(childModeUsed ? 'pin.gate.why.childMode' : 'pin.gate.why.time')}
+        </p>
+      </div>
 
       <FormStatus errorKey={e} t={t} />
 
@@ -56,7 +79,13 @@ export default async function PinGatePage({
 
       <nav className="ol-row">
         <Link href="/espace-parent/code/oublie">{t('pin.gate.forgot')}</Link>
-        <Link href="/qui-joue">{t('children.picker.title')}</Link>
+        {/* L'enfant qui est arrivé ici par erreur repart d'où il venait : son
+            profil est encore choisi, il n'a rien à refaire. */}
+        {activeChild ? (
+          <Link href="/enfant">{t('pin.gate.backToChild')}</Link>
+        ) : (
+          <Link href="/qui-joue">{t('children.picker.title')}</Link>
+        )}
       </nav>
     </Shell>
   );

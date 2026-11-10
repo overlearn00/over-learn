@@ -92,7 +92,9 @@ test("l'écran d'abonnement dit la vérité quand Stripe n'est pas branché", as
   }
 
   await expect(page.getByRole('heading', { level: 1, name: 'Abonnement' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Aucun abonnement' })).toBeVisible();
+  // L'état est une pastille depuis la phase E : le mot y est, et c'est lui qui
+  // compte — jamais la couleur seule.
+  await expect(page.getByText('Aucun abonnement', { exact: true })).toBeVisible();
   // Un bouton qui ne mène nulle part serait pire qu'une phrase honnête.
   await expect(page.getByText("Le paiement n'est pas encore branché")).toBeVisible();
   // La rétractation est annoncée avant l'achat, pas après.

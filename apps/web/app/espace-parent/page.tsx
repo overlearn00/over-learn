@@ -1,15 +1,40 @@
 import Link from 'next/link';
+import { Avatar } from '@/components/avatar';
+import { BadgeIcon } from '@/components/badge-icon';
+import { EmptyState } from '@/components/empty-state';
 import { ParentShell } from '@/components/parent-shell';
-import { Card, FormStatus } from '@/components/ui';
+import { ProgressRing } from '@/components/progress-ring';
+import { FormStatus } from '@/components/ui';
+import { getActiveSubjects } from '@/lib/content';
 import { getPage } from '@/lib/i18n';
+import {
+  getAvatarState,
+  getChildMetrics,
+  getChildStreak,
+  getLastActivity,
+  listChildBadges,
+} from '@/lib/resources';
 import { listChildren, requireUnlockedParent } from '@/lib/session';
+import { formatDate } from '@over-learn/i18n';
 
 /**
- * ESPACE PARENT — vue d'ensemble, derrière le code.
+ * ESPACE PARENT — le tableau de bord, derrière le code.
  *
- * La progression n'existe pas encore (phase 2) : plutôt que de montrer des
- * graphiques vides ou des zéros, on dit ce qui arrive. Un état vide qui
- * explique vaut mieux qu'un tableau de bord qui mentirait par omission.
+ * UNE CARTE PAR ENFANT (phase E du plan design v2). Ce qu'un parent vient
+ * chercher, dans cet ordre : est-ce que mon enfant travaille (dernière
+ * activité, série en cours), est-ce que ça avance (une matière, un anneau), et
+ * qu'est-ce qu'il a gagné (les derniers badges). Le détail est à un clic, sur
+ * la page de progression.
+ *
+ * TOUT CE QUI EST CHIFFRÉ VIENT DE LA BASE : `child_metrics` pour les
+ * matières (la même fonction que l'écran de l'élève — le parent et l'enfant
+ * lisent le même nombre), `child_streak` pour la série, les badges et la date
+ * par des lectures soumises à la RLS. Cette page choisit une mise en page, et
+ * rien d'autre.
+ *
+ * Ce qui n'y est PAS : le détail des réponses. La RLS le ferme tant que
+ * `attempts_parent_visibility` vaut « aggregate », et c'est voulu — un enfant
+ * qui se sait relu réponse par réponse n'ose plus se tromper.
  */
 export const dynamic = 'force-dynamic';
 
@@ -22,7 +47,32 @@ export default async function ParentAreaPage({
   const { client, userId, state } = await requireUnlockedParent('/espace-parent');
   const { locale, t } = await getPage(client, state.locale);
 
-  const children = await listChildren(client, userId, locale);
+  const [children, subjects] = await Promise.all([
+    listChildren(client, userId, locale),
+    getActiveSubjects(client, locale),
+  ]);
+
+  // Une lecture par enfant et par source, en parallèle : une famille a peu
+  // d'enfants, et chaque source est déjà une fonction en base.
+  const overviews = await Promise.all(
+    children.map(async (child) => {
+      const [metrics, streak, badges, lastActivity, avatar] = await Promise.all([
+        getChildMetrics(client, child.id),
+        getChildStreak(client, child.id),
+        listChildBadges(client, locale, child.id),
+        getLastActivity(client, child.id),
+        getAvatarState(client, child.id),
+      ]);
+      return {
+        child,
+        metrics,
+        streak,
+        lastActivity,
+        avatar,
+        recentBadges: badges.filter((badge) => badge.earned).slice(0, 3),
+      };
+    }),
+  );
 
   return (
     <ParentShell
@@ -33,34 +83,104 @@ export default async function ParentAreaPage({
       staffRole={state.staff_role}
       t={t}
     >
-      <h1>{t('parent.area.title')}</h1>
-      <p className="ol-prose">{t('parent.area.intro')}</p>
+      <header className="ol-page-head">
+        <div>
+          <h1>{t('parent.area.title')}</h1>
+          <p className="ol-prose">{t('parent.area.intro')}</p>
+        </div>
+        {/* L'action de l'écran : passer en mode enfant. Les destinations de
+            l'espace parent sont dans la coquille, pas répétées ici. */}
+        {children.length > 0 ? (
+          <Link className="ol-button ol-button--primary" href="/qui-joue">
+            {t('nav.childMode')}
+          </Link>
+        ) : null}
+      </header>
 
       <FormStatus errorKey={e} successKey={ok} t={t} />
 
-      {/* Les quatre destinations de l'espace parent sont dans la coquille, et
-          l'entrée vers l'administration dans le menu du compte. Ne reste ici
-          que l'ACTION de l'écran : passer en mode enfant. Répéter la
-          navigation dans le contenu la rendait seulement deux fois plus
-          longue à lire. */}
-      <p className="ol-row">
-        <Link className="ol-button ol-button--primary" href="/qui-joue">
-          {t('nav.childMode')}
-        </Link>
-      </p>
-
       {children.length === 0 ? (
-        <p className="ol-alert ol-alert--info">{t('parent.overview.noChildren')}</p>
+        <EmptyState
+          action={
+            <Link className="ol-button ol-button--primary" href="/espace-parent/enfants/nouveau">
+              {t('parent.overview.addChild')}
+            </Link>
+          }
+          body={t('parent.overview.noChildren')}
+          kind="children"
+          title={t('parent.overview.noChildren.title')}
+        />
       ) : (
-        <div className="ol-grid">
-          {children.map((child) => (
-            <Card key={child.id}>
-              <h2>{child.first_name}</h2>
-              <p className="ol-muted">{t('child.home.level', { level: child.level_label })}</p>
-              <Link href={`/espace-parent/enfants/${child.id}/progres`}>{t('progress.see')}</Link>
-            </Card>
+        <ul className="ol-child-cards">
+          {overviews.map(({ child, metrics, streak, lastActivity, avatar, recentBadges }) => (
+            <li key={child.id}>
+              <article className="ol-child-card">
+                <header className="ol-child-card__head">
+                  <Avatar choice={avatar.choice} shapes={avatar.shapes} size="small" />
+                  <div>
+                    <h2 className="ol-card-title">{child.first_name}</h2>
+                    <p className="ol-card-meta">
+                      {t('child.home.level', { level: child.level_label })}
+                    </p>
+                  </div>
+                </header>
+
+                {/* Est-ce que mon enfant travaille ? La date de la dernière
+                    série, et la série en cours quand il y en a une. */}
+                <p className="ol-card-meta">
+                  {lastActivity
+                    ? t('parent.overview.lastActivity', {
+                        date: formatDate(lastActivity, locale, { dateStyle: 'medium' }),
+                      })
+                    : t('parent.overview.noActivity')}
+                </p>
+                {streak > 0 ? (
+                  <p className="ol-streak">{t('child.home.streak', { days: streak })}</p>
+                ) : null}
+
+                {/* Est-ce que ça avance ? Un anneau par matière, et la phrase
+                    dessous : l'anneau ne porte jamais l'information seul. */}
+                <div className="ol-ring-row">
+                  {subjects.map((subject) => {
+                    const row = metrics.bySubject[subject.code];
+                    return (
+                      <ProgressRing
+                        caption={
+                          row
+                            ? t('progress.ratio', { correct: row.solved, total: row.attempted })
+                            : t('parent.overview.subject.none')
+                        }
+                        key={subject.code}
+                        label={subject.shortLabel}
+                        total={row?.attempted ?? 0}
+                        value={row?.solved ?? 0}
+                      />
+                    );
+                  })}
+                </div>
+
+                {/* Qu'est-ce qu'il a gagné ? Les trois derniers badges. */}
+                {recentBadges.length > 0 ? (
+                  <div className="ol-stack ol-stack--tight">
+                    <h3 className="ol-section-label">{t('parent.overview.badges')}</h3>
+                    <ul className="ol-badge-row">
+                      {recentBadges.map((badge) => (
+                        <li className="ol-badge-chip ol-badge-chip--earned" key={badge.code}>
+                          <BadgeIcon name={badge.iconName} />
+                          <span className="ol-badge-chip__name">{badge.label}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
+
+                <Link className="ol-link" href={`/espace-parent/enfants/${child.id}/progres`}>
+                  {t('progress.see')}
+                </Link>
+              </article>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
     </ParentShell>
   );

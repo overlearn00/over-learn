@@ -440,6 +440,11 @@ export async function openParentSpace(page: Page, path: string, pin: string): Pr
   if (!locked) return;
 
   await unlockWithPin(page, pin);
+  // ATTENDRE la fin de l'action avant de repartir : `click` rend la main dès
+  // que le clic est posé, et un `goto` immédiat interrompt la requête — le
+  // cookie du verrou n'est alors jamais écrit, et la page suivante redemande
+  // le code. Ce n'était visible que lorsque la page d'arrivée était lente.
+  await page.waitForURL((url) => !url.pathname.startsWith('/espace-parent/verrou'));
   await page.goto(path);
 
   // Le mode enfant et l'espace parent ne sont jamais ouverts en même temps :
@@ -451,6 +456,7 @@ export async function openParentSpace(page: Page, path: string, pin: string): Pr
 
   if (stillLocked) {
     await unlockWithPin(page, pin);
+    await page.waitForURL((url) => !url.pathname.startsWith('/espace-parent/verrou'));
     await page.goto(path);
   }
 }
