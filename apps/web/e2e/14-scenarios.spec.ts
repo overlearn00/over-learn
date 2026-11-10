@@ -193,8 +193,10 @@ test("scénario 3 — sept jours d'affilée, le badge, la pièce d'avatar", asyn
   await familyPage.goto('/enfant/badges');
   await expect(familyPage.getByText('Une semaine entière')).toBeVisible();
 
+  // La galerie de badges est une grille de vignettes depuis la revue de la
+  // phase D : l'état se lit sur la vignette du badge, pas sur une carte.
   const earned = familyPage
-    .locator('div.ol-card', { hasText: 'Une semaine entière' })
+    .locator('.ol-badge-card', { hasText: 'Une semaine entière' })
     .getByText('Gagné', { exact: true });
   await expect(earned).toBeVisible();
 

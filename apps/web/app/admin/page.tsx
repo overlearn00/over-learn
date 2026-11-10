@@ -1,9 +1,10 @@
 import Link from 'next/link';
 import { AdminShell } from '@/components/admin-shell';
 import { Card, FormStatus } from '@/components/ui';
-import { statusCounts } from '@/lib/admin';
+import { statusCounts, type StatusCount } from '@/lib/admin';
 import { getPage } from '@/lib/i18n';
 import { requireStaff } from '@/lib/staff';
+import type { Translator } from '@over-learn/i18n';
 
 /**
  * Tableau de bord de l'équipe.
@@ -46,36 +47,41 @@ export default async function AdminHomePage({
       <div className="ol-grid">
         <Card>
           <h2>{t('admin.counts.exercises')}</h2>
-          <ul className="ol-list">
-            {exercises.map((row) => (
-              <li key={row.status}>
-                <Link href={`/admin/exercices?statut=${row.status}`}>
-                  {t('admin.counts.value', {
-                    label: t(`admin.status.${row.status}`),
-                    count: row.count,
-                  })}
-                </Link>
-              </li>
-            ))}
-          </ul>
+          <StatusList counts={exercises} href="/admin/exercices" t={t} />
         </Card>
 
         <Card>
           <h2>{t('admin.counts.texts')}</h2>
-          <ul className="ol-list">
-            {texts.map((row) => (
-              <li key={row.status}>
-                <Link href={`/admin/textes?statut=${row.status}`}>
-                  {t('admin.counts.value', {
-                    label: t(`admin.status.${row.status}`),
-                    count: row.count,
-                  })}
-                </Link>
-              </li>
-            ))}
-          </ul>
+          <StatusList counts={texts} href="/admin/textes" t={t} />
         </Card>
       </div>
     </AdminShell>
+  );
+}
+
+/**
+ * La liste « un statut, un nombre ».
+ *
+ * Un comptage refusé par la base s'affiche comme TEL (« nombre indisponible »)
+ * et non comme un zéro. C'est exactement ce qui a trompé la revue de la phase
+ * D : quatre exercices existaient, le tableau de bord annonçait zéro, et rien
+ * ne disait que la question n'avait pas eu de réponse.
+ */
+function StatusList({ counts, href, t }: { counts: StatusCount[]; href: string; t: Translator }) {
+  return (
+    <ul className="ol-list">
+      {counts.map((row) => (
+        <li key={row.status}>
+          <Link href={`${href}?statut=${row.status}`}>
+            {row.count === null
+              ? t('admin.counts.unavailable', { label: t(`admin.status.${row.status}`) })
+              : t('admin.counts.value', {
+                  label: t(`admin.status.${row.status}`),
+                  count: row.count,
+                })}
+          </Link>
+        </li>
+      ))}
+    </ul>
   );
 }

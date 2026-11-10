@@ -410,18 +410,46 @@ export function allowedTransitions(
 // ------------------------------------------------------------------- comptages
 export interface StatusCount {
   status: ContentStatus;
-  count: number;
+  /**
+   * `null` quand la base a refusé le comptage.
+   *
+   * Un comptage refusé n'est pas un comptage à zéro : l'écran doit pouvoir dire
+   * « je ne sais pas » plutôt que d'annoncer un chiffre faux.
+   */
+  count: number | null;
 }
 
+/**
+ * Compte les éléments d'un statut.
+ *
+ * `select('id')` ET NON `select('*')`, et c'est tout le défaut relevé à la
+ * revue de la phase D : le tableau de bord affichait 0 partout alors que
+ * `/admin/exercices` listait quatre exercices.
+ *
+ * Pourquoi. Depuis `20261107110000_hide_correct_answer.sql`, le privilège
+ * SELECT sur `public.exercises` est posé COLONNE PAR COLONNE, et
+ * `correct_choice_id` n'y est pas : la bonne réponse ne doit pas être lisible
+ * par un client, et un privilège de colonne s'applique au RÔLE, donc aussi à
+ * l'équipe éditoriale (qui la lit par `staff_exercise_answer`). Or `select('*')`
+ * demande TOUTES les colonnes : Postgres refuse la requête entière, PostgREST
+ * rend une erreur, et `count` arrive à `null`. Le `?? 0` transformait alors un
+ * refus en « aucun exercice » — un zéro qui ressemble à une information.
+ *
+ * Nommer la colonne demande le seul privilège qu'on a, et l'erreur n'est plus
+ * avalée : elle est remontée pour que l'écran ne mente plus jamais sur un
+ * compte.
+ */
 async function countBy(
   client: SupabaseClient,
   table: 'exercises' | 'texts',
   status: ContentStatus,
-): Promise<number> {
-  const { count } = await client
+): Promise<number | null> {
+  const { count, error } = await client
     .from(table)
-    .select('*', { count: 'exact', head: true })
+    .select('id', { count: 'exact', head: true })
     .eq('status', status);
+
+  if (error) return null;
   return count ?? 0;
 }
 
@@ -430,7 +458,7 @@ export async function statusCounts(
   table: 'exercises' | 'texts',
 ): Promise<StatusCount[]> {
   const counts = await Promise.all(STATUSES.map((status) => countBy(client, table, status)));
-  return STATUSES.map((status, index) => ({ status, count: counts[index] ?? 0 }));
+  return STATUSES.map((status, index) => ({ status, count: counts[index] ?? null }));
 }
 
 // --------------------------------------------------------------------- leçons

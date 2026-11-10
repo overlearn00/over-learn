@@ -2,6 +2,7 @@
 
 import { redirect } from 'next/navigation';
 import { rpcErrorKey } from '@/lib/errors';
+import { internalPath } from '@/lib/safe-next';
 import { requireOnboardedParent } from '@/lib/session';
 
 /**
@@ -47,9 +48,19 @@ export async function answerAction(formData: FormData): Promise<void> {
   redirect(`${back}?f=${outcome}&x=${exerciseId}&left=${result?.tries_left ?? 0}`);
 }
 
-/** Clore la série. La date de fin est posée par la base, sur l'heure applicative. */
+/**
+ * Clore la série. La date de fin est posée par la base, sur l'heure applicative.
+ *
+ * `next` existe depuis la revue de la phase D : l'écran de fin propose une
+ * étape suivante (« Faire une autre série »), et cette étape doit d'abord
+ * FERMER la série en cours. Sans destination, l'élève repartait toujours sur
+ * « Mes progrès », quel que soit le bouton touché. La destination est ramenée à
+ * un chemin de notre propre site (lib/safe-next.ts) : un `next` forgé ne peut
+ * pas emmener un enfant ailleurs.
+ */
 export async function endSessionAction(formData: FormData): Promise<void> {
   const sessionId = String(formData.get('session_id') ?? '');
+  const next = internalPath(formData.get('next'), '/enfant/progres');
   const { client } = await requireOnboardedParent();
 
   const { error } = await client.rpc('end_attempt_session', {
@@ -59,5 +70,5 @@ export async function endSessionAction(formData: FormData): Promise<void> {
 
   if (error) redirect(`/enfant/serie/${sessionId}?e=${rpcErrorKey(error)}`);
 
-  redirect('/enfant/progres');
+  redirect(next);
 }

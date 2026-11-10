@@ -27,12 +27,21 @@ import { DYS_FONT, READING_SIZES, type ReadingPreferences } from '@/lib/reading'
  * UNE SEULE COULEUR D'ACCENT, et c'est la maquette qui dit laquelle : le corail
  * habille « Passer aux questions », en bas, même sur la première page. Tourner
  * la page est un geste de LECTURE, pas une destination : il reste au contour,
- * juste sous le panneau de texte.
+ * juste sous le panneau de texte. « Écouter » est au contour lui aussi depuis la
+ * revue de la phase D : deux aplats coraux sur le même écran, c'est deux fois
+ * aucun.
  *
  * Quand la ressource n'a PAS de questions — une leçon, aujourd'hui — il n'y
  * aurait plus d'action principale du tout. Le corail passe alors à « Page
  * suivante », et sur la dernière page à « Retour aux cours » : il y a toujours
  * exactement un bouton qui fait avancer, et jamais deux.
+ *
+ * LE TEXTE EST UN SEUL ARRÊT DE TABULATION (revue de la phase D). Chaque mot
+ * reste un bouton — toucher un mot le fait lire — mais un seul est atteignable
+ * par Tab ; les flèches passent d'un mot à l'autre, Entrée ou Espace lit celui
+ * qui a le focus. Avant, une page de cent cinquante mots demandait cent
+ * cinquante Tab pour atteindre le bouton d'action : au clavier, l'écran était
+ * inutilisable.
  */
 
 export interface ReadingPage {
@@ -63,8 +72,23 @@ export interface ReadingLabels {
   finished: string;
   /** Nom de la zone de texte, pour les lecteurs d'écran. */
   panel: string;
+  /** Comment se déplacer dans le texte au clavier. */
+  wordsHelp: string;
   sectionKinds: Record<string, string>;
 }
+
+/** Ce que la voix du système est en train de lire. */
+type Speaking = 'page' | 'word' | null;
+
+/**
+ * Découpage en mots.
+ *
+ * Les espaces INSÉCABLES n'en font pas partie : la typographie française pose
+ * une fine insécable devant « ? » et devant « » », et couper dessus ferait de
+ * la ponctuation un mot à traverser à la flèche. « rayon fruits ? » reste deux
+ * mots, et le groupe capturant garde les blancs pour les réafficher.
+ */
+const SEPARATOR = /([^\S\u00a0\u202f]+)/u;
 
 export function ReadingScreen({
   pages,
@@ -99,7 +123,7 @@ export function ReadingScreen({
   const total = Math.max(pages.length, 1);
   const [page, setPage] = useState(Math.min(Math.max(initialPage, 1), total));
   const [preferences, setPreferences] = useState<ReadingPreferences>(initialPreferences);
-  const [speaking, setSpeaking] = useState(false);
+  const [speaking, setSpeaking] = useState<Speaking>(null);
   const [spokenWord, setSpokenWord] = useState<number | null>(null);
   // `undefined` tant qu'on ne sait pas : le rendu serveur et le premier rendu
   // client doivent coïncider, et `window` n'existe pas au premier.
@@ -127,9 +151,15 @@ export function ReadingScreen({
     void onPageSeen(page);
   }, [page, onPageSeen]);
 
-  // Le découpage sert au surlignage : on garde les positions pour retrouver le
-  // mot à partir de l'index de caractère donné par l'événement `boundary`.
-  const words = useMemo(() => body.split(/(\s+)/), [body]);
+  /*
+    Le découpage sert au surlignage et à la navigation au clavier.
+
+    Le séparateur EXCLUT les espaces insécables (U+00A0) et les espaces fines
+    insécables (U+202F) : la typographie française pose une fine devant « ? » et
+    devant « » », et couper dessus ferait de la ponctuation un mot à part, qu'il
+    faudrait traverser à la flèche. « rayon fruits ? » reste donc deux mots.
+  */
+  const words = useMemo(() => body.split(SEPARATOR), [body]);
   const offsets = useMemo(() => {
     const result: number[] = [];
     let cursor = 0;
@@ -140,15 +170,44 @@ export function ReadingScreen({
     return result;
   }, [words]);
 
+  /**
+   * Les vrais mots, et leur rang.
+   *
+   * `positionOf` évite de rechercher le rang d'un mot à chaque rendu : sur une
+   * page de cent cinquante mots, une recherche par mot ferait vingt mille
+   * comparaisons pour afficher un paragraphe.
+   */
+  const { wordCount, positionOf } = useMemo(() => {
+    const ranks = new Map<number, number>();
+    let rank = 0;
+    words.forEach((word, index) => {
+      if (word.trim() === '') return;
+      ranks.set(index, rank);
+      rank += 1;
+    });
+    return { wordCount: rank, positionOf: ranks };
+  }, [words]);
+
+  // Roving tabindex : UN seul mot atteignable par Tab, les flèches déplacent le
+  // focus. L'index repart à zéro quand la page change — sinon le focus
+  // désignerait le vingtième mot d'une page qui en a trois.
+  const [activeWord, setActiveWord] = useState(0);
+  const wordRefs = useRef<(HTMLButtonElement | null)[]>([]);
+
+  useEffect(() => {
+    setActiveWord(0);
+    wordRefs.current = [];
+  }, [page]);
+
   const speak = useCallback(
-    (text: string, track: boolean) => {
+    (text: string, mode: 'page' | 'word') => {
       if (!supported || text.trim() === '') return;
       window.speechSynthesis.cancel();
 
       const utterance = new SpeechSynthesisUtterance(text);
       utterance.rate = preferences.rate;
 
-      if (track) {
+      if (mode === 'page') {
         utterance.onboundary = (event) => {
           let index = 0;
           for (let i = 0; i < offsets.length; i += 1) {
@@ -160,24 +219,40 @@ export function ReadingScreen({
       }
 
       utterance.onend = () => {
-        setSpeaking(false);
+        setSpeaking(null);
         setSpokenWord(null);
       };
       utterance.onerror = () => {
-        setSpeaking(false);
+        setSpeaking(null);
         setSpokenWord(null);
       };
 
       window.speechSynthesis.speak(utterance);
-      setSpeaking(true);
+      setSpeaking(mode);
     },
     [offsets, preferences.rate, supported],
+  );
+
+  /**
+   * Lire UN mot.
+   *
+   * Ce que cela ne fait pas, depuis la revue de la phase D : changer le bouton
+   * d'« Écouter » en « Arrêter la lecture ». Toucher un mot n'est pas démarrer
+   * la lecture de la page, et laisser la commande principale annoncer le
+   * contraire trompait sur ce qui allait s'arrêter.
+   */
+  const speakWord = useCallback(
+    (index: number, word: string) => {
+      setSpokenWord(index);
+      speak(word, 'word');
+    },
+    [speak],
   );
 
   function stop(): void {
     if (!supported) return;
     window.speechSynthesis.cancel();
-    setSpeaking(false);
+    setSpeaking(null);
     setSpokenWord(null);
   }
 
@@ -200,6 +275,31 @@ export function ReadingScreen({
   function goTo(next: number): void {
     stop();
     setPage(Math.min(Math.max(next, 1), total));
+  }
+
+  /** Déplace le focus d'un mot à l'autre, sens d'écriture compris. */
+  function moveWord(event: React.KeyboardEvent<HTMLParagraphElement>): void {
+    const keys = ['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp', 'Home', 'End'];
+    if (!keys.includes(event.key)) return;
+
+    const rtl = event.currentTarget.ownerDocument.documentElement.dir === 'rtl';
+    const last = wordCount - 1;
+    if (last < 0) return;
+
+    let target: number;
+    if (event.key === 'Home') target = 0;
+    else if (event.key === 'End') target = last;
+    else {
+      // En arabe, la flèche droite recule : le sens d'écriture décide, pas la
+      // géométrie du clavier.
+      const forward = event.key === 'ArrowDown' || event.key === (rtl ? 'ArrowLeft' : 'ArrowRight');
+      target = Math.min(Math.max(activeWord + (forward ? 1 : -1), 0), last);
+    }
+
+    if (target === activeWord) return;
+    event.preventDefault();
+    setActiveWord(target);
+    wordRefs.current[target]?.focus();
   }
 
   const dysActive = preferences.font !== 'lexend';
@@ -262,12 +362,12 @@ export function ReadingScreen({
           <p className="ol-card-meta">{labels.unavailable}</p>
         ) : (
           <button
-            className="ol-toolbar__button ol-toolbar__button--accent"
+            className="ol-toolbar__button"
             disabled={supported === undefined}
-            onClick={speaking ? stop : () => speak(body, true)}
+            onClick={speaking === 'page' ? stop : () => speak(body, 'page')}
             type="button"
           >
-            {speaking ? labels.stop : labels.listen}
+            {speaking === 'page' ? labels.stop : labels.listen}
           </button>
         )}
 
@@ -307,7 +407,6 @@ export function ReadingScreen({
         aria-label={labels.panel}
         className="ol-reading-panel ol-reading-pane"
         data-reading-font={preferences.font}
-        tabIndex={0}
         style={
           {
             '--ol-reading-size': String(preferences.size),
@@ -323,23 +422,39 @@ export function ReadingScreen({
 
         {/* Chaque mot est un BOUTON : toucher un mot le fait lire. Un `span`
             avec un gestionnaire de clic ne serait pas atteignable au clavier et
-            ne s'annoncerait pas comme actionnable. */}
-        <p className="ol-prose">
-          {words.map((word, index) =>
-            word.trim() === '' ? (
-              <span key={`e-${index}`}>{word}</span>
-            ) : (
+            ne s'annoncerait pas comme actionnable.
+
+            Mais UN SEUL est atteignable par Tab : le groupe porte l'aide de
+            navigation, et les flèches font le reste. */}
+        <p
+          aria-describedby="ol-words-help"
+          className="ol-prose ol-words"
+          onKeyDown={moveWord}
+          role="group"
+        >
+          {words.map((word, index) => {
+            if (word.trim() === '') return <span key={`e-${index}`}>{word}</span>;
+            const position = positionOf.get(index) ?? 0;
+            return (
               <button
                 className="ol-word"
                 data-spoken={index === spokenWord ? 'true' : 'false'}
                 key={`w-${index}`}
-                onClick={() => speak(word, false)}
+                onClick={() => speakWord(index, word)}
+                onFocus={() => setActiveWord(position)}
+                ref={(element) => {
+                  wordRefs.current[position] = element;
+                }}
+                tabIndex={position === activeWord ? 0 : -1}
                 type="button"
               >
                 {word}
               </button>
-            ),
-          )}
+            );
+          })}
+        </p>
+        <p className="ol-visually-hidden" id="ol-words-help">
+          {labels.wordsHelp}
         </p>
       </section>
 

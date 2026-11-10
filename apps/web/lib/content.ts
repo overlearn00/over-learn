@@ -1,5 +1,5 @@
 import type { Database, SupabaseClient } from '@over-learn/db';
-import { DEFAULT_LOCALE, type Locale } from '@over-learn/i18n';
+import { applyTypography, DEFAULT_LOCALE, type Locale } from '@over-learn/i18n';
 
 /**
  * LECTURE DU CONTENU PÉDAGOGIQUE.
@@ -14,7 +14,11 @@ import { DEFAULT_LOCALE, type Locale } from '@over-learn/i18n';
 
 function pick(value: unknown, locale: Locale, fallback = ''): string {
   const byLang = value as Record<string, string> | null;
-  return byLang?.[locale] ?? byLang?.[DEFAULT_LOCALE] ?? fallback;
+  const text = byLang?.[locale] ?? byLang?.[DEFAULT_LOCALE] ?? fallback;
+  // La typographie française est posée À L'AFFICHAGE, jamais en base : le texte
+  // d'Aïda garde ses espaces ordinaires, et l'écran montre des fines
+  // insécables. Même fonction que pour `ui_strings`.
+  return applyTypography(text, locale);
 }
 
 export interface Subject {
@@ -145,6 +149,18 @@ export interface Exercise {
   prompt: string;
   explanation: string;
   choices: ExerciseChoice[];
+  /**
+   * Le texte source, quand la question en a un.
+   *
+   * Pourquoi c'est ici : une question de compréhension rattachée à un texte
+   * peut arriver dans une série qui n'est PAS rattachée à ce texte — c'est le
+   * cas de l'exercice du jour, ouvert sur une matière. L'élève lisait alors
+   * « Pourquoi Lina hésite-t-elle au rayon fruits ? » sans avoir le passage
+   * sous les yeux. L'écran a besoin de l'adresse du texte pour proposer de le
+   * relire ; il ne peut pas la deviner depuis la série.
+   */
+  textId: string | null;
+  textSlug: string | null;
 }
 
 interface RawExerciseContent {
@@ -166,6 +182,8 @@ function localizeExercise(
     type: ExerciseType;
     subject_code: string;
     content: unknown;
+    text_id?: string | null;
+    texts?: { slug: string } | null;
   },
   locale: Locale,
 ): Exercise | null {
@@ -173,13 +191,23 @@ function localizeExercise(
   const content = byLang?.[locale] ?? byLang?.[DEFAULT_LOCALE];
   if (!content?.prompt || !content.choices?.length) return null;
 
+  // Même règle que `pick` : la typographie française est posée à l'affichage.
+  // La consigne d'un exercice de compréhension finit presque toujours par un
+  // point d'interrogation — c'est le cas le plus visible de tout le produit.
+  const typo = (value: string): string => applyTypography(value, locale);
+
   return {
     id: row.id,
     type: row.type,
     subjectCode: row.subject_code,
-    prompt: content.prompt,
-    explanation: content.explanation ?? '',
-    choices: content.choices.map((choice) => ({ id: choice.id, label: choice.label })),
+    prompt: typo(content.prompt),
+    explanation: typo(content.explanation ?? ''),
+    choices: content.choices.map((choice) => ({ id: choice.id, label: typo(choice.label) })),
+    textId: row.text_id ?? null,
+    // La jointure ne rend le texte que s'il est publié : la RLS s'y applique
+    // comme ailleurs. Un texte en brouillon laisse donc `null`, et l'écran ne
+    // propose pas de relire une page qui n'existe pas encore.
+    textSlug: row.texts?.slug ?? null,
   };
 }
 
@@ -190,7 +218,7 @@ export async function listExercises(
 ): Promise<Exercise[]> {
   let query = client
     .from('exercises')
-    .select('id, type, subject_code, content')
+    .select('id, type, subject_code, content, text_id, texts(slug)')
     .eq('level_code', filters.levelCode)
     .order('created_at');
 
@@ -212,7 +240,7 @@ export async function getExercise(
 ): Promise<Exercise | null> {
   const { data } = await client
     .from('exercises')
-    .select('id, type, subject_code, content')
+    .select('id, type, subject_code, content, text_id, texts(slug)')
     .eq('id', id)
     .maybeSingle();
 

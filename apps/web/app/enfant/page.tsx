@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { Avatar } from '@/components/avatar';
+import { BadgeRail } from '@/components/badge-rail';
 import { ChildProfileMenu } from '@/components/child-profile-menu';
 import { Icon } from '@/components/icon';
 import { ChildShell } from '@/components/child-shell';
@@ -12,6 +13,7 @@ import {
   getChildStreak,
   getDailyExercise,
   getResumeReading,
+  listChildBadges,
 } from '@/lib/resources';
 import {
   childEntryPath,
@@ -24,18 +26,25 @@ import { startSessionAction } from '@/app/enfant/entrainement/actions';
 /**
  * ACCUEIL DE L'ÉLÈVE — la maquette d'Aïda, écran 1.
  *
- * De haut en bas : la salutation et la série, la carte de l'avatar avec sa
- * bulle, l'exercice du jour, les trois matières, les ressources à reprendre.
- * La barre d'onglets est posée par `ChildShell`.
- *
  * TOUT CE QUI EST CALCULÉ VIENT DE LA BASE. L'exercice du jour, la série en
- * cours, les ressources à reprendre : trois fonctions SQL, trois règles qui
- * s'appliqueront à iOS et Android sans être réécrites. Cette page choisit un
- * ordre d'affichage, et rien d'autre.
+ * cours, les ressources à reprendre, les badges : autant de fonctions SQL,
+ * autant de règles qui s'appliqueront à iOS et Android sans être réécrites.
+ * Cette page choisit un ordre d'affichage, et rien d'autre.
  *
- * UNE SEULE COULEUR D'ACCENT : le corail n'habille que « Commencer ». Les
- * matières sont au contour, les ressources sur fond crème. C'est la règle de la
- * charte, et c'est aussi ce qui fait que l'enfant sait où aller.
+ * L'ORDRE, JUSTEMENT, A CHANGÉ À LA REVUE DE LA PHASE D. Sur un téléphone,
+ * l'avatar, la série, l'aide et les badges occupaient le premier écran, et
+ * « Exercice du jour » arrivait après : l'élève devait faire défiler pour
+ * trouver la seule chose qu'il vient faire. Le contenu passe donc EN PREMIER
+ * dans le document ; à partir de 1024 px, la colonne latérale se range à droite
+ * par un placement explicite de grille, exactement comme avant.
+ *
+ * UNE SEULE SALUTATION. « Bonjour » puis « Salut Lina » disaient deux fois la
+ * même chose, à deux tailles. Il n'en reste qu'une, et c'est celle qui porte le
+ * prénom.
+ *
+ * UNE SEULE COULEUR D'ACCENT : le corail n'habille que l'action qui fait
+ * avancer. Les matières sont au contour, les ressources sur fond crème. C'est la
+ * règle de la charte, et c'est aussi ce qui fait que l'enfant sait où aller.
  *
  * Le prénom affiché ne vient PAS du cookie (qui ne contient qu'un
  * identifiant), mais d'une lecture en base soumise à la RLS. Conséquence utile :
@@ -56,104 +65,102 @@ export default async function ChildHomePage() {
   const child = await getActiveChild(client, userId, locale);
   if (!child) redirect('/qui-joue');
 
-  const [subjects, streak, daily, resume, avatar] = await Promise.all([
+  const [subjects, streak, daily, resume, avatar, badges] = await Promise.all([
     getActiveSubjects(client, locale),
     getChildStreak(client, child.id),
     getDailyExercise(client, child.id),
     getResumeReading(client, locale, child.id),
     getAvatarState(client, child.id),
+    listChildBadges(client, locale, child.id),
   ]);
 
   const subjectLabel = new Map(subjects.map((subject) => [subject.code, subject.label]));
+  const dailySubject = subjectLabel.get(daily.subjectCode ?? '') ?? '';
 
   return (
     <ChildShell t={t} tab="home" wide>
       {/* ------------------------------------------------- salutation et profil */}
       <header className="ol-child-header">
-        <div>
-          <p className="ol-greeting">{t('child.home.hello')}</p>
-          <h1 className="ol-greeting__name">
-            {t('child.home.greeting', { name: child.first_name })}
-          </h1>
-        </div>
-        {/* Les six sorties de l'écran tiennent maintenant dans un menu, derrière
-            l'avatar et le prénom — ce que l'enfant reconnaît avant de savoir
-            lire. Elles occupaient trois lignes au bas de l'accueil, et « Sortir
-            du mode enfant » y avait le même poids que « Mes badges ». */}
-        <ChildProfileMenu avatar={avatar} name={child.first_name} t={t} />
+        <h1 className="ol-greeting__name">
+          {t('child.home.greeting', { name: child.first_name })}
+        </h1>
+        {/* Les six sorties de l'écran tiennent dans un menu, derrière l'avatar
+            et le prénom — ce que l'enfant reconnaît avant de savoir lire. Elles
+            occupaient trois lignes au bas de l'accueil, et « Sortir du mode
+            enfant » y avait le même poids que « Mes badges ». */}
+        <ChildProfileMenu
+          avatar={avatar}
+          labels={{
+            settings: t('child.settings.menu'),
+            avatar: t('avatar.menu'),
+            badges: t('badges.menu'),
+            switchChild: t('child.switch'),
+            exit: t('child.home.exit'),
+          }}
+          name={child.first_name}
+        />
       </header>
 
       <div className="ol-child-columns">
-        {/* --------------------------------------------- la colonne de droite
-            Sur un téléphone, elle est simplement EN PREMIER : l'avatar et sa
-            bulle ouvrent l'écran, comme dans la maquette. À partir de 1024 px,
-            elle se range à droite et reste visible pendant qu'on fait défiler
-            le reste. Même balisage dans les deux cas. */}
-        <aside className="ol-child-rail">
-          {/* Le message vient de `avatar_messages` : c'est une donnée, pas une
-              phrase écrite dans l'écran. Sans message en attente, la bulle
-              porte l'aide de lecture — jamais une bulle vide. */}
-          <section className="ol-panel ol-panel--row">
-            <Avatar choice={avatar.choice} shapes={avatar.shapes} size="medium" />
-            <p className="ol-bubble">
-              {avatar.message
-                ? t(avatar.message.key, avatar.message.params)
-                : t('reading.word.hint')}
-            </p>
-          </section>
-
-          {/* La pastille n'apparaît que s'il y a une série : « Série : 0 jour »
-              n'encourage personne. L'or est réservé aux moments de réussite. */}
-          {streak > 0 ? (
-            <p className="ol-streak">
-              {streak === 1 ? t('child.home.streak.one') : t('child.home.streak', { days: streak })}
-            </p>
-          ) : null}
-
-          {/* L'AIDE RESTE SUR L'ÉCRAN, hors du menu. Une aide qu'il faut
-              d'abord trouver ne sert à personne : c'est le seul lien dont on
-              peut avoir besoin dans l'urgence. */}
-          <Link className="ol-button" href="/enfant/aide">
-            <Icon name="help" />
-            {t('help.menu')}
-          </Link>
-
-          <Link className="ol-resource-card" href="/enfant/badges">
-            <h2 className="ol-resource-card__title">{t('badges.menu')}</h2>
-            <span className="ol-card-meta">{t('badges.to.earn')}</span>
-          </Link>
-        </aside>
-
         <div className="ol-child-columns__main">
-          {/* ------------------------------------------------- exercice du jour */}
+          {/* ------------------------------------------------- exercice du jour
+              Trois états, et ils ne disent pas la même chose : il y a une série
+              à faire, elle est déjà faite (on en propose une autre), ou il n'y
+              a rien de publié pour ce niveau. */}
           {daily.available ? (
             <section className="ol-outline-card">
               <p className="ol-eyebrow">{t('child.home.daily')}</p>
-              <h2 className="ol-card-title">
-                {t('child.home.daily.title', {
-                  subject: subjectLabel.get(daily.subjectCode ?? '') ?? '',
-                })}
-              </h2>
-              <p className="ol-card-meta">
-                {daily.itemCount === 1
-                  ? t('child.home.daily.meta.one', { minutes: daily.minutes ?? 0 })
-                  : t('child.home.daily.meta', {
-                      count: daily.itemCount ?? 0,
-                      minutes: daily.minutes ?? 0,
-                    })}
-              </p>
+
+              {daily.doneToday ? (
+                <>
+                  {/* L'ÉTAT « FAIT » EXISTE. Avant la revue de la phase D,
+                      l'accueil reproposait « Commencer » comme si la série du
+                      jour n'avait pas eu lieu : l'élève qui venait de finir
+                      n'avait aucun retour, et celui qui voulait continuer ne
+                      savait pas que c'en était une autre. */}
+                  <p className="ol-done-badge">
+                    <Icon name="done" />
+                    {t('child.home.daily.done')}
+                  </p>
+                  <h2 className="ol-card-title">{t('child.home.daily.another')}</h2>
+                  <p className="ol-card-meta">
+                    {t('child.home.daily.another.meta', { subject: dailySubject })}
+                  </p>
+                </>
+              ) : (
+                <>
+                  <h2 className="ol-card-title">
+                    {t('child.home.daily.title', { subject: dailySubject })}
+                  </h2>
+                  <p className="ol-card-meta">
+                    {daily.itemCount === 1
+                      ? t('child.home.daily.meta.one', { minutes: daily.minutes ?? 0 })
+                      : t('child.home.daily.meta', {
+                          count: daily.itemCount ?? 0,
+                          minutes: daily.minutes ?? 0,
+                        })}
+                  </p>
+                </>
+              )}
+
               <form action={startSessionAction}>
                 <input name="subject_code" type="hidden" value={daily.subjectCode ?? ''} />
                 <input name="kind" type="hidden" value="practice" />
                 {/* Le seul aplat corail de l'écran. */}
                 <button className="ol-button ol-button--accent ol-button--block" type="submit">
-                  {t('practice.start')}
+                  {daily.doneToday ? t('practice.again') : t('practice.start')}
                 </button>
               </form>
             </section>
           ) : (
             <section className="ol-outline-card">
               <p className="ol-eyebrow">{t('child.home.daily')}</p>
+              {daily.doneToday ? (
+                <p className="ol-done-badge">
+                  <Icon name="done" />
+                  {t('child.home.daily.done')}
+                </p>
+              ) : null}
               <p className="ol-card-meta">{t('child.home.daily.empty')}</p>
             </section>
           )}
@@ -207,6 +214,54 @@ export default async function ChildHomePage() {
             )}
           </section>
         </div>
+
+        {/* --------------------------------------------- la colonne de droite
+            Sur un téléphone, elle vient APRÈS le contenu : l'exercice du jour
+            ouvre l'écran. À partir de 1024 px, elle se range à droite et reste
+            visible pendant qu'on fait défiler le reste. Même balisage dans les
+            deux cas. */}
+        <aside className="ol-child-rail">
+          {/* Le message vient de `avatar_messages` : c'est une donnée, pas une
+              phrase écrite dans l'écran. Sans message en attente, la bulle
+              porte l'aide de lecture — jamais une bulle vide. */}
+          <section className="ol-panel ol-panel--row">
+            <Avatar choice={avatar.choice} shapes={avatar.shapes} size="medium" />
+            <p className="ol-bubble">
+              {avatar.message
+                ? t(avatar.message.key, avatar.message.params)
+                : t('reading.word.hint')}
+            </p>
+          </section>
+
+          {/* La pastille n'apparaît que s'il y a une série : « Série : 0 jour »
+              n'encourage personne. L'or est réservé aux moments de réussite. */}
+          {streak > 0 ? (
+            <p className="ol-streak">
+              {streak === 1 ? t('child.home.streak.one') : t('child.home.streak', { days: streak })}
+            </p>
+          ) : null}
+
+          {/* L'AIDE RESTE SUR L'ÉCRAN, hors du menu. Une aide qu'il faut
+              d'abord trouver ne sert à personne : c'est le seul lien dont on
+              peut avoir besoin dans l'urgence. */}
+          <Link className="ol-button" href="/enfant/aide">
+            <Icon name="help" />
+            {t('help.menu')}
+          </Link>
+
+          {/* LES BADGES GAGNÉS D'ABORD. La carte annonçait « À gagner » alors
+              que « Premier pas » venait d'être gagné. */}
+          <BadgeRail
+            badges={badges}
+            labels={{
+              title: t('badges.menu'),
+              earned: t('badges.earned'),
+              toEarn: t('badges.to.earn'),
+              all: t('badges.see.all'),
+              none: t('badges.rail.none'),
+            }}
+          />
+        </aside>
       </div>
     </ChildShell>
   );
