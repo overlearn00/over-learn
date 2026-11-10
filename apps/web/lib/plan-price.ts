@@ -14,15 +14,22 @@
  * partir quand elle répond non, et l'administration affiche « non
  * synchronisée ».
  *
- * Ce qui doit coïncider : le montant, la devise et la période. Le produit, le
- * nom ou les métadonnées n'engagent pas la famille ; le montant prélevé, si.
+ * Ce qui doit coïncider : le montant, la devise et la période — période
+ * entendue au sens complet, l'unité ET son multiple. Un prix Stripe de
+ * 9,90 € « tous les 3 mois » (`interval: 'month'`, `interval_count: 3`) dit la
+ * même unité qu'une formule mensuelle sans être elle : la famille paierait le
+ * bon montant trois fois moins souvent. Les formules d'Over'Learn n'ont que
+ * deux périodes, mensuelle et annuelle, donc le multiple attendu est toujours
+ * 1 ; tout autre multiple refuse le paiement. Le produit, le nom ou les
+ * métadonnées n'engagent pas la famille ; le montant prélevé et sa fréquence,
+ * si.
  */
 
 /** Ce qu'on lit d'un prix Stripe : la forme minimale, sans dépendre du paquet. */
 export interface StripePriceLike {
   unit_amount: number | null;
   currency: string;
-  recurring: { interval: string } | null;
+  recurring: { interval: string; interval_count: number } | null;
 }
 
 export interface PlanPriceLike {
@@ -36,7 +43,8 @@ export function priceMatchesPlan(price: StripePriceLike, plan: PlanPriceLike): b
   return (
     price.unit_amount === plan.amountCents &&
     price.currency.toLowerCase() === plan.currency.toLowerCase() &&
-    price.recurring?.interval === plan.interval
+    price.recurring?.interval === plan.interval &&
+    price.recurring.interval_count === 1
   );
 }
 

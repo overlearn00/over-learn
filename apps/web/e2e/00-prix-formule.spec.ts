@@ -14,7 +14,7 @@ const PRICE = {
   id: 'price_a',
   unit_amount: 990,
   currency: 'eur',
-  recurring: { interval: 'month' },
+  recurring: { interval: 'month', interval_count: 1 },
 };
 
 test('même montant, même devise, même période : le paiement peut partir', () => {
@@ -28,9 +28,29 @@ test('un montant différent refuse le paiement', () => {
 
 test('une devise ou une période différente refuse le paiement', () => {
   expect(priceMatchesPlan({ ...PRICE, currency: 'usd' }, PLAN)).toBe(false);
-  expect(priceMatchesPlan({ ...PRICE, recurring: { interval: 'year' } }, PLAN)).toBe(false);
+  expect(
+    priceMatchesPlan({ ...PRICE, recurring: { interval: 'year', interval_count: 1 } }, PLAN),
+  ).toBe(false);
   // Un prix ponctuel n'a pas de période : ce n'est pas un abonnement.
   expect(priceMatchesPlan({ ...PRICE, recurring: null }, PLAN)).toBe(false);
+});
+
+test('une période de plusieurs mois refuse le paiement', () => {
+  // 9,90 € « tous les 3 mois » : même unité, même montant, mais la famille
+  // paierait trois fois moins souvent que ce que la formule mensuelle annonce.
+  expect(
+    priceMatchesPlan({ ...PRICE, recurring: { interval: 'month', interval_count: 3 } }, PLAN),
+  ).toBe(false);
+  // Et l'administration doit le dire, pas afficher « synchronisée ».
+  expect(
+    planSyncState(
+      { ...PRICE, recurring: { interval: 'month', interval_count: 3 } },
+      {
+        ...PLAN,
+        stripePriceId: 'price_a',
+      },
+    ),
+  ).toBe('unsynced');
 });
 
 test('une formule sans montant ne correspond à aucun prix', () => {
