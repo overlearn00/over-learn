@@ -149,9 +149,10 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       **Non livré** : bibliothèque, progrès, badges, éditeur d'avatar et
       réglages gardent la colonne téléphone — ils fonctionnent, ils n'ont pas
       été repris
-- [ ] **Revue de la phase D — PR A, les treize corrections d'interface**
-      (branche `fix/revue-phase-d-ui`, PR 17, CI verte, **en attente de
-      l'audit**) : brief recopié verbatim dans `docs/brief-phase-d-revue.md`.
+- [x] 2026-11-10 — **Revue de la phase D — PR A, les treize corrections
+      d'interface** (branche `fix/revue-phase-d-ui`, PR 17, migrations
+      approuvées à l'audit, **fusionnée en local** dans `main`, commit de
+      fusion signé `overlearn00`) : brief recopié verbatim dans `docs/brief-phase-d-revue.md`.
       Comptes du tableau de bord (un `select('*')` sur une table dont une
       colonne n'est pas lisible : Postgres refusait la requête entière et le
       `?? 0` transformait le refus en zéro), « Relire le texte » sur une
@@ -170,10 +171,13 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       bonne réponse n'est pas lisible par un client) et `done_today` sur
       `daily_exercise` (« aujourd'hui » est le jour de la famille sur l'heure
       applicative). La PR n'a donc **pas** été fusionnée d'office : la règle du
-      plan design v2 veut qu'une PR portant une migration s'arrête pour l'audit
+      plan design v2 veut qu'une PR portant une migration s'arrête pour l'audit.
+      L'audit a demandé et obtenu 12 assertions pgTAP de plus
+      (`B2_settled_answer_and_done_today.sql`), et les briefs recopiés sortent
+      du périmètre de Prettier, qui fusionnait leurs listes numérotées
 - [ ] **Revue de la phase D — PR B, verrou parental et chiffres** (branche
-      `fix/admin-behind-parent-lock`, PR 18 sur la base de la PR 17,
-      **ouverte et arrêtée pour l'audit**) : `/admin` et `/espace-parent/*`
+      `fix/admin-behind-parent-lock`, PR 18, rebasée sur `main` après la
+      fusion de la PR 17, **arrêtée pour la dernière vérification**) : `/admin` et `/espace-parent/*`
       derrière le code parental (proxy, `requireStaff`, et un
       `app/admin/layout.tsx` pour que la vingt-et-unième page d'administration
       ne puisse pas l'oublier), et `child_metrics` — une seule définition des
@@ -186,7 +190,13 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       lecture pour l'équipe (nécessaire à `/admin/familles`) et
       `listChildren()` s'en remettait à la RLS seule ; un clic installait le
       mode enfant sur le profil d'un inconnu. Le filtre sur `parent_id` est
-      maintenant écrit dans la requête
+      maintenant écrit dans la requête.
+      **Audit (brief `docs/brief-phase-d-audit.md`)** : la même fuite fermée à
+      deux autres portes (choix d'un profil, progression par son adresse) ;
+      `/admin` gardé par un marqueur signé « mode enfant engagé »
+      (`ol_child_lock`) au lieu de la fenêtre de trente minutes, qui renvoyait
+      un éditeur au code toutes les demi-heures ; « du premier coup » et « sans
+      aide » comptés sur la PREMIÈRE série où la question a été posée
 - [x] 2026-11-10 — **Latence de validation d'une réponse : mesurée de nouveau**
       après le passage en `cdg1`. Les pages dynamiques de production qui lisent
       la base répondent en **0,19 à 0,28 s** (TTFB, trois appels chacune sur
