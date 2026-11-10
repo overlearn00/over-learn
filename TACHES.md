@@ -175,9 +175,11 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       L'audit a demandé et obtenu 12 assertions pgTAP de plus
       (`B2_settled_answer_and_done_today.sql`), et les briefs recopiés sortent
       du périmètre de Prettier, qui fusionnait leurs listes numérotées
-- [ ] **Revue de la phase D — PR B, verrou parental et chiffres** (branche
-      `fix/admin-behind-parent-lock`, PR 18, rebasée sur `main` après la
-      fusion de la PR 17, **arrêtée pour la dernière vérification**) : `/admin` et `/espace-parent/*`
+- [x] 2026-11-10 — **Revue de la phase D — PR B, verrou parental et
+      chiffres** (branche `fix/admin-behind-parent-lock`, PR 18, approuvée à
+      l'audit, **fusionnée en local** dans `main`, commit de fusion signé
+      `overlearn00`, run Recette vert : CI, migration `child_metrics` appliquée
+      sur Paris, déploiement) : `/admin` et `/espace-parent/*`
       derrière le code parental (proxy, `requireStaff`, et un
       `app/admin/layout.tsx` pour que la vingt-et-unième page d'administration
       ne puisse pas l'oublier), et `child_metrics` — une seule définition des
