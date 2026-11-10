@@ -250,6 +250,63 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       prélevé trois fois moins souvent ; le paiement est refusé et
       l'administration dit « non synchronisée » (test unitaire dans
       `apps/web/e2e/00-prix-formule.spec.ts`)
+- [ ] **Phase F — administration complète** (branche `feat/design-v2-admin`,
+      PR ouverte, **arrêtée pour l'audit** : six migrations). Brief recopié dans
+      `docs/brief-phase-f.md`, décisions dans l'ADR 0043.
+      Tableau de bord refait (quatre tuiles, **grille de couverture matière ×
+      niveau** calculée en base par `content_coverage()`, actions rapides,
+      dernières actions du journal pour les administrateurs) ; les listes de
+      gestion sont de vraies **tables** (en-têtes `th scope`, légende qui compte
+      les lignes, pastilles d'état, filtres en barre d'outils, actions de ligne,
+      états vides) — exercices, textes, leçons, images, matières, thèmes,
+      badges, avatar, textes d'interface, équipe, journal ; les écrans qui
+      éditaient **en ligne** (thèmes, matières, badges, images) ouvrent
+      maintenant **un seul formulaire** (`?modifier=…`), ce qui corrige un vrai
+      défaut d'accessibilité : quatre formulaires portaient quatre fois les
+      mêmes identifiants de champs, donc chaque étiquette désignait le premier
+      et le clavier n'atteignait jamais les autres.
+      **Les cinq groupes de la colonne d'administration ont leur intitulé**
+      (plus un sixième, « Site public ») — le point laissé par la phase B — et
+      « Textes » / « Textes de l'interface » ne se confondent plus.
+      **La FAQ est une table ordonnée** (`faq_items`, point laissé par la phase
+      C) : écran `/admin/faq`, ordre échangé en SQL par `move_faq_item`,
+      statut à quatre états, français obligatoire ; les six questions ont été
+      déplacées mot pour mot depuis `ui_strings` et les douze clés supprimées.
+      **La syntaxe ICU est vérifiée à l'écriture** (demande de l'audit de la PR 19) : `icu_message_error()` et un trigger sur `ui_strings` refusent les
+      accolades déséquilibrées (OL061), un pluriel sans branche `other` (OL062)
+      et un trou que le produit ne sait pas remplir (OL063) ; la migration passe
+      tout le corpus au crible avant d'installer la règle.
+      **Nouvel écran `/admin/site`** : les textes du site public rassemblés par
+      page, le visuel du bandeau choisi dans la médiathèque (réglage
+      `site_hero_media_id`, vide par défaut : le repli est l'écran réel de
+      l'élève), et les renvois vers la FAQ et les formules. 33 assertions pgTAP
+      (`B5_icu_faq_and_coverage.sql`), guide d'Aïda complété (sections 7 et 8).
+      **Trois défauts trouvés en chemin, corrigés ici** : (1) un texte
+      d'interface ne pouvait pas être supprimé, **en silence** —
+      `ui_strings_role_guard` rendait `new` sur un DELETE, donc NULL, et un
+      trigger BEFORE qui rend NULL annule la ligne (`delete` répondait
+      « DELETE 0 » sans rien dire) ; (2) `pnpm i18n:pull` **tronquait le repli
+      français à mille textes** — PostgREST borne toute réponse à mille lignes
+      sans erreur, et le corpus les a dépassées : l'export perdait les
+      soixante-quatorze clés de l'espace professeur, donc elles se seraient
+      affichées en clé brute au premier chargement ; (3) cinq libellés
+      manquaient (les trois actions de journal des formules de la PR 21, et les
+      groupes de réglages `lecture` et `site`), affichés en clé brute.
+      **Non livré** : l'adresse de contact de la page établissements (toujours
+      inexistante) ; la FAQ n'a pas de garde de transition de statut en base
+      (comme les exercices) — le contrôle des transitions reste côté écran,
+      les contraintes de la table suffisant à interdire une question vide
+      ; les captures d'écran et Lighthouse, qui sont la phase G
+- [ ] **À trancher par Ibrahima — les lectures de familles par l'équipe**
+      (`docs/decision-lectures-familles.md`, point 6 de l'audit de la PR 18,
+      inscrit à la phase F par le brief). **Rien n'a été changé** : la décision
+      touche la RLS de `parents`, `children` et `consents`, qui portent des
+      données de mineurs. Aujourd'hui un membre d'équipe peut lire ces tables
+      par l'API REST **sans laisser de trace**, alors que le chemin audité
+      (`find_family`) journalise chaque consultation — le journal peut donc
+      répondre faux à « qui a regardé ce dossier ». Deux options écrites avec
+      leurs conséquences ; recommandation : retirer les trois politiques et
+      passer par des fonctions journalisées, dans une PR à elle seule
 - [ ] **À trancher par Ibrahima : deux essais gratuits qui peuvent
       s'additionner.** L'essai Stripe d'une formule (`plans.trial_days`, appliqué
       à l'abonnement payant) et l'essai gratuit du produit (réglage

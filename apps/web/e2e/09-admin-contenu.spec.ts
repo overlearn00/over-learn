@@ -101,7 +101,9 @@ test("l'équipe voit ses brouillons", async ({ page }) => {
     .click();
   await expect(page).toHaveURL(/\/admin\/exercices\?statut=draft/);
 
-  await expect(page.getByRole('heading', { name: prompt })).toBeVisible();
+  // Depuis la phase F, la liste est une TABLE : le titre d'une ligne est un
+  // en-tête de rangée (`<th scope="row">`), pas un titre de section.
+  await expect(page.getByRole('rowheader', { name: prompt })).toBeVisible();
 });
 
 test('un exercice de compréhension ne se publie pas avant son texte', async ({ page }) => {

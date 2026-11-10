@@ -136,12 +136,12 @@ test('un fichier fautif donne un rapport, le fichier corrigé crée des brouillo
 
   // En brouillon, et nulle part ailleurs.
   await page.goto('/admin/textes?statut=draft');
-  await expect(page.getByRole('heading', { name: titre })).toBeVisible();
+  await expect(page.getByRole('rowheader', { name: titre })).toBeVisible();
 
   // Publié, il devient visible côté enfant : c'est ce qui prouve que l'import
   // sert à quelque chose.
   await page
-    .locator('div.ol-card', { hasText: titre })
+    .locator('tbody tr', { hasText: titre })
     .getByRole('button', { name: 'Publier', exact: true })
     .click();
   await expect(page.getByText('Statut modifié.')).toBeVisible();
@@ -189,7 +189,7 @@ test("les métadonnées d'une image sont réellement retirées", async ({ page }
   await inMain(page).getByRole('button', { name: "Envoyer l'image" }).click();
 
   await expect(page.getByText('Image envoyée, en brouillon.')).toBeVisible();
-  await expect(page.getByRole('heading', { name: alt })).toBeVisible();
+  await expect(page.getByRole('rowheader', { name: alt })).toBeVisible();
 
   // Le chemin ne reprend pas le nom d'origine : ni espaces, ni majuscules.
   const admin = adminClient();

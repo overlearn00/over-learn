@@ -1,6 +1,7 @@
-import { StatusActions, StatusTag } from '@/components/admin-nav';
+import { StatusActions } from '@/components/admin-nav';
 import { AdminShell } from '@/components/admin-shell';
-import { Card, FormStatus } from '@/components/ui';
+import { DataTable, EmptyRow, RowActions, RowHead, StatusPill } from '@/components/admin-table';
+import { FormStatus } from '@/components/ui';
 import { allowedTransitions, getWorkflowSettings } from '@/lib/admin';
 import { getPage } from '@/lib/i18n';
 import { listAvatarItems, listBadges } from '@/lib/pilotage';
@@ -39,6 +40,18 @@ export default async function AdminAvatarPage({
 
   const badgeLabel = new Map(badges.map((badge) => [badge.code, lineFor(badge.label, 'fr')]));
 
+  const columns = [
+    { label: t('admin.table.title') },
+    { label: t('admin.table.category') },
+    // La FORME est une clé que le composant SVG sait dessiner : elle n'est pas
+    // modifiable ici, et c'est précisément ce qu'il faut voir pour comprendre
+    // pourquoi une pièce ne s'ajoute pas sans code.
+    { label: t('admin.table.code') },
+    { label: t('admin.table.unlock') },
+    { label: t('admin.table.status') },
+    { label: t('admin.table.actions') },
+  ];
+
   return (
     <AdminShell
       accountName={state.display_name}
@@ -52,33 +65,41 @@ export default async function AdminAvatarPage({
       <h1>{t('admin.avatar.title')}</h1>
       <FormStatus errorKey={e} successKey={ok} t={t} />
 
-      <p className="ol-muted">{t('admin.avatar.intro')}</p>
+      <p className="ol-prose">{t('admin.avatar.intro')}</p>
 
-      {items.length === 0 ? <p className="ol-muted">{t('admin.avatar.empty')}</p> : null}
-
-      {items.map((item) => (
-        <Card key={item.key}>
-          <h2>{lineFor(item.label, 'fr')}</h2>
-          <p className="ol-hint">{item.key}</p>
-          <p className="ol-muted">{t(`admin.avatar.category.${item.category}`)}</p>
-          <p className="ol-hint">{item.shapeKey}</p>
-          <p className="ol-muted">
-            {item.unlockBadgeCode
-              ? (badgeLabel.get(item.unlockBadgeCode) ?? item.unlockBadgeCode)
-              : t('admin.avatar.unlock.none')}
-          </p>
-          <StatusTag status={item.status} t={t} />
-
-          <StatusActions
-            entity="avatar_item"
-            id={item.key}
-            next="/admin/avatar"
-            status={item.status}
-            t={t}
-            transitions={allowedTransitions(item.status, role, settings)}
-          />
-        </Card>
-      ))}
+      <DataTable caption={t('admin.table.rows', { count: items.length })} columns={columns}>
+        {items.length === 0 ? (
+          <EmptyRow columns={columns.length}>{t('admin.avatar.empty')}</EmptyRow>
+        ) : (
+          items.map((item) => (
+            <tr key={item.key}>
+              <RowHead hint={item.key}>{lineFor(item.label, 'fr')}</RowHead>
+              <td>{t(`admin.avatar.category.${item.category}`)}</td>
+              <td>{item.shapeKey}</td>
+              <td>
+                {item.unlockBadgeCode
+                  ? (badgeLabel.get(item.unlockBadgeCode) ?? item.unlockBadgeCode)
+                  : t('admin.avatar.unlock.none')}
+              </td>
+              <td>
+                <StatusPill status={item.status} t={t} />
+              </td>
+              <td>
+                <RowActions>
+                  <StatusActions
+                    entity="avatar_item"
+                    id={item.key}
+                    next="/admin/avatar"
+                    status={item.status}
+                    t={t}
+                    transitions={allowedTransitions(item.status, role, settings)}
+                  />
+                </RowActions>
+              </td>
+            </tr>
+          ))
+        )}
+      </DataTable>
     </AdminShell>
   );
 }

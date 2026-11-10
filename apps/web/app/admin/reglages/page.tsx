@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { updateSettingAction } from '@/app/admin/reglages/actions';
 import { AdminShell } from '@/components/admin-shell';
 import { Card, Checkbox, Field, FormStatus, SelectField, Submit } from '@/components/ui';
@@ -47,6 +48,28 @@ function SettingField({
         label={current === true ? t('admin.settings.bool.on') : t('admin.settings.bool.off')}
         name={name}
       />
+    );
+  }
+
+  /*
+    UN RÉGLAGE D'IMAGE NE SE TAPE PAS À LA MAIN.
+
+    `site_hero_media_id` porte l'identifiant d'une image de la médiathèque. Un
+    champ texte afficherait ici un identifiant de trente-six caractères et
+    laisserait en saisir un autre, au hasard. Le choix se fait donc là où les
+    images sont visibles — « Contenu du site » — et cet écran dit seulement ce
+    qui est posé.
+  */
+  if (editor.kind === 'media') {
+    return (
+      <>
+        <p className="ol-muted">
+          {String(current) === '' ? t('admin.site.hero.none') : String(current)}
+        </p>
+        <p className="ol-hint">
+          <Link href="/admin/site">{t('admin.nav.site')}</Link>
+        </p>
+      </>
     );
   }
 
@@ -140,7 +163,9 @@ export default async function AdminSettingsPage({
               <h3>{setting.key}</h3>
               {setting.description ? <p className="ol-muted">{setting.description}</p> : null}
               <SettingField setting={setting} t={t} />
-              {setting.editor?.readonly ? null : <Submit label={t('common.save')} />}
+              {setting.editor?.readonly || setting.editor?.kind === 'media' ? null : (
+                <Submit label={t('common.save')} />
+              )}
             </form>
           ))}
         </Card>

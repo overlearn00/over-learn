@@ -36,6 +36,8 @@ export type AdminSection =
   | 'themes'
   | 'subjects'
   | 'strings'
+  | 'faq'
+  | 'site'
   | 'badges'
   | 'avatar'
   | 'families'
@@ -46,6 +48,12 @@ export type AdminSection =
   | 'legal'
   | 'team'
   | 'security';
+
+interface AdminGroup {
+  /** L'intitulé du groupe, en clé `ui_strings`. */
+  labelKey: string;
+  entries: readonly AdminEntry[];
+}
 
 interface AdminEntry {
   section: AdminSection;
@@ -65,156 +73,195 @@ const ANY_STAFF = ['admin', 'editor', 'tutor', 'support'] as const;
  * contenu dépend, on regarde ce qui se passe, et on touche au système en
  * dernier.
  *
- * Les groupes n'ont pas encore d'intitulé affiché : il faudrait cinq nouvelles
- * clés `ui_strings`, donc une migration, et cette livraison n'en contient
- * aucune. Ils sont séparés visuellement, et c'est déjà la moitié du gain.
+ * ILS ONT MAINTENANT UN INTITULÉ (phase F). À la phase B, les groupes étaient
+ * séparés par un filet et rien de plus : il aurait fallu cinq clés
+ * `ui_strings`, donc une migration, et cette livraison-là n'en contenait
+ * aucune. Le filet disait qu'il y avait une frontière, pas ce qu'elle
+ * séparait — et deux entrées s'appelaient « Textes ».
  */
-const GROUPS: readonly (readonly AdminEntry[])[] = [
-  [
-    {
-      section: 'home',
-      href: '/admin',
-      labelKey: 'admin.nav.home',
-      icon: 'dashboard',
-      roles: EDITORIAL,
-    },
-  ],
-  [
-    {
-      section: 'exercises',
-      href: '/admin/exercices',
-      labelKey: 'admin.nav.exercises',
-      icon: 'exercises',
-      roles: EDITORIAL,
-    },
-    {
-      section: 'texts',
-      href: '/admin/textes',
-      labelKey: 'admin.nav.texts',
-      icon: 'texts',
-      roles: EDITORIAL,
-    },
-    {
-      section: 'lessons',
-      href: '/admin/lecons',
-      labelKey: 'admin.nav.lessons',
-      icon: 'lessons',
-      roles: EDITORIAL,
-    },
-    {
-      section: 'media',
-      href: '/admin/medias',
-      labelKey: 'admin.nav.media',
-      icon: 'media',
-      roles: EDITORIAL,
-    },
-    {
-      section: 'import',
-      href: '/admin/import',
-      labelKey: 'admin.nav.import',
-      icon: 'import',
-      roles: EDITORIAL,
-    },
-  ],
-  [
-    {
-      section: 'subjects',
-      href: '/admin/matieres',
-      labelKey: 'admin.nav.subjects',
-      icon: 'subjects',
-      roles: EDITORIAL,
-    },
-    {
-      section: 'themes',
-      href: '/admin/themes',
-      labelKey: 'admin.nav.themes',
-      icon: 'themes',
-      roles: EDITORIAL,
-    },
-    {
-      section: 'strings',
-      href: '/admin/textes-interface',
-      labelKey: 'admin.nav.strings',
-      icon: 'strings',
-      roles: EDITORIAL,
-    },
-    {
-      section: 'badges',
-      href: '/admin/badges',
-      labelKey: 'admin.nav.badges',
-      icon: 'badges',
-      roles: EDITORIAL,
-    },
-    {
-      section: 'avatar',
-      href: '/admin/avatar',
-      labelKey: 'admin.nav.avatar',
-      icon: 'avatar',
-      roles: EDITORIAL,
-    },
-  ],
-  [
-    {
-      section: 'families',
-      href: '/admin/familles',
-      labelKey: 'admin.nav.families',
-      icon: 'families',
-      roles: ['admin', 'support'],
-    },
-    {
-      section: 'journal',
-      href: '/admin/journal',
-      labelKey: 'admin.nav.journal',
-      icon: 'journal',
-      roles: ADMIN_ONLY,
-    },
-    {
-      section: 'simulation',
-      href: '/admin/simulation',
-      labelKey: 'admin.nav.simulation',
-      icon: 'simulation',
-      roles: ADMIN_ONLY,
-    },
-  ],
-  [
-    {
-      section: 'settings',
-      href: '/admin/reglages',
-      labelKey: 'admin.nav.settings',
-      icon: 'settings',
-      roles: ADMIN_ONLY,
-    },
-    {
-      // Les formules d'abonnement : un prix est un engagement envers les
-      // familles, réservé aux administrateurs comme les réglages.
-      section: 'plans',
-      href: '/admin/formules',
-      labelKey: 'admin.nav.plans',
-      icon: 'billing',
-      roles: ADMIN_ONLY,
-    },
-    {
-      section: 'legal',
-      href: '/admin/mentions',
-      labelKey: 'admin.nav.legal',
-      icon: 'legal',
-      roles: ADMIN_ONLY,
-    },
-    {
-      section: 'team',
-      href: '/admin/equipe',
-      labelKey: 'admin.nav.team',
-      icon: 'team',
-      roles: ADMIN_ONLY,
-    },
-    {
-      section: 'security',
-      href: '/admin/securite',
-      labelKey: 'admin.nav.security',
-      icon: 'security',
-      roles: ANY_STAFF,
-    },
-  ],
+const GROUPS: readonly AdminGroup[] = [
+  {
+    labelKey: 'admin.nav.group.overview',
+    entries: [
+      {
+        section: 'home',
+        href: '/admin',
+        labelKey: 'admin.nav.home',
+        icon: 'dashboard',
+        roles: EDITORIAL,
+      },
+    ],
+  },
+  {
+    labelKey: 'admin.nav.group.content',
+    entries: [
+      {
+        section: 'exercises',
+        href: '/admin/exercices',
+        labelKey: 'admin.nav.exercises',
+        icon: 'exercises',
+        roles: EDITORIAL,
+      },
+      {
+        section: 'texts',
+        href: '/admin/textes',
+        labelKey: 'admin.nav.texts',
+        icon: 'texts',
+        roles: EDITORIAL,
+      },
+      {
+        section: 'lessons',
+        href: '/admin/lecons',
+        labelKey: 'admin.nav.lessons',
+        icon: 'lessons',
+        roles: EDITORIAL,
+      },
+      {
+        section: 'media',
+        href: '/admin/medias',
+        labelKey: 'admin.nav.media',
+        icon: 'media',
+        roles: EDITORIAL,
+      },
+      {
+        section: 'import',
+        href: '/admin/import',
+        labelKey: 'admin.nav.import',
+        icon: 'import',
+        roles: EDITORIAL,
+      },
+    ],
+  },
+  {
+    // LE SITE PUBLIC EST DU CONTENU, LUI AUSSI. Il a son groupe : ce qu'un
+    // visiteur lit ne se règle pas au même moment que ce qu'un élève travaille,
+    // et Aïda doit pouvoir y aller sans traverser les exercices.
+    labelKey: 'admin.nav.group.site',
+    entries: [
+      {
+        section: 'site',
+        href: '/admin/site',
+        labelKey: 'admin.nav.site',
+        icon: 'site',
+        roles: EDITORIAL,
+      },
+      {
+        section: 'faq',
+        href: '/admin/faq',
+        labelKey: 'admin.nav.faq',
+        icon: 'help',
+        roles: EDITORIAL,
+      },
+    ],
+  },
+  {
+    labelKey: 'admin.nav.group.reference',
+    entries: [
+      {
+        section: 'subjects',
+        href: '/admin/matieres',
+        labelKey: 'admin.nav.subjects',
+        icon: 'subjects',
+        roles: EDITORIAL,
+      },
+      {
+        section: 'themes',
+        href: '/admin/themes',
+        labelKey: 'admin.nav.themes',
+        icon: 'themes',
+        roles: EDITORIAL,
+      },
+      {
+        section: 'strings',
+        href: '/admin/textes-interface',
+        labelKey: 'admin.nav.strings',
+        icon: 'strings',
+        roles: EDITORIAL,
+      },
+      {
+        section: 'badges',
+        href: '/admin/badges',
+        labelKey: 'admin.nav.badges',
+        icon: 'badges',
+        roles: EDITORIAL,
+      },
+      {
+        section: 'avatar',
+        href: '/admin/avatar',
+        labelKey: 'admin.nav.avatar',
+        icon: 'avatar',
+        roles: EDITORIAL,
+      },
+    ],
+  },
+  {
+    labelKey: 'admin.nav.group.watch',
+    entries: [
+      {
+        section: 'families',
+        href: '/admin/familles',
+        labelKey: 'admin.nav.families',
+        icon: 'families',
+        roles: ['admin', 'support'],
+      },
+      {
+        section: 'journal',
+        href: '/admin/journal',
+        labelKey: 'admin.nav.journal',
+        icon: 'journal',
+        roles: ADMIN_ONLY,
+      },
+      {
+        section: 'simulation',
+        href: '/admin/simulation',
+        labelKey: 'admin.nav.simulation',
+        icon: 'simulation',
+        roles: ADMIN_ONLY,
+      },
+    ],
+  },
+  {
+    labelKey: 'admin.nav.group.system',
+    entries: [
+      {
+        section: 'settings',
+        href: '/admin/reglages',
+        labelKey: 'admin.nav.settings',
+        icon: 'settings',
+        roles: ADMIN_ONLY,
+      },
+      {
+        // Les formules d'abonnement : un prix est un engagement envers les
+        // familles, réservé aux administrateurs comme les réglages.
+        section: 'plans',
+        href: '/admin/formules',
+        labelKey: 'admin.nav.plans',
+        icon: 'billing',
+        roles: ADMIN_ONLY,
+      },
+      {
+        section: 'legal',
+        href: '/admin/mentions',
+        labelKey: 'admin.nav.legal',
+        icon: 'legal',
+        roles: ADMIN_ONLY,
+      },
+      {
+        section: 'team',
+        href: '/admin/equipe',
+        labelKey: 'admin.nav.team',
+        icon: 'team',
+        roles: ADMIN_ONLY,
+      },
+      {
+        section: 'security',
+        href: '/admin/securite',
+        labelKey: 'admin.nav.security',
+        icon: 'security',
+        roles: ANY_STAFF,
+      },
+    ],
+  },
 ];
 
 function AdminSidebar({
@@ -226,15 +273,20 @@ function AdminSidebar({
   role: StaffRole;
   current?: AdminSection | undefined;
 }) {
-  const groups = GROUPS.map((group) => group.filter((entry) => entry.roles.includes(role))).filter(
-    (group) => group.length > 0,
-  );
+  const groups = GROUPS.map((group) => ({
+    labelKey: group.labelKey,
+    entries: group.entries.filter((entry) => entry.roles.includes(role)),
+  })).filter((group) => group.entries.length > 0);
 
   return (
     <nav aria-label={t('admin.title')} className="ol-sidebar">
       {groups.map((group) => (
-        <div className="ol-sidebar__group" key={group[0]?.section}>
-          {group.map((entry) => (
+        <div className="ol-sidebar__group" key={group.labelKey}>
+          {/* L'intitulé n'est pas un titre de section du document : c'est une
+              étiquette de groupe de liens. `<p>` et non `<h2>`, pour ne pas
+              injecter cinq niveaux de titres dans le plan de chaque page. */}
+          <p className="ol-sidebar__group-label">{t(group.labelKey)}</p>
+          {group.entries.map((entry) => (
             <Link
               className="ol-sidebar__item"
               href={entry.href}

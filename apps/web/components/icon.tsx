@@ -15,6 +15,7 @@ import {
   House,
   Image,
   Languages,
+  LayoutTemplate,
   LayoutDashboard,
   ListChecks,
   Lock,
@@ -88,6 +89,8 @@ const ICONS = {
   import: Upload,
   security: ShieldCheck,
   simulation: FlaskConical,
+  // Le site public : une page avec son bandeau et ses blocs.
+  site: LayoutTemplate,
 
   // Compte et actions courantes
   account: CircleUser,

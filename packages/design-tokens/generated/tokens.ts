@@ -844,6 +844,12 @@ export const modelessTokens = [
   },
   {
     "group": "size",
+    "token": "size.thumb",
+    "cssVar": "--ol-size-thumb",
+    "value": "5rem"
+  },
+  {
+    "group": "size",
     "token": "size.avatar-small",
     "cssVar": "--ol-size-avatar-small",
     "value": "3.25rem"
