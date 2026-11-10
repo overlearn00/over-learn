@@ -78,7 +78,7 @@ export default async function AvatarPage({
       shapeKey: item.shape_key,
       lockedLabel: unlocked
         ? null
-        : t('avatar.locked', { badge: badgeLabel.get(item.unlock_badge_code ?? '') ?? '' }),
+        : t('avatar.locked.short', { badge: badgeLabel.get(item.unlock_badge_code ?? '') ?? '' }),
     };
   });
 

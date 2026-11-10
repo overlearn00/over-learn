@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { createBrowserClientWith } from '@over-learn/db';
+import { formatMessage } from '@over-learn/i18n/message';
 import { csvToObjects, parseCsv } from '@/lib/csv';
 
 /**
@@ -44,10 +45,17 @@ export interface ImportLabels {
   done: string;
 }
 
-function fill(template: string, vars: Record<string, string | number>): string {
-  return template.replaceAll(/\{(\w+)\}/gu, (match, name: string) =>
-    name in vars ? String(vars[name]) : match,
-  );
+/**
+ * Remplit un gabarit venu de `ui_strings`, pluriels compris.
+ *
+ * Le même moteur que le traducteur du serveur (`formatMessage`), importé par
+ * son sous-chemin léger : le panneau compte les lignes DANS LE NAVIGATEUR, et
+ * « 1 ligne lue » ne doit pas devenir « 1 lignes lues » parce qu'un
+ * remplacement maison ignorait la forme plurielle. Le paquet entier
+ * embarquerait le repli français de neuf cents textes dans le navigateur.
+ */
+function fill(template: string, vars: Record<string, string | number>, locale: string): string {
+  return formatMessage(template, vars, locale);
 }
 
 interface ReportRow {
@@ -71,10 +79,13 @@ interface ImportResult {
 export function ImportPanel({
   kind,
   labels,
+  locale,
   supabase,
 }: {
   kind: 'text' | 'exercise' | 'lesson';
   labels: ImportLabels;
+  /** La langue de l'écran : c'est elle qui choisit la règle du pluriel. */
+  locale: string;
   /** Adresse et clé publiable, passées par la page : voir createBrowserClientWith. */
   supabase: { url: string; key: string };
 }) {
@@ -167,11 +178,15 @@ export function ImportPanel({
                 report.rejected > 0 ? 'ol-alert ol-alert--info' : 'ol-alert ol-alert--success'
               }
             >
-              {fill(labels.report, {
-                total: report.total,
-                valid: report.valid,
-                rejected: report.rejected,
-              })}
+              {fill(
+                labels.report,
+                {
+                  total: report.total,
+                  valid: report.valid,
+                  rejected: report.rejected,
+                },
+                locale,
+              )}
             </p>
 
             {report.rejected > 0 ? (
@@ -180,10 +195,14 @@ export function ImportPanel({
                   .filter((row) => !row.ok)
                   .map((row) => (
                     <li key={row.line}>
-                      {fill(labels.line, {
-                        line: row.line,
-                        errors: row.errors.join(' · '),
-                      })}
+                      {fill(
+                        labels.line,
+                        {
+                          line: row.line,
+                          errors: row.errors.join(' · '),
+                        },
+                        locale,
+                      )}
                     </li>
                   ))}
               </ul>
@@ -196,7 +215,7 @@ export function ImportPanel({
                 onClick={() => void onImport()}
                 type="button"
               >
-                {fill(labels.confirm, { count: report.valid })}
+                {fill(labels.confirm, { count: report.valid }, locale)}
               </button>
             ) : null}
           </>
@@ -204,10 +223,14 @@ export function ImportPanel({
 
         {result ? (
           <p className="ol-alert ol-alert--success">
-            {fill(labels.done, {
-              imported: result.imported,
-              rejected: result.rejected.length,
-            })}
+            {fill(
+              labels.done,
+              {
+                imported: result.imported,
+                rejected: result.rejected.length,
+              },
+              locale,
+            )}
           </p>
         ) : null}
       </div>

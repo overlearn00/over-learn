@@ -79,12 +79,12 @@ export default async function AdminImportPage({
 
       <Card>
         <h2>{t('admin.texts.title')}</h2>
-        <ImportPanel kind="text" labels={importLabels} supabase={supabase} />
+        <ImportPanel kind="text" labels={importLabels} locale={locale} supabase={supabase} />
       </Card>
 
       <Card>
         <h2>{t('admin.exercises.title')}</h2>
-        <ImportPanel kind="exercise" labels={importLabels} supabase={supabase} />
+        <ImportPanel kind="exercise" labels={importLabels} locale={locale} supabase={supabase} />
       </Card>
 
       <Card>
@@ -92,7 +92,7 @@ export default async function AdminImportPage({
         {/* La règle « une ligne par section » est dite ICI et non seulement dans
             le modèle : c'est la seule chose qui surprend dans cet import. */}
         <p className="ol-muted">{t('admin.import.lesson.hint')}</p>
-        <ImportPanel kind="lesson" labels={importLabels} supabase={supabase} />
+        <ImportPanel kind="lesson" labels={importLabels} locale={locale} supabase={supabase} />
       </Card>
 
       <Card>

@@ -179,37 +179,38 @@ export async function getChildStreak(client: SupabaseClient, childId: string): P
 export interface AvatarState {
   choice: AvatarChoice;
   shapes: Record<string, string>;
-  /** Dernier message non répondu, prêt à mettre dans la bulle. */
-  message: { key: string; params: Record<string, string> } | null;
+  /**
+   * Le message de la bulle, CHOISI EN BASE par `avatar_message_today` : le
+   * dernier message sans réponse posé le jour de la famille, sinon un message
+   * neutre. Toujours présent — une bulle vide n'existe pas.
+   */
+  message: { key: string; params: Record<string, string> };
 }
 
 export async function getAvatarState(
   client: SupabaseClient,
   childId: string,
 ): Promise<AvatarState> {
-  const [{ data: items }, { data: childRow }, { data: messages }] = await Promise.all([
+  const [{ data: items }, { data: childRow }, { data: message }] = await Promise.all([
     client.from('avatar_items').select('key, shape_key'),
     client.from('children').select('avatar').eq('id', childId).maybeSingle(),
-    client
-      .from('avatar_messages')
-      .select('message_key, params')
-      .eq('child_id', childId)
-      .is('reply_choice', null)
-      .order('shown_at', { ascending: false })
-      .limit(1),
+    // Le CHOIX du message est en base, pas ici : « le jour de la famille » est
+    // pris dans son fuseau et sur l'heure applicative, et iOS comme Android
+    // liront la même fonction. Cet écran ne filtre plus rien par date.
+    client.rpc('avatar_message_today', { p_child_id: childId }),
   ]);
 
-  const latest = messages?.[0];
+  const chosen = message as { key?: string; params?: Record<string, string> } | null;
 
   return {
     choice: (childRow?.avatar ?? {}) as AvatarChoice,
     shapes: Object.fromEntries((items ?? []).map((item) => [item.key, item.shape_key])),
-    message: latest
-      ? {
-          key: latest.message_key,
-          params: (latest.params ?? {}) as Record<string, string>,
-        }
-      : null,
+    // Repli sur le message neutre si la fonction n'a pas répondu : une bulle
+    // vide ne doit jamais apparaître, même en cas d'erreur.
+    message: {
+      key: chosen?.key ?? 'avatar.message.neutral',
+      params: chosen?.params ?? {},
+    },
   };
 }
 

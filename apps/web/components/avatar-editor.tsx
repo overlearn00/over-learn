@@ -181,7 +181,15 @@ export function AvatarEditor({
                       {item.label}
                     </span>
 
-                    {unlocked ? null : <span className="ol-piece__lock">{item.lockedLabel}</span>}
+                    {/* Le verrou : l'icône dit « fermé », la ligne courte dit par
+                        quoi il s'ouvre. Le bouton radio est désactivé, et le
+                        lecteur d'écran lit le nom de la pièce puis ce badge. */}
+                    {unlocked ? null : (
+                      <span className="ol-piece__lock">
+                        <Icon name="locked" />
+                        {item.lockedLabel}
+                      </span>
+                    )}
                   </label>
                 );
               })}

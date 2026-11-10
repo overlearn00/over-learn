@@ -265,9 +265,14 @@ export default async function SessionPage({
               sur l'accueil et dans le panneau de retour — trois présentations
               différentes auraient donné trois personnages. */}
           <section className="ol-reward">
-            <div className="ol-reward__head">
+            {/* L'AVATAR A SA PROPRE LIGNE, et sa propre phrase. Il disait
+                « Série terminée » juste sous le titre « Série terminée » : deux
+                fois la même chose, et l'avatar réduit à une légende. Il parle
+                maintenant dans sa bulle, comme sur l'accueil — la même
+                présentation pour le même personnage. */}
+            <div className="ol-panel ol-panel--row">
               <Avatar choice={avatar.choice} shapes={avatar.shapes} size="medium" />
-              <p className="ol-reward__message">
+              <p className="ol-bubble">
                 {t(perfect ? 'practice.done.perfect' : 'practice.done.praise')}
               </p>
             </div>

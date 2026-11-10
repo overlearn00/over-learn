@@ -447,7 +447,7 @@ test('scénario 7 — import fautif, corrigé, publié, visible côté enfant', 
     ]),
   });
 
-  await expect(panel.getByText('2 lignes lues : 0 prêtes, 2 à corriger.')).toBeVisible();
+  await expect(panel.getByText('2 lignes lues : 0 prête, 2 à corriger.')).toBeVisible();
   await expect(panel.getByText(/Ligne 2 —.*cm5/)).toBeVisible();
   await expect(panel.getByText(/Ligne 3 —.*titre/)).toBeVisible();
 
@@ -466,9 +466,9 @@ test('scénario 7 — import fautif, corrigé, publié, visible côté enfant', 
     ]),
   });
 
-  await expect(panel.getByText('1 lignes lues : 1 prêtes, 0 à corriger.')).toBeVisible();
-  await panel.getByRole('button', { name: /Importer 1 lignes en brouillon/ }).click();
-  await expect(panel.getByText('1 éléments créés en brouillon, 0 lignes refusées.')).toBeVisible();
+  await expect(panel.getByText('1 ligne lue : 1 prête, 0 à corriger.')).toBeVisible();
+  await panel.getByRole('button', { name: 'Importer 1 ligne en brouillon' }).click();
+  await expect(panel.getByText('1 élément créé en brouillon, 0 ligne refusée.')).toBeVisible();
 
   // Publication.
   await staffPage.goto('/admin/textes?statut=draft');

@@ -17,6 +17,7 @@ import {
   Languages,
   LayoutDashboard,
   ListChecks,
+  Lock,
   LogOut,
   Plus,
   Scale,
@@ -99,6 +100,7 @@ const ICONS = {
   remove: Trash2,
   search: Search,
   done: Check,
+  locked: Lock,
 } as const;
 
 export type IconName = keyof typeof ICONS;

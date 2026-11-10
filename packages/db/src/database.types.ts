@@ -672,6 +672,9 @@ isOneToOne: false
 "avatar_item_is_unlocked":
 { Args: { "p_child_id": string,"p_item_key": string }; Returns: boolean
                            },
+"avatar_message_today":
+{ Args: { "p_child_id": string }; Returns: Json
+                           },
 "award_badges":
 { Args: { "p_child_id": string }; Returns: number
                            },
