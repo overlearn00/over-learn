@@ -42,7 +42,7 @@ export default async function SignInPage({
           name="password"
           type="password"
         />
-        <Submit label={t('auth.signIn.submit')} variant="primary" />
+        <Submit label={t('auth.signIn.submit')} variant="accent" />
       </form>
 
       <nav className="ol-row">

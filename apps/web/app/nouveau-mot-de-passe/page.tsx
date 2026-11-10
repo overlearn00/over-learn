@@ -44,7 +44,7 @@ export default async function NewPasswordPage({
           name="password_confirmation"
           type="password"
         />
-        <Submit label={t('auth.reset.update.submit')} variant="primary" />
+        <Submit label={t('auth.reset.update.submit')} variant="accent" />
       </form>
     </Shell>
   );

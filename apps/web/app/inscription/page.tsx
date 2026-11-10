@@ -41,7 +41,7 @@ export default async function SignUpPage({
 
         <p className="ol-prose">{t('signup.closed.body')}</p>
         <nav className="ol-row">
-          <Link className="ol-button ol-button--primary" href="/demo">
+          <Link className="ol-button ol-button--accent" href="/demo">
             {t('site.cta.demo')}
           </Link>
           <Link href="/connexion">{t('auth.signUp.haveAccount')}</Link>
@@ -74,7 +74,7 @@ export default async function SignUpPage({
           name="password"
           type="password"
         />
-        <Submit label={t('auth.signUp.submit')} variant="primary" />
+        <Submit label={t('auth.signUp.submit')} variant="accent" />
       </form>
 
       <nav className="ol-row">

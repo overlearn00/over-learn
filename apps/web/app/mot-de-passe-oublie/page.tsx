@@ -33,7 +33,7 @@ export default async function ForgotPasswordPage({
           name="email"
           type="email"
         />
-        <Submit label={t('auth.reset.request.submit')} variant="primary" />
+        <Submit label={t('auth.reset.request.submit')} variant="accent" />
       </form>
 
       <nav className="ol-row">

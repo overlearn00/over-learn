@@ -222,6 +222,21 @@ export function FormStatus({
   );
 }
 
+/**
+ * Bouton d'envoi.
+ *
+ * QUAND METTRE `accent` (le corail). Sur l'action qui FAIT AVANCER, et sur
+ * elle seule : « Se connecter », « Créer le compte », « Valider ma réponse ».
+ * C'est la règle de la charte v2 — une seule couleur d'accent par écran — et
+ * elle a une raison : si deux boutons sont corail, aucun ne l'est, et l'oeil
+ * ne sait plus où aller. Sur l'écran d'un enfant, c'est ce qui décide s'il
+ * trouve quoi faire.
+ *
+ * `primary` (l'indigo) est donc pour tout le RESTE : enregistrer un réglage,
+ * appliquer un filtre, confirmer une étape qui n'avance pas le parcours. La
+ * plupart des écrans d'administration n'ont ainsi aucun corail, et c'est
+ * voulu : on n'y avance pas, on y travaille.
+ */
 export function Submit({
   label,
   variant,

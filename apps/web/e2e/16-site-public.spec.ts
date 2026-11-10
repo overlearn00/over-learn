@@ -158,3 +158,32 @@ test('un refus d’inscription de GoTrue a son message, pas le repli', () => {
   // Témoin : un code inconnu doit, lui, retomber sur le repli.
   expect(authErrorKey({ code: 'quelque_chose_dinconnu' } as never)).toBe('auth.error.generic');
 });
+
+/**
+ * UNE SEULE COULEUR D'ACCENT PAR ÉCRAN.
+ *
+ * Règle de la charte v2, et la plus facile à perdre de vue : chaque écran
+ * ajoute un bouton, chacun paraît important, et au bout de trois corails plus
+ * aucun ne dit « c'est par là ». Le test compte, il ne juge pas — c'est
+ * justement ce qu'il faut pour une règle qu'on enfreint par accumulation.
+ *
+ * Les écrans d'authentification étaient tous en indigo jusqu'à cette revue :
+ * l'action qui fait avancer n'y était pas distinguée des autres.
+ */
+const ACCENT_EXPECTED: { path: string; action: string }[] = [
+  { path: '/', action: 'Créer un compte' },
+  { path: '/connexion', action: 'Se connecter' },
+  { path: '/inscription', action: 'Créer le compte' },
+  { path: '/mot-de-passe-oublie', action: 'Envoyer le lien' },
+  { path: '/demo', action: 'Créer un compte' },
+  { path: '/etablissements', action: 'Créer un compte' },
+];
+
+for (const { path, action } of ACCENT_EXPECTED) {
+  test(`un seul bouton corail sur ${path}, et c'est « ${action} »`, async ({ page }) => {
+    await page.goto(path);
+    const accents = page.locator('.ol-button--accent');
+    await expect(accents).toHaveCount(1);
+    await expect(accents).toHaveText(action);
+  });
+}
