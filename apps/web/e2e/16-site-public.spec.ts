@@ -176,7 +176,7 @@ const ACCENT_EXPECTED: { path: string; action: string }[] = [
   { path: '/inscription', action: 'Créer le compte' },
   { path: '/mot-de-passe-oublie', action: 'Envoyer le lien' },
   { path: '/demo', action: 'Créer un compte' },
-  { path: '/etablissements', action: 'Créer un compte' },
+  { path: '/etablissements', action: 'Essayer la démo' },
 ];
 
 for (const { path, action } of ACCENT_EXPECTED) {
@@ -187,3 +187,42 @@ for (const { path, action } of ACCENT_EXPECTED) {
     await expect(accents).toHaveText(action);
   });
 }
+
+/**
+ * L'EN-TÊTE REPLIABLE, SUR TÉLÉPHONE.
+ *
+ * Ce que le test vérifie n'est pas « ça s'ouvre » mais le contrat
+ * d'accessibilité : l'état est annoncé avant qu'on appuie (`aria-expanded`),
+ * `Échap` referme, et le focus revient sur le bouton. Sans ce retour, le focus
+ * retombe au début du document et l'on recommence tout le parcours.
+ *
+ * Avant cette revue, la barre faisait trois lignes sur 375 px et les quatre
+ * rubriques n'y figuraient pas du tout.
+ */
+test("sur téléphone, l'en-tête tient sur une ligne et son menu se referme", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto('/');
+
+  const header = page.locator('.ol-site-header');
+  expect((await header.boundingBox())?.height ?? 0).toBeLessThan(96);
+
+  const toggle = page.getByRole('button', { name: 'Navigation du site' });
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+
+  // Fermé, le panneau ne laisse échapper aucune de ses entrées.
+  await expect(page.getByRole('link', { name: 'Comment ça marche' })).toHaveCount(0);
+
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+
+  // On vise DANS le panneau : « Établissements » existe aussi dans le pied de
+  // page, et le trouver là ne prouverait rien sur le menu.
+  const panel = page.locator('.ol-site-nav__panel');
+  for (const entry of ['Comment ça marche', 'Parents', 'Établissements', 'Tarifs', 'Connexion']) {
+    await expect(panel.getByRole('link', { name: entry })).toBeVisible();
+  }
+
+  await page.keyboard.press('Escape');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(toggle).toBeFocused();
+});

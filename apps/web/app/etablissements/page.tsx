@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { SchoolsIllustration } from '@/components/schools-illustration';
 import { SiteShell } from '@/components/site-shell';
 import { getPage } from '@/lib/i18n';
 import { getOptionalUser } from '@/lib/session';
@@ -31,17 +32,24 @@ export default async function SchoolsPage() {
 
   return (
     <SiteShell client={client} locale={locale} settings={settings} t={t}>
+      {/* Bandeau en deux colonnes : le constat à gauche, une illustration
+          ORIGINALE à droite. Pas une photo de banque d'images — un chef
+          d'établissement reconnaît une photo achetée, et elle dit le contraire
+          de ce que la page raconte. */}
       <section className="ol-section-band">
-        <div className="ol-container ol-stack ol-measure">
-          <h1>{t('schools.page.title')}</h1>
-          <p className="ol-prose">{t('schools.page.intro')}</p>
+        <div className="ol-container ol-split">
+          <div className="ol-stack ol-measure">
+            <h1 className="ol-hero-title">{t('schools.page.title')}</h1>
+            <p className="ol-prose">{t('schools.page.intro')}</p>
+          </div>
+          <SchoolsIllustration />
         </div>
       </section>
 
       <section className="ol-container ol-section-block">
         <div className="ol-stack">
           <h2>{t('site.schools.title')}</h2>
-          <div className="ol-grid">
+          <div className="ol-grid ol-grid--roomy">
             {AUDIENCES.map((audience) => (
               <article className="ol-card ol-stack ol-stack--tight" key={audience}>
                 <h3 className="ol-card-title">{t(`site.schools.${audience}.title`)}</h3>
@@ -64,7 +72,7 @@ export default async function SchoolsPage() {
           <h2>{t('schools.page.contact.title')}</h2>
           <p className="ol-prose">{t('schools.page.contact.body')}</p>
           <p>
-            <Link className="ol-button" href="/demo">
+            <Link className="ol-button ol-button--accent ol-button--tall" href="/demo">
               {t('site.cta.demo')}
             </Link>
           </p>

@@ -126,7 +126,7 @@ export default async function DemoPage() {
             {t('demo.exit')}
           </Link>
           {settings.signUpOpen ? (
-            <Link className="ol-button ol-button--primary" href="/inscription">
+            <Link className="ol-button ol-button--accent ol-button--tall" href="/inscription">
               {t('welcome.cta.signUp')}
             </Link>
           ) : null}
