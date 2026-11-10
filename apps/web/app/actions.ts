@@ -4,7 +4,7 @@ import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { resolveLocale } from '@over-learn/i18n';
 import { getServerClient } from '@/lib/supabase';
-import { clearActiveChildId, lockParentArea } from '@/lib/session';
+import { clearActiveChildId, lockParentArea, releaseChildLock } from '@/lib/session';
 import { internalPath } from '@/lib/safe-next';
 import { cookieOptions, LOCALE_COOKIE } from '@/lib/signed-cookie';
 
@@ -62,5 +62,6 @@ export async function signOutAction(): Promise<void> {
   // parental ouvert pour le compte suivant serait une faille.
   await lockParentArea();
   await clearActiveChildId();
+  await releaseChildLock();
   redirect('/');
 }

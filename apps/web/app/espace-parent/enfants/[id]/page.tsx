@@ -26,13 +26,14 @@ export default async function EditChildPage({
 }) {
   const { id } = await params;
   const { e, ok } = await searchParams;
-  const { client, state } = await requireUnlockedParent(`/espace-parent/enfants/${id}`);
+  const { client, userId, state } = await requireUnlockedParent(`/espace-parent/enfants/${id}`);
   const { locale, t } = await getPage(client, state.locale);
 
-  // On passe par la liste : la RLS garantit qu'elle ne contient que les
-  // enfants de cette famille. Un identifiant étranger ne s'y trouve pas, donc
-  // la page est introuvable — pas « interdite », introuvable.
-  const children = await listChildren(client, locale);
+  // On passe par la liste, filtrée sur ce compte (`listChildren` porte la
+  // clause `parent_id` : la RLS seule laisserait passer un membre d'équipe).
+  // Un identifiant étranger ne s'y trouve pas, donc la page est introuvable —
+  // pas « interdite », introuvable.
+  const children = await listChildren(client, userId, locale);
   const child = children.find((candidate) => candidate.id === id);
   if (!child) notFound();
 

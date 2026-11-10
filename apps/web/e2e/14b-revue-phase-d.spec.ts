@@ -211,6 +211,12 @@ test('les badges gagnés passent devant, sur la carte de l accueil', async ({ pa
   await startFrenchSeries(page);
   await answerCorrectly(page);
 
+  // On ATTEND le panneau de retour avant de quitter la page : `click` rend la
+  // main dès que le clic est posé, pas quand la tentative est écrite. Sans
+  // cette attente, l'accueil est demandé pendant que la base enregistre, et le
+  // badge n'est pas encore tombé.
+  await expect(page.locator('.ol-feedback')).toBeVisible();
+
   await page.goto('/enfant');
   const rail = page.locator('.ol-badge-rail');
   const first = rail.locator('.ol-badge-chip').first();

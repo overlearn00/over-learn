@@ -6,6 +6,7 @@ import { internalPath } from '@/lib/safe-next';
 import {
   clearActiveChildId,
   getActiveChildId,
+  engageChildLock,
   lockParentArea,
   requireOnboardedParent,
   requireParent,
@@ -97,10 +98,23 @@ export async function selectChildAction(formData: FormData): Promise<void> {
 
   const { client, userId } = await requireOnboardedParent();
 
-  // On vérifie que ce profil appartient bien à la famille avant de l'inscrire
-  // dans un cookie. La RLS le garantit déjà à la lecture ; ce contrôle évite
-  // simplement de promener un identifiant qui ne donnera jamais rien.
-  const { data } = await client.from('children').select('id').eq('id', childId).maybeSingle();
+  /*
+    LE PROFIL DOIT APPARTENIR À CE COMPTE, et le filtre est écrit ici.
+
+    L'ancien commentaire disait que « la RLS le garantit déjà à la lecture ».
+    C'était faux pour un compte d'équipe : `children_select_staff` laisse
+    `admin` et `support` lire TOUS les enfants, et ce contrôle laissait donc
+    passer n'importe quel identifiant — un formulaire forgé installait le mode
+    enfant sur le profil d'un inconnu (audit de la PR 18, point 3). La RLS
+    reste la barrière des écritures ; la LECTURE, elle, doit dire de qui on
+    parle.
+  */
+  const { data } = await client
+    .from('children')
+    .select('id')
+    .eq('id', childId)
+    .eq('parent_id', userId)
+    .maybeSingle();
   if (!data) redirect('/qui-joue?e=error.forbidden');
 
   await setActiveChildId(userId, childId);
@@ -111,6 +125,9 @@ export async function selectChildAction(formData: FormData): Promise<void> {
   // et entrait sans code. Le verrou est posé ici ET constaté par la page
   // /enfant, pour couvrir aussi une entrée directe par l'URL.
   await lockParentArea();
+  // Et le marqueur qui garde l'administration : la menace qu'il ferme est
+  // exactement celle-ci, un enfant qui a la main sur le navigateur.
+  await engageChildLock(userId);
 
   redirect('/enfant');
 }

@@ -683,6 +683,9 @@ isOneToOne: false
               "completed": boolean,"last_page": number,"level_code": string,"pages_read": number,"pages_total": number,"resource_id": string,"resource_type": string,"slug": string,"subject_code": string,"summary": Json,"title": Json
             }[]
                            },
+"child_metrics":
+{ Args: { "p_child_id": string,"p_session_id"?: string }; Returns: Json
+                           },
 "child_parent_id":
 { Args: { "p_child_id": string }; Returns: string
                            },

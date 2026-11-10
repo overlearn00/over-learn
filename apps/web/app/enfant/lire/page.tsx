@@ -9,7 +9,7 @@ import { getChildLibrary, resourceHref, type ResourceType } from '@/lib/resource
 import {
   childEntryPath,
   getActiveChild,
-  isParentUnlocked,
+  mustEnterChildMode,
   requireOnboardedParent,
 } from '@/lib/session';
 
@@ -44,7 +44,7 @@ export default async function CoursesPage({
   const { client, userId, state } = await requireOnboardedParent();
   const { locale, t } = await getPage(client, state.locale);
 
-  if (await isParentUnlocked(userId)) redirect(childEntryPath('/enfant/lire'));
+  if (await mustEnterChildMode(userId)) redirect(childEntryPath('/enfant/lire'));
 
   const child = await getActiveChild(client, userId, locale);
   if (!child) redirect('/qui-joue');

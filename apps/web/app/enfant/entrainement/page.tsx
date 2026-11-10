@@ -8,7 +8,7 @@ import { getPage } from '@/lib/i18n';
 import {
   childEntryPath,
   getActiveChild,
-  isParentUnlocked,
+  mustEnterChildMode,
   requireOnboardedParent,
 } from '@/lib/session';
 
@@ -30,7 +30,7 @@ export default async function PracticePage({
   const { client, userId, state } = await requireOnboardedParent();
   const { locale, t } = await getPage(client, state.locale);
 
-  if (await isParentUnlocked(userId)) redirect(childEntryPath('/enfant/entrainement'));
+  if (await mustEnterChildMode(userId)) redirect(childEntryPath('/enfant/entrainement'));
 
   const child = await getActiveChild(client, userId, locale);
   if (!child) redirect('/qui-joue');

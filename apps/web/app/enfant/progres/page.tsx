@@ -6,11 +6,11 @@ import { Card } from '@/components/ui';
 import { ProgressBar } from '@/components/progress-bar';
 import { getActiveSubjects } from '@/lib/content';
 import { getPage } from '@/lib/i18n';
-import { getChildStreak, listChildBadges } from '@/lib/resources';
+import { getChildMetrics, getChildStreak, listChildBadges } from '@/lib/resources';
 import {
   childEntryPath,
   getActiveChild,
-  isParentUnlocked,
+  mustEnterChildMode,
   requireOnboardedParent,
 } from '@/lib/session';
 
@@ -40,39 +40,32 @@ import {
  */
 export const dynamic = 'force-dynamic';
 
-interface Progress {
-  answered?: number;
-  correct?: number;
-  without_hints?: number;
-  minutes_spent?: number;
-  by_subject?: Record<string, { answered: number; correct: number }>;
-}
-
 export default async function ChildProgressPage() {
   const { client, userId, state } = await requireOnboardedParent();
   const { locale, t } = await getPage(client, state.locale);
 
-  if (await isParentUnlocked(userId)) redirect(childEntryPath('/enfant/progres'));
+  if (await mustEnterChildMode(userId)) redirect(childEntryPath('/enfant/progres'));
 
   const child = await getActiveChild(client, userId, locale);
   if (!child) redirect('/qui-joue');
 
-  const [{ data }, subjects, streak, badges] = await Promise.all([
-    client.rpc('child_progress', { p_child_id: child.id }),
+  const [metrics, subjects, streak, badges] = await Promise.all([
+    // UNE SEULE SOURCE pour les chiffres : `child_metrics`, en base, comptée
+    // par QUESTION. L'écran de fin de série lit la même fonction, et les deux
+    // ne peuvent donc plus se contredire (revue de la phase D, point 15).
+    getChildMetrics(client, child.id),
     getActiveSubjects(client, locale),
     getChildStreak(client, child.id),
     listChildBadges(client, locale, child.id),
   ]);
 
-  const progress = (data ?? {}) as Progress;
-  const answered = progress.answered ?? 0;
   const earned = badges.filter((badge) => badge.earned);
 
   return (
     <ChildShell t={t} tab="progress" wide>
       <h1 className="ol-screen-title">{t('progress.title')}</h1>
 
-      {answered === 0 ? (
+      {metrics.exercisesAttempted === 0 ? (
         <Card>
           <p className="ol-prose">{t('progress.empty')}</p>
         </Card>
@@ -83,15 +76,15 @@ export default async function ChildProgressPage() {
           <div className="ol-stat-row">
             <p className="ol-stat">
               <span className="ol-stat__label">{t('progress.answered')}</span>
-              <span className="ol-stat__value">{answered}</span>
+              <span className="ol-stat__value">{metrics.exercisesAttempted}</span>
             </p>
             <p className="ol-stat">
               <span className="ol-stat__label">{t('progress.correct')}</span>
-              <span className="ol-stat__value">{progress.correct ?? 0}</span>
+              <span className="ol-stat__value">{metrics.solved}</span>
             </p>
             <p className="ol-stat">
               <span className="ol-stat__label">{t('progress.without.hints')}</span>
-              <span className="ol-stat__value">{progress.without_hints ?? 0}</span>
+              <span className="ol-stat__value">{metrics.solvedWithoutHints}</span>
             </p>
           </div>
 
@@ -107,7 +100,7 @@ export default async function ChildProgressPage() {
             <h2 className="ol-section-label">{t('progress.by.subject')}</h2>
             <ul className="ol-list">
               {subjects.map((subject) => {
-                const row = progress.by_subject?.[subject.code];
+                const row = metrics.bySubject[subject.code];
                 if (!row) return null;
                 return (
                   <li className="ol-panel ol-subject-progress" key={subject.code}>
@@ -118,12 +111,12 @@ export default async function ChildProgressPage() {
                     <ProgressBar
                       completed={false}
                       label={t('progress.ratio', {
-                        correct: String(row.correct),
-                        total: String(row.answered),
+                        correct: String(row.solved),
+                        total: String(row.attempted),
                       })}
-                      read={row.correct}
+                      read={row.solved}
                       t={t}
-                      total={row.answered}
+                      total={row.attempted}
                     />
                   </li>
                 );

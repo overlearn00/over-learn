@@ -1,7 +1,14 @@
 import { NextResponse } from 'next/server';
 import { appUrl } from '@/lib/env';
 import { internalPath } from '@/lib/safe-next';
-import { cookieOptions, PARENT_UNLOCK_COOKIE } from '@/lib/signed-cookie';
+import {
+  CHILD_LOCK_COOKIE,
+  CHILD_LOCK_SECONDS,
+  cookieOptions,
+  PARENT_UNLOCK_COOKIE,
+  seal,
+} from '@/lib/signed-cookie';
+import { getServerClient } from '@/lib/supabase';
 
 /**
  * ENTRÉE EN MODE ENFANT : referme le verrou parental, puis affiche l'écran
@@ -34,7 +41,7 @@ import { cookieOptions, PARENT_UNLOCK_COOKIE } from '@/lib/signed-cookie';
  * `Referer`. L'application connaît sa propre adresse ; elle n'a pas à la
  * demander à qui l'appelle.
  */
-export function GET(request: Request): NextResponse {
+export async function GET(request: Request): Promise<NextResponse> {
   const asked = new URL(request.url).searchParams.get('next');
 
   // Chemin interne OBLIGATOIREMENT dans le mode enfant : un `?next=` qui
@@ -50,6 +57,28 @@ export function GET(request: Request): NextResponse {
   // avec une redirection construite à la main (même piège que le retour des
   // liens de courriel).
   response.cookies.set(PARENT_UNLOCK_COOKIE, '', { ...cookieOptions(0), maxAge: 0 });
+
+  /*
+    ET LE MARQUEUR « MODE ENFANT ENGAGÉ » EST POSÉ (audit de la PR 18, point 4).
+
+    C'est lui qui garde l'administration. Il doit être posé ICI, et pas
+    seulement quand on choisit un profil : un parent qui tape son code, laisse
+    passer les trente minutes et rend le téléphone, laisse l'enfant arriver sur
+    `/enfant` sans repasser par « qui joue ? ». Les écrans de l'enfant renvoient
+    ici quand le marqueur manque, et c'est ici qu'il s'écrit.
+
+    Le marqueur est lié au compte : il faut donc savoir qui est connecté. Sans
+    session, le proxy aurait déjà renvoyé vers la connexion ; on ne pose rien.
+  */
+  const client = await getServerClient();
+  const { data } = await client.auth.getUser();
+  if (data.user) {
+    response.cookies.set(
+      CHILD_LOCK_COOKIE,
+      seal('engaged', data.user.id, CHILD_LOCK_SECONDS),
+      cookieOptions(CHILD_LOCK_SECONDS),
+    );
+  }
 
   return response;
 }

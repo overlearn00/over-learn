@@ -13,10 +13,10 @@ export default async function ChildrenPage({
   searchParams: Promise<{ e?: string; ok?: string }>;
 }) {
   const { e, ok } = await searchParams;
-  const { client, state } = await requireUnlockedParent('/espace-parent/enfants');
+  const { client, userId, state } = await requireUnlockedParent('/espace-parent/enfants');
   const { locale, t } = await getPage(client, state.locale);
 
-  const children = await listChildren(client, locale);
+  const children = await listChildren(client, userId, locale);
 
   return (
     <ParentShell

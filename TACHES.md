@@ -149,6 +149,64 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       **Non livré** : bibliothèque, progrès, badges, éditeur d'avatar et
       réglages gardent la colonne téléphone — ils fonctionnent, ils n'ont pas
       été repris
+- [x] 2026-11-10 — **Revue de la phase D — PR A, les treize corrections
+      d'interface** (branche `fix/revue-phase-d-ui`, PR 17, migrations
+      approuvées à l'audit, **fusionnée en local** dans `main`, commit de
+      fusion signé `overlearn00`) : brief recopié verbatim dans `docs/brief-phase-d-revue.md`.
+      Comptes du tableau de bord (un `select('*')` sur une table dont une
+      colonne n'est pas lisible : Postgres refusait la requête entière et le
+      `?? 0` transformait le refus en zéro), « Relire le texte » sur une
+      question de compréhension servie par l'exercice du jour, la bonne réponse
+      dite dans le panneau de retour, écran de fin de série devenu un moment de
+      récompense, accueil (badges gagnés d'abord, une seule salutation,
+      exercice du jour en premier sur téléphone, état « fait aujourd'hui »),
+      lecture (la page défile sur téléphone, « Écouter » au contour, le texte
+      devient UN arrêt de tabulation avec les flèches), typographie française
+      posée à l'affichage par un seul helper (`packages/i18n/typography.ts`,
+      sept tests unitaires), progression, galerie de badges, éditeur d'avatar en
+      pastilles visuelles, filtres des cours nommés, numéros d'aide en `tel:`,
+      déclencheur du menu de profil en vrai bouton.
+      **Trois migrations malgré le brief** (qui demandait « UI only ») : les
+      nouvelles clés `ui_strings`, la fonction `settled_exercise_answer` (la
+      bonne réponse n'est pas lisible par un client) et `done_today` sur
+      `daily_exercise` (« aujourd'hui » est le jour de la famille sur l'heure
+      applicative). La PR n'a donc **pas** été fusionnée d'office : la règle du
+      plan design v2 veut qu'une PR portant une migration s'arrête pour l'audit.
+      L'audit a demandé et obtenu 12 assertions pgTAP de plus
+      (`B2_settled_answer_and_done_today.sql`), et les briefs recopiés sortent
+      du périmètre de Prettier, qui fusionnait leurs listes numérotées
+- [ ] **Revue de la phase D — PR B, verrou parental et chiffres** (branche
+      `fix/admin-behind-parent-lock`, PR 18, rebasée sur `main` après la
+      fusion de la PR 17, **arrêtée pour la dernière vérification**) : `/admin` et `/espace-parent/*`
+      derrière le code parental (proxy, `requireStaff`, et un
+      `app/admin/layout.tsx` pour que la vingt-et-unième page d'administration
+      ne puisse pas l'oublier), et `child_metrics` — une seule définition des
+      chiffres, en SQL, comptés par QUESTION et non par essai ; l'écran de fin,
+      la progression de l'élève et celle du parent la lisent, `child_progress`
+      lui délègue. 14 assertions pgTAP rejouent le cas du rapport.
+      **Trouvé en écrivant le test** : « Qui joue ? » listait TOUS les enfants
+      de la base pour un compte à la fois famille et membre d'équipe — donc
+      celui d'Ibrahima et celui d'Aïda. `children` porte une politique de
+      lecture pour l'équipe (nécessaire à `/admin/familles`) et
+      `listChildren()` s'en remettait à la RLS seule ; un clic installait le
+      mode enfant sur le profil d'un inconnu. Le filtre sur `parent_id` est
+      maintenant écrit dans la requête.
+      **Audit (brief `docs/brief-phase-d-audit.md`)** : la même fuite fermée à
+      deux autres portes (choix d'un profil, progression par son adresse) ;
+      `/admin` gardé par un marqueur signé « mode enfant engagé »
+      (`ol_child_lock`) au lieu de la fenêtre de trente minutes, qui renvoyait
+      un éditeur au code toutes les demi-heures ; « du premier coup » et « sans
+      aide » comptés sur la PREMIÈRE série où la question a été posée
+- [x] 2026-11-10 — **Latence de validation d'une réponse : mesurée de nouveau**
+      après le passage en `cdg1`. Les pages dynamiques de production qui lisent
+      la base répondent en **0,19 à 0,28 s** (TTFB, trois appels chacune sur
+      `/`, `/connexion`, `/etablissements`), et **1,7 s** sur un démarrage à
+      froid de la fonction. Les 3 à 5 s observées à la revue venaient donc bien
+      de la distance entre Vercel et Supabase, et elles ont disparu.
+      **Non mesuré** : le parcours complet « Valider ma réponse » bout en bout,
+      qui demande une session de famille connectée sur la production — à faire
+      depuis le navigateur d'Ibrahima, en comptant simplement le temps entre le
+      clic et le panneau de retour
 - [ ] **Créer le compte Stripe en mode test** (Ibrahima) : seul parcours qui
       n'est pas vérifié de bout en bout — voir « phase 2, finitions »
 
@@ -774,3 +832,15 @@ avec les composants partagés, sur une page de chantier fermée par défaut.
 - **Un indicateur « déjà lu » dans la bibliothèque**, distinct de la barre
   d'avancement : aujourd'hui une ressource terminée affiche « Terminé », mais
   rien ne dit quand.
+- **Phase F — les lectures de familles par l'équipe passent-elles seulement
+  par des fonctions journalisées ?** (audit de la PR 18, point 6 — à ne pas
+  démarrer sans l'accord d'Ibrahima). `parents`, `children` et `consents`
+  portent des politiques RLS de lecture pour `admin` et `support`. Elles
+  contournent le chemin audité `find_family`, qui inscrit chaque consultation
+  au journal et ne rend jamais le travail d'un enfant : un membre d'équipe peut
+  lire ces tables par l'API REST sans laisser de trace. C'est aussi ce qui a
+  rendu possibles les trois fuites corrigées dans la PR 18 (« Qui joue ? », le
+  choix d'un profil, la progression par son adresse). À trancher : retirer ces
+  trois politiques et faire passer toute lecture d'équipe par des fonctions
+  `security definer` journalisées, ou les garder en documentant pourquoi
+  `/admin/familles` en a besoin

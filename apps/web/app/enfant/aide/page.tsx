@@ -3,7 +3,7 @@ import { redirect } from 'next/navigation';
 import { ChildShell } from '@/components/child-shell';
 import { Card } from '@/components/ui';
 import { getPage } from '@/lib/i18n';
-import { childEntryPath, isParentUnlocked, requireOnboardedParent } from '@/lib/session';
+import { childEntryPath, mustEnterChildMode, requireOnboardedParent } from '@/lib/session';
 
 /**
  * LA CARTE D'AIDE.
@@ -33,7 +33,7 @@ export default async function HelpPage() {
   const { client, userId, state } = await requireOnboardedParent();
   const { t } = await getPage(client, state.locale);
 
-  if (await isParentUnlocked(userId)) redirect(childEntryPath('/enfant/aide'));
+  if (await mustEnterChildMode(userId)) redirect(childEntryPath('/enfant/aide'));
 
   return (
     <ChildShell t={t} tab="home">

@@ -162,6 +162,27 @@ export async function userIdByEmail(email: string): Promise<string | null> {
   return null;
 }
 
+/**
+ * Donne un rôle d'équipe à un compte existant, avec la clé secrète.
+ *
+ * Usage conforme à la règle de ce fichier : PRÉPARER un décor qu'un parent ne
+ * peut pas créer lui-même. Un rôle d'équipe ne s'auto-attribue pas — c'est
+ * tout l'objet de `staff_members` et de sa RLS — et les comptes du jeu de
+ * démonstration ne sont pas des familles : il en faut un qui soit les deux à
+ * la fois pour éprouver le verrou parental devant l'administration.
+ */
+export async function grantStaffRole(email: string, role: 'admin' | 'editor'): Promise<void> {
+  const userId = await userIdByEmail(email);
+  if (!userId) throw new Error(`Compte introuvable : ${email}`);
+
+  const admin = adminClient();
+  const { error } = await admin
+    .from('staff_members')
+    .upsert({ user_id: userId, role }, { onConflict: 'user_id' });
+
+  if (error) throw error;
+}
+
 // =========================================================== second facteur
 /**
  * CODE TOTP, calculé ici.

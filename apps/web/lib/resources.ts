@@ -213,6 +213,72 @@ export async function getAvatarState(
   };
 }
 
+// --------------------------------------------------------------- les chiffres
+export interface ChildMetrics {
+  /** Questions commencées, DISTINCTES : jamais le nombre d'essais. */
+  exercisesAttempted: number;
+  solved: number;
+  solvedFirstTry: number;
+  solvedWithoutHints: number;
+  hintsUsed: number;
+  minutesSpent: number;
+  bySubject: Record<string, { attempted: number; solved: number }>;
+}
+
+/**
+ * LES CHIFFRES D'UN ENFANT — une seule source, et elle est en base.
+ *
+ * Défaut relevé à la revue de la phase D : l'écran de fin de série comptait les
+ * bonnes réponses EN TYPESCRIPT, à partir de la liste des exercices, et la page
+ * de progression lisait `child_progress`, qui comptait des lignes de
+ * `attempts`. Pour la même série, l'un disait « 2 sur 2 » et l'autre
+ * « 3 questions répondues ». Les deux avaient raison de leur point de vue, et
+ * c'est bien le problème : deux arithmétiques pour une même réalité.
+ *
+ * `child_metrics` compte par QUESTION, en SQL, et c'est tout ce qui reste à
+ * faire ici : lire, et renommer en camelCase. Aucun calcul — un calcul écrit
+ * dans cette fonction ne s'appliquerait qu'au web, et iOS et Android liraient
+ * autre chose.
+ *
+ * `sessionId` restreint à une série : c'est ce dont l'écran de fin a besoin,
+ * avec exactement la même arithmétique que la progression.
+ */
+export async function getChildMetrics(
+  client: SupabaseClient,
+  childId: string,
+  sessionId?: string,
+): Promise<ChildMetrics> {
+  const { data } = await client.rpc('child_metrics', {
+    p_child_id: childId,
+    ...(sessionId ? { p_session_id: sessionId } : {}),
+  });
+
+  const raw = (data ?? {}) as {
+    exercises_attempted?: number;
+    solved?: number;
+    solved_first_try?: number;
+    solved_without_hints?: number;
+    hints_used?: number;
+    minutes_spent?: number;
+    by_subject?: Record<string, { attempted?: number; solved?: number }>;
+  };
+
+  return {
+    exercisesAttempted: raw.exercises_attempted ?? 0,
+    solved: raw.solved ?? 0,
+    solvedFirstTry: raw.solved_first_try ?? 0,
+    solvedWithoutHints: raw.solved_without_hints ?? 0,
+    hintsUsed: raw.hints_used ?? 0,
+    minutesSpent: raw.minutes_spent ?? 0,
+    bySubject: Object.fromEntries(
+      Object.entries(raw.by_subject ?? {}).map(([code, row]) => [
+        code,
+        { attempted: row.attempted ?? 0, solved: row.solved ?? 0 },
+      ]),
+    ),
+  };
+}
+
 // ------------------------------------------------------------------- badges
 export interface ChildBadge {
   code: string;

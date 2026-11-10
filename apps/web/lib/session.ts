@@ -5,6 +5,8 @@ import { getServerClient } from '@/lib/supabase';
 import {
   ACTIVE_CHILD_COOKIE,
   ACTIVE_CHILD_SECONDS,
+  CHILD_LOCK_COOKIE,
+  CHILD_LOCK_SECONDS,
   cookieOptions,
   PARENT_UNLOCK_COOKIE,
   PARENT_UNLOCK_SECONDS,
@@ -129,6 +131,69 @@ export async function requireUnlockedParent(next?: string): Promise<ParentSessio
   return session;
 }
 
+// ------------------------------------------------------- mode enfant engagé
+/**
+ * LE MARQUEUR « MODE ENFANT ENGAGÉ » — ce qui garde l'administration.
+ *
+ * Deux verrous, et ils ne répondent pas à la même question :
+ *
+ *  - le VERROU PARENTAL (`ol_parent_unlocked`, trente minutes) dit « un adulte
+ *    a tapé le code il y a peu ». Il garde l'espace parent, et sa fenêtre
+ *    courte est voulue : un téléphone posé sur la table redevient fermé ;
+ *
+ *  - ce MARQUEUR (`ol_child_lock`) dit « un enfant a eu la main sur ce
+ *    navigateur, et aucun code n'a été tapé depuis ». Il garde
+ *    l'administration.
+ *
+ * Pourquoi pas le premier pour les deux, comme dans la première version de la
+ * PR 18 : l'administration est déjà derrière un second facteur (aal2), et la
+ * menace qu'on ferme ici est le MODE ENFANT, pas le temps qui passe. Avec la
+ * fenêtre de trente minutes, un éditeur qui travaillait dans `/admin` était
+ * renvoyé au code toutes les demi-heures, et une action serveur envoyée après
+ * l'expiration redirigeait vers le code — en perdant le formulaire en cours
+ * (audit de la PR 18, point 4).
+ *
+ * Posé à chaque entrée en mode enfant (choix d'un profil, entrée par l'URL,
+ * sortie du mode enfant), retiré par un code parental valide ou par le mot de
+ * passe du compte, qui est une preuve plus forte. Signé et lié au compte comme
+ * les deux autres : l'écrire à la main ne sert à rien, et un cookie d'un autre
+ * compte ne vaut rien.
+ */
+export async function isChildLockEngaged(userId: string): Promise<boolean> {
+  const store = await cookies();
+  return unseal(store.get(CHILD_LOCK_COOKIE)?.value, userId) === 'engaged';
+}
+
+export async function engageChildLock(userId: string): Promise<void> {
+  const store = await cookies();
+  store.set(
+    CHILD_LOCK_COOKIE,
+    seal('engaged', userId, CHILD_LOCK_SECONDS),
+    cookieOptions(CHILD_LOCK_SECONDS),
+  );
+}
+
+export async function releaseChildLock(): Promise<void> {
+  const store = await cookies();
+  store.delete(CHILD_LOCK_COOKIE);
+}
+
+/**
+ * Un écran de l'enfant doit-il d'abord passer par `/enfant/entrer` ?
+ *
+ * Oui si l'espace parent est encore ouvert (le comportement d'avant), ET
+ * désormais si le marqueur n'est pas posé. Sans la seconde condition, un
+ * parent qui tape son code puis laisse expirer les trente minutes rendait le
+ * téléphone à l'enfant sans que rien ne repose le marqueur : l'enfant arrivait
+ * sur `/enfant` directement, et l'administration restait ouverte derrière lui.
+ * Une page ne peut pas écrire de cookie ; elle constate, et le gestionnaire de
+ * route écrit.
+ */
+export async function mustEnterChildMode(userId: string): Promise<boolean> {
+  if (await isParentUnlocked(userId)) return true;
+  return !(await isChildLockEngaged(userId));
+}
+
 // ----------------------------------------------------------------- enfant actif
 /**
  * Le cookie ne contient QUE l'identifiant du profil : ni prénom, ni niveau.
@@ -162,16 +227,39 @@ export interface ChildProfile {
 }
 
 /**
- * Les profils de la famille. La RLS fait le tri : cette requête ne peut pas
- * rendre l'enfant d'un autre compte, même si on le lui demandait.
+ * LES PROFILS DE LA FAMILLE — ceux de CE compte, et le filtre est écrit ici.
+ *
+ * La version précédente s'en remettait entièrement à la RLS, avec ce
+ * commentaire : « cette requête ne peut pas rendre l'enfant d'un autre
+ * compte ». C'était faux pour une personne, et cette personne existe.
+ *
+ * `children` porte DEUX politiques de lecture : `children_owner_all` (ses
+ * propres enfants) et `children_select_staff` (toute la base, pour
+ * l'assistance et l'administration des familles). Un compte qui est à la fois
+ * une famille et un membre d'équipe — c'est le cas d'Ibrahima et d'Aïda —
+ * remplit la seconde : « Qui joue ? » lui listait alors les prénoms et les
+ * niveaux de TOUS les enfants du produit, et un clic l'installait en mode
+ * enfant sur le profil d'un inconnu. Le prénom et le niveau sont les deux
+ * seules données qu'on collecte sur un enfant : les montrer à un autre parent,
+ * c'est les montrer en entier.
+ *
+ * Le filtre est donc explicite. La RLS reste la barrière — elle refuserait
+ * toujours les tentatives, les lectures et les messages d'un enfant d'une
+ * autre famille — mais une barrière qui dépend de l'absence d'un rôle n'est
+ * pas une barrière : c'est une coïncidence.
+ *
+ * Trouvé en écrivant le test du verrou parental devant l'administration, qui
+ * demande justement un compte famille ET équipe.
  */
 export async function listChildren(
   client: SupabaseClient,
+  userId: string,
   locale: string,
 ): Promise<ChildProfile[]> {
   const { data } = await client
     .from('children')
     .select('id, first_name, level_code, school_levels(label)')
+    .eq('parent_id', userId)
     .order('created_at');
 
   return (data ?? []).map((row) => {
@@ -192,7 +280,7 @@ export async function getActiveChild(
 ): Promise<ChildProfile | null> {
   const childId = await getActiveChildId(userId);
   if (!childId) return null;
-  const children = await listChildren(client, locale);
+  const children = await listChildren(client, userId, locale);
   return children.find((child) => child.id === childId) ?? null;
 }
 
