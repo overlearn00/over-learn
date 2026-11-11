@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { startSessionAction } from '@/app/enfant/entrainement/actions';
 import { Paywall } from '@/components/paywall';
@@ -11,6 +12,7 @@ import {
   mustEnterChildMode,
   requireOnboardedParent,
 } from '@/lib/session';
+import { pageMetadata } from '@/lib/metadata';
 
 /**
  * CHOIX DE LA MATIÈRE avant une série d'exercices.
@@ -21,6 +23,11 @@ import {
  * à un écran vide sans explication.
  */
 export const dynamic = 'force-dynamic';
+
+/** Le titre du document, depuis `ui_strings` (phase G). */
+export async function generateMetadata(): Promise<Metadata> {
+  return pageMetadata('practice.title');
+}
 
 export default async function PracticePage({
   searchParams,

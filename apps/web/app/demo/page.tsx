@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { DemoHome } from '@/components/demo-home';
 import { SampleQuestion } from '@/components/sample-question';
@@ -6,6 +7,7 @@ import { getActiveSubjects } from '@/lib/content';
 import { getPage } from '@/lib/i18n';
 import { getOptionalUser } from '@/lib/session';
 import { getSiteSettings } from '@/lib/site';
+import { pageMetadata } from '@/lib/metadata';
 
 /**
  * LA DÉMONSTRATION, SANS COMPTE.
@@ -29,6 +31,11 @@ import { getSiteSettings } from '@/lib/site';
  * doit jamais se demander s'il regarde le vrai produit avec de vraies données.
  */
 export const dynamic = 'force-dynamic';
+
+/** Le titre du document, depuis `ui_strings` (phase G). */
+export async function generateMetadata(): Promise<Metadata> {
+  return pageMetadata('demo.title');
+}
 
 const SAMPLE_CHOICES = ['a', 'b', 'c'] as const;
 

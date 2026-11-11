@@ -2,13 +2,22 @@ import type { ReactNode } from 'react';
 import { cookies } from 'next/headers';
 import { getDirection, resolveLocale } from '@over-learn/i18n';
 import { fontVariables } from '@/lib/fonts';
+import { pageMetadata } from '@/lib/metadata';
 import { LOCALE_COOKIE } from '@/lib/signed-cookie';
 import './globals.css';
 
-export const metadata = {
-  // Pas de texte en dur : chaque page pose son titre depuis ui_strings.
-  title: { absolute: '' },
-};
+/**
+ * LE TITRE PAR DÉFAUT DU DOCUMENT.
+ *
+ * Avant la phase G, cette constante posait `title: { absolute: '' }` en
+ * annonçant que « chaque page pose son titre depuis ui_strings » — et aucune
+ * ne le faisait : toutes les pages sortaient SANS titre, ce que Lighthouse a
+ * fini par dire. Le nom du produit est désormais le repli, et les écrans qui
+ * ont un nom propre l'ajoutent devant (`pageMetadata`).
+ */
+export async function generateMetadata() {
+  return pageMetadata();
+}
 
 /**
  * `lang` et `dir` sont posés ici parce qu'ils appartiennent au document, et

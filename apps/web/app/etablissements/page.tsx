@@ -1,9 +1,11 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { SchoolsIllustration } from '@/components/schools-illustration';
 import { SiteShell } from '@/components/site-shell';
 import { getPage } from '@/lib/i18n';
 import { getOptionalUser } from '@/lib/session';
 import { getSiteSettings } from '@/lib/site';
+import { pageMetadata } from '@/lib/metadata';
 
 /**
  * LA PAGE DES ÉTABLISSEMENTS ET DES COLLECTIVITÉS.
@@ -22,6 +24,11 @@ import { getSiteSettings } from '@/lib/site';
  * annoncé comme prévu, jamais comme disponible.
  */
 export const dynamic = 'force-dynamic';
+
+/** Le titre du document, depuis `ui_strings` (phase G). */
+export async function generateMetadata(): Promise<Metadata> {
+  return pageMetadata('site.nav.schools');
+}
 
 const AUDIENCES = ['schools', 'region', 'mission', 'university', 'social'] as const;
 

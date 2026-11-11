@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { AuthPanel } from '@/components/auth-panel';
 import { Shell } from '@/components/shell';
@@ -6,9 +7,15 @@ import { getPage } from '@/lib/i18n';
 import { internalPath } from '@/lib/safe-next';
 import { getOptionalUser } from '@/lib/session';
 import { getSiteSettings } from '@/lib/site';
+import { pageMetadata } from '@/lib/metadata';
 import { signInAction } from '@/app/auth/actions';
 
 export const dynamic = 'force-dynamic';
+
+/** Le titre du document, depuis `ui_strings` (phase G). */
+export async function generateMetadata(): Promise<Metadata> {
+  return pageMetadata('auth.signIn.title');
+}
 
 export default async function SignInPage({
   searchParams,

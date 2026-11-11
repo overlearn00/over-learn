@@ -250,9 +250,11 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       prélevé trois fois moins souvent ; le paiement est refusé et
       l'administration dit « non synchronisée » (test unitaire dans
       `apps/web/e2e/00-prix-formule.spec.ts`)
-- [ ] **Phase F — administration complète** (branche `feat/design-v2-admin`,
-      PR ouverte, **arrêtée pour l'audit** : six migrations). Brief recopié dans
-      `docs/brief-phase-f.md`, décisions dans l'ADR 0043.
+- [x] 2026-11-11 — **Phase F en ligne** (branche `feat/design-v2-admin`, PR 22,
+      auditée puis **fusionnée en local** dans `main`, commit de fusion signé
+      `overlearn00` ; run Recette vert : CI, sept migrations appliquées sur
+      Paris, déploiement). Brief recopié dans `docs/brief-phase-f.md`, décisions
+      dans l'ADR 0043.
       Tableau de bord refait (quatre tuiles, **grille de couverture matière ×
       niveau** calculée en base par `content_coverage()`, actions rapides,
       dernières actions du journal pour les administrateurs) ; les listes de
@@ -296,7 +298,42 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       inexistante) ; la FAQ n'a pas de garde de transition de statut en base
       (comme les exercices) — le contrôle des transitions reste côté écran,
       les contraintes de la table suffisant à interdire une question vide
-      ; les captures d'écran et Lighthouse, qui sont la phase G
+      ; les captures d'écran et Lighthouse, qui sont la phase G.
+      **Ajout demandé par l'audit, livré avant la fusion** : le NOM d'un trou
+      doit exister dans sa référence — le français de la même clé pour une autre
+      langue, la valeur précédente pour une modification du français. `{prenon}`
+      est bien formé et passait la garde de syntaxe ; il s'affichait tel quel à
+      l'enfant. Une clé française neuve n'a pas de référence et passe, un nom en
+      moins est permis, un nom inconnu est refusé (OL063, avec le nom dans le
+      message), et le nom d'un pluriel compte comme un nom. La vérification du
+      corpus a trouvé une divergence déjà livrée : l'aide anglaise
+      `admin.strings.placeholders` montrait `{name}` là où le français montre
+      `{prenom}`
+- [ ] **Phase G — vérification finale** (branche `feat/design-v2-verification`,
+      PR ouverte). Captures de TOUS les écrans aux quatre points de rupture du
+      plan (375, 768, 1280, 1440) dans `docs/screens/design-v2/` — 49 écrans,
+      196 images, 29 Mo ; les 83 captures de `design-v1` sont supprimées (les
+      quatre comparaisons maquette/écran restent, elles prouvent autre chose).
+      Nouveau test de CI `e2e/17-largeur-320.spec.ts` : **aucune page ne défile
+      de côté à 320 px**, écrans publics, famille et administration. Mesure
+      Lighthouse de l'accessibilité (`pnpm lighthouse`, rapport dans
+      `docs/screens/design-v2/accessibilite.md`). `docs/demo.md` : la
+      démonstration de cinq minutes sur la recette, avec ce qu'il faut préparer
+      la veille et quoi faire si un écran se comporte mal.
+      **Trois défauts trouvés par ces vérifications, corrigés** :
+      (1) `/etablissements` débordait sous 544 px — une piste de grille
+      `minmax(32rem, 1fr)` ne descend jamais sous sa mesure, même dans un
+      conteneur plus étroit ; les cinq grilles passent en
+      `minmax(min(mesure, 100%), 1fr)` ;
+      (2) **aucune page n'avait de `<title>`** : la racine posait un titre vide
+      en annonçant que chaque écran poserait le sien, et aucun ne le faisait —
+      un lecteur d'écran annonce ce titre à chaque navigation, et c'est souvent
+      la seule chose qu'il annonce. `lib/metadata.ts` le lit dans `ui_strings`,
+      la racine retombe sur le nom du produit, et sept écrans posent le leur ;
+      (3) l'aperçu du bandeau d'accueil commençait par un `h3` juste après le
+      `h1` de la page : un niveau de titre sauté, donc un plan de document faux.
+      **Notes passées de 94-96 à 100/100** sur les quatre écrans du plan.
+      **Non livré** : rien du périmètre de la phase G
 - [ ] **À trancher par Ibrahima — les lectures de familles par l'équipe**
       (`docs/decision-lectures-familles.md`, point 6 de l'audit de la PR 18,
       inscrit à la phase F par le brief). **Rien n'a été changé** : la décision
@@ -910,7 +947,7 @@ avec les composants partagés, sur une page de chantier fermée par défaut.
       (formes rondes, contours doux, sans visage). Les dessins se brancheront
       sur les mêmes clés de forme — un changement de données, pas de code.
 - [ ] **Captures du guide d'Aïda** : `docs/guide-admin.md` renvoie aux captures
-      de `docs/screens/design-v1/` plutôt que d'en embarquer. À reprendre si
+      de `docs/screens/design-v2/` plutôt que d'en embarquer. À reprendre si
       Aïda préfère des images dans le guide lui-même.
 
 ## Décisions à trancher

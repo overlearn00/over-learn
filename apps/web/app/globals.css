@@ -200,10 +200,15 @@
     align-items: center;
   }
 
+  /* `min(…, 100%)` ET NON la mesure seule : une piste `minmax(16rem, 1fr)` ne
+     descend jamais sous 16 rem, même dans un conteneur plus étroit — elle
+     déborde. Sur la page établissements, dont les cartes demandent 32 rem, la
+     page entière défilait de côté sous 544 px. `min()` laisse la piste se
+     réduire à la largeur disponible quand il le faut. */
   .ol-grid {
     display: grid;
     gap: var(--spacing-stack-md);
-    grid-template-columns: repeat(auto-fit, minmax(var(--ol-card-min-measure), 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(var(--ol-card-min-measure), 100%), 1fr));
   }
 
   /* Barre du haut : le nom du produit, la langue, la sortie. */
@@ -2208,7 +2213,7 @@
      Sur la page des établissements, cinq cartes à 16 rem donnent cinq colonnes
      étroites sur un grand écran. Celles-ci respirent. */
   .ol-grid--roomy {
-    grid-template-columns: repeat(auto-fit, minmax(var(--ol-form-measure), 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(var(--ol-form-measure), 100%), 1fr));
     gap: var(--spacing-stack-lg);
   }
 
@@ -2431,7 +2436,7 @@
      taille d'un paragraphe, ils se perdaient dans leur propre étiquette. */
   .ol-stat-row {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(var(--ol-card-min-measure), 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(var(--ol-card-min-measure), 100%), 1fr));
     gap: var(--spacing-stack-sm);
   }
 
@@ -2783,7 +2788,7 @@
 @layer components {
   .ol-plan-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(var(--ol-card-min-measure), 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(var(--ol-card-min-measure), 100%), 1fr));
     gap: var(--spacing-stack-sm);
     list-style: none;
     padding: var(--spacing-none);
@@ -2941,7 +2946,7 @@
 @layer components {
   .ol-kpi-row {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(var(--ol-card-min-measure), 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(var(--ol-card-min-measure), 100%), 1fr));
     gap: var(--spacing-stack-sm);
     list-style: none;
     padding: var(--spacing-none);
