@@ -1,8 +1,9 @@
 import Link from 'next/link';
 import { AdminShell } from '@/components/admin-shell';
-import { Card, Field, FormStatus, SelectField, Submit, TextArea } from '@/components/ui';
+import { Card, FormStatus } from '@/components/ui';
+import { TextForm } from '@/components/text-form';
 import { listAdminThemes, themeLabel } from '@/lib/admin';
-import { createTextAction } from '@/app/admin/textes/actions';
+import { textFormLabels } from '@/lib/admin-labels';
 import { getActiveSubjects } from '@/lib/content';
 import { getPage } from '@/lib/i18n';
 import { getActiveLevels } from '@/lib/reference';
@@ -48,32 +49,24 @@ export default async function NewTextPage({
       <FormStatus errorKey={e} successKey={ok} t={t} />
 
       <Card>
-        <form action={createTextAction} className="ol-stack">
-          <input name="lang" type="hidden" value="fr" />
-          <Field
-            autoComplete="off"
-            hint={t('admin.text.slug.hint')}
-            label={t('admin.text.slug')}
-            name="slug"
-          />
-          <SelectField
-            label={t('admin.subject')}
-            name="subject_code"
-            options={subjects.map((subject) => ({ value: subject.code, label: subject.label }))}
-          />
-          <SelectField label={t('admin.level')} name="level_code" options={levels} />
-          <SelectField
-            label={t('admin.text.theme')}
-            name="theme_slug"
-            options={themes.map((theme) => ({
-              value: theme.slug,
-              label: themeLabel(theme, locale),
-            }))}
-          />
-          <Field label={t('admin.text.heading')} name="heading" />
-          <TextArea label={t('admin.text.body')} name="body" rows={10} />
-          <Submit label={t('common.save')} variant="primary" />
-        </form>
+        <TextForm
+          defaults={{
+            slug: '',
+            subjectCode: subjects[0]?.code ?? '',
+            levelCode: levels[0]?.value ?? '',
+            themeSlug: themes[0]?.slug ?? '',
+            mediaId: null,
+            heading: '',
+            body: '',
+          }}
+          labels={textFormLabels(t)}
+          lang="fr"
+          levels={levels}
+          media={[]}
+          mode="create"
+          subjects={subjects.map((subject) => ({ value: subject.code, label: subject.label }))}
+          themes={themes.map((theme) => ({ value: theme.slug, label: themeLabel(theme, locale) }))}
+        />
       </Card>
 
       <nav className="ol-row">

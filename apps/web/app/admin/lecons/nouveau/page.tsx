@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { LessonForm } from '@/components/lesson-form';
+import { lessonFormLabels } from '@/lib/admin-labels';
 import { AdminShell } from '@/components/admin-shell';
 import { FormStatus } from '@/components/ui';
 import { getActiveSubjects } from '@/lib/content';
@@ -42,12 +43,17 @@ export default async function NewLessonPage({
       <FormStatus errorKey={e} successKey={ok} t={t} />
 
       <LessonForm
-        defaults={{ subjectCode: '', levelCode: '', heading: '', body: null }}
+        defaults={{
+          subjectCode: subjects[0]?.code ?? '',
+          levelCode: levels[0]?.value ?? '',
+          heading: '',
+          body: null,
+        }}
+        labels={lessonFormLabels(t, 0)}
         lang="fr"
         levels={levels}
         mode="create"
         subjects={subjects.map((subject) => ({ value: subject.code, label: subject.label }))}
-        t={t}
       />
 
       <nav className="ol-row">

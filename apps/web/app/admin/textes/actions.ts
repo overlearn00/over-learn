@@ -3,6 +3,8 @@
 import { redirect } from 'next/navigation';
 import { isEditLang, type EditLang } from '@/lib/admin';
 import { dbErrorKey } from '@/lib/errors';
+import { refused, type FormState } from '@/lib/form-state';
+import { getPage } from '@/lib/i18n';
 import { requireStaff } from '@/lib/staff';
 
 /**
@@ -13,6 +15,15 @@ import { requireStaff } from '@/lib/staff';
  * qu'il entre dans l'adresse publique de la page : un slug avec un espace ou
  * un accent donnerait un lien cassé, et le changer après coup casse les liens
  * déjà partagés.
+ *
+ * C'est pour cela que le slug ne se corrige QU'EN BROUILLON (recette du
+ * 11 novembre 2026, n° 5). Un brouillon n'a jamais été lu par personne : son
+ * adresse n'a encore été partagée nulle part, et une faute de frappe dedans ne
+ * devrait pas obliger à recréer le texte. Une fois publié, il est figé — la
+ * règle est tenue en base, cette action ne fait que ne pas proposer le champ.
+ *
+ * UN REFUS RÉPOND, IL NE REDIRIGE PLUS : les valeurs tapées reviennent dans la
+ * réponse de l'action (voir lib/form-state.ts).
  */
 
 const LIST = '/admin/textes';
@@ -35,6 +46,18 @@ function parse(formData: FormData): Parsed {
   };
 }
 
+/** Ce qui repart vers le formulaire après un refus. Aucun secret ici. */
+function typedValues(formData: FormData, parsed: Parsed): Record<string, string> {
+  const values: Record<string, string> = { heading: parsed.heading, body: parsed.body };
+
+  for (const name of ['slug', 'subject_code', 'level_code', 'theme_slug', 'media_id']) {
+    const value = formData.get(name);
+    if (value !== null) values[name] = String(value);
+  }
+
+  return values;
+}
+
 /** Remplace une langue dans un champ traduisible, en gardant les autres. */
 function merge(existing: unknown, lang: EditLang, value: string): Record<string, string> {
   const byLang = ((existing as Record<string, string> | null) ?? {}) as Record<string, string>;
@@ -46,21 +69,25 @@ function merge(existing: unknown, lang: EditLang, value: string): Record<string,
   return { ...byLang, [lang]: value };
 }
 
-export async function createTextAction(formData: FormData): Promise<void> {
+export async function createTextAction(
+  previous: FormState,
+  formData: FormData,
+): Promise<FormState> {
   const parsed = parse(formData);
   const slug = String(formData.get('slug') ?? '').trim();
   const subjectCode = String(formData.get('subject_code') ?? '');
   const levelCode = String(formData.get('level_code') ?? '');
   const themeSlug = String(formData.get('theme_slug') ?? '');
 
-  const back = `${LIST}/nouveau`;
-
-  if (!SLUG.test(slug)) redirect(`${back}?e=admin.error.slug`);
-  if (parsed.heading.length === 0 || parsed.body.length === 0) {
-    redirect(`${back}?e=admin.error.frRequired`);
-  }
-
   const { client, userId } = await requireStaff();
+  const { t } = await getPage(client);
+  const values = typedValues(formData, parsed);
+  const no = (key: string): FormState => refused(previous, t(key), values);
+
+  if (!SLUG.test(slug)) return no('admin.error.slug');
+  if (parsed.heading.length === 0 || parsed.body.length === 0) {
+    return no('admin.error.frRequired');
+  }
 
   const { data, error } = await client
     .from('texts')
@@ -76,12 +103,15 @@ export async function createTextAction(formData: FormData): Promise<void> {
     .select('id')
     .single();
 
-  if (error || !data) redirect(`${back}?e=${dbErrorKey(error)}`);
+  if (error || !data) return no(dbErrorKey(error));
 
   redirect(`${LIST}/${data.id}?ok=admin.created`);
 }
 
-export async function updateTextAction(formData: FormData): Promise<void> {
+export async function updateTextAction(
+  previous: FormState,
+  formData: FormData,
+): Promise<FormState> {
   const id = String(formData.get('id') ?? '');
   const parsed = parse(formData);
   const themeSlug = String(formData.get('theme_slug') ?? '');
@@ -90,13 +120,15 @@ export async function updateTextAction(formData: FormData): Promise<void> {
   // `media_id` que quand le champ est présent.
   const hasMedia = formData.has('media_id');
   const mediaId = String(formData.get('media_id') ?? '');
-  const back = `${LIST}/${id}?lang=${parsed.lang}`;
 
   const { client } = await requireStaff();
+  const { t } = await getPage(client);
+  const values = typedValues(formData, parsed);
+  const no = (key: string): FormState => refused(previous, t(key), values);
 
   const { data: current } = await client
     .from('texts')
-    .select('title, body')
+    .select('title, body, status')
     .eq('id', id)
     .maybeSingle();
 
@@ -105,7 +137,30 @@ export async function updateTextAction(formData: FormData): Promise<void> {
   // Vider le français rendrait le texte illisible pour tout le monde, y
   // compris pour un enfant qui lit en anglais : c'est la langue de repli.
   if (parsed.lang === 'fr' && (parsed.heading.length === 0 || parsed.body.length === 0)) {
-    redirect(`${back}&e=admin.error.frRequired`);
+    return no('admin.error.frRequired');
+  }
+
+  /*
+    LE RANGEMENT ET L'ADRESSE SE CORRIGENT, en français seulement : une
+    traduction traduit des phrases, elle ne range pas un texte.
+
+    Le slug n'est accepté QUE sur un brouillon. L'écran ne propose pas le champ
+    autrement, mais un formulaire forgé le pourrait : on relit donc le statut
+    en base plutôt que de croire ce qui arrive.
+  */
+  const filing: { slug?: string; subject_code?: string; level_code?: string } = {};
+
+  if (parsed.lang === 'fr') {
+    const subjectCode = String(formData.get('subject_code') ?? '');
+    const levelCode = String(formData.get('level_code') ?? '');
+    if (subjectCode.length > 0) filing.subject_code = subjectCode;
+    if (levelCode.length > 0) filing.level_code = levelCode;
+
+    if (formData.has('slug') && current.status === 'draft') {
+      const slug = String(formData.get('slug') ?? '').trim();
+      if (!SLUG.test(slug)) return no('admin.error.slug');
+      filing.slug = slug;
+    }
   }
 
   const { error } = await client
@@ -113,12 +168,13 @@ export async function updateTextAction(formData: FormData): Promise<void> {
     .update({
       title: merge(current.title, parsed.lang, parsed.heading),
       body: merge(current.body, parsed.lang, parsed.body),
+      ...filing,
       ...(themeSlug.length > 0 ? { theme_slug: themeSlug } : {}),
       ...(hasMedia ? { media_id: mediaId.length > 0 ? mediaId : null } : {}),
     })
     .eq('id', id);
 
-  if (error) redirect(`${back}&e=${dbErrorKey(error)}`);
+  if (error) return no(dbErrorKey(error));
 
-  redirect(`${back}&ok=admin.saved`);
+  redirect(`${LIST}/${id}?lang=${parsed.lang}&ok=admin.saved`);
 }

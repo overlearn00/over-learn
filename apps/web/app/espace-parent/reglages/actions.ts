@@ -55,9 +55,17 @@ export async function deleteAccountAction(formData: FormData): Promise<void> {
 
   if (!understood) redirect(`${SETTINGS}?e=settings.delete.step1`);
 
-  // Le mot attendu est un texte de la base : en anglais, ce n'est pas le même.
+  /*
+    Le mot attendu est un texte de la base : en anglais, ce n'est pas le même.
+
+    COMPARAISON EXACTE, casse comprise. Elle l'était à la casse près, et la
+    recette manuelle du 11 novembre l'a payé : « supprimer » tapé en minuscules
+    pour éprouver le refus a supprimé le compte. Tout l'intérêt d'un mot à
+    recopier est d'exiger un geste délibéré ; accepter autre chose que ce que
+    l'écran affiche vide la garde de son sens.
+  */
   const expected = t('settings.delete.keyword');
-  if (typed.toLocaleUpperCase() !== expected.toLocaleUpperCase()) {
+  if (typed !== expected) {
     redirect(`${SETTINGS}?e=settings.delete.keywordMismatch`);
   }
 

@@ -2,13 +2,13 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { AuthPanel } from '@/components/auth-panel';
 import { Shell } from '@/components/shell';
-import { Field, FormStatus, Submit } from '@/components/ui';
+import { SignInForm } from '@/components/sign-in-form';
+import { noticeFrom } from '@/lib/form-state';
 import { getPage } from '@/lib/i18n';
 import { internalPath } from '@/lib/safe-next';
 import { getOptionalUser } from '@/lib/session';
 import { getSiteSettings } from '@/lib/site';
 import { pageMetadata } from '@/lib/metadata';
-import { signInAction } from '@/app/auth/actions';
 
 export const dynamic = 'force-dynamic';
 
@@ -31,26 +31,15 @@ export default async function SignInPage({
     <Shell brandPanel={<AuthPanel t={t} />} client={client} locale={locale} narrow t={t}>
       <h1>{t('auth.signIn.title')}</h1>
 
-      <FormStatus errorKey={e} successKey={ok} t={t} />
-
-      <form action={signInAction} className="ol-stack ol-stack--tight">
-        <input name="next" type="hidden" value={next ? internalPath(next, '') : ''} />
-        <Field
-          autoComplete="email"
-          autoFocus
-          inputMode="email"
-          label={t('common.email')}
-          name="email"
-          type="email"
-        />
-        <Field
-          autoComplete="current-password"
-          label={t('common.password')}
-          name="password"
-          type="password"
-        />
-        <Submit label={t('auth.signIn.submit')} variant="accent" />
-      </form>
+      <SignInForm
+        labels={{
+          email: t('common.email'),
+          password: t('common.password'),
+          submit: t('auth.signIn.submit'),
+        }}
+        next={next ? internalPath(next, '') : ''}
+        notice={noticeFrom(t, e, ok)}
+      />
 
       <nav className="ol-row">
         {/* « Pas encore de compte ? En créer un » mène à une porte close tant

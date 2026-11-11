@@ -2,7 +2,8 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { PublishState, StatusActions, StatusTag } from '@/components/admin-nav';
 import { AdminShell } from '@/components/admin-shell';
-import { Card, Field, FormStatus, SelectField, Submit, TextArea } from '@/components/ui';
+import { Card, FormStatus } from '@/components/ui';
+import { TextForm } from '@/components/text-form';
 import {
   allowedTransitions,
   EDIT_LANGS,
@@ -14,14 +15,24 @@ import {
   textTitle,
   themeLabel,
 } from '@/lib/admin';
-import { updateTextAction } from '@/app/admin/textes/actions';
-import { EditorPreview, type PreviewField, type PreviewLabels } from '@/components/editor-preview';
+import { textFormLabels } from '@/lib/admin-labels';
+import { getActiveSubjects } from '@/lib/content';
 import { getPage } from '@/lib/i18n';
+import { getActiveLevels } from '@/lib/reference';
 import { listMedia, mediaAlt } from '@/lib/media';
 import { requireStaff } from '@/lib/staff';
 
 /** Modification d'un texte, une langue à la fois. */
 export const dynamic = 'force-dynamic';
+
+/**
+ * Identifiant du motif de non-publication.
+ *
+ * Une seule valeur, parce qu'un écran de modification ne montre qu'un élément :
+ * le bouton « Publier » grisé désigne la phrase déjà affichée plus haut, au
+ * lieu de la répéter.
+ */
+const BLOCKED = 'publication-bloquee';
 
 function lineFor(value: unknown, lang: string): string {
   const byLang = value as Record<string, string> | null;
@@ -45,33 +56,18 @@ export default async function EditTextPage({
   const text = await getAdminText(client, id);
   if (!text) notFound();
 
-  const [blocker, settings, themes, media] = await Promise.all([
+  const [blocker, settings, themes, media, subjects, levels] = await Promise.all([
     publishBlocker(client, 'text', id),
     getWorkflowSettings(client),
     listAdminThemes(client),
     listMedia(client),
+    getActiveSubjects(client, locale),
+    getActiveLevels(client, locale),
   ]);
 
   const heading = lineFor(text.title, lang);
   const body = lineFor(text.body, lang);
   const here = `/admin/textes/${id}`;
-  const formId = 'texte';
-
-  const previewFields: PreviewField[] = [
-    { name: 'heading', as: 'title' },
-    { name: 'body', as: 'body' },
-  ];
-
-  const previewLabels: PreviewLabels = {
-    comfort: t('admin.preview.comfort'),
-    width: t('admin.preview.width'),
-    sizes: {
-      small: t('reading.size.small'),
-      medium: t('reading.size.medium'),
-      large: t('reading.size.large'),
-      xlarge: t('reading.size.xlarge'),
-    },
-  };
 
   return (
     <AdminShell
@@ -90,10 +86,12 @@ export default async function EditTextPage({
       <Card>
         <h2>{textTitle(text, locale)}</h2>
         <StatusTag status={text.status} t={t} />
-        <PublishState blocker={blocker} t={t} />
+        <PublishState blocker={blocker} id={BLOCKED} t={t} />
         <StatusActions
+          blocker={blocker}
           entity="text"
           id={id}
+          reasonId={BLOCKED}
           next={here}
           status={text.status}
           t={t}
@@ -119,65 +117,26 @@ export default async function EditTextPage({
       </Card>
 
       <Card>
-        <form action={updateTextAction} className="ol-stack" id={formId}>
-          <input name="id" type="hidden" value={id} />
-          <input name="lang" type="hidden" value={lang} />
-
-          {/* Le thème ne se règle qu'en français : il n'est pas traduisible,
-              c'est une clé de référentiel. */}
-          {lang === 'fr' ? (
-            <SelectField
-              defaultValue={text.themeSlug}
-              label={t('admin.text.theme')}
-              name="theme_slug"
-              options={themes.map((theme) => ({
-                value: theme.slug,
-                label: themeLabel(theme, locale),
-              }))}
-            />
-          ) : null}
-
-          {/* L'image n'est pas un champ traduisible : une illustration ne
-              change pas avec la langue, seul son texte de remplacement le
-              fait — et celui-là se règle sur la fiche de l'image. */}
-          {lang === 'fr' ? (
-            <SelectField
-              defaultValue={text.mediaId ?? ''}
-              hint={t('admin.text.media.hint')}
-              label={t('admin.text.media')}
-              name="media_id"
-              options={[
-                { value: '', label: t('admin.text.media.none') },
-                ...media.map((item) => ({
-                  value: item.id,
-                  label: mediaAlt(item, locale),
-                })),
-              ]}
-              required={false}
-            />
-          ) : null}
-
-          <Field
-            defaultValue={heading}
-            label={t('admin.text.heading')}
-            name="heading"
-            required={lang === 'fr'}
-          />
-          <TextArea
-            defaultValue={body}
-            label={t('admin.text.body')}
-            name="body"
-            required={lang === 'fr'}
-            rows={12}
-          />
-          <Submit label={t('common.save')} variant="primary" />
-        </form>
-      </Card>
-
-      <Card>
-        <h2>{t('admin.preview.title')}</h2>
-        <p className="ol-muted">{t('admin.preview.intro')}</p>
-        <EditorPreview fields={previewFields} formId={formId} labels={previewLabels} />
+        <TextForm
+          canChangeSlug={text.status === 'draft'}
+          defaults={{
+            id,
+            slug: text.slug,
+            subjectCode: text.subjectCode,
+            levelCode: text.levelCode,
+            themeSlug: text.themeSlug,
+            mediaId: text.mediaId,
+            heading,
+            body,
+          }}
+          labels={textFormLabels(t)}
+          lang={lang}
+          levels={levels}
+          media={media.map((item) => ({ value: item.id, label: mediaAlt(item, locale) }))}
+          mode="update"
+          subjects={subjects.map((subject) => ({ value: subject.code, label: subject.label }))}
+          themes={themes.map((theme) => ({ value: theme.slug, label: themeLabel(theme, locale) }))}
+        />
       </Card>
 
       <nav className="ol-row">

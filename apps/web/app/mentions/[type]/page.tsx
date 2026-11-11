@@ -1,7 +1,9 @@
+import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { formatDate } from '@over-learn/i18n';
 import { Shell } from '@/components/shell';
 import { getPage } from '@/lib/i18n';
+import { pageMetadata } from '@/lib/metadata';
 import { getOptionalUser } from '@/lib/session';
 
 /**
@@ -41,6 +43,45 @@ function renderBody(body: string) {
         </p>
       );
     });
+}
+
+/**
+ * LE TITRE DU DOCUMENT.
+ *
+ * Il ne vient pas d'une clé `ui_strings` comme ailleurs : le titre de la page
+ * est celui du texte légal lui-même, écrit dans `legal_documents`. Une CGU
+ * renommée renomme donc l'onglet, sans qu'on ait à y penser.
+ *
+ * Un type inconnu ou un document absent ne rendent rien de particulier : le
+ * repli est le nom du produit, posé par `pageMetadata` sans clé. L'écran, lui,
+ * répondra 404 — ce n'est pas au titre de le décider.
+ */
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ type: string }>;
+}): Promise<Metadata> {
+  const { type } = await params;
+  const docType = SLUGS[type];
+  if (!docType) return pageMetadata();
+
+  const { client } = await getOptionalUser();
+  const { locale } = await getPage(client);
+
+  const { data } = await client
+    .from('legal_documents')
+    .select('title')
+    .eq('doc_type', docType)
+    .order('published_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  const title = (data?.title ?? null) as Record<string, string> | null;
+  const label = title?.[locale] ?? title?.fr ?? '';
+  if (label === '') return pageMetadata();
+
+  const { t } = await getPage(client);
+  return { title: `${label} · ${t('app.name')}` };
 }
 
 export default async function LegalPage({ params }: { params: Promise<{ type: string }> }) {

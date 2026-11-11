@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation';
-import { readExerciseBody } from '@/lib/admin';
+import { readExerciseBody, readLessonBody } from '@/lib/admin';
 import { buildCsv, csvHeaders } from '@/lib/csv';
 import { requireStaff } from '@/lib/staff';
 
@@ -19,6 +19,14 @@ import { requireStaff } from '@/lib/staff';
  *
  * Aucun identifiant interne dans le fichier : on exporte du contenu, pas une
  * base de données. Un `uuid` recollé dans un tableur ne sert qu'à se tromper.
+ *
+ * TROIS BRANCHES, PAS DEUX. La recette du 11 novembre 2026 a trouvé une
+ * confusion de genre : le code testait `kind === 'text'` et traitait TOUT LE
+ * RESTE comme des exercices. `/admin/export/lesson` rendait donc un fichier
+ * avec l'en-tête des leçons (`slug`, `summary_fr`, `section_kind`…) rempli de
+ * lignes d'exercices — un tableau dont chaque cellule était sous la mauvaise
+ * colonne, et qu'aucun message n'annonçait. Le genre inconnu, lui, était déjà
+ * écarté plus haut par `content_import_columns`, qui rend `null`.
  */
 export const dynamic = 'force-dynamic';
 
@@ -53,6 +61,36 @@ export async function GET(
         title?.fr ?? '',
         body?.fr ?? '',
       ]);
+    }
+  } else if (kind === 'lesson') {
+    /*
+      UNE LIGNE PAR SECTION, et les colonnes de tête répétées à chaque ligne :
+      c'est EXACTEMENT la forme que l'import relit, et c'est aussi la seule
+      qu'un tableur sait porter — une cellule ne contient pas une liste. Les
+      lignes qui partagent le même `slug` forment la même leçon.
+
+      Une leçon sans section française n'est pas sautée : elle sort avec ses
+      colonnes de tête et ses colonnes de section vides. Un export qui ferait
+      disparaître une leçon en silence laisserait croire qu'elle n'existe pas.
+    */
+    const { data } = await client
+      .from('lessons')
+      .select('slug, subject_code, level_code, title, content')
+      .order('slug');
+
+    for (const row of data ?? []) {
+      const title = row.title as Record<string, string> | null;
+      const parsed = readLessonBody(row.content, 'fr');
+      const head = [row.slug, row.subject_code, row.level_code, title?.fr ?? ''];
+
+      if (!parsed || parsed.sections.length === 0) {
+        rows.push([...head, parsed?.summary ?? '', '', '', '']);
+        continue;
+      }
+
+      for (const section of parsed.sections) {
+        rows.push([...head, parsed.summary, section.heading, section.body, section.kind ?? '']);
+      }
     }
   } else {
     const { data } = await client

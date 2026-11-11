@@ -4,13 +4,40 @@ import { applyTypography, DEFAULT_LOCALE, type Locale } from '@over-learn/i18n';
 /**
  * LECTURE DU CONTENU PÉDAGOGIQUE.
  *
- * Aucune de ces fonctions ne filtre sur `status = 'published'` : c'est la RLS
- * qui le fait, et l'écrire ici en plus laisserait croire que la protection
- * vient du code. Un brouillon est invisible même si on demande son identifiant.
+ * Chaque lecture destinée à un enfant pose EXPLICITEMENT la porte de
+ * publication, et ce n'est pas une ceinture de plus par-dessus les bretelles de
+ * la RLS. La recette du 11 novembre 2026 a montré pourquoi : la politique
+ * `exercises_write_staff` couvre aussi le SELECT, donc un compte de l'équipe
+ * qui ouvre le mode enfant voit les BROUILLONS. La série lui proposait cinq
+ * questions quand un enfant ordinaire n'en voyait que quatre, et la cinquième
+ * menait à une impasse. Le contenu montré à un enfant ne dépend pas du rôle de
+ * qui tient l'appareil : il est publié, ou il n'est pas là.
+ *
+ * La RLS reste la barrière — elle, un client ne peut pas la contourner. Ce
+ * filtre-ci dit la règle de PRODUIT, qui est plus étroite que la règle de
+ * sécurité.
  *
  * Les champs traduisibles suivent la cascade du projet : langue demandée,
  * repli français, et jamais la clé brute à l'écran.
  */
+
+/**
+ * La fenêtre de publication, en syntaxe PostgREST.
+ *
+ * `now` n'est PAS une horloge de navigateur ni de serveur web : la chaîne part
+ * telle quelle et c'est Postgres qui la transforme en instant, exactement comme
+ * dans les politiques RLS (`publish_at is null or publish_at <= now()`). Une
+ * date calculée côté Next.js aurait fait dépendre la visibilité d'un contenu de
+ * l'horloge de la machine qui rend la page.
+ *
+ * `now()` et non `app_now()` : le décalage d'un compte de test sert à simuler
+ * des JOURS pour les séries et les badges, pas à sortir un contenu avant
+ * l'heure décidée par Aïda.
+ */
+export const PUBLISH_WINDOW = 'publish_at.is.null,publish_at.lte.now';
+
+/** Statut exigé de tout contenu montré à un enfant. */
+export const PUBLISHED = 'published';
 
 function pick(value: unknown, locale: Locale, fallback = ''): string {
   const byLang = value as Record<string, string> | null;
@@ -78,6 +105,8 @@ export async function listTexts(
   let query = client
     .from('texts')
     .select('id, slug, title, theme_slug, subject_code')
+    .eq('status', PUBLISHED)
+    .or(PUBLISH_WINDOW)
     .eq('level_code', filters.levelCode)
     .order('slug');
 
@@ -110,6 +139,8 @@ export async function getText(
   const { data } = await client
     .from('texts')
     .select('id, slug, title, body, theme_slug, subject_code, level_code, media(path, alt)')
+    .eq('status', PUBLISHED)
+    .or(PUBLISH_WINDOW)
     .eq('slug', slug)
     .maybeSingle();
 
@@ -219,6 +250,8 @@ export async function listExercises(
   let query = client
     .from('exercises')
     .select('id, type, subject_code, content, text_id, texts(slug)')
+    .eq('status', PUBLISHED)
+    .or(PUBLISH_WINDOW)
     .eq('level_code', filters.levelCode)
     .order('created_at');
 
@@ -241,6 +274,8 @@ export async function getExercise(
   const { data } = await client
     .from('exercises')
     .select('id, type, subject_code, content, text_id, texts(slug)')
+    .eq('status', PUBLISHED)
+    .or(PUBLISH_WINDOW)
     .eq('id', id)
     .maybeSingle();
 

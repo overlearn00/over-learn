@@ -130,6 +130,7 @@ export default async function AdminMediaPage({
                   <RowActions>
                     <Link href={`${PAGE}?modifier=${item.id}`}>{t('admin.action.edit')}</Link>
                     <StatusActions
+                      blocker={blockerOf.get(item.id) ?? null}
                       entity="media"
                       id={item.id}
                       next={PAGE}

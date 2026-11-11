@@ -111,6 +111,7 @@ export default async function AdminBadgesPage({
                     {t('admin.action.edit')}
                   </Link>
                   <StatusActions
+                    blocker={blockerOf.get(badge.code) ?? null}
                     entity="badge"
                     id={badge.code}
                     next={PAGE}

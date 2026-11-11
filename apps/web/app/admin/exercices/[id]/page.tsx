@@ -16,6 +16,7 @@ import {
   readExerciseBody,
   textTitle,
 } from '@/lib/admin';
+import { exerciseFormLabels } from '@/lib/admin-labels';
 import { getActiveSubjects } from '@/lib/content';
 import { getPage } from '@/lib/i18n';
 import { getActiveLevels } from '@/lib/reference';
@@ -30,6 +31,15 @@ import { requireStaff } from '@/lib/staff';
  * « prêt à publier » sur un élément que la base refuse.
  */
 export const dynamic = 'force-dynamic';
+
+/**
+ * Identifiant du motif de non-publication.
+ *
+ * Une seule valeur, parce qu'un écran de modification ne montre qu'un élément :
+ * le bouton « Publier » grisé désigne la phrase déjà affichée plus haut, au
+ * lieu de la répéter.
+ */
+const BLOCKED = 'publication-bloquee';
 
 export default async function EditExercisePage({
   params,
@@ -77,10 +87,12 @@ export default async function EditExercisePage({
       <Card>
         <h2>{t(`admin.type.${exercise.type}`)}</h2>
         <StatusTag status={exercise.status} t={t} />
-        <PublishState blocker={blocker} t={t} />
+        <PublishState blocker={blocker} id={BLOCKED} t={t} />
         <StatusActions
+          blocker={blocker}
           entity="exercise"
           id={id}
+          reasonId={BLOCKED}
           next={here}
           status={exercise.status}
           t={t}
@@ -114,11 +126,11 @@ export default async function EditExercisePage({
             textId: exercise.textId,
             body,
           }}
+          labels={exerciseFormLabels(t)}
           lang={lang}
           levels={levels}
           mode="update"
           subjects={subjects.map((subject) => ({ value: subject.code, label: subject.label }))}
-          t={t}
           texts={texts.map((text) => ({ value: text.id, label: textTitle(text, locale) }))}
         />
       </Card>

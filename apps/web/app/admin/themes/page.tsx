@@ -121,6 +121,7 @@ export default async function AdminThemesPage({
                     {t('admin.action.edit')}
                   </Link>
                   <StatusActions
+                    blocker={blockerOf.get(theme.slug) ?? null}
                     entity="theme"
                     id={theme.slug}
                     next={PAGE}

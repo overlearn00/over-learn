@@ -33,6 +33,7 @@ export function TopBar({
   locale,
   signedIn,
   childMode,
+  locked,
   accountName,
   staffRole,
   status,
@@ -42,6 +43,7 @@ export function TopBar({
   locale: string;
   signedIn: boolean;
   childMode?: boolean | undefined;
+  locked?: boolean | undefined;
   /** Nom affiché du compte, à défaut son adresse. Donnée, jamais une clé. */
   accountName?: string | null | undefined;
   /** Rôle d'équipe, s'il y en a un : ouvre l'entrée vers l'administration. */
@@ -54,7 +56,7 @@ export function TopBar({
           corail. Le nom lui-même vient de `ui_strings` — il reste à valider
           (INPI, domaine, stores), et la charte dit qu'en cas de changement
           « seuls le logotype et les textes sont à modifier ». */}
-      <Link href={signedIn ? '/espace-parent' : '/'}>
+      <Link href={locked ? '/espace-parent/verrou' : signedIn ? '/espace-parent' : '/'}>
         <Logo name={t('app.name')} />
       </Link>
 
@@ -73,7 +75,7 @@ export function TopBar({
         {/* En mode enfant, aucune sortie de compte : elle passe par le code
             parental, sinon l'enfant déconnecterait son parent. */}
         {signedIn && !childMode ? (
-          <AccountMenu name={accountName} staffRole={staffRole} t={t} />
+          <AccountMenu locked={locked ?? false} name={accountName} staffRole={staffRole} t={t} />
         ) : null}
       </div>
     </header>

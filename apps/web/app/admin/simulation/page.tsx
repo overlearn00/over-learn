@@ -1,5 +1,6 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
-import { formatDateTime, formatNumber } from '@over-learn/i18n';
+import { formatDateTime, formatList, formatNumber } from '@over-learn/i18n';
 import {
   createTestFamilyAction,
   deleteDemoContentAction,
@@ -12,6 +13,7 @@ import { getPage } from '@/lib/i18n';
 import { getActiveLevels } from '@/lib/reference';
 import { getSimulationState, listTestFamilies, SECONDS_PER_DAY } from '@/lib/simulation';
 import { requireStaff } from '@/lib/staff';
+import { pageMetadata } from '@/lib/metadata';
 
 /**
  * SIMULATION.
@@ -32,6 +34,11 @@ import { requireStaff } from '@/lib/staff';
 export const dynamic = 'force-dynamic';
 
 const CHILD_ROWS = [1, 2, 3];
+
+/** Le titre du document, depuis `ui_strings` (phase G). */
+export async function generateMetadata(): Promise<Metadata> {
+  return pageMetadata('admin.simulation.title');
+}
 
 export default async function AdminSimulationPage({
   searchParams,
@@ -123,7 +130,9 @@ export default async function AdminSimulationPage({
           */}
           <Field
             autoComplete="off"
-            hint={t('admin.simulation.domains', { domains: simulation.emailDomains })}
+            hint={t('admin.simulation.domains', {
+              domains: formatList(simulation.emailDomains, locale),
+            })}
             label={t('admin.simulation.create.email')}
             name="email"
             type="email"

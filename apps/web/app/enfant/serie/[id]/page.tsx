@@ -404,9 +404,23 @@ export default async function SessionPage({
         </Card>
       </div>
 
+      {/*
+        ARRÊTER EN COURS DE ROUTE MÈNE AU MÊME ÉCRAN DE FIN qu'une série menée
+        jusqu'au bout. La recette du 11 novembre 2026 a relevé l'inverse :
+        « Terminer » au milieu d'une série renvoyait sur « Mes progrès », sans
+        récapitulatif ni félicitations. L'enfant qui s'arrête à la troisième
+        question sur cinq a quand même travaillé trois questions, et il ne
+        l'apprenait nulle part.
+
+        La destination est donc CETTE page : la série fermée, `ended_at` est
+        posée et le rendu suivant tombe dans la branche « fin de série ». Le
+        score y vient de `child_metrics`, qui compte les questions RÉPONDUES —
+        rien à recalculer pour une série écourtée.
+      */}
       <nav className="ol-focus ol-row">
         <form action={endSessionAction}>
           <input name="session_id" type="hidden" value={id} />
+          <input name="next" type="hidden" value={`/enfant/serie/${id}`} />
           <Submit label={t('practice.finish')} />
         </form>
       </nav>

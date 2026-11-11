@@ -46,7 +46,7 @@ export default async function PinGatePage({
   ]);
 
   return (
-    <Shell client={client} locale={locale} narrow signedIn t={t}>
+    <Shell locked client={client} locale={locale} narrow signedIn t={t}>
       <h1>{t('pin.gate.title')}</h1>
       <p className="ol-prose">{t('pin.gate.intro')}</p>
 

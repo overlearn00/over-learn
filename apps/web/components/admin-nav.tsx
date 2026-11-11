@@ -26,9 +26,26 @@ export function StatusTag({ status, t }: { status: ContentStatus; t: Translator 
  * d'écriture : l'écran ne peut donc pas annoncer « prêt à publier » sur un
  * élément que l'écriture refusera.
  */
-export function PublishState({ blocker, t }: { blocker: string | null; t: Translator }) {
+export function PublishState({
+  blocker,
+  t,
+  id,
+}: {
+  blocker: string | null;
+  t: Translator;
+  /**
+   * Identifiant du motif, pour que le bouton « Publier » grisé puisse le
+   * désigner. Sans lui, un lecteur d'écran annonce « Publier, indisponible »
+   * et s'arrête là : la raison est à l'écran, mais pas sur le bouton.
+   */
+  id?: string;
+}) {
   if (!blocker) return <p className="ol-hint">{t('admin.publishable')}</p>;
-  return <p className="ol-alert ol-alert--info">{t('admin.blocked', { reason: blocker })}</p>;
+  return (
+    <p className="ol-alert ol-alert--info" id={id}>
+      {t('admin.blocked', { reason: blocker })}
+    </p>
+  );
 }
 
 /**
@@ -56,6 +73,8 @@ export function StatusActions({
   next,
   transitions,
   t,
+  blocker = null,
+  reasonId,
 }: {
   entity: 'exercise' | 'text' | 'lesson' | 'theme' | 'badge' | 'avatar_item' | 'media' | 'faq_item';
   id: string;
@@ -63,21 +82,50 @@ export function StatusActions({
   next: string;
   transitions: ContentStatus[];
   t: Translator;
+  /**
+   * Le motif qui empêche de publier, quand l'écran l'a déjà demandé à la base.
+   *
+   * La recette du 11 novembre 2026 a relevé le geste inutile : « Publier »
+   * s'offrait sur un exercice incomplet, le clic partait, et la base répondait
+   * OL031. L'information existait pourtant AVANT le clic — elle était affichée
+   * trois lignes plus haut. Le bouton la porte désormais.
+   *
+   * Le bouton grisé n'est PAS la règle : `content_publish_check` reste la
+   * garde, et un formulaire forgé se heurte toujours à elle.
+   */
+  blocker?: string | null;
+  /**
+   * Identifiant d'un motif DÉJÀ affiché à côté (celui de `PublishState`).
+   * Quand il est donné, ce composant ne réécrit pas la phrase : il la désigne.
+   */
+  reasonId?: string;
 }) {
+  const ownReasonId = `${entity}-${id}-blocked`;
+  const describedBy = reasonId ?? ownReasonId;
+
   return (
     <div className="ol-row">
-      {transitions.map((target) => (
-        <form action={changeStatusAction} key={target}>
-          <input name="entity" type="hidden" value={entity} />
-          <input name="id" type="hidden" value={id} />
-          <input name="status" type="hidden" value={target} />
-          <input name="next" type="hidden" value={next} />
-          <Submit
-            label={t(actionKey(status, target))}
-            {...(target === 'archived' ? { variant: 'danger' as const } : {})}
-          />
-        </form>
-      ))}
+      {transitions.map((target) => {
+        const blocked = target === 'published' && blocker !== null;
+        return (
+          <form action={changeStatusAction} key={target}>
+            <input name="entity" type="hidden" value={entity} />
+            <input name="id" type="hidden" value={id} />
+            <input name="status" type="hidden" value={target} />
+            <input name="next" type="hidden" value={next} />
+            <Submit
+              label={t(actionKey(status, target))}
+              {...(target === 'archived' ? { variant: 'danger' as const } : {})}
+              {...(blocked ? { disabled: true, describedBy } : {})}
+            />
+          </form>
+        );
+      })}
+      {blocker !== null && !reasonId ? (
+        <span className="ol-hint" id={ownReasonId}>
+          {t('admin.blocked', { reason: blocker })}
+        </span>
+      ) : null}
     </div>
   );
 }

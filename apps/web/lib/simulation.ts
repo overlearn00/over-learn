@@ -128,8 +128,14 @@ export const SECONDS_PER_DAY = 86_400;
 export interface SimulationState {
   /** Les outils sont-ils ouverts sur cet environnement ? Faux en production. */
   enabled: boolean;
-  /** Les suffixes d'adresse autorisés pour un compte de test, tels quels. */
-  emailDomains: string;
+  /**
+   * Les suffixes d'adresse autorisés pour un compte de test.
+   *
+   * Une LISTE, et non la chaîne brute du réglage : la virgule qui les sépare en
+   * base n'est pas une virgule de phrase, et l'écran doit l'énoncer avec les
+   * règles de sa langue (`formatList`).
+   */
+  emailDomains: string[];
 }
 
 /**
@@ -145,6 +151,12 @@ export async function getSimulationState(client: SupabaseClient): Promise<Simula
 
   return {
     enabled: row.enabled === true,
-    emailDomains: row.email_domains ?? '',
+    // Le réglage est une chaîne séparée par des virgules, parce que c'est ce
+    // que le trigger de garde relit. Le découpage est fait ICI, une fois, pour
+    // que l'écran n'ait jamais la chaîne brute entre les mains.
+    emailDomains: (row.email_domains ?? '')
+      .split(',')
+      .map((domain) => domain.trim())
+      .filter((domain) => domain.length > 0),
   };
 }

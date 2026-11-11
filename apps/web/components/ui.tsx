@@ -241,11 +241,24 @@ export function Submit({
   label,
   variant,
   block = false,
+  disabled = false,
+  describedBy,
 }: {
   label: string;
   variant?: 'primary' | 'accent' | 'danger';
   /** Pleine largeur et haut : l'action principale d'un écran d'enfant. */
   block?: boolean;
+  /**
+   * Bouton inerte, pour une action que la base refusera de toute façon.
+   *
+   * Un bouton grisé ne remplace JAMAIS la garde : il explique. C'est pour cela
+   * que `describedBy` l'accompagne — un bouton qu'on ne peut pas actionner
+   * sans savoir pourquoi est pire qu'un bouton qui échoue, parce qu'il ne
+   * laisse même pas le message d'erreur arriver.
+   */
+  disabled?: boolean;
+  /** Identifiant de l'élément qui porte le motif, annoncé avec le bouton. */
+  describedBy?: string;
 }) {
   const base =
     variant === 'danger'
@@ -257,7 +270,7 @@ export function Submit({
           : 'ol-button';
   const className = block ? `${base} ol-button--block ol-button--tall` : base;
   return (
-    <button className={className} type="submit">
+    <button aria-describedby={describedBy} className={className} disabled={disabled} type="submit">
       {label}
     </button>
   );
@@ -265,4 +278,29 @@ export function Submit({
 
 export function Card({ children }: { children: ReactNode }) {
   return <div className="ol-card ol-stack ol-stack--tight">{children}</div>;
+}
+
+/**
+ * Message d'un formulaire piloté par `useActionState`.
+ *
+ * Différence avec `FormStatus` : celui-ci reçoit un message DÉJÀ traduit, parce
+ * qu'il est rendu dans un composant client, qui n'a pas de traducteur. La
+ * phrase vient quand même de `ui_strings` — l'action serveur l'a résolue avant
+ * de répondre (voir lib/form-state.ts).
+ *
+ * Toujours présent dans le document, même vide : un élément `aria-live` ajouté
+ * après coup n'est pas annoncé par les lecteurs d'écran.
+ */
+export function ActionStatus({
+  message,
+  kind = 'error',
+}: {
+  message: string | null;
+  kind?: 'error' | 'success';
+}) {
+  return (
+    <div aria-live="polite" role="status">
+      {message ? <p className={`ol-alert ol-alert--${kind}`}>{message}</p> : null}
+    </div>
+  );
 }
