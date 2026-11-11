@@ -40,6 +40,36 @@ export async function answerAction(formData: FormData): Promise<void> {
       : {}),
   });
 
+  /*
+    UNE QUESTION RETIRÉE PENDANT LA SÉRIE NE FERME PLUS LA SÉRIE.
+
+    Défaut bloquant de la recette du 11 novembre 2026 (n° 1). Si Aïda dépublie
+    ou archive un exercice pendant qu'un enfant est dessus, la base refuse la
+    tentative (OL012) — et c'est juste : on ne note pas un enfant sur une
+    question retirée. L'écran, lui, affichait « Cet exercice n'est pas
+    disponible. » et ne proposait plus que « Terminer », qui abandonnait TOUTE
+    la série.
+
+    On marque donc la question SAUTÉE et on continue. `record_attempt` accepte
+    ce geste-là sur un exercice dépublié depuis
+    `20261111140100_record_attempt_skip.sql`, et une question sautée ne compte
+    dans aucun chiffre : `child_metrics` n'agrège que les réponses.
+
+    Le message est neutre et passé : ce n'est ni une panne ni une faute de
+    l'enfant.
+  */
+  if (error && rpcErrorKey(error) === 'error.OL012') {
+    await client.rpc('record_attempt', {
+      p_session_id: sessionId,
+      p_exercise_id: exerciseId,
+      p_item_index: 0,
+      p_hints_used: 0,
+      p_outcome: 'skipped',
+    });
+
+    redirect(`${back}?i=practice.skipped`);
+  }
+
   if (error) redirect(`${back}?e=${rpcErrorKey(error)}`);
 
   const result = data as { is_correct: boolean; tries_left: number } | null;

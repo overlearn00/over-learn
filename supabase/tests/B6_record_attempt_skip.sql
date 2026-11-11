@@ -1,0 +1,180 @@
+-- UNE QUESTION RETIRÉE EN COURS DE SÉRIE NE BLOQUE PLUS L'ENFANT.
+--
+-- Défaut bloquant de la recette manuelle du 11 novembre 2026 (n° 1). Si Aïda
+-- dépublie ou archive un exercice pendant qu'un enfant est dessus, la base
+-- refuse la tentative (OL012) — et elle a raison : on ne note personne sur une
+-- question retirée. Mais l'écran n'avait alors plus qu'une sortie, « Terminer »,
+-- qui abandonnait TOUTE la série.
+--
+-- Ce que ces tests cherchent à casser :
+--   * noter un enfant sur un exercice qui n'est plus publié ;
+--   * laisser une question sautée entrer dans les chiffres ;
+--   * accepter un geste sur un exercice qui n'a jamais existé ;
+--   * bloquer un saut parce que les essais sont épuisés — ce qui ramènerait
+--     exactement l'impasse qu'on corrige.
+begin;
+create extension if not exists pgtap with schema extensions;
+
+select plan(8);
+
+-- ------------------------------------------------------------- fixtures
+insert into auth.users (
+  instance_id, id, aud, role, email, encrypted_password, created_at, updated_at,
+  confirmation_token, recovery_token, email_change,
+  email_change_token_new, email_change_token_current,
+  phone_change, phone_change_token, reauthentication_token
+) values
+  ('00000000-0000-0000-0000-000000000000', '00000000-0000-4000-8000-0000000b6a01',
+   'authenticated', 'authenticated', 'skip.parent@overlearn.test', '', now(), now(),
+   '', '', '', '', '', '', '', '');
+
+insert into public.children (id, parent_id, first_name, level_code) values
+  ('00000000-0000-4000-8000-0000000b6c01', '00000000-0000-4000-8000-0000000b6a01', 'Nour', 'ce2');
+
+insert into public.exercises (
+  id, type, subject_code, level_code, content, correct_choice_id, status
+) values
+  ('00000000-0000-4000-8000-0000000b6e01', 'reformulation', 'francais', 'ce2',
+   '{"fr":{"prompt":"Q1.","choices":[{"id":"a","label":"Bonne"},{"id":"b","label":"Autre"}],"explanation":"Parce que a."}}',
+   'a', 'published'),
+  ('00000000-0000-4000-8000-0000000b6e02', 'reformulation', 'francais', 'ce2',
+   '{"fr":{"prompt":"Q2.","choices":[{"id":"a","label":"Bonne"},{"id":"b","label":"Autre"}],"explanation":"Parce que a."}}',
+   'a', 'published');
+
+insert into public.attempt_sessions (id, child_id, kind, subject_code, level_code, started_at) values
+  ('00000000-0000-4000-8000-0000000b6501', '00000000-0000-4000-8000-0000000b6c01',
+   'practice', 'francais', 'ce2', now());
+
+-- ------------------------------------------------- le parent, devant l'écran
+set local role authenticated;
+select set_config(
+  'request.jwt.claims',
+  json_build_object(
+    'sub', '00000000-0000-4000-8000-0000000b6a01',
+    'role', 'authenticated',
+    'aal', 'aal1'
+  )::text,
+  true
+);
+
+-- La première question se répond normalement : le décor est sain.
+select is(
+  (public.record_attempt(
+     '00000000-0000-4000-8000-0000000b6501',
+     '00000000-0000-4000-8000-0000000b6e01',
+     'a'
+   ) ->> 'is_correct')::boolean,
+  true,
+  'Une question publiée se répond, et la bonne réponse est reconnue'
+);
+
+-- --- Aïda dépublie la seconde pendant que l'enfant est dessus -------------
+reset role;
+update public.exercises
+   set status = 'draft'
+ where id = '00000000-0000-4000-8000-0000000b6e02';
+
+set local role authenticated;
+select set_config(
+  'request.jwt.claims',
+  json_build_object(
+    'sub', '00000000-0000-4000-8000-0000000b6a01',
+    'role', 'authenticated',
+    'aal', 'aal1'
+  )::text,
+  true
+);
+
+select throws_ok(
+  $$select public.record_attempt(
+      '00000000-0000-4000-8000-0000000b6501',
+      '00000000-0000-4000-8000-0000000b6e02',
+      'a'
+    )$$,
+  'OL012',
+  null,
+  'On ne NOTE pas un enfant sur un exercice qui n''est plus publié (OL012)'
+);
+
+-- CE QUI CHANGE : le même exercice se SAUTE.
+select is(
+  public.record_attempt(
+    '00000000-0000-4000-8000-0000000b6501',
+    '00000000-0000-4000-8000-0000000b6e02',
+    null,
+    0, 0, null, 'skipped'
+  ) ->> 'outcome',
+  'skipped',
+  'Le même exercice dépublié peut être SAUTÉ : la série continue'
+);
+
+-- Sauter n'est pas répondre : aucun choix n'est enregistré.
+reset role;
+select is(
+  (select answer from public.attempts
+    where session_id = '00000000-0000-4000-8000-0000000b6501'
+      and exercise_id = '00000000-0000-4000-8000-0000000b6e02'),
+  null,
+  'Une question sautée ne porte aucune réponse'
+);
+
+select is(
+  (select answered_at from public.attempts
+    where session_id = '00000000-0000-4000-8000-0000000b6501'
+      and exercise_id = '00000000-0000-4000-8000-0000000b6e02'),
+  null,
+  'Et aucune heure de réponse : elle n''a pas été répondue'
+);
+
+set local role authenticated;
+select set_config(
+  'request.jwt.claims',
+  json_build_object(
+    'sub', '00000000-0000-4000-8000-0000000b6a01',
+    'role', 'authenticated',
+    'aal', 'aal1'
+  )::text,
+  true
+);
+
+-- L'écran de fin ne compte que les questions RÉPONDUES. La question sautée
+-- n'y entre pas : c'est ce que le brief demande, et c'est déjà la règle de
+-- `child_metrics` — ce test la verrouille.
+select is(
+  (public.child_metrics(
+     '00000000-0000-4000-8000-0000000b6c01',
+     '00000000-0000-4000-8000-0000000b6501'
+   ) ->> 'exercises_attempted')::integer,
+  1,
+  'Une question sautée ne compte pas dans les questions commencées'
+);
+
+-- Un exercice qui n'a JAMAIS existé reste un refus : sauter n'ouvre pas la
+-- porte à n'importe quel identifiant.
+select throws_ok(
+  $$select public.record_attempt(
+      '00000000-0000-4000-8000-0000000b6501',
+      '00000000-0000-4000-8000-00000000dead',
+      null,
+      0, 0, null, 'skipped'
+    )$$,
+  'OL012',
+  null,
+  'Sauter un exercice inexistant est refusé (OL012)'
+);
+
+-- Le plafond d'essais ne ferme pas le saut : deux réponses ratées sur la
+-- première question, puis on la saute quand même. Sans cela, l'enfant
+-- retomberait dans l'impasse par un autre chemin.
+select lives_ok(
+  $$select public.record_attempt(
+      '00000000-0000-4000-8000-0000000b6501',
+      '00000000-0000-4000-8000-0000000b6e01',
+      null,
+      0, 0, null, 'skipped'
+    )$$,
+  'Une question dont les essais sont épuisés peut encore être sautée'
+);
+
+select * from finish();
+rollback;

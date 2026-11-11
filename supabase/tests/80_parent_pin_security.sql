@@ -76,8 +76,9 @@ select is(
   'Changer le code avec un mauvais code actuel est refusé par un statut'
 );
 
-select ok(
+select is(
   public.verify_parent_pin('4721'),
+  'ok',
   'Après un changement refusé, l''ancien code reste valable'
 );
 
@@ -90,13 +91,16 @@ select is(
 -- --- Verrouillage après cinq échecs ---------------------------------------
 -- Le changement réussi juste avant a remis le compteur à zéro (c'est voulu) :
 -- il faut donc bien CINQ échecs ici pour atteindre le verrou.
+-- Les quatre premiers disent « wrong », le CINQUIÈME dit « locked » : c'est
+-- l'essai qui verrouille qui l'annonce, et non le suivant (recette du
+-- 11 novembre 2026, n° 22).
 select ok(
-  not public.verify_parent_pin('0001')
-    and not public.verify_parent_pin('0002')
-    and not public.verify_parent_pin('0003')
-    and not public.verify_parent_pin('0004')
-    and not public.verify_parent_pin('0005'),
-  'Cinq essais faux échouent sans erreur, et arment le verrou'
+  public.verify_parent_pin('0001') = 'wrong'
+    and public.verify_parent_pin('0002') = 'wrong'
+    and public.verify_parent_pin('0003') = 'wrong'
+    and public.verify_parent_pin('0004') = 'wrong'
+    and public.verify_parent_pin('0005') = 'locked',
+  'Cinq essais faux échouent sans erreur, et le cinquième annonce le verrou'
 );
 
 select throws_ok(
@@ -125,15 +129,16 @@ select set_config(
   true
 );
 
-select ok(
+select is(
   public.verify_parent_pin('9999'),
+  'ok',
   'Seize minutes plus tard, le bon code est de nouveau accepté'
 );
 
 -- Une vérification réussie remet le compteur à zéro. Lecture en tant que
 -- postgres : le parent ne voit pas cette table, il compterait 0 dans tous les
 -- cas et le test ne prouverait rien. On pose d'abord un échec à effacer.
-select ok(not public.verify_parent_pin('0000'), 'Un échec à effacer est posé');
+select is(public.verify_parent_pin('0000'), 'wrong', 'Un échec à effacer est posé');
 
 reset role;
 select is(
@@ -149,7 +154,7 @@ select set_config(
   true
 );
 
-select ok(public.verify_parent_pin('9999'), 'Le bon code est accepté');
+select is(public.verify_parent_pin('9999'), 'ok', 'Le bon code est accepté');
 
 reset role;
 select is(
@@ -188,12 +193,14 @@ select set_config(
   true
 );
 
+-- Le cinquième relaie « locked » : changer son code en se trompant cinq fois
+-- verrouille aussi, et doit le dire aussi (recette du 11 novembre 2026, n° 22).
 select ok(
   public.set_parent_pin('1111', '0002') = 'wrong_current_pin'
     and public.set_parent_pin('1111', '0003') = 'wrong_current_pin'
     and public.set_parent_pin('1111', '0004') = 'wrong_current_pin'
-    and public.set_parent_pin('1111', '0005') = 'wrong_current_pin',
-  'Quatre autres mauvais codes via set_parent_pin'
+    and public.set_parent_pin('1111', '0005') = 'locked',
+  'Quatre autres mauvais codes via set_parent_pin, le dernier annonce le verrou'
 );
 
 select throws_ok(

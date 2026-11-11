@@ -51,10 +51,10 @@ export default async function SessionPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ e?: string; f?: string; x?: string; left?: string }>;
+  searchParams: Promise<{ e?: string; i?: string; f?: string; x?: string; left?: string }>;
 }) {
   const { id } = await params;
-  const { e, f, x, left } = await searchParams;
+  const { e, i, f, x, left } = await searchParams;
 
   const { client, userId, state: account } = await requireOnboardedParent();
   const { locale, t } = await getPage(client, account.locale);
@@ -366,7 +366,10 @@ export default async function SessionPage({
           />
         </div>
 
-        <FormStatus errorKey={e} t={t} />
+        {/* `i` et non `e` : une question retirée n'est pas une erreur de
+            l'enfant. Le message est neutre, et il arrive par la même zone
+            `aria-live` pour être annoncé. */}
+        <FormStatus errorKey={e} infoKey={i} t={t} />
 
         <Card>
           <p className="ol-prose ol-question">{current.prompt}</p>

@@ -14,7 +14,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(17);
+select plan(18);
 
 insert into auth.users (
   instance_id, id, aud, role, email, encrypted_password, created_at, updated_at,
@@ -72,7 +72,7 @@ select is(
 
 select is(
   public.verify_parent_pin('1111'),
-  true,
+  'ok',
   'Le nouveau code est bien celui qui vient d''être posé'
 );
 
@@ -113,7 +113,7 @@ select throws_ok(
 
 select is(
   public.verify_parent_pin('5555'),
-  true,
+  'ok',
   'Le code précédent est toujours en place : le refus n''a rien changé'
 );
 
@@ -181,14 +181,24 @@ select throws_ok(
 select pg_temp.claims('password', 0);
 
 -- Cinq échecs : le compte se verrouille.
-select is(public.verify_parent_pin('0000'), false, 'Premier essai manqué');
+select is(public.verify_parent_pin('0000'), 'wrong', 'Premier essai manqué');
 select is(
-  (select bool_or(public.verify_parent_pin('0000'))
-     from generate_series(1, 4)),
-  false,
-  'Quatre essais manqués de plus'
+  (select bool_and(public.verify_parent_pin('0000') = 'wrong')
+     from generate_series(1, 3)),
+  true,
+  'Trois essais manqués de plus, le verrou n''est pas encore tombé'
 );
 
+-- CELUI QUI VERROUILLE LE DIT (recette du 11 novembre 2026, n° 22). Avant, il
+-- rendait `false` comme les autres, et le parent ne l'apprenait qu'au suivant.
+select is(
+  public.verify_parent_pin('0000'),
+  'locked',
+  'Le cinquième essai annonce lui-même le verrouillage'
+);
+
+-- Et ce qu'il vient d'écrire a SURVÉCU : l'essai suivant est refusé, bon code
+-- compris. C'est ce qu'une exception au cinquième essai aurait annulé.
 select throws_ok(
   $$select public.verify_parent_pin('5555')$$,
   'OL001',
