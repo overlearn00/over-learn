@@ -35,8 +35,11 @@ export const dynamic = 'force-dynamic';
 interface ItemState {
   exercise_id: string;
   item_index: number;
+  /** Les RÉPONSES, pas les lignes : un saut n'est pas un essai. */
   tries: number;
   correct: boolean;
+  /** La question a été écartée : elle est réglée, on ne la repose pas. */
+  skipped: boolean;
 }
 
 interface SessionState {
@@ -103,7 +106,8 @@ export default async function SessionPage({
   const isSettled = (exercise: Exercise): boolean => {
     const item = byExercise.get(exercise.id);
     if (!item) return false;
-    return item.correct || item.tries >= sessionState.max_tries;
+    // Sautée vaut réglée : on l'a écartée, on ne la repose pas.
+    return item.correct || item.skipped || item.tries >= sessionState.max_tries;
   };
 
   const current = exercises.find((exercise) => !isSettled(exercise));

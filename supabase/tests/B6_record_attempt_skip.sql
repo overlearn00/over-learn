@@ -19,7 +19,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(12);
+select plan(14);
 
 -- ------------------------------------------------------------- fixtures
 insert into auth.users (
@@ -228,6 +228,28 @@ select is(
    ) ->> 'attempt_no')::integer,
   2,
   'Et le second essai reste possible : le saut n''en a mangé aucun'
+);
+
+-- L'ÉTAT DE LA SÉRIE compte la même chose que le reste : trois lignes sur
+-- cette question, dont un saut, donc DEUX essais.
+select is(
+  (select (item ->> 'tries')::integer
+     from jsonb_array_elements(
+            public.attempt_session_state('00000000-0000-4000-8000-0000000b6501') -> 'items'
+          ) as item
+    where item ->> 'exercise_id' = '00000000-0000-4000-8000-0000000b6e03'),
+  2,
+  'L''état de la série compte deux essais, pas trois : le saut n''en est pas un'
+);
+
+select is(
+  (select (item ->> 'skipped')::boolean
+     from jsonb_array_elements(
+            public.attempt_session_state('00000000-0000-4000-8000-0000000b6501') -> 'items'
+          ) as item
+    where item ->> 'exercise_id' = '00000000-0000-4000-8000-0000000b6e02'),
+  true,
+  'Et il dit qu''une question a été sautée : l''écran ne la repose pas'
 );
 
 select * from finish();
