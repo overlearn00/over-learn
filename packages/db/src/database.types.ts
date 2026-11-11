@@ -261,14 +261,14 @@ isOneToOne: false
                   ]
                 },"exercises": {
                   Row: {
-                    "content": NonNullable<Json>,"correct_choice_id": string,"created_at": string,"created_by": string | null,"id": string,"is_demo": boolean,"level_code": string,"publish_at": string | null,"schema_version": number,"status": Database["public"]['Enums']["content_status"],"subject_code": string,"text_id": string | null,"type": Database["public"]['Enums']["exercise_type"],"updated_at": string
+                    "code": string,"content": NonNullable<Json>,"correct_choice_id": string,"created_at": string,"created_by": string | null,"id": string,"is_demo": boolean,"level_code": string,"publish_at": string | null,"schema_version": number,"status": Database["public"]['Enums']["content_status"],"subject_code": string,"text_id": string | null,"type": Database["public"]['Enums']["exercise_type"],"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "content": NonNullable<Json>,"correct_choice_id": string,"created_at"?: string,"created_by"?: string | null,"id"?: string,"is_demo"?: boolean,"level_code": string,"publish_at"?: string | null,"schema_version"?: number,"status"?: Database["public"]['Enums']["content_status"],"subject_code": string,"text_id"?: string | null,"type": Database["public"]['Enums']["exercise_type"],"updated_at"?: string
+                    "code"?: string,"content": NonNullable<Json>,"correct_choice_id": string,"created_at"?: string,"created_by"?: string | null,"id"?: string,"is_demo"?: boolean,"level_code": string,"publish_at"?: string | null,"schema_version"?: number,"status"?: Database["public"]['Enums']["content_status"],"subject_code": string,"text_id"?: string | null,"type": Database["public"]['Enums']["exercise_type"],"updated_at"?: string
                   }
                   Update: {
-                    "content"?: NonNullable<Json>,"correct_choice_id"?: string,"created_at"?: string,"created_by"?: string | null,"id"?: string,"is_demo"?: boolean,"level_code"?: string,"publish_at"?: string | null,"schema_version"?: number,"status"?: Database["public"]['Enums']["content_status"],"subject_code"?: string,"text_id"?: string | null,"type"?: Database["public"]['Enums']["exercise_type"],"updated_at"?: string
+                    "code"?: string,"content"?: NonNullable<Json>,"correct_choice_id"?: string,"created_at"?: string,"created_by"?: string | null,"id"?: string,"is_demo"?: boolean,"level_code"?: string,"publish_at"?: string | null,"schema_version"?: number,"status"?: Database["public"]['Enums']["content_status"],"subject_code"?: string,"text_id"?: string | null,"type"?: Database["public"]['Enums']["exercise_type"],"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -749,8 +749,11 @@ isOneToOne: false
 "content_import_columns":
 { Args: { "p_kind": string }; Returns: (string)[]
                            },
+"content_import_key":
+{ Args: { "p_kind": string,"p_row": Json }; Returns: string
+                           },
 "content_import_row_errors":
-{ Args: { "p_kind": string,"p_row": Json,"p_seen_slugs": (string)[] }; Returns: (string)[]
+{ Args: { "p_kind": string,"p_row": Json,"p_seen_keys": (string)[],"p_update_existing"?: boolean }; Returns: (string)[]
                            },
 "content_publish_blocker":
 { Args: { "p_entity": string,"p_row": Json }; Returns: string
@@ -822,7 +825,7 @@ isOneToOne: false
 { Args: { "p_value": string }; Returns: (string)[]
                            },
 "import_content":
-{ Args: { "p_kind": string,"p_rows": Json }; Returns: Json
+{ Args: { "p_kind": string,"p_rows": Json,"p_update_existing"?: boolean }; Returns: Json
                            },
 "is_known_timezone":
 { Args: { "p_name": string }; Returns: boolean
@@ -933,6 +936,9 @@ isOneToOne: false
 "staff_exercise_answer":
 { Args: { "p_exercise_id": string }; Returns: string
                            },
+"staff_exercise_answers":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "staff_list":
 { Args: Record<PropertyKey, never>; Returns: {
               "email": string,"role": Database["public"]['Enums']["staff_role"],"since": string,"user_id": string
@@ -956,7 +962,7 @@ isOneToOne: false
             }[]
                            },
 "validate_content_import":
-{ Args: { "p_kind": string,"p_rows": Json }; Returns: Json
+{ Args: { "p_kind": string,"p_rows": Json,"p_update_existing"?: boolean }; Returns: Json
                            },
 "verify_parent_pin":
 { Args: { "p_pin": string }; Returns: string

@@ -43,6 +43,9 @@ export default async function AdminImportPage({
     line: t('admin.import.line'),
     confirm: t('admin.import.confirm'),
     done: t('admin.import.done'),
+    update: t('admin.import.update'),
+    updateHint: t('admin.import.update.hint'),
+    updatedDetail: t('admin.import.updated'),
   };
 
   return (
@@ -105,6 +108,12 @@ export default async function AdminImportPage({
           </Link>
           <Link className="ol-button" href="/admin/export/exercise">
             {t('admin.export.exercise')}
+          </Link>
+          {/* Les leçons avaient un modèle d'import et pas de bouton d'export :
+              l'adresse existait, sans lien pour y mener (recette du
+              11 novembre 2026, n° 6). */}
+          <Link className="ol-button" href="/admin/export/lesson">
+            {t('admin.export.lesson')}
           </Link>
         </nav>
       </Card>

@@ -36,6 +36,7 @@ import { csvToObjects, parseCsv } from '@/lib/csv';
  * fait ici — avec la même convention que `packages/i18n`.
  */
 export interface ImportLabels {
+  updatedDetail?: string;
   file: string;
   fileHint: string;
   empty: string;
@@ -43,6 +44,9 @@ export interface ImportLabels {
   line: string;
   confirm: string;
   done: string;
+  /** « Mettre à jour les éléments déjà présents », et son explication. */
+  update: string;
+  updateHint: string;
 }
 
 /**
@@ -73,6 +77,8 @@ interface Report {
 
 interface ImportResult {
   imported: number;
+  created: number;
+  updated: number;
   rejected: { line: number; errors: string[] }[];
 }
 
@@ -94,6 +100,20 @@ export function ImportPanel({
   const [result, setResult] = useState<ImportResult | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  /*
+    METTRE À JOUR L'EXISTANT : décoché par défaut, et c'est une protection.
+
+    Un import qui écraserait sans qu'on l'ait demandé transforme le fichier de
+    la semaine dernière, réimporté par mégarde, en retour en arrière silencieux
+    sur tout le contenu. Coché, les lignes dont la clé existe déjà sont
+    remplacées — c'est ce qui rend l'aller-retour export / tableur / import
+    possible (recette du 11 novembre 2026, n° 6 à 8).
+
+    La case est lue DEUX fois : par la validation, qui dit alors « sera mise à
+    jour » au lieu de « déjà pris », et par l'import. Les deux doivent voir la
+    même valeur, sinon le rapport ne décrirait pas ce qui va se passer.
+  */
+  const [updateExisting, setUpdateExisting] = useState(false);
 
   async function onFile(file: File): Promise<void> {
     setReport(null);
@@ -114,6 +134,7 @@ export function ImportPanel({
       const { data, error } = await client.rpc('validate_content_import', {
         p_kind: kind,
         p_rows: parsed,
+        p_update_existing: updateExisting,
       });
 
       if (error) {
@@ -136,6 +157,7 @@ export function ImportPanel({
       const { data, error } = await client.rpc('import_content', {
         p_kind: kind,
         p_rows: rows,
+        p_update_existing: updateExisting,
       });
 
       if (error) {
@@ -167,6 +189,24 @@ export function ImportPanel({
         />
         <span className="ol-hint">{labels.fileHint}</span>
       </p>
+
+      {/* Changer la case après coup invalide le rapport : il décrivait l'autre
+          choix. On repart donc du fichier, que la personne resélectionne. */}
+      <span className="ol-check">
+        <input
+          checked={updateExisting}
+          disabled={busy}
+          id={`maj-${kind}`}
+          onChange={(event) => {
+            setUpdateExisting(event.target.checked);
+            setReport(null);
+            setResult(null);
+          }}
+          type="checkbox"
+        />
+        <label htmlFor={`maj-${kind}`}>{labels.update}</label>
+      </span>
+      <span className="ol-hint">{labels.updateHint}</span>
 
       <div aria-live="polite" role="status">
         {failure ? <p className="ol-alert ol-alert--error">{failure}</p> : null}
@@ -227,10 +267,20 @@ export function ImportPanel({
               labels.done,
               {
                 imported: result.imported,
+                created: result.created,
+                updated: result.updated,
                 rejected: result.rejected.length,
               },
               locale,
             )}
+          </p>
+        ) : null}
+
+        {/* Le détail n'apparaît QUE s'il y a eu des remplacements : sur un
+            import ordinaire, « dont 0 mis à jour » serait du bruit. */}
+        {result && result.updated > 0 && labels.updatedDetail ? (
+          <p className="ol-hint">
+            {fill(labels.updatedDetail, { updated: result.updated }, locale)}
           </p>
         ) : null}
       </div>
