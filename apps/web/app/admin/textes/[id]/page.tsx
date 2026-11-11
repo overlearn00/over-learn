@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { DeleteAction, PublishState, StatusActions, StatusTag } from '@/components/admin-nav';
 import { AdminShell } from '@/components/admin-shell';
-import { Card, FormStatus } from '@/components/ui';
+import { Card } from '@/components/ui';
 import { TextForm } from '@/components/text-form';
 import {
   allowedTransitions,
@@ -18,6 +18,7 @@ import {
 } from '@/lib/admin';
 import { textFormLabels } from '@/lib/admin-labels';
 import { getActiveSubjects } from '@/lib/content';
+import { noticeFrom } from '@/lib/form-state';
 import { getPage } from '@/lib/i18n';
 import { toLocalInput } from '@/lib/publish-at';
 import { getActiveLevels } from '@/lib/reference';
@@ -84,7 +85,6 @@ export default async function EditTextPage({
       t={t}
     >
       <h1>{t('admin.text.edit.title')}</h1>
-      <FormStatus errorKey={query.e} successKey={query.ok} t={t} />
 
       <Card>
         <h2>{textTitle(text, locale)}</h2>
@@ -135,6 +135,7 @@ export default async function EditTextPage({
             publishAt: toLocalInput(text.publishAt, state.timezone),
           }}
           labels={textFormLabels(t, state.timezone)}
+          notice={noticeFrom(t, query.e, query.ok)}
           lang={lang}
           levels={levels}
           media={media.map((item) => ({ value: item.id, label: mediaAlt(item, locale) }))}

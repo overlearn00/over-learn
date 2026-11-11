@@ -1,10 +1,11 @@
 import Link from 'next/link';
 import { ExerciseForm } from '@/components/exercise-form';
 import { AdminShell } from '@/components/admin-shell';
-import { Card, FormStatus } from '@/components/ui';
+import { Card } from '@/components/ui';
 import { listAdminTexts, textTitle } from '@/lib/admin';
 import { exerciseFormLabels } from '@/lib/admin-labels';
 import { getActiveSubjects } from '@/lib/content';
+import { noticeFrom } from '@/lib/form-state';
 import { getPage } from '@/lib/i18n';
 import { getActiveLevels } from '@/lib/reference';
 import { requireStaff } from '@/lib/staff';
@@ -45,7 +46,6 @@ export default async function NewExercisePage({
       t={t}
     >
       <h1>{t('admin.exercise.new.title')}</h1>
-      <FormStatus errorKey={e} successKey={ok} t={t} />
 
       <Card>
         <ExerciseForm
@@ -59,6 +59,7 @@ export default async function NewExercisePage({
             publishAt: '',
           }}
           labels={exerciseFormLabels(t, state.timezone)}
+          notice={noticeFrom(t, e, ok)}
           lang="fr"
           levels={levels}
           mode="create"

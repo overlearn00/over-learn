@@ -4,7 +4,7 @@ import { useActionState } from 'react';
 import { createExerciseAction, updateExerciseAction } from '@/app/admin/exercices/actions';
 import { EditorPreview, type PreviewField, type PreviewLabels } from '@/components/editor-preview';
 import { ActionStatus, Field, SelectField, Submit, TextArea } from '@/components/ui';
-import { EMPTY_FORM_STATE } from '@/lib/form-state';
+import { EMPTY_FORM_STATE, type Notice } from '@/lib/form-state';
 import { CHOICE_IDS, MAX_CHOICES, type ExerciseBody, type ExerciseType } from '@/lib/admin';
 
 /**
@@ -61,6 +61,7 @@ export function ExerciseForm({
   levels,
   texts,
   defaults,
+  notice,
   answer,
   canChangeType,
 }: {
@@ -81,6 +82,11 @@ export function ExerciseForm({
     publishAt: string;
   };
   answer: string | null;
+  /**
+   * Un message venu de l'adresse (`?ok=`, `?e=`). Il passe par ici pour qu'il
+   * n'y ait qu'UNE zone `aria-live` sur l'écran.
+   */
+  notice?: Notice | undefined;
   /**
    * Le TYPE est-il encore modifiable ?
    *
@@ -146,7 +152,12 @@ export function ExerciseForm({
         {defaults.id ? <input name="id" type="hidden" value={defaults.id} /> : null}
         <input name="lang" type="hidden" value={lang} />
 
-        <ActionStatus message={state.message} />
+        {/* UNE SEULE zone `aria-live` par écran : le message de l'adresse
+            passe par ici plutôt que d'en ouvrir une seconde. */}
+        <ActionStatus
+          kind={state.message ? 'error' : (notice?.kind ?? 'error')}
+          message={state.message ?? notice?.message ?? null}
+        />
 
         {mode === 'create' || lang === 'fr' ? null : (
           <p className="ol-alert ol-alert--info">{labels.frRequired}</p>

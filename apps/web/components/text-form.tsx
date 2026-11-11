@@ -4,7 +4,7 @@ import { useActionState } from 'react';
 import { createTextAction, updateTextAction } from '@/app/admin/textes/actions';
 import { EditorPreview, type PreviewField, type PreviewLabels } from '@/components/editor-preview';
 import { ActionStatus, Field, SelectField, Submit, TextArea } from '@/components/ui';
-import { EMPTY_FORM_STATE } from '@/lib/form-state';
+import { EMPTY_FORM_STATE, type Notice } from '@/lib/form-state';
 
 /**
  * FORMULAIRE DE TEXTE DE LECTURE, partagé par la création et la modification.
@@ -50,6 +50,7 @@ export function TextForm({
   themes,
   media,
   defaults,
+  notice,
   canChangeSlug = false,
 }: {
   mode: 'create' | 'update';
@@ -73,6 +74,11 @@ export function TextForm({
     publishAt: string;
   };
   canChangeSlug?: boolean;
+  /**
+   * Un message venu de l'adresse (`?ok=`, `?e=`). Il passe par ici pour qu'il
+   * n'y ait qu'UNE zone `aria-live` sur l'écran.
+   */
+  notice?: Notice | undefined;
 }) {
   const [state, action] = useActionState(
     mode === 'create' ? createTextAction : updateTextAction,
@@ -98,7 +104,12 @@ export function TextForm({
         {defaults.id ? <input name="id" type="hidden" value={defaults.id} /> : null}
         <input name="lang" type="hidden" value={lang} />
 
-        <ActionStatus message={state.message} />
+        {/* UNE SEULE zone `aria-live` par écran : le message de l'adresse
+            passe par ici plutôt que d'en ouvrir une seconde. */}
+        <ActionStatus
+          kind={state.message ? 'error' : (notice?.kind ?? 'error')}
+          message={state.message ?? notice?.message ?? null}
+        />
 
         {/* Le slug, la matière et le niveau ne se règlent qu'en français : une
             traduction traduit des phrases, elle ne range pas un texte. */}

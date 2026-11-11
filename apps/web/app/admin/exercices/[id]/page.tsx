@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation';
 import { DeleteAction, PublishState, StatusActions, StatusTag } from '@/components/admin-nav';
 import { ExerciseForm } from '@/components/exercise-form';
 import { AdminShell } from '@/components/admin-shell';
-import { Card, FormStatus } from '@/components/ui';
+import { Card } from '@/components/ui';
 import {
   allowedTransitions,
   EDIT_LANGS,
@@ -20,6 +20,7 @@ import {
 } from '@/lib/admin';
 import { exerciseFormLabels } from '@/lib/admin-labels';
 import { getActiveSubjects } from '@/lib/content';
+import { noticeFrom } from '@/lib/form-state';
 import { getPage } from '@/lib/i18n';
 import { toLocalInput } from '@/lib/publish-at';
 import { getActiveLevels } from '@/lib/reference';
@@ -88,7 +89,6 @@ export default async function EditExercisePage({
       t={t}
     >
       <h1>{t('admin.exercise.edit.title')}</h1>
-      <FormStatus errorKey={query.e} successKey={query.ok} t={t} />
 
       <Card>
         <h2>{t(`admin.type.${exercise.type}`)}</h2>
@@ -138,6 +138,7 @@ export default async function EditExercisePage({
             publishAt: toLocalInput(exercise.publishAt, state.timezone),
           }}
           labels={exerciseFormLabels(t, state.timezone)}
+          notice={noticeFrom(t, query.e, query.ok)}
           lang={lang}
           levels={levels}
           mode="update"
