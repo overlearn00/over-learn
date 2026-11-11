@@ -139,8 +139,10 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       **Non livré** : l'adresse de contact de la page établissements (aucune
       n'existe — en inventer une publierait une adresse morte), et la FAQ en
       table ordonnée, qui appartient à la phase F
-- [ ] **Phase D — application de l'élève** (branche `feat/design-v2-app-enfant`,
-      PR ouverte, aucune migration donc fusionnable sans audit) : accueil en
+- [x] 2026-11-10 — **Phase D — application de l'élève** (branche
+      `feat/design-v2-app-enfant`, PR 15, aucune migration donc fusionnée sans
+      audit — **fusion en local** dans `main`, commit de fusion signé
+      `overlearn00`) : accueil en
       deux colonnes avec colonne latérale (avatar, série, badges), menu de
       profil derrière l'avatar et le prénom, exercice en mode focus (barre
       d'avancement, cartes de réponse de 56 px et plus numérotées 1-4 avec le
@@ -209,8 +211,10 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       qui demande une session de famille connectée sur la production — à faire
       depuis le navigateur d'Ibrahima, en comptant simplement le temps entre le
       clic et le panneau de retour
-- [ ] **Finitions de la phase D** (branche `fix/phase-d-finitions`, PR
-      ouverte, **arrêtée pour l'audit** : deux migrations). Brief recopié dans
+- [x] 2026-11-10 — **Finitions de la phase D** (branche
+      `fix/phase-d-finitions`, PR 19, arrêtée pour l'audit — deux migrations —
+      puis **fusionnée en local** dans `main`, commit de fusion signé
+      `overlearn00`). Brief recopié dans
       `docs/brief-phase-d-finitions.md`. Pluriels dans `t()` (forme ICU
       `{count, plural, one {…} other {…}}`, règle de la langue par
       `Intl.PluralRules`, sept tests unitaires) et 38 textes passés à cette
@@ -221,8 +225,10 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       (`avatar_message_today`), seulement le jour de la famille où il a été
       posé. Les clés `.one` ne sont plus lues : à supprimer depuis
       l'administration si Aïda le souhaite
-- [ ] **Phase E — espace parent** (branche `feat/design-v2-espace-parent`, PR
-      20, **arrêtée pour l'audit** : une migration de textes). Brief recopié
+- [x] 2026-11-10 — **Phase E — espace parent** (branche
+      `feat/design-v2-espace-parent`, PR 20, arrêtée pour l'audit — une
+      migration de textes — puis **fusionnée en local** dans `main`, commit de
+      fusion signé `overlearn00`). Brief recopié
       dans `docs/brief-phase-e-et-formules.md`. Une carte par enfant (dernière
       série, série en cours, un anneau par matière lu dans `child_metrics`,
       derniers badges), écran du code parental qui dit où l'on va et pourquoi
