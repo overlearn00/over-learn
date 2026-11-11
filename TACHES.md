@@ -368,6 +368,29 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       migrations ne pouvaient pas coexister
 - [ ] **Créer le compte Stripe en mode test** (Ibrahima) : seul parcours qui
       n'est pas vérifié de bout en bout — voir « phase 2, finitions »
+- [x] 2026-11-11 — **Recette manuelle de bout en bout sur la Recette en ligne**
+      (`docs/recette-manuelle-2026-11-11.md`, brief recopié dans
+      `docs/brief-recette-manuelle.md`). 62 vérifications, 19 anomalies :
+      1 bloquant, 11 gênants, 7 cosmétiques. Les douze enregistrements `[QA]`
+      créés ont été archivés, sauf deux que l'administration ne sait pas retirer
+- [ ] **Corriger le bloquant de la recette : un exercice refusé par la base
+      arrête la série d'un enfant.** Quand la validation d'une réponse échoue
+      (`OL012`), l'écran dit « Cet exercice n'est pas disponible. » et ne
+      propose que « Terminer », qui abandonne toute la série. Il faut sauter la
+      question et continuer. Chemin atteignable par une vraie famille dès qu'un
+      exercice est dépublié ou archivé pendant qu'un enfant y répond
+- [ ] **Corriger la fuite de brouillons en mode enfant pour l'équipe.**
+      `listExercises` (`apps/web/lib/content.ts`) ne filtre pas sur `status` et
+      s'en remet à la RLS ; or `exercises_write_staff` est déclarée `for all`,
+      donc un `admin` ou un `editor` lit tous les exercices, y compris depuis
+      les écrans de l'enfant. Les écrans clients doivent filtrer eux-mêmes
+- [ ] **Les dix autres corrections de la recette** : formulaire de contenu vidé
+      à chaque refus, écran de modification sans type / matière / niveau / texte
+      rattaché, aller-retour export → réimport impossible pour les trois types,
+      `/admin/export/lesson` qui sert les exercices, leçon importable tronquée,
+      journal sans les créations ni les restaurations, `publish_at` non exposé,
+      historique sans heure ni auteur, mauvaise réponse invisible dans « Mes
+      progrès ». Détail et gravité dans le rapport
 
 ## Fait
 
