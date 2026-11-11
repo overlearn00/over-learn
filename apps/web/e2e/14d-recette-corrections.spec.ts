@@ -16,6 +16,12 @@ import {
  * Ce fichier existe pour qu'aucun d'eux ne revienne en silence.
  *
  * Les comptes viennent du jeu de démonstration, comme ailleurs.
+ *
+ * POURQUOI « 14d » ET NON « 18 ». Playwright joue les fichiers dans l'ordre
+ * alphabétique, et `15-contenu-demo.spec.ts` EFFACE le contenu de
+ * démonstration — le sien dit d'ailleurs qu'il doit tourner en dernier.
+ * Nommé « 18 », ce fichier passait après lui : le niveau 4e n'avait plus un
+ * seul exercice publié, et la carte « Commencer » n'apparaissait jamais.
  */
 
 const EDITOR = 'editeur@overlearn.test';

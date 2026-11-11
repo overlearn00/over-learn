@@ -60,3 +60,34 @@ export function refused(
 ): FormState {
   return { message, values, revision: previous.revision + 1 };
 }
+
+/**
+ * UN MESSAGE VENU DE L'ADRESSE, et non de la réponse d'une action.
+ *
+ * Pourquoi cette pièce existe. Les écrans qui portent un formulaire client ont
+ * DEUX sources de message : la redirection d'un geste précédent (`?ok=`,
+ * `?e=`) et la réponse de l'action en cours. Chacune avait sa propre zone
+ * `aria-live`, donc deux sur la même page — ce que `FormStatus` interdit en
+ * toutes lettres depuis la phase 1 : « un lecteur d'écran les annoncerait en
+ * concurrence ».
+ *
+ * Un test de bout en bout l'a attrapé avant que quiconque ne l'entende : sur
+ * `/connexion`, le message « Compte supprimé » et la zone vide du formulaire
+ * cohabitaient. Le formulaire porte donc la SEULE zone, et reçoit ce qui vient
+ * de l'adresse.
+ */
+export interface Notice {
+  message: string;
+  kind: 'error' | 'success';
+}
+
+/** Le message de l'adresse, résolu côté serveur. `undefined` s'il n'y en a pas. */
+export function noticeFrom(
+  t: (key: string) => string,
+  errorKey?: string | undefined,
+  successKey?: string | undefined,
+): Notice | undefined {
+  if (errorKey) return { message: t(errorKey), kind: 'error' };
+  if (successKey) return { message: t(successKey), kind: 'success' };
+  return undefined;
+}

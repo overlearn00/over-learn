@@ -3,7 +3,7 @@
 import { useActionState } from 'react';
 import { signInAction } from '@/app/auth/actions';
 import { ActionStatus, Field, Submit } from '@/components/ui';
-import { EMPTY_FORM_STATE } from '@/lib/form-state';
+import { EMPTY_FORM_STATE, type Notice } from '@/lib/form-state';
 
 /**
  * LE FORMULAIRE DE CONNEXION.
@@ -28,14 +28,33 @@ export interface SignInLabels {
   submit: string;
 }
 
-export function SignInForm({ labels, next }: { labels: SignInLabels; next: string }) {
+export function SignInForm({
+  labels,
+  next,
+  notice,
+}: {
+  labels: SignInLabels;
+  next: string;
+  /**
+   * Un message venu de l'adresse (`?ok=`, `?e=`), par exemple après une
+   * suppression de compte. Il passe par ici pour qu'il n'y ait qu'UNE zone
+   * `aria-live` sur l'écran : deux se feraient concurrence au lecteur
+   * d'écran.
+   */
+  notice?: Notice | undefined;
+}) {
   const [state, action] = useActionState(signInAction, EMPTY_FORM_STATE);
 
   return (
     <form action={action} className="ol-stack ol-stack--tight">
       <input name="next" type="hidden" value={next} />
 
-      <ActionStatus message={state.message} />
+      {/* La réponse de l'action passe devant le message de l'adresse : elle
+          décrit ce qui vient de se passer. */}
+      <ActionStatus
+        kind={state.message ? 'error' : (notice?.kind ?? 'error')}
+        message={state.message ?? notice?.message ?? null}
+      />
 
       {/*
         `key` sur le champ d'adresse : sans elle, React garde le noeud existant

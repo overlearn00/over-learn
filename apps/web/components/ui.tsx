@@ -291,10 +291,16 @@ export function Card({ children }: { children: ReactNode }) {
  * Toujours présent dans le document, même vide : un élément `aria-live` ajouté
  * après coup n'est pas annoncé par les lecteurs d'écran.
  */
-export function ActionStatus({ message }: { message: string | null }) {
+export function ActionStatus({
+  message,
+  kind = 'error',
+}: {
+  message: string | null;
+  kind?: 'error' | 'success';
+}) {
   return (
     <div aria-live="polite" role="status">
-      {message ? <p className="ol-alert ol-alert--error">{message}</p> : null}
+      {message ? <p className={`ol-alert ol-alert--${kind}`}>{message}</p> : null}
     </div>
   );
 }

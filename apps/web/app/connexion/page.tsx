@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { AuthPanel } from '@/components/auth-panel';
 import { Shell } from '@/components/shell';
 import { SignInForm } from '@/components/sign-in-form';
-import { FormStatus } from '@/components/ui';
+import { noticeFrom } from '@/lib/form-state';
 import { getPage } from '@/lib/i18n';
 import { internalPath } from '@/lib/safe-next';
 import { getOptionalUser } from '@/lib/session';
@@ -31,8 +31,6 @@ export default async function SignInPage({
     <Shell brandPanel={<AuthPanel t={t} />} client={client} locale={locale} narrow t={t}>
       <h1>{t('auth.signIn.title')}</h1>
 
-      <FormStatus errorKey={e} successKey={ok} t={t} />
-
       <SignInForm
         labels={{
           email: t('common.email'),
@@ -40,6 +38,7 @@ export default async function SignInPage({
           submit: t('auth.signIn.submit'),
         }}
         next={next ? internalPath(next, '') : ''}
+        notice={noticeFrom(t, e, ok)}
       />
 
       <nav className="ol-row">
