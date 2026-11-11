@@ -24,6 +24,7 @@ export async function Shell({
   t,
   signedIn = false,
   childMode = false,
+  locked = false,
   narrow = false,
   accountName,
   staffRole,
@@ -37,6 +38,8 @@ export async function Shell({
   t: Translator;
   signedIn?: boolean;
   childMode?: boolean;
+  /** Écran de verrou : la barre ne propose plus aucune zone fermée. */
+  locked?: boolean;
   narrow?: boolean;
   /** Nom affiché du compte, à défaut son adresse : le menu du compte s'en sert. */
   accountName?: string | null | undefined;
@@ -72,6 +75,7 @@ export async function Shell({
         childMode={childMode}
         languages={languages}
         locale={locale}
+        locked={locked}
         signedIn={signedIn}
         staffRole={staffRole}
         status={status}

@@ -23,6 +23,7 @@ import { signOutAction } from '@/app/actions';
  * déconnecter son parent. La sortie du mode enfant passe par le code parental.
  */
 export function AccountMenu({
+  locked = false,
   t,
   name,
   staffRole,
@@ -30,6 +31,15 @@ export function AccountMenu({
   t: Translator;
   name?: string | null | undefined;
   staffRole?: string | null | undefined;
+  /**
+   * Écran de verrou : le menu ne propose plus aucune zone.
+   *
+   * Relevé à la recette du 11 novembre — l'écran du code parental gardait
+   * « Espace parent », « Réglages » et l'administration dans sa barre, alors
+   * qu'ils ramènent tous au verrou. Proposer une porte fermée n'aide personne.
+   * La déconnexion, elle, reste : c'est la seule sortie honnête.
+   */
+  locked?: boolean;
 }) {
   return (
     <details className="ol-menu">
@@ -40,26 +50,30 @@ export function AccountMenu({
       </summary>
 
       <div className="ol-menu__panel">
-        <Link className="ol-menu__item" href="/espace-parent">
-          <Icon name="dashboard" />
-          {t('nav.parentArea')}
-        </Link>
+        {locked ? null : (
+          <>
+            <Link className="ol-menu__item" href="/espace-parent">
+              <Icon name="dashboard" />
+              {t('nav.parentArea')}
+            </Link>
 
-        <Link className="ol-menu__item" href="/espace-parent/reglages">
-          <Icon name="settings" />
-          {t('settings.title')}
-        </Link>
+            <Link className="ol-menu__item" href="/espace-parent/reglages">
+              <Icon name="settings" />
+              {t('settings.title')}
+            </Link>
 
-        {/* L'entrée vers l'administration n'apparaît que pour un compte qui a un
+            {/* L'entrée vers l'administration n'apparaît que pour un compte qui a un
             rôle. Ce n'est pas la barrière — `is_staff()` en base l'est, et elle
             exige en plus le second facteur — mais afficher un lien que la base
             refusera n'apprendrait rien d'utile à personne. */}
-        {staffRole ? (
-          <Link className="ol-menu__item" href="/admin">
-            <Icon name="security" />
-            {t('admin.title')}
-          </Link>
-        ) : null}
+            {staffRole ? (
+              <Link className="ol-menu__item" href="/admin">
+                <Icon name="security" />
+                {t('admin.title')}
+              </Link>
+            ) : null}
+          </>
+        )}
 
         <form action={signOutAction}>
           <button className="ol-menu__item" type="submit">
