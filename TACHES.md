@@ -420,6 +420,15 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       de ce qui n'a servi à personne (n° 18), la recherche de famille sans
       résultat tracée sans l'adresse (n° 20), le verrou du code annoncé à
       l'essai qui le pose (n° 22) et la formulation de « Code oublié » (n° 24)
+- [ ] **Faire tourner les tests e2e dans l'image officielle Playwright.**
+      Le 2026-11-11, quatre runs ont échoué d'affilée sans qu'une ligne de code
+      soit en cause : les runners GitHub n'atteignaient plus les miroirs apt
+      (« Temporary failure resolving security.ubuntu.com »), et
+      `playwright install --with-deps` s'arrêtait avant le premier test.
+      L'image `mcr.microsoft.com/playwright` porte déjà le navigateur et ses
+      dépendances système : le job n'aurait plus rien à télécharger chez
+      Ubuntu. Demandé par Ibrahima le 2026-11-11, **à ne pas démarrer** sans
+      son accord
 - [ ] **Nettoyer les deux traces `[QA]` de la recette** — l'exercice brouillon
       `4b10c91c-df96-494c-b886-d760e9b86634` et la formule
       `qa-recette-manuelle`. Impossible tant que rien ne se supprimait ; les
