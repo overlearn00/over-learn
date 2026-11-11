@@ -87,6 +87,12 @@ const NOW_ALLOWED_FILES = [
   // que partout ailleurs. Proposer de revoir une question retirée mènerait
   // dans l'impasse que le n° 1 vient de corriger.
   'supabase/migrations/20261111141000_child_to_review.sql',
+  // Audit de la PR 26 (point 4) : `record_attempt` est redéfinie pour que les
+  // sauts ne consomment plus d'essai. Elle reprend la même porte de
+  // publication, donc le même now() et la même raison — une publication est
+  // globale, et un compte de test décalé ne doit pas répondre à un exercice
+  // non encore publié.
+  'supabase/migrations/20261111141400_audit_hardening.sql',
   // Textes légaux, phase 3b : `publish_legal_document` horodate avec
   // l'horloge RÉELLE. Une publication de CGU est GLOBALE et juridiquement
   // opposable ; si elle suivait app_now, un compte de test décalé lirait un

@@ -794,6 +794,9 @@ isOneToOne: false
 "exercise_choices_consistent":
 { Args: { "p_content": Json,"p_correct_choice_id": string }; Returns: boolean
                            },
+"exercise_is_blank":
+{ Args: { "p_exercise_id": string }; Returns: boolean
+                           },
 "exercise_is_untouched":
 { Args: { "p_exercise_id": string }; Returns: boolean
                            },

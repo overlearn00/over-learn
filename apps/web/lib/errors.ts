@@ -8,7 +8,7 @@ import type { AuthError, PostgrestError } from '@over-learn/db';
  * avec un nom de contrainte — et un parent n'a pas à le lire. On traduit donc
  * un CODE en clé `ui_strings`, et c'est la base qui porte la phrase.
  *
- * Les codes OL001…OL065 sont les nôtres : ils viennent des fonctions et des
+ * Les codes OL001…OL066 sont les nôtres : ils viennent des fonctions et des
  * triggers de la base, et ont chacun leur clé `error.OLxxx`.
  */
 
@@ -59,6 +59,7 @@ const OWN_CODES = new Set([
   // Questions fréquentes : déplacement impossible.
   'OL064',
   'OL065',
+  'OL066',
 ]);
 
 /** Codes GoTrue (authentification) et leur clé de texte. */

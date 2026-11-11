@@ -37,6 +37,8 @@ import { csvToObjects, parseCsv } from '@/lib/csv';
  */
 export interface ImportLabels {
   updatedDetail?: string;
+  /** « N contenus publiés seront modifiés en ligne. » */
+  publishedWarning?: string;
   file: string;
   fileHint: string;
   empty: string;
@@ -72,6 +74,14 @@ interface Report {
   total: number;
   valid: number;
   rejected: number;
+  /**
+   * Combien de contenus DÉJÀ PUBLIÉS seraient modifiés.
+   *
+   * Compté par la base, pas ici : c'est elle qui sait quel statut porte chaque
+   * clé. Une mise à jour part en ligne tout de suite, sans repasser par une
+   * relecture — et l'aperçu doit le dire avant le clic, pas après.
+   */
+  published_updates: number;
   rows: ReportRow[];
 }
 
@@ -228,6 +238,14 @@ export function ImportPanel({
                 locale,
               )}
             </p>
+
+            {/* L'avertissement AVANT la liste des refus et avant le bouton :
+                c'est la seule information qui peut faire changer d'avis. */}
+            {report.published_updates > 0 && labels.publishedWarning ? (
+              <p className="ol-alert ol-alert--info">
+                {fill(labels.publishedWarning, { count: report.published_updates }, locale)}
+              </p>
+            ) : null}
 
             {report.rejected > 0 ? (
               <ul className="ol-list">

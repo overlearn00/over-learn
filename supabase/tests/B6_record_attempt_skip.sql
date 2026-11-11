@@ -11,11 +11,15 @@
 --   * laisser une question sautée entrer dans les chiffres ;
 --   * accepter un geste sur un exercice qui n'a jamais existé ;
 --   * bloquer un saut parce que les essais sont épuisés — ce qui ramènerait
---     exactement l'impasse qu'on corrige.
+--     exactement l'impasse qu'on corrige ;
+--   * compter un saut comme un essai consommé (audit de la PR 26, point 4) :
+--     il mangerait un essai, décalerait le numéro de la réponse suivante —
+--     donc « trouvée du premier coup » — et révélerait la bonne réponse plus
+--     tôt que prévu.
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(8);
+select plan(12);
 
 -- ------------------------------------------------------------- fixtures
 insert into auth.users (
@@ -39,6 +43,11 @@ insert into public.exercises (
    'a', 'published'),
   ('00000000-0000-4000-8000-0000000b6e02', 'reformulation', 'francais', 'ce2',
    '{"fr":{"prompt":"Q2.","choices":[{"id":"a","label":"Bonne"},{"id":"b","label":"Autre"}],"explanation":"Parce que a."}}',
+   'a', 'published'),
+  -- Celle qui sera sautée PUIS répondue : le saut ne doit lui coûter aucun
+  -- essai (audit de la PR 26, point 4).
+  ('00000000-0000-4000-8000-0000000b6e03', 'reformulation', 'francais', 'ce2',
+   '{"fr":{"prompt":"Sautee puis repondue.","choices":[{"id":"a","label":"Bonne"},{"id":"b","label":"Autre"}],"explanation":"Parce que a."}}',
    'a', 'published');
 
 insert into public.attempt_sessions (id, child_id, kind, subject_code, level_code, started_at) values
@@ -174,6 +183,51 @@ select lives_ok(
       0, 0, null, 'skipped'
     )$$,
   'Une question dont les essais sont épuisés peut encore être sautée'
+);
+
+-- ======================= UN SAUT N'EST PAS UN ESSAI (audit PR 26, point 4)
+-- Une question neuve, sautée puis répondue. Avant, le saut occupait le premier
+-- essai : la réponse devenait la deuxième, « trouvée du premier coup » était
+-- perdue, et un essai de moins restait.
+select is(
+  public.record_attempt(
+    '00000000-0000-4000-8000-0000000b6501',
+    '00000000-0000-4000-8000-0000000b6e03',
+    null, 0, 0, null, 'skipped'
+  ) ->> 'outcome',
+  'skipped',
+  'Une question publiée peut être sautée aussi : c''est le même geste'
+);
+
+-- La bonne réponse n'est PAS révélée par un saut : la question n'a pas été
+-- réglée, elle a été écartée.
+select is(
+  public.settled_exercise_answer(
+    '00000000-0000-4000-8000-0000000b6501',
+    '00000000-0000-4000-8000-0000000b6e03'
+  ),
+  null,
+  'Un saut ne révèle pas la bonne réponse : ce n''est pas un essai consommé'
+);
+
+select is(
+  (public.record_attempt(
+     '00000000-0000-4000-8000-0000000b6501',
+     '00000000-0000-4000-8000-0000000b6e03',
+     'b'
+   ) ->> 'attempt_no')::integer,
+  1,
+  'La réponse qui suit un saut est le PREMIER essai, pas le second'
+);
+
+select is(
+  (public.record_attempt(
+     '00000000-0000-4000-8000-0000000b6501',
+     '00000000-0000-4000-8000-0000000b6e03',
+     'a'
+   ) ->> 'attempt_no')::integer,
+  2,
+  'Et le second essai reste possible : le saut n''en a mangé aucun'
 );
 
 select * from finish();

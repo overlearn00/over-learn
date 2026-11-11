@@ -46,6 +46,7 @@ export default async function AdminImportPage({
     update: t('admin.import.update'),
     updateHint: t('admin.import.update.hint'),
     updatedDetail: t('admin.import.updated'),
+    publishedWarning: t('admin.import.publishedWarning'),
   };
 
   return (
