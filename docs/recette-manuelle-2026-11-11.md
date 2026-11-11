@@ -167,6 +167,29 @@ référence du design).
 | D. Enfant | Page d'aide et liens téléphoniques | OK | 119, 3114 et 15, chacun en `tel:` (`tel:119`, `tel:3114`, `tel:15`), avec la phrase « Over'learn ne lit pas ce que tu écris et ne prévient personne à ta place ». | — | — |
 | D. Enfant | **Une mauvaise réponse ne laisse aucune trace dans « Mes progrès »** | KO | Après la séance : « Questions répondues 5 · Bonnes réponses 5 · Bonnes réponses sans aide 5 », soit 100 %. Or une question a été manquée deux fois de suite et sa réponse révélée. Les nombres sont cohérents entre eux si l'on compte le meilleur résultat par exercice, mais l'écran ne peut alors jamais montrer « ce qui reste à revoir » — ce que le site public promet pourtant au parent. | gênant | — |
 | D. Enfant | Accueil enfant à 375 px | OK | `scrollWidth` = `clientWidth` = 375, aucun débordement, barre de navigation basse à quatre entrées, un seul accent corail sur « Faire une autre série ». | — | — |
+| C. Famille jetable | Ouverture des outils de simulation | OK | `simulation_enabled` passé à vrai depuis `/admin/reglages` sur l'accord explicite d'Ibrahima — « Modifications enregistrées. » — puis **remis à faux à la fin de la recette**. L'écran `/admin/simulation` s'ouvre alors et affiche son avertissement : « Ces outils ne touchent QUE des comptes de test… c'est la base qui le refuse, pas cet écran. » | — | — |
+| C. Famille jetable | Création de la famille de test | OK | « [QA] Famille de recette », adresse sur le domaine réservé `@test.overlearn.fr`, deux enfants « [QA] Nina » (CE2) et « [QA] Tom » (Quatrième). Le mot de passe a été tapé par Ibrahima : la règle du brief interdit que j'en saisisse un. | — | — |
+| C. Famille jetable | Garde du domaine réservé | non testable | Le réglage `test_account_email_domains` vaut `@test.overlearn.fr,.test` et l'écran dit qu'une adresse hors de ces domaines est refusée. Le refus n'a pas été éprouvé : le formulaire ne peut pas être envoyé sans mot de passe, que je ne tape pas. | — | — |
+| C. Famille jetable | Libellé des domaines acceptés | KO | La phrase d'aide affiche la valeur brute du réglage : « elles doivent finir par @test.overlearn.fr,.test ». La virgule sépare deux suffixes mais se lit comme un seul domaine mal écrit. | cosmétique | — |
+| C. Famille jetable | **L'onboarding n'est pas joignable par ce chemin** | KO | L'écran l'annonce : « Le compte est créé avec son consentement et son code parental déjà posés, pour que le testeur arrive directement sur le choix du joueur. » Le parcours demandé au brief — consentement horodaté, version des CGU acceptée, création du code parental — **ne peut donc pas être éprouvé** avec une famille de simulation, et les inscriptions publiques sont fermées. Il n'existe aujourd'hui aucun moyen de rejouer l'accueil d'une famille neuve sur cet environnement. | gênant | — |
+| C. Famille jetable | Déplacement de l'heure | OK | Décalage « 7 » : date réelle 11 novembre 2026 à 02:39, **date simulée 18 novembre 2026 à 02:39**, « 7 jours » appliqués. L'écran affiche les deux dates côte à côte, et la simulée vient de `app_now`, donc de la logique métier elle-même. « Revenir à l'heure réelle » ramène proprement à 0 jour. La valeur est bien absolue, comme l'écran le dit. | — | — |
+| C. Famille jetable | Vue « Voir comme l'enfant » | OK | `/admin/simulation/enfant/[id]` : « Lecture seule. Vous ne jouez pas à la place de l'enfant : cette page est un instantané rendu par la base. » Date simulée, questions répondues, bonnes réponses, jours avec au moins une réponse, avatar et badges. Cohérent avec un compte neuf (tout à zéro). | — | — |
+| C. Famille jetable | « Qui joue ? » | OK | Les deux enfants de test sont proposés avec leur niveau, et un lien « Espace parent ». | — | — |
+| C. Famille jetable | Espace parent d'un compte neuf | OK | Les deux profils, « Pas encore de série. », et chaque matière « Pas encore commencé ». Accessible **sans code** tant que le mode enfant n'a pas été ouvert sur l'appareil : c'est exactement ce que le verrou annonce. | — | — |
+| C. Famille jetable | Ajouter un enfant | OK | Le formulaire ne demande que **le prénom et le niveau scolaire**, conformément à la règle du projet. « Profil enregistré. » | — | — |
+| C. Famille jetable | **La limite d'enfants annoncée n'est pas celle qui s'applique** | KO | L'accueil public et la page d'abonnement affichent « Jusqu'à 2 enfants par compte », et le compte en avait déjà deux : le troisième a pourtant été créé sans difficulté. Deux nombres cohabitent — celui montré vient de `access.tier_child_count ?? 2` (`apps/web/app/espace-parent/abonnement/page.tsx`), celui appliqué est `app_settings.max_children_per_account`, **qui vaut 6** et que tient un trigger (`OL002`). Le site annonce donc une limite commerciale que le produit n'applique pas. | gênant | — |
+| C. Famille jetable | Modifier et supprimer un enfant | OK | Renommage et changement de niveau enregistrés (« Profil enregistré. »). La suppression est sur le même écran, précédée de « Sa progression sera effacée et ne pourra pas être retrouvée. » → « Profil supprimé. », et l'enfant disparaît de la liste. | — | — |
+| C. Famille jetable | Page d'abonnement | OK | « Aucun abonnement », « Essai gratuit jusqu'au 18 novembre 2026 » (sept jours), la formule lue dans `plans` avec son prix et ses trois promesses, et les mentions de résiliation et de rétractation. « Le paiement n'est pas encore branché. L'accès reste ouvert pendant l'essai. » | — | — |
+| C. Famille jetable | Réglages du compte | OK | Adresse du compte, nom affiché, langue ; sécurité avec changement de mot de passe (dix caractères minimum) et de code parental ; « Zone sensible » pour la suppression du compte, protégée par une case à cocher **et** la saisie du mot SUPPRIMER. | — | — |
+| C. Famille jetable | Écran « Code oublié », les deux états | OK | La sortie de secours est saine, et les **deux** états ont été vus. Connexion de moins de cinq minutes (`FRESH_LOGIN_SECONDS = 300`) : le formulaire « Nouveau code / Confirmer le code » s'affiche. Au-delà : plus aucun champ, mais « Par sécurité, reconnectez-vous pour faire cette action. » et un bouton « Me reconnecter maintenant ». C'est GoTrue qui vérifie le mot de passe, jamais l'application. La page est volontairement accessible sans le code — sinon la sortie de secours n'en serait pas une — et c'est la fraîcheur de la connexion qui la protège. | — | — |
+| C. Famille jetable | Formulation de « Code oublié » | KO | La phrase dit « saisissez le mot de passe du compte », mais aucun champ de mot de passe n'est affiché : c'est la fraîcheur de la connexion qui en tient lieu. Le parent cherche un champ qui n'existe pas. | cosmétique | — |
+| C. Famille jetable | Mode enfant, niveau sans contenu | OK | L'enfant de CE2 voit « Rien de nouveau aujourd'hui. Tu peux relire un cours. » — l'écran est honnête plutôt que vide, et cela recoupe les 34 cases vides de la grille de couverture. | — | — |
+| C. Famille jetable | **Contre-épreuve du défaut des brouillons** | OK | Ce compte n'appartient pas à l'équipe. Pour l'enfant de Quatrième, la carte annonce « 2 questions » et la série affiche « Question 1 sur 2 » : **les deux nombres coïncident**, et seuls les exercices publiés apparaissent. L'écart 4 contre 5 observé sur le compte d'Ibrahima venait donc bien du privilège de lecture de l'équipe, pas du constructeur de série. Le diagnostic est confirmé par contraste. | — | — |
+| C. Famille jetable | Badge gagné sur un compte de test | OK | Une bonne réponse → « 1 badge gagné sur 6 », « Premier pas · Gagné », et « Mes progrès » affiche 1 question répondue, 1 bonne réponse, série 1 jour. Chiffres exacts. | — | — |
+| C. Famille jetable | Verrou parental après le mode enfant | OK | Une fois le mode enfant ouvert, `/espace-parent`, `/espace-parent/reglages`, `/espace-parent/enfants` et `/espace-parent/abonnement` renvoient tous sur `/espace-parent/verrou?next=…`. Aucune route parent n'échappe au code. | — | — |
+| C. Famille jetable | Mauvais codes jusqu'à la limite | OK | Cinq essais faux. Règle lue en base (`20261106140100_parent_pin_rate_limit.sql`) : cinq échecs verrouillent **quinze minutes**, sur l'heure applicative. À l'essai suivant, l'écran affiche « Trop d'essais. Le code est bloqué pour quinze minutes. » (`error.OL001`), et **le bon code est refusé lui aussi** : le verrou est réel. | — | — |
+| C. Famille jetable | Le verrou n'est annoncé qu'au coup d'après | KO | Le cinquième essai, celui qui déclenche le blocage, affiche encore « Code incorrect. » tout court. Le parent n'apprend qu'il est bloqué, et pour combien de temps, qu'en réessayant une sixième fois. | cosmétique | — |
+| C. Famille jetable | Liens de la barre sur l'écran de verrou | KO | L'écran de verrou conserve les liens « Espace parent » et « Réglages » de la barre du haut : ils sont proposés alors qu'ils ramènent tous au verrou. | cosmétique | — |
 | G. Contrôles négatifs | Mode enfant : URLs d'administration | OK | Depuis le mode enfant, `/admin`, `/admin/familles` et `/espace-parent` renvoient tous sur `/espace-parent/verrou?next=…`, avec un texte qui dit ce qu'on ouvre (« Vous ouvrez l'administration. », « Vous ouvrez l'espace parent. ») et pourquoi le code est demandé. | — | — |
 
 ---
@@ -198,56 +221,75 @@ référence du design).
    et Aïda le sont dès qu'ils essaient l'application sur leurs propres enfants.
    Les écrans de l'enfant devraient filtrer `status = 'published'` eux-mêmes,
    plutôt que de s'en remettre à une politique écrite pour l'administration.
+   **Confirmé par contre-épreuve** sur la famille de test, qui n'appartient pas
+   à l'équipe : carte « 2 questions », série « Question 1 sur 2 », les deux
+   nombres coïncident et aucun brouillon n'apparaît.
 
-3. **Le formulaire de contenu est vidé à chaque refus de validation.** Exercices
+3. **La limite d'enfants annoncée n'est pas celle qui s'applique.** Le site et
+   la page d'abonnement disent « Jusqu'à 2 enfants par compte » ; un troisième
+   profil se crée sans résistance. Le nombre affiché vient de
+   `access.tier_child_count ?? 2`, le nombre appliqué est
+   `app_settings.max_children_per_account`, qui vaut **6**. Soit la limite
+   commerciale doit être tenue, soit la phrase doit dire le vrai nombre.
+
+4. **Le formulaire de contenu est vidé à chaque refus de validation.** Exercices
    et textes. Aïda qui écrit un exercice long et manque une règle retape tout.
-4. **L'écran de modification d'un exercice n'offre ni type, ni matière, ni
+5. **L'écran de modification d'un exercice n'offre ni type, ni matière, ni
    niveau, ni texte rattaché** ; celui d'un texte n'offre ni identifiant
    d'adresse, ni matière, ni niveau. Une erreur de cadrage ne se corrige pas :
    elle se retape. Vu en vrai : un exercice rattaché par erreur à un brouillon
    est devenu définitivement non publiable.
-5. **L'aller-retour export → réimport ne fonctionne pour aucun des trois
+6. **L'aller-retour export → réimport ne fonctionne pour aucun des trois
    types**, alors que l'écran le promet. Textes : tout est refusé en doublon,
    l'import crée mais ne met jamais à jour. Exercices : tout est refusé sur la
    colonne `correct`, vide par construction. Leçons : aucun bouton d'export.
-6. **`/admin/export/lesson` renvoie les exercices sous l'en-tête des leçons.**
+7. **`/admin/export/lesson` renvoie les exercices sous l'en-tête des leçons.**
    Route non reliée à l'écran, mais joignable, et fausse en silence. Cause :
    `apps/web/app/admin/export/[kind]/route.ts` verse tout ce qui n'est pas
    `text` dans la branche des exercices.
-7. **Une leçon peut être importée tronquée.** Si une de ses lignes est refusée,
+8. **Une leçon peut être importée tronquée.** Si une de ses lignes est refusée,
    l'import propose d'écrire les autres, et la leçon naît amputée d'une section
    sans le moindre avertissement.
-8. **Le journal ignore les créations, les enregistrements et les
+9. **Le journal ignore les créations, les enregistrements et les
    restaurations.** Quatre exercices, trois textes et deux leçons créés ce jour
    n'y figurent pas, pas plus que la restauration d'une version — qui réécrit
    pourtant du contenu publié.
-9. **Les lignes du journal ne sont identifiables que par UUID**, sans titre et
+10. **Les lignes du journal ne sont identifiables que par UUID**, sans titre et
    sans heure : deux actions du même jour ne se départagent pas.
-10. **La publication programmée n'est exposée nulle part.** `publish_at` existe
+11. **La publication programmée n'est exposée nulle part.** `publish_at` existe
    en base et la RLS la respecte ; aucun écran ne permet de la régler.
-11. **L'historique ne permet pas de choisir sa version** : « Version 3 — Modifié
+12. **L'historique ne permet pas de choisir sa version** : « Version 3 — Modifié
     le 11 novembre 2026 », sans heure, sans auteur, sans aperçu.
-12. **Une mauvaise réponse ne laisse aucune trace dans « Mes progrès ».** Après
+13. **Une mauvaise réponse ne laisse aucune trace dans « Mes progrès ».** Après
     une question manquée deux fois, l'écran affiche 5 bonnes réponses sur 5. Le
     compte est cohérent si l'on retient le meilleur résultat par exercice, mais
     l'écran ne peut alors jamais montrer « ce qui reste à revoir ».
 
 ### Cosmétique
 
-13. Trois pages sans titre d'onglet propre : `/mentions/cgu`,
+14. Trois pages sans titre d'onglet propre : `/mentions/cgu`,
     `/mentions/confidentialite`, `/mot-de-passe-oublie` — et `/admin/simulation`.
-14. L'adresse électronique est effacée après un échec de connexion.
-15. Le bouton « Publier » reste actif sur un élément que l'écran sait non
+15. L'adresse électronique est effacée après un échec de connexion.
+16. Le bouton « Publier » reste actif sur un élément que l'écran sait non
     publiable.
-16. Aucune suppression nulle part : exercices, textes, leçons, questions
+17. Aucune suppression nulle part : exercices, textes, leçons, questions
     fréquentes — « Archiver » est la seule sortie. À confirmer comme choix
     volontaire.
-17. Abandonner une série en cours mène à « Mes progrès » sans écran de fin.
-18. Une recherche infructueuse dans l'assistance aux familles ne laisse aucune
+18. Abandonner une série en cours mène à « Mes progrès » sans écran de fin.
+19. Une recherche infructueuse dans l'assistance aux familles ne laisse aucune
     trace au journal.
-19. Le corpus anglais est incomplet : plusieurs chaînes retombent sur le
+20. Le corpus anglais est incomplet : plusieurs chaînes retombent sur le
     français. Conforme à la règle de repli, mais à compléter avant d'annoncer
     l'anglais.
+21. Le verrou parental n'est annoncé qu'au coup d'après : le cinquième essai,
+    celui qui bloque, dit encore « Code incorrect. » tout court.
+22. L'écran de verrou garde dans sa barre les liens « Espace parent » et
+    « Réglages », qui ramènent tous au verrou.
+23. « Code oublié » annonce « saisissez le mot de passe du compte » alors
+    qu'aucun champ de mot de passe n'est affiché : c'est la fraîcheur de la
+    connexion qui en tient lieu.
+24. La liste des domaines acceptés pour un compte de test s'affiche brute :
+    « elles doivent finir par @test.overlearn.fr,.test ».
 
 ---
 
@@ -310,15 +352,13 @@ processus lancé. Aucune clé ni aucun secret manipulé.
 
 ## 4. Ce que le brief demandait et qui n'a pas été fait
 
-1. **Toute la section C** — famille jetable, consentement et version des CGU,
-   création du code parental, création / modification / suppression d'un enfant,
-   mauvais code jusqu'à la limite et délai de déverrouillage, écran « Code
-   oublié », page d'abonnement, simulation du temps (série et badge après
-   plusieurs jours), suppression du compte par `delete_account`.
-   **Raison :** la famille jetable se crée depuis `/admin/simulation`, et cet
-   écran est fermé — `simulation_enabled` est à faux sur la Recette, ce qui est
-   l'état attendu en production. Les tests destructifs ne devaient pas toucher
-   le compte d'Ibrahima, donc rien n'a été joué.
+1. **L'onboarding d'une famille neuve** — consentement horodaté, version des CGU
+   acceptée, création du code parental.
+   **Raison :** une famille créée depuis `/admin/simulation` naît avec son
+   consentement et son code déjà posés, et les inscriptions publiques sont
+   fermées. Aucun chemin ne mène donc à cet écran sur cet environnement. Le
+   reste de la section C a été joué.
+
 2. **Les erreurs ICU des textes d'interface** (accolade non fermée, pluriel sans
    `other`, variable inconnue), l'édition fr/en d'une clé et la vérification que
    le site public change sans déploiement par ce chemin.
