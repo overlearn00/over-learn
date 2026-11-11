@@ -31,6 +31,15 @@ import { requireStaff } from '@/lib/staff';
  */
 export const dynamic = 'force-dynamic';
 
+/**
+ * Identifiant du motif de non-publication.
+ *
+ * Une seule valeur, parce qu'un écran de modification ne montre qu'un élément :
+ * le bouton « Publier » grisé désigne la phrase déjà affichée plus haut, au
+ * lieu de la répéter.
+ */
+const BLOCKED = 'publication-bloquee';
+
 export default async function EditExercisePage({
   params,
   searchParams,
@@ -77,10 +86,12 @@ export default async function EditExercisePage({
       <Card>
         <h2>{t(`admin.type.${exercise.type}`)}</h2>
         <StatusTag status={exercise.status} t={t} />
-        <PublishState blocker={blocker} t={t} />
+        <PublishState blocker={blocker} id={BLOCKED} t={t} />
         <StatusActions
+          blocker={blocker}
           entity="exercise"
           id={id}
+          reasonId={BLOCKED}
           next={here}
           status={exercise.status}
           t={t}

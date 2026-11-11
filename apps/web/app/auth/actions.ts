@@ -3,6 +3,8 @@
 import { redirect } from 'next/navigation';
 import { appUrl } from '@/lib/env';
 import { authErrorKey } from '@/lib/errors';
+import { refused, type FormState } from '@/lib/form-state';
+import { getPage } from '@/lib/i18n';
 import { internalPath } from '@/lib/safe-next';
 import {
   clearActiveChildId,
@@ -46,7 +48,18 @@ export async function signUpAction(formData: FormData): Promise<void> {
   redirect(`/verifier-courriel?email=${encodeURIComponent(email)}`);
 }
 
-export async function signInAction(formData: FormData): Promise<void> {
+/**
+ * Connexion.
+ *
+ * Signature `useActionState` : l'état précédent, puis le formulaire. Un refus
+ * ne redirige plus — il RÉPOND, avec le message et l'adresse déjà tapée. Le
+ * mot de passe, lui, ne revient jamais : il est retapé, et c'est le seul champ
+ * dont c'est vrai (voir lib/form-state.ts).
+ *
+ * L'ancien chemin renvoyait sur `/connexion?e=clé` et reconstruisait la page :
+ * l'adresse était perdue à chaque faute de frappe sur le mot de passe.
+ */
+export async function signInAction(_previous: FormState, formData: FormData): Promise<FormState> {
   const email = field(formData, 'email');
   const password = String(formData.get('password') ?? '');
   // Destination demandée (reconnexion avant une action sensible), ramenée à un
@@ -56,7 +69,12 @@ export async function signInAction(formData: FormData): Promise<void> {
   const client = await getServerClient();
   const { data, error } = await client.auth.signInWithPassword({ email, password });
 
-  if (error || !data.user) redirect(`/connexion?e=${authErrorKey(error)}`);
+  if (error || !data.user) {
+    // Le message est résolu ICI, côté serveur, par le même corpus `ui_strings`
+    // que le reste de l'écran.
+    const { t } = await getPage(client);
+    return refused(t(authErrorKey(error)), { email });
+  }
 
   // Le mot de passe est une preuve PLUS FORTE que le code parental : exiger le
   // code juste après l'avoir saisi n'ajouterait aucune sécurité, seulement de

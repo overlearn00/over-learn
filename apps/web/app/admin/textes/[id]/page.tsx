@@ -23,6 +23,15 @@ import { requireStaff } from '@/lib/staff';
 /** Modification d'un texte, une langue à la fois. */
 export const dynamic = 'force-dynamic';
 
+/**
+ * Identifiant du motif de non-publication.
+ *
+ * Une seule valeur, parce qu'un écran de modification ne montre qu'un élément :
+ * le bouton « Publier » grisé désigne la phrase déjà affichée plus haut, au
+ * lieu de la répéter.
+ */
+const BLOCKED = 'publication-bloquee';
+
 function lineFor(value: unknown, lang: string): string {
   const byLang = value as Record<string, string> | null;
   return byLang?.[lang] ?? '';
@@ -90,10 +99,12 @@ export default async function EditTextPage({
       <Card>
         <h2>{textTitle(text, locale)}</h2>
         <StatusTag status={text.status} t={t} />
-        <PublishState blocker={blocker} t={t} />
+        <PublishState blocker={blocker} id={BLOCKED} t={t} />
         <StatusActions
+          blocker={blocker}
           entity="text"
           id={id}
+          reasonId={BLOCKED}
           next={here}
           status={text.status}
           t={t}

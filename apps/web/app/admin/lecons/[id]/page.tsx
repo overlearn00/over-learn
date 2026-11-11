@@ -22,6 +22,15 @@ import { requireStaff } from '@/lib/staff';
 /** Modification d'une leçon, une langue à la fois (ADR 0025). */
 export const dynamic = 'force-dynamic';
 
+/**
+ * Identifiant du motif de non-publication.
+ *
+ * Une seule valeur, parce qu'un écran de modification ne montre qu'un élément :
+ * le bouton « Publier » grisé désigne la phrase déjà affichée plus haut, au
+ * lieu de la répéter.
+ */
+const BLOCKED = 'publication-bloquee';
+
 function lineFor(value: unknown, lang: string): string {
   const byLang = value as Record<string, string> | null;
   return byLang?.[lang] ?? '';
@@ -73,10 +82,12 @@ export default async function EditLessonPage({
         {/* Le motif vient de la base, calculé par la même fonction que la garde
             d'écriture : l'écran ne peut pas annoncer « prêt à publier » sur une
             leçon que l'écriture refusera. */}
-        <PublishState blocker={blocker} t={t} />
+        <PublishState blocker={blocker} id={BLOCKED} t={t} />
         <StatusActions
+          blocker={blocker}
           entity="lesson"
           id={id}
+          reasonId={BLOCKED}
           next={here}
           status={lesson.status}
           t={t}

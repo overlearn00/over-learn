@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@over-learn/db';
 import { applyTypography, DEFAULT_LOCALE, type Locale } from '@over-learn/i18n';
 import type { AvatarChoice } from '@/components/avatar';
+import { PUBLISH_WINDOW, PUBLISHED } from '@/lib/content';
 
 /**
  * RESSOURCES DE LECTURE : textes et leçons, vus comme une seule chose.
@@ -400,9 +401,11 @@ export interface ResourceDetail {
 /**
  * Une ressource par son type et son identifiant d'adresse.
  *
- * Aucun filtre sur `status` ici : c'est la RLS qui le pose. Un brouillon ne
- * sort pas de la base, et l'écrire une seconde fois en TypeScript laisserait
- * croire que la protection vient du code.
+ * La porte de publication est posée explicitement, comme dans
+ * `lib/content.ts` : un compte de l'équipe qui ouvre le mode enfant voit les
+ * brouillons par la RLS d'écriture, et un enfant ne doit pas lire une leçon
+ * selon qui tient l'appareil. La RLS reste la barrière ; ce filtre dit la règle
+ * de produit.
  *
  * La jointure sur `media` ne rend l'image que si sa fiche est publiée : un
  * texte publié dont l'image est en brouillon s'affiche donc sans image, et non
@@ -418,6 +421,8 @@ export async function getResourceBySlug(
     const { data } = await client
       .from('texts')
       .select('id, slug, title, subject_code, level_code, media(path, alt)')
+      .eq('status', PUBLISHED)
+      .or(PUBLISH_WINDOW)
       .eq('slug', slug)
       .maybeSingle();
 
@@ -439,6 +444,8 @@ export async function getResourceBySlug(
   const { data } = await client
     .from('lessons')
     .select('id, slug, title, subject_code, level_code, media(path, alt)')
+    .eq('status', PUBLISHED)
+    .or(PUBLISH_WINDOW)
     .eq('slug', slug)
     .maybeSingle();
 

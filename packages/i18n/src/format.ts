@@ -48,3 +48,25 @@ export function formatPriceFromCents(
 export function formatRelativeDays(days: number, locale: Locale): string {
   return new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }).format(days, 'day');
 }
+
+/**
+ * Une liste d'éléments, dans la langue de la page.
+ *
+ * Pourquoi cette fonction existe : la recette du 11 novembre 2026 a trouvé, à
+ * l'écran de simulation, la phrase « elles doivent finir par
+ * @test.overlearn.fr,.test ». La valeur brute d'un réglage était recopiée
+ * telle quelle ; la virgule séparait deux suffixes mais se lisait comme un seul
+ * domaine mal écrit. Aucune langue ne sépare une liste par une virgule collée,
+ * et le dernier séparateur n'est pas le même que les précédents : « a, b et c »
+ * en français, « a, b, and c » en anglais.
+ *
+ * `disjunction` (« ou ») et non `conjunction` (« et ») : une liste de suffixes
+ * autorisés offre des CHOIX. « Finir par A et B » demanderait les deux.
+ */
+export function formatList(
+  values: readonly string[],
+  locale: Locale,
+  type: 'conjunction' | 'disjunction' = 'disjunction',
+): string {
+  return new Intl.ListFormat(locale, { style: 'long', type }).format(values);
+}

@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { formatDateTime, formatNumber } from '@over-learn/i18n';
+import { formatDateTime, formatList, formatNumber } from '@over-learn/i18n';
 import {
   createTestFamilyAction,
   deleteDemoContentAction,
@@ -130,7 +130,9 @@ export default async function AdminSimulationPage({
           */}
           <Field
             autoComplete="off"
-            hint={t('admin.simulation.domains', { domains: simulation.emailDomains })}
+            hint={t('admin.simulation.domains', {
+              domains: formatList(simulation.emailDomains, locale),
+            })}
             label={t('admin.simulation.create.email')}
             name="email"
             type="email"
