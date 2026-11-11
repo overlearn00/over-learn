@@ -309,8 +309,10 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       corpus a trouvé une divergence déjà livrée : l'aide anglaise
       `admin.strings.placeholders` montrait `{name}` là où le français montre
       `{prenom}`
-- [ ] **Phase G — vérification finale** (branche `feat/design-v2-verification`,
-      PR ouverte). Captures de TOUS les écrans aux quatre points de rupture du
+- [x] 2026-11-11 — **Phase G en ligne** (branche `feat/design-v2-verification`,
+      PR 23, CI verte, **fusionnée en local** dans `main`, commit de fusion
+      signé `overlearn00` ; run Recette vert : CI, migrations, déploiement —
+      les titres de document sont vérifiés sur le site en ligne). Captures de TOUS les écrans aux quatre points de rupture du
       plan (375, 768, 1280, 1440) dans `docs/screens/design-v2/` — 49 écrans,
       196 images, 29 Mo ; les 83 captures de `design-v1` sont supprimées (les
       quatre comparaisons maquette/écran restent, elles prouvent autre chose).
@@ -333,7 +335,8 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       (3) l'aperçu du bandeau d'accueil commençait par un `h3` juste après le
       `h1` de la page : un niveau de titre sauté, donc un plan de document faux.
       **Notes passées de 94-96 à 100/100** sur les quatre écrans du plan.
-      **Non livré** : rien du périmètre de la phase G
+      **Non livré** : rien du périmètre de la phase G.
+      **Le plan design v2 est terminé** : les sept phases A à G sont en ligne.
 - [ ] **À trancher par Ibrahima — les lectures de familles par l'équipe**
       (`docs/decision-lectures-familles.md`, point 6 de l'audit de la PR 18,
       inscrit à la phase F par le brief). **Rien n'a été changé** : la décision
