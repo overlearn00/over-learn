@@ -368,6 +368,40 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       migrations ne pouvaient pas coexister
 - [ ] **Créer le compte Stripe en mode test** (Ibrahima) : seul parcours qui
       n'est pas vérifié de bout en bout — voir « phase 2, finitions »
+- [x] 2026-11-11 — **Recette manuelle de bout en bout sur la Recette en ligne**
+      (`docs/recette-manuelle-2026-11-11.md`, brief recopié dans
+      `docs/brief-recette-manuelle.md`). 65 vérifications, 25 constats :
+      1 bloquant, 13 gênants, 11 cosmétiques. Treize enregistrements `[QA]` :
+      dix archivés, la famille de test supprimée, deux restés faute de moyen de
+      les retirer depuis l'administration. `simulation_enabled`, ouvert pour la
+      section C sur accord d'Ibrahima, a été remis à faux
+- [ ] **Corriger le bloquant : un exercice refusé par la base arrête la série
+      d'un enfant.** Quand la validation d'une réponse échoue (`OL012`), l'écran
+      dit « Cet exercice n'est pas disponible. » et ne propose que « Terminer »,
+      qui abandonne toute la série. Il faut passer la question et continuer.
+      Chemin atteignable par une vraie famille dès qu'un exercice est dépublié
+      ou archivé pendant qu'un enfant y répond
+- [ ] **Corriger la fuite de brouillons en mode enfant pour l'équipe.**
+      `listExercises` (`apps/web/lib/content.ts`) ne filtre pas sur `status` et
+      s'en remet à la RLS ; or `exercises_write_staff` est déclarée `for all`,
+      donc un `admin` ou un `editor` lit tous les exercices, y compris depuis
+      les écrans de l'enfant. Les écrans clients doivent filtrer eux-mêmes
+- [ ] **Une seule source pour la limite d'enfants.** Le site et la page
+      d'abonnement disent « Jusqu'à 2 enfants par compte » ; un troisième profil
+      se crée sans résistance, parce que `app_settings.max_children_per_account`
+      vaut 6. Le réglage passe à 2, tenu en SQL à la création, et c'est lui que
+      lisent le site et la page d'abonnement
+- [ ] **Rendre l'onboarding d'une famille neuve rejouable.** Un compte créé
+      depuis `/admin/simulation` naît avec son consentement et son code déjà
+      posés, et les inscriptions publiques sont fermées : le consentement
+      horodaté, la version des CGU acceptée et la création du code parental ne
+      sont vérifiables par aucun chemin sur la Recette
+- [ ] **Compléter le corpus anglais.** Plusieurs chaînes retombent sur le
+      français : conforme à la règle de repli, mais à finir avant d'annoncer
+      l'anglais. Reporté explicitement par Ibrahima le 2026-11-11
+- [ ] **Les autres corrections de la recette** — détail et gravité dans
+      `docs/recette-manuelle-2026-11-11.md`, brief de correction dans
+      `docs/brief-recette-corrections.md`
 
 ## Fait
 
