@@ -38,11 +38,25 @@ export interface FormState {
   message: string | null;
   /** Les valeurs à remettre dans les champs. Jamais un secret. */
   values: Record<string, string>;
+  /**
+   * Le nombre de refus déjà essuyés par ce formulaire.
+   *
+   * Il sert de `key` aux champs. Sans clé qui change, React garde le noeud
+   * déjà monté et `defaultValue` ne vaut que pour le PREMIER rendu : les
+   * valeurs renvoyées n'apparaîtraient jamais. Deux refus de suite avec la
+   * même saisie doivent donc donner deux clés différentes — d'où un compteur
+   * plutôt qu'une empreinte des valeurs.
+   */
+  revision: number;
 }
 
-export const EMPTY_FORM_STATE: FormState = { message: null, values: {} };
+export const EMPTY_FORM_STATE: FormState = { message: null, values: {}, revision: 0 };
 
 /** Un refus : le message, et ce que la personne avait tapé. */
-export function refused(message: string, values: Record<string, string> = {}): FormState {
-  return { message, values };
+export function refused(
+  previous: FormState,
+  message: string,
+  values: Record<string, string> = {},
+): FormState {
+  return { message, values, revision: previous.revision + 1 };
 }

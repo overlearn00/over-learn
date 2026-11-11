@@ -12,6 +12,8 @@ import {
   type EditLang,
 } from '@/lib/admin';
 import { dbErrorKey } from '@/lib/errors';
+import { refused, type FormState } from '@/lib/form-state';
+import { getPage } from '@/lib/i18n';
 import { requireStaff } from '@/lib/staff';
 
 /**
@@ -27,6 +29,12 @@ import { requireStaff } from '@/lib/staff';
  * transition, la complétude exigée pour publier. Tout cela vit en base, et le
  * refus remonte traduit. Si cette action disparaissait, aucune règle ne
  * s'évaporerait avec elle.
+ *
+ * UN REFUS RÉPOND, IL NE REDIRIGE PLUS (recette du 11 novembre 2026, n° 4).
+ * L'ancienne version renvoyait sur `?e=clé` : la page se reconstruisait depuis
+ * la base, et une consigne de quinze lignes refusée pour une proposition
+ * manquante était perdue. Les valeurs reviennent maintenant dans la réponse de
+ * l'action — rien n'est stocké nulle part (voir lib/form-state.ts).
  */
 
 const LIST = '/admin/exercices';
@@ -62,6 +70,33 @@ function parse(formData: FormData): Parsed {
 }
 
 /**
+ * Ce qui repart vers le formulaire après un refus.
+ *
+ * Tout ce qui a été tapé, rien d'autre : aucun secret ne transite par un
+ * formulaire d'exercice, donc tout revient. Les listes déroulantes y sont
+ * aussi, sinon la matière et le niveau choisis retomberaient sur leur premier
+ * élément — une bonne façon de ranger un exercice de quatrième en CP.
+ */
+function typedValues(formData: FormData, parsed: Parsed): Record<string, string> {
+  const values: Record<string, string> = {
+    prompt: parsed.prompt,
+    explanation: parsed.explanation,
+    correct: parsed.correct,
+  };
+
+  parsed.labels.forEach((label, index) => {
+    values[`choice_${index}`] = label;
+  });
+
+  for (const name of ['type', 'subject_code', 'level_code', 'text_id']) {
+    const value = formData.get(name);
+    if (value !== null) values[name] = String(value);
+  }
+
+  return values;
+}
+
+/**
  * Les champs vides au milieu sont tolérés à la saisie mais tassés à
  * l'écriture : si la proposition 2 est vide et la 3 remplie, l'identifiant de
  * la 3 devient `b`. C'est pour cela que la bonne réponse est recalculée à
@@ -75,28 +110,32 @@ function correctAfterCompaction(labels: string[], correct: string): string | nul
   return CHOICE_IDS[rank] ?? null;
 }
 
-export async function createExerciseAction(formData: FormData): Promise<void> {
+export async function createExerciseAction(
+  previous: FormState,
+  formData: FormData,
+): Promise<FormState> {
   const parsed = parse(formData);
   const type = formData.get('type');
   const subjectCode = String(formData.get('subject_code') ?? '');
   const levelCode = String(formData.get('level_code') ?? '');
   const textId = String(formData.get('text_id') ?? '');
 
-  const back = `${LIST}/nouveau`;
+  const { client, userId } = await requireStaff();
+  const { t } = await getPage(client);
+  const values = typedValues(formData, parsed);
+  const no = (key: string): FormState => refused(previous, t(key), values);
 
-  if (!isExerciseType(type)) redirect(`${back}?e=error.generic`);
+  if (!isExerciseType(type)) return no('error.generic');
   if (parsed.prompt.length === 0 || parsed.explanation.length === 0) {
-    redirect(`${back}?e=admin.error.frRequired`);
+    return no('admin.error.frRequired');
   }
-  if (parsed.filled < 2) redirect(`${back}?e=admin.error.choices`);
+  if (parsed.filled < 2) return no('admin.error.choices');
   if (type === 'comprehension' && textId.length === 0) {
-    redirect(`${back}?e=admin.error.comprehensionNeedsText`);
+    return no('admin.error.comprehensionNeedsText');
   }
 
   const correct = correctAfterCompaction(parsed.labels, parsed.correct);
-  if (!correct) redirect(`${back}?e=admin.error.correct`);
-
-  const { client, userId } = await requireStaff();
+  if (!correct) return no('admin.error.correct');
 
   // Un exercice naît TOUJOURS en brouillon. Le formulaire n'offre donc pas le
   // choix : publier est un geste séparé, qui passe par la garde de statut.
@@ -118,17 +157,22 @@ export async function createExerciseAction(formData: FormData): Promise<void> {
     .select('id')
     .single();
 
-  if (error || !data) redirect(`${back}?e=${dbErrorKey(error)}`);
+  if (error || !data) return no(dbErrorKey(error));
 
   redirect(`${LIST}/${data.id}?ok=admin.created`);
 }
 
-export async function updateExerciseAction(formData: FormData): Promise<void> {
+export async function updateExerciseAction(
+  previous: FormState,
+  formData: FormData,
+): Promise<FormState> {
   const id = String(formData.get('id') ?? '');
   const parsed = parse(formData);
-  const back = `${LIST}/${id}?lang=${parsed.lang}`;
 
   const { client } = await requireStaff();
+  const { t } = await getPage(client);
+  const values = typedValues(formData, parsed);
+  const no = (key: string): FormState => refused(previous, t(key), values);
 
   // On ne demande QUE `content`. `correct_choice_id` n'est pas lisible dans la
   // table — l'audit de la phase 2 a retiré ce privilège de colonne, parce
@@ -147,7 +191,7 @@ export async function updateExerciseAction(formData: FormData): Promise<void> {
   // Le français est la langue de repli de tout le produit : le vider rendrait
   // l'exercice inaffichable, y compris pour un enfant qui lit en anglais.
   if (parsed.lang === 'fr' && (parsed.prompt.length === 0 || parsed.explanation.length === 0)) {
-    redirect(`${back}&e=admin.error.frRequired`);
+    return no('admin.error.frRequired');
   }
 
   // Les identifiants de proposition viennent du français. Une autre langue
@@ -160,7 +204,7 @@ export async function updateExerciseAction(formData: FormData): Promise<void> {
           (reference?.choices[index]?.label ?? '').length > 0 ? label : '',
         );
 
-  if (parsed.lang === 'fr' && parsed.filled < 2) redirect(`${back}&e=admin.error.choices`);
+  if (parsed.lang === 'fr' && parsed.filled < 2) return no('admin.error.choices');
 
   const content = writeExerciseBody(current.content, parsed.lang, {
     prompt: parsed.prompt,
@@ -170,16 +214,50 @@ export async function updateExerciseAction(formData: FormData): Promise<void> {
 
   // La bonne réponse ne se règle qu'en français : elle désigne une position,
   // pas un mot, et la changer depuis l'anglais serait un piège.
-  const patch: { content: NonNullable<Json>; correct_choice_id?: string } = { content };
+  const patch: {
+    content: NonNullable<Json>;
+    correct_choice_id?: string;
+    subject_code?: string;
+    level_code?: string;
+    text_id?: string | null;
+  } = { content };
 
   if (parsed.lang === 'fr') {
     const correct = correctAfterCompaction(parsed.labels, parsed.correct);
-    if (!correct) redirect(`${back}&e=admin.error.correct`);
+    if (!correct) return no('admin.error.correct');
     patch.correct_choice_id = correct;
+
+    /*
+      LE CLASSEMENT SE CORRIGE (recette du 11 novembre 2026, n° 5).
+
+      La matière, le niveau et le texte lié ne se réglaient qu'à la création.
+      Une matière choisie de travers condamnait l'exercice : il fallait le
+      retaper ailleurs et archiver le premier. Le motif invoqué — « les
+      tentatives déjà enregistrées deviendraient incomparables » — vaut pour le
+      TYPE, qui change la nature de la question ; pas pour un rangement.
+
+      Ces champs n'existent que dans le formulaire français : une traduction ne
+      range pas un exercice. Absents, ils ne sont pas écrits.
+    */
+    const subjectCode = String(formData.get('subject_code') ?? '');
+    const levelCode = String(formData.get('level_code') ?? '');
+    if (subjectCode.length > 0) patch.subject_code = subjectCode;
+    if (levelCode.length > 0) patch.level_code = levelCode;
+
+    if (formData.has('text_id')) {
+      const textId = String(formData.get('text_id') ?? '');
+      // Une question de compréhension sans texte serait posée sur un passage
+      // que l'enfant n'a pas : la base refuse, autant le dire ici.
+      const type = formData.get('type');
+      if (isExerciseType(type) && type === 'comprehension' && textId.length === 0) {
+        return no('admin.error.comprehensionNeedsText');
+      }
+      patch.text_id = textId.length > 0 ? textId : null;
+    }
   }
 
   const { error } = await client.from('exercises').update(patch).eq('id', id);
-  if (error) redirect(`${back}&e=${dbErrorKey(error)}`);
+  if (error) return no(dbErrorKey(error));
 
-  redirect(`${back}&ok=admin.saved`);
+  redirect(`${LIST}/${id}?lang=${parsed.lang}&ok=admin.saved`);
 }

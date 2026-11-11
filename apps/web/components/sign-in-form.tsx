@@ -38,17 +38,17 @@ export function SignInForm({ labels, next }: { labels: SignInLabels; next: strin
       <ActionStatus message={state.message} />
 
       {/*
-        `key` sur le champ d'adresse : sans lui, React garde le noeud existant
+        `key` sur le champ d'adresse : sans elle, React garde le noeud existant
         et `defaultValue` ne vaut que pour le PREMIER rendu — le champ ne se
-        remplirait pas après le refus. La clé change avec la valeur renvoyée,
-        donc le champ est recréé avec elle.
+        remplirait pas après le refus. Le compteur de refus change à chaque
+        réponse, donc le champ est recréé avec la valeur renvoyée.
       */}
       <Field
         autoComplete="email"
         autoFocus
         defaultValue={state.values.email ?? ''}
         inputMode="email"
-        key={state.values.email ?? ''}
+        key={state.revision}
         label={labels.email}
         name="email"
         type="email"

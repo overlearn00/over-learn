@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { PublishState, StatusActions, StatusTag } from '@/components/admin-nav';
 import { LessonForm } from '@/components/lesson-form';
+import { lessonFormLabels } from '@/lib/admin-labels';
 import { AdminShell } from '@/components/admin-shell';
 import { Card, FormStatus } from '@/components/ui';
 import {
@@ -61,6 +62,9 @@ export default async function EditLessonPage({
   ]);
 
   const here = `/admin/lecons/${id}`;
+  // Le contenu dans la langue éditée : le formulaire et le compte de sections
+  // doivent parler de la MÊME langue.
+  const editedBody = readLessonBody(lesson.content, lang);
 
   return (
     <AdminShell
@@ -113,13 +117,13 @@ export default async function EditLessonPage({
           subjectCode: lesson.subjectCode,
           levelCode: lesson.levelCode,
           heading: lineFor(lesson.title, lang),
-          body: readLessonBody(lesson.content, lang),
+          body: editedBody,
         }}
+        labels={lessonFormLabels(t, editedBody?.sections.length ?? 0)}
         lang={lang}
         levels={levels}
         mode="update"
         subjects={subjects.map((subject) => ({ value: subject.code, label: subject.label }))}
-        t={t}
       />
 
       <nav className="ol-row">

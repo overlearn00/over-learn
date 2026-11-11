@@ -1,15 +1,11 @@
-import type { Translator } from '@over-learn/i18n';
+'use client';
+
+import { useActionState } from 'react';
 import { createExerciseAction, updateExerciseAction } from '@/app/admin/exercices/actions';
 import { EditorPreview, type PreviewField, type PreviewLabels } from '@/components/editor-preview';
-import { Field, SelectField, Submit, TextArea } from '@/components/ui';
-import {
-  CHOICE_IDS,
-  EXERCISE_TYPES,
-  MAX_CHOICES,
-  type EditLang,
-  type ExerciseBody,
-  type ExerciseType,
-} from '@/lib/admin';
+import { ActionStatus, Field, SelectField, Submit, TextArea } from '@/components/ui';
+import { EMPTY_FORM_STATE } from '@/lib/form-state';
+import { CHOICE_IDS, MAX_CHOICES, type ExerciseBody, type ExerciseType } from '@/lib/admin';
 
 /**
  * Formulaire d'exercice, partagé par la création et la modification.
@@ -22,20 +18,53 @@ import {
  * Les identifiants de proposition (`a`, `b`, `c`, `d`) ne sont jamais
  * modifiables : ils relient la bonne réponse enregistrée aux étiquettes de
  * toutes les langues. Les laisser changer casserait l'exercice en silence.
+ *
+ * COMPOSANT CLIENT DEPUIS LA RECETTE DU 11 NOVEMBRE 2026, et pour une seule
+ * raison : garder ce qui a été tapé quand l'enregistrement est refusé. Une
+ * consigne de quinze lignes repartait à zéro parce qu'une proposition
+ * manquait. Le formulaire continue de marcher sans JavaScript — l'envoi part,
+ * l'action s'exécute, l'exercice est écrit ou refusé ; seul le RETOUR des
+ * valeurs demande le script.
+ *
+ * Aucun texte ici : les libellés arrivent résolus depuis `ui_strings`, parce
+ * qu'un composant client n'a pas de traducteur.
  */
+export interface ExerciseFormLabels {
+  frRequired: string;
+  type: string;
+  typeOptions: { value: string; label: string }[];
+  subject: string;
+  level: string;
+  text: string;
+  textHint: string;
+  textNone: string;
+  prompt: string;
+  choices: string[];
+  choiceHint: string;
+  correct: string;
+  correctHint: string;
+  explanation: string;
+  explanationHint: string;
+  save: string;
+  previewTitle: string;
+  previewIntro: string;
+  preview: PreviewLabels;
+}
+
 export function ExerciseForm({
   mode,
   lang,
-  t,
+  labels,
   subjects,
   levels,
   texts,
   defaults,
   answer,
+  canChangeType,
 }: {
   mode: 'create' | 'update';
-  lang: EditLang;
-  t: Translator;
+  lang: 'fr' | 'en';
+  labels: ExerciseFormLabels;
   subjects: { value: string; label: string }[];
   levels: { value: string; label: string }[];
   texts: { value: string; label: string }[];
@@ -48,8 +77,31 @@ export function ExerciseForm({
     body: ExerciseBody | null;
   };
   answer: string | null;
+  /**
+   * Le TYPE est-il encore modifiable ?
+   *
+   * Il ne l'est qu'à la création tant que la base ne sait pas dire « cet
+   * exercice n'a jamais été tenté » : changer `reformulation` en
+   * `comprehension` sur une question déjà répondue rendrait les tentatives
+   * enregistrées incomparables, et l'équipe ne peut pas lire `attempts`.
+   */
+  canChangeType?: boolean;
 }) {
+  const [state, action] = useActionState(
+    mode === 'create' ? createExerciseAction : updateExerciseAction,
+    EMPTY_FORM_STATE,
+  );
+
   const body = defaults.body;
+  const kept = state.values;
+
+  /**
+   * La valeur d'un champ : ce qui vient d'être tapé s'il y a eu un refus,
+   * sinon ce qui est enregistré. L'ordre compte — l'inverse écraserait la
+   * saisie par la base à chaque refus, ce qui est précisément le défaut qu'on
+   * répare.
+   */
+  const value = (name: string, stored: string): string => kept[name] ?? stored;
 
   // La bonne réponse est désignée par POSITION : le formulaire doit donc
   // retrouver l'index de l'identifiant enregistré, pas l'identifiant lui-même.
@@ -57,7 +109,7 @@ export function ExerciseForm({
 
   const choiceOptions = Array.from({ length: MAX_CHOICES }, (_, index) => ({
     value: CHOICE_IDS[index] ?? String(index),
-    label: t('admin.exercise.choice', { n: index + 1 }),
+    label: labels.choices[index] ?? String(index + 1),
   }));
 
   // L'aperçu reflète ces champs-là. La liste est littérale et non calculée :
@@ -71,60 +123,77 @@ export function ExerciseForm({
   ];
 
   const formId = 'exercice';
+  const showType = mode === 'create' || canChangeType === true;
+  // Le classement n'a de sens qu'en français : une traduction ne range pas un
+  // exercice, elle traduit des phrases.
+  const showFiling = mode === 'create' || lang === 'fr';
 
-  const previewLabels: PreviewLabels = {
-    comfort: t('admin.preview.comfort'),
-    width: t('admin.preview.width'),
-    sizes: {
-      small: t('reading.size.small'),
-      medium: t('reading.size.medium'),
-      large: t('reading.size.large'),
-      xlarge: t('reading.size.xlarge'),
-    },
-  };
+  /**
+   * `key` sur chaque champ : sans elle, React garde le noeud déjà monté et
+   * `defaultValue` ne vaut que pour le premier rendu — les valeurs renvoyées
+   * après un refus n'apparaîtraient jamais. Le compteur monte à chaque refus,
+   * donc les champs sont recréés avec ce qui a été tapé.
+   */
+  const revision = state.revision;
 
   return (
     <>
-      <form
-        action={mode === 'create' ? createExerciseAction : updateExerciseAction}
-        className="ol-stack"
-        id={formId}
-      >
+      <form action={action} className="ol-stack" id={formId}>
         {defaults.id ? <input name="id" type="hidden" value={defaults.id} /> : null}
         <input name="lang" type="hidden" value={lang} />
 
+        <ActionStatus message={state.message} />
+
         {mode === 'create' || lang === 'fr' ? null : (
-          <p className="ol-alert ol-alert--info">{t('admin.lang.frRequired')}</p>
+          <p className="ol-alert ol-alert--info">{labels.frRequired}</p>
         )}
 
-        {/* Le type, la matière et le niveau ne se règlent qu'à la création : les
-          changer sur un exercice déjà répondu rendrait les tentatives déjà
-          enregistrées incomparables. */}
-        {mode === 'create' ? (
+        {showType ? (
+          <SelectField
+            defaultValue={value('type', defaults.type)}
+            key={`type-${revision}`}
+            label={labels.type}
+            name="type"
+            options={labels.typeOptions}
+          />
+        ) : (
+          /* Le type voyage quand même : l'action en a besoin pour refuser une
+             question de compréhension détachée de son texte. */
+          <input name="type" type="hidden" value={defaults.type} />
+        )}
+
+        {showFiling ? (
           <>
             <SelectField
-              label={t('admin.exercise.type')}
-              name="type"
-              options={EXERCISE_TYPES.map((value) => ({
-                value,
-                label: t(`admin.type.${value}`),
-              }))}
+              defaultValue={value('subject_code', defaults.subjectCode)}
+              key={`subject-${revision}`}
+              label={labels.subject}
+              name="subject_code"
+              options={subjects}
             />
-            <SelectField label={t('admin.subject')} name="subject_code" options={subjects} />
-            <SelectField label={t('admin.level')} name="level_code" options={levels} />
             <SelectField
-              hint={t('admin.exercise.text.hint')}
-              label={t('admin.exercise.text')}
+              defaultValue={value('level_code', defaults.levelCode)}
+              key={`level-${revision}`}
+              label={labels.level}
+              name="level_code"
+              options={levels}
+            />
+            <SelectField
+              defaultValue={value('text_id', defaults.textId ?? '')}
+              hint={labels.textHint}
+              key={`text-${revision}`}
+              label={labels.text}
               name="text_id"
-              options={[{ value: '', label: t('admin.exercise.text.none') }, ...texts]}
+              options={[{ value: '', label: labels.textNone }, ...texts]}
               required={false}
             />
           </>
         ) : null}
 
         <TextArea
-          defaultValue={body?.prompt ?? ''}
-          label={t('admin.exercise.prompt')}
+          defaultValue={value('prompt', body?.prompt ?? '')}
+          key={`prompt-${revision}`}
+          label={labels.prompt}
           name="prompt"
           required={lang === 'fr'}
           rows={3}
@@ -132,12 +201,12 @@ export function ExerciseForm({
 
         {Array.from({ length: MAX_CHOICES }, (_, index) => (
           <Field
-            defaultValue={body?.choices[index]?.label ?? ''}
-            key={index}
-            label={t('admin.exercise.choice', { n: index + 1 })}
+            defaultValue={value(`choice_${index}`, body?.choices[index]?.label ?? '')}
+            key={`choice-${index}-${revision}`}
+            label={labels.choices[index] ?? String(index + 1)}
             name={`choice_${index}`}
             required={false}
-            {...(index === 0 ? { hint: t('admin.exercise.choice.hint') } : {})}
+            {...(index === 0 ? { hint: labels.choiceHint } : {})}
           />
         ))}
 
@@ -145,32 +214,37 @@ export function ExerciseForm({
           position, et la déplacer depuis une traduction serait un piège. */}
         {lang === 'fr' ? (
           <SelectField
-            defaultValue={choiceOptions[Math.max(correctIndex, 0)]?.value ?? CHOICE_IDS[0]}
-            hint={t('admin.exercise.correct.hint')}
-            label={t('admin.exercise.correct')}
+            defaultValue={value(
+              'correct',
+              choiceOptions[Math.max(correctIndex, 0)]?.value ?? CHOICE_IDS[0],
+            )}
+            hint={labels.correctHint}
+            key={`correct-${revision}`}
+            label={labels.correct}
             name="correct"
             options={choiceOptions}
           />
         ) : null}
 
         <TextArea
-          defaultValue={body?.explanation ?? ''}
-          hint={t('admin.exercise.explanation.hint')}
-          label={t('admin.exercise.explanation')}
+          defaultValue={value('explanation', body?.explanation ?? '')}
+          hint={labels.explanationHint}
+          key={`explanation-${revision}`}
+          label={labels.explanation}
           name="explanation"
           required={lang === 'fr'}
           rows={3}
         />
 
-        <Submit label={t('common.save')} variant="primary" />
+        <Submit label={labels.save} variant="primary" />
       </form>
 
       {/* Hors du formulaire : un bouton de réglage de confort placé DEDANS
         serait envoyé avec l'exercice, et l'aperçu deviendrait une donnée. */}
       <section className="ol-stack ol-stack--tight">
-        <h2>{t('admin.preview.title')}</h2>
-        <p className="ol-muted">{t('admin.preview.intro')}</p>
-        <EditorPreview fields={previewFields} formId={formId} labels={previewLabels} />
+        <h2>{labels.previewTitle}</h2>
+        <p className="ol-muted">{labels.previewIntro}</p>
+        <EditorPreview fields={previewFields} formId={formId} labels={labels.preview} />
       </section>
     </>
   );

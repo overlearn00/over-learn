@@ -16,6 +16,7 @@ import {
   readExerciseBody,
   textTitle,
 } from '@/lib/admin';
+import { exerciseFormLabels } from '@/lib/admin-labels';
 import { getActiveSubjects } from '@/lib/content';
 import { getPage } from '@/lib/i18n';
 import { getActiveLevels } from '@/lib/reference';
@@ -125,11 +126,11 @@ export default async function EditExercisePage({
             textId: exercise.textId,
             body,
           }}
+          labels={exerciseFormLabels(t)}
           lang={lang}
           levels={levels}
           mode="update"
           subjects={subjects.map((subject) => ({ value: subject.code, label: subject.label }))}
-          t={t}
           texts={texts.map((text) => ({ value: text.id, label: textTitle(text, locale) }))}
         />
       </Card>

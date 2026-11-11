@@ -10,6 +10,8 @@ import {
   type LessonBody,
 } from '@/lib/admin';
 import { dbErrorKey } from '@/lib/errors';
+import { refused, type FormState } from '@/lib/form-state';
+import { getPage } from '@/lib/i18n';
 import { requireStaff } from '@/lib/staff';
 
 /**
@@ -25,6 +27,11 @@ import { requireStaff } from '@/lib/staff';
  * un lien cassé, et le changer après coup casse les liens déjà partagés ; et la
  * présence du français, pour pouvoir la dire en une phrase lisible plutôt que
  * par un code d'erreur de contrainte.
+ *
+ * UN REFUS RÉPOND, IL NE REDIRIGE PLUS (recette du 11 novembre 2026, n° 4) :
+ * une leçon de six sections perdue pour un slug mal formé, c'était une
+ * après-midi de travail. Les valeurs reviennent dans la réponse de l'action
+ * (voir lib/form-state.ts).
  */
 
 const LIST = '/admin/lecons';
@@ -78,6 +85,28 @@ function mergeTitle(existing: unknown, lang: EditLang, value: string): Record<st
   return { ...byLang, [lang]: value };
 }
 
+/** Ce qui repart vers le formulaire après un refus. Aucun secret ici. */
+function typedValues(formData: FormData, parsed: Parsed): Record<string, string> {
+  const values: Record<string, string> = {
+    heading: parsed.heading,
+    summary: parsed.body.summary,
+  };
+
+  parsed.body.sections.forEach((section, index) => {
+    const number = index + 1;
+    values[`section_heading_${number}`] = section.heading;
+    values[`section_body_${number}`] = section.body;
+    values[`section_kind_${number}`] = section.kind ?? '';
+  });
+
+  for (const name of ['slug', 'subject_code', 'level_code', 'media_id']) {
+    const value = formData.get(name);
+    if (value !== null) values[name] = String(value);
+  }
+
+  return values;
+}
+
 function hasFrenchContent(parsed: Parsed): boolean {
   return (
     parsed.heading.length > 0 &&
@@ -86,18 +115,22 @@ function hasFrenchContent(parsed: Parsed): boolean {
   );
 }
 
-export async function createLessonAction(formData: FormData): Promise<void> {
+export async function createLessonAction(
+  previous: FormState,
+  formData: FormData,
+): Promise<FormState> {
   const parsed = parse(formData);
   const slug = String(formData.get('slug') ?? '').trim();
   const subjectCode = String(formData.get('subject_code') ?? '');
   const levelCode = String(formData.get('level_code') ?? '');
 
-  const back = `${LIST}/nouveau`;
-
-  if (!SLUG.test(slug)) redirect(`${back}?e=admin.error.slug`);
-  if (!hasFrenchContent(parsed)) redirect(`${back}?e=admin.error.frRequired`);
-
   const { client, userId } = await requireStaff();
+  const { t } = await getPage(client);
+  const values = typedValues(formData, parsed);
+  const no = (key: string): FormState => refused(previous, t(key), values);
+
+  if (!SLUG.test(slug)) return no('admin.error.slug');
+  if (!hasFrenchContent(parsed)) return no('admin.error.frRequired');
 
   const { data, error } = await client
     .from('lessons')
@@ -112,21 +145,26 @@ export async function createLessonAction(formData: FormData): Promise<void> {
     .select('id')
     .single();
 
-  if (error || !data) redirect(`${back}?e=${dbErrorKey(error)}`);
+  if (error || !data) return no(dbErrorKey(error));
 
   redirect(`${LIST}/${data.id}?ok=admin.created`);
 }
 
-export async function updateLessonAction(formData: FormData): Promise<void> {
+export async function updateLessonAction(
+  previous: FormState,
+  formData: FormData,
+): Promise<FormState> {
   const id = String(formData.get('id') ?? '');
   const parsed = parse(formData);
   // Champ absent du formulaire d'une autre langue : `null` effacerait l'image,
   // alors qu'on voulait seulement traduire un titre.
   const hasMedia = formData.has('media_id');
   const mediaId = String(formData.get('media_id') ?? '');
-  const back = `${LIST}/${id}?lang=${parsed.lang}`;
 
   const { client } = await requireStaff();
+  const { t } = await getPage(client);
+  const values = typedValues(formData, parsed);
+  const no = (key: string): FormState => refused(previous, t(key), values);
 
   const { data: current } = await client
     .from('lessons')
@@ -139,7 +177,7 @@ export async function updateLessonAction(formData: FormData): Promise<void> {
   // Vider le français rendrait la leçon illisible pour tout le monde, y compris
   // pour un enfant qui lit en anglais : c'est la langue de repli.
   if (parsed.lang === 'fr' && !hasFrenchContent(parsed)) {
-    redirect(`${back}&e=admin.error.frRequired`);
+    return no('admin.error.frRequired');
   }
 
   const { error } = await client
@@ -151,7 +189,7 @@ export async function updateLessonAction(formData: FormData): Promise<void> {
     })
     .eq('id', id);
 
-  if (error) redirect(`${back}&e=${dbErrorKey(error)}`);
+  if (error) return no(dbErrorKey(error));
 
-  redirect(`${back}&ok=admin.saved`);
+  redirect(`${LIST}/${id}?lang=${parsed.lang}&ok=admin.saved`);
 }

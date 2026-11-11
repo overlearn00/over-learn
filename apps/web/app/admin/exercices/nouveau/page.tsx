@@ -3,6 +3,7 @@ import { ExerciseForm } from '@/components/exercise-form';
 import { AdminShell } from '@/components/admin-shell';
 import { Card, FormStatus } from '@/components/ui';
 import { listAdminTexts, textTitle } from '@/lib/admin';
+import { exerciseFormLabels } from '@/lib/admin-labels';
 import { getActiveSubjects } from '@/lib/content';
 import { getPage } from '@/lib/i18n';
 import { getActiveLevels } from '@/lib/reference';
@@ -56,11 +57,11 @@ export default async function NewExercisePage({
             textId: null,
             body: null,
           }}
+          labels={exerciseFormLabels(t)}
           lang="fr"
           levels={levels}
           mode="create"
           subjects={subjects.map((subject) => ({ value: subject.code, label: subject.label }))}
-          t={t}
           texts={texts.map((text) => ({ value: text.id, label: textTitle(text, locale) }))}
         />
       </Card>

@@ -59,7 +59,7 @@ export async function signUpAction(formData: FormData): Promise<void> {
  * L'ancien chemin renvoyait sur `/connexion?e=clé` et reconstruisait la page :
  * l'adresse était perdue à chaque faute de frappe sur le mot de passe.
  */
-export async function signInAction(_previous: FormState, formData: FormData): Promise<FormState> {
+export async function signInAction(previous: FormState, formData: FormData): Promise<FormState> {
   const email = field(formData, 'email');
   const password = String(formData.get('password') ?? '');
   // Destination demandée (reconnexion avant une action sensible), ramenée à un
@@ -73,7 +73,7 @@ export async function signInAction(_previous: FormState, formData: FormData): Pr
     // Le message est résolu ICI, côté serveur, par le même corpus `ui_strings`
     // que le reste de l'écran.
     const { t } = await getPage(client);
-    return refused(t(authErrorKey(error)), { email });
+    return refused(previous, t(authErrorKey(error)), { email });
   }
 
   // Le mot de passe est une preuve PLUS FORTE que le code parental : exiger le

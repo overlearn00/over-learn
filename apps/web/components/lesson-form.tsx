@@ -1,13 +1,11 @@
-import type { Translator } from '@over-learn/i18n';
+'use client';
+
+import { useActionState } from 'react';
 import { createLessonAction, updateLessonAction } from '@/app/admin/lecons/actions';
 import { EditorPreview, type PreviewField, type PreviewLabels } from '@/components/editor-preview';
-import { Field, SelectField, Submit, TextArea } from '@/components/ui';
-import {
-  LESSON_SECTION_KINDS,
-  lessonSectionSlots,
-  type EditLang,
-  type LessonBody,
-} from '@/lib/admin';
+import { ActionStatus, Field, SelectField, Submit, TextArea } from '@/components/ui';
+import { lessonSectionSlots, type LessonBody } from '@/lib/admin';
+import { EMPTY_FORM_STATE } from '@/lib/form-state';
 
 /**
  * FORMULAIRE DE LEÇON, partagé par la création et la modification.
@@ -25,18 +23,53 @@ import {
  *
  * UNE SECTION = UNE PAGE à l'écran de l'élève. C'est dit sous le titre de la
  * section, parce que c'est l'information qui change la façon d'écrire.
+ *
+ * COMPOSANT CLIENT DEPUIS LA RECETTE DU 11 NOVEMBRE 2026, pour garder ce qui a
+ * été tapé quand l'enregistrement est refusé. Une leçon de six sections perdue
+ * pour un slug mal formé, c'était une après-midi. Le formulaire marche
+ * toujours sans JavaScript : seul le RETOUR des valeurs demande le script, et
+ * les emplacements de section restent des emplacements, pas une liste
+ * dynamique.
+ *
+ * Aucun texte ici : les libellés arrivent résolus depuis `ui_strings`.
  */
+export interface LessonFormLabels {
+  slug: string;
+  slugHint: string;
+  subject: string;
+  level: string;
+  heading: string;
+  summary: string;
+  summaryHint: string;
+  sections: string;
+  sectionsHint: string;
+  /**
+   * « n section(s) remplie(s) », déjà résolu.
+   *
+   * Une fonction ne traverse pas la frontière serveur/client : le pluriel est
+   * donc calculé par la page, qui connaît le nombre de sections remplies.
+   */
+  sectionCount: string;
+  sectionHeadings: string[];
+  sectionBodies: string[];
+  sectionKinds: string[];
+  kindOptions: { value: string; label: string }[];
+  save: string;
+  previewTitle: string;
+  preview: PreviewLabels;
+}
+
 export function LessonForm({
   mode,
   lang,
-  t,
+  labels,
   subjects,
   levels,
   defaults,
 }: {
   mode: 'create' | 'update';
-  lang: EditLang;
-  t: Translator;
+  lang: 'fr' | 'en';
+  labels: LessonFormLabels;
   subjects: { value: string; label: string }[];
   levels: { value: string; label: string }[];
   defaults: {
@@ -48,15 +81,20 @@ export function LessonForm({
     body: LessonBody | null;
   };
 }) {
+  const [state, action] = useActionState(
+    mode === 'create' ? createLessonAction : updateLessonAction,
+    EMPTY_FORM_STATE,
+  );
+
+  const kept = state.values;
+  const value = (name: string, stored: string): string => kept[name] ?? stored;
+  const revision = state.revision;
+
   const body = defaults.body;
   const filled = body?.sections.length ?? 0;
   const slots = lessonSectionSlots(filled);
   const formId = 'lesson-form';
-
-  const kindOptions = [
-    { value: '', label: t('admin.lesson.section.kind.none') },
-    ...LESSON_SECTION_KINDS.map((kind) => ({ value: kind, label: t(`lesson.kind.${kind}`) })),
-  ];
+  const kindOptions = labels.kindOptions;
 
   // L'aperçu reflète ces champs-là. La liste est littérale et non calculée :
   // c'est ce qui la rend stable d'un rendu à l'autre côté client.
@@ -68,54 +106,61 @@ export function LessonForm({
     { name: 'section_body_3', as: 'body' },
   ];
 
-  const previewLabels: PreviewLabels = {
-    comfort: t('admin.preview.comfort'),
-    width: t('admin.preview.width'),
-    sizes: {
-      small: t('reading.size.small'),
-      medium: t('reading.size.medium'),
-      large: t('reading.size.large'),
-      xlarge: t('reading.size.xlarge'),
-    },
-  };
-
   return (
     <div className="ol-stack">
-      <form
-        action={mode === 'create' ? createLessonAction : updateLessonAction}
-        className="ol-stack"
-        id={formId}
-      >
+      <form action={action} className="ol-stack" id={formId}>
         <input name="lang" type="hidden" value={lang} />
         {defaults.id ? <input name="id" type="hidden" value={defaults.id} /> : null}
+
+        <ActionStatus message={state.message} />
 
         {mode === 'create' ? (
           <>
             <Field
               autoComplete="off"
-              hint={t('admin.text.slug.hint')}
-              label={t('admin.lesson.slug')}
+              defaultValue={value('slug', '')}
+              hint={labels.slugHint}
+              key={`slug-${revision}`}
+              label={labels.slug}
               name="slug"
             />
-            <SelectField label={t('admin.subject')} name="subject_code" options={subjects} />
-            <SelectField label={t('admin.level')} name="level_code" options={levels} />
+            <SelectField
+              defaultValue={value('subject_code', defaults.subjectCode)}
+              key={`subject-${revision}`}
+              label={labels.subject}
+              name="subject_code"
+              options={subjects}
+            />
+            <SelectField
+              defaultValue={value('level_code', defaults.levelCode)}
+              key={`level-${revision}`}
+              label={labels.level}
+              name="level_code"
+              options={levels}
+            />
           </>
         ) : null}
 
-        <Field defaultValue={defaults.heading} label={t('admin.lesson.heading')} name="heading" />
+        <Field
+          defaultValue={value('heading', defaults.heading)}
+          key={`heading-${revision}`}
+          label={labels.heading}
+          name="heading"
+        />
 
         <TextArea
-          defaultValue={body?.summary ?? ''}
-          hint={t('admin.lesson.summary.hint')}
-          label={t('admin.lesson.summary')}
+          defaultValue={value('summary', body?.summary ?? '')}
+          hint={labels.summaryHint}
+          key={`summary-${revision}`}
+          label={labels.summary}
           name="summary"
           rows={3}
         />
 
         <fieldset className="ol-stack ol-stack--tight">
-          <legend>{t('admin.lesson.sections')}</legend>
-          <p className="ol-hint">{t('admin.lesson.sections.hint')}</p>
-          <p className="ol-hint">{t('admin.lesson.section.count', { count: filled })}</p>
+          <legend>{labels.sections}</legend>
+          <p className="ol-hint">{labels.sectionsHint}</p>
+          <p className="ol-hint">{labels.sectionCount}</p>
 
           {Array.from({ length: slots }, (_, index) => {
             const section = body?.sections[index];
@@ -123,21 +168,24 @@ export function LessonForm({
             return (
               <div className="ol-stack ol-stack--tight" key={number}>
                 <Field
-                  defaultValue={section?.heading ?? ''}
-                  label={t('admin.lesson.section.heading', { number })}
+                  defaultValue={value(`section_heading_${number}`, section?.heading ?? '')}
+                  key={`sh-${number}-${revision}`}
+                  label={labels.sectionHeadings[index] ?? String(number)}
                   name={`section_heading_${number}`}
                   required={false}
                 />
                 <TextArea
-                  defaultValue={section?.body ?? ''}
-                  label={t('admin.lesson.section.body', { number })}
+                  defaultValue={value(`section_body_${number}`, section?.body ?? '')}
+                  key={`sb-${number}-${revision}`}
+                  label={labels.sectionBodies[index] ?? String(number)}
                   name={`section_body_${number}`}
                   required={false}
                   rows={5}
                 />
                 <SelectField
-                  defaultValue={section?.kind ?? ''}
-                  label={t('admin.lesson.section.kind', { number })}
+                  defaultValue={value(`section_kind_${number}`, section?.kind ?? '')}
+                  key={`sk-${number}-${revision}`}
+                  label={labels.sectionKinds[index] ?? String(number)}
                   name={`section_kind_${number}`}
                   options={kindOptions}
                   required={false}
@@ -147,7 +195,7 @@ export function LessonForm({
           })}
         </fieldset>
 
-        <Submit label={t('common.save')} variant="primary" />
+        <Submit label={labels.save} variant="primary" />
       </form>
 
       {/* Aperçu à la largeur d'un téléphone, avec les réglages de confort de
@@ -155,8 +203,8 @@ export function LessonForm({
           réglage par défaut peut devenir un mur au plus grand — et ce sont
           justement les élèves dys qui l'utilisent. */}
       <section className="ol-card">
-        <h2>{t('admin.preview.title')}</h2>
-        <EditorPreview fields={previewFields} formId={formId} labels={previewLabels} />
+        <h2>{labels.previewTitle}</h2>
+        <EditorPreview fields={previewFields} formId={formId} labels={labels.preview} />
       </section>
     </div>
   );
