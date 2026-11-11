@@ -409,17 +409,22 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       bouton « Publier » est inerte avec son motif, l'abandon d'une série mène
       à l'écran de fin, l'export des leçons rend des leçons, et la connexion
       garde l'adresse après un mot de passe faux
-- [ ] **Corrections de la recette, PR `fix/recette-db`** — arrêtée pour audit,
-      comme le brief le demande. Douze migrations : sauter une question retirée
-      (n° 1), un seul chiffre pour la limite d'enfants (n° 3), le type d'un
-      brouillon vierge (n° 5), l'aller-retour export / tableur / import avec
-      une clé stable et un choix « mettre à jour » (n° 6 à 8), le journal des
-      créations, enregistrements et restaurations avec photo du titre (n° 9,
-      10), la date de mise en ligne réglable (n° 11), l'historique avec heure,
-      auteur et aperçu (n° 12), la liste « à revoir » (n° 13), la suppression
-      de ce qui n'a servi à personne (n° 18), la recherche de famille sans
-      résultat tracée sans l'adresse (n° 20), le verrou du code annoncé à
-      l'essai qui le pose (n° 22) et la formulation de « Code oublié » (n° 24)
+- [x] 2026-11-11 — **Corrections de la recette, PR 26 (`fix/recette-db`)**
+      fusionnée après audit, CI verte, Recette redéployée. Les cinq points de
+      l'audit sont corrigés en plus des treize numéros : formules réservées à
+      l'administration, type d'exercice figé par un déclencheur (donc aussi à
+      l'import et à la restauration), « jamais publié » lu dans la transition
+      quittée et dans les photos de révision, saut qui ne consomme plus
+      d'essai, et aperçu d'import qui annonce ce qui partira en ligne. Trois
+      défauts trouvés en chemin : la cascade `exercises.text_id`, deux zones
+      `aria-live` par écran, et `attempt_session_state` qui comptait les sauts
+- [x] 2026-11-11 — **Les deux traces `[QA]` sont supprimées** par la nouvelle
+      fonction, sur la Recette : l'exercice brouillon
+      `4b10c91c-df96-494c-b886-d760e9b86634` et la formule
+      `qa-recette-manuelle`. Tout le reste du contenu `[QA]` est **archivé** —
+      3 exercices, 4 textes, 2 leçons, 1 question fréquente — et le reste,
+      parce que la garde n'autorise la suppression que sur un brouillon jamais
+      publié
 - [ ] **Faire tourner les tests e2e dans l'image officielle Playwright.**
       Le 2026-11-11, quatre runs ont échoué d'affilée sans qu'une ligne de code
       soit en cause : les runners GitHub n'atteignaient plus les miroirs apt
@@ -429,11 +434,6 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       dépendances système : le job n'aurait plus rien à télécharger chez
       Ubuntu. Demandé par Ibrahima le 2026-11-11, **à ne pas démarrer** sans
       son accord
-- [ ] **Nettoyer les deux traces `[QA]` de la recette** — l'exercice brouillon
-      `4b10c91c-df96-494c-b886-d760e9b86634` et la formule
-      `qa-recette-manuelle`. Impossible tant que rien ne se supprimait ; les
-      deux deviennent supprimables depuis l'administration dès que
-      `fix/recette-db` est en ligne
 
 ## Fait
 
