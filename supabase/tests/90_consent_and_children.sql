@@ -112,7 +112,7 @@ select lives_ok(
 
 select is(
   (select value #>> '{}' from public.app_settings where key = 'max_children_per_account'),
-  '6',
+  '2',
   'Mais la tentative est restée sans effet : la limite est inchangée'
 );
 
@@ -128,9 +128,11 @@ select is(
   'Un compte neuf doit choisir un code parental'
 );
 
+-- DEUX, et non six : c'est le nombre que le site promet, et il n'y a plus
+-- qu'un endroit où il est écrit (recette du 11 novembre 2026, n° 3).
 select is(
   ((select public.account_state()) ->> 'max_children')::int,
-  6,
+  2,
   'La limite d''enfants annoncée à l''interface vient de app_settings'
 );
 
@@ -217,24 +219,27 @@ select lives_ok(
 );
 
 -- --- La limite d'enfants --------------------------------------------------
+-- Le compte porte déjà « Premier ». Le DEUXIÈME passe, le TROISIÈME est
+-- refusé : c'est exactement la promesse du site, et c'est la base qui la tient
+-- (recette du 11 novembre 2026, n° 3). Avant, elle en acceptait six.
 select lives_ok(
   $$insert into public.children (parent_id, first_name, level_code)
-    select '00000000-0000-4000-8000-0000000c0001', 'Enfant' || i, 'cp'
-      from generate_series(2, 6) as i$$,
-  'Six profils passent'
+    values ('00000000-0000-4000-8000-0000000c0001', 'Deuxieme', 'cp')$$,
+  'Le deuxième profil passe'
 );
 
 select throws_ok(
   $$insert into public.children (parent_id, first_name, level_code)
-    values ('00000000-0000-4000-8000-0000000c0001', 'Septieme', 'cp')$$,
+    values ('00000000-0000-4000-8000-0000000c0001', 'Troisieme', 'cp')$$,
   'OL002',
   null,
-  'Le septième profil est refusé par la base (OL002)'
+  'Le troisième profil est refusé par la base (OL002)'
 );
 
--- La limite vient d'un réglage, pas d'une constante : un admin peut l'abaisser.
+-- La limite vient d'un réglage, pas d'une constante : un admin peut la
+-- relever, et cela s'applique tout de suite.
 reset role;
-update public.app_settings set value = '2' where key = 'max_children_per_account';
+update public.app_settings set value = '3' where key = 'max_children_per_account';
 
 set local role authenticated;
 select set_config(
@@ -243,12 +248,10 @@ select set_config(
   true
 );
 
-select throws_ok(
+select lives_ok(
   $$insert into public.children (parent_id, first_name, level_code)
     values ('00000000-0000-4000-8000-0000000c0001', 'Apres', 'cp')$$,
-  'OL002',
-  null,
-  'La limite abaissée s''applique immédiatement, sans migration'
+  'La limite relevée s''applique immédiatement, sans migration'
 );
 
 -- Déplacer un enfant vers un autre compte contournerait la limite.

@@ -55,6 +55,11 @@ values ('00000000-0000-4000-8000-0000000b2a04', 3 * 86400);
 update public.parents set timezone = 'Pacific/Kiritimati'
  where id = '00000000-0000-4000-8000-0000000b2a03';
 
+-- Ce décor a besoin de plus de profils que l'offre n'en inclut (deux). La
+-- limite est un RÉGLAGE, et ces tests ne portent pas sur elle : on l'élargit
+-- le temps du fichier. Le `rollback` final remet tout en place.
+update public.app_settings set value = '12' where key = 'max_children_per_account';
+
 insert into public.children (id, parent_id, first_name, level_code) values
   ('00000000-0000-4000-8000-0000000b2c01', '00000000-0000-4000-8000-0000000b2a01', 'Lina', 'ce2'),
   ('00000000-0000-4000-8000-0000000b2c02', '00000000-0000-4000-8000-0000000b2a02', 'Tom', 'ce2'),

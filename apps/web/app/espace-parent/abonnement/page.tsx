@@ -28,7 +28,14 @@ interface AccessState {
   current_period_end?: string | null;
   cancel_at?: string | null;
   trial_ends_at?: string | null;
-  tier_child_count?: number;
+  /**
+   * Le nombre d'enfants inclus, lu par `access_state` dans
+   * `max_children_per_account` — le réglage que la base applique vraiment à la
+   * création d'un profil. Un second réglage d'affichage existait ; il promettait
+   * deux enfants pendant que la base en acceptait six (recette du 11 novembre
+   * 2026, n° 3).
+   */
+  max_children?: number;
 }
 
 export default async function BillingPage({
@@ -93,7 +100,7 @@ export default async function BillingPage({
         ) : null}
 
         <p className="ol-muted">
-          {t('billing.children.covered', { count: access.tier_child_count ?? 2 })}
+          {t('billing.children.covered', { count: access.max_children ?? 2 })}
         </p>
 
         {stripeIsConfigured() ? null : (

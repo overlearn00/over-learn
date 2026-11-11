@@ -10,7 +10,7 @@ import {
 import { AdminShell } from '@/components/admin-shell';
 import { Card, Field, FormStatus, SelectField, Submit } from '@/components/ui';
 import { getPage } from '@/lib/i18n';
-import { getActiveLevels } from '@/lib/reference';
+import { getActiveLevels, getAppSettingInt } from '@/lib/reference';
 import { getSimulationState, listTestFamilies, SECONDS_PER_DAY } from '@/lib/simulation';
 import { requireStaff } from '@/lib/staff';
 import { pageMetadata } from '@/lib/metadata';
@@ -33,8 +33,6 @@ import { pageMetadata } from '@/lib/metadata';
  */
 export const dynamic = 'force-dynamic';
 
-const CHILD_ROWS = [1, 2, 3];
-
 /** Le titre du document, depuis `ui_strings` (phase G). */
 export async function generateMetadata(): Promise<Metadata> {
   return pageMetadata('admin.simulation.title');
@@ -56,6 +54,18 @@ export default async function AdminSimulationPage({
 
   const { client, state, role } = await requireStaff(['admin']);
   const { locale, t } = await getPage(client, state.locale);
+
+  /*
+    AUTANT DE LIGNES QUE L'OFFRE EN PERMET, et pas une de plus.
+
+    Trois lignes étaient écrites en dur. Depuis que la limite d'enfants n'a
+    plus qu'une source (`max_children_per_account`, recette du 11 novembre
+    2026, n° 3), une troisième ligne remplie se heurterait au trigger et la
+    création de la famille de test échouerait sur OL002 — après avoir demandé
+    un mot de passe.
+  */
+  const maxChildren = await getAppSettingInt(client, 'max_children_per_account', 2);
+  const childRows = Array.from({ length: maxChildren }, (_, index) => index + 1);
 
   const simulation = await getSimulationState(client);
 
@@ -158,7 +168,7 @@ export default async function AdminSimulationPage({
             name="pin"
           />
 
-          {CHILD_ROWS.map((index) => (
+          {childRows.map((index) => (
             <div className="ol-stack ol-stack--tight" key={index}>
               <Field
                 {...(index === 1 ? {} : { hint: t('admin.simulation.create.childHint') })}
