@@ -305,8 +305,9 @@ référence du design).
 
 ## 3. Nettoyage
 
-Douze enregistrements ont été créés pendant la recette, tous préfixés `[QA]`.
-**Dix ont été archivés**, deux n'ont pas pu l'être. Aucun contenu d'Aïda n'a été
+Treize enregistrements ont été créés pendant la recette, tous préfixés `[QA]`.
+**Dix ont été archivés, un — la famille de test — a été supprimé**, deux n'ont
+pas pu l'être. Aucun contenu d'Aïda n'a été
 modifié : l'ordre des six questions fréquentes a été déplacé puis remis à
 l'identique (10 à 60), et rien d'autre n'a été touché.
 
@@ -318,18 +319,19 @@ dans la foulée.
 
 ### Archivés
 
-| Type                      | Titre                                                          | Identifiant                            |
-| ------------------------- | -------------------------------------------------------------- | -------------------------------------- |
-| Exercice · reformulation  | [QA] Consigne : « Relevez deux indices du printemps… »         | `e4960f15-1e8e-4814-8254-d2c405815b0e` |
-| Exercice · compréhension  | [QA] Pourquoi Lina garde-t-elle ses quatre euros à la caisse ? | `14ebd24c-2cb5-4ff1-a65d-5bf1799dd915` |
-| Exercice · positionnement | [QA] Test de positionnement : 25 % de 160                      | `93a151cb-6fe5-43b5-a1aa-a41bf5f7a7a3` |
-| Texte                     | [QA] Le marché du samedi (`qa-le-marche-du-samedi`)            | `38b93367-f797-4695-ba31-883180f42130` |
-| Texte importé             | [QA] Import un (`qa-import-un`)                                | `45296f88-f65c-438e-ad19-59b1e4f8859f` |
-| Texte importé             | [QA] Import deux (`qa-import-deux`)                            | `9a869410-82f3-4901-a072-2a70c1273507` |
-| Texte importé             | [QA] Import trois (`qa-import-trois`)                          | `0dc985e6-f472-421e-aeb1-86aac1b79a7c` |
-| Leçon                     | [QA] Comparer deux prix (`qa-comparer-deux-prix`)              | `e6dea3bd-6650-4e99-b7e3-92e2b415787f` |
-| Leçon importée            | [QA] Leçon importée (`qa-import-lecon`)                        | `ff63f6e1-9202-4d5a-8193-0c3c8bffb650` |
-| Question fréquente        | [QA] Question d'essai de la recette manuelle ?                 | `813f2635-bee5-41db-9667-ba9ea3d80a9f` |
+| Type                      | Titre                                                                                                         | Identifiant                               |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| Exercice · reformulation  | [QA] Consigne : « Relevez deux indices du printemps… »                                                        | `e4960f15-1e8e-4814-8254-d2c405815b0e`    |
+| Exercice · compréhension  | [QA] Pourquoi Lina garde-t-elle ses quatre euros à la caisse ?                                                | `14ebd24c-2cb5-4ff1-a65d-5bf1799dd915`    |
+| Exercice · positionnement | [QA] Test de positionnement : 25 % de 160                                                                     | `93a151cb-6fe5-43b5-a1aa-a41bf5f7a7a3`    |
+| Texte                     | [QA] Le marché du samedi (`qa-le-marche-du-samedi`)                                                           | `38b93367-f797-4695-ba31-883180f42130`    |
+| Texte importé             | [QA] Import un (`qa-import-un`)                                                                               | `45296f88-f65c-438e-ad19-59b1e4f8859f`    |
+| Texte importé             | [QA] Import deux (`qa-import-deux`)                                                                           | `9a869410-82f3-4901-a072-2a70c1273507`    |
+| Texte importé             | [QA] Import trois (`qa-import-trois`)                                                                         | `0dc985e6-f472-421e-aeb1-86aac1b79a7c`    |
+| Leçon                     | [QA] Comparer deux prix (`qa-comparer-deux-prix`)                                                             | `e6dea3bd-6650-4e99-b7e3-92e2b415787f`    |
+| Leçon importée            | [QA] Leçon importée (`qa-import-lecon`)                                                                       | `ff63f6e1-9202-4d5a-8193-0c3c8bffb650`    |
+| Question fréquente        | [QA] Question d'essai de la recette manuelle ?                                                                | `813f2635-bee5-41db-9667-ba9ea3d80a9f`    |
+| Famille de test           | [QA] Famille de recette, ses deux enfants et leur travail — **supprimée**, pas archivée, par `delete_account` | `qa-recette-2026-11-11@test.overlearn.fr` |
 
 ### Restés en place, faute de moyen de les retirer
 
@@ -356,7 +358,23 @@ dans la foulée.
 
 Aucun fichier temporaire laissé dans le dépôt : les fichiers CSV d'essai ont été
 fabriqués en mémoire dans le navigateur, jamais écrits sur disque. Aucun
-processus lancé. Aucune clé ni aucun secret manipulé.
+processus lancé par la recette. Aucune clé ni aucun secret manipulé, et aucun
+mot de passe saisi : Ibrahima a tapé lui-même les trois dont le passage avait
+besoin.
+
+Six conteneurs Docker Supabase du projet `prelude-jetable` tournaient sur la
+machine pendant la session. **Ils n'ont pas été arrêtés** : la recette s'est
+jouée entièrement sur la Recette en ligne, `supabase start` n'a jamais été
+lancé, et le nom du projet n'est pas celui-ci. Ils appartiennent à autre chose,
+et on n'arrête pas ce qu'on n'a pas démarré.
+
+### Le réglage ouvert, et refermé
+
+`simulation_enabled` a été passé à vrai sur accord explicite d'Ibrahima pour
+jouer la section C, puis **remis à faux** une fois la section finie :
+« Modifications enregistrées. », et `/admin/simulation` affiche de nouveau
+« Les outils de simulation sont fermés sur cet environnement. » L'état de la
+Recette est celui d'avant la recette.
 
 ---
 
@@ -390,10 +408,14 @@ processus lancé. Aucune clé ni aucun secret manipulé.
 7. **La consultation d'un compte famille existant dans l'assistance, et sa
    trace au journal.** **Raison :** il aurait fallu interroger le compte
    d'Ibrahima ; seule la recherche infructueuse a été éprouvée.
-8. **La reproduction complète du défaut bloquant.** La cause a été établie par
-   le code et par les nombres (carte à 4 questions contre série à 5), mais un
-   second exercice témoin n'a pas été créé et rejoué côté enfant : chaque
-   aller-retour vers le mode enfant demande le code parental d'Ibrahima.
+8. **La série sur plusieurs jours simulés, avec son badge de régularité.**
+   **Raison :** l'horloge ne se déplace que depuis l'administration, et le volet
+   navigateur n'a qu'un seul profil : jouer côté enfant et avancer l'heure
+   demandait d'alterner les deux sessions, donc de ressaisir le mot de passe et
+   le second facteur à chaque aller-retour. Le déplacement de l'heure a été
+   vérifié (sept jours appliqués puis annulés), et un badge a bien été gagné,
+   mais pas une série de trois jours d'affilée.
+
 9. **Playwright MCP.** Le brief demandait de s'arrêter s'il n'était pas
    disponible. Il ne l'est pas, et le passage a été conduit avec le navigateur
    intégré, qui remplit la même condition — fenêtre visible, pilotée pas à pas,
