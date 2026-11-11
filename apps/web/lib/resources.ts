@@ -463,3 +463,51 @@ export async function getResourceBySlug(
     mediaAlt: media ? pick(media.alt, locale) : '',
   };
 }
+
+/**
+ * CE QUI A RÉSISTÉ.
+ *
+ * Les chiffres de `child_metrics` comptent le MEILLEUR résultat par question,
+ * et c'est le bon choix pour un enfant — on ne lui reproche pas éternellement
+ * une erreur qu'il a corrigée. Mais ils ne peuvent alors jamais montrer ce qui
+ * a coincé, ce que le site public promet pourtant au parent (recette du
+ * 11 novembre 2026, n° 13).
+ *
+ * Cette liste répond à une autre question, et ne change aucun nombre. La règle
+ * — « pas trouvée du premier coup dans la première série où elle a été
+ * posée » — est celle de `solved_first_try`, écrite une seule fois, en base.
+ */
+export interface ReviewItem {
+  exerciseId: string;
+  subjectCode: string;
+  prompt: string;
+  lastSeenAt: string;
+}
+
+export async function getToReview(
+  client: SupabaseClient,
+  locale: Locale,
+  childId: string,
+  limit = 10,
+): Promise<ReviewItem[]> {
+  const { data } = await client.rpc('child_to_review', {
+    p_child_id: childId,
+    p_limit: limit,
+  });
+
+  const rows = (data ?? []) as {
+    exercise_id: string;
+    subject_code: string;
+    prompt: string | null;
+    last_seen_at: string;
+  }[];
+
+  return rows.map((row) => ({
+    exerciseId: row.exercise_id,
+    subjectCode: row.subject_code,
+    // Même règle d'affichage que partout : la typographie française est posée
+    // à l'écran, jamais en base.
+    prompt: applyTypography(row.prompt ?? '', locale),
+    lastSeenAt: row.last_seen_at,
+  }));
+}

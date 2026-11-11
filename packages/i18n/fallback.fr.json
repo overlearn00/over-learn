@@ -892,6 +892,8 @@
   "progress.parent.empty.title": "Pas encore d'activité",
   "progress.parent.title": "Progression de {name}",
   "progress.ratio": "{correct, plural, one {# bonne réponse} other {# bonnes réponses}} sur {total}",
+  "progress.review.intro": "Ces questions ne sont pas tombées du premier coup. Les refaire plus tard est une bonne idée.",
+  "progress.review.title": "À revoir",
   "progress.see": "Voir la progression",
   "progress.title": "Mes progrès",
   "progress.without.hints": "Bonnes réponses sans aide",

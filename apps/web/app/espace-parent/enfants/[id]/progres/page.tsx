@@ -5,7 +5,7 @@ import { ParentShell } from '@/components/parent-shell';
 import { Card } from '@/components/ui';
 import { getActiveSubjects } from '@/lib/content';
 import { getPage } from '@/lib/i18n';
-import { getChildMetrics } from '@/lib/resources';
+import { getChildMetrics, getToReview } from '@/lib/resources';
 import { requireUnlockedParent } from '@/lib/session';
 
 /**
@@ -54,6 +54,11 @@ export default async function ParentChildProgressPage({
     qui il devait croire, et la bonne réponse était « à personne ».
   */
   const metrics = await getChildMetrics(client, id);
+  // CE QUI A RÉSISTÉ. C'est au parent que le site public promet de montrer
+  // « ce qui reste à revoir », et les trois chiffres ne peuvent pas le dire :
+  // ils comptent le meilleur résultat par question (recette du 11 novembre
+  // 2026, n° 13).
+  const toReview = await getToReview(client, locale, id);
   const subjects = await getActiveSubjects(client, locale);
 
   // Le dernier test de positionnement, s'il y en a un : son résultat est une
@@ -128,6 +133,26 @@ export default async function ParentChildProgressPage({
               );
             })}
           </ul>
+
+          {toReview.length > 0 ? (
+            <>
+              <h2>{t('progress.review.title')}</h2>
+              <p className="ol-prose">{t('progress.review.intro')}</p>
+              <ul className="ol-list">
+                {toReview.map((item) => {
+                  const subject = subjects.find((row) => row.code === item.subjectCode);
+                  return (
+                    <li key={item.exerciseId}>
+                      <Card>
+                        {subject ? <h3>{subject.label}</h3> : null}
+                        <p className="ol-prose">{item.prompt}</p>
+                      </Card>
+                    </li>
+                  );
+                })}
+              </ul>
+            </>
+          ) : null}
         </>
       )}
 

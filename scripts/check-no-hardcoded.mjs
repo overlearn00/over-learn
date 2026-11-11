@@ -82,6 +82,11 @@ const NOW_ALLOWED_FILES = [
   // même now() et la même raison — une publication est globale, et un compte
   // de test décalé ne doit pas répondre à un exercice non encore publié.
   'supabase/migrations/20261111140100_record_attempt_skip.sql',
+  // Correction de la recette du 11 novembre 2026 (n° 13) : la liste « à
+  // revoir » écarte les exercices qui ne sont plus publiés, avec la même porte
+  // que partout ailleurs. Proposer de revoir une question retirée mènerait
+  // dans l'impasse que le n° 1 vient de corriger.
+  'supabase/migrations/20261111141000_child_to_review.sql',
   // Textes légaux, phase 3b : `publish_legal_document` horodate avec
   // l'horloge RÉELLE. Une publication de CGU est GLOBALE et juridiquement
   // opposable ; si elle suivait app_now, un compte de test décalé lirait un

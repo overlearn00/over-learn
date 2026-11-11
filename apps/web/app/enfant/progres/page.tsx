@@ -6,7 +6,7 @@ import { Card } from '@/components/ui';
 import { ProgressBar } from '@/components/progress-bar';
 import { getActiveSubjects } from '@/lib/content';
 import { getPage } from '@/lib/i18n';
-import { getChildMetrics, getChildStreak, listChildBadges } from '@/lib/resources';
+import { getChildMetrics, getChildStreak, getToReview, listChildBadges } from '@/lib/resources';
 import {
   childEntryPath,
   getActiveChild,
@@ -49,7 +49,7 @@ export default async function ChildProgressPage() {
   const child = await getActiveChild(client, userId, locale);
   if (!child) redirect('/qui-joue');
 
-  const [metrics, subjects, streak, badges] = await Promise.all([
+  const [metrics, subjects, streak, badges, toReview] = await Promise.all([
     // UNE SEULE SOURCE pour les chiffres : `child_metrics`, en base, comptée
     // par QUESTION. L'écran de fin de série lit la même fonction, et les deux
     // ne peuvent donc plus se contredire (revue de la phase D, point 15).
@@ -57,6 +57,12 @@ export default async function ChildProgressPage() {
     getActiveSubjects(client, locale),
     getChildStreak(client, child.id),
     listChildBadges(client, locale, child.id),
+    // CE QUI A RÉSISTÉ. Les trois chiffres au-dessus comptent le MEILLEUR
+    // résultat par question : une erreur corrigée disparaît, et c'est voulu.
+    // Ils ne peuvent donc jamais montrer ce qui a coincé (recette du
+    // 11 novembre 2026, n° 13). Cette liste répond à l'autre question, et ne
+    // change aucun nombre.
+    getToReview(client, locale, child.id),
   ]);
 
   const earned = badges.filter((badge) => badge.earned);
@@ -121,6 +127,28 @@ export default async function ChildProgressPage() {
               })}
             </ul>
           </section>
+
+          {toReview.length > 0 ? (
+            <section className="ol-section">
+              <h2 className="ol-section-label">{t('progress.review.title')}</h2>
+              {/* « À revoir » et non « Erreurs » : c'est une invitation, pas un
+                  bulletin. Ni score, ni pourcentage, ni rouge — la charte
+                  l'interdit, et un enfant qui lit « 42 % » n'apprend que
+                  qu'il est mauvais. */}
+              <p className="ol-prose">{t('progress.review.intro')}</p>
+              <ul className="ol-list">
+                {toReview.map((item) => {
+                  const subject = subjects.find((row) => row.code === item.subjectCode);
+                  return (
+                    <li className="ol-panel" key={item.exerciseId}>
+                      {subject ? <h3 className="ol-card-title">{subject.label}</h3> : null}
+                      <p className="ol-prose">{item.prompt}</p>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          ) : null}
 
           {earned.length > 0 ? (
             <section className="ol-section">
