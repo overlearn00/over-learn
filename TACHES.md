@@ -370,38 +370,417 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       n'est pas vérifié de bout en bout — voir « phase 2, finitions »
 - [x] 2026-11-11 — **Recette manuelle de bout en bout sur la Recette en ligne**
       (`docs/recette-manuelle-2026-11-11.md`, brief recopié dans
-      `docs/brief-recette-manuelle.md`). 62 vérifications, 19 anomalies :
-      1 bloquant, 11 gênants, 7 cosmétiques. Les douze enregistrements `[QA]`
-      créés ont été archivés, sauf deux que l'administration ne sait pas retirer
-- [ ] **Corriger le bloquant de la recette : un exercice refusé par la base
-      arrête la série d'un enfant.** Quand la validation d'une réponse échoue
-      (`OL012`), l'écran dit « Cet exercice n'est pas disponible. » et ne
-      propose que « Terminer », qui abandonne toute la série. Il faut sauter la
-      question et continuer. Chemin atteignable par une vraie famille dès qu'un
-      exercice est dépublié ou archivé pendant qu'un enfant y répond
+      `docs/brief-recette-manuelle.md`). 65 vérifications, 25 constats :
+      1 bloquant, 13 gênants, 11 cosmétiques. Treize enregistrements `[QA]` :
+      dix archivés, la famille de test supprimée, deux restés faute de moyen de
+      les retirer depuis l'administration. `simulation_enabled`, ouvert pour la
+      section C sur accord d'Ibrahima, a été remis à faux
+- [ ] **Corriger le bloquant : un exercice refusé par la base arrête la série
+      d'un enfant.** Quand la validation d'une réponse échoue (`OL012`), l'écran
+      dit « Cet exercice n'est pas disponible. » et ne propose que « Terminer »,
+      qui abandonne toute la série. Il faut passer la question et continuer.
+      Chemin atteignable par une vraie famille dès qu'un exercice est dépublié
+      ou archivé pendant qu'un enfant y répond
 - [ ] **Corriger la fuite de brouillons en mode enfant pour l'équipe.**
       `listExercises` (`apps/web/lib/content.ts`) ne filtre pas sur `status` et
       s'en remet à la RLS ; or `exercises_write_staff` est déclarée `for all`,
       donc un `admin` ou un `editor` lit tous les exercices, y compris depuis
       les écrans de l'enfant. Les écrans clients doivent filtrer eux-mêmes
-- [ ] **Corriger la limite d'enfants annoncée mais non appliquée.** Le site et
-      la page d'abonnement disent « Jusqu'à 2 enfants par compte » ; un
-      troisième profil se crée sans résistance. L'écran affiche
-      `access.tier_child_count ?? 2`, la base applique
-      `app_settings.max_children_per_account`, qui vaut 6. Soit la limite est
-      tenue, soit la phrase dit le vrai nombre — mais pas deux nombres
+- [ ] **Une seule source pour la limite d'enfants.** Le site et la page
+      d'abonnement disent « Jusqu'à 2 enfants par compte » ; un troisième profil
+      se crée sans résistance, parce que `app_settings.max_children_per_account`
+      vaut 6. Le réglage passe à 2, tenu en SQL à la création, et c'est lui que
+      lisent le site et la page d'abonnement
 - [ ] **Rendre l'onboarding d'une famille neuve rejouable.** Un compte créé
       depuis `/admin/simulation` naît avec son consentement et son code déjà
       posés, et les inscriptions publiques sont fermées : le consentement
       horodaté, la version des CGU acceptée et la création du code parental ne
       sont vérifiables par aucun chemin sur la Recette
-- [ ] **Les autres corrections de la recette** : formulaire de contenu vidé
-      à chaque refus, écran de modification sans type / matière / niveau / texte
-      rattaché, aller-retour export → réimport impossible pour les trois types,
-      `/admin/export/lesson` qui sert les exercices, leçon importable tronquée,
-      journal sans les créations ni les restaurations, `publish_at` non exposé,
-      historique sans heure ni auteur, mauvaise réponse invisible dans « Mes
-      progrès ». Détail et gravité dans le rapport
+- [ ] **Compléter le corpus anglais.** Plusieurs chaînes retombent sur le
+      français : conforme à la règle de repli, mais à finir avant d'annoncer
+      l'anglais. Reporté explicitement par Ibrahima le 2026-11-11
+- [ ] **Les autres corrections de la recette** — détail et gravité dans
+      `docs/recette-manuelle-2026-11-11.md`, brief de correction dans
+      `docs/brief-recette-corrections.md`
+
+## Fait
+
+### Design v1 — charte graphique v2 appliquée (branche `design-v1`, 2026-11-08)
+
+- [x] **Charte v2 dans `tokens.json`** : indigo, indigo profond, encre, corail,
+      corail doux, lilas, or, papier, carte, ligne translucide, teinte crème des
+      panneaux. Couleurs d'état de la charte (succès, erreur, attention, info),
+      huit teints de peau numérotés, cinq palettes vestimentaires. Trois couches
+      conservées, une seule palette, deux modes. 92 paires de contraste
+      vérifiées en AA, clair et sombre (ADR 0038)
+- [x] **Trois thèmes provisoires supprimés** : `/dev/themes`,
+      `lib/design-theme.ts`, le cookie `ol_design_theme` et le drapeau
+      `OVERLEARN_DEV_THEMES`
+- [x] **Fraunces auto-hébergée** (titres et moments clés uniquement), à côté de
+      Lexend, Atkinson Hyperlegible et OpenDyslexic. Aucun appel à un CDN de
+      polices ; licences OFL dans `apps/web/app/fonts/licences/`
+- [x] **Règles dys de la charte tenues par la CI** : barrière `lisibilite-dys`
+      — ni texte justifié, ni italique, ni capitales dans le code applicatif
+- [x] **Logotype** « Over’learn » en Fraunces, apostrophe corail, trois
+      variantes de fond. Le nom vient de `ui_strings`, jamais du code
+- [x] **Avatar refait** : huit teints, cinq palettes de tenue, formes rondes et
+      contours doux, sans visage. Deux défauts corrigés au passage —
+      `@theme static` (Tailwind supprimait les tokens non utilisés par une
+      classe) et `style={{ fill }}` au lieu de l'attribut `fill` (le `var()`
+      d'un attribut de présentation n'est pas résolu : la forme tombait en noir)
+- [x] **Accueil de l'élève et écran de lecture** construits d'après les
+      maquettes, comparaisons côte à côte dans `docs/screens/design-v1/`
+- [x] **Onglet « Cours »** : textes et leçons dans une seule bibliothèque,
+      filtres par type et par matière, avancement affiché
+- [x] **Type de contenu `lesson`** : schéma JSON versionné, table avec RLS,
+      flux de publication, historique et restauration, éditeur avec aperçu
+      téléphone, modèle CSV (une ligne par section), 35 tests pgTAP
+- [x] **Pagination et avancement de lecture** : `paginate_body`,
+      `resource_pages`, `reading_progress` (pages vues, pas un compteur),
+      `resume_reading`, `child_library` — tout en base, pour que les trois
+      clients découpent à l'identique (ADR 0039)
+- [x] **Exercice du jour et série en cours** : `daily_exercise` (rotation par
+      matière la moins récente) et `child_streak` (série vivante, pas la plus
+      longue jamais atteinte)
+- [x] **Toucher un mot pour l'écouter** (Web Speech API, rien ne sort de
+      l'appareil). Les définitions restent fermées derrière un réglage
+- [x] **Ton revu d'après la charte** : « Bien vu ! », « Pas tout à fait… »,
+      jamais « Faux » ; le nom devient « Over’learn »
+- [x] **Entrée en mode enfant qui revient à la page demandée** : sans cela,
+      « Reprendre une ressource » faisait perdre sa page à l'enfant quand le
+      verrou parental était encore ouvert
+- [x] **Guide d'Aïda** (`docs/guide-admin.md`) et section « Entrer dans
+      l'administration » du README
+- [x] **Espace professeur — les deux maquettes d'Aïda (pages 3 et 4 du PDF),
+      en composants partagés.** ⚠️ **LA LOGIQUE DU TUTORAT RESTE EN V2** :
+      réservation, visioconférence, Stripe Connect, vérification des profils —
+      rien n'est branché, rien n'est décidé. Ce qui existe : les briques
+      (pastille de décompte, carte de revenus, carte de prochain cours, cartes
+      de demande, carte de remplacement urgent, barre d'onglets, sélecteur de
+      jour, lignes de créneau, liste à cocher, boutons à deux états) dans la
+      bibliothèque commune, et une page d'aperçu `/dev/espace-professeur`
+      fermée par défaut (`OVERLEARN_TUTOR_PREVIEW`), qu'aucun écran ne
+      référence. Les montants perçus par un professeur viennent des réglages
+      `tutor_rate_individual_cents` et `tutor_rate_group2_cents` — **non
+      confirmés**
+
+### Phase 4 — tests et simulation (fusionnée dans `main` le 2026-11-07, PR #9)
+
+- [x] 2026-11-07 — **Outils de simulation dans `/admin/simulation`**,
+      administrateur seul et comptes de test seulement, la base refusant tout
+      compte réel : créer une famille de test (consentement et code déjà posés,
+      donc jouable immédiatement), déplacer son heure en jours avec les DEUX
+      dates affichées, « voir comme cet enfant » en lecture seule, remise à
+      zéro du travail en gardant les profils (ADR 0033)
+- [x] 2026-11-07 — **Les sept scénarios en Playwright**, de bout en bout :
+      inscription/consentement/profil · avatar/positionnement/exercices/
+      explications · sept jours d'affilée → badge → pièce d'avatar (par l'heure
+      simulée) · abonnement souscrit/renouvelé/résilié/expiré · second enfant ·
+      suppression du compte · import fautif puis corrigé, publié, visible côté
+      enfant
+- [x] 2026-11-07 — **Test de positionnement jouable** : les exercices de type
+      `positioning` existaient depuis la phase 2a, publiés et sans écran pour
+      les servir. Le test s'ouvre depuis l'entraînement, toutes matières
+      confondues, et dit à l'enfant que son niveau ne change pas — la règle
+      score → niveau suggéré reste à trancher avec Aïda
+- [x] 2026-11-07 — **Injection de formule CSV neutralisée à l'export** : une
+      cellule commençant par `=`, `+`, `-`, `@`, une tabulation ou un retour
+      chariot est préfixée d'une apostrophe, et la relecture la retire. Un titre
+      `=HYPERLINK(...)` s'exécutait sinon dans le tableur d'Aïda (ADR 0036)
+- [x] 2026-11-07 — **Plafond de lignes à l'import** : réglage
+      `content_import_max_rows`, deux mille par défaut, appliqué EN BASE à la
+      validation comme à l'écriture (l'import tient dans une seule transaction)
+- [x] 2026-11-07 — **Images réencodées avec `sharp`** au lieu d'un retrait de
+      segments écrit à la main : tout ce qui n'est pas un pixel disparaît par
+      construction, l'orientation EXIF est appliquée avant d'être jetée, le type
+      enregistré est celui que le décodeur reconnaît, et une bombe de
+      décompression est refusée avant allocation (ADR 0034)
+- [x] 2026-11-07 — **Deux clés TOTP par compte d'équipe** et procédure de
+      récupération écrite (`docs/recuperation-second-facteur.md`, ADR 0035) :
+      avec une seule clé, un téléphone perdu fermait l'administration à son
+      titulaire — et au dernier administrateur, à tout le monde
+- [x] 2026-11-07 — **Défaut trouvé par les tests** : dans
+      `content_import_row_errors`, un message d'erreur écrit littéralement
+      faisait LEVER la validation (`anyarray || anyarray` choisi faute de type
+      explicite) au lieu de la renseigner. Un titre vide — l'erreur d'import la
+      plus banale — rendait donc une erreur et aucun rapport
+- [x] 2026-11-07 — **Suppression du contenu de démonstration en un geste** :
+      la fonction existait depuis la phase 0 et aucun écran ne l'appelait, donc
+      elle ne servait à rien. Elle est maintenant dans `/admin/simulation`, avec
+      le compte de ce qu'elle a supprimé
+- [x] 2026-11-07 — **`docs/test-familles.md`** : comment mener une session avec
+      cinq familles réelles (local ou préversion), ce qu'il faut observer, ce
+      qu'il ne faut PAS regarder, et le questionnaire parent/enfant
+- [x] 2026-11-07 — **Audit traité : une famille réelle ne devient pas un compte
+      de test.** `setup_test_family` acceptait n'importe quel compte parent —
+      tout vérifiait QUI appelle, rien ne vérifiait SUR QUOI. Quatre barrières :
+      domaine d'adresse réservé (réglage), compte de moins de dix minutes sans
+      enfant ni consentement ni abonnement, trigger sur `parents` qui refuse le
+      passage par n'importe quel chemin (écriture directe comprise), et réglage
+      `simulation_enabled` faux par défaut donc en production (ADR 0033,
+      section « Durcissement »)
+- [x] 2026-11-07 — **Défaut de mon propre fait, corrigé au passage** : les codes
+      d'erreur OL051, OL052 et OL053 de la phase 4 n'étaient pas déclarés dans
+      `lib/errors.ts`. Leurs textes existaient en base, mais l'écran affichait
+      « quelque chose n'a pas fonctionné » à leur place
+- [x] 2026-11-07 — **421 tests pgTAP** (dont 71 nouveaux) et **75 parcours
+      Playwright** + 3 du webhook au vert
+
+### Phase 3d — sécurité de l'équipe, import en masse, images (fusionnée dans `main` le 2026-11-07, PR #8)
+
+- [x] 2026-11-07 — **Second facteur obligatoire pour l'équipe** : `is_staff()`
+      ne rend vrai qu'en `aal2`, donc un mot de passe seul ne donne accès à rien
+      — ni brouillons, ni écriture, ni écran d'administration. Écran
+      d'inscription et de vérification dans `/admin/securite` (ADR 0029)
+- [x] 2026-11-07 — **`content_publish_blocker` refermée** : elle était
+      exécutable par n'importe quel compte connecté, et un faux JSON permettait
+      de sonder quels textes et quels thèmes sont publiés
+- [x] 2026-11-07 — **Import et export en masse** : modèle CSV par type de
+      contenu, validation ligne par ligne EN BASE avec rapport avant écriture,
+      import des lignes valides en brouillon dans une seule transaction
+      (ADR 0030)
+- [x] 2026-11-07 — **Images** : seau de stockage privé, lecture par URL signée
+      limitée aux images publiées, types et taille contrôlés par le seau,
+      métadonnées (GPS, date, appareil) retirées avant le dépôt, description
+      obligatoire pour publier, sélecteur dans l'éditeur de textes et
+      affichage côté enfant (ADR 0031)
+- [x] 2026-11-07 — **Aperçu à la taille d'un téléphone** dans les éditeurs,
+      avec les quatre crans de confort de lecture. Greffé sur le formulaire :
+      son absence ne change rien à l'enregistrement (ADR 0032)
+- [x] 2026-11-07 — **350 tests pgTAP** (dont 38 nouveaux) et **61 parcours
+      Playwright** + 3 du webhook au vert. Les claims de tous les tests portent
+      désormais `aal2`, sans quoi ils décrivaient une session à mot de passe
+      seul
+
+### Phase 3a — administration du contenu (fusionnée dans `main` le 2026-11-07, PR #5)
+
+- [x] 2026-11-07 — **Garde de transition de statut** sur textes, exercices,
+      thèmes et badges : `draft` → `review` → `published` → `archived`,
+      dépublication permise, republication directe d'un archivé refusée
+      (ADR 0024)
+- [x] 2026-11-07 — **Contrôle de publication qui dit POURQUOI** : explication
+      vide, texte rattaché non publié, thème non publié, badge sans règle. Le
+      motif vient de la base et s'affiche avant le clic
+- [x] 2026-11-07 — **Rôles de publication et d'archivage réglables**
+      (`content_publish_roles`, `content_archive_roles`), `admin` obligatoire
+      dans les deux
+- [x] 2026-11-07 — **Restauration d'une révision** : réécrit le contenu, jamais
+      le statut, et laisse une révision derrière elle. L'historique existait
+      depuis la phase 0 sans moyen de s'en servir
+- [x] 2026-11-07 — **Purge des révisions** par `pg_cron`, limite réglable
+- [x] 2026-11-07 — **Administration web** : tableau de bord par statut, listes
+      filtrables, formulaires une langue à la fois (ADR 0025), historique,
+      thèmes
+- [x] 2026-11-07 — **255 tests pgTAP** (dont 32 nouveaux) et **46 parcours
+      Playwright** au vert
+
+### Phase 3b — pilotage par l'administration (fusionnée dans `main` le 2026-11-07, PR #6)
+
+- [x] 2026-11-07 — **Historique des textes d'interface**
+      (`ui_string_revisions`) : le contenu en avait un depuis la phase 0, pas
+      les libellés — alors que ce sont eux qu'on corrige le plus souvent
+- [x] 2026-11-07 — **`ui_strings_edit_roles`** appliqué par trigger (OL036), et
+      vue des traductions manquantes
+- [x] 2026-11-07 — **Réglages qui se décrivent eux-mêmes** (`app_settings.editor`) :
+      l'écran dessine le champ et ses bornes depuis la base, donc un réglage
+      ajouté par migration apparaît sans redéploiement (ADR 0026)
+- [x] 2026-11-07 — **Textes légaux figés une fois publiés** (OL037) :
+      un consentement désigne une version, la réécrire viderait la trace de
+      sens (ADR 0027)
+- [x] 2026-11-07 — **Badges** : la règle se choisit dans une liste fermée,
+      jamais de JSON à taper. **Pièces d'avatar** rattrapées par la garde de
+      statut, oubliées en 3a
+- [x] 2026-11-07 — **282 tests pgTAP** (dont 27 nouveaux) et **51 parcours
+      Playwright** au vert
+
+### Phase 3c — équipe, journal et assistance (fusionnée dans `main` le 2026-11-07, PR #7)
+
+- [x] 2026-11-07 — **Journal d'audit** écrit par triggers, lecture `admin`,
+      aucune écriture cliente, conservation réglable et purge nocturne
+      (ADR 0028)
+- [x] 2026-11-07 — **Équipe gérée par adresse** : on ne crée pas de compte à la
+      place de quelqu'un (OL040) ; le garde-fou du dernier administrateur tient
+- [x] 2026-11-07 — **Écran d'assistance** : état d'un compte famille, prénom et
+      niveau des enfants, jamais leur travail. Chaque consultation est tracée
+- [x] 2026-11-07 — **Validation des réglages factorisée** : trois phases
+      l'avaient recopiée en entier pour ajouter une clé ; elle lit maintenant
+      les bornes dans `editor`
+- [x] 2026-11-07 — **312 tests pgTAP** (dont 30 nouveaux) et **57 parcours
+      Playwright** + 3 du webhook au vert
+
+### Phase 2a — contenu et jeu (fusionnée dans `main` le 2026-11-07, PR #2)
+
+- [x] 2026-11-06 — **`/enfant/entrer` corrigé** : la destination vient
+      d'`appUrl()` et non de `x-forwarded-host`, avec un test qui envoie un
+      en-tête forgé depuis une session connectée
+- [x] 2026-11-06 — **Huit réglages de la phase 2** dans `app_settings`, bornés
+      et validés par trigger ; `app_setting_bool` et `app_setting_text` ajoutés
+- [x] 2026-11-06 — **`themes`** : référentiel éditable, `texts.theme` migré en
+      `theme_slug`, liste semée provisoire (ADR 0016)
+- [x] 2026-11-06 — **`attempt_sessions` et `attempts`** : une ligne par réponse,
+      aucune valeur calculée stockée, aucune écriture cliente, justesse tranchée
+      en base, purge des réponses brutes (ADR 0015)
+- [x] 2026-11-06 — **Lecteur d'exercice** : explication à la question réglée,
+      essais suivant le réglage, aucun état gardé côté navigateur (ADR 0017)
+- [x] 2026-11-06 — **Lecture thématique** : filtre par thème, confort de lecture
+      enregistré par enfant, lecture à voix haute par la synthèse du terminal
+- [x] 2026-11-06 — **Progression** : positive côté enfant, agrégée côté parent,
+      avec la raison écrite à l'écran
+- [x] 2026-11-06 — **162 tests pgTAP** (dont 30 nouveaux) et **36 parcours
+      Playwright** au vert ; `pnpm verify` vert
+- [x] 2026-11-06 — **20 captures d'écran** dans `docs/screens/phase-2a/`
+
+### Phase 2b — motivation (fusionnée dans `main` le 2026-11-07, PR #3)
+
+- [x] 2026-11-07 — **Règles de badge en JSONB validé** (`badge-rule.v1`), cinq
+      badges livrés par migration, attribution par trigger après chaque
+      tentative (ADR 0019)
+- [x] 2026-11-07 — **Avatar** : catalogue `avatar_items`, rendu SVG tokenisé
+      sans visage, déblocage par badge vérifié en base (ADR 0020)
+- [x] 2026-11-07 — **Messages de l'avatar sans texte libre de l'enfant**, et
+      carte d'aide permanente avec 119 / 3114 / 15 (ADR 0018)
+- [x] 2026-11-07 — **Notifications** : boîte dans l'application, heures calmes
+      évaluées dans le fuseau de la famille, plafond hebdomadaire (ADR 0021)
+- [x] 2026-11-07 — **196 tests pgTAP** (dont 34 nouveaux) et **39 parcours
+      Playwright** au vert ; `pnpm verify` vert
+- [x] 2026-11-07 — **14 captures d'écran** dans `docs/screens/phase-2b/`
+
+### Phase 2c — abonnement (fusionnée dans `main` le 2026-11-07, PR #4)
+
+- [x] 2026-11-07 — **Droit d'accès calculé en base** : abonnement actif,
+      période payée restante, ou essai gratuit depuis la création du compte.
+      Vérifié dans `start_attempt_session` et `record_attempt`, pas seulement à
+      l'écran (ADR 0022)
+- [x] 2026-11-07 — **`subscriptions` et `stripe_events`** : aucune écriture
+      cliente, webhook seul écrivain, rejeux neutralisés (ADR 0023)
+- [x] 2026-11-07 — **Paiement Stripe en mode test** : session créée côté
+      serveur, tarif retrouvé par `lookup_key`, clé `sk_live_` refusée
+- [x] 2026-11-07 — **Paywall** côté enfant (exercices et lecture fermés,
+      progression et badges intacts) et écran d'abonnement côté parent
+- [x] 2026-11-07 — **212 tests pgTAP** (dont 16 nouveaux) et **41 parcours
+      Playwright** au vert ; `pnpm verify` vert
+- [x] 2026-11-07 — **6 captures d'écran** dans `docs/screens/phase-2c/`
+- [x] 2026-11-07 — **Audit de la phase 2 traité** (7 points) : le webhook ne
+      marque plus un événement traité avant que l'écriture ait réussi et rend
+      500 pour que Stripe rejoue ; l'état de l'abonnement est relu chez Stripe
+      au lieu d'être cru sur parole (l'ordre de livraison n'est pas garanti) ;
+      l'entretien est programmé par `pg_cron` ; la bonne réponse d'un exercice
+      n'est plus lisible par un client ; `has_active_access` redevient interne ;
+      les séries de jours se comptent dans le fuseau de la famille —
+      **223 tests pgTAP** et **44 parcours Playwright** au vert
+
+### Phase 1 — comptes familles (2026-11-06)
+
+- [x] 2026-11-06 — **Audit de la PR traité** (5 points) : l'entrée en mode
+      enfant referme l'espace parent (un enfant pouvait sinon y entrer sans
+      code pendant trente minutes), une seule fonction valide toutes les
+      destinations de redirection (`/\evil.com` passait), l'âge de la connexion
+      ne lit plus `iat` (réécrit à chaque rafraîchissement) et accepte `oauth`,
+      date de consentement et fraîcheur de connexion sur l'horloge réelle
+      (exception écrite dans l'ADR 0005), secret de cookies dédié obligatoire
+      en production — **132 tests pgTAP** et **33 tests Playwright** au vert
+
+- [x] 2026-11-06 — **Numérotation des phases corrigée** : `TACHES.md`,
+      `docs/plan-tables-restantes.md`, brief enregistré dans
+      `docs/brief-phase-1.md` ; documents d'Aïda déplacés dans `docs/sources/`
+- [x] 2026-11-06 — **Base** : `app_settings` (limite d'enfants réglable),
+      `legal_documents` (CGU et confidentialité versionnées, première version
+      publiée par migration), `record_consent`, `consent_is_current`,
+      `account_state`, triggers OL002/OL003/OL006/OL007,
+      `auth_login_age_seconds`, `require_fresh_login`, `reset_parent_pin`,
+      `parent_pin_state`, `delete_account` durci (connexion récente exigée)
+- [x] 2026-11-06 — **Données de référence sorties du seed** : langues, niveaux
+      et matières passent en migration — une base distante montée sans seed
+      n'acceptait ni texte d'interface ni profil enfant
+- [x] 2026-11-06 — **Textes d'interface en migration** (≈ 170 clés, fr + en),
+      codes d'erreur OL001→OL007 traduits ; `fallback.fr.json` régénéré
+- [x] 2026-11-06 — **Web** : accueil public, inscription, connexion,
+      confirmation d'adresse, mot de passe oublié, consentement, création du
+      code parental, premier enfant, « qui joue ? », mode enfant, verrou,
+      espace parent, profils enfants (liste, ajout, modification, suppression),
+      réglages, changement et réinitialisation du code, suppression du compte,
+      page introuvable — tous les textes venant de `ui_strings`
+- [x] 2026-11-06 — **Protection des routes** : `proxy.ts` (Next 16), contrôle
+      optimiste ; la RLS et les triggers restent la vraie barrière
+- [x] 2026-11-06 — **127 tests pgTAP au vert** (dont 40 nouveaux : consentement,
+      limite d'enfants, réglages, connexion récente, verrou du code)
+- [x] 2026-11-06 — **5 parcours Playwright au vert** : inscription → consentement
+      → enfant, verrouillage et réinitialisation du code, cloisonnement entre
+      deux familles, suppression de compte ; nouveau job CI `e2e`
+- [x] 2026-11-06 — **48 captures d'écran** (375 px et 1280 px) dans
+      `docs/screens/phase-1/`
+- [x] 2026-11-06 — **ADR 0010 à 0014** : consentement versionné, réinitialisation
+      du code, enfant actif, absence de bandeau cookies, limite d'enfants
+- [x] 2026-11-06 — Mot de passe minimum porté à **10 caractères**, confirmation
+      d'adresse **obligatoire**, changement de mot de passe exigeant une
+      connexion récente (`supabase/config.toml`)
+
+### Phase 0 — fondations
+
+- [x] 2026-11-05 — Lecture des documents produit, rédaction de `CLAUDE.md`,
+      `docs/brief-phase-0.md` et `TACHES.md`
+- [x] 2026-11-06 — **A. Monorepo** : pnpm workspaces + Turborepo, `apps/web`,
+      `packages/{design-tokens,i18n,db,config}`, prettier, git initialisé
+- [x] 2026-11-06 — **B. Design tokens** : `tokens.json` en 3 couches, générateurs
+      CSS (Tailwind v4, palette par défaut supprimée) / TS / Swift / Kotlin,
+      contrôle de contraste **30 paires AA conformes** en clair et sombre
+- [x] 2026-11-06 — **C. i18n** : `locale`/`format`/`strings`/`load`, repli en
+      cascade (langue → fr base → fr embarqué), `Intl`, RTL via `getDirection`
+- [x] 2026-11-06 — **D. Schéma** : 13 tables, RLS deny par défaut, privilèges
+      au niveau colonne, `app_now()`, `delete_account()`, triggers _(écrit, pas
+      encore appliqué)_
+- [x] 2026-11-06 — **E. Tests pgTAP** : 5 fichiers, 29 assertions dont les
+      tentatives d'accès interdit _(écrit, pas encore exécuté)_
+- [x] 2026-11-06 — **F. Auth** : trigger de création de parent, rôles staff,
+      seed avec 4 comptes de démonstration _(écrit, pas encore appliqué)_
+- [x] 2026-11-06 — **G. Page de preuve** : `/foundations` (et non `/_foundations` :
+      un dossier préfixé `_` est privé dans l'App Router et n'est pas routé)
+- [x] 2026-11-06 — **H. CI** : deux jobs GitHub Actions, barrières anti-dur,
+      dérive des sorties générées, pgTAP
+- [x] 2026-11-06 — **I. Docs** : README, `.env.example`, 7 ADR
+- [x] 2026-11-06 — Chaîne locale verte : `pnpm verify` (tokens, contraste,
+      barrières, format, lint, typecheck, build)
+- [x] 2026-11-06 — Docker redémarré, base locale montée : 7 migrations + seed
+      appliqués sans erreur
+- [x] 2026-11-06 — **30 tests pgTAP au vert**, dont 3 corrections de tests faux
+      (anonyme refusé par les privilèges et non par la RLS ; comptages pollués
+      par le seed ; écriture RLS sans effet plutôt qu'en erreur)
+- [x] 2026-11-06 — `database.types.ts` (408 lignes) et `fallback.fr.json`
+      (21 textes) générés depuis la base
+- [x] 2026-11-06 — **Page `/foundations` vérifiée** : heure décalée de 2 jours,
+      famille A 2 enfants / famille B 1 enfant / lecture croisée 0 / anonyme 0,
+      3 exercices publiés et 0 brouillon, repli français en page anglaise
+- [x] 2026-11-06 — Barrières prouvées : couleur, `px` et texte en dur font
+      échouer `pnpm guards` et `pnpm lint`
+- [x] 2026-11-06 — Projet Supabase distant `over-learn` créé (Paris, eu-west-3,
+      ref `rpqlcqtzoeqyaajoxlrz`) et dépôt privé `overlearn00/over-learn` poussé
+- [x] 2026-11-06 — Correction : `.env.local` vit dans `apps/web/`, pas à la
+      racine — Next.js lit les variables depuis le dossier de l'app
+- [x] 2026-11-06 — **Audit de sécurité traité** : `EXECUTE` repris à `anon`
+      (il pouvait appeler `delete_account`), privilèges par défaut coupés,
+      `app_now` vérifie l'appelant, dernier administrateur protégé —
+      **41 tests pgTAP** au vert
+- [x] 2026-11-06 — CI : actions mises à jour (checkout v7, setup-node v7,
+      pnpm v6, supabase v3), `@types/node` dans `packages/db`, clés lues
+      depuis `supabase status -o env`
+- [x] 2026-11-06 — Document de référence rétabli : le Pitch, **CP→Terminale**,
+      les douze niveaux actifs
+- [x] 2026-11-06 — **Contournement du verrou fermé** : `set_parent_pin` rend
+      `ok` ou `wrong_current_pin` au lieu de lever une exception, qui annulait
+      l'échec enregistré — **87 tests pgTAP**, preuve aussi par l'API REST
+- [x] 2026-11-06 — **Code parental durci** : `pin_hash` n'est plus lisible
+      (privilèges de colonne), changer le code exige le code actuel,
+      cinq échecs verrouillent quinze minutes sur l'heure applicative,
+      contrôle de dérive du schéma appliqué par la base — **79 tests pgTAP**
+- [x] 2026-11-06 — **Point 4 de l'audit livré** : contenu d'exercice en
+      `content` JSONB validé par schéma JSON versionné (`pg_jsonschema`,
+      `packages/content-schema`), `schema_version`, `is_demo`, `publish_at`,
+      statut `archived`, `content_revisions` et son trigger, avatar et
+      préférences de lecture sur `children`, code parental haché sur `parents`,
+      `delete_demo_content()` — **67 tests pgTAP**
+
+## À faire — après la phase 3 (plan daté : docs/plan-tables-restantes.md)
+
 - [ ] `tutor_leads` (phase 3) — avec l'espace tuteur
 - [x] 2026-11-06 — **Décisions préalables tranchées** (par défaut, et toutes
       modifiables sans migration) : ce que mesure `attempts`, pas de texte libre
