@@ -15,7 +15,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(7);
+select plan(8);
 
 insert into auth.users (
   instance_id, id, aud, role, email, encrypted_password, created_at, updated_at,
@@ -104,18 +104,31 @@ select lives_ok(
 
 -- --- Chemin 2 : l'import « mettre à jour l'existant » ---------------------
 -- `positioning` et non `comprehension` : une compréhension sans texte serait
--- refusée par la VALIDATION, donc la ligne n'atteindrait jamais l'écriture et
--- le test ne prouverait rien sur le déclencheur.
-select throws_ok(
-  $$select public.import_content('exercise', $json$[
-      {"code":"c1-repondu","type":"positioning","subject_code":"francais",
-       "level_code":"ce2","text_slug":"","prompt_fr":"Repondu.",
-       "choice_1":"A","choice_2":"B","choice_3":"","choice_4":"","correct":"1",
-       "explanation_fr":"Parce que a."}
-    ]$json$::jsonb, true)$$,
-  'OL066',
-  null,
+-- refusée pour une AUTRE raison, et le test ne prouverait rien.
+--
+-- La ligne est refusée À LA VALIDATION, pas à l'écriture : une exception
+-- annulerait tout le fichier, et un import de deux cents lignes serait perdu
+-- pour une seule. Le déclencheur reste derrière, pour les chemins qui ne
+-- passent pas par la validation — la restauration, plus bas, le montre.
+select is(
+  (public.import_content('exercise', $json$[
+     {"code":"c1-repondu","type":"positioning","subject_code":"francais",
+      "level_code":"ce2","text_slug":"","prompt_fr":"Repondu.",
+      "choice_1":"A","choice_2":"B","choice_3":"","choice_4":"","correct":"1",
+      "explanation_fr":"Parce que a."}
+   ]$json$::jsonb, true) ->> 'updated')::int,
+  0,
   'L''import ne peut pas changer le type non plus, même en mise à jour'
+);
+
+select ok(
+  (public.import_content('exercise', $json$[
+     {"code":"c1-repondu","type":"positioning","subject_code":"francais",
+      "level_code":"ce2","text_slug":"","prompt_fr":"Repondu.",
+      "choice_1":"A","choice_2":"B","choice_3":"","choice_4":"","correct":"1",
+      "explanation_fr":"Parce que a."}
+   ]$json$::jsonb, true) #>> '{rejected,0,errors,0}') like '%le type de cet exercice ne peut plus changer%',
+  'Et la ligne refusée dit pourquoi, avec son numéro'
 );
 
 -- Le MÊME import sans changer le type passe : c'est bien le type qu'on fige.

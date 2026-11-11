@@ -15,11 +15,12 @@
 --   * supprimer un contenu publié AVANT que le journal n'existe ;
 --   * supprimer une ressource qu'un enfant a déjà lue ;
 --   * supprimer un texte dont une question a déjà été répondue ;
+--   * supprimer un texte dont une question PUBLIÉE partirait en cascade ;
 --   * changer le type d'un exercice qui a déjà servi.
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(15);
+select plan(16);
 
 -- ------------------------------------------------------------- fixtures
 insert into auth.users (
@@ -102,7 +103,11 @@ insert into public.texts (id, slug, subject_code, level_code, theme_slug, title,
    'vie-quotidienne', '{"fr":"Lu"}', '{"fr":"Corps."}', 'draft'),
   -- Jamais publié, mais une question qui s'y rattache a été répondue.
   ('00000000-0000-4000-8000-0000000b7d03', 'b7-questionne', 'francais', 'ce2',
-   'vie-quotidienne', '{"fr":"Questionne"}', '{"fr":"Corps."}', 'draft');
+   'vie-quotidienne', '{"fr":"Questionne"}', '{"fr":"Corps."}', 'draft'),
+  -- Jamais publié, mais une question PUBLIÉE s'y rattache : la cascade
+  -- l'emporterait.
+  ('00000000-0000-4000-8000-0000000b7d04', 'b7-cascade', 'francais', 'ce2',
+   'vie-quotidienne', '{"fr":"Cascade"}', '{"fr":"Corps."}', 'draft');
 
 insert into public.content_revisions (entity_type, entity_id, revision, snapshot) values
   ('text', '00000000-0000-4000-8000-0000000b7d01', 1,
@@ -113,6 +118,12 @@ insert into public.content_revisions (entity_type, entity_id, revision, snapshot
 update public.exercises
    set text_id = '00000000-0000-4000-8000-0000000b7d03'
  where id = '00000000-0000-4000-8000-0000000b7e05';
+
+-- Celle-ci est PUBLIÉE et rattachée au quatrième texte. (`b7e02` l'est déjà :
+-- on la rattache plutôt que d'en créer une cinquième.)
+update public.exercises
+   set text_id = '00000000-0000-4000-8000-0000000b7d04'
+ where id = '00000000-0000-4000-8000-0000000b7e02';
 
 insert into public.reading_progress
   (child_id, resource_type, resource_id, pages_total, last_page, started_at, updated_at)
@@ -183,8 +194,17 @@ select is(
 
 select is(
   public.content_delete_check('text', '00000000-0000-4000-8000-0000000b7d03'),
-  'des élèves ont répondu à une question qui s''y rattache',
+  'des questions qui s''y rattachent ont déjà servi',
   'Un texte dont une question a été répondue ne se supprime pas'
+);
+
+-- `exercises.text_id` est en CASCADE : supprimer le texte emporterait la
+-- question. Une question publiée que personne n'a encore ouverte retient donc
+-- son texte, elle aussi.
+select is(
+  public.content_delete_check('text', '00000000-0000-4000-8000-0000000b7d04'),
+  'des questions qui s''y rattachent ont déjà servi',
+  'Un texte dont une question publiée partirait en cascade ne se supprime pas'
 );
 
 -- --- Une formule est une affaire d'administration -------------------------
