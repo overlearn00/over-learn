@@ -54,6 +54,8 @@ export interface LessonFormLabels {
   sectionBodies: string[];
   sectionKinds: string[];
   kindOptions: { value: string; label: string }[];
+  publishAt: string;
+  publishAtHint: string;
   save: string;
   previewTitle: string;
   preview: PreviewLabels;
@@ -79,6 +81,8 @@ export function LessonForm({
     /** Titre dans la langue éditée. Il vient de `lessons.title`, pas du contenu. */
     heading: string;
     body: LessonBody | null;
+    /** Déjà écrite dans le fuseau du compte, prête pour le champ. */
+    publishAt: string;
   };
 }) {
   const [state, action] = useActionState(
@@ -194,6 +198,20 @@ export function LessonForm({
             );
           })}
         </fieldset>
+
+        {/* La date de mise en ligne : à la modification, et en français — ce
+            n'est pas un texte, c'est une décision de calendrier. */}
+        {mode === 'update' && lang === 'fr' ? (
+          <Field
+            defaultValue={value('publish_at', defaults.publishAt)}
+            hint={labels.publishAtHint}
+            key={`publish-${revision}`}
+            label={labels.publishAt}
+            name="publish_at"
+            required={false}
+            type="datetime-local"
+          />
+        ) : null}
 
         <Submit label={labels.save} variant="primary" />
       </form>

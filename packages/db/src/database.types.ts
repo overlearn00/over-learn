@@ -23,14 +23,14 @@ export type Database = {
                   ]
                 },"admin_audit_log": {
                   Row: {
-                    "action": string,"actor_id": string | null,"details": Json | null,"entity_id": string,"entity_type": string,"id": string,"occurred_at": string
+                    "action": string,"actor_id": string | null,"details": Json | null,"entity_id": string | null,"entity_type": string,"id": string,"occurred_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "action": string,"actor_id"?: string | null,"details"?: Json | null,"entity_id": string,"entity_type": string,"id"?: string,"occurred_at"?: string
+                    "action": string,"actor_id"?: string | null,"details"?: Json | null,"entity_id"?: string | null,"entity_type": string,"id"?: string,"occurred_at"?: string
                   }
                   Update: {
-                    "action"?: string,"actor_id"?: string | null,"details"?: Json | null,"entity_id"?: string,"entity_type"?: string,"id"?: string,"occurred_at"?: string
+                    "action"?: string,"actor_id"?: string | null,"details"?: Json | null,"entity_id"?: string | null,"entity_type"?: string,"id"?: string,"occurred_at"?: string
                   }
                   Relationships: [
                     
@@ -754,6 +754,9 @@ isOneToOne: false
                            },
 "content_schema":
 { Args: { "p_kind": string,"p_version": number }; Returns: Json
+                           },
+"content_title_snapshot":
+{ Args: { "p_row": Json }; Returns: string
                            },
 "current_legal_version":
 { Args: { "p_type": Database["public"]['Enums']["legal_document_type"] }; Returns: string

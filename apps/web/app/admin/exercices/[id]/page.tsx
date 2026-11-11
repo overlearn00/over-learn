@@ -19,6 +19,7 @@ import {
 import { exerciseFormLabels } from '@/lib/admin-labels';
 import { getActiveSubjects } from '@/lib/content';
 import { getPage } from '@/lib/i18n';
+import { toLocalInput } from '@/lib/publish-at';
 import { getActiveLevels } from '@/lib/reference';
 import { requireStaff } from '@/lib/staff';
 
@@ -125,8 +126,9 @@ export default async function EditExercisePage({
             levelCode: exercise.levelCode,
             textId: exercise.textId,
             body,
+            publishAt: toLocalInput(exercise.publishAt, state.timezone),
           }}
-          labels={exerciseFormLabels(t)}
+          labels={exerciseFormLabels(t, state.timezone)}
           lang={lang}
           levels={levels}
           mode="update"

@@ -56,8 +56,9 @@ export default async function NewExercisePage({
             levelCode: levels[0]?.value ?? '',
             textId: null,
             body: null,
+            publishAt: '',
           }}
-          labels={exerciseFormLabels(t)}
+          labels={exerciseFormLabels(t, state.timezone)}
           lang="fr"
           levels={levels}
           mode="create"

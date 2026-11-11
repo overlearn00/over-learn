@@ -14,6 +14,7 @@ import {
 import { dbErrorKey } from '@/lib/errors';
 import { refused, type FormState } from '@/lib/form-state';
 import { getPage } from '@/lib/i18n';
+import { fromLocalInput } from '@/lib/publish-at';
 import { requireStaff } from '@/lib/staff';
 
 /**
@@ -38,6 +39,23 @@ import { requireStaff } from '@/lib/staff';
  */
 
 const LIST = '/admin/exercices';
+
+/**
+ * La date de mise en ligne, telle que la base doit la recevoir.
+ *
+ * Absente du formulaire (traduction, création) : on ne touche à rien. Un
+ * `null` écrit par accident effacerait une rentrée réglée la semaine d'avant.
+ */
+function publishAtPatch(
+  formData: FormData,
+  timeZone: string,
+): { publish_at: string | null } | 'invalid' | null {
+  if (!formData.has('publish_at')) return null;
+
+  const parsed = fromLocalInput(String(formData.get('publish_at') ?? ''), timeZone);
+  if (parsed.kind === 'invalid') return 'invalid';
+  return { publish_at: parsed.kind === 'empty' ? null : parsed.value };
+}
 
 /** Les propositions remplies, dans l'ordre des champs du formulaire. */
 function readLabels(formData: FormData): string[] {
@@ -88,7 +106,7 @@ function typedValues(formData: FormData, parsed: Parsed): Record<string, string>
     values[`choice_${index}`] = label;
   });
 
-  for (const name of ['type', 'subject_code', 'level_code', 'text_id']) {
+  for (const name of ['type', 'subject_code', 'level_code', 'text_id', 'publish_at']) {
     const value = formData.get(name);
     if (value !== null) values[name] = String(value);
   }
@@ -169,10 +187,13 @@ export async function updateExerciseAction(
   const id = String(formData.get('id') ?? '');
   const parsed = parse(formData);
 
-  const { client } = await requireStaff();
+  const { client, state } = await requireStaff();
   const { t } = await getPage(client);
   const values = typedValues(formData, parsed);
   const no = (key: string): FormState => refused(previous, t(key), values);
+
+  const schedule = publishAtPatch(formData, state.timezone);
+  if (schedule === 'invalid') return no('admin.error.publishAt');
 
   // On ne demande QUE `content`. `correct_choice_id` n'est pas lisible dans la
   // table — l'audit de la phase 2 a retiré ce privilège de colonne, parce
@@ -256,7 +277,10 @@ export async function updateExerciseAction(
     }
   }
 
-  const { error } = await client.from('exercises').update(patch).eq('id', id);
+  const { error } = await client
+    .from('exercises')
+    .update({ ...patch, ...(schedule ?? {}) })
+    .eq('id', id);
   if (error) return no(dbErrorKey(error));
 
   redirect(`${LIST}/${id}?lang=${parsed.lang}&ok=admin.saved`);

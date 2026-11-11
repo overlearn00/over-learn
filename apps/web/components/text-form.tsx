@@ -33,6 +33,8 @@ export interface TextFormLabels {
   mediaNone: string;
   heading: string;
   body: string;
+  publishAt: string;
+  publishAtHint: string;
   save: string;
   previewTitle: string;
   previewIntro: string;
@@ -67,6 +69,8 @@ export function TextForm({
     mediaId: string | null;
     heading: string;
     body: string;
+    /** Déjà écrite dans le fuseau du compte, prête pour le champ. */
+    publishAt: string;
   };
   canChangeSlug?: boolean;
 }) {
@@ -166,6 +170,20 @@ export function TextForm({
           required={french}
           rows={12}
         />
+        {/* La date de mise en ligne : à la modification, et en français — ce
+            n'est pas un texte, c'est une décision de calendrier. */}
+        {mode === 'update' && french ? (
+          <Field
+            defaultValue={value('publish_at', defaults.publishAt)}
+            hint={labels.publishAtHint}
+            key={`publish-${revision}`}
+            label={labels.publishAt}
+            name="publish_at"
+            required={false}
+            type="datetime-local"
+          />
+        ) : null}
+
         <Submit label={labels.save} variant="primary" />
       </form>
 

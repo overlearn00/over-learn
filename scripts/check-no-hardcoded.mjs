@@ -76,6 +76,12 @@ const NOW_ALLOWED_FILES = [
   // l'exercice — même raison qu'au-dessus, une publication est globale. Le
   // droit d'accès, lui, se calcule entièrement sur app_now.
   'supabase/migrations/20261107100000_subscriptions.sql',
+  // Correction de la recette du 11 novembre 2026 (n° 1) : `record_attempt` est
+  // redéfinie pour accepter qu'une question soit SAUTÉE sur un exercice
+  // dépublié. Elle reprend la même porte de publication qu'au-dessus, donc le
+  // même now() et la même raison — une publication est globale, et un compte
+  // de test décalé ne doit pas répondre à un exercice non encore publié.
+  'supabase/migrations/20261111140100_record_attempt_skip.sql',
   // Textes légaux, phase 3b : `publish_legal_document` horodate avec
   // l'horloge RÉELLE. Une publication de CGU est GLOBALE et juridiquement
   // opposable ; si elle suivait app_now, un compte de test décalé lirait un

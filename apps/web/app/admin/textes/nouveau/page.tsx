@@ -58,8 +58,9 @@ export default async function NewTextPage({
             mediaId: null,
             heading: '',
             body: '',
+            publishAt: '',
           }}
-          labels={textFormLabels(t)}
+          labels={textFormLabels(t, state.timezone)}
           lang="fr"
           levels={levels}
           media={[]}

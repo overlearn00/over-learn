@@ -45,6 +45,8 @@ export interface ExerciseFormLabels {
   correctHint: string;
   explanation: string;
   explanationHint: string;
+  publishAt: string;
+  publishAtHint: string;
   save: string;
   previewTitle: string;
   previewIntro: string;
@@ -75,6 +77,8 @@ export function ExerciseForm({
     levelCode: string;
     textId: string | null;
     body: ExerciseBody | null;
+    /** Déjà écrite dans le fuseau du compte, prête pour le champ. */
+    publishAt: string;
   };
   answer: string | null;
   /**
@@ -235,6 +239,30 @@ export function ExerciseForm({
           required={lang === 'fr'}
           rows={3}
         />
+
+        {/*
+          LA DATE DE MISE EN LIGNE, enfin réglable (recette du 11 novembre
+          2026, n° 11). La colonne existait depuis la phase 1 et aucun écran ne
+          l'offrait : préparer une rentrée demandait de venir publier à la
+          main le jour même.
+
+          À la modification seulement, et en français seulement : ce n'est pas
+          un texte, c'est une décision de calendrier, et elle ne se prend pas
+          deux fois par langue. À la création, l'élément naît en brouillon —
+          programmer la mise en ligne de quelque chose qui n'est pas encore
+          écrit n'aurait pas de sens.
+        */}
+        {mode === 'update' && lang === 'fr' ? (
+          <Field
+            defaultValue={value('publish_at', defaults.publishAt)}
+            hint={labels.publishAtHint}
+            key={`publish-${revision}`}
+            label={labels.publishAt}
+            name="publish_at"
+            required={false}
+            type="datetime-local"
+          />
+        ) : null}
 
         <Submit label={labels.save} variant="primary" />
       </form>

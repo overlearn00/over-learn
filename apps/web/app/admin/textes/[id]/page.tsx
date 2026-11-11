@@ -18,6 +18,7 @@ import {
 import { textFormLabels } from '@/lib/admin-labels';
 import { getActiveSubjects } from '@/lib/content';
 import { getPage } from '@/lib/i18n';
+import { toLocalInput } from '@/lib/publish-at';
 import { getActiveLevels } from '@/lib/reference';
 import { listMedia, mediaAlt } from '@/lib/media';
 import { requireStaff } from '@/lib/staff';
@@ -128,8 +129,9 @@ export default async function EditTextPage({
             mediaId: text.mediaId,
             heading,
             body,
+            publishAt: toLocalInput(text.publishAt, state.timezone),
           }}
-          labels={textFormLabels(t)}
+          labels={textFormLabels(t, state.timezone)}
           lang={lang}
           levels={levels}
           media={media.map((item) => ({ value: item.id, label: mediaAlt(item, locale) }))}

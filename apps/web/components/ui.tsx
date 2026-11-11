@@ -27,7 +27,7 @@ export interface FieldProps {
    * de la page et le clavier n'atteindrait jamais les autres.
    */
   id?: string;
-  type?: 'text' | 'email' | 'password' | 'tel';
+  type?: 'text' | 'email' | 'password' | 'tel' | 'datetime-local';
   required?: boolean;
   defaultValue?: string;
   hint?: string;

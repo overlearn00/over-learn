@@ -17,6 +17,7 @@ import {
 } from '@/lib/admin';
 import { getActiveSubjects } from '@/lib/content';
 import { getPage } from '@/lib/i18n';
+import { toLocalInput } from '@/lib/publish-at';
 import { getActiveLevels } from '@/lib/reference';
 import { requireStaff } from '@/lib/staff';
 
@@ -118,8 +119,9 @@ export default async function EditLessonPage({
           levelCode: lesson.levelCode,
           heading: lineFor(lesson.title, lang),
           body: editedBody,
+          publishAt: toLocalInput(lesson.publishAt, state.timezone),
         }}
-        labels={lessonFormLabels(t, editedBody?.sections.length ?? 0)}
+        labels={lessonFormLabels(t, editedBody?.sections.length ?? 0, state.timezone)}
         lang={lang}
         levels={levels}
         mode="update"

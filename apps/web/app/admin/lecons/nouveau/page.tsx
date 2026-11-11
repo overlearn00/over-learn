@@ -48,8 +48,9 @@ export default async function NewLessonPage({
           levelCode: levels[0]?.value ?? '',
           heading: '',
           body: null,
+          publishAt: '',
         }}
-        labels={lessonFormLabels(t, 0)}
+        labels={lessonFormLabels(t, 0, state.timezone)}
         lang="fr"
         levels={levels}
         mode="create"

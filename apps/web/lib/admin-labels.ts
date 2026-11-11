@@ -35,7 +35,12 @@ export function previewLabels(t: Translator): PreviewLabels {
   };
 }
 
-export function exerciseFormLabels(t: Translator): ExerciseFormLabels {
+/**
+ * `timeZone` entre ici parce que l'aide du champ de mise en ligne le NOMME :
+ * un champ `datetime-local` ne porte aucun fuseau, et une heure affichée sans
+ * dire laquelle est une heure qui ment une fois sur deux.
+ */
+export function exerciseFormLabels(t: Translator, timeZone: string): ExerciseFormLabels {
   return {
     frRequired: t('admin.lang.frRequired'),
     type: t('admin.exercise.type'),
@@ -54,6 +59,8 @@ export function exerciseFormLabels(t: Translator): ExerciseFormLabels {
     correctHint: t('admin.exercise.correct.hint'),
     explanation: t('admin.exercise.explanation'),
     explanationHint: t('admin.exercise.explanation.hint'),
+    publishAt: t('admin.content.publishAt'),
+    publishAtHint: t('admin.content.publishAt.hint', { zone: timeZone }),
     save: t('common.save'),
     previewTitle: t('admin.preview.title'),
     previewIntro: t('admin.preview.intro'),
@@ -61,7 +68,7 @@ export function exerciseFormLabels(t: Translator): ExerciseFormLabels {
   };
 }
 
-export function textFormLabels(t: Translator): TextFormLabels {
+export function textFormLabels(t: Translator, timeZone: string): TextFormLabels {
   return {
     slug: t('admin.text.slug'),
     slugHint: t('admin.text.slug.hint'),
@@ -73,6 +80,8 @@ export function textFormLabels(t: Translator): TextFormLabels {
     mediaNone: t('admin.text.media.none'),
     heading: t('admin.text.heading'),
     body: t('admin.text.body'),
+    publishAt: t('admin.content.publishAt'),
+    publishAtHint: t('admin.content.publishAt.hint', { zone: timeZone }),
     save: t('common.save'),
     previewTitle: t('admin.preview.title'),
     previewIntro: t('admin.preview.intro'),
@@ -88,7 +97,11 @@ export function textFormLabels(t: Translator): TextFormLabels {
  * `Intl.PluralRules`, et le nombre d'emplacements numérotés à étiqueter. Les
  * calculer côté client obligerait à y envoyer le corpus.
  */
-export function lessonFormLabels(t: Translator, filled: number): LessonFormLabels {
+export function lessonFormLabels(
+  t: Translator,
+  filled: number,
+  timeZone: string,
+): LessonFormLabels {
   const slots = lessonSectionSlots(filled);
   const numbers = Array.from({ length: slots }, (_, index) => index + 1);
 
@@ -110,6 +123,8 @@ export function lessonFormLabels(t: Translator, filled: number): LessonFormLabel
       { value: '', label: t('admin.lesson.section.kind.none') },
       ...LESSON_SECTION_KINDS.map((kind) => ({ value: kind, label: t(`lesson.kind.${kind}`) })),
     ],
+    publishAt: t('admin.content.publishAt'),
+    publishAtHint: t('admin.content.publishAt.hint', { zone: timeZone }),
     save: t('common.save'),
     previewTitle: t('admin.preview.title'),
     preview: previewLabels(t),

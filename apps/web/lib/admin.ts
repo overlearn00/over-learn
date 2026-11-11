@@ -112,6 +112,8 @@ export interface AdminExercise {
   schemaVersion: number;
   content: unknown;
   updatedAt: string;
+  /** La porte temporelle : publié, mais pas avant cet instant. `null` = tout de suite. */
+  publishAt: string | null;
 }
 
 export interface ExerciseFilters {
@@ -127,7 +129,7 @@ export async function listExercises(
   let query = client
     .from('exercises')
     .select(
-      'id, type, subject_code, level_code, text_id, status, schema_version, content, updated_at',
+      'id, type, subject_code, level_code, text_id, status, schema_version, content, updated_at, publish_at',
     )
     .order('updated_at', { ascending: false })
     .limit(200);
@@ -150,6 +152,7 @@ function toAdminExercise(row: {
   schema_version: number;
   content: unknown;
   updated_at: string;
+  publish_at: string | null;
 }): AdminExercise {
   return {
     id: row.id,
@@ -161,6 +164,7 @@ function toAdminExercise(row: {
     schemaVersion: row.schema_version,
     content: row.content,
     updatedAt: row.updated_at,
+    publishAt: row.publish_at,
   };
 }
 
@@ -171,7 +175,7 @@ export async function getExercise(
   const { data } = await client
     .from('exercises')
     .select(
-      'id, type, subject_code, level_code, text_id, status, schema_version, content, updated_at',
+      'id, type, subject_code, level_code, text_id, status, schema_version, content, updated_at, publish_at',
     )
     .eq('id', id)
     .maybeSingle();
@@ -205,6 +209,7 @@ export interface AdminText {
   body: unknown;
   mediaId: string | null;
   updatedAt: string;
+  publishAt: string | null;
 }
 
 export async function listAdminTexts(
@@ -214,7 +219,7 @@ export async function listAdminTexts(
   let query = client
     .from('texts')
     .select(
-      'id, slug, subject_code, level_code, theme_slug, status, title, body, media_id, updated_at',
+      'id, slug, subject_code, level_code, theme_slug, status, title, body, media_id, updated_at, publish_at',
     )
     .order('updated_at', { ascending: false })
     .limit(200);
@@ -238,6 +243,7 @@ function toAdminText(row: {
   body: unknown;
   media_id: string | null;
   updated_at: string;
+  publish_at: string | null;
 }): AdminText {
   return {
     id: row.id,
@@ -250,6 +256,7 @@ function toAdminText(row: {
     body: row.body,
     mediaId: row.media_id,
     updatedAt: row.updated_at,
+    publishAt: row.publish_at,
   };
 }
 
@@ -257,7 +264,7 @@ export async function getAdminText(client: SupabaseClient, id: string): Promise<
   const { data } = await client
     .from('texts')
     .select(
-      'id, slug, subject_code, level_code, theme_slug, status, title, body, media_id, updated_at',
+      'id, slug, subject_code, level_code, theme_slug, status, title, body, media_id, updated_at, publish_at',
     )
     .eq('id', id)
     .maybeSingle();
@@ -306,6 +313,35 @@ export interface Revision {
   revision: number;
   changedAt: string;
   changedBy: string | null;
+  /** La ligne telle qu'elle était AVANT la modification. */
+  snapshot: unknown;
+}
+
+/**
+ * CE QU'ON VERRA SI ON RESTAURE.
+ *
+ * Défaut relevé à la recette du 11 novembre 2026 (n° 12) : l'historique
+ * n'affichait qu'un numéro de révision et une date. « Révision 3 » ne dit rien
+ * de ce qu'on va remettre en place, et le bouton écrase le travail d'après.
+ * On choisissait à l'aveugle, puis on vérifiait — ou pas.
+ *
+ * L'aperçu est COURT et volontairement : c'est un repère pour reconnaître une
+ * version, pas une lecture. Le titre d'abord, puis le début du corps.
+ */
+export function revisionPreview(snapshot: unknown, locale: Locale): string {
+  const row = snapshot as Record<string, unknown> | null;
+  if (!row) return '';
+
+  const title = pick(row.title, locale, typeof row.slug === 'string' ? row.slug : '');
+
+  // Un exercice n'a pas de titre : sa consigne en tient lieu.
+  const body =
+    readExerciseBody(row.content, 'fr')?.prompt ??
+    readLessonBody(row.content, 'fr')?.summary ??
+    pick(row.body, locale);
+
+  const line = [title, body].filter((part) => part.length > 0).join(' — ');
+  return line.length > 160 ? `${line.slice(0, 159)}…` : line;
 }
 
 export async function listRevisions(
@@ -315,7 +351,7 @@ export async function listRevisions(
 ): Promise<Revision[]> {
   const { data } = await client
     .from('content_revisions')
-    .select('id, revision, changed_at, changed_by')
+    .select('id, revision, changed_at, changed_by, snapshot')
     .eq('entity_type', entityType)
     .eq('entity_id', entityId)
     .order('revision', { ascending: false })
@@ -326,6 +362,7 @@ export async function listRevisions(
     revision: row.revision,
     changedAt: row.changed_at,
     changedBy: row.changed_by,
+    snapshot: row.snapshot,
   }));
 }
 
@@ -604,6 +641,7 @@ export interface AdminLesson {
   content: unknown;
   mediaId: string | null;
   updatedAt: string;
+  publishAt: string | null;
 }
 
 function toAdminLesson(row: {
@@ -616,6 +654,7 @@ function toAdminLesson(row: {
   content: unknown;
   media_id: string | null;
   updated_at: string;
+  publish_at: string | null;
 }): AdminLesson {
   return {
     id: row.id,
@@ -627,11 +666,12 @@ function toAdminLesson(row: {
     content: row.content,
     mediaId: row.media_id,
     updatedAt: row.updated_at,
+    publishAt: row.publish_at,
   };
 }
 
 const LESSON_COLUMNS =
-  'id, slug, subject_code, level_code, status, title, content, media_id, updated_at';
+  'id, slug, subject_code, level_code, status, title, content, media_id, updated_at, publish_at';
 
 export async function listAdminLessons(
   client: SupabaseClient,

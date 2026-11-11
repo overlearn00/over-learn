@@ -353,7 +353,11 @@ export interface AuditEntry {
   actorId: string | null;
   action: string;
   entityType: string;
-  entityId: string;
+  /**
+   * La ligne visée, ou `null` quand le geste n'en vise aucune — une recherche
+   * de famille sans résultat, par exemple.
+   */
+  entityId: string | null;
   details: Json;
   occurredAt: string;
 }
@@ -374,6 +378,25 @@ export async function listAuditLog(client: SupabaseClient, limit = 100): Promise
     details: row.details,
     occurredAt: row.occurred_at,
   }));
+}
+
+/**
+ * DE QUOI PARLE UNE LIGNE DE JOURNAL.
+ *
+ * La photo du titre d'abord : c'est ce qu'une personne reconnaît, et elle
+ * survit à la suppression de l'élément — une jointure ne dirait que le titre
+ * d'aujourd'hui, et rien du tout sur ce qui n'existe plus (recette du
+ * 11 novembre 2026, n° 10).
+ *
+ * L'identifiant ensuite, pour les gestes qui n'ont pas de titre : un réglage,
+ * un rôle d'équipe. Et rien du tout pour une recherche sans résultat, qui ne
+ * vise aucune ligne.
+ */
+export function auditSubject(entry: AuditEntry): string | undefined {
+  const details = entry.details as Record<string, unknown> | null;
+  const title = typeof details?.title === 'string' ? details.title.trim() : '';
+  if (title.length > 0) return title;
+  return entry.entityId ?? undefined;
 }
 
 // --------------------------------------------------------------- assistance
