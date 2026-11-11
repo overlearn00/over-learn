@@ -468,7 +468,7 @@ test('scénario 7 — import fautif, corrigé, publié, visible côté enfant', 
 
   await expect(panel.getByText('1 ligne lue : 1 prête, 0 à corriger.')).toBeVisible();
   await panel.getByRole('button', { name: 'Importer 1 ligne en brouillon' }).click();
-  await expect(panel.getByText('1 élément créé en brouillon, 0 ligne refusée.')).toBeVisible();
+  await expect(panel.getByText('1 élément traité, 0 ligne refusée.')).toBeVisible();
 
   // Publication.
   await staffPage.goto('/admin/textes?statut=draft');
