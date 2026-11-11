@@ -2,8 +2,8 @@ import Link from 'next/link';
 import { LessonForm } from '@/components/lesson-form';
 import { lessonFormLabels } from '@/lib/admin-labels';
 import { AdminShell } from '@/components/admin-shell';
-import { FormStatus } from '@/components/ui';
 import { getActiveSubjects } from '@/lib/content';
+import { noticeFrom } from '@/lib/form-state';
 import { getPage } from '@/lib/i18n';
 import { getActiveLevels } from '@/lib/reference';
 import { requireStaff } from '@/lib/staff';
@@ -40,7 +40,6 @@ export default async function NewLessonPage({
       t={t}
     >
       <h1>{t('admin.lesson.new.title')}</h1>
-      <FormStatus errorKey={e} successKey={ok} t={t} />
 
       <LessonForm
         defaults={{
@@ -48,8 +47,10 @@ export default async function NewLessonPage({
           levelCode: levels[0]?.value ?? '',
           heading: '',
           body: null,
+          publishAt: '',
         }}
-        labels={lessonFormLabels(t, 0)}
+        labels={lessonFormLabels(t, 0, state.timezone)}
+        notice={noticeFrom(t, e, ok)}
         lang="fr"
         levels={levels}
         mode="create"

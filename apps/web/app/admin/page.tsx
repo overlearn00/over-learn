@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { formatDate } from '@over-learn/i18n';
+import { formatDateTime } from '@over-learn/i18n';
 import type { Translator } from '@over-learn/i18n';
 import { DataTable, EmptyRow, RowHead } from '@/components/admin-table';
 import { AdminShell } from '@/components/admin-shell';
@@ -8,7 +8,7 @@ import { Card, FormStatus } from '@/components/ui';
 import { contentTotals, statusCounts, type StatusCount } from '@/lib/admin';
 import { getCoverage, type Coverage } from '@/lib/coverage';
 import { getPage } from '@/lib/i18n';
-import { listAuditLog, listStaff } from '@/lib/pilotage';
+import { auditSubject, listAuditLog, listStaff } from '@/lib/pilotage';
 import { requireStaff } from '@/lib/staff';
 import { pageMetadata } from '@/lib/metadata';
 
@@ -175,7 +175,7 @@ export default async function AdminHomePage({
             ) : (
               activity.map((entry) => (
                 <tr key={entry.id}>
-                  <RowHead hint={entry.entityId}>
+                  <RowHead hint={auditSubject(entry)}>
                     {t(`admin.journal.action.${entry.action}`)}
                   </RowHead>
                   <td>
@@ -183,7 +183,7 @@ export default async function AdminHomePage({
                       ? (who.get(entry.actorId) ?? entry.actorId)
                       : t('admin.journal.system')}
                   </td>
-                  <td>{formatDate(new Date(entry.occurredAt), locale)}</td>
+                  <td>{formatDateTime(new Date(entry.occurredAt), locale)}</td>
                 </tr>
               ))
             )}

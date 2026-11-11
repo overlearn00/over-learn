@@ -4,7 +4,7 @@ import { useActionState } from 'react';
 import { createExerciseAction, updateExerciseAction } from '@/app/admin/exercices/actions';
 import { EditorPreview, type PreviewField, type PreviewLabels } from '@/components/editor-preview';
 import { ActionStatus, Field, SelectField, Submit, TextArea } from '@/components/ui';
-import { EMPTY_FORM_STATE } from '@/lib/form-state';
+import { EMPTY_FORM_STATE, type Notice } from '@/lib/form-state';
 import { CHOICE_IDS, MAX_CHOICES, type ExerciseBody, type ExerciseType } from '@/lib/admin';
 
 /**
@@ -45,6 +45,8 @@ export interface ExerciseFormLabels {
   correctHint: string;
   explanation: string;
   explanationHint: string;
+  publishAt: string;
+  publishAtHint: string;
   save: string;
   previewTitle: string;
   previewIntro: string;
@@ -59,6 +61,7 @@ export function ExerciseForm({
   levels,
   texts,
   defaults,
+  notice,
   answer,
   canChangeType,
 }: {
@@ -75,8 +78,15 @@ export function ExerciseForm({
     levelCode: string;
     textId: string | null;
     body: ExerciseBody | null;
+    /** Déjà écrite dans le fuseau du compte, prête pour le champ. */
+    publishAt: string;
   };
   answer: string | null;
+  /**
+   * Un message venu de l'adresse (`?ok=`, `?e=`). Il passe par ici pour qu'il
+   * n'y ait qu'UNE zone `aria-live` sur l'écran.
+   */
+  notice?: Notice | undefined;
   /**
    * Le TYPE est-il encore modifiable ?
    *
@@ -142,7 +152,12 @@ export function ExerciseForm({
         {defaults.id ? <input name="id" type="hidden" value={defaults.id} /> : null}
         <input name="lang" type="hidden" value={lang} />
 
-        <ActionStatus message={state.message} />
+        {/* UNE SEULE zone `aria-live` par écran : le message de l'adresse
+            passe par ici plutôt que d'en ouvrir une seconde. */}
+        <ActionStatus
+          kind={state.message ? 'error' : (notice?.kind ?? 'error')}
+          message={state.message ?? notice?.message ?? null}
+        />
 
         {mode === 'create' || lang === 'fr' ? null : (
           <p className="ol-alert ol-alert--info">{labels.frRequired}</p>
@@ -235,6 +250,30 @@ export function ExerciseForm({
           required={lang === 'fr'}
           rows={3}
         />
+
+        {/*
+          LA DATE DE MISE EN LIGNE, enfin réglable (recette du 11 novembre
+          2026, n° 11). La colonne existait depuis la phase 1 et aucun écran ne
+          l'offrait : préparer une rentrée demandait de venir publier à la
+          main le jour même.
+
+          À la modification seulement, et en français seulement : ce n'est pas
+          un texte, c'est une décision de calendrier, et elle ne se prend pas
+          deux fois par langue. À la création, l'élément naît en brouillon —
+          programmer la mise en ligne de quelque chose qui n'est pas encore
+          écrit n'aurait pas de sens.
+        */}
+        {mode === 'update' && lang === 'fr' ? (
+          <Field
+            defaultValue={value('publish_at', defaults.publishAt)}
+            hint={labels.publishAtHint}
+            key={`publish-${revision}`}
+            label={labels.publishAt}
+            name="publish_at"
+            required={false}
+            type="datetime-local"
+          />
+        ) : null}
 
         <Submit label={labels.save} variant="primary" />
       </form>

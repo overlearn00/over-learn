@@ -1,10 +1,11 @@
 import Link from 'next/link';
 import { AdminShell } from '@/components/admin-shell';
-import { Card, FormStatus } from '@/components/ui';
+import { Card } from '@/components/ui';
 import { TextForm } from '@/components/text-form';
 import { listAdminThemes, themeLabel } from '@/lib/admin';
 import { textFormLabels } from '@/lib/admin-labels';
 import { getActiveSubjects } from '@/lib/content';
+import { noticeFrom } from '@/lib/form-state';
 import { getPage } from '@/lib/i18n';
 import { getActiveLevels } from '@/lib/reference';
 import { requireStaff } from '@/lib/staff';
@@ -46,7 +47,6 @@ export default async function NewTextPage({
       t={t}
     >
       <h1>{t('admin.text.new.title')}</h1>
-      <FormStatus errorKey={e} successKey={ok} t={t} />
 
       <Card>
         <TextForm
@@ -58,8 +58,10 @@ export default async function NewTextPage({
             mediaId: null,
             heading: '',
             body: '',
+            publishAt: '',
           }}
-          labels={textFormLabels(t)}
+          labels={textFormLabels(t, state.timezone)}
+          notice={noticeFrom(t, e, ok)}
           lang="fr"
           levels={levels}
           media={[]}

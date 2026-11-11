@@ -10,15 +10,24 @@ import { requireStaff } from '@/lib/staff';
  * donc exporter, corriger dans un tableur, et réimporter. Un export dans un
  * autre format que celui qu'on sait relire serait une impasse.
  *
- * La bonne réponse d'un exercice n'est PAS exportable : depuis l'audit de la
- * phase 2, `correct_choice_id` n'est plus lisible dans la table, même par un
- * éditeur. La colonne figure donc dans le fichier mais reste vide, et l'écran
- * le dit. Le remplir demanderait d'appeler la fonction réservée à l'équipe pour
- * chaque ligne — ce qui est possible, mais ferait d'un export de deux cents
- * exercices deux cents appels ; à faire si le besoin apparaît.
+ * LA BONNE RÉPONSE EST DANS LE FICHIER depuis la recette du 11 novembre 2026
+ * (n° 7). Elle ne l'était pas : `correct_choice_id` n'est pas lisible dans la
+ * table depuis l'audit de la phase 2 — un enfant connecté pouvait y lire la
+ * réponse avant de répondre — et la colonne sortait vide. Conséquence : un
+ * fichier exporté ne pouvait pas être réimporté sans que quelqu'un retape
+ * toutes les bonnes réponses à la main, ce qui vidait l'aller-retour de son
+ * sens.
+ *
+ * `staff_exercise_answers()` les rend en UN appel, pour l'équipe éditoriale
+ * seulement, et sous la forme que l'import attend : le RANG de la bonne
+ * proposition. Le besoin a donc fini par apparaître, et la réponse n'est pas
+ * deux cents appels.
  *
  * Aucun identifiant interne dans le fichier : on exporte du contenu, pas une
  * base de données. Un `uuid` recollé dans un tableur ne sert qu'à se tromper.
+ * `code`, lui, n'est pas un identifiant interne mais une clé ÉDITORIALE —
+ * c'est elle qui permet à un réimport de reconnaître ce qu'il a déjà vu, au
+ * lieu de dédoubler deux cents exercices en silence.
  *
  * TROIS BRANCHES, PAS DEUX. La recette du 11 novembre 2026 a trouvé une
  * confusion de genre : le code testait `kind === 'text'` et traitait TOUT LE
@@ -93,24 +102,32 @@ export async function GET(
       }
     }
   } else {
-    const { data } = await client
-      .from('exercises')
-      .select('type, subject_code, level_code, content, texts(slug)')
-      .order('created_at');
+    const [{ data }, { data: answers }] = await Promise.all([
+      client
+        .from('exercises')
+        .select('id, code, type, subject_code, level_code, content, texts(slug)')
+        .order('created_at'),
+      client.rpc('staff_exercise_answers'),
+    ]);
+
+    // Un objet { identifiant : rang }, lu une fois pour tout le fichier.
+    const correctOf = (answers ?? {}) as Record<string, number>;
 
     for (const row of data ?? []) {
       const parsed = readExerciseBody(row.content, 'fr');
       const labels = [0, 1, 2, 3].map((index) => parsed?.choices[index]?.label ?? '');
       const attached = row.texts as { slug: string } | null;
+      const correct = correctOf[row.id];
 
       rows.push([
+        row.code,
         row.type,
         row.subject_code,
         row.level_code,
         attached?.slug ?? '',
         parsed?.prompt ?? '',
         ...labels,
-        '',
+        correct ? String(correct) : '',
         parsed?.explanation ?? '',
       ]);
     }

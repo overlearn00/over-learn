@@ -5,6 +5,7 @@ import { isEditLang, type EditLang } from '@/lib/admin';
 import { dbErrorKey } from '@/lib/errors';
 import { refused, type FormState } from '@/lib/form-state';
 import { getPage } from '@/lib/i18n';
+import { fromLocalInput } from '@/lib/publish-at';
 import { requireStaff } from '@/lib/staff';
 
 /**
@@ -31,6 +32,23 @@ const LIST = '/admin/textes';
 /** Minuscules, chiffres et tirets : ce qui survit à un copier-coller dans un message. */
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u;
 
+/**
+ * La date de mise en ligne, telle que la base doit la recevoir.
+ *
+ * Absente du formulaire (traduction, création) : on ne touche à rien. Un
+ * `null` écrit par accident effacerait une rentrée réglée la semaine d'avant.
+ */
+function publishAtPatch(
+  formData: FormData,
+  timeZone: string,
+): { publish_at: string | null } | 'invalid' | null {
+  if (!formData.has('publish_at')) return null;
+
+  const parsed = fromLocalInput(String(formData.get('publish_at') ?? ''), timeZone);
+  if (parsed.kind === 'invalid') return 'invalid';
+  return { publish_at: parsed.kind === 'empty' ? null : parsed.value };
+}
+
 interface Parsed {
   lang: EditLang;
   heading: string;
@@ -50,7 +68,14 @@ function parse(formData: FormData): Parsed {
 function typedValues(formData: FormData, parsed: Parsed): Record<string, string> {
   const values: Record<string, string> = { heading: parsed.heading, body: parsed.body };
 
-  for (const name of ['slug', 'subject_code', 'level_code', 'theme_slug', 'media_id']) {
+  for (const name of [
+    'slug',
+    'subject_code',
+    'level_code',
+    'theme_slug',
+    'media_id',
+    'publish_at',
+  ]) {
     const value = formData.get(name);
     if (value !== null) values[name] = String(value);
   }
@@ -121,10 +146,13 @@ export async function updateTextAction(
   const hasMedia = formData.has('media_id');
   const mediaId = String(formData.get('media_id') ?? '');
 
-  const { client } = await requireStaff();
+  const { client, state } = await requireStaff();
   const { t } = await getPage(client);
   const values = typedValues(formData, parsed);
   const no = (key: string): FormState => refused(previous, t(key), values);
+
+  const schedule = publishAtPatch(formData, state.timezone);
+  if (schedule === 'invalid') return no('admin.error.publishAt');
 
   const { data: current } = await client
     .from('texts')
@@ -169,6 +197,7 @@ export async function updateTextAction(
       title: merge(current.title, parsed.lang, parsed.heading),
       body: merge(current.body, parsed.lang, parsed.body),
       ...filing,
+      ...(schedule ?? {}),
       ...(themeSlug.length > 0 ? { theme_slug: themeSlug } : {}),
       ...(hasMedia ? { media_id: mediaId.length > 0 ? mediaId : null } : {}),
     })

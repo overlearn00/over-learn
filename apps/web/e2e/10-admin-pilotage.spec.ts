@@ -111,7 +111,7 @@ test("un réglage changé à l'écran change le produit", async ({ page }) => {
   });
   await expect(card.getByText('Entre 1 et 12')).toBeVisible();
 
-  await card.getByLabel('Texte affiché').fill('2');
+  await card.getByLabel('Texte affiché').fill('3');
   await card.getByRole('button', { name: 'Enregistrer' }).click();
   await expect(page.getByText('Modifications enregistrées.')).toBeVisible();
 
@@ -123,11 +123,13 @@ test("un réglage changé à l'écran change le produit", async ({ page }) => {
   await again.getByRole('button', { name: 'Enregistrer' }).click();
   await expect(page.getByText(/Réessayez/)).toBeVisible();
 
-  // Remise à six, la valeur du produit.
+  // Remise à deux, la valeur du produit : c'est le nombre d'enfants que le
+  // site promet, et depuis la recette du 11 novembre 2026 (n° 3) c'est aussi
+  // celui que la base applique — il n'y en a plus qu'un.
   const back = page.locator('form', {
     has: page.getByRole('heading', { name: 'max_children_per_account' }),
   });
-  await back.getByLabel('Texte affiché').fill('6');
+  await back.getByLabel('Texte affiché').fill('2');
   await back.getByRole('button', { name: 'Enregistrer' }).click();
   await expect(page.getByText('Modifications enregistrées.')).toBeVisible();
 });

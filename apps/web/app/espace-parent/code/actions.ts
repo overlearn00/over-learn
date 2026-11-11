@@ -10,8 +10,14 @@ import { releaseChildLock, requireOnboardedParent, unlockParentArea } from '@/li
  *
  * Tout est en base, et pour de bonnes raisons :
  *  - `verify_parent_pin` compare un haché et COMPTE les échecs. Cinq erreurs
- *    verrouillent quinze minutes (OL001). Un compteur côté navigateur se
- *    remettrait à zéro en rechargeant la page.
+ *    verrouillent quinze minutes. Un compteur côté navigateur se remettrait à
+ *    zéro en rechargeant la page.
+ *
+ *    Elle rend un STATUT — `ok`, `wrong`, `locked` — et non une exception,
+ *    parce qu'une exception annulerait la transaction, donc l'échec qu'elle
+ *    vient d'écrire. `locked` est renvoyé par l'essai QUI verrouille : c'est
+ *    lui qui doit le dire, pas le suivant (recette du 11 novembre 2026,
+ *    n° 22). OL001 n'arrive que si le verrou était DÉJÀ actif.
  *  - `set_parent_pin` exige le code actuel.
  *  - `reset_parent_pin` exige une connexion de moins de cinq minutes (OL004),
  *    donc le mot de passe du compte : la seule chose qu'un enfant n'a pas.
@@ -34,9 +40,12 @@ export async function verifyPinAction(formData: FormData): Promise<void> {
   const { client, userId } = await requireOnboardedParent();
   const { data, error } = await client.rpc('verify_parent_pin', { p_pin: pin });
 
-  // OL001 arrive ici : le compte est verrouillé, et le message le dit.
+  // OL001 arrive ici : le verrou était déjà actif avant cet essai.
   if (error) redirect(`${gate}&e=${rpcErrorKey(error)}`);
-  if (data !== true) redirect(`${gate}&e=pin.gate.wrong`);
+  // Et voici l'essai qui vient de le poser : même message que OL001, parce
+  // que c'est la même situation vue une tentative plus tôt.
+  if (data === 'locked') redirect(`${gate}&e=error.OL001`);
+  if (data !== 'ok') redirect(`${gate}&e=pin.gate.wrong`);
 
   await unlockParentArea(userId);
   // Un adulte est revenu devant l'écran : le marqueur « mode enfant engagé »
@@ -63,6 +72,8 @@ export async function changePinAction(formData: FormData): Promise<void> {
   if (error) redirect(`/espace-parent/code?e=${rpcErrorKey(error)}`);
   // La fonction rend un statut au lieu de lever une exception : une exception
   // annulerait la transaction, donc l'échec qu'elle vient d'enregistrer.
+  // Se tromper cinq fois de code ACTUEL verrouille aussi, et le dit aussi.
+  if (data === 'locked') redirect('/espace-parent/code?e=error.OL001');
   if (data !== 'ok') redirect('/espace-parent/code?e=pin.gate.wrong');
 
   await unlockParentArea(userId);

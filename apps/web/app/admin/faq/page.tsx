@@ -1,10 +1,10 @@
 import Link from 'next/link';
 import { deleteFaqItemAction, moveFaqItemAction, saveFaqItemAction } from '@/app/admin/faq/actions';
-import { StatusActions } from '@/components/admin-nav';
+import { DeleteAction, StatusActions } from '@/components/admin-nav';
 import { AdminShell } from '@/components/admin-shell';
 import { DataTable, EmptyRow, RowActions, RowHead, StatusPill } from '@/components/admin-table';
 import { Card, Field, FormStatus, Submit, TextArea } from '@/components/ui';
-import { allowedTransitions, getWorkflowSettings } from '@/lib/admin';
+import { allowedTransitions, deleteBlocker, getWorkflowSettings } from '@/lib/admin';
 import { listFaqItems, type FaqItem } from '@/lib/faq';
 import { getPage } from '@/lib/i18n';
 import { requireStaff } from '@/lib/staff';
@@ -43,6 +43,22 @@ export default async function AdminFaqPage({
   const { locale, t } = await getPage(client, state.locale);
 
   const [items, settings] = await Promise.all([listFaqItems(client), getWorkflowSettings(client)]);
+
+  /*
+    Le motif de non-suppression, une question par ligne. La liste est courte
+    par nature — une page de questions fréquentes qui en compte cinquante
+    n'est plus une page de questions fréquentes — donc ces appels ne sont pas
+    un coût. Sur les listes de contenu, qui montent à deux cents lignes, le
+    bouton reste sur la fiche.
+  */
+  const removable = new Map(
+    await Promise.all(
+      items.map(async (item): Promise<[string, string | null]> => [
+        item.id,
+        await deleteBlocker(client, 'faq_item', item.id),
+      ]),
+    ),
+  );
 
   const editing: FaqItem | null = modifier
     ? (items.find((item) => item.id === modifier) ?? null)
@@ -124,6 +140,14 @@ export default async function AdminFaqPage({
                     status={item.status}
                     t={t}
                     transitions={allowedTransitions(item.status, role, settings)}
+                  />
+
+                  <DeleteAction
+                    blocker={removable.get(item.id) ?? null}
+                    entity="faq_item"
+                    id={item.id}
+                    next={PAGE}
+                    t={t}
                   />
                 </RowActions>
               </td>

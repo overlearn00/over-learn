@@ -40,15 +40,23 @@ test('cinq codes faux verrouillent, le mot de passe rouvre', async ({ page }) =>
   // recherchée — si le compteur vivait côté navigateur, repartir d'une page
   // neuve le remettrait à zéro et le verrou n'arriverait jamais.
   //
-  // Le cinquième échec répond encore « code incorrect » : la base vient de
-  // poser le verrou, mais ne l'annonce qu'au prochain essai. Annoncer le
-  // verrou à l'échec qui le déclenche reviendrait à dire « tu y étais
-  // presque ».
-  for (let attempt = 1; attempt <= 5; attempt += 1) {
+  // LE CINQUIÈME ÉCHEC ANNONCE LUI-MÊME LE VERROU (recette du 11 novembre
+  // 2026, n° 22). Il répondait « Code incorrect. » comme les autres, et le
+  // parent n'apprenait qu'il était bloqué qu'en réessayant une sixième fois —
+  // entre les deux, il cherchait son code.
+  //
+  // Le choix d'origine était de ne rien dire, pour ne pas souffler « tu y
+  // étais presque ». L'essai suivant le révèle de toute façon : on a gagné
+  // une minute d'agacement, pas une minute de sécurité.
+  for (let attempt = 1; attempt <= 4; attempt += 1) {
     await page.goto('/espace-parent/verrou');
     await unlockWithPin(page, '0000');
     await expect(page.getByRole('status')).toContainText('Code incorrect');
   }
+
+  await page.goto('/espace-parent/verrou');
+  await unlockWithPin(page, '0000');
+  await expect(page.getByRole('status')).toContainText('bloqué');
 
   // Et même le BON code est refusé pendant le verrouillage.
   await page.goto('/espace-parent/verrou');

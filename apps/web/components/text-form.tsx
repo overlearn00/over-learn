@@ -4,7 +4,7 @@ import { useActionState } from 'react';
 import { createTextAction, updateTextAction } from '@/app/admin/textes/actions';
 import { EditorPreview, type PreviewField, type PreviewLabels } from '@/components/editor-preview';
 import { ActionStatus, Field, SelectField, Submit, TextArea } from '@/components/ui';
-import { EMPTY_FORM_STATE } from '@/lib/form-state';
+import { EMPTY_FORM_STATE, type Notice } from '@/lib/form-state';
 
 /**
  * FORMULAIRE DE TEXTE DE LECTURE, partagé par la création et la modification.
@@ -33,6 +33,8 @@ export interface TextFormLabels {
   mediaNone: string;
   heading: string;
   body: string;
+  publishAt: string;
+  publishAtHint: string;
   save: string;
   previewTitle: string;
   previewIntro: string;
@@ -48,6 +50,7 @@ export function TextForm({
   themes,
   media,
   defaults,
+  notice,
   canChangeSlug = false,
 }: {
   mode: 'create' | 'update';
@@ -67,8 +70,15 @@ export function TextForm({
     mediaId: string | null;
     heading: string;
     body: string;
+    /** Déjà écrite dans le fuseau du compte, prête pour le champ. */
+    publishAt: string;
   };
   canChangeSlug?: boolean;
+  /**
+   * Un message venu de l'adresse (`?ok=`, `?e=`). Il passe par ici pour qu'il
+   * n'y ait qu'UNE zone `aria-live` sur l'écran.
+   */
+  notice?: Notice | undefined;
 }) {
   const [state, action] = useActionState(
     mode === 'create' ? createTextAction : updateTextAction,
@@ -94,7 +104,12 @@ export function TextForm({
         {defaults.id ? <input name="id" type="hidden" value={defaults.id} /> : null}
         <input name="lang" type="hidden" value={lang} />
 
-        <ActionStatus message={state.message} />
+        {/* UNE SEULE zone `aria-live` par écran : le message de l'adresse
+            passe par ici plutôt que d'en ouvrir une seconde. */}
+        <ActionStatus
+          kind={state.message ? 'error' : (notice?.kind ?? 'error')}
+          message={state.message ?? notice?.message ?? null}
+        />
 
         {/* Le slug, la matière et le niveau ne se règlent qu'en français : une
             traduction traduit des phrases, elle ne range pas un texte. */}
@@ -166,6 +181,20 @@ export function TextForm({
           required={french}
           rows={12}
         />
+        {/* La date de mise en ligne : à la modification, et en français — ce
+            n'est pas un texte, c'est une décision de calendrier. */}
+        {mode === 'update' && french ? (
+          <Field
+            defaultValue={value('publish_at', defaults.publishAt)}
+            hint={labels.publishAtHint}
+            key={`publish-${revision}`}
+            label={labels.publishAt}
+            name="publish_at"
+            required={false}
+            type="datetime-local"
+          />
+        ) : null}
+
         <Submit label={labels.save} variant="primary" />
       </form>
 

@@ -35,6 +35,10 @@ const EXAMPLES: Record<string, string[][]> = {
   ],
   exercise: [
     [
+      // Le code : laissé VIDE dans le modèle, parce qu'une autrice qui part de
+      // zéro crée. C'est l'export qui le remplit, et c'est lui qui permet au
+      // réimport de reconnaître l'exercice au lieu de le dédoubler.
+      '',
       'reformulation',
       'francais',
       'ce2',

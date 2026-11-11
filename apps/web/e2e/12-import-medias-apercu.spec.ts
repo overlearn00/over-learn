@@ -132,7 +132,7 @@ test('un fichier fautif donne un rapport, le fichier corrigé crée des brouillo
 
   await expect(panel.getByText('2 lignes lues : 2 prêtes, 0 à corriger.')).toBeVisible();
   await panel.getByRole('button', { name: 'Importer 2 lignes en brouillon' }).click();
-  await expect(panel.getByText('2 éléments créés en brouillon, 0 ligne refusée.')).toBeVisible();
+  await expect(panel.getByText('2 éléments traités, 0 ligne refusée.')).toBeVisible();
 
   // En brouillon, et nulle part ailleurs.
   await page.goto('/admin/textes?statut=draft');
@@ -288,7 +288,7 @@ test("une cellule d'export qui ressemble à une formule est neutralisée", async
 
   await expect(panel.getByText('1 ligne lue : 1 prête, 0 à corriger.')).toBeVisible();
   await panel.getByRole('button', { name: 'Importer 1 ligne en brouillon' }).click();
-  await expect(panel.getByText('1 élément créé en brouillon, 0 ligne refusée.')).toBeVisible();
+  await expect(panel.getByText('1 élément traité, 0 ligne refusée.')).toBeVisible();
 
   // Le titre est enregistré TEL QUEL : on ne mutile pas le contenu de la base.
   // C'est la sortie vers le tableur qui est neutralisée, pas la donnée.

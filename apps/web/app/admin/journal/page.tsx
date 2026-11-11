@@ -1,9 +1,9 @@
-import { formatDate } from '@over-learn/i18n';
+import { formatDateTime } from '@over-learn/i18n';
 import { AdminShell } from '@/components/admin-shell';
 import { DataTable, EmptyRow, RowHead } from '@/components/admin-table';
 import { FormStatus } from '@/components/ui';
 import { getPage } from '@/lib/i18n';
-import { listAuditLog, listStaff } from '@/lib/pilotage';
+import { auditSubject, listAuditLog, listStaff } from '@/lib/pilotage';
 import { requireStaff } from '@/lib/staff';
 
 /**
@@ -15,9 +15,21 @@ import { requireStaff } from '@/lib/staff';
  * à écrire avant.
  *
  * Il ne contient AUCUNE donnée personnelle : des statuts, des clés de réglage,
- * des rôles. La seule exception est la consultation d'un dossier famille, où
- * l'identifiant du compte consulté est gardé — parce que savoir qui a regardé
- * quel dossier est précisément ce qu'on veut pouvoir vérifier.
+ * des rôles, des titres de contenu. La seule exception est la consultation
+ * d'un dossier famille, où l'identifiant du compte consulté est gardé — parce
+ * que savoir qui a regardé quel dossier est précisément ce qu'on veut pouvoir
+ * vérifier. L'adresse CHERCHÉE, elle, n'est jamais écrite : une recherche sans
+ * résultat laisse une trace sans son objet.
+ *
+ * CHAQUE LIGNE DIT DE QUOI ELLE PARLE (recette du 11 novembre 2026, n° 10).
+ * Elle portait un `uuid` et rien d'autre : il fallait ouvrir un autre onglet
+ * pour savoir de quel exercice il s'agissait, et plus rien du tout si
+ * l'élément avait été supprimé depuis. La base garde donc une photo du titre
+ * au moment du geste.
+ *
+ * ET L'HEURE, pas seulement le jour. « 11 novembre » sur douze lignes du même
+ * jour ne range rien ; « 11 novembre à 14:32 » dit l'ordre des gestes, qui est
+ * toute la question quand on relit un journal.
  */
 export const dynamic = 'force-dynamic';
 
@@ -37,7 +49,10 @@ function detail(
 
   if ('role' in parsed) return String(parsed.role ?? '');
   if ('version' in parsed) return String(parsed.version ?? '');
+  if ('revision' in parsed) return t('admin.journal.revision', { n: Number(parsed.revision ?? 0) });
 
+  // `title` est volontairement absent d'ici : il est déjà la légende de la
+  // première colonne, et le répéter ferait deux fois la même chose.
   return '';
 }
 
@@ -85,14 +100,16 @@ export default async function AdminJournalPage({
         ) : (
           entries.map((entry) => (
             <tr key={entry.id}>
-              <RowHead hint={entry.entityId}>{t(`admin.journal.action.${entry.action}`)}</RowHead>
+              <RowHead hint={auditSubject(entry)}>
+                {t(`admin.journal.action.${entry.action}`)}
+              </RowHead>
               <td>{detail(entry.details, t)}</td>
               <td>
                 {entry.actorId
                   ? (who.get(entry.actorId) ?? entry.actorId)
                   : t('admin.journal.system')}
               </td>
-              <td>{formatDate(new Date(entry.occurredAt), locale)}</td>
+              <td>{formatDateTime(new Date(entry.occurredAt), locale)}</td>
             </tr>
           ))
         )}

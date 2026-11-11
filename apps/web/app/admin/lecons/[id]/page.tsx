@@ -1,12 +1,13 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { PublishState, StatusActions, StatusTag } from '@/components/admin-nav';
+import { DeleteAction, PublishState, StatusActions, StatusTag } from '@/components/admin-nav';
 import { LessonForm } from '@/components/lesson-form';
 import { lessonFormLabels } from '@/lib/admin-labels';
 import { AdminShell } from '@/components/admin-shell';
-import { Card, FormStatus } from '@/components/ui';
+import { Card } from '@/components/ui';
 import {
   allowedTransitions,
+  deleteBlocker,
   EDIT_LANGS,
   getAdminLesson,
   getWorkflowSettings,
@@ -16,7 +17,9 @@ import {
   readLessonBody,
 } from '@/lib/admin';
 import { getActiveSubjects } from '@/lib/content';
+import { noticeFrom } from '@/lib/form-state';
 import { getPage } from '@/lib/i18n';
+import { toLocalInput } from '@/lib/publish-at';
 import { getActiveLevels } from '@/lib/reference';
 import { requireStaff } from '@/lib/staff';
 
@@ -54,8 +57,9 @@ export default async function EditLessonPage({
   const lesson = await getAdminLesson(client, id);
   if (!lesson) notFound();
 
-  const [blocker, settings, subjects, levels] = await Promise.all([
+  const [blocker, removable, settings, subjects, levels] = await Promise.all([
     publishBlocker(client, 'lesson', id),
+    deleteBlocker(client, 'lesson', id),
     getWorkflowSettings(client),
     getActiveSubjects(client, locale),
     getActiveLevels(client, locale),
@@ -78,7 +82,6 @@ export default async function EditLessonPage({
       t={t}
     >
       <h1>{t('admin.lesson.edit.title')}</h1>
-      <FormStatus errorKey={query.e} successKey={query.ok} t={t} />
 
       <Card>
         <h2>{lessonTitle(lesson, locale)}</h2>
@@ -97,6 +100,7 @@ export default async function EditLessonPage({
           t={t}
           transitions={allowedTransitions(lesson.status, role, settings)}
         />
+        <DeleteAction blocker={removable} entity="lesson" id={id} next="/admin/lecons" t={t} />
       </Card>
 
       <nav className="ol-row">
@@ -118,8 +122,10 @@ export default async function EditLessonPage({
           levelCode: lesson.levelCode,
           heading: lineFor(lesson.title, lang),
           body: editedBody,
+          publishAt: toLocalInput(lesson.publishAt, state.timezone),
         }}
-        labels={lessonFormLabels(t, editedBody?.sections.length ?? 0)}
+        labels={lessonFormLabels(t, editedBody?.sections.length ?? 0, state.timezone)}
+        notice={noticeFrom(t, query.e, query.ok)}
         lang={lang}
         levels={levels}
         mode="update"

@@ -399,9 +399,41 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
 - [ ] **Compléter le corpus anglais.** Plusieurs chaînes retombent sur le
       français : conforme à la règle de repli, mais à finir avant d'annoncer
       l'anglais. Reporté explicitement par Ibrahima le 2026-11-11
-- [ ] **Les autres corrections de la recette** — détail et gravité dans
-      `docs/recette-manuelle-2026-11-11.md`, brief de correction dans
-      `docs/brief-recette-corrections.md`
+- [x] 2026-11-11 — **Corrections de la recette, PR 25 (`fix/recette-ui`)** :
+      les onze numéros qui ne demandaient aucune migration. Le plus important
+      est le n° 2 — la porte de publication est désormais écrite
+      explicitement dans `lib/content.ts` et `lib/resources.ts`, parce que la
+      politique d'écriture de l'équipe couvre aussi le SELECT : un compte
+      d'équipe en mode enfant lisait les brouillons. Avec : les formulaires de
+      contenu gardent ce qui a été tapé après un refus (`useActionState`), le
+      bouton « Publier » est inerte avec son motif, l'abandon d'une série mène
+      à l'écran de fin, l'export des leçons rend des leçons, et la connexion
+      garde l'adresse après un mot de passe faux
+- [ ] **Corrections de la recette, PR `fix/recette-db`** — arrêtée pour audit,
+      comme le brief le demande. Douze migrations : sauter une question retirée
+      (n° 1), un seul chiffre pour la limite d'enfants (n° 3), le type d'un
+      brouillon vierge (n° 5), l'aller-retour export / tableur / import avec
+      une clé stable et un choix « mettre à jour » (n° 6 à 8), le journal des
+      créations, enregistrements et restaurations avec photo du titre (n° 9,
+      10), la date de mise en ligne réglable (n° 11), l'historique avec heure,
+      auteur et aperçu (n° 12), la liste « à revoir » (n° 13), la suppression
+      de ce qui n'a servi à personne (n° 18), la recherche de famille sans
+      résultat tracée sans l'adresse (n° 20), le verrou du code annoncé à
+      l'essai qui le pose (n° 22) et la formulation de « Code oublié » (n° 24)
+- [ ] **Faire tourner les tests e2e dans l'image officielle Playwright.**
+      Le 2026-11-11, quatre runs ont échoué d'affilée sans qu'une ligne de code
+      soit en cause : les runners GitHub n'atteignaient plus les miroirs apt
+      (« Temporary failure resolving security.ubuntu.com »), et
+      `playwright install --with-deps` s'arrêtait avant le premier test.
+      L'image `mcr.microsoft.com/playwright` porte déjà le navigateur et ses
+      dépendances système : le job n'aurait plus rien à télécharger chez
+      Ubuntu. Demandé par Ibrahima le 2026-11-11, **à ne pas démarrer** sans
+      son accord
+- [ ] **Nettoyer les deux traces `[QA]` de la recette** — l'exercice brouillon
+      `4b10c91c-df96-494c-b886-d760e9b86634` et la formule
+      `qa-recette-manuelle`. Impossible tant que rien ne se supprimait ; les
+      deux deviennent supprimables depuis l'administration dès que
+      `fix/recette-db` est en ligne
 
 ## Fait
 

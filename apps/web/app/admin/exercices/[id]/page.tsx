@@ -1,14 +1,16 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { PublishState, StatusActions, StatusTag } from '@/components/admin-nav';
+import { DeleteAction, PublishState, StatusActions, StatusTag } from '@/components/admin-nav';
 import { ExerciseForm } from '@/components/exercise-form';
 import { AdminShell } from '@/components/admin-shell';
-import { Card, FormStatus } from '@/components/ui';
+import { Card } from '@/components/ui';
 import {
   allowedTransitions,
   EDIT_LANGS,
   getExercise,
   getExerciseAnswer,
+  deleteBlocker,
+  exerciseIsUntouched,
   getWorkflowSettings,
   isEditLang,
   listAdminTexts,
@@ -18,7 +20,9 @@ import {
 } from '@/lib/admin';
 import { exerciseFormLabels } from '@/lib/admin-labels';
 import { getActiveSubjects } from '@/lib/content';
+import { noticeFrom } from '@/lib/form-state';
 import { getPage } from '@/lib/i18n';
+import { toLocalInput } from '@/lib/publish-at';
 import { getActiveLevels } from '@/lib/reference';
 import { requireStaff } from '@/lib/staff';
 
@@ -58,14 +62,17 @@ export default async function EditExercisePage({
   const exercise = await getExercise(client, id);
   if (!exercise) notFound();
 
-  const [answer, blocker, settings, subjects, levels, texts] = await Promise.all([
-    getExerciseAnswer(client, id),
-    publishBlocker(client, 'exercise', id),
-    getWorkflowSettings(client),
-    getActiveSubjects(client, locale),
-    getActiveLevels(client, locale),
-    listAdminTexts(client, {}),
-  ]);
+  const [answer, blocker, removable, untouched, settings, subjects, levels, texts] =
+    await Promise.all([
+      getExerciseAnswer(client, id),
+      publishBlocker(client, 'exercise', id),
+      deleteBlocker(client, 'exercise', id),
+      exerciseIsUntouched(client, id),
+      getWorkflowSettings(client),
+      getActiveSubjects(client, locale),
+      getActiveLevels(client, locale),
+      listAdminTexts(client, {}),
+    ]);
 
   const body = readExerciseBody(exercise.content, lang);
   const here = `/admin/exercices/${id}`;
@@ -82,7 +89,6 @@ export default async function EditExercisePage({
       t={t}
     >
       <h1>{t('admin.exercise.edit.title')}</h1>
-      <FormStatus errorKey={query.e} successKey={query.ok} t={t} />
 
       <Card>
         <h2>{t(`admin.type.${exercise.type}`)}</h2>
@@ -101,6 +107,9 @@ export default async function EditExercisePage({
         <nav className="ol-row">
           <Link href={`${here}/historique`}>{t('admin.action.history')}</Link>
         </nav>
+        {/* Supprimer n'est offert que pour un brouillon qui n'a servi à
+            personne. Ailleurs, le bouton est inerte et dit pourquoi. */}
+        <DeleteAction blocker={removable} entity="exercise" id={id} next="/admin/exercices" t={t} />
       </Card>
 
       <Card>
@@ -118,6 +127,7 @@ export default async function EditExercisePage({
       <Card>
         <ExerciseForm
           answer={answer}
+          canChangeType={untouched}
           defaults={{
             id,
             type: exercise.type,
@@ -125,8 +135,10 @@ export default async function EditExercisePage({
             levelCode: exercise.levelCode,
             textId: exercise.textId,
             body,
+            publishAt: toLocalInput(exercise.publishAt, state.timezone),
           }}
-          labels={exerciseFormLabels(t)}
+          labels={exerciseFormLabels(t, state.timezone)}
+          notice={noticeFrom(t, query.e, query.ok)}
           lang={lang}
           levels={levels}
           mode="update"

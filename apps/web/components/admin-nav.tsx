@@ -1,5 +1,5 @@
 import type { Translator } from '@over-learn/i18n';
-import { changeStatusAction } from '@/app/admin/actions';
+import { changeStatusAction, deleteContentAction } from '@/app/admin/actions';
 import { Submit } from '@/components/ui';
 import type { ContentStatus } from '@/lib/admin';
 
@@ -126,6 +126,54 @@ export function StatusActions({
           {t('admin.blocked', { reason: blocker })}
         </span>
       ) : null}
+    </div>
+  );
+}
+
+/**
+ * SUPPRIMER, quand la base le permet.
+ *
+ * Elle ne le permet que pour ce qui n'a servi à personne : un brouillon jamais
+ * publié, jamais répondu — ou une formule sans tarif Stripe. Partout ailleurs,
+ * le bouton est inerte et porte le motif, comme « Publier » (recette du
+ * 11 novembre 2026, n° 17 et n° 18).
+ *
+ * Le bouton grisé n'est PAS la règle : `delete_content` relit la même fonction
+ * et refuse avec OL065 un formulaire forgé.
+ */
+export function DeleteAction({
+  entity,
+  id,
+  next,
+  blocker,
+  t,
+}: {
+  entity: 'exercise' | 'text' | 'lesson' | 'faq_item' | 'plan';
+  id: string;
+  /** Où retourner : la LISTE, puisque la fiche n'existera plus. */
+  next: string;
+  blocker: string | null;
+  t: Translator;
+}) {
+  const reasonId = `${entity}-${id}-undeletable`;
+
+  return (
+    <div className="ol-row">
+      <form action={deleteContentAction}>
+        <input name="entity" type="hidden" value={entity} />
+        <input name="id" type="hidden" value={id} />
+        <input name="next" type="hidden" value={next} />
+        <Submit
+          label={t('admin.action.delete')}
+          variant="danger"
+          {...(blocker === null ? {} : { disabled: true, describedBy: reasonId })}
+        />
+      </form>
+      {blocker === null ? null : (
+        <span className="ol-hint" id={reasonId}>
+          {t('admin.delete.blocked', { reason: blocker })}
+        </span>
+      )}
     </div>
   );
 }

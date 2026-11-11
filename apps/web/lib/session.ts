@@ -28,6 +28,14 @@ import {
 export interface AccountState {
   display_name: string | null;
   locale: string;
+  /**
+   * Le fuseau du compte, `Europe/Paris` par défaut.
+   *
+   * Il sert à LIRE et à ÉCRIRE une heure saisie à la main : un champ
+   * `datetime-local` ne porte aucun fuseau, et sans celui-ci une date de mise
+   * en ligne réglée pour huit heures paraîtrait à neuf.
+   */
+  timezone: string;
   is_test_account: boolean;
   needs_consent: boolean;
   terms_version: string | null;

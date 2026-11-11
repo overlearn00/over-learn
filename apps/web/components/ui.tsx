@@ -27,7 +27,7 @@ export interface FieldProps {
    * de la page et le clavier n'atteindrait jamais les autres.
    */
   id?: string;
-  type?: 'text' | 'email' | 'password' | 'tel';
+  type?: 'text' | 'email' | 'password' | 'tel' | 'datetime-local';
   required?: boolean;
   defaultValue?: string;
   hint?: string;
@@ -197,11 +197,20 @@ export function FormStatus({
   t,
   errorKey,
   successKey,
+  infoKey,
   vars,
 }: {
   t: Translator;
   errorKey?: string | undefined;
   successKey?: string | undefined;
+  /**
+   * Un fait, ni une réussite ni une faute.
+   *
+   * Exemple : « Cette question vient d'être retirée. On passe à la suivante. »
+   * L'enfant n'a rien fait de mal et n'a rien réussi — le féliciter serait
+   * aussi faux que l'alerter.
+   */
+  infoKey?: string | undefined;
   /**
    * Valeurs d'un message à trous, quand il en a.
    *
@@ -212,8 +221,9 @@ export function FormStatus({
    */
   vars?: Readonly<Record<string, string>> | undefined;
 }) {
-  const message = errorKey ? t(errorKey, vars) : successKey ? t(successKey, vars) : '';
-  const kind = errorKey ? 'error' : 'success';
+  const key = errorKey ?? successKey ?? infoKey;
+  const message = key ? t(key, vars) : '';
+  const kind = errorKey ? 'error' : successKey ? 'success' : 'info';
 
   return (
     <div aria-live="polite" role="status">

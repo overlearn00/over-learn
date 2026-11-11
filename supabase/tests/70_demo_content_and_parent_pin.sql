@@ -127,8 +127,9 @@ select set_config(
   true
 );
 
-select ok(
+select is(
   public.verify_parent_pin('0000'),
+  'ok',
   'Sans code défini, l''espace parent n''est pas verrouillé'
 );
 
@@ -144,7 +145,7 @@ select lives_ok(
 );
 
 select ok(
-  public.verify_parent_pin('4721') and not public.verify_parent_pin('1234'),
+  public.verify_parent_pin('4721') = 'ok' and public.verify_parent_pin('1234') = 'wrong',
   'Le bon code est reconnu, un autre est rejeté'
 );
 

@@ -45,14 +45,19 @@ const SAMPLE_CHOICES = ['a', 'b', 'c'] as const;
 export default async function WelcomePage() {
   const { client, userId } = await getOptionalUser();
   const { locale, t } = await getPage(client);
-  const [settings, subjects, trialDays, tierChildren, plans, faq, heroMediaId] = await Promise.all([
+  const [settings, subjects, trialDays, maxChildren, plans, faq, heroMediaId] = await Promise.all([
     getSiteSettings(client),
     getActiveSubjects(client, locale),
     // L'essai gratuit et le nombre d'enfants couverts restent des RÈGLES
-    // d'accès (`access_state`) : on affiche la règle réelle, pas une promesse
-    // recopiée dans la formule.
+    // d'accès : on affiche la règle réelle, pas une promesse recopiée dans la
+    // formule.
+    //
+    // `max_children_per_account` ET NON un réglage d'affichage : c'est le
+    // nombre que le trigger `children_limit_guard` applique à la création.
+    // La recette du 11 novembre 2026 a trouvé les deux chiffres séparés — la
+    // page promettait deux enfants, la base en acceptait six (n° 3).
     getAppSettingInt(client, 'subscription_trial_days', 7),
-    getAppSettingInt(client, 'subscription_tier_child_count', 2),
+    getAppSettingInt(client, 'max_children_per_account', 2),
     // Les prix viennent de `plans`, en vente seulement. Aucun montant n'est
     // écrit dans cette page.
     listActivePlans(client, locale),
@@ -288,7 +293,7 @@ export default async function WelcomePage() {
             </ul>
           )}
 
-          <p className="ol-card-meta">{t('billing.children.covered', { count: tierChildren })}</p>
+          <p className="ol-card-meta">{t('billing.children.covered', { count: maxChildren })}</p>
           <p className="ol-card-meta">{t('site.pricing.trial', { days: trialDays })}</p>
           {/* Tant que Stripe n'est pas branché, on le dit ici plutôt que
               d'afficher un bouton qui ne mène nulle part. */}
