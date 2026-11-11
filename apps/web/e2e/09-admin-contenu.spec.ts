@@ -136,10 +136,16 @@ test('un exercice de compréhension ne se publie pas avant son texte', async ({ 
   // Le motif vient de la base, et il est dit AVANT le clic.
   await expect(page.getByText("Non publiable : le texte rattaché n'est pas publié")).toBeVisible();
 
-  // Le bouton « Publier » reste offert — c'est la base qui tranche, pas
-  // l'écran — et le refus remonte traduit.
-  await page.getByRole('button', { name: 'Publier', exact: true }).click();
-  await expect(page.getByText(/Publication impossible/)).toBeVisible();
+  // Et le bouton « Publier » est INERTE, avec le motif pour description
+  // accessible (recette du 11 novembre 2026, n° 17). Avant, il était offert,
+  // le clic partait, et la base répondait OL031 — un aller-retour pour une
+  // information déjà affichée trois lignes plus haut.
+  //
+  // Le bouton grisé n'est pas la règle : `content_publish_check` reste la
+  // garde, et c'est elle qui refuserait un formulaire forgé.
+  const publier = page.getByRole('button', { name: 'Publier', exact: true });
+  await expect(publier).toBeDisabled();
+  await expect(publier).toHaveAccessibleDescription(/Non publiable/);
 });
 
 test("un éditeur publie, un éditeur n'archive pas", async ({ page }) => {
