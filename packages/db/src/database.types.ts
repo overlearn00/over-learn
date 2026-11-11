@@ -740,6 +740,9 @@ isOneToOne: false
               "draft_exercises": number,"draft_resources": number,"level_code": string,"level_label": Json,"published_exercises": number,"published_resources": number,"sort_order": number,"subject_code": string,"subject_label": Json
             }[]
                            },
+"content_delete_check":
+{ Args: { "p_entity": string,"p_id": string }; Returns: string
+                           },
 "content_import_columns":
 { Args: { "p_kind": string }; Returns: (string)[]
                            },
@@ -758,6 +761,9 @@ isOneToOne: false
 "content_title_snapshot":
 { Args: { "p_row": Json }; Returns: string
                            },
+"content_was_published":
+{ Args: { "p_entity": string,"p_id": string }; Returns: boolean
+                           },
 "current_legal_version":
 { Args: { "p_type": Database["public"]['Enums']["legal_document_type"] }; Returns: string
                            },
@@ -770,6 +776,9 @@ isOneToOne: false
 "delete_account":
 { Args: { "p_parent_id": string }; Returns: undefined
                            },
+"delete_content":
+{ Args: { "p_entity": string,"p_id": string }; Returns: undefined
+                           },
 "delete_demo_content":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
@@ -778,6 +787,9 @@ isOneToOne: false
                            },
 "exercise_choices_consistent":
 { Args: { "p_content": Json,"p_correct_choice_id": string }; Returns: boolean
+                           },
+"exercise_is_untouched":
+{ Args: { "p_exercise_id": string }; Returns: boolean
                            },
 "find_family":
 { Args: { "p_email": string }; Returns: Json

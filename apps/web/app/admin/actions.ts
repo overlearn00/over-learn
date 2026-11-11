@@ -20,7 +20,15 @@ import { requireStaff } from '@/lib/staff';
  */
 
 type Entity =
-  'exercise' | 'text' | 'lesson' | 'theme' | 'badge' | 'avatar_item' | 'media' | 'faq_item';
+  | 'exercise'
+  | 'text'
+  | 'lesson'
+  | 'theme'
+  | 'badge'
+  | 'avatar_item'
+  | 'media'
+  | 'faq_item'
+  | 'plan';
 
 /**
  * Ajoute un paramètre à un chemin de retour qui en porte peut-être déjà.
@@ -43,7 +51,8 @@ function isEntity(value: unknown): value is Entity {
     value === 'badge' ||
     value === 'avatar_item' ||
     value === 'media' ||
-    value === 'faq_item'
+    value === 'faq_item' ||
+    value === 'plan'
   );
 }
 
@@ -131,4 +140,30 @@ export async function restoreRevisionAction(formData: FormData): Promise<void> {
   if (error) redirect(withQuery(back, 'e', rpcErrorKey(error)));
 
   redirect(withQuery(back, 'ok', 'admin.history.restored'));
+}
+
+/**
+ * SUPPRIMER CE QUI N'A SERVI À PERSONNE.
+ *
+ * Aucune règle ici non plus : `delete_content` vérifie le rôle, relit le motif
+ * et refuse avec OL065 s'il y en a un. L'écran grise déjà le bouton quand la
+ * base dirait non — mais un formulaire forgé ne passe pas davantage.
+ *
+ * Le retour part vers la LISTE et non vers la fiche : la fiche n'existe plus.
+ */
+export async function deleteContentAction(formData: FormData): Promise<void> {
+  const entity = formData.get('entity');
+  const id = String(formData.get('id') ?? '');
+  const back = internalPath(formData.get('next'), '/admin');
+
+  if (!isEntity(entity) || id.length === 0) {
+    redirect(withQuery(back, 'e', 'error.generic'));
+  }
+
+  const { client } = await requireStaff();
+  const { error } = await client.rpc('delete_content', { p_entity: entity, p_id: id });
+
+  if (error) redirect(withQuery(back, 'e', rpcErrorKey(error)));
+
+  redirect(withQuery(back, 'ok', 'admin.deleted'));
 }

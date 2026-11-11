@@ -26,6 +26,15 @@
 -- ---------------------------------------------------------- le titre, extrait
 -- Une seule fonction pour les trois tables : chacune nomme son titre
 -- autrement, et l'ordre ci-dessous va du plus parlant au plus technique.
+--
+-- UN EXERCICE N'A PAS DE TITRE. Ni titre ni identifiant d'adresse : il n'est
+-- désigné que par sa consigne. Sans la quatrième ligne ci-dessous, toutes les
+-- lignes de journal des exercices — le contenu le plus nombreux — seraient
+-- restées muettes, ce qui est précisément le défaut qu'on répare.
+--
+-- La consigne est COUPÉE à quatre-vingts caractères : c'est une légende de
+-- ligne, pas une lecture, et une consigne de compréhension fait parfois trois
+-- phrases.
 create or replace function public.content_title_snapshot(p_row jsonb)
 returns text
 language sql
@@ -33,10 +42,15 @@ immutable
 set search_path = ''
 as $fn$
   select nullif(btrim(coalesce(
-    p_row -> 'title' ->> 'fr',
-    p_row ->> 'slug',
-    p_row ->> 'code',
-    p_row ->> 'key',
+    nullif(btrim(coalesce(p_row -> 'title' ->> 'fr', '')), ''),
+    -- Une question fréquente est désignée par sa question, une formule par son
+    -- nom : ni l'une ni l'autre n'a de colonne `title`.
+    nullif(btrim(coalesce(p_row -> 'question' ->> 'fr', '')), ''),
+    nullif(btrim(coalesce(p_row -> 'name' ->> 'fr', '')), ''),
+    nullif(btrim(coalesce(p_row ->> 'slug', '')), ''),
+    nullif(btrim(coalesce(p_row ->> 'code', '')), ''),
+    nullif(btrim(coalesce(p_row ->> 'key', '')), ''),
+    nullif(left(btrim(coalesce(p_row #>> '{content,fr,prompt}', '')), 80), ''),
     ''
   )), '')
 $fn$;

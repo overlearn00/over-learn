@@ -5,8 +5,10 @@ import {
   savePlanAction,
   togglePlanAction,
 } from '@/app/admin/formules/actions';
+import { DeleteAction } from '@/components/admin-nav';
 import { AdminShell } from '@/components/admin-shell';
 import { Card, Checkbox, Field, FormStatus, SelectField, Submit, TextArea } from '@/components/ui';
+import { deleteBlocker } from '@/lib/admin';
 import { stripeIsConfigured } from '@/lib/env';
 import { getPage } from '@/lib/i18n';
 import { planSyncState } from '@/lib/plan-price';
@@ -85,6 +87,17 @@ export default async function PlansAdminPage({
       }),
     ),
   );
+  // Le motif de non-suppression, une formule par ligne. Il y en a trois ou
+  // quatre : le coût de ces appels est sans objet.
+  const removable = new Map(
+    await Promise.all(
+      plans.map(async (plan): Promise<[string, string | null]> => [
+        plan.id,
+        await deleteBlocker(client, 'plan', plan.id),
+      ]),
+    ),
+  );
+
   const editing: PlanRow | null = modifier
     ? (plans.find((plan) => plan.code === modifier) ?? null)
     : null;
@@ -198,6 +211,17 @@ export default async function PlansAdminPage({
                       <Submit label={t('admin.plans.down')} />
                     </form>
                   ) : null}
+
+                  {/* Supprimer tant qu'aucun tarif Stripe n'y est rattaché :
+                      après, des paiements peuvent s'y référer. La base le
+                      vérifie, l'écran ne fait que l'annoncer avant le clic. */}
+                  <DeleteAction
+                    blocker={removable.get(plan.id) ?? null}
+                    entity="plan"
+                    id={plan.id}
+                    next={PAGE}
+                    t={t}
+                  />
                 </nav>
               </Card>
             </li>

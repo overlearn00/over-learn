@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { PublishState, StatusActions, StatusTag } from '@/components/admin-nav';
+import { DeleteAction, PublishState, StatusActions, StatusTag } from '@/components/admin-nav';
 import { ExerciseForm } from '@/components/exercise-form';
 import { AdminShell } from '@/components/admin-shell';
 import { Card, FormStatus } from '@/components/ui';
@@ -9,6 +9,8 @@ import {
   EDIT_LANGS,
   getExercise,
   getExerciseAnswer,
+  deleteBlocker,
+  exerciseIsUntouched,
   getWorkflowSettings,
   isEditLang,
   listAdminTexts,
@@ -59,14 +61,17 @@ export default async function EditExercisePage({
   const exercise = await getExercise(client, id);
   if (!exercise) notFound();
 
-  const [answer, blocker, settings, subjects, levels, texts] = await Promise.all([
-    getExerciseAnswer(client, id),
-    publishBlocker(client, 'exercise', id),
-    getWorkflowSettings(client),
-    getActiveSubjects(client, locale),
-    getActiveLevels(client, locale),
-    listAdminTexts(client, {}),
-  ]);
+  const [answer, blocker, removable, untouched, settings, subjects, levels, texts] =
+    await Promise.all([
+      getExerciseAnswer(client, id),
+      publishBlocker(client, 'exercise', id),
+      deleteBlocker(client, 'exercise', id),
+      exerciseIsUntouched(client, id),
+      getWorkflowSettings(client),
+      getActiveSubjects(client, locale),
+      getActiveLevels(client, locale),
+      listAdminTexts(client, {}),
+    ]);
 
   const body = readExerciseBody(exercise.content, lang);
   const here = `/admin/exercices/${id}`;
@@ -102,6 +107,9 @@ export default async function EditExercisePage({
         <nav className="ol-row">
           <Link href={`${here}/historique`}>{t('admin.action.history')}</Link>
         </nav>
+        {/* Supprimer n'est offert que pour un brouillon qui n'a servi à
+            personne. Ailleurs, le bouton est inerte et dit pourquoi. */}
+        <DeleteAction blocker={removable} entity="exercise" id={id} next="/admin/exercices" t={t} />
       </Card>
 
       <Card>
@@ -119,6 +127,7 @@ export default async function EditExercisePage({
       <Card>
         <ExerciseForm
           answer={answer}
+          canChangeType={untouched}
           defaults={{
             id,
             type: exercise.type,

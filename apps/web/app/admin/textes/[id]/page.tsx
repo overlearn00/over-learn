@@ -1,11 +1,12 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { PublishState, StatusActions, StatusTag } from '@/components/admin-nav';
+import { DeleteAction, PublishState, StatusActions, StatusTag } from '@/components/admin-nav';
 import { AdminShell } from '@/components/admin-shell';
 import { Card, FormStatus } from '@/components/ui';
 import { TextForm } from '@/components/text-form';
 import {
   allowedTransitions,
+  deleteBlocker,
   EDIT_LANGS,
   getAdminText,
   getWorkflowSettings,
@@ -57,8 +58,9 @@ export default async function EditTextPage({
   const text = await getAdminText(client, id);
   if (!text) notFound();
 
-  const [blocker, settings, themes, media, subjects, levels] = await Promise.all([
+  const [blocker, removable, settings, themes, media, subjects, levels] = await Promise.all([
     publishBlocker(client, 'text', id),
+    deleteBlocker(client, 'text', id),
     getWorkflowSettings(client),
     listAdminThemes(client),
     listMedia(client),
@@ -101,6 +103,7 @@ export default async function EditTextPage({
         <nav className="ol-row">
           <Link href={`${here}/historique`}>{t('admin.action.history')}</Link>
         </nav>
+        <DeleteAction blocker={removable} entity="text" id={id} next="/admin/textes" t={t} />
       </Card>
 
       <Card>

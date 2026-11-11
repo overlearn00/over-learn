@@ -381,6 +381,36 @@ export async function publishBlocker(
   return (data as string | null) ?? null;
 }
 
+/**
+ * Le motif qui empêche de SUPPRIMER, ou `null`. Calculé par la BASE, comme
+ * `publishBlocker` : l'écran grise le bouton avec la raison, et
+ * `delete_content` relit la même fonction avant d'effacer quoi que ce soit.
+ */
+export async function deleteBlocker(
+  client: SupabaseClient,
+  entity: 'exercise' | 'text' | 'lesson' | 'faq_item' | 'plan',
+  id: string,
+): Promise<string | null> {
+  const { data } = await client.rpc('content_delete_check', { p_entity: entity, p_id: id });
+  return (data as string | null) ?? null;
+}
+
+/**
+ * Ce brouillon n'a-t-il VRAIMENT servi à personne ?
+ *
+ * Jamais publié, jamais tenté. C'est ce qui autorise à changer le TYPE d'un
+ * exercice : changer `reformulation` en `comprehension` sur une question déjà
+ * répondue rendrait les tentatives enregistrées incomparables.
+ *
+ * La question passe par la base parce que l'équipe ne peut pas lire
+ * `attempts` — ce sont les réponses d'enfants. La fonction répond oui ou non,
+ * et ne montre rien.
+ */
+export async function exerciseIsUntouched(client: SupabaseClient, id: string): Promise<boolean> {
+  const { data } = await client.rpc('exercise_is_untouched', { p_exercise_id: id });
+  return data === true;
+}
+
 // ----------------------------------------------------- réglages du flux
 /**
  * Les réglages qui décident des boutons affichés.

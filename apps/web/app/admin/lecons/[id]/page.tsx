@@ -1,12 +1,13 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { PublishState, StatusActions, StatusTag } from '@/components/admin-nav';
+import { DeleteAction, PublishState, StatusActions, StatusTag } from '@/components/admin-nav';
 import { LessonForm } from '@/components/lesson-form';
 import { lessonFormLabels } from '@/lib/admin-labels';
 import { AdminShell } from '@/components/admin-shell';
 import { Card, FormStatus } from '@/components/ui';
 import {
   allowedTransitions,
+  deleteBlocker,
   EDIT_LANGS,
   getAdminLesson,
   getWorkflowSettings,
@@ -55,8 +56,9 @@ export default async function EditLessonPage({
   const lesson = await getAdminLesson(client, id);
   if (!lesson) notFound();
 
-  const [blocker, settings, subjects, levels] = await Promise.all([
+  const [blocker, removable, settings, subjects, levels] = await Promise.all([
     publishBlocker(client, 'lesson', id),
+    deleteBlocker(client, 'lesson', id),
     getWorkflowSettings(client),
     getActiveSubjects(client, locale),
     getActiveLevels(client, locale),
@@ -98,6 +100,7 @@ export default async function EditLessonPage({
           t={t}
           transitions={allowedTransitions(lesson.status, role, settings)}
         />
+        <DeleteAction blocker={removable} entity="lesson" id={id} next="/admin/lecons" t={t} />
       </Card>
 
       <nav className="ol-row">
