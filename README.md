@@ -42,8 +42,10 @@ Page de preuve des fondations : <http://localhost:3000/foundations>
 La charte graphique (design v1) est appliquée : une seule palette, celle de la
 charte v2 d'Aïda (`docs/sources/design/`). Les trois directions provisoires de
 la design v0 ont été retirées, avec la page `/dev/themes` et le cookie de
-thème. Les captures sont dans `docs/screens/design-v1/`, et la décision est
-écrite dans l'ADR 0038.
+thème. Les captures de tous les écrans, aux quatre tailles, sont dans
+`docs/screens/design-v2/` ; la décision de palette est écrite dans l'ADR 0038,
+et les quatre comparaisons maquette/écran restent dans
+`docs/screens/design-v1/`.
 
 Les courriels envoyés en local (confirmation d'adresse, réinitialisation de mot
 de passe) ne partent nulle part : ils s'ouvrent dans la boîte de test,

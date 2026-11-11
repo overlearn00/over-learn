@@ -6,11 +6,12 @@
     "dev": "next dev --port 3000",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint app lib components e2e proxy.ts playwright.config.ts",
+    "lint": "eslint app lib components e2e e2e-lighthouse proxy.ts playwright.config.ts",
     "typecheck": "tsc --noEmit",
     "e2e": "playwright test",
     "e2e:screens": "playwright test --config playwright.screens.config.ts",
-    "e2e:webhook": "playwright test --config playwright.webhook.config.ts"
+    "e2e:webhook": "playwright test --config playwright.webhook.config.ts",
+    "e2e:lighthouse": "playwright test --config playwright.lighthouse.config.ts"
   },
   "dependencies": {
     "@over-learn/db": "workspace:*",
@@ -33,6 +34,7 @@
     "@types/react-dom": "19.3.0",
     "eslint": "10.14.0",
     "eslint-config-next": "16.4.5",
+    "lighthouse": "12.8.2",
     "tailwindcss": "4.3.4",
     "typescript": "5.9.3"
   }

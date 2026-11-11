@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { AuthPanel } from '@/components/auth-panel';
 import { Shell } from '@/components/shell';
@@ -5,9 +6,15 @@ import { Field, FormStatus, Submit } from '@/components/ui';
 import { getPage } from '@/lib/i18n';
 import { getOptionalUser } from '@/lib/session';
 import { getSiteSettings } from '@/lib/site';
+import { pageMetadata } from '@/lib/metadata';
 import { signUpAction } from '@/app/auth/actions';
 
 export const dynamic = 'force-dynamic';
+
+/** Le titre du document, depuis `ui_strings` (phase G). */
+export async function generateMetadata(): Promise<Metadata> {
+  return pageMetadata('auth.signUp.title');
+}
 
 export default async function SignUpPage({
   searchParams,

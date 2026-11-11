@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { formatDate } from '@over-learn/i18n';
 import type { Translator } from '@over-learn/i18n';
@@ -9,6 +10,7 @@ import { getCoverage, type Coverage } from '@/lib/coverage';
 import { getPage } from '@/lib/i18n';
 import { listAuditLog, listStaff } from '@/lib/pilotage';
 import { requireStaff } from '@/lib/staff';
+import { pageMetadata } from '@/lib/metadata';
 
 /**
  * TABLEAU DE BORD DE L'ÉQUIPE.
@@ -35,6 +37,11 @@ import { requireStaff } from '@/lib/staff';
  *     passé.
  */
 export const dynamic = 'force-dynamic';
+
+/** Le titre du document, depuis `ui_strings` (phase G). */
+export async function generateMetadata(): Promise<Metadata> {
+  return pageMetadata('admin.title');
+}
 
 const ACTIVITY_SHOWN = 8;
 

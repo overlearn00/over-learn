@@ -37,7 +37,12 @@ export function DemoHome({
         <header className="ol-child-header">
           <div>
             <p className="ol-greeting">{t('child.home.hello')}</p>
-            <h3 className="ol-greeting__name">{t('child.home.greeting', { name })}</h3>
+            {/* `h2` et non `h3` : ce bloc suit directement le `h1` de la page
+                qui l'accueille (le bandeau de l'accueil public, l'écran de
+                démonstration), et sauter un niveau de titre fait perdre le plan
+                du document à un lecteur d'écran. Les titres des cartes qui
+                suivent restent en `h3`. */}
+            <h2 className="ol-greeting__name">{t('child.home.greeting', { name })}</h2>
           </div>
           <p className="ol-streak">{t('child.home.streak', { days: '7' })}</p>
         </header>

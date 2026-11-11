@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Avatar } from '@/components/avatar';
 import { BadgeIcon } from '@/components/badge-icon';
@@ -15,6 +16,7 @@ import {
   listChildBadges,
 } from '@/lib/resources';
 import { listChildren, requireUnlockedParent } from '@/lib/session';
+import { pageMetadata } from '@/lib/metadata';
 import { formatDate } from '@over-learn/i18n';
 
 /**
@@ -37,6 +39,11 @@ import { formatDate } from '@over-learn/i18n';
  * qui se sait relu réponse par réponse n'ose plus se tromper.
  */
 export const dynamic = 'force-dynamic';
+
+/** Le titre du document, depuis `ui_strings` (phase G). */
+export async function generateMetadata(): Promise<Metadata> {
+  return pageMetadata('nav.parentArea');
+}
 
 export default async function ParentAreaPage({
   searchParams,

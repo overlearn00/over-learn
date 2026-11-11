@@ -5,8 +5,8 @@ pouvez faire sans développeur** : écrire du contenu, corriger un texte de
 l'interface, importer un tableur, publier, et vérifier à quoi cela ressemble
 sur un téléphone.
 
-Les captures d'écran de référence sont dans `docs/screens/design-v1/` (les
-fichiers `*-admin-*.png`).
+Les captures d'écran de référence sont dans `docs/screens/design-v2/` (les
+fichiers `*-admin-*.png`), aux quatre tailles d'écran.
 
 ---
 
