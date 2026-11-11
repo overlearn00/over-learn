@@ -11,6 +11,7 @@
 --     actuel ne dit rien du passé, et des enfants l'ont lu ;
 --   * supprimer un exercice auquel un enfant a répondu ;
 --   * supprimer une formule déjà rattachée à un tarif Stripe ;
+--   * écrire DEUX lignes de journal pour un seul geste ;
 --   * laisser un ÉDITEUR supprimer une formule tarifaire ;
 --   * supprimer un contenu publié AVANT que le journal n'existe ;
 --   * supprimer une ressource qu'un enfant a déjà lue ;
@@ -20,7 +21,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(16);
+select plan(19);
 
 -- ------------------------------------------------------------- fixtures
 insert into auth.users (
@@ -267,6 +268,44 @@ select is(
   public.content_delete_check('plan', '00000000-0000-4000-8000-0000000b7f02'),
   'un tarif Stripe y est rattaché',
   'Une formule déjà vendue ne se supprime pas, même pour un administrateur'
+);
+
+-- --- UN GESTE, UNE LIGNE ---------------------------------------------------
+-- `plans` a son propre déclencheur d'audit depuis la phase F. `delete_content`
+-- en ajoutait une seconde : deux lignes pour un clic, et un journal qui compte
+-- double est un journal dont on se méfie.
+select lives_ok(
+  $$select public.delete_content('plan', '00000000-0000-4000-8000-0000000b7f01')$$,
+  'Un administrateur supprime une formule sans tarif Stripe'
+);
+
+reset role;
+select is(
+  (select count(*)::int from public.admin_audit_log
+    where entity_type = 'plan' and entity_id = 'essai-jetable'
+      and action in ('plan_deleted', 'content_deleted')),
+  1,
+  'Une seule ligne de journal pour une formule supprimée'
+);
+
+-- Et elle NOMME la formule : le code seul renvoyait à ouvrir un autre onglet.
+select is(
+  (select details ->> 'title' from public.admin_audit_log
+    where entity_type = 'plan' and entity_id = 'essai-jetable'
+      and action = 'plan_deleted'),
+  'Essai jetable',
+  'La ligne porte le nom de la formule, pas seulement son code'
+);
+
+set local role authenticated;
+select set_config(
+  'request.jwt.claims',
+  json_build_object(
+    'sub', '00000000-0000-4000-8000-0000000b7a03',
+    'role', 'authenticated',
+    'aal', 'aal2'
+  )::text,
+  true
 );
 
 select set_config(
