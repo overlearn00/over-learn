@@ -190,6 +190,9 @@ référence du design).
 | C. Famille jetable    | Mauvais codes jusqu'à la limite                                                   | OK                  | Cinq essais faux. Règle lue en base (`20261106140100_parent_pin_rate_limit.sql`) : cinq échecs verrouillent **quinze minutes**, sur l'heure applicative. À l'essai suivant, l'écran affiche « Trop d'essais. Le code est bloqué pour quinze minutes. » (`error.OL001`), et **le bon code est refusé lui aussi** : le verrou est réel.                                                                                                                                                                                                                                                                                                                                                   | —            | —                                                                                |
 | C. Famille jetable    | Le verrou n'est annoncé qu'au coup d'après                                        | KO                  | Le cinquième essai, celui qui déclenche le blocage, affiche encore « Code incorrect. » tout court. Le parent n'apprend qu'il est bloqué, et pour combien de temps, qu'en réessayant une sixième fois.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | cosmétique   | —                                                                                |
 | C. Famille jetable    | Liens de la barre sur l'écran de verrou                                           | KO                  | L'écran de verrou conserve les liens « Espace parent » et « Réglages » de la barre du haut : ils sont proposés alors qu'ils ramènent tous au verrou.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | cosmétique   | —                                                                                |
+| C. Famille jetable    | Réinitialisation du code par la sortie de secours                                 | OK                  | Après une reconnexion par mot de passe, le formulaire revient. Codes non identiques → « Les deux codes ne sont pas identiques. » Codes identiques → « Nouveau code parental enregistré. », retour direct sur les réglages. **Le verrou de quinze minutes tombe du même geste** : `set_parent_pin` efface les essais ratés, et l'espace parent s'ouvre aussitôt.                                                                                                                                                                                                                                                                                                                         | —            | —                                                                                |
+| C. Famille jetable    | **Le mot de confirmation de suppression est accepté en minuscules**               | KO                  | L'écran dit « Pour confirmer, saisissez SUPPRIMER ». Le mot `supprimer`, tapé en minuscules pour éprouver le refus, a **supprimé le compte**. La case à cocher et le mot restent exigés, donc la protection tient sur le fond, mais un garde-fou qui doit forcer un geste délibéré ne devrait pas accepter autre chose que ce qu'il affiche. Constaté en vrai : le test négatif est devenu la suppression réelle.                                                                                                                                                                                                                                                                       | gênant       | —                                                                                |
+| C. Famille jetable    | Suppression du compte (`delete_account`)                                          | OK                  | « Compte supprimé. Toutes les données ont été effacées. », déconnexion immédiate et retour sur l'écran de connexion. Le garde-fou demande bien deux gestes : une case à cocher **et** le mot de confirmation.                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | —            | —                                                                                |
 | G. Contrôles négatifs | Mode enfant : URLs d'administration                                               | OK                  | Depuis le mode enfant, `/admin`, `/admin/familles` et `/espace-parent` renvoient tous sur `/espace-parent/verrou?next=…`, avec un texte qui dit ce qu'on ouvre (« Vous ouvrez l'administration. », « Vous ouvrez l'espace parent. ») et pourquoi le code est demandé.                                                                                                                                                                                                                                                                                                                                                                                                                   | —            | —                                                                                |
 
 ---
@@ -265,30 +268,37 @@ référence du design).
     compte est cohérent si l'on retient le meilleur résultat par exercice, mais
     l'écran ne peut alors jamais montrer « ce qui reste à revoir ».
 
+14. **Le mot de confirmation d'une suppression de compte est accepté en
+    minuscules.** L'écran demande « saisissez SUPPRIMER » ; `supprimer` passe
+    aussi, et le compte part. La case à cocher et le mot restent exigés, donc la
+    protection tient sur le fond — mais un garde-fou dont tout l'intérêt est de
+    forcer un geste délibéré ne devrait accepter que ce qu'il affiche. Constaté
+    en vrai pendant la recette : le test négatif est devenu la suppression.
+
 ### Cosmétique
 
-14. Trois pages sans titre d'onglet propre : `/mentions/cgu`,
+15. Trois pages sans titre d'onglet propre : `/mentions/cgu`,
     `/mentions/confidentialite`, `/mot-de-passe-oublie` — et `/admin/simulation`.
-15. L'adresse électronique est effacée après un échec de connexion.
-16. Le bouton « Publier » reste actif sur un élément que l'écran sait non
+16. L'adresse électronique est effacée après un échec de connexion.
+17. Le bouton « Publier » reste actif sur un élément que l'écran sait non
     publiable.
-17. Aucune suppression nulle part : exercices, textes, leçons, questions
+18. Aucune suppression nulle part : exercices, textes, leçons, questions
     fréquentes — « Archiver » est la seule sortie. À confirmer comme choix
     volontaire.
-18. Abandonner une série en cours mène à « Mes progrès » sans écran de fin.
-19. Une recherche infructueuse dans l'assistance aux familles ne laisse aucune
+19. Abandonner une série en cours mène à « Mes progrès » sans écran de fin.
+20. Une recherche infructueuse dans l'assistance aux familles ne laisse aucune
     trace au journal.
-20. Le corpus anglais est incomplet : plusieurs chaînes retombent sur le
+21. Le corpus anglais est incomplet : plusieurs chaînes retombent sur le
     français. Conforme à la règle de repli, mais à compléter avant d'annoncer
     l'anglais.
-21. Le verrou parental n'est annoncé qu'au coup d'après : le cinquième essai,
+22. Le verrou parental n'est annoncé qu'au coup d'après : le cinquième essai,
     celui qui bloque, dit encore « Code incorrect. » tout court.
-22. L'écran de verrou garde dans sa barre les liens « Espace parent » et
+23. L'écran de verrou garde dans sa barre les liens « Espace parent » et
     « Réglages », qui ramènent tous au verrou.
-23. « Code oublié » annonce « saisissez le mot de passe du compte » alors
+24. « Code oublié » annonce « saisissez le mot de passe du compte » alors
     qu'aucun champ de mot de passe n'est affiché : c'est la fraîcheur de la
     connexion qui en tient lieu.
-24. La liste des domaines acceptés pour un compte de test s'affiche brute :
+25. La liste des domaines acceptés pour un compte de test s'affiche brute :
     « elles doivent finir par @test.overlearn.fr,.test ».
 
 ---
