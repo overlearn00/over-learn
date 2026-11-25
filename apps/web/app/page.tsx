@@ -310,12 +310,13 @@ export default async function WelcomePage() {
             </ul>
           )}
 
-          {/* LES MENTIONS SECONDAIRES sur un panneau lilas : le nombre
+          {/* LES MENTIONS SECONDAIRES, marquées d'un filet lilas : le nombre
               d'enfants couverts et la durée d'essai sont des précisions, pas
               l'offre. Le lilas ne pouvait pas être la COULEUR DU TEXTE — il
               plafonne à 4,3:1 sur une carte claire, sous le seuil AA pour du
-              texte courant. Il devient donc le fond, et le texte garde sa
-              couleur de texte secondaire (5,2:1). */}
+              texte courant. Il n'est pas non plus le fond du panneau : celui-ci
+              est posé SUR la bande lilas de la section, où un aplat de la même
+              teinte disparaissait. Reste le filet, qui garde la couleur. */}
           <div className="ol-plan-detail">
             <span>{t('billing.children.covered', { count: maxChildren })}</span>
             <span>{t('site.pricing.trial', { days: trialDays })}</span>

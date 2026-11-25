@@ -3249,9 +3249,14 @@
     color: var(--ol-plan-check-fg);
   }
 
+  /* Le panneau prend la surface de CARTE et un filet lilas, et non un aplat
+     lilas : il est posé sur la bande lilas de la section des tarifs, où un
+     aplat de la même teinte disparaissait purement et simplement. Le filet
+     garde la couleur sans refaire le fond. */
   .ol-plan-detail {
     background-color: var(--ol-plan-detail-bg);
     color: var(--ol-plan-detail-fg);
+    border-inline-start: var(--ol-border-focus) solid var(--ol-plan-detail-rule);
     border-radius: var(--radius-control);
     padding-block: var(--spacing-card-padding-block);
     padding-inline: var(--spacing-card-padding-inline);

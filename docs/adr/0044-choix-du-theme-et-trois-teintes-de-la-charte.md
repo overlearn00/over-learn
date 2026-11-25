@@ -94,8 +94,9 @@ D'où trois formes, et elles ne sont pas décoratives :
   étapes ;
 - une barre d'avancement teintée change **sa piste** et pas seulement son
   remplissage ;
-- le lilas habille des **fonds** (bande de page, panneau des mentions
-  secondaires), jamais des lettres.
+- le lilas habille des **fonds** (la bande de la section des tarifs) et des
+  **filets** (le panneau des mentions secondaires, posé SUR cette bande, où un
+  aplat de la même teinte disparaissait), jamais des lettres.
 
 ### Ce qui n'est pas livré, et attend Aïda
 
@@ -116,10 +117,10 @@ puis s'ajoutent dans `tokens.json`.
 
 ## Conséquences
 
-- Les primitives sont **inchangées** : seuls deux tokens semantic
-  (`track.bg-alt`, `track.fill-alt`) et vingt-quatre tokens de composant sont
-  ajoutés, et quatre paires de plus sont contrôlées par la barrière de
-  contraste de la CI.
+- Les primitives sont **inchangées** : seuls trois tokens semantic
+  (`track.bg-alt`, `track.fill-alt`, `border.accent`) et vingt-cinq tokens de
+  composant sont ajoutés, et quatre paires de plus sont contrôlées par la
+  barrière de contraste de la CI.
 - `color-scheme` suit le même mécanisme, sinon les listes déroulantes et les
   ascenseurs — ceux dont nous ne dessinons pas l'intérieur — restaient clairs
   sur fond sombre.

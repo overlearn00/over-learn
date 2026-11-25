@@ -38,6 +38,7 @@
   --color-border-subtle: rgba(35, 32, 73, 0.12);
   --color-border-default: rgba(35, 32, 73, 0.28);
   --color-border-strong: #2E3457;
+  --color-border-accent: #8B6F9E;
   --color-nav-bg: #2E3457;
   --color-nav-fg: #FAF7F2;
   --color-nav-fg-active: #F4C95D;
@@ -294,8 +295,9 @@
     --ol-plan-accent: var(--color-surface-celebrate);
     --ol-plan-check-bg: var(--color-surface-celebrate);
     --ol-plan-check-fg: var(--color-text-on-celebrate);
-    --ol-plan-detail-bg: var(--color-surface-brand-subtle);
+    --ol-plan-detail-bg: var(--color-surface-card);
     --ol-plan-detail-fg: var(--color-text-secondary);
+    --ol-plan-detail-rule: var(--color-border-accent);
   }
 
   /* Mode sombre : seules les couleurs semantic changent. */
@@ -325,6 +327,7 @@
       --color-border-subtle: rgba(242, 239, 233, 0.14);
       --color-border-default: rgba(242, 239, 233, 0.32);
       --color-border-strong: #B9C0E0;
+      --color-border-accent: #D6C9E2;
       --color-nav-bg: #1D2140;
       --color-nav-fg: #FAF7F2;
       --color-nav-fg-active: #F4C95D;
@@ -408,6 +411,7 @@
     --color-border-subtle: rgba(35, 32, 73, 0.12);
     --color-border-default: rgba(35, 32, 73, 0.28);
     --color-border-strong: #2E3457;
+    --color-border-accent: #8B6F9E;
     --color-nav-bg: #2E3457;
     --color-nav-fg: #FAF7F2;
     --color-nav-fg-active: #F4C95D;
@@ -490,6 +494,7 @@
     --color-border-subtle: rgba(242, 239, 233, 0.14);
     --color-border-default: rgba(242, 239, 233, 0.32);
     --color-border-strong: #B9C0E0;
+    --color-border-accent: #D6C9E2;
     --color-nav-bg: #1D2140;
     --color-nav-fg: #FAF7F2;
     --color-nav-fg-active: #F4C95D;

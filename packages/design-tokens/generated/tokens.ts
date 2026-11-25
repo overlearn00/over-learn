@@ -41,6 +41,7 @@ export const paletteModes = [
       "border.subtle": "rgba(35, 32, 73, 0.12)",
       "border.default": "rgba(35, 32, 73, 0.28)",
       "border.strong": "#2E3457",
+      "border.accent": "#8B6F9E",
       "nav.bg": "#2E3457",
       "nav.fg": "#FAF7F2",
       "nav.fg-active": "#F4C95D",
@@ -125,6 +126,7 @@ export const paletteModes = [
       "border.subtle": "rgba(242, 239, 233, 0.14)",
       "border.default": "rgba(242, 239, 233, 0.32)",
       "border.strong": "#B9C0E0",
+      "border.accent": "#D6C9E2",
       "nav.bg": "#1D2140",
       "nav.fg": "#FAF7F2",
       "nav.fg-active": "#F4C95D",
@@ -282,6 +284,10 @@ export const semanticColorTokens = [
   {
     "token": "border.strong",
     "cssVar": "--color-border-strong"
+  },
+  {
+    "token": "border.accent",
+    "cssVar": "--color-border-accent"
   },
   {
     "token": "nav.bg",
@@ -1458,6 +1464,10 @@ export const componentTokens = [
   {
     "token": "plan.detail-fg",
     "cssVar": "--ol-plan-detail-fg"
+  },
+  {
+    "token": "plan.detail-rule",
+    "cssVar": "--ol-plan-detail-rule"
   }
 ] as const;
 
