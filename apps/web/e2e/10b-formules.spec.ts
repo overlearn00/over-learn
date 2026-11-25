@@ -13,11 +13,22 @@ import { adminClient, DEMO_ADMIN, DEMO_EDITOR, staffSignIn } from './helpers';
  * ne se teste pas contre le vrai Stripe ici.
  */
 
-const CODE = `test-${Date.now()}`;
+/**
+ * Le code de la formule créée par le parcours.
+ *
+ * Il est calculé DANS le test, et non au chargement du module : une
+ * répétition après échec rejouerait sinon le même code, trouverait la formule
+ * laissée par la tentative précédente, et échouerait pour une raison qui n'a
+ * rien à voir avec celle du premier échec — ce qui s'est vu sur la Recette du
+ * 25 novembre, où la répétition s'est arrêtée sur un bouton introuvable.
+ */
+const planCode = (): string => `test-${Date.now()}`;
 
 test('une formule se crée en préparation, se met en vente, et arrive sur le site', async ({
   page,
 }) => {
+  const CODE = planCode();
+
   await staffSignIn(page, DEMO_ADMIN.email, DEMO_ADMIN.password);
 
   await page.goto('/admin/formules');
@@ -73,6 +84,17 @@ test('une formule se crée en préparation, se met en vente, et arrive sur le si
     .locator('.ol-card', { hasText: 'Formule de test' })
     .getByRole('button', { name: 'Retirer de la vente' })
     .click();
+
+  // ON ATTEND LA CONFIRMATION avant d'aller voir le site.
+  //
+  // `click` rend la main dès que le clic est posé. L'action, elle, écrit en
+  // base puis redirige avec son message. Partir tout de suite vers l'accueil
+  // demandait donc la page pendant que le retrait était encore en vol, et
+  // l'accueil montrait une formule encore en vente — ce qui a fait échouer la
+  // Recette du 25 novembre 2026 sur un coureur lent. Les deux étapes
+  // précédentes attendaient déjà leur message ; celle-ci avait été oubliée.
+  await expect(page.getByRole('status')).toContainText('Formule enregistrée');
+
   await page.goto('/');
   await expect(page.getByText('Formule de test')).toHaveCount(0);
 });
