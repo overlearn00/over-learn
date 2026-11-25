@@ -1,6 +1,7 @@
 import type { Translator } from '@over-learn/i18n';
 import { Avatar } from '@/components/avatar';
 import type { Subject } from '@/lib/content';
+import { subjectTone } from '@/lib/subject-tone';
 
 /**
  * L'ACCUEIL DE L'ÉLÈVE, EN FIGURANT.
@@ -36,13 +37,18 @@ export function DemoHome({
       <div className="ol-child__main">
         <header className="ol-child-header">
           <div>
-            <p className="ol-greeting">{t('child.home.hello')}</p>
-            {/* `h2` et non `h3` : ce bloc suit directement le `h1` de la page
+            {/* UNE SEULE SALUTATION, et elle est à nous.
+                Le figurant empruntait les textes de l'écran réel : « Bonjour »
+                puis « Salut Lina », donc deux salutations l'une au-dessus de
+                l'autre. La clé est maintenant propre à l'aperçu, et Aïda la
+                change sans toucher à l'accueil de l'élève.
+
+                `h2` et non `h3` : ce bloc suit directement le `h1` de la page
                 qui l'accueille (le bandeau de l'accueil public, l'écran de
                 démonstration), et sauter un niveau de titre fait perdre le plan
                 du document à un lecteur d'écran. Les titres des cartes qui
                 suivent restent en `h3`. */}
-            <h2 className="ol-greeting__name">{t('child.home.greeting', { name })}</h2>
+            <h2 className="ol-greeting__name">{t('site.preview.greeting', { name })}</h2>
           </div>
           <p className="ol-streak">{t('child.home.streak', { days: '7' })}</p>
         </header>
@@ -52,7 +58,12 @@ export function DemoHome({
             choice={{ skin: 'skin-3', hair: 'hair-tresses', outfit: 'outfit-boheme' }}
             shapes={DEMO_SHAPES}
           />
-          <p className="ol-bubble">{t('child.home.placeholder')}</p>
+          {/* ET UN MESSAGE QUI DONNE ENVIE.
+              La bulle reprenait `child.home.placeholder` — « Les exercices
+              arrivent très bientôt » — qui est le texte d'un écran VIDE. Sur
+              la page qui doit convaincre un parent, elle annonçait donc un
+              produit pas encore prêt. Clé propre, et modifiable par Aïda. */}
+          <p className="ol-bubble">{t('site.preview.message')}</p>
         </section>
 
         <section className="ol-outline-card">
@@ -64,8 +75,12 @@ export function DemoHome({
         <section className="ol-section">
           <h3 className="ol-section-label">{t('child.home.subjects')}</h3>
           <div className="ol-subject-row">
-            {subjects.map((subject) => (
-              <span className="ol-subject-button" key={subject.code}>
+            {subjects.map((subject, index) => (
+              <span
+                className="ol-subject-button"
+                data-subject-tone={subjectTone(index)}
+                key={subject.code}
+              >
                 {subject.shortLabel}
               </span>
             ))}

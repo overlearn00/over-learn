@@ -1,4 +1,5 @@
 import type { Translator } from '@over-learn/i18n';
+import type { SubjectTone } from '@/lib/subject-tone';
 
 /**
  * BARRE D'AVANCEMENT.
@@ -20,12 +21,19 @@ export function ProgressBar({
   total,
   completed,
   label: given,
+  tone,
 }: {
   t: Translator;
   read: number;
   total: number;
   completed: boolean;
   label?: string | undefined;
+  /**
+   * Teinte de la matière, quand la barre en concerne une. La PISTE change avec
+   * elle, pas seulement le remplissage : l'or sur la piste crème passait sous
+   * le seuil de contraste, et l'on ne voyait plus où en était l'enfant.
+   */
+  tone?: SubjectTone | undefined;
 }) {
   const safeTotal = Math.max(total, 1);
   const ratio = Math.min(Math.max(read / safeTotal, 0), 1);
@@ -46,6 +54,7 @@ export function ProgressBar({
         aria-valuenow={read}
         aria-valuetext={label}
         className="ol-progress"
+        data-subject-tone={tone}
         role="progressbar"
       >
         {/* La largeur est la SEULE valeur calculée à l'affichage : un

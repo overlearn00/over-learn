@@ -7,6 +7,7 @@ import { Icon } from '@/components/icon';
 import { ChildShell } from '@/components/child-shell';
 import { ProgressBar } from '@/components/progress-bar';
 import { getActiveSubjects } from '@/lib/content';
+import { subjectTone } from '@/lib/subject-tone';
 import { getPage } from '@/lib/i18n';
 import {
   getAvatarState,
@@ -173,9 +174,14 @@ export default async function ChildHomePage() {
           <section className="ol-section">
             <h2 className="ol-section-label">{t('child.home.subjects')}</h2>
             <div className="ol-subject-row">
-              {subjects.map((subject) => (
+              {/* UNE COULEUR PAR MATIÈRE, prise dans l'ordre d'affichage des
+                  matières (voir lib/subject-tone.ts). Le nom reste écrit dans
+                  la pastille : la couleur aide à retrouver, elle ne dit
+                  rien à elle seule. */}
+              {subjects.map((subject, index) => (
                 <Link
                   className="ol-subject-button"
+                  data-subject-tone={subjectTone(index)}
                   href={`/enfant/entrainement?matiere=${subject.code}`}
                   key={subject.code}
                 >

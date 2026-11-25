@@ -1,6 +1,7 @@
 'use server';
 
 import { DEFAULT_READING_PREFERENCES, isReadingFont } from '@/lib/reading';
+import { resolveTheme } from '@/lib/theme';
 import { getLocale } from '@/lib/i18n';
 import { getActiveChildId, requireOnboardedParent } from '@/lib/session';
 
@@ -22,6 +23,7 @@ export async function saveReadingPreferencesAction(preferences: {
   letter: number;
   rate: number;
   font: string;
+  theme?: string;
 }): Promise<void> {
   const { client, userId } = await requireOnboardedParent();
   const childId = await getActiveChildId(userId);
@@ -49,6 +51,10 @@ export async function saveReadingPreferencesAction(preferences: {
         letter: clamp(preferences.letter, 0, 0.12, 0),
         rate: clamp(preferences.rate, 0.5, 1.4, 1),
         font,
+        // Le thème est posé par `setThemeAction`, pas par cet écran — mais il
+        // vit dans le MÊME objet. L'omettre ici le ferait disparaître au
+        // premier déplacement d'un curseur d'interligne.
+        theme: resolveTheme(preferences.theme),
       },
     })
     .eq('id', childId);

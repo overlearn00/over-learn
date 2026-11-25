@@ -5,7 +5,9 @@ import type { Locale, Translator } from '@over-learn/i18n';
 import { Logo } from '@/components/logo';
 import { LanguageSelect } from '@/components/language-select';
 import { SiteNav } from '@/components/site-nav';
+import { ThemeSelect } from '@/components/theme-select';
 import { getActiveLanguages } from '@/lib/i18n';
+import { readThemeCookie } from '@/lib/theme-cookie';
 import type { SiteSettings } from '@/lib/site';
 
 /**
@@ -39,6 +41,7 @@ export async function SiteShell({
   children: ReactNode;
 }) {
   const languages = await getActiveLanguages(client, locale);
+  const theme = await readThemeCookie();
 
   return (
     <div className="ol-site">
@@ -80,6 +83,21 @@ export async function SiteShell({
                   submitLabel={t('common.save')}
                 />
               ) : null}
+
+              {/* LE THÈME, à côté de la langue. Les deux sont des réglages
+                  d'affichage, et le visiteur qui veut lire en clair sur un
+                  téléphone réglé en sombre ne doit pas avoir à ouvrir les
+                  réglages de son système pour y arriver. */}
+              <ThemeSelect
+                label={t('theme.title')}
+                labels={{
+                  auto: t('theme.auto'),
+                  light: t('theme.light'),
+                  dark: t('theme.dark'),
+                }}
+                submitLabel={t('common.save')}
+                theme={theme}
+              />
 
               <Link className="ol-site-nav__link" href="/connexion">
                 {t('site.nav.signIn')}

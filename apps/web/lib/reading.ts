@@ -10,6 +10,7 @@
  * Les constantes et les types vivent donc ici, sans directive : les deux côtés
  * importent la même chose, et la frontière ne transforme rien.
  */
+import { DEFAULT_THEME, resolveTheme, type Theme } from '@/lib/theme';
 
 /**
  * Les trois familles proposées. `lexend` est le défaut parce que c'est déjà la
@@ -33,6 +34,17 @@ export interface ReadingPreferences {
   letter: number;
   rate: number;
   font: ReadingFont;
+  /**
+   * LE THÈME DE L'ENFANT vit avec ses préférences de lecture, et non sur le
+   * compte parent : c'est son confort, pas celui de l'appareil. Un enfant qui
+   * lit en sombre le retrouve sur la tablette comme sur l'ordinateur familial,
+   * et son frère qui préfère le clair garde le sien.
+   *
+   * Le cookie reste la source du RENDU (le serveur ne connaît pas l'enfant
+   * actif quand il pose `<html>`) ; cette valeur est la mémoire, recopiée dans
+   * le cookie au moment où l'enfant entre en mode enfant.
+   */
+  theme: Theme;
 }
 
 export const DEFAULT_READING_PREFERENCES: ReadingPreferences = {
@@ -41,6 +53,7 @@ export const DEFAULT_READING_PREFERENCES: ReadingPreferences = {
   letter: 0,
   rate: 1,
   font: 'lexend',
+  theme: DEFAULT_THEME,
 };
 
 /** Les quatre tailles proposées, dans l'ordre. A− et A+ se déplacent dedans. */
@@ -63,5 +76,6 @@ export function readPreferences(value: unknown): ReadingPreferences {
     letter: typeof stored.letter === 'number' ? stored.letter : DEFAULT_READING_PREFERENCES.letter,
     rate: typeof stored.rate === 'number' ? stored.rate : DEFAULT_READING_PREFERENCES.rate,
     font: isReadingFont(stored.font) ? stored.font : DEFAULT_READING_PREFERENCES.font,
+    theme: resolveTheme(stored.theme),
   };
 }

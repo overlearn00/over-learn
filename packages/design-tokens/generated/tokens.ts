@@ -46,6 +46,8 @@ export const paletteModes = [
       "nav.fg-active": "#F4C95D",
       "track.bg": "#D9D2C4",
       "track.fill": "#2E3457",
+      "track.bg-alt": "#E6DDEC",
+      "track.fill-alt": "#8B6F9E",
       "feedback.success.fg": "#2F7D6B",
       "feedback.success.bg": "#F0F7F4",
       "feedback.success.solid": "#2F7D6B",
@@ -128,6 +130,8 @@ export const paletteModes = [
       "nav.fg-active": "#F4C95D",
       "track.bg": "#3A3660",
       "track.fill": "#B9C0E0",
+      "track.bg-alt": "#322C4D",
+      "track.fill-alt": "#D6C9E2",
       "feedback.success.fg": "#9FD8C7",
       "feedback.success.bg": "#1E3B35",
       "feedback.success.solid": "#9FD8C7",
@@ -298,6 +302,14 @@ export const semanticColorTokens = [
   {
     "token": "track.fill",
     "cssVar": "--color-track-fill"
+  },
+  {
+    "token": "track.bg-alt",
+    "cssVar": "--color-track-bg-alt"
+  },
+  {
+    "token": "track.fill-alt",
+    "cssVar": "--color-track-fill-alt"
   },
   {
     "token": "feedback.success.fg",
@@ -1354,6 +1366,98 @@ export const componentTokens = [
   {
     "token": "grid.gutter",
     "cssVar": "--ol-grid-gutter"
+  },
+  {
+    "token": "band.plain.bg",
+    "cssVar": "--ol-band-plain-bg"
+  },
+  {
+    "token": "band.tint.bg",
+    "cssVar": "--ol-band-tint-bg"
+  },
+  {
+    "token": "subject.a.bg",
+    "cssVar": "--ol-subject-a-bg"
+  },
+  {
+    "token": "subject.a.fg",
+    "cssVar": "--ol-subject-a-fg"
+  },
+  {
+    "token": "subject.a.track-bg",
+    "cssVar": "--ol-subject-a-track-bg"
+  },
+  {
+    "token": "subject.a.track-fill",
+    "cssVar": "--ol-subject-a-track-fill"
+  },
+  {
+    "token": "subject.b.bg",
+    "cssVar": "--ol-subject-b-bg"
+  },
+  {
+    "token": "subject.b.fg",
+    "cssVar": "--ol-subject-b-fg"
+  },
+  {
+    "token": "subject.b.track-bg",
+    "cssVar": "--ol-subject-b-track-bg"
+  },
+  {
+    "token": "subject.b.track-fill",
+    "cssVar": "--ol-subject-b-track-fill"
+  },
+  {
+    "token": "subject.c.bg",
+    "cssVar": "--ol-subject-c-bg"
+  },
+  {
+    "token": "subject.c.fg",
+    "cssVar": "--ol-subject-c-fg"
+  },
+  {
+    "token": "subject.c.track-bg",
+    "cssVar": "--ol-subject-c-track-bg"
+  },
+  {
+    "token": "subject.c.track-fill",
+    "cssVar": "--ol-subject-c-track-fill"
+  },
+  {
+    "token": "feature-icon.tint.bg",
+    "cssVar": "--ol-feature-icon-tint-bg"
+  },
+  {
+    "token": "feature-icon.tint.fg",
+    "cssVar": "--ol-feature-icon-tint-fg"
+  },
+  {
+    "token": "feature-icon.celebrate.bg",
+    "cssVar": "--ol-feature-icon-celebrate-bg"
+  },
+  {
+    "token": "feature-icon.celebrate.fg",
+    "cssVar": "--ol-feature-icon-celebrate-fg"
+  },
+  {
+    "token": "plan.accent",
+    "cssVar": "--ol-plan-accent"
+  },
+  {
+    "token": "plan.check-bg",
+    "cssVar": "--ol-plan-check-bg"
+  },
+  {
+    "token": "plan.check-fg",
+    "cssVar": "--ol-plan-check-fg"
+  },
+  {
+    "token": "plan.detail-bg",
+    "cssVar": "--ol-plan-detail-bg"
+  },
+  {
+    "token": "plan.detail-fg",
+    "cssVar": "--ol-plan-detail-fg"
   }
 ] as const;
 

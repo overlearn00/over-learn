@@ -3,6 +3,8 @@
 import { redirect } from 'next/navigation';
 import { dbErrorKey } from '@/lib/errors';
 import { internalPath } from '@/lib/safe-next';
+import { readPreferences } from '@/lib/reading';
+import { writeThemeCookie } from '@/lib/theme-cookie';
 import {
   clearActiveChildId,
   getActiveChildId,
@@ -111,13 +113,24 @@ export async function selectChildAction(formData: FormData): Promise<void> {
   */
   const { data } = await client
     .from('children')
-    .select('id')
+    .select('id, reading_preferences')
     .eq('id', childId)
     .eq('parent_id', userId)
     .maybeSingle();
   if (!data) redirect('/qui-joue?e=error.forbidden');
 
   await setActiveChildId(userId, childId);
+
+  /*
+    ET LE THÈME DE CET ENFANT DEVIENT CELUI DE L'ÉCRAN.
+
+    Le rendu lit un cookie, parce que `<html>` est posé avant qu'on sache quel
+    enfant joue. Le choix, lui, est mémorisé avec les préférences de lecture de
+    l'enfant. C'est ici — au moment où l'on sait enfin qui joue — que l'un
+    rejoint l'autre : sinon un enfant qui préfère le sombre retrouverait le
+    réglage de son frère sur la tablette partagée.
+  */
+  await writeThemeCookie(readPreferences(data.reading_preferences).theme);
 
   // Entrer en mode enfant REFERME l'espace parent. Sans cela, la fenêtre de
   // trente minutes ouverte par la connexion survivait au passage en mode

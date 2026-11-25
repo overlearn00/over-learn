@@ -2,8 +2,10 @@ import { redirect } from 'next/navigation';
 import { saveReadingPreferencesAction } from '@/app/enfant/lire/actions';
 import { ChildShell } from '@/components/child-shell';
 import { ReadingSettings } from '@/components/reading-settings';
+import { ThemeSelect } from '@/components/theme-select';
 import { getPage } from '@/lib/i18n';
 import { readPreferences } from '@/lib/reading';
+import { readThemeCookie } from '@/lib/theme-cookie';
 import {
   childEntryPath,
   getActiveChild,
@@ -39,10 +41,28 @@ export default async function ChildSettingsPage() {
     .eq('id', child.id)
     .maybeSingle();
 
+  const theme = await readThemeCookie();
+
   return (
     <ChildShell t={t} tab="home">
       <h1 className="ol-screen-title">{t('child.settings.title')}</h1>
       <p className="ol-card-meta">{t('child.settings.intro')}</p>
+
+      {/* LES COULEURS DE L'ÉCRAN, en premier et dans la même page que le
+          reste du confort de lecture. C'est un réglage de la même nature que
+          l'interligne : il se pose une fois et il suit l'enfant d'un appareil
+          à l'autre. « Automatique » suit le téléphone ou la tablette. */}
+      <ThemeSelect
+        field
+        label={t('child.settings.theme')}
+        labels={{
+          auto: t('theme.auto'),
+          light: t('theme.light'),
+          dark: t('theme.dark'),
+        }}
+        submitLabel={t('common.save')}
+        theme={theme}
+      />
 
       <ReadingSettings
         initial={readPreferences(childRow?.reading_preferences)}

@@ -8,6 +8,7 @@ import {
   Menu,
   X,
   CircleUser,
+  Contrast,
   CreditCard,
   FileText,
   FlaskConical,
@@ -96,6 +97,10 @@ const ICONS = {
   account: CircleUser,
   signOut: LogOut,
   language: Globe,
+  // Le thème : un disque mi-clair mi-sombre. Pas de soleil ni de lune —
+  // l'un des deux voudrait dire « il fait jour », et le réglage a trois
+  // positions, dont « automatique ».
+  theme: Contrast,
   expand: ChevronDown,
   menu: Menu,
   close: X,

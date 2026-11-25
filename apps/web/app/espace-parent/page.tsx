@@ -7,6 +7,7 @@ import { ParentShell } from '@/components/parent-shell';
 import { ProgressRing } from '@/components/progress-ring';
 import { FormStatus } from '@/components/ui';
 import { getActiveSubjects } from '@/lib/content';
+import { subjectTone } from '@/lib/subject-tone';
 import { getPage } from '@/lib/i18n';
 import {
   getAvatarState,
@@ -148,7 +149,7 @@ export default async function ParentAreaPage({
                 {/* Est-ce que ça avance ? Un anneau par matière, et la phrase
                     dessous : l'anneau ne porte jamais l'information seul. */}
                 <div className="ol-ring-row">
-                  {subjects.map((subject) => {
+                  {subjects.map((subject, index) => {
                     const row = metrics.bySubject[subject.code];
                     return (
                       <ProgressRing
@@ -159,6 +160,7 @@ export default async function ParentAreaPage({
                         }
                         key={subject.code}
                         label={subject.shortLabel}
+                        tone={subjectTone(index)}
                         total={row?.attempted ?? 0}
                         value={row?.solved ?? 0}
                       />
