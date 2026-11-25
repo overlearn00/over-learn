@@ -30,9 +30,26 @@ import {
  *     plus son cookie.
  */
 
-/** Le thème posé sur le document, ou `null` en automatique. */
-async function themeOf(page: Page): Promise<string | null> {
-  return page.locator('html').getAttribute('data-theme');
+/**
+ * Le thème attendu sur le document — et une attente, pas une lecture.
+ *
+ * `toHaveAttribute` RÉESSAIE, et c'est ce qui compte ici : le choix part en
+ * formulaire, le serveur répond par une redirection, et l'attribut arrive avec
+ * elle. Un `getAttribute` lu dans la foulée du clic constate l'état d'avant.
+ *
+ * Le piège est le même avec `waitForURL` : la page de départ et la page
+ * d'arrivée ont la même adresse, donc l'attente est satisfaite avant que quoi
+ * que ce soit ne se passe.
+ */
+async function expectTheme(page: Page, theme: 'light' | 'dark' | null): Promise<void> {
+  const html = page.locator('html');
+  if (theme === null) {
+    // « Automatique » se lit à l'ABSENCE d'attribut : c'est la media query de
+    // tokens.css qui décide, comme avant ce réglage.
+    await expect(html).not.toHaveAttribute('data-theme', /.*/);
+    return;
+  }
+  await expect(html).toHaveAttribute('data-theme', theme);
 }
 
 /** Ce que le navigateur retient pour dessiner ses propres contrôles. */
@@ -45,16 +62,15 @@ test('le défaut est automatique, et le choix survit au rechargement', async ({ 
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.goto('/');
 
-  expect(await themeOf(page)).toBeNull();
+  await expectTheme(page, null);
   expect(await colorScheme(page)).toBe('dark');
 
   // Le choix est dans la barre du site, à côté de la langue.
   await page.getByLabel('Thème').selectOption('dark');
-  await page.waitForURL(/\/$/);
-  expect(await themeOf(page)).toBe('dark');
+  await expectTheme(page, 'dark');
 
   await page.reload();
-  expect(await themeOf(page)).toBe('dark');
+  await expectTheme(page, 'dark');
 
   /*
     ET LE SERVEUR LE REND DÉJÀ : pas de clignotement.
@@ -69,14 +85,12 @@ test('le défaut est automatique, et le choix survit au rechargement', async ({ 
   // Le clair forcé l'emporte sur un système sombre : c'est tout l'objet d'un
   // choix explicite.
   await page.getByLabel('Thème').selectOption('light');
-  await page.waitForURL(/\/$/);
-  expect(await themeOf(page)).toBe('light');
+  await expectTheme(page, 'light');
   expect(await colorScheme(page)).toBe('light');
 
   // Et « Automatique » rend la main au système.
   await page.getByLabel('Thème').selectOption('auto');
-  await page.waitForURL(/\/$/);
-  expect(await themeOf(page)).toBeNull();
+  await expectTheme(page, null);
   expect(await colorScheme(page)).toBe('dark');
 });
 
@@ -90,11 +104,10 @@ test("le thème de l'enfant est rangé avec son confort de lecture", async ({ pa
 
   await page.goto('/enfant/reglages');
   await page.getByLabel("Couleurs de l'écran").selectOption('light');
-  await page.waitForURL(/\/enfant\/reglages/);
-  expect(await themeOf(page)).toBe('light');
+  await expectTheme(page, 'light');
 
   await page.reload();
-  expect(await themeOf(page)).toBe('light');
+  await expectTheme(page, 'light');
 
   /*
     LE COOKIE EST EFFACÉ, ET LE CHOIX REVIENT QUAND MÊME.
@@ -106,8 +119,8 @@ test("le thème de l'enfant est rangé avec son confort de lecture", async ({ pa
   */
   await page.context().clearCookies({ name: 'ol_theme' });
   await page.reload();
-  expect(await themeOf(page)).toBeNull();
+  await expectTheme(page, null);
 
   await enterChildMode(page, 'Lina');
-  expect(await themeOf(page)).toBe('light');
+  await expectTheme(page, 'light');
 });
