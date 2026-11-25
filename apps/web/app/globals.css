@@ -26,6 +26,36 @@
    --------------------------------------------------------------------------- */
 
 @layer base {
+  /* ----------------------------------------------------- mode clair / sombre
+     `color-scheme` suit le MÊME mécanisme que les couleurs de `tokens.css` :
+     la préférence système d'abord, l'attribut `data-theme` ensuite. Sans cette
+     déclaration, les éléments dessinés par le navigateur — listes déroulantes,
+     ascenseurs, champs de saisie — restent en clair sur un fond sombre, et ce
+     sont justement ceux dont nous ne dessinons pas l'intérieur.
+
+     Trois blocs et non un `light dark` unique : « automatique » doit suivre le
+     système, et un choix explicite doit l'emporter sur lui. */
+  :root {
+    color-scheme: light;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme='light']) {
+      color-scheme: dark;
+    }
+  }
+
+  /* Sans `:root`, comme les blocs de couleurs de `tokens.css` : l'attribut
+     marche aussi sur un élément quelconque, donc l'aperçu de `/dev/couleurs`
+     montre les deux modes côte à côte, listes déroulantes comprises. */
+  [data-theme='light'] {
+    color-scheme: light;
+  }
+
+  [data-theme='dark'] {
+    color-scheme: dark;
+  }
+
   html {
     /* Taille de texte réglable : un seul levier, --ol-text-scale, piloté par
        l'utilisateur. En pourcentage et non en rem, sinon le calcul serait
@@ -1693,8 +1723,22 @@
   }
 
   .ol-section-band {
-    background-color: var(--color-surface-sunken);
+    background-color: var(--ol-band-plain-bg);
     padding-block: var(--spacing-stack-xl);
+  }
+
+  /* BANDE TEINTÉE LILAS.
+     Le retour des familles, sur téléphone en mode sombre : « à partir des
+     tarifs, tout est indigo ». C'était vrai — l'alternance existait, mais
+     entre deux indigos (le papier sombre et le panneau sombre), donc elle ne
+     se voyait pas. Deux bandes au lieu d'une : la crème chaude et la teinte
+     lilas de la charte, qui alternent avec le fond de page.
+
+     Aucune section ne touche une section de même fond. C'est la seule règle à
+     tenir quand on en ajoute une : la structure d'une longue page de vente
+     tient à ce rythme, et pas aux traits de séparation. */
+  .ol-section-band--tint {
+    background-color: var(--ol-band-tint-bg);
   }
 
   /* Colonne de lecture : la même mesure que le texte courant du produit. */
@@ -3082,5 +3126,143 @@
      déjà dans celui du groupe. */
   .ol-disclosure .ol-table-wrap {
     border: 0;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   LA COULEUR PAR MATIÈRE, ET LES ACCENTS DE LA PAGE DE VENTE.
+
+   Trois teintes, et ce sont EXACTEMENT les trois de la charte qui restent
+   disponibles : l'indigo, le lilas et l'or. Le corail n'en fait pas partie — il
+   habille le bouton qui fait avancer, et lui seul, sur chaque écran.
+
+   Pourquoi un attribut `data-subject-tone` et non une classe par matière : les
+   matières sont des DONNÉES (`subjects`, qu'Aïda règle depuis
+   l'administration). Une classe `.ol-subject--maths` figerait dans le CSS une
+   ligne de base de données, et la quatrième matière qu'elle ajoutera un jour
+   n'aurait pas de couleur. L'écran passe donc un rang — a, b, c — et
+   `lib/subject-tone.ts` dit comment on l'obtient.
+
+   Chaque paire est contrôlée par la barrière de contraste de la CI
+   (`pnpm tokens:check`), au titre de `track.fill-alt / track.bg-alt` et de
+   `surface.celebrate / surface.inverse`.
+   --------------------------------------------------------------------------- */
+@layer components {
+  /* Les pastilles de matière : un aplat et son texte, jamais une couleur seule
+     — le nom de la matière est écrit dedans. */
+  .ol-subject-button[data-subject-tone='a'] {
+    background-color: var(--ol-subject-a-bg);
+    color: var(--ol-subject-a-fg);
+    border-color: transparent;
+  }
+
+  .ol-subject-button[data-subject-tone='b'] {
+    background-color: var(--ol-subject-b-bg);
+    color: var(--ol-subject-b-fg);
+    border-color: transparent;
+  }
+
+  .ol-subject-button[data-subject-tone='c'] {
+    background-color: var(--ol-subject-c-bg);
+    color: var(--ol-subject-c-fg);
+    border-color: transparent;
+  }
+
+  /* Les barres d'avancement : la PISTE change avec la teinte, et pas seulement
+     le remplissage. Sans cela, l'or sur la piste crème tombait à 1,05:1 — on
+     ne voyait plus où en était l'enfant. La piste indigo lui rend ses 9,9:1,
+     et c'est la même paire que l'état actif de la navigation. */
+  .ol-progress[data-subject-tone='b'] {
+    background-color: var(--ol-subject-b-track-bg);
+  }
+
+  .ol-progress[data-subject-tone='b'] .ol-progress__fill {
+    background-color: var(--ol-subject-b-track-fill);
+  }
+
+  .ol-progress[data-subject-tone='c'] {
+    background-color: var(--ol-subject-c-track-bg);
+  }
+
+  .ol-progress[data-subject-tone='c'] .ol-progress__fill {
+    background-color: var(--ol-subject-c-track-fill);
+  }
+
+  /* Les anneaux de l'espace parent : même vocabulaire, autre forme. */
+  .ol-ring[data-subject-tone='b'] .ol-ring__track {
+    stroke: var(--ol-subject-b-track-bg);
+  }
+
+  .ol-ring[data-subject-tone='b'] .ol-ring__fill {
+    stroke: var(--ol-subject-b-track-fill);
+  }
+
+  .ol-ring[data-subject-tone='c'] .ol-ring__track {
+    stroke: var(--ol-subject-c-track-bg);
+  }
+
+  .ol-ring[data-subject-tone='c'] .ol-ring__fill {
+    stroke: var(--ol-subject-c-track-fill);
+  }
+
+  /* ----------------------------------------------------- icônes des bénéfices
+     Les trois promesses de l'accueil portaient une icône de la couleur du
+     texte. Elles prennent un disque : le lilas et l'or de la charte ne passent
+     pas AA en trait fin sur fond clair (l'or tombe à 1,5:1), mais un aplat avec
+     un glyphe sombre dessus, oui — et c'est le même procédé que le numéro des
+     trois étapes, juste en dessous. */
+  .ol-feature-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    inline-size: var(--ol-size-touch-target);
+    block-size: var(--ol-size-touch-target);
+    border-radius: var(--radius-pill);
+  }
+
+  .ol-feature-icon--tint {
+    background-color: var(--ol-feature-icon-tint-bg);
+    color: var(--ol-feature-icon-tint-fg);
+  }
+
+  .ol-feature-icon--celebrate {
+    background-color: var(--ol-feature-icon-celebrate-bg);
+    color: var(--ol-feature-icon-celebrate-fg);
+  }
+
+  /* ----------------------------------------------------- carte de formule
+     Un liseré or en haut de la carte, les coches en or, et les mentions
+     secondaires sur un panneau lilas. L'or ne porte jamais l'information seul :
+     chaque coche est suivie du texte de l'avantage. */
+  .ol-plan-card {
+    border-block-start: var(--ol-border-focus) solid var(--ol-plan-accent);
+  }
+
+  .ol-plan-check {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    inline-size: var(--ol-size-touch-target);
+    block-size: var(--ol-size-touch-target);
+    border-radius: var(--radius-pill);
+    background-color: var(--ol-plan-check-bg);
+    color: var(--ol-plan-check-fg);
+  }
+
+  /* Le panneau prend la surface de CARTE et un filet lilas, et non un aplat
+     lilas : il est posé sur la bande lilas de la section des tarifs, où un
+     aplat de la même teinte disparaissait purement et simplement. Le filet
+     garde la couleur sans refaire le fond. */
+  .ol-plan-detail {
+    background-color: var(--ol-plan-detail-bg);
+    color: var(--ol-plan-detail-fg);
+    border-inline-start: var(--ol-border-focus) solid var(--ol-plan-detail-rule);
+    border-radius: var(--radius-control);
+    padding-block: var(--spacing-card-padding-block);
+    padding-inline: var(--spacing-card-padding-inline);
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-stack-2xs);
+    font-size: var(--text-meta);
   }
 }

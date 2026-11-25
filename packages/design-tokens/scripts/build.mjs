@@ -83,12 +83,23 @@ lines.push('  }', '');
 
 /**
  * Mode sombre : d'abord la préférence du système, ensuite forcé par
- * `data-theme='dark'`. Dans les deux cas, SEULES les couleurs semantic
- * changent — ni une taille, ni un espacement, ni une forme. Un mode sombre qui
- * déplace la mise en page n'est pas un mode, c'est une autre maquette.
+ * `data-theme`. Dans tous les cas, SEULES les couleurs semantic changent — ni
+ * une taille, ni un espacement, ni une forme. Un mode sombre qui déplace la
+ * mise en page n'est pas un mode, c'est une autre maquette.
  *
  * `:root:not([data-theme='light'])` et non `:root` : un parent qui a forcé le
  * mode clair doit le garder même si son système passe en sombre.
+ *
+ * LES DEUX BLOCS FORCÉS VISENT `[data-theme=…]` SANS `:root`, et c'est
+ * volontaire. Posé sur `<html>`, le sélecteur fait exactement la même chose —
+ * mais sans `:root`, il marche aussi sur un élément quelconque, donc une page
+ * peut montrer les deux modes CÔTE À CÔTE. C'est ce que fait `/dev/couleurs`,
+ * où Aïda compare le clair et le sombre sans changer le réglage de sa machine.
+ *
+ * Et le bloc « clair forcé » existe désormais en entier, au lieu de reposer
+ * seulement sur le `:not()` de la media query : ce `:not()` ne sait neutraliser
+ * la préférence système qu'à la racine. Un aperçu clair imbriqué dans une page
+ * dont le système est sombre héritait, lui, des variables sombres.
  */
 lines.push('  /* Mode sombre : seules les couleurs semantic changent. */');
 lines.push('  @media (prefers-color-scheme: dark) {');
@@ -96,7 +107,10 @@ lines.push("    :root:not([data-theme='light']) {");
 lines.push(declarations(dark, '      '));
 lines.push('    }');
 lines.push('  }', '');
-lines.push("  :root[data-theme='dark'] {");
+lines.push("  [data-theme='light'] {");
+lines.push(declarations(light, '    '));
+lines.push('  }', '');
+lines.push("  [data-theme='dark'] {");
 lines.push(declarations(dark, '    '));
 lines.push('  }', '');
 

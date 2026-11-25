@@ -27,3 +27,15 @@ export const CHILD_LOCK_COOKIE = 'ol_child_lock';
 
 /** La langue choisie. Ne décide d'aucun accès, donc non signé. */
 export const LOCALE_COOKIE = 'ol_locale';
+
+/**
+ * LE THÈME CHOISI : « auto », « light » ou « dark ».
+ *
+ * Pourquoi un cookie et non le stockage local du navigateur : c'est le SERVEUR
+ * qui pose `data-theme` sur `<html>`. Une valeur lue en JavaScript après le
+ * premier rendu arriverait trop tard — la page s'afficherait une fraction de
+ * seconde dans le mauvais mode, ce qui est précisément ce qu'on veut éviter.
+ *
+ * Ne décide d'aucun accès, donc non signé, et lisible par le navigateur.
+ */
+export const THEME_COOKIE = 'ol_theme';

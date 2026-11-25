@@ -3,6 +3,8 @@ import { ParentShell } from '@/components/parent-shell';
 import { Card, Checkbox, Field, FormStatus, SelectField, Submit } from '@/components/ui';
 import { getActiveLanguages, getPage } from '@/lib/i18n';
 import { requireUnlockedParent } from '@/lib/session';
+import { setThemeAction } from '@/app/actions';
+import { readThemeCookie } from '@/lib/theme-cookie';
 import { changePasswordAction } from '@/app/auth/actions';
 import {
   deleteAccountAction,
@@ -31,6 +33,7 @@ export default async function SettingsPage({
   const { locale, t } = await getPage(client, state.locale);
 
   const languages = await getActiveLanguages(client, locale);
+  const theme = await readThemeCookie();
 
   return (
     <ParentShell
@@ -65,6 +68,30 @@ export default async function SettingsPage({
               value: language.code,
               label: language.label,
             }))}
+          />
+          <Submit label={t('common.save')} variant="primary" />
+        </form>
+      </Card>
+
+      {/* LE THÈME, DANS SA PROPRE CARTE et non dans celle du profil.
+          Deux raisons : il ne suit pas le compte mais l'APPAREIL (un téléphone
+          le soir, un ordinateur en plein jour), et il s'applique tout de suite
+          — la carte du profil, elle, attend « Enregistrer ». Les mélanger
+          aurait donné un formulaire dont une moitié part au clic et l'autre
+          au bouton. */}
+      <Card>
+        <h2>{t('theme.title')}</h2>
+        <form action={setThemeAction} className="ol-stack ol-stack--tight">
+          <SelectField
+            defaultValue={theme}
+            hint={t('theme.hint')}
+            label={t('theme.title')}
+            name="theme"
+            options={[
+              { value: 'auto', label: t('theme.auto') },
+              { value: 'light', label: t('theme.light') },
+              { value: 'dark', label: t('theme.dark') },
+            ]}
           />
           <Submit label={t('common.save')} variant="primary" />
         </form>

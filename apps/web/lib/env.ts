@@ -44,6 +44,23 @@ export const foundationsPageEnabled = (): boolean =>
  */
 export const tutorPreviewEnabled = (): boolean => optional('OVERLEARN_TUTOR_PREVIEW') === 'enabled';
 
+/**
+ * APERÇU DES COULEURS (couleur et thème).
+ *
+ * Fermé par défaut, hors de toute navigation, et ce n'est pas une porte de
+ * sécurité : la page n'affiche que des pastilles et n'écrit rien. C'est un
+ * plan de travail pour Aïda.
+ *
+ * Il existe parce que la charte v2 a quatre couleurs, dont une — le corail —
+ * est réservée au bouton qui fait avancer. Il en reste trois pour tout
+ * distinguer, et cela se voit à trois endroits précis que cette page montre
+ * côte à côte, en clair et en sombre. Les décisions qui y sont posées
+ * demandent une couleur qui n'existe pas encore : elles ne s'inventent pas
+ * dans le code.
+ */
+export const colourPreviewEnabled = (): boolean =>
+  optional('OVERLEARN_COLOUR_PREVIEW') === 'enabled';
+
 /** Comptes de démonstration de la base locale. Jamais définis en production. */
 export const demoAccounts = () => ({
   parentA: {

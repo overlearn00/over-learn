@@ -434,6 +434,27 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       dépendances système : le job n'aurait plus rien à télécharger chez
       Ubuntu. Demandé par Ibrahima le 2026-11-11, **à ne pas démarrer** sans
       son accord
+- [ ] **Couleur et thème (branche `feat/couleur-et-theme`) : code écrit, PR
+      arrêtée pour l'audit.** La PR porte une migration — vingt-trois clés
+      `ui_strings` (libellés du thème, aperçu du bandeau, page de chantier) —
+      donc elle s'arrête, comme le dit la politique de fusion du
+      `docs/plan-design-v2.md`. Livré : choix « Automatique / Clair / Sombre »
+      rendu par le serveur (cookie `ol_theme`, `data-theme` sur `<html>`, aucun
+      clignotement), aux trois endroits demandés ; bandes de la page de vente
+      qui n'ont plus jamais le même fond deux fois de suite ; carte de formule
+      avec liseré et coches or et mentions secondaires sur panneau lilas ;
+      icônes des bénéfices en lilas et or ; une couleur par matière sur les
+      pastilles, les barres et les anneaux ; aperçu du bandeau avec ses propres
+      textes. ADR 0044. **Reste à faire** : monter la base locale pour jouer
+      `e2e/18-theme.spec.ts` et prendre les captures 375 px avant/après
+      (`e2e-screens/screens-couleur-et-theme.spec.ts`), puis ouvrir la PR
+- [ ] **Trois couleurs à décider avec Aïda** (`/dev/couleurs`, fermée par
+      défaut, `OVERLEARN_COLOUR_PREVIEW=enabled`) : l'or porte à la fois une
+      matière et la réussite ; le mode sombre n'a qu'une seule surface teintée,
+      donc la bande lilas y reste discrète — c'est précisément le retour des
+      familles, et il n'est pas entièrement réparable sans elle ; un lilas plus
+      foncé permettrait au lilas de devenir une couleur de texte (4,32:1
+      aujourd'hui, 4,5 exigé)
 
 ## Fait
 

@@ -5,6 +5,7 @@ import { ChildShell } from '@/components/child-shell';
 import { Card } from '@/components/ui';
 import { ProgressBar } from '@/components/progress-bar';
 import { getActiveSubjects } from '@/lib/content';
+import { subjectTone } from '@/lib/subject-tone';
 import { getPage } from '@/lib/i18n';
 import { getChildMetrics, getChildStreak, getToReview, listChildBadges } from '@/lib/resources';
 import {
@@ -103,7 +104,7 @@ export default async function ChildProgressPage() {
           <section className="ol-section">
             <h2 className="ol-section-label">{t('progress.by.subject')}</h2>
             <ul className="ol-list">
-              {subjects.map((subject) => {
+              {subjects.map((subject, index) => {
                 const row = metrics.bySubject[subject.code];
                 if (!row) return null;
                 return (
@@ -120,6 +121,7 @@ export default async function ChildProgressPage() {
                       })}
                       read={row.solved}
                       t={t}
+                      tone={subjectTone(index)}
                       total={row.attempted}
                     />
                   </li>

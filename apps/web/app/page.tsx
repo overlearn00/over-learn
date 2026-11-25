@@ -30,10 +30,19 @@ import { getSiteSettings } from '@/lib/site';
  */
 export const dynamic = 'force-dynamic';
 
-const PROMISES: readonly { key: string; icon: IconName }[] = [
-  { key: 'explanation', icon: 'done' },
-  { key: 'privacy', icon: 'security' },
-  { key: 'reading', icon: 'courses' },
+/**
+ * LES TROIS PROMESSES, chacune avec son disque.
+ *
+ * Les icônes étaient de la couleur du texte — trois petits traits indigo sur
+ * trois cartes blanches. Elles prennent le lilas et l'or de la charte, mais
+ * posés en APLAT avec un glyphe sombre dessus : en trait fin sur fond clair,
+ * l'or tombe à 1,5:1 de contraste et le lilas à 4,3:1, donc aucun des deux ne
+ * passe. Le même procédé que le numéro des trois étapes, juste en dessous.
+ */
+const PROMISES: readonly { key: string; icon: IconName; tone: 'tint' | 'celebrate' }[] = [
+  { key: 'explanation', icon: 'done', tone: 'tint' },
+  { key: 'privacy', icon: 'security', tone: 'celebrate' },
+  { key: 'reading', icon: 'courses', tone: 'tint' },
 ];
 
 const STEPS = ['1', '2', '3'] as const;
@@ -160,7 +169,9 @@ export default async function WelcomePage() {
           {PROMISES.map((promise) => (
             <article className="ol-card ol-stack ol-stack--tight" key={promise.key}>
               <p>
-                <Icon large name={promise.icon} />
+                <span className={`ol-feature-icon ol-feature-icon--${promise.tone}`}>
+                  <Icon large name={promise.icon} />
+                </span>
               </p>
               <h2 className="ol-card-title">{t(`welcome.promise.${promise.key}.title`)}</h2>
               <p className="ol-prose">{t(`welcome.promise.${promise.key}.body`)}</p>
@@ -170,7 +181,7 @@ export default async function WelcomePage() {
       </section>
 
       {/* ------------------------------------------------------- comment ça marche */}
-      <section className="ol-section-band" id="comment">
+      <section className="ol-section-band ol-section-band--tint" id="comment">
         <div className="ol-container ol-stack">
           <h2>{t('site.how.title')}</h2>
           <ol className="ol-steps">
@@ -254,7 +265,7 @@ export default async function WelcomePage() {
       </section>
 
       {/* -------------------------------------------------------------- tarifs */}
-      <section className="ol-section-band" id="tarifs">
+      <section className="ol-section-band ol-section-band--tint" id="tarifs">
         <div className="ol-container ol-stack ol-measure">
           <h2>{t('site.pricing.title')}</h2>
           <p className="ol-prose">{t('site.pricing.intro')}</p>
@@ -268,7 +279,7 @@ export default async function WelcomePage() {
           ) : (
             <ul className="ol-plan-grid">
               {plans.map((plan) => (
-                <li className="ol-card ol-stack ol-stack--tight" key={plan.code}>
+                <li className="ol-card ol-plan-card ol-stack ol-stack--tight" key={plan.code}>
                   <h3>{plan.name}</h3>
                   <p className="ol-amount">
                     {t(plan.interval === 'year' ? 'site.pricing.year' : 'site.pricing.month', {
@@ -282,7 +293,13 @@ export default async function WelcomePage() {
                     <ul className="ol-check-list">
                       {plan.features.map((feature) => (
                         <li className="ol-bullet" key={feature}>
-                          <Icon name="done" />
+                          {/* La coche est un disque or avec un glyphe indigo :
+                              un trait or sur une carte claire ne se verrait
+                              pas (1,5:1). L'or ne porte rien seul de toute
+                              façon — l'avantage est écrit à côté. */}
+                          <span className="ol-plan-check">
+                            <Icon name="done" />
+                          </span>
                           <span className="ol-bullet__text">{feature}</span>
                         </li>
                       ))}
@@ -293,8 +310,17 @@ export default async function WelcomePage() {
             </ul>
           )}
 
-          <p className="ol-card-meta">{t('billing.children.covered', { count: maxChildren })}</p>
-          <p className="ol-card-meta">{t('site.pricing.trial', { days: trialDays })}</p>
+          {/* LES MENTIONS SECONDAIRES, marquées d'un filet lilas : le nombre
+              d'enfants couverts et la durée d'essai sont des précisions, pas
+              l'offre. Le lilas ne pouvait pas être la COULEUR DU TEXTE — il
+              plafonne à 4,3:1 sur une carte claire, sous le seuil AA pour du
+              texte courant. Il n'est pas non plus le fond du panneau : celui-ci
+              est posé SUR la bande lilas de la section, où un aplat de la même
+              teinte disparaissait. Reste le filet, qui garde la couleur. */}
+          <div className="ol-plan-detail">
+            <span>{t('billing.children.covered', { count: maxChildren })}</span>
+            <span>{t('site.pricing.trial', { days: trialDays })}</span>
+          </div>
           {/* Tant que Stripe n'est pas branché, on le dit ici plutôt que
               d'afficher un bouton qui ne mène nulle part. */}
           {stripeIsConfigured() ? null : (
@@ -307,8 +333,8 @@ export default async function WelcomePage() {
 
       {/* ------------------------------------------------------------- questions */}
       {faq.length === 0 ? null : (
-        <section className="ol-container ol-section-block">
-          <div className="ol-stack ol-measure">
+        <section className="ol-section-band">
+          <div className="ol-container ol-stack ol-measure">
             <h2>{t('site.faq.title')}</h2>
             {/* Aucune question publiée : la section ne s'affiche pas plutôt que
               d'afficher un titre seul. */}

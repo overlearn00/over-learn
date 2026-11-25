@@ -1,3 +1,5 @@
+import type { SubjectTone } from '@/lib/subject-tone';
+
 /**
  * ANNEAU DE PROGRESSION — une matière, dans l'espace parent.
  *
@@ -22,6 +24,7 @@ export function ProgressRing({
   total,
   label,
   caption,
+  tone,
 }: {
   /** Questions trouvées. */
   value: number;
@@ -31,6 +34,8 @@ export function ProgressRing({
   label: string;
   /** La même information en mots (« 3 bonnes réponses sur 5 »). */
   caption: string;
+  /** Teinte de la matière : le même vocabulaire que la barre de l'élève. */
+  tone?: SubjectTone | undefined;
 }) {
   const ratio = total > 0 ? Math.min(Math.max(value / total, 0), 1) : 0;
   // Circonférence d'un cercle de rayon 16, arrondie : la longueur du trait
@@ -38,7 +43,12 @@ export function ProgressRing({
   const circumference = 100.53;
 
   return (
-    <figure aria-label={`${label} · ${caption}`} className="ol-ring" role="img">
+    <figure
+      aria-label={`${label} · ${caption}`}
+      className="ol-ring"
+      data-subject-tone={tone}
+      role="img"
+    >
       <svg aria-hidden="true" className="ol-ring__svg" viewBox="0 0 40 40">
         <circle className="ol-ring__track" cx="20" cy="20" r="16" />
         {/* Rien à tracer quand rien n'est trouvé : un trait de longueur nulle
