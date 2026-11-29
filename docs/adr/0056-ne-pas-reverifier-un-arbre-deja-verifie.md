@@ -222,9 +222,19 @@ levier qui l'effacerait est listé plus bas.
 - `ci.yml` expose une sortie `arbre` par `workflow_call` : purement
   informative, pour lire dans les traces ce qui a été vérifié.
 - **Rien dans cette ADR n'a été vérifié par une exécution d'Actions** : la
-  facturation du dépôt était bloquée le jour où elle a été écrite. Seul le
-  filtre de chemins est testé, hors Actions, par
-  `.github/filtre-chemins.test.sh`.
+  facturation du dépôt était bloquée le jour où elle a été écrite. Deux
+  contrôles tournent néanmoins hors Actions, et ils sont les seuls :
+  `.github/filtre-chemins.test.sh` (dix-neuf cas) et
+  `.github/forme-des-workflows.test.sh` (forme des deux fichiers).
+- **Ce second contrôle existe à cause d'un défaut réel de la PR qui porte cette
+  ADR**, trouvé à la relecture par une autre session : une ligne
+  `run: supabase stop` a été **perdue** en recomposant `ci.yml`, et l'étape
+  gardait son `name` et son `if`. GitHub valide un fichier de workflow **en
+  entier** et refuse une étape sans `run` ni `uses` : la CI aurait échoué au
+  démarrage dès la reprise de la facturation, **sur chaque pull request**, pas
+  seulement sur celle-là. La leçon n'est pas « mieux relire » — une ligne
+  manquante ne ressemble à rien — mais : quand la seule validation disponible
+  est mécanique, elle doit être écrite et versionnée, pas improvisée.
 
 ## Les leviers qu'on ne tire pas, et pourquoi
 

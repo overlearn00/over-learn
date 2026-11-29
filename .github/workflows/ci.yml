@@ -355,6 +355,7 @@ jobs:
 
       - name: Arrêt de la base
         if: always()
+        run: supabase stop
 
   # ---------------------------------------------------------------------------
   # LE MARQUEUR — « cet arbre-là est passé entièrement ».

@@ -112,13 +112,31 @@ de six secondes coûte une minute. Quatre économies, dans l'ordre où elles ont
    `deploy.yml`, donc tournait deux fois) ;
 2. la construction de l'application est faite par Vercel, pas par le coureur ;
 3. le job `e2e` est sauté quand le changement ne touche ni le web ni rien
-   d'exécutable. Le classement vit dans `.github/filtre-chemins.sh` et se teste
-   **sans GitHub Actions** : `bash .github/filtre-chemins.test.sh` ;
+   d'exécutable. Le classement vit dans `.github/filtre-chemins.sh` ;
 4. la CI n'est **pas rejouée** sur `main` quand l'arbre fusionné est celui qui
    vient de passer au vert sur la _pull request_ — dix-sept minutes qui ne
    reprouvaient rien. `migrate` et `deploy` tournent, eux, à chaque fusion.
    [ADR 0056](adr/0056-ne-pas-reverifier-un-arbre-deja-verifie.md) dit ce que la
    chaîne cesse de prouver et comment forcer la suite complète quand on la veut.
+
+**Les deux contrôles qui tournent sans GitHub Actions.** À lancer avant de
+toucher à `.github/` — ils ne demandent ni Actions ni `pnpm install` :
+
+```bash
+bash .github/filtre-chemins.test.sh
+```
+
+```bash
+bash .github/forme-des-workflows.test.sh
+```
+
+Le premier vérifie, sur dix-neuf cas, ce qu'un changement déclenche. Le second
+vérifie la forme des deux workflows : toute étape a un `run` ou un `uses`, tout
+job un `runs-on` ou un `uses`, aucun identifiant de job en double. Il existe
+parce qu'une ligne `run: supabase stop` a été perdue en recomposant `ci.yml` —
+l'étape gardait son `name` et son `if`, et GitHub aurait refusé **le fichier
+entier** au premier démarrage, sur chaque _pull request_. Une ligne manquante ne
+ressemble à rien à la relecture.
 
 > **Protection de branche.** `main` n'en a aucune aujourd'hui. Si elle arrive,
 > attention : les jobs d'un workflow appelé sont préfixés par le workflow
