@@ -593,7 +593,25 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       passage : la fixture rangeait trois profils sous un seul compte alors
       que `max_children_per_account` vaut 2 — corrigé en donnant un
       troisième compte, pas en desserrant la limite. PR en **brouillon**,
-      rien de fusionné
+      rien de fusionné.
+      **Audit d'Ibrahima, deux correctifs ajoutés le 2026-11-29 :** (1) la
+      migration est renommée `20261129120000` — elle portait la même version
+      que celle du lot 1, et `supabase db push` aurait échoué sur le doublon
+      le jour où les deux arrivent sur `main` ; une barrière
+      `version-de-migration-en-double` est ajoutée à `pnpm guards`. (2) le
+      commentaire « seule cette fonction écrit cette colonne » était un
+      souhait : `authenticated` gardait `update` sur toute la table
+      `children`, donc les bornes étaient contournables sans passer par la
+      fonction. L'UPDATE est révoqué puis rendu colonne par colonne sauf
+      `reading_preferences`, et la fonction passe en `security definer` avec
+      `parent_id = auth.uid()` écrit dans son `where`. 7 assertions pgTAP de
+      plus (27 au total).
+      **CES DEUX CORRECTIFS NE SONT PAS VÉRIFIÉS EN BASE** : `supabase start`
+      a été refusé par le classificateur de permissions (« Undermining
+      Oversight »), donc `db reset`, `db:test`, `db:schema-drift` et les
+      parcours n'ont pas tourné sur cette seconde passe. `pnpm verify` et
+      `pnpm guards` passent. Le compte de 27 est **compté à la main**, pas
+      affiché par pgTAP
 - [ ] **À confirmer au début de I1** (et non supposé dans l'ADR 0046) : la part
       réelle du parc sous iOS 17+ dans App Store Connect, et la liste
       d'appareils d'iPadOS 18 dans Xcode. L'argument retenu est l'iPad de 6ᵉ
