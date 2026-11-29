@@ -69,6 +69,16 @@ la même raison exactement — c'est une liste fermée de trois valeurs — et p
 qu'un thème traité différemment de la police serait une incohérence à
 expliquer à chaque relecture.
 
+**Ce que ce refus coûte, et c'est assumé.** Les deux `raise` partent AVANT
+l'`update` : un appel qui porte une police hors liste **et** quatre nombres
+valides n'écrit rien du tout, les nombres partent avec le refus. Avant ce lot,
+une police inconnue retombait sur le défaut et les nombres étaient quand même
+enregistrés. Le choix est volontaire : écrire la moitié d'un appel qu'on vient
+de déclarer invalide laisserait la ligne dans un état que personne n'a demandé,
+et l'interface web ne peut pas produire ce cas — `ReadingSettings` n'offre que
+les trois polices. Un client qui tombe dessus a un vrai défaut à corriger, et
+le refus entier est ce qui le lui dit.
+
 La comparaison reste **aussi** côté client (`isReadingFont`, `resolveTheme`) :
 `setThemeAction` passe `resolveTheme(formData.get('theme'))` et ne peut donc
 pas déclencher `OL071`. C'est du confort — un refus sans aller-retour — et
@@ -160,10 +170,16 @@ d'autre : il n'avait aucun réglage à afficher.
   `readPreferences` (lire prudemment une ligne déjà écrite, pour le rendu). Ses
   défauts sont désormais une **copie** : s'ils doivent changer, ils changent
   d'abord en base.
-- Deux codes de refus nouveaux, `OL070` (police) et `OL071` (thème), avec leurs
-  lignes `ui_strings` en français et en anglais. Sans ces lignes, le traducteur
-  rend une chaîne vide — sa règle est de ne jamais afficher la clé brute — et le
-  refus serait silencieux.
+- Deux codes de refus nouveaux, `OL070` (police) et `OL071` (thème), inscrits
+  dans `OWN_CODES` (`apps/web/lib/errors.ts`) et accompagnés de leurs lignes
+  `ui_strings` en français et en anglais. **Aujourd'hui, aucun écran du web ne
+  les montre**, et il faut le dire franchement : les deux actions serveur
+  avalent l'échec dans `console.error` et rendent `void`, donc `dbErrorKey`
+  n'est jamais appelé sur ces chemins. C'est voulu — un curseur de confort ou
+  un changement de couleurs ne vaut pas un écran d'erreur au milieu d'une
+  lecture. Les phrases existent pour le client qui les montrera : iOS mappera
+  le code en I4, et une phrase à écrire au dernier moment est une phrase
+  qu'Aïda n'aura pas relue.
 - iOS (I4) appelle la même fonction, avec les mêmes bornes, et n'a **aucune
   borne à porter en Swift**. C'est le but du lot.
 - Ce qui n'est pas fait ici : aucune migration de données. Les lignes existantes

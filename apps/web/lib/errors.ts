@@ -125,7 +125,7 @@ export function authErrorKey(error: AuthError | null): string {
 
 /**
  * Erreur levée par un appel `rpc` : PostgREST rend le SQLSTATE dans `code`.
- * Les exceptions de nos fonctions arrivent donc ici avec OL001…OL069 intacts.
+ * Les exceptions de nos fonctions arrivent donc ici avec OL001…OL071 intacts.
  */
 export function rpcErrorKey(error: { code?: string; message?: string } | null): string {
   if (!error) return 'error.generic';

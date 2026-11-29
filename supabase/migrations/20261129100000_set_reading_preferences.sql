@@ -213,11 +213,19 @@ grant execute on function public.set_reading_preferences(
 ) to authenticated;
 
 -- ============================================================================
--- LES DEUX PHRASES DE REFUS.
+-- LES DEUX PHRASES DE REFUS, ÉCRITES POUR LE CLIENT QUI LES MONTRERA.
 --
--- Sans ligne `ui_strings`, le traducteur rend une chaîne VIDE (c'est sa règle :
--- jamais la clé brute à l'écran). Le refus serait alors silencieux, et l'enfant
--- verrait son réglage ne pas bouger sans savoir pourquoi.
+-- Soyons exacts sur qui les lit : AUJOURD'HUI, PERSONNE. Les deux actions
+-- serveur du web avalent l'échec dans `console.error` et rendent `void` ; elles
+-- n'appellent jamais `dbErrorKey`, donc aucune de ces deux phrases ne peut
+-- atteindre un écran. C'est volontaire — un changement de couleurs ou un
+-- curseur de confort ne vaut pas un écran d'erreur au milieu d'une lecture.
+--
+-- Elles sont écrites maintenant parce que iOS mappera le code en I4, et que le
+-- jour où un client décide de montrer le refus, la phrase doit déjà exister et
+-- être relue par Aïda. Sans ligne `ui_strings`, le traducteur rendrait une
+-- chaîne VIDE (sa règle : jamais la clé brute à l'écran), et le client qui
+-- voudrait parler n'aurait rien à dire.
 --
 -- Le ton suit la charte : on dit ce qui empêche, et jamais « erreur ».
 -- ============================================================================
