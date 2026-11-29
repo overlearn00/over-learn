@@ -571,7 +571,25 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       niveau suivant » sera décidé, OL069 devra faire une exception pour
       `kind = 'placement'`
 - [ ] **Avant I4** : PR **A** (`set_reading_preferences`, bornes et fusion en
-      base). SQL, **arrêt pour audit**
+      base). SQL, **arrêt pour audit**. **Écrite le 2026-11-29** (branche
+      `claude/sql-preferences-de-lecture-41f790`) : les cinq `clamp` et la
+      liste des polices quittent `apps/web` pour une fonction
+      `SECURITY INVOKER`, un argument à `null` laisse sa clé inchangée — ce qui
+      ferme la course entre deux appareils que la fusion « lire, modifier,
+      réécrire » côté client laissait ouverte —, un nombre hors bornes est
+      ramené, une police (**OL070**) ou un thème (**OL071**) hors liste est
+      refusé, et la fonction rend `null` sans rien dire quand aucune ligne
+      n'est touchée. `setThemeAction` perd sa lecture préalable et n'envoie que
+      `p_theme` ; `lib/reading.ts` ne garde que ses valeurs de présentation.
+      20 tests pgTAP (`C2_reading_preferences.sql`), ADR 0059.
+      **NON VÉRIFIÉE : disque sous le seuil.** 27 Go libres au moment du lot
+      (seuil 30), et la place continuait de descendre Docker arrêté — neuf
+      instantanés Time Machine locaux de la journée, et une boucle de
+      plantements (355 rapports dans `DiagnosticReports`,
+      `ReportMemoryException` à 30 % de processeur). `db reset`, `db:test`,
+      `db:types`, `verify` et les parcours **restent à jouer**. Ménage proposé
+      à Ibrahima : 6,9 Go de restes d'installation de Docker Desktop dans le
+      `TMPDIR` (`com.docker.install`, aucun descripteur ouvert)
 - [ ] **À confirmer au début de I1** (et non supposé dans l'ADR 0046) : la part
       réelle du parc sous iOS 17+ dans App Store Connect, et la liste
       d'appareils d'iPadOS 18 dans Xcode. L'argument retenu est l'iPad de 6ᵉ

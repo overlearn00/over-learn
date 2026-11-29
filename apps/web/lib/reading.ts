@@ -1,5 +1,13 @@
 /**
- * CONFORT DE LECTURE : les valeurs partagées par le serveur et le navigateur.
+ * CONFORT DE LECTURE : les valeurs de PRÉSENTATION, serveur et navigateur.
+ *
+ * CE FICHIER NE FAIT PLUS RÉFÉRENCE POUR LES BORNES (déplacement S1, ADR
+ * 0059). Les bornes, la liste des polices et le refus vivent dans
+ * `set_reading_preferences`, en base, parce que le web, iOS et Android
+ * écrivent la même colonne. Ce qui reste ici sert à AFFICHER : les crans du
+ * curseur, les étiquettes de police, et la lecture prudente d'une ligne déjà
+ * écrite. Les défauts ci-dessous sont donc une COPIE de ceux de la fonction
+ * SQL ; s'ils doivent changer, ils changent d'abord en base.
  *
  * Pourquoi un module à part et non une exportation du composant de lecture :
  * `reading-screen.tsx` porte `'use client'`, et Next remplace les exportations
@@ -66,7 +74,8 @@ export function isReadingFont(value: unknown): value is ReadingFont {
 /**
  * Préférences enregistrées, lues avec prudence : une valeur absente, d'un
  * ancien format ou hors liste retombe sur le défaut plutôt que de casser la
- * lecture.
+ * lecture. C'est le même repli que fait `set_reading_preferences` à
+ * l'écriture — ici il protège le RENDU, pas la donnée.
  */
 export function readPreferences(value: unknown): ReadingPreferences {
   const stored = (value ?? {}) as Partial<ReadingPreferences>;
