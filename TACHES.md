@@ -483,6 +483,46 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       foncé permettrait au lilas de devenir une couleur de texte (4,32:1
       aujourd'hui, 4,5 exigé)
 
+### Phase 5 — iOS (plan : `docs/plan-ios.md`, reçu et recopié le 2026-11-29)
+
+- [x] 2026-11-29 — **Plan iOS reçu et recopié verbatim** dans
+      `docs/plan-ios.md` (rédigé par Claude, et le fichier le dit en tête). Huit
+      phases I0 à I8, puis Android A0 à A8 à ne pas démarrer. Périmètre iOS :
+      **la partie famille seulement** — l'administration reste web
+- [x] 2026-11-29 — **I0 — inventaire et décisions** (documentation et ADR
+      seulement, aucun Swift, aucun SQL) :
+      `docs/ios/parite.md` (35 fiches couvrant toute la partie famille, leurs
+      RPC, leurs préfixes `ui_strings`, leurs cookies, et ce qui n'a pas
+      d'équivalent SwiftUI) · `docs/ios/logique-a-deplacer.md` (les 31 actions
+      serveur classées une par une, sept déplacements proposés, six PR
+      candidates qui s'arrêtent pour audit) ·
+      `docs/ios/etat-des-generateurs.md` (ce que `Tokens.swift` couvre
+      vraiment : les 80 couleurs semantic dans les deux modes, et ce qui
+      manque — les sept groupes non couleur et les 114 tokens de composant) ·
+      **dix ADR, 0045 à 0054**
+- [ ] **I1 — fondations** : projet Xcode, `apps/ios` + paquet `OverlearnKit`,
+      générateur de tokens complété (semantic non couleur + couche composant),
+      polices embarquées, i18n (repli, ICU, typographie portés en Swift),
+      `xcconfig` pour l'URL et la clé anon, connexion / déconnexion, thème
+      Automatique / Clair / Sombre, job CI iOS filtré par chemins. **Prochaine
+      étape de la phase 5**
+- [ ] **Avant I2** : PR **D** (`children_for_device` / `child_for_device`) et
+      PR **E** (`delete_account` vérifie le mot de confirmation) —
+      `docs/ios/logique-a-deplacer.md`. Les deux portent du SQL, donc **arrêt
+      pour audit**
+- [ ] **Avant I3** : PR **B** (`record_attempt` gagne
+      `p_skip_if_unpublished`) et PR **C** (`start_attempt_session` lit le
+      niveau de l'enfant). SQL, **arrêt pour audit**
+- [ ] **Avant I4** : PR **A** (`set_reading_preferences`, bornes et fusion en
+      base). SQL, **arrêt pour audit**
+- [ ] **À confirmer au début de I1** (et non supposé dans l'ADR 0046) : la part
+      réelle du parc sous iOS 17+ dans App Store Connect, et la liste
+      d'appareils d'iPadOS 18 dans Xcode. L'argument retenu est l'iPad de 6ᵉ
+      génération (2018), qu'iPadOS 17 accepte encore
+- [ ] **Compte Apple Developer payant** (Ibrahima) : nécessaire seulement à
+      partir de I7 (TestFlight, signature, fiche App Store). Rien à acheter
+      avant
+
 ## Fait
 
 ### Design v1 — charte graphique v2 appliquée (branche `design-v1`, 2026-11-08)

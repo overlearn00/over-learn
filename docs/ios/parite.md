@@ -1,0 +1,606 @@
+# Parité web / iOS — inventaire écran par écran
+
+> Phase **I0** du plan `docs/plan-ios.md`. Relevé le 29/11/2026 en lisant les
+> fichiers réels (`apps/web/app/**/page.tsx`, leurs `actions.ts`, `apps/web/lib/`
+> et `apps/web/proxy.ts`), jamais de mémoire. Aucune ligne de Swift, de SQL ni de
+> code applicatif n'accompagne ce document : I0 ne livre que de la
+> documentation.
+
+Ce fichier sert à **comparer** : quand un écran iOS sera écrit, on vient ici
+vérifier qu'il lit les mêmes fonctions, écrit par les mêmes RPC et affiche les
+mêmes clés de texte que le web. Tout écart doit être une décision écrite, pas un
+oubli.
+
+## Comment lire une fiche
+
+- **Rôle** — ce que l'écran sert à faire, en une ligne.
+- **Lit** — les lectures de données : nom de la fonction SQL (`rpc`) ou de la
+  table, et la fonction `lib/` qui l'appelle. Un nom de fonction SQL est un
+  contrat : iOS appelle exactement le même.
+- **Écrit** — l'action serveur et le RPC ou la table derrière.
+- **Textes** — les préfixes de clés `ui_strings` employés. Sur iOS, mêmes clés.
+- **État serveur** — cookies et redirections dont l'écran dépend.
+- **Point dur iOS** — ce qui n'a pas d'équivalent direct en SwiftUI.
+
+Trois mécanismes reviennent partout et ne sont donc pas répétés dans chaque
+fiche :
+
+1. **`requireParent()` / `requireOnboardedParent()` / `requireUnlockedParent()`**
+   (`lib/session.ts`) — session valide par `auth.getUser()` (validation du jeton
+   auprès du serveur d'authentification, pas simple lecture de cookie), puis
+   `rpc('account_state')`, puis redirections d'aiguillage. iOS : un
+   `AccountState` chargé une fois par lancement et rafraîchi, et une barrière
+   équivalente avant chaque écran.
+2. **`getPage(client, state.locale)`** (`lib/i18n.ts`) — locale + traducteur
+   (`ui_strings`, repli français). Chaque écran sans exception passe par là.
+3. **`export const dynamic = 'force-dynamic'`** sur **toutes** les pages de la
+   partie famille : rien n'est mis en cache, chaque affichage relit la base.
+   C'est la règle à reproduire sur iOS — pas de cache métier, sauf les textes.
+
+---
+
+## 1. Public et authentification
+
+### `/` — accueil public (`app/page.tsx`)
+
+- **Rôle** : page de vente. Pour iOS, **seul l'état « parent déjà connecté »
+  compte** : le reste (bandeau, étapes, exemple, tarifs, FAQ, établissements) ne
+  part pas sur l'App Store (voir « Hors périmètre »).
+- **Lit** : `getOptionalUser()` (session facultative) · `getSiteSettings()`
+  (table `app_settings`) · `getActiveSubjects()` (`subjects`) ·
+  `getAppSettingInt('subscription_trial_days')` ·
+  `getAppSettingInt('max_children_per_account')` · `listActivePlans()` (`plans`)
+  · `listPublishedFaq()` (`faq_items`) ·
+  `getAppSettingText('site_hero_media_id')` + `getMedia()` +
+  `signedMediaUrl()`.
+- **Écrit** : rien.
+- **Textes** : `welcome.*`, `site.*`, `nav.*`, `practice.*` (exemple de
+  question), `billing.children.covered`.
+- **État serveur** : aucun cookie exigé. La barre affiche « Espace parent » /
+  « Se déconnecter » dès que `signedIn`.
+- **Point dur iOS** : sans objet — l'app native ouvre directement sur l'écran de
+  connexion ou sur `apres-connexion`. **Ce qu'il faut en retenir** :
+  `signUpOpen` (`app_settings`) décide si l'inscription est ouverte ; l'app doit
+  lire le même réglage avant d'afficher un bouton d'inscription.
+
+### `/connexion` (`app/connexion/page.tsx`)
+
+- **Rôle** : connexion par courriel et mot de passe.
+- **Lit** : textes seulement.
+- **Écrit** : `signInAction` (`app/auth/actions.ts`) →
+  `auth.signInWithPassword()`, puis `unlockParentArea()`,
+  `releaseChildLock()`, `clearActiveChildId()`, puis `redirect(next)`.
+- **Textes** : `auth.signIn.*`, `common.email`, `common.password`,
+  `error.*`.
+- **État serveur** : pose les trois cookies applicatifs dans leur état « un
+  adulte vient de prouver qu'il tient le compte ».
+- **Point dur iOS** : `signInAction` est la seule action à **répondre** au lieu
+  de rediriger (`useActionState`, `lib/form-state.ts`), pour garder l'adresse
+  saisie. Sur iOS c'est le comportement naturel d'un formulaire, donc rien à
+  porter : c'est le web qui rattrapait un handicap.
+
+### `/inscription` (`app/inscription/page.tsx`)
+
+- **Rôle** : créer un compte parent, **si l'inscription est ouverte**.
+- **Lit** : `getSiteSettings()` → `signUpOpen`. Fermée, l'écran affiche
+  `signup.closed.*` et renvoie vers la démonstration.
+- **Écrit** : `signUpAction` → `auth.signUp()` avec
+  `emailRedirectTo=/auth/callback?next=/apres-connexion`.
+- **Textes** : `auth.signUp.*`, `signup.closed.*`, `common.*`, `legal.*`.
+- **Point dur iOS** : la confirmation passe par un **lien de courriel** qui
+  ouvre un navigateur. Il faudra un lien universel (Associated Domains) pour
+  revenir dans l'app, ou accepter que la confirmation se fasse dans Safari puis
+  que le parent revienne à l'app et se connecte. À trancher en I2.
+
+### `/verifier-courriel` (`app/verifier-courriel/page.tsx`)
+
+- **Rôle** : écran d'attente après inscription (« regardez vos courriels »).
+- **Lit** : rien. L'adresse vient de `?email=`.
+- **Textes** : `auth.confirm.*`.
+- **Point dur iOS** : aucun.
+
+### `/mot-de-passe-oublie` (`app/mot-de-passe-oublie/page.tsx`)
+
+- **Rôle** : demander un courriel de réinitialisation.
+- **Écrit** : `requestPasswordResetAction` → `auth.resetPasswordForEmail()`.
+  **La réponse est identique que le compte existe ou non** : ce formulaire ne
+  doit pas dire qui est inscrit. À tenir à l'identique sur iOS.
+- **Textes** : `auth.reset.request.*`.
+
+### `/nouveau-mot-de-passe` (`app/nouveau-mot-de-passe/page.tsx`)
+
+- **Rôle** : poser le nouveau mot de passe, après le lien de courriel.
+- **Écrit** : `updatePasswordAction` → `auth.updateUser({ password })`, puis
+  `unlockParentArea()` + `releaseChildLock()`.
+- **Textes** : `auth.reset.update.*`, `common.password*`.
+- **État serveur** : protégé par le proxy (`matcher`), donc exige un cookie de
+  session — celui que pose `/auth/callback`.
+- **Point dur iOS** : même question de lien universel que l'inscription. Et le
+  jeton de récupération arrive dans l'URL : sur iOS il faut l'échanger par
+  `supabase-swift` au lieu de laisser un navigateur poser un cookie.
+
+### `/apres-connexion` (`app/apres-connexion/page.tsx`)
+
+- **Rôle** : **aiguillage**, et rien d'autre. Aucun rendu.
+- **Lit** : `rpc('account_state')` via `requireParent()`.
+- **Ordre des redirections, à reproduire exactement** :
+  1. `staff_role && staff_needs_mfa` → `/admin/securite` (`MFA_PATH`) ;
+  2. `needs_consent` → `/bienvenue` ;
+  3. `needs_pin` → `/bienvenue/code` ;
+  4. `children_count === 0` → `/bienvenue/enfant` ;
+  5. sinon `/qui-joue`.
+- **Point dur iOS** : ce n'est pas un écran mais une **machine d'aiguillage**.
+  Sur iOS, c'est la racine de l'app : une vue qui lit `account_state` et choisit
+  la destination. Le cas 1 (équipe sans second facteur) n'a pas de destination
+  iOS, puisque l'administration reste web — l'app doit alors afficher un
+  message et renvoyer vers le site, pas boucler.
+
+### `/mentions/[type]` — `cgu` et `confidentialite`
+
+- **Rôle** : lire un texte légal publié. **Accessible sans compte.**
+- **Lit** : `legal_documents` (`version, title, body, published_at`), filtré par
+  la RLS sur les versions publiées.
+- **Textes** : `legal.*`, `consent.version` ; le **titre** vient du document,
+  pas de `ui_strings`.
+- **Point dur iOS** : le corps est rendu par un mini-balisage maison
+  (`renderBody` : `## ` → titre de niveau 2, `**` retirés, le reste en
+  paragraphes). **Aucune bibliothèque Markdown**, et surtout aucun HTML brut.
+  iOS doit refaire ce découpage à l'identique, sinon les deux plateformes
+  n'affichent pas le même document — c'est un texte opposable.
+
+### `/auth/callback` (`app/auth/callback/route.ts`)
+
+- **Rôle** : gestionnaire de route, pas un écran : échange le `code` ou le
+  `token_hash` d'un lien de courriel contre une session, puis redirige.
+- **Point dur iOS** : à remplacer entièrement par
+  `supabase-swift` (`exchangeCodeForSession` / `verifyOTP`) derrière un lien
+  universel. Le commentaire du fichier garde un piège utile : une redirection
+  construite à la main **n'emporte pas** les cookies posés par `cookies()`. Sans
+  objet sur iOS, où la session vit dans le Trousseau.
+
+---
+
+## 2. Mise en route (onboarding)
+
+### `/bienvenue` — consentement
+
+- **Rôle** : accepter CGU et politique de confidentialité, **avant tout le
+  reste**.
+- **Lit** : `legal_documents` (`doc_type, version, title`) ·
+  `state.terms_version` / `state.privacy_version` d'`account_state` pour savoir
+  s'il s'agit d'un **renouvellement** (`consent.updated.notice`).
+- **Écrit** : `recordConsentAction` →
+  `rpc('record_consent', { p_terms_version, p_privacy_version })`.
+- **Textes** : `consent.*`.
+- **État serveur** : `!needs_consent` → renvoi vers `/apres-connexion`.
+- **Point dur iOS** : aucun, mais **obligatoire** : la version acceptée est
+  horodatée et stockée (ADR 0010). Une app qui sauterait cet écran créerait un
+  compte sans consentement.
+
+### `/bienvenue/code` — choix du code parental
+
+- **Lit** : `account_state` (`needs_pin`).
+- **Écrit** : `createPinAction` → `rpc('set_parent_pin', { p_new_pin })`, puis
+  `unlockParentArea()`. Deux contrôles **de saisie** avant l'appel : format
+  `^[0-9]{4,6}$` et égalité des deux champs.
+- **Textes** : `onboarding.pin.*`, `pin.gate.wrong`.
+- **Point dur iOS** : le clavier numérique et le champ masqué, rien de plus. Le
+  format est aussi vérifié en base : le refaire côté client est du confort, pas
+  une règle.
+
+### `/bienvenue/enfant` — premier profil
+
+- **Lit** : `getActiveLevels()` (`school_levels`).
+- **Écrit** : `createChildAction` (partagée avec l'espace parent) → insertion
+  dans `children`, puis `setActiveChildId()` si aucun enfant actif.
+- **Textes** : `onboarding.firstChild.*`, `common.firstName`, `common.level`.
+- **État serveur** : `children_count > 0` → `/qui-joue`.
+
+---
+
+## 3. Côté parent
+
+### `/qui-joue` — qui joue ?
+
+- **Rôle** : choisir le profil enfant. Écran **adressé à l'enfant** : aucune
+  déconnexion, aucun vocabulaire de gestion.
+- **Lit** : `listChildren(client, userId, locale)` — `children` +
+  `school_levels(label)`, **filtré explicitement sur `parent_id`** (voir le
+  point dur).
+- **Écrit** : `selectChildAction` → vérifie l'appartenance du profil, puis
+  `setActiveChildId()`, `writeThemeCookie(préférences de l'enfant)`,
+  `lockParentArea()`, `engageChildLock()`, puis `/enfant`.
+- **Textes** : `children.picker.*`, `nav.parentArea`.
+- **Point dur iOS** : le filtre `parent_id` **n'est pas décoratif**. `children`
+  porte deux politiques de lecture, dont `children_select_staff` (toute la base,
+  pour l'assistance). Un compte à la fois famille **et** équipe — celui
+  d'Ibrahima, celui d'Aïda — voyait sinon les prénoms de tous les enfants du
+  produit. L'app iOS doit filtrer de la même façon : la RLS ne suffit pas pour
+  cette lecture.
+
+### `/espace-parent` — tableau de bord
+
+- **Lit** : `listChildren()` · `getActiveSubjects()` · puis, par enfant :
+  `rpc('child_metrics')`, `rpc('child_streak')`, `listChildBadges()`
+  (`badges` + `student_badges`), `getLastActivity()` (`attempt_sessions`),
+  `getAvatarState()` (`avatar_items`, `children.avatar`,
+  `rpc('avatar_message_today')`).
+- **Écrit** : rien (liens seulement).
+- **Textes** : `parent.area.*`, `parent.overview.*`, `progress.*`,
+  `child.home.level`, `child.home.streak`, `nav.childMode`.
+- **État serveur** : `requireUnlockedParent('/espace-parent')` — verrou parental
+  obligatoire.
+- **Point dur iOS** : une lecture par enfant et par source, en parallèle. Sur un
+  réseau mobile, cinq appels par enfant se verront. À regarder en I2 : soit une
+  vue de synthèse en base (voir `docs/ios/logique-a-deplacer.md`, lot **S3**),
+  soit un affichage progressif.
+
+### `/espace-parent/enfants` — liste des profils
+
+- **Lit** : `listChildren()` · `state.children_count`, `state.max_children`,
+  `state.can_add_child` (d'`account_state`).
+- **Textes** : `children.*`, `error.OL002` (limite atteinte).
+- **Point dur iOS** : aucun. `can_add_child` vient de la base : l'app ne compte
+  rien elle-même.
+
+### `/espace-parent/enfants/nouveau`
+
+- **Lit** : `getActiveLevels()`.
+- **Écrit** : `createChildAction` → insertion dans `children`. La **limite** est
+  un trigger (`children_limit_guard`, OL002), pas un contrôle d'écran.
+- **Textes** : `children.add.*`, `common.*`.
+
+### `/espace-parent/enfants/[id]` — modifier ou supprimer
+
+- **Lit** : `children` (`id, first_name, level_code`) filtré sur le compte ·
+  `getActiveLevels()`.
+- **Écrit** : `updateChildAction` (`children.update`) ·
+  `deleteChildAction` (`children.delete`, puis `clearActiveChildId()` si c'était
+  l'enfant actif).
+- **Textes** : `children.edit.*`, `common.*`.
+- **Point dur iOS** : la suppression est **définitive et en cascade**. Sur iOS,
+  une confirmation destructive explicite, et le même effacement de l'« enfant
+  actif » local.
+
+### `/espace-parent/enfants/[id]/progres` — progression, côté parent
+
+- **Lit** : `children` (filtré sur le compte) · `rpc('child_metrics')` ·
+  `rpc('child_to_review')` · `getActiveSubjects()` · dernière session
+  `kind = 'placement'` de `attempt_sessions` (`result.suggested_level`).
+- **Textes** : `progress.*`, `placement.*`.
+- **Point dur iOS** : le **détail réponse par réponse n'est pas lisible** tant
+  que `attempts_parent_visibility` vaut `aggregate` — la RLS le ferme, même par
+  l'API REST. L'app ne doit donc pas promettre un détail qu'elle n'obtiendra
+  pas, et doit dire **pourquoi**, comme le web.
+
+### `/espace-parent/code` — changer le code
+
+- **Lit** : textes.
+- **Écrit** : `changePinAction` →
+  `rpc('set_parent_pin', { p_new_pin, p_current_pin })`, puis
+  `unlockParentArea()` + `releaseChildLock()`.
+- **Textes** : `pin.change.*`, `onboarding.pin.*`, `error.OL001`.
+- **Point dur iOS** : la fonction rend un **statut** (`ok`, `wrong`, `locked`) et
+  non une exception, pour que l'échec compté survive à la transaction. Le client
+  Swift doit lire la valeur de retour, pas seulement l'absence d'erreur.
+
+### `/espace-parent/code/oublie` — code oublié
+
+- **Lit** : `rpc('parent_pin_state')` (le verrou est-il actif, la connexion
+  est-elle assez fraîche).
+- **Écrit** : `resetPinAction` → `rpc('reset_parent_pin', { p_new_pin })`
+  (exige une connexion de moins de cinq minutes, OL004, ADR 0011) ·
+  `signOutForFreshLoginAction` (déconnexion volontaire pour se reconnecter).
+- **Textes** : `pin.reset.*`, `error.OL004`, `settings.delete.freshLogin`.
+- **Point dur iOS** : « se reconnecter » veut dire **fermer la session et
+  reprendre le mot de passe**. Sur iOS, il faut effacer la session du Trousseau
+  et ramener à l'écran de connexion, sans rien conserver.
+
+### `/espace-parent/verrou` — porte du code parental
+
+- **Lit** : `isChildLockEngaged(userId)` et `getActiveChildId(userId)` pour
+  **dire pourquoi** le code est demandé · `internalPath(next)`.
+- **Écrit** : `verifyPinAction` → `rpc('verify_parent_pin', { p_pin })`, puis
+  `unlockParentArea()` + `releaseChildLock()`, puis `next`.
+- **Textes** : `pin.gate.*`, `onboarding.pin.field`, `children.picker.title`,
+  `error.OL001`.
+- **Point dur iOS** : c'est **l'écran central du portage** (voir
+  [ADR 0050](../adr/0050-verrou-parental-et-mode-enfant-sur-un-appareil.md)).
+  Il apparaît dans trois situations différentes et doit le dire ; et sa sortie
+  dépend de `next`, qui sur iOS n'est pas une URL mais une destination de
+  navigation.
+
+### `/espace-parent/reglages` — réglages du compte
+
+- **Lit** : `account_state` (nom affiché, langue, versions de consentement) ·
+  `getActiveLanguages()` (`languages`) · cookie de thème.
+- **Écrit** : `updateProfileAction` (`parents.display_name`, `parents.locale` +
+  cookie de langue) · `setThemeAction` (cookie `ol_theme`, et
+  `children.reading_preferences.theme` si un enfant joue) ·
+  `changePasswordAction` (`auth.updateUser`) · `deleteAccountAction`
+  (`rpc('delete_account')`).
+- **Textes** : `settings.*`, `theme.*`, `common.*`, `auth.reset.update.confirm`,
+  `pin.change.title`, `pin.gate.forgot`.
+- **Point dur iOS** :
+  - le **mot à recopier** pour supprimer le compte vient de `ui_strings`
+    (`settings.delete.keyword`) et la comparaison est **exacte, casse
+    comprise** : une recette a supprimé un compte avec « supprimer » en
+    minuscules. À reproduire tel quel ;
+  - la suppression du compte **dans l'app** est exigée par l'App Store
+    (règle 5.1.1(v)) : c'est déjà le cas, et c'est `delete_account` qui fait le
+    travail ;
+  - le thème est un **cookie** sur le web. Sur iOS, un réglage local (voir
+    [ADR 0050](../adr/0050-verrou-parental-et-mode-enfant-sur-un-appareil.md)
+    pour l'endroit où vivent ces drapeaux).
+
+### `/espace-parent/abonnement`
+
+- **Lit** : `rpc('access_state')` (droit d'accès, statut, fin de période,
+  `trial_ends_at`, `max_children`) · `listActivePlans()` (`plans`) ·
+  `stripeIsConfigured()`.
+- **Écrit** : `startCheckoutAction` → crée une session Stripe Checkout **côté
+  serveur** et redirige vers son URL.
+- **Textes** : `billing.*`, `site.pricing.provisional`, `common.back`.
+- **Point dur iOS** : **l'achat n'existe pas en V1 sur iOS** (plan, phase I2 :
+  « statut d'abonnement en lecture seule »). Un achat d'abonnement dans une app
+  iOS passe par StoreKit, pas par Stripe Checkout (phase I8). L'écran iOS lit
+  donc `access_state` et **n'affiche aucun bouton d'achat**.
+
+### `/espace-parent/messages` — notifications
+
+- **Lit** : `notifications` (`id, kind, payload, created_at, read_at`) ·
+  `parents.notification_prefs` · `app_settings` (heures calmes).
+- **Écrit** : `markNotificationsReadAction` → `rpc('mark_notifications_read')` ·
+  `setNotificationPrefsAction` → `parents.notification_prefs`
+  (`{ in_app, email: false }`).
+- **Textes** : `notifications.*`, `common.saved`.
+- **Point dur iOS** : le seul canal est « dans l'application ». Des
+  **notifications poussées** (APNs) seraient un canal **nouveau**, donc une
+  décision produit et un service tiers — hors périmètre V1, et à ne pas
+  introduire par la petite porte.
+
+---
+
+## 4. Mode enfant
+
+Tous les écrans de `/enfant/**` partagent trois gestes :
+
+- `mustEnterChildMode(userId)` → `redirect(childEntryPath(chemin))` si le verrou
+  parental est encore ouvert **ou** si le marqueur « mode enfant engagé »
+  manque ;
+- `getActiveChild()` → `/qui-joue` si aucun profil actif (ou si le cookie
+  désigne un profil que la RLS ne rend pas) ;
+- la coquille `ChildShell` avec son onglet actif.
+
+### `/enfant/entrer` (gestionnaire de route, pas un écran)
+
+- **Rôle** : refermer le verrou parental, **poser** le marqueur « mode enfant
+  engagé », puis afficher l'écran demandé (`?next=`, borné à `/enfant/**`).
+- **Point dur iOS** : ce gestionnaire n'existe que parce qu'**une page rendue
+  côté serveur ne peut pas écrire de cookie**. Sur iOS, ce détour disparaît : on
+  écrit le drapeau et on navigue. C'est une des rares simplifications franches
+  du portage.
+
+### `/enfant` — accueil de l'élève
+
+- **Lit** : `getActiveSubjects()` · `rpc('child_streak')` ·
+  `rpc('daily_exercise')` · `rpc('resume_reading')` · `getAvatarState()`
+  (`avatar_items`, `children.avatar`, `rpc('avatar_message_today')`) ·
+  `listChildBadges()`.
+- **Écrit** : `startSessionAction` (depuis « Exercice du jour » et depuis une
+  matière) → `rpc('start_attempt_session')` · `replyToAvatarAction` →
+  `rpc('record_avatar_reply')`.
+- **Textes** : `child.home.*`, `child.settings.menu`, `avatar.menu`,
+  `badges.*`, `child.switch`, `help.menu`, `practice.*`, `resource.meta`.
+- **Point dur iOS** : l'avatar (voir §6), et le fait que **l'ordre du document**
+  porte une décision d'accessibilité : le contenu d'abord, la colonne latérale
+  ensuite, rangée à droite au-delà de 1024 px. Sur iPad, c'est la même question
+  et elle se pose à nouveau.
+
+### `/enfant/entrainement` — choisir une matière
+
+- **Lit** : `rpc('access_state')` (si l'accès est fermé → `Paywall`) ·
+  `getActiveChild()` · `getActiveSubjects()` · existence d'exercices
+  `positioning` pour le niveau.
+- **Écrit** : `startSessionAction` → `rpc('start_attempt_session')`
+  (`p_kind` = `practice` ou `placement`, `p_level_code` = niveau de l'enfant,
+  `p_subject_code`, `p_text_id` facultatifs).
+- **Textes** : `practice.*`, `practice.placement.*`, `child.home.level`,
+  `paywall.*`.
+- **Point dur iOS** : le **mur d'accès** ne montre jamais de prix à un enfant et
+  ne propose aucun achat (`components/paywall.tsx`). Sur iOS c'est aussi une
+  exigence de l'App Store, et une évidence produit.
+
+### `/enfant/serie/[id]` — le lecteur d'exercice
+
+- **Lit** : `attempt_sessions` (la ligne de la série) ·
+  `rpc('attempt_session_state')` (où en est-on : essais par question,
+  `max_tries`, `show_timer`, fin) · `listExercises()` (`exercises`, filtré
+  niveau/matière/texte) · `rpc('settled_exercise_answer')` (la bonne réponse,
+  **seulement** si la question est réglée) · à la fin :
+  `rpc('child_metrics')`, `student_badges` + `badges` bornés à
+  `session.started_at`, `getAvatarState()`.
+- **Écrit** : `answerAction` → `rpc('record_attempt')` ; sur OL012 (exercice
+  dépublié pendant la série) un **second appel** avec
+  `p_outcome = 'skipped'`, et la série continue · `endSessionAction` →
+  `rpc('end_attempt_session')`.
+- **Textes** : `practice.*` (y compris `practice.done.*`, `practice.skipped`,
+  `practice.try.again`, `practice.explanation`, `practice.correct.answer`).
+- **Points durs iOS** :
+  - **l'état n'est jamais gardé par le client.** La page le redemande à chaque
+    affichage. Sur iOS, la tentation sera de garder la série en mémoire : c'est
+    exactement ce qu'il ne faut pas faire, parce qu'un état local est modifiable
+    et perdu au redémarrage ;
+  - le **retour sur la réponse** passe aujourd'hui par l'URL (`?f=`, `?x=`,
+    `?left=`) : la question réglée n'est plus la question « en cours ». Sur iOS,
+    c'est un état de vue explicite, et il faut le modéliser avant d'écrire
+    l'écran, sinon l'explication disparaît au moment où elle doit être lue ;
+  - `p_client_elapsed_ms` est envoyé par le client et **borné en base** : il ne
+    sert qu'au confort de lecture du parent.
+
+### `/enfant/lire` — l'onglet « Cours »
+
+- **Lit** : `rpc('access_state')` (sinon `Paywall`) ·
+  `rpc('child_library', …)` (textes et leçons du niveau, filtrables par type et
+  matière) · `getActiveSubjects()`.
+- **Textes** : `courses.*`, `resource.meta`.
+- **Point dur iOS** : les filtres sont dans l'URL (`?type=`, `?matiere=`) ; sur
+  iOS, un état de vue.
+
+### `/enfant/lire/[type]/[slug]` — le lecteur paginé
+
+- **Lit** : `getResourceBySlug()` (`texts` ou `lessons`) ·
+  `rpc('resource_pages')` — **le découpage en pages vient de la base** ·
+  `getActiveSubjects()` · `getAvatarState()` ·
+  `getAppSettingBool('reading_word_definitions_enabled')` ·
+  `children.reading_preferences` · `listExercises()` (questions
+  `comprehension` rattachées au texte) · `signedMediaUrl()` pour
+  l'illustration.
+- **Écrit** : `saveReadingPreferencesAction` (`children.reading_preferences`,
+  valeurs **bornées côté serveur**) · `recordReadingProgressAction` →
+  `rpc('record_reading_progress')` (échec **avalé** : noter une page est un
+  effet de bord, pas le but) · `startSessionAction` pour passer aux questions.
+- **Textes** : `reading.*`, `speech.*`, `lesson.kind.*`, `common.back`.
+- **Points durs iOS** :
+  - **la pagination est en base** (`paginate_body` / `resource_pages`), et ce
+    n'est pas de la mise en page égarée : le numéro de page est **enregistré**,
+    donc iOS, Android et le web doivent découper à l'identique. Un
+    `Text` SwiftUI qui paginerait tout seul casserait « page 2 sur 3 » ;
+  - **la voix** : `SpeechSynthesis` du navigateur → `AVSpeechSynthesizer` sur
+    iOS, voix française du système, **rien ne sort de l'appareil**. Même
+    contrepartie (qualité selon l'appareil) et même repli lisible quand aucune
+    voix n'est installée ;
+  - **toucher un mot** le fait lire. Sur le web, chaque mot est un bouton avec
+    un seul arrêt de tabulation ; sur iOS, c'est un problème de rendu de texte
+    interactif (`Text` composé, ou `TextKit`) **et** de VoiceOver — à traiter
+    sérieusement en I4, pas en passant ;
+  - l'**adresse signée** de l'illustration expire : pas de cache d'image à
+    longue durée.
+
+### `/enfant/progres`
+
+- **Lit** : `rpc('child_metrics')` (source **unique** des chiffres, la même que
+  l'écran de fin de série) · `getActiveSubjects()` · `rpc('child_streak')` ·
+  `listChildBadges()` · `rpc('child_to_review')`.
+- **Textes** : `progress.*`, `child.home.streak`, `child.menu.practice`.
+- **Point dur iOS** : aucun, sinon la règle de présentation : **pas de
+  pourcentage, pas de classement, pas de rouge**.
+
+### `/enfant/badges`
+
+- **Lit** : `listChildBadges()` (`badges` + `student_badges`).
+- **Textes** : `badges.*`.
+- **Point dur iOS** : les icônes de badge sont des **formes dessinées**
+  (`components/badge-icon.tsx`, clé `badges.icon_name`), même famille de
+  problème que l'avatar (§6).
+
+### `/enfant/avatar` — l'éditeur d'avatar de l'enfant
+
+- **Lit** : `avatar_items` (`key, category, label, shape_key,
+unlock_badge_code`) · `children.avatar` · `listChildBadges()` pour savoir ce
+  qui est débloqué et afficher le badge qui ouvre une pièce.
+- **Écrit** : `saveAvatarAction` → `rpc('set_child_avatar')` — **aucun contrôle
+  de déblocage côté client** : la base refuse une pièce non gagnée, inconnue ou
+  rangée dans la mauvaise catégorie.
+- **Textes** : `avatar.*`, `common.save`, `common.back`.
+- **Point dur iOS** : voir §6 et
+  [ADR 0051](../adr/0051-format-des-pieces-d-avatar-pour-le-natif.md).
+
+### `/enfant/aide` — la carte d'aide
+
+- **Lit** : rien. Les trois numéros (`119`, `3114`, `15`) sont **dans le code**,
+  volontairement : ce ne sont pas des contenus qu'Aïda règle. Leurs libellés
+  sont dans `ui_strings`.
+- **Textes** : `help.*`.
+- **Point dur iOS** : les numéros sont des liens `tel:`. Sur iOS, `tel:` ouvre
+  le composeur — c'est exactement l'effet voulu, et c'est **plus** direct que
+  sur le web. Rien n'est journalisé, aucune notification n'est créée : à tenir.
+
+### `/enfant/reglages` — confort de lecture et thème
+
+- **Lit** : `children.reading_preferences`.
+- **Écrit** : `saveReadingPreferencesAction` · `setThemeAction` (cookie **et**
+  `reading_preferences.theme`).
+- **Textes** : `child.settings.*`, `reading.*`, `speech.rate`, `theme.*`,
+  `common.save`.
+- **Point dur iOS** : le thème de l'**enfant** voyage avec ses préférences de
+  lecture (ADR 0044) ; sur l'appareil, il faut à la fois le réglage local (quel
+  thème peindre avant de savoir qui joue) et la synchronisation au moment où le
+  profil est choisi. Même mécanique que le cookie `ol_theme` + `writeThemeCookie`
+  dans `selectChildAction`.
+
+---
+
+## 5. Hors périmètre iOS
+
+À ne pas porter, et à ne pas laisser arriver par un lien :
+
+| Hors périmètre                 | Pourquoi                                                                                                                                                                  |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `app/admin/**`                 | L'administration **reste web** (plan iOS, « SCOPE »). Elle est derrière un second facteur et un marqueur de verrou ; la porter doublerait la surface d'attaque pour rien. |
+| `app/etablissements`           | Page de prospection pour les établissements : elle s'adresse à des acheteurs publics, pas à une famille sur un téléphone.                                                 |
+| `app/demo`                     | Démonstration **sans compte**, faite pour qu'un visiteur essaie depuis le site. Une app installée a déjà franchi l'étape que cette page sert à éviter.                    |
+| `app/dev/**`                   | Pages de preuve fermées par drapeau d'environnement (`/dev/couleurs`, anciennement `/dev/themes`).                                                                        |
+| `app/foundations`              | Page de preuve des tokens et des composants. Son équivalent iOS, s'il en faut un, sera un aperçu Xcode.                                                                   |
+| Le contenu **visiteur** de `/` | Bandeau, étapes, exemple de question, parents, établissements, tarifs, FAQ : c'est une page de vente. Seul l'état « parent connecté » intéresse iOS.                      |
+| `app/api/stripe/webhook`       | Gestionnaire serveur, clé `service_role`. Ne doit jamais approcher un client.                                                                                             |
+
+---
+
+## 6. Les points durs, rassemblés
+
+Ce que le portage doit résoudre, par ordre de risque :
+
+1. **L'avatar est dessiné dans le code React**, pas stocké en fichier image
+   (ADR 0020). Il n'y a donc **aucun SVG d'avatar à convertir** : la question
+   n'est pas « SVG vers quoi », mais « où vit la géométrie ». Les **icônes**, en
+   revanche, viennent de `lucide-react` (licence ISC) et sont de vrais SVG
+   monochromes — deux objets différents, deux réponses. Décision :
+   [ADR 0051](../adr/0051-format-des-pieces-d-avatar-pour-le-natif.md).
+2. **Les cookies signés** portent trois états : enfant actif, verrou parental
+   (trente minutes), marqueur « mode enfant engagé ». Décision :
+   [ADR 0050](../adr/0050-verrou-parental-et-mode-enfant-sur-un-appareil.md).
+3. **La pagination de lecture vient de la base** et le numéro de page est
+   enregistré. iOS ne pagine pas lui-même.
+4. **Le rendu du texte légal** (`renderBody`) est un mini-balisage maison. Même
+   découpage, ou deux documents différents.
+5. **Les liens de courriel** (confirmation d'inscription, réinitialisation du
+   mot de passe) passent par un navigateur. Lien universel à prévoir en I2.
+6. **Les redirections comme logique** : `apres-connexion`, `enfant/entrer`,
+   `?next=`, `?e=`, `?ok=`, `?f=`. Sur iOS, ce sont des états de navigation à
+   modéliser **explicitement**. Le piège est de les reproduire en « URL
+   internes » ; le bon réflexe est de nommer les états.
+7. **`revalidate` n'existe pas** : toute la partie famille est
+   `force-dynamic`. Rien à porter, mais rien à mettre en cache non plus, hors
+   `ui_strings` et les tokens.
+8. **La synthèse vocale et le mot touchable** du lecteur : la plus grosse pièce
+   de I4.
+9. **Le détour `/enfant/entrer`** disparaît sur iOS (une vue peut écrire un
+   drapeau). À ne pas reproduire par mimétisme.
+
+## 7. Les décisions prises par la phase I0
+
+| ADR                                                                   | Décision                                                |
+| --------------------------------------------------------------------- | ------------------------------------------------------- |
+| [0045](../adr/0045-organisation-du-depot-pour-ios.md)                 | `apps/ios` + paquet `OverlearnKit` dans le monorepo     |
+| [0046](../adr/0046-version-minimale-ios-17.md)                        | cible minimale iOS / iPadOS 17                          |
+| [0047](../adr/0047-iphone-et-ipad-des-la-v1.md)                       | iPhone **et** iPad dès la V1                            |
+| [0048](../adr/0048-supabase-swift-comme-client.md)                    | `supabase-swift`, trois modules, rien d'autre           |
+| [0049](../adr/0049-observable-et-swift-concurrency.md)                | `@Observable` + Swift Concurrency, aucun cadre tiers    |
+| [0050](../adr/0050-verrou-parental-et-mode-enfant-sur-un-appareil.md) | trois drapeaux dans le Trousseau, et la garantie réelle |
+| [0051](../adr/0051-format-des-pieces-d-avatar-pour-le-natif.md)       | avatar redessiné, icônes en PDF vectoriel               |
+| [0052](../adr/0052-licences-des-polices-pour-l-embarquement.md)       | les quatre polices sont embarquables (OFL 1.1)          |
+| [0053](../adr/0053-tests-ios-et-vecteurs-de-pluriels-partages.md)     | Swift Testing + XCUITest + vecteurs ICU partagés        |
+| [0054](../adr/0054-ci-ios-job-filtre-puis-xcode-cloud.md)             | job macOS filtré par chemins, puis Xcode Cloud          |
+
+Les deux autres documents de I0 : `logique-a-deplacer.md` (ce qui doit descendre
+en base, et les six PR candidates) et `etat-des-generateurs.md` (l'état réel des
+tokens Swift et du repli français).
+
+## 8. Ce que ce document ne dit pas
+
+- **Aucune maquette iOS.** Le plan dit « pas de maquette : on développe
+  directement » ; les écrans se décident sur captures en revue de PR.
+- **Aucun ordre d'écran pour iOS.** Les phases I1 à I5 du plan le fixent déjà.
+- **Aucun nom de vue Swift.** Les nommer ici reviendrait à décider
+  l'architecture dans un inventaire.

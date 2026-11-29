@@ -18,6 +18,12 @@ docs/sources/
 # brief reformaté n'est plus ce qui a été demandé.
 docs/brief-*.md
 
+# Le plan iOS, recopié verbatim lui aussi, et pour la MÊME raison : Prettier
+# range les lignes « I1 Foundation… » à « I8 … » sous la puce qui les précède,
+# comme si les huit phases étaient un détail de la phase I0. Le plan en sort
+# faux, pas seulement reformaté.
+docs/plan-ios.md
+
 # Généré par Next à chaque build
 apps/web/next-env.d.ts
 .next/
