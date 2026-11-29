@@ -552,7 +552,24 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       (5) fusionner en local
 - [ ] **Avant I3** : PR **B** (`record_attempt` gagne
       `p_skip_if_unpublished`) et PR **C** (`start_attempt_session` lit le
-      niveau de l'enfant). SQL, **arrêt pour audit**
+      niveau de l'enfant). **PR 34 écrite et auditée le 2026-11-29, BROUILLON,
+      EN ATTENTE DE FUSION** : une question dépubliée sous les yeux d'un enfant
+      est sautée par la base elle-même (`outcome = 'skipped'`, `auto_skipped`),
+      en une transaction, et l'action serveur perd sa reconnaissance d'OL012 ;
+      le niveau d'une série vient de `children.level_code` et un niveau annoncé
+      différent est refusé (**OL069**), la filiation (OL010) étant vérifiée
+      AVANT le niveau pour ne pas renseigner un appelant sur le niveau d'un
+      enfant qui ne le regarde pas. Défaut de `p_skip_if_unpublished` laissé à
+      `false` : le passer à `true` aurait laissé verts les tests 92, 93, 96 et
+      B6, qui éprouvent un refus. ADR 0058. **Audit de la session principale,
+      contrôles rejoués sur base fraîche** : 636 pgTAP (614 avant, 22 nouveaux),
+      `db lint` sans erreur, aucune dérive (types, repli fr, schéma de contenu),
+      `pnpm verify` vert. Deux points à savoir, aucun bloquant : l'action
+      d'entraînement gagne une navigation (OL010 renvoie à « qui joue ? », ce
+      que faisait la lecture de `children` retirée), et un test de
+      positionnement refuse aussi un niveau différent — le jour où « essayer le
+      niveau suivant » sera décidé, OL069 devra faire une exception pour
+      `kind = 'placement'`
 - [ ] **Avant I4** : PR **A** (`set_reading_preferences`, bornes et fusion en
       base). SQL, **arrêt pour audit**
 - [ ] **À confirmer au début de I1** (et non supposé dans l'ADR 0046) : la part
