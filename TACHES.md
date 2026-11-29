@@ -541,18 +541,19 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       la clé `DEVELOPMENT_TEAM` est posée et vide dans
       `apps/ios/Config/Overlearn.xcconfig` ; ce n'est pas un secret, mais
       personne ne doit la deviner. Sans elle, les compilations de simulateur
-      tournent avec `CODE_SIGNING_ALLOWED=NO`, ce qui suffit jusqu'à I7 ; 2. **brancher Xcode Cloud sur le dépôt** : cela donne à Apple un accès en
-      LECTURE à `overlearn00/over-learn` par l'application GitHub d'Xcode
-      Cloud. **C'est sa décision, pas une étape de I1** (ADR 0054). Il y a
-      maintenant un projet qui compile à lui montrer
+      tournent avec `CODE_SIGNING_ALLOWED=NO`, ce qui suffit jusqu'à I7
+- [ ] **Brancher Xcode Cloud sur le dépôt ?** Cela donne à Apple un accès en
+      **lecture** à `overlearn00/over-learn` par l'application GitHub d'Xcode
+      Cloud. **C'est la décision d'Ibrahima, pas une étape de I1** (ADR 0054),
+      et il y a maintenant un projet qui compile à lui montrer
 - [ ] **L'adresse du projet Supabase de recette et la clé publiable** ne sont
       pas dans le dépôt : `OVERLEARN_SUPABASE_HOST` et
       `OVERLEARN_SUPABASE_PUBLISHABLE_KEY` sont vides dans l'`xcconfig`. Les
       deux valeurs sont **publiques** (Supabase -> Project Settings -> Data API
       et API Keys). Tant qu'elles manquent, **la connexion réelle n'a pas pu
-      être essayée** : la suite XCUITest lance l'application avec une
-      configuration de test, ce qui prouve le repli embarqué et les thèmes,
-      mais pas l'aller-retour avec GoTrue
+      être essayée**. L'application a bien démarré dans le simulateur et
+      affiché son écran de connexion (captures dans `docs/screens/ios/i1/`),
+      mais l'aller-retour avec GoTrue n'a pas été joué
 - [ ] **Avant I2** : PR **D** (`children_for_device` / `child_for_device`) et
       PR **E** (`delete_account` vérifie le mot de confirmation) —
       `docs/ios/logique-a-deplacer.md`. **PR 32 écrite et auditée le
@@ -662,10 +663,11 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
 - [ ] **À confirmer au début de I1** (et non supposé dans l'ADR 0046) : la part
       réelle du parc sous iOS 17+ dans App Store Connect, et la liste
       d'appareils d'iPadOS 18 dans Xcode. L'argument retenu est l'iPad de 6ᵉ
-      génération (2018), qu'iPadOS 17 accepte encore. À noter : ce poste n'a
-      **aucun simulateur iOS 17 ou 18** installé (seulement iOS 27), donc I1 a
-      vérifié la compilation contre la cible 17.0, mais n'a exécuté que sur
-      iOS 27
+      génération (2018), qu'iPadOS 17 accepte encore. **Si la lecture le
+      contredit, l'ADR 0046 est à réviser, pas à contourner.** À noter : ce
+      poste n'a **aucun simulateur iOS 17 ou 18** installé (seulement iOS 27),
+      donc I1 a vérifié la compilation contre la cible 17.0, mais n'a exécuté
+      que sur iOS 27
 - [x] 2026-11-29 — **Compte Apple Developer payant** : Ibrahima l'a déjà. Le
       plan iOS le plaçait en I7 ; il est disponible maintenant, donc Xcode Cloud
       et ses heures de calcul incluses aussi (ADR 0054 révisé)
