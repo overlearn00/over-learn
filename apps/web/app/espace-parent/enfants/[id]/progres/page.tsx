@@ -27,23 +27,18 @@ export default async function ParentChildProgressPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const { client, userId, state } = await requireUnlockedParent(
-    `/espace-parent/enfants/${id}/progres`,
-  );
+  const { client, state } = await requireUnlockedParent(`/espace-parent/enfants/${id}/progres`);
   const { locale, t } = await getPage(client, state.locale);
 
   // Filtré sur le compte, et pas seulement sur l'identifiant : un membre
   // d'équipe lit tous les enfants par la RLS (`children_select_staff`), et
   // cette page lui aurait montré la progression de l'enfant d'une autre
   // famille dont il aurait tapé l'identifiant (audit de la PR 18, point 3).
-  const { data: child } = await client
-    .from('children')
-    .select('id, first_name')
-    .eq('id', id)
-    .eq('parent_id', userId)
-    .maybeSingle();
-
-  if (!child) notFound();
+  // Le filtre n'est plus recopié ici : il est dans `child_for_device`, qui
+  // rend `null` pour un profil d'une autre famille (ADR 0055).
+  const { data } = await client.rpc('child_for_device', { p_child_id: id });
+  if (!data) notFound();
+  const child = data as unknown as { id: string; first_name: string };
 
   /*
     LES MÊMES CHIFFRES QUE L'ENFANT, parce que c'est la même fonction.

@@ -41,15 +41,29 @@ test('la suppression du compte efface le parent, ses enfants et son consentement
   // Mot de confirmation faux : refus également.
   await page.getByLabel('Je comprends que la suppression est définitive').check();
   await page.getByLabel('Pour confirmer, saisissez SUPPRIMER').fill('SUPPRIME');
+  await page.getByLabel('Code parental').fill('5566');
   await page.getByRole('button', { name: 'Supprimer définitivement mon compte' }).click();
   await expect(page.getByRole('status')).toContainText('ne correspond pas');
+
+  // Mot juste, mais CODE PARENTAL faux : la base refuse, et rien n'est
+  // supprimé. La garde est dans `delete_account`, pas dans l'écran (ADR 0055).
+  await page.getByLabel('Je comprends que la suppression est définitive').check();
+  await page.getByLabel('Pour confirmer, saisissez SUPPRIMER').fill('SUPPRIMER');
+  await page.getByLabel('Code parental').fill('1111');
+  await page.getByRole('button', { name: 'Supprimer définitivement mon compte' }).click();
+  await expect(page.getByRole('status')).toContainText('Code incorrect');
+
+  const afterWrongPin = await admin.from('children').select('id').eq('parent_id', userId);
+  expect(afterWrongPin.data?.length).toBe(1);
 
   const still = await admin.from('children').select('id').eq('parent_id', userId);
   expect(still.data?.length).toBe(1);
 
-  // Les deux confirmations, et la connexion est récente : la base accepte.
+  // Les confirmations, le code parental, et la connexion est récente : la base
+  // accepte.
   await page.getByLabel('Je comprends que la suppression est définitive').check();
   await page.getByLabel('Pour confirmer, saisissez SUPPRIMER').fill('SUPPRIMER');
+  await page.getByLabel('Code parental').fill('5566');
   await page.getByRole('button', { name: 'Supprimer définitivement mon compte' }).click();
 
   await expect(page.getByRole('status')).toContainText('Compte supprimé');

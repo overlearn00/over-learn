@@ -393,6 +393,7 @@ test('scénario 6 — la suppression du compte efface tout', async ({ page }) =>
 
   await page.getByLabel('Je comprends que la suppression est définitive').check();
   await page.getByLabel('Pour confirmer, saisissez SUPPRIMER').fill('SUPPRIMER');
+  await page.getByLabel('Code parental').fill('6124');
   await page.getByRole('button', { name: 'Supprimer définitivement mon compte' }).click();
 
   await expect(page.getByRole('status')).toContainText('Compte supprimé');

@@ -2,9 +2,8 @@
 
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { resolveLocale } from '@over-learn/i18n';
+import { createServerTranslator, resolveLocale } from '@over-learn/i18n';
 import { dbErrorKey, rpcErrorKey } from '@/lib/errors';
-import { getPage } from '@/lib/i18n';
 import { internalPath } from '@/lib/safe-next';
 import {
   clearActiveChildId,
@@ -16,6 +15,16 @@ import { cookieOptions, LOCALE_COOKIE } from '@/lib/signed-cookie';
 
 const SETTINGS = '/espace-parent/reglages';
 const ONE_YEAR = 365 * 24 * 60 * 60;
+
+/*
+  Format du code, vérifié ici AVANT l'appel. C'est de la saisie, pas une règle
+  (la règle est dans `set_parent_pin`), et elle a un intérêt précis : un champ
+  vide ou à trois chiffres ne peut pas être le bon code, et l'envoyer ferait
+  compter un essai pour rien — cinq hésitations verrouilleraient le compte un
+  quart d'heure. Tout parent qui atteint cet écran a un code : `requireOnboardedParent`
+  renvoie à `/bienvenue/code` sinon.
+*/
+const PIN_PATTERN = /^[0-9]{4,6}$/;
 
 /** Nom affiché et langue : les deux seules colonnes qu'un parent peut écrire. */
 export async function updateProfileAction(formData: FormData): Promise<void> {
@@ -37,40 +46,53 @@ export async function updateProfileAction(formData: FormData): Promise<void> {
 }
 
 /**
- * SUPPRESSION DU COMPTE. Trois verrous, dans cet ordre :
- *  1. une case à cocher qui dit que c'est définitif ;
- *  2. un mot à recopier (le mot vient de `ui_strings`, donc traduit) ;
- *  3. une connexion de moins de cinq minutes, exigée par la base (OL004).
+ * SUPPRESSION DU COMPTE. Quatre verrous, et un seul est côté écran :
+ *  1. une case à cocher qui dit que c'est définitif (saisie, ici) ;
+ *  2. le mot à recopier, désormais comparé PAR LA BASE (OL068) ;
+ *  3. le code parental, vérifié par `verify_parent_pin` DANS `delete_account` ;
+ *  4. une connexion de moins de cinq minutes, exigée par la base (OL004).
  *
- * Le troisième est le seul qui compte vraiment : les deux premiers protègent de
- * l'erreur, le dernier protège d'un enfant ou d'une session volée. C'est pour
- * cela qu'il est en base et non ici.
+ * La comparaison du mot reste ici EN PLUS, pour afficher le refus sans
+ * aller-retour. C'est du confort : le refus qui compte est celui de la base,
+ * sans quoi iOS devrait refaire la comparaison — à la casse près, et la recette
+ * du 11 novembre 2026 a montré ce que coûte de la rater (ADR 0055).
+ *
+ * LE MOT ATTENDU EST CELUI DE LA LANGUE DU COMPTE, pas de la langue
+ * d'affichage : la base le lit dans `parents.locale`, et le cookie de langue
+ * peut dire autre chose. On construit donc un second traducteur sur la langue
+ * du compte pour le comparer — et l'écran, lui, nomme ce mot dans un trou.
  */
 export async function deleteAccountAction(formData: FormData): Promise<void> {
   const understood = formData.get('understood') === '1';
   const typed = String(formData.get('keyword') ?? '').trim();
+  const pin = String(formData.get('pin') ?? '');
 
   const { client, userId, state } = await requireUnlockedParent(SETTINGS);
-  const { t } = await getPage(client, state.locale);
 
+  // Les trois contrôles de saisie dans l'ordre du formulaire, pour que le
+  // message désigne le champ que le parent vient de remplir.
   if (!understood) redirect(`${SETTINGS}?e=settings.delete.step1`);
 
-  /*
-    Le mot attendu est un texte de la base : en anglais, ce n'est pas le même.
-
-    COMPARAISON EXACTE, casse comprise. Elle l'était à la casse près, et la
-    recette manuelle du 11 novembre l'a payé : « supprimer » tapé en minuscules
-    pour éprouver le refus a supprimé le compte. Tout l'intérêt d'un mot à
-    recopier est d'exiger un geste délibéré ; accepter autre chose que ce que
-    l'écran affiche vide la garde de son sens.
-  */
-  const expected = t('settings.delete.keyword');
-  if (typed !== expected) {
+  const accountT = await createServerTranslator(client, resolveLocale(state.locale));
+  if (typed !== accountT('settings.delete.keyword')) {
     redirect(`${SETTINGS}?e=settings.delete.keywordMismatch`);
   }
 
-  const { error } = await client.rpc('delete_account', { p_parent_id: userId });
+  if (!PIN_PATTERN.test(pin)) redirect(`${SETTINGS}?e=onboarding.pin.format`);
+
+  const { data, error } = await client.rpc('delete_account', {
+    p_parent_id: userId,
+    p_confirmation: typed,
+    p_pin: pin,
+  });
+
+  // OL004 (connexion trop ancienne), OL068 (mot refusé par la base) et OL001
+  // (verrou du code déjà actif) arrivent ici.
   if (error) redirect(`${SETTINGS}?e=${rpcErrorKey(error)}`);
+  // Le code faux rend un statut : une exception annulerait la transaction,
+  // donc le comptage des échecs qu'elle vient d'écrire.
+  if (data === 'locked') redirect(`${SETTINGS}?e=error.OL001`);
+  if (data !== 'ok') redirect(`${SETTINGS}?e=pin.gate.wrong`);
 
   // Le compte n'existe plus : la session qui le désigne non plus.
   await client.auth.signOut();
