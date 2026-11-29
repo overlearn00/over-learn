@@ -25,15 +25,41 @@
 --    fusion est faite par Postgres dans UNE seule instruction, et la course
 --    n'existe plus.
 --
--- SECURITY INVOKER, ET C'EST UN CHOIX. La politique `children_owner_all`
--- vérifie déjà la filiation en écriture (`using` et `with check` sur
--- `parent_id = auth.uid()`) : une écriture sur l'enfant d'un autre compte ne
--- touche aucune ligne, donc la fonction n'a rien à vérifier elle-même. Pas de
--- `SECURITY DEFINER`, donc aucun `search_path` à surveiller et aucune
--- élévation de privilège à auditer. `children_select_staff` n'ouvre que le
--- SELECT : un compte à la fois famille et équipe peut LIRE un autre enfant,
--- il ne peut pas l'écrire, et cette fonction ne rend que ce que l'UPDATE a
--- écrit. ADR 0059.
+-- 3. ET LA FONCTION NE SUFFISAIT PAS À TENIR SA PROPRE PROMESSE. Première
+--    version de ce fichier : `security invoker`, en s'appuyant sur la
+--    politique `children_owner_all` pour la filiation. Le raisonnement était
+--    juste sur la filiation et FAUX sur l'essentiel. `20261106090500_rls.sql`
+--    accorde `update` sur TOUTE la table `public.children` au rôle
+--    `authenticated` : n'importe quel client un peu modifié écrivait
+--    directement dans `reading_preferences` et passait à côté des bornes, de
+--    la liste des polices et de la liste des thèmes. Le commentaire disait
+--    « seule cette fonction écrit cette colonne » ; c'était un souhait.
+--
+-- SECURITY DEFINER, ET LE PRIVILÈGE RETIRÉ À L'APPELANT. La promesse est
+-- maintenant TENUE, et par la seule méthode qui la tienne : le rôle
+-- `authenticated` perd `update` sur la colonne `reading_preferences` (révocation
+-- par COLONNE, plus bas dans ce fichier), donc le chemin direct est fermé ; et
+-- comme un appelant qui n'a plus le privilège ne pourrait plus passer par la
+-- fonction non plus, celle-ci devient `security definer` pour écrire sous le
+-- rôle du propriétaire.
+--
+-- Ce que `DEFINER` coûte, et comment c'est payé :
+--
+--   * la RLS ne garde plus l'écriture, donc la filiation est vérifiée À LA MAIN
+--     par `and c.parent_id = auth.uid()` dans le `where` de l'UPDATE. Dans le
+--     `where`, et non dans un `if` séparé : c'est ce qui fait qu'un enfant d'un
+--     autre compte ne touche AUCUNE ligne et rend `null`, exactement comme
+--     avant, au lieu de lever une exception qui apprendrait que la ligne existe ;
+--   * `set search_path = ''` n'est plus une précaution de confort mais une
+--     obligation, et tous les noms sont qualifiés (`public.`, `auth.`) ;
+--   * la fonction reste refusée à `anon` et à `public` : `DEFINER` élève le
+--     privilège de ceux qui peuvent l'appeler, donc qui peut l'appeler est la
+--     vraie frontière.
+--
+-- `children_select_staff` n'ouvre que le SELECT : un compte à la fois famille et
+-- équipe peut LIRE un autre enfant, et le `parent_id = auth.uid()` ci-dessus
+-- l'empêche de l'écrire — y compris maintenant que la RLS ne s'en mêle plus.
+-- ADR 0059.
 --
 -- LES DÉFAUTS SONT RECOPIÉS ICI UNE FOIS depuis `apps/web/lib/reading.ts`
 -- (`DEFAULT_READING_PREFERENCES`) et `apps/web/lib/theme.ts` (`DEFAULT_THEME`).
@@ -54,10 +80,13 @@ create function public.set_reading_preferences(
 )
 returns jsonb
 language plpgsql
-security invoker
--- Pas obligatoire sur une fonction INVOKER — aucun privilège n'est emprunté —
--- mais tous les noms sont qualifiés de toute façon, donc autant que la
--- résolution soit déterministe.
+-- DEFINER : l'appelant n'a plus `update` sur `reading_preferences` (révocation
+-- par colonne en fin de fichier), donc c'est le propriétaire de la fonction qui
+-- écrit. La contrepartie est vérifiée à la main dans le `where` de l'UPDATE.
+security definer
+-- Obligatoire ici, et non plus une précaution : sur une fonction DEFINER, un
+-- `search_path` laissé libre laisserait un appelant détourner un nom non
+-- qualifié vers une table à lui. Tous les noms de ce corps sont qualifiés.
 set search_path = ''
 as $fn$
 declare
@@ -157,8 +186,11 @@ begin
       3. le correctif demandé par l'appelant passe en dernier.
 
     Les valeurs DÉJÀ stockées ne sont pas ramenées dans les bornes : elles ne
-    sont pas la demande de l'appelant, et seule cette fonction écrit désormais
-    cette colonne — rien ne peut plus y déposer un nombre hors bornes.
+    sont pas la demande de l'appelant. Et cette fois la phrase « seule cette
+    fonction écrit cette colonne » est vraie, parce que le privilège a été
+    retiré à l'appelant : plus rien ne peut y déposer un nombre hors bornes.
+    Restent les lignes écrites AVANT cette migration, que personne ne ramène —
+    elles ressortent remises en forme clé par clé, pas bornées.
   */
   update public.children as c
      set reading_preferences =
@@ -184,7 +216,13 @@ begin
                   then c.reading_preferences -> 'theme' else v_defaults -> 'theme' end
            )
         || v_patch
+   -- LA FILIATION, VÉRIFIÉE ICI ET NULLE PART AILLEURS. La fonction est
+   -- `DEFINER` : la politique `children_owner_all` ne s'applique plus, donc ce
+   -- prédicat EST toute la garde. Il est dans le `where` pour que « pas à toi »
+   -- et « n'existe pas » restent indistinguables : zéro ligne touchée, `null`
+   -- rendu, aucune exception qui révélerait qu'un identifiant existe.
    where c.id = p_child_id
+     and c.parent_id = auth.uid()
   returning c.reading_preferences into v_written;
 
   /*
@@ -211,6 +249,41 @@ revoke execute on function public.set_reading_preferences(
 grant execute on function public.set_reading_preferences(
   uuid, numeric, numeric, numeric, numeric, text, text
 ) to authenticated;
+
+-- ============================================================================
+-- LE CHEMIN DIRECT EST FERMÉ : PLUS D'UPDATE SUR LA COLONNE.
+--
+-- C'est la moitié qui manquait. `20261106090500_rls.sql` fait
+-- `grant select, insert, update, delete on public.children to authenticated`,
+-- donc jusqu'ici un client modifié écrivait `reading_preferences` à la main et
+-- la fonction ci-dessus n'était qu'une politesse.
+--
+-- On révoque l'UPDATE de table, puis on le rend COLONNE PAR COLONNE, sauf
+-- `reading_preferences`. Révoquer l'UPDATE sans le rendre aurait empêché un
+-- parent de renommer son enfant ou de corriger son niveau : ce n'est pas une
+-- sécurité, c'est une panne.
+--
+-- Pourquoi `parent_id` GARDE son privilège, alors qu'un parent n'a rien à y
+-- écrire : le trigger `children_parent_is_immutable` refuse déjà le
+-- déplacement avec OL007, et `90_consent_and_children.sql` vérifie ce code
+-- précis. Retirer le privilège changerait ce refus parlant en un 42501 nu, et
+-- ferait échouer un test qui a raison. La garde existe, elle est à sa place.
+--
+-- `id` et `created_at` restent accordés pour la même raison de périmètre : les
+-- toucher ne relève pas de ce déplacement. Rien dans le produit ne les écrit,
+-- et c'est noté comme tel plutôt que corrigé en passant.
+--
+-- `service_role` n'est pas concerné : il contourne ces privilèges, et c'est
+-- lui qui sert les semences et l'admin.
+-- ============================================================================
+
+revoke update on public.children from authenticated;
+
+grant update (id, parent_id, first_name, level_code, created_at, avatar)
+  on public.children to authenticated;
+
+comment on column public.children.reading_preferences is
+  'Confort de lecture de l''enfant. ÉCRIT UNIQUEMENT par public.set_reading_preferences : le rôle authenticated n''a pas le privilège UPDATE sur cette colonne, pour que les bornes et les deux listes fermées ne puissent pas être contournées par un client modifié (ADR 0059).';
 
 -- ============================================================================
 -- LES DEUX PHRASES DE REFUS, ÉCRITES POUR LE CLIENT QUI LES MONTRERA.
