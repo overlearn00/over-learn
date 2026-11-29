@@ -37,6 +37,16 @@ insert into auth.users (
    '', '', '', '', '', '', '', ''),
   ('00000000-0000-0000-0000-000000000000', '00000000-0000-4000-8000-0000000c2a02',
    'authenticated', 'authenticated', 'lecture.voisin@overlearn.test', '', now(), now(),
+   '', '', '', '', '', '', '', ''),
+  -- TROIS COMPTES, ET NON DEUX, PARCE QUE LA LIMITE EST UNE RÈGLE DU PRODUIT.
+  -- `max_children_per_account` vaut 2 (migration `20261111140300`), et le
+  -- trigger `children_limit_guard` refuse le troisième profil avec OL002. Ce
+  -- fichier a besoin de trois profils réglés différemment du côté appelant :
+  -- Lina et Elio remplissent le premier compte, Nour prend celui-ci, et Sacha
+  -- reste chez le voisin. Desserrer la limite dans la fixture aurait été plus
+  -- court, et aurait caché le jour où elle rebouge.
+  ('00000000-0000-0000-0000-000000000000', '00000000-0000-4000-8000-0000000c2a03',
+   'authenticated', 'authenticated', 'lecture.ancien-format@overlearn.test', '', now(), now(),
    '', '', '', '', '', '', '', '');
 
 insert into public.children (id, parent_id, first_name, level_code, reading_preferences) values
@@ -52,7 +62,9 @@ insert into public.children (id, parent_id, first_name, level_code, reading_pref
 
   -- Un ancien format, ou un client qui a écrit n'importe quoi : des chaînes là
   -- où on attend des nombres, une police et un thème hors liste.
-  ('00000000-0000-4000-8000-0000000c2c03', '00000000-0000-4000-8000-0000000c2a01',
+  -- Nour est rangée sous son propre compte : Lina et Elio remplissent déjà la
+  -- limite de deux profils, et c'est la limite qui a raison.
+  ('00000000-0000-4000-8000-0000000c2c03', '00000000-0000-4000-8000-0000000c2a03',
    'Nour', 'cm2',
    '{"size": "grand", "line": null, "letter": "serre", "rate": 42, "font": "comic", "theme": 7, "zoom": 3}'),
 
@@ -226,6 +238,21 @@ select ok(
   'Une ligne à {} ressort complète : les défauts, plus le thème demandé'
 );
 
+-- Nour est sous un autre compte, donc on change de parent devant l'écran : la
+-- fonction est `SECURITY INVOKER`, c'est la RLS de l'appelant qui décide, et
+-- un appel resté sous le premier compte ne toucherait aucune ligne.
+reset role;
+set local role authenticated;
+select set_config(
+  'request.jwt.claims',
+  json_build_object(
+    'sub', '00000000-0000-4000-8000-0000000c2a03',
+    'role', 'authenticated',
+    'aal', 'aal1'
+  )::text,
+  true
+);
+
 select ok(
   (select (v ->> 'size')::numeric = 1
       and (v ->> 'line')::numeric = 1.8
@@ -259,13 +286,6 @@ select is(
   'Écrire sur l''enfant d''un autre compte ne rend rien'
 );
 
-select is(
-  (select reading_preferences from public.children
-    where id = '00000000-0000-4000-8000-0000000c2c04'),
-  '{"size": 1.35, "line": 1.6, "letter": 0.02, "rate": 1.2, "font": "opendyslexic", "theme": "light"}'::jsonb,
-  'Et le confort de l''enfant du voisin n''a pas bougé d''un millimètre'
-);
-
 -- Un identifiant inventé donne le MÊME résultat : rien ne distingue « pas à
 -- toi » de « n'existe pas ».
 select is(
@@ -274,6 +294,30 @@ select is(
   ),
   null::jsonb,
   'Un identifiant inconnu ne rend rien non plus, et ne lève aucune exception'
+);
+
+-- Et on va VÉRIFIER CHEZ LE VOISIN, sous son propre compte. Lire la ligne de
+-- Sacha depuis le compte qui vient de tenter l'écriture n'aurait rien prouvé :
+-- la RLS la cache, la sous-requête aurait rendu `null`, et le test aurait
+-- comparé du vide à du vide. C'est le propriétaire qui doit retrouver ses
+-- valeurs intactes.
+reset role;
+set local role authenticated;
+select set_config(
+  'request.jwt.claims',
+  json_build_object(
+    'sub', '00000000-0000-4000-8000-0000000c2a02',
+    'role', 'authenticated',
+    'aal', 'aal1'
+  )::text,
+  true
+);
+
+select is(
+  (select reading_preferences from public.children
+    where id = '00000000-0000-4000-8000-0000000c2c04'),
+  '{"size": 1.35, "line": 1.6, "letter": 0.02, "rate": 1.2, "font": "opendyslexic", "theme": "light"}'::jsonb,
+  'Et le confort de l''enfant du voisin n''a pas bougé d''un millimètre'
 );
 
 reset role;
