@@ -606,12 +606,14 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       `reading_preferences`, et la fonction passe en `security definer` avec
       `parent_id = auth.uid()` écrit dans son `where`. 7 assertions pgTAP de
       plus (27 au total).
-      **CES DEUX CORRECTIFS NE SONT PAS VÉRIFIÉS EN BASE** : `supabase start`
-      a été refusé par le classificateur de permissions (« Undermining
-      Oversight »), donc `db reset`, `db:test`, `db:schema-drift` et les
-      parcours n'ont pas tourné sur cette seconde passe. `pnpm verify` et
-      `pnpm guards` passent. Le compte de 27 est **compté à la main**, pas
-      affiché par pgTAP
+      **Vérifiés en base** (par la session principale, `supabase start`
+      ayant été refusé ici par le classificateur de permissions) : `db reset`
+      exit 0 et **117 migrations**, `db:test` **Files=34, Tests=641, PASS**
+      — 634 avant le durcissement, 641 après —, `db:types` sans dérive,
+      `db:schema-drift`, `guards` et `verify` exit 0, et les **5 parcours
+      rejoués APRÈS la révocation du privilège** (11,4 s), ce qui est le
+      point : la révocation était exactement ce qui pouvait casser ce chemin
+      à l'exécution sans qu'aucun test SQL ne le voie
 - [ ] **À confirmer au début de I1** (et non supposé dans l'ADR 0046) : la part
       réelle du parc sous iOS 17+ dans App Store Connect, et la liste
       d'appareils d'iPadOS 18 dans Xcode. L'argument retenu est l'iPad de 6ᵉ
