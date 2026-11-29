@@ -1,6 +1,13 @@
 import { expect, test } from '@playwright/test';
 import { authErrorKey } from '../lib/errors';
-import { adminClient } from './helpers';
+import {
+  acceptConsent,
+  addFirstChild,
+  adminClient,
+  createPin,
+  signUpAndConfirm,
+  uniqueEmail,
+} from './helpers';
 
 /**
  * LE SITE PUBLIC : accueil, établissements, démonstration.
@@ -15,7 +22,12 @@ import { adminClient } from './helpers';
  *     sans rien écrire ;
  *   - le réglage `public_signup_open` change ce que le site raconte. Il ne
  *     ferme rien à lui seul — la vraie fermeture est côté Supabase — mais il
- *     doit au moins faire ce qu'il annonce.
+ *     doit au moins faire ce qu'il annonce ;
+ *   - le site se souvient du VISITEUR CONNECTÉ. Un parent revient sur l'accueil
+ *     pour relire les tarifs ou montrer le produit : lui proposer « Connexion »
+ *     l'envoie vers un écran qui le redirige aussitôt, et « sans compte, sans
+ *     inscription » ne lui dit plus rien. Les deux états sont donc vérifiés,
+ *     celui du visiteur comme celui du parent.
  */
 
 /** La bonne reformulation, celle qui dit la même chose que la consigne. */
@@ -37,6 +49,15 @@ test("l'accueil présente le produit et la question s'essaie", async ({ page }) 
   // balisage de l'écran, avatar compris.
   await expect(page.getByText("L'écran d'accueil d'un élève")).toBeVisible();
 
+  // ÉTAT VISITEUR. L'indice appartient au bouton de démonstration, et la barre
+  // propose d'entrer. Le contrôle négatif compte autant que les deux autres :
+  // c'est lui qui distingue vraiment les deux états.
+  await expect(page.getByText('Sans compte, sans inscription.')).toBeVisible();
+  await expect(
+    page.locator('.ol-site-header').getByRole('link', { name: 'Connexion' }),
+  ).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Se déconnecter' })).toHaveCount(0);
+
   // Mauvaise réponse : l'explication arrive quand même.
   await page.getByRole('radio', { name: WRONG }).check();
   await page.getByRole('button', { name: 'Valider ma réponse' }).click();
@@ -49,6 +70,59 @@ test("l'accueil présente le produit et la question s'essaie", async ({ page }) 
   await page.getByRole('button', { name: 'Valider ma réponse' }).click();
   await expect(page.getByText('Bien vu !')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Pourquoi' })).toBeVisible();
+});
+
+/**
+ * L'ACCUEIL POUR UN PARENT DÉJÀ CONNECTÉ.
+ *
+ * Le bandeau savait déjà reconnaître une session — il n'y affiche qu'« Espace
+ * parent ». La barre et l'indice ne le savaient pas : on proposait à un parent
+ * connecté de se connecter, sous une phrase qui vantait l'absence de compte.
+ *
+ * Le compte est créé PAR L'INTERFACE, et le parcours est mené jusqu'au premier
+ * enfant : une base refuse l'espace parent avant le consentement et le code, et
+ * un compte laissé à mi-chemin ne serait pas celui qui revient sur l'accueil.
+ */
+test("un parent connecté retrouve son espace et peut sortir depuis l'accueil", async ({ page }) => {
+  await signUpAndConfirm(page, uniqueEmail('parent-accueil'));
+  await acceptConsent(page);
+  await createPin(page, '5318');
+  await addFirstChild(page, 'Sami', 'ce2');
+
+  await page.goto('/');
+
+  // On vise DANS la barre : « Espace parent » est aussi le bouton du bandeau,
+  // et le trouver là ne prouverait rien sur la barre.
+  const header = page.locator('.ol-site-header');
+  await expect(header.getByRole('link', { name: 'Espace parent' })).toBeVisible();
+  await expect(header.getByRole('button', { name: 'Se déconnecter' })).toBeVisible();
+
+  // Ce qui a disparu : la porte déjà franchie, et l'argument qui ne s'adresse
+  // qu'à quelqu'un sans compte.
+  await expect(page.getByRole('link', { name: 'Connexion' })).toHaveCount(0);
+  await expect(page.getByText('Sans compte, sans inscription.')).toHaveCount(0);
+
+  // La note de confiance, elle, vaut dans les deux états : elle reste.
+  await expect(page.getByText('Hébergé en France.', { exact: false })).toBeVisible();
+
+  // UN SEUL APLAT CORAIL, connecté aussi : c'est « Espace parent » du bandeau.
+  const accents = page.locator('.ol-button--accent');
+  await expect(accents).toHaveCount(1);
+  await expect(accents).toHaveText('Espace parent');
+
+  // La déconnexion marche depuis ici. L'action efface les cookies PUIS redirige
+  // vers `/` : l'adresse ne change pas, donc on n'attend pas une URL mais le
+  // retour de l'état visiteur — les assertions de Playwright réessaient
+  // jusque-là, ce qui tient la transition sans `waitForTimeout`.
+  await header.getByRole('button', { name: 'Se déconnecter' }).click();
+
+  await expect(header.getByRole('link', { name: 'Connexion' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Se déconnecter' })).toHaveCount(0);
+  await expect(page.getByText('Sans compte, sans inscription.')).toBeVisible();
+
+  // Et la session est bien partie, pas seulement son affichage.
+  await page.goto('/espace-parent');
+  await expect(page).toHaveURL(/\/connexion/);
 });
 
 test('la page établissements existe et reprend les cinq publics', async ({ page }) => {
