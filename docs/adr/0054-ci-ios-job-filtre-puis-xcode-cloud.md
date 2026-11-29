@@ -1,6 +1,10 @@
-# ADR 0054 — Un job macOS filtré par chemins, puis Xcode Cloud
+# ADR 0054 — Pas de coureur macOS chez GitHub : local d'abord, puis Xcode Cloud
 
 **Date :** 2026-11-29 · **Statut :** accepté · **Phase :** I0
+**Révisé le 2026-11-29** (brief « mode gratuit et compte Apple »,
+`docs/brief-mode-gratuit-et-apple.md`) : la décision a changé le jour même de
+son écriture, parce que ses deux prémisses ont changé. Le titre d'origine était
+« Un job macOS filtré par chemins, puis Xcode Cloud ».
 
 ## Contexte
 
@@ -16,104 +20,149 @@ Le dépôt est **privé**. Sur GitHub Actions, une minute de coureur macOS est
 facturée bien plus cher qu'une minute Linux — l'ordre de grandeur est **dix
 fois**. Et `xcodebuild` n'existe que sur macOS : il n'y a pas d'échappatoire.
 
-Par ailleurs, Xcode Cloud (inclus dans l'abonnement Apple Developer, avec un
-quota d'heures) ferait ce travail nativement — mais **le compte Apple payant
-n'existe pas encore**, et le plan iOS place son achat en phase I7.
+### Les deux prémisses qui ont changé le même jour
+
+1. **Le compte Apple Developer payant existe déjà.** La première version de cet
+   ADR tenait son absence pour acquise (« le plan iOS place son achat en phase
+   I7 »). C'est faux : Ibrahima l'a. Donc Xcode Cloud et ses **heures de calcul
+   incluses** sont disponibles dès maintenant, et non après I7.
+2. **La facturation d'Actions ne repart pas tout de suite**, et le projet
+   travaille sur le **quota gratuit**. Dans ce régime, une minute macOS chez
+   GitHub compte pour **dix** minutes du quota : un seul job iOS mangerait le
+   quota du mois à lui seul.
+
+Les deux pointent dans la même direction, et elle n'est plus celle du « temps 1 »
+d'origine.
 
 ## Décision
 
-**Deux temps, et le second attend un compte, pas une décision.**
+**Aucun job iOS chez GitHub Actions. Jamais, à aucun moment du plan.**
+La vérification d'iOS se fait en deux temps, et le second attend une seule
+chose : qu'un projet Xcode existe et compile.
 
-### Temps 1 (dès I1) — un quatrième job, `ios`, sur `macos-latest`, filtré par chemins
+### Temps 1 (I1, et tout de suite) — en local, sur le Mac d'Ibrahima
 
-Le job suit la forme déjà en place pour `e2e` : le job `changes` gagne une
-seconde sortie, et le job `ios` ne démarre que si elle vaut `true`.
+La barrière iOS de I1 à I6 est une **exécution locale, collée dans la PR** :
 
-**Ce qui le déclenche** — un changement touchant :
+```bash
+swift test --package-path apps/ios/OverlearnKit
+xcodebuild test -scheme Overlearn \
+  -destination 'platform=iOS Simulator,name=iPhone 17' \
+  CODE_SIGNING_ALLOWED=NO
+```
 
-- `apps/ios/**` ;
-- `packages/design-tokens/**` (il produit `Tokens.swift`) ;
-- `packages/i18n/**` (le repli français, les vecteurs de test) ;
-- `packages/avatar/**` quand il existera
-  ([ADR 0051](0051-format-des-pieces-d-avatar-pour-le-natif.md)) ;
-- `.github/workflows/ci.yml` lui-même.
+La sortie réelle de ces deux commandes est recopiée dans la description de la
+pull request, comme l'est déjà la suite web depuis que la facturation est
+bloquée (`docs/brief-sql-avant-swift.md`, deuxième texte). C'est exactement le
+régime du **mode gratuit** ([ADR 0057](0057-mode-gratuit-brouillon-d-abord.md)) :
+on prouve en local, on marque la PR prête, GitHub ne tourne qu'une fois — et sur
+Linux uniquement.
 
-**Ce qui ne le déclenche pas** : une PR qui ne touche que `apps/web`, que
-`supabase/`, que `docs/`. C'est l'essentiel des PR, et c'est tout le gain. Le
-filtre se lit dans le **même** script shell que le filtre actuel : une seule
-façon de décider, un seul endroit à relire.
+**Ce que cela coûte, et il faut le dire.** Une barrière locale n'est pas une
+barrière : elle dépend de quelqu'un qui la lance. Une PR iOS peut arriver non
+compilée si personne ne joue les deux commandes. C'est le prix du quota gratuit,
+et il est assumé **parce que le temps 2 arrive en semaines, pas en phases**.
 
-**Ce que le job fait, en deux étapes et dans cet ordre** :
+### Temps 2 (dès que I1 compile) — Xcode Cloud prend la compilation iOS
 
-1. **`swift test` sur `OverlearnKit`** — sans simulateur. ICU, typographie,
-   formats, traducteur, états d'appareil. Quelques dizaines de secondes, et
-   c'est là que se trouvent les tests qui attrapent vraiment quelque chose
-   ([ADR 0053](0053-tests-ios-et-vecteurs-de-pluriels-partages.md)).
-2. **`xcodebuild build-for-testing` + `test-without-building`** sur **un seul**
-   simulateur (un iPhone récent), en `Debug`, sans signature
-   (`CODE_SIGNING_ALLOWED=NO` — il n'y a pas de certificat avant I7).
+Xcode Cloud est **inclus dans l'abonnement Apple Developer** avec un quota
+d'heures de calcul. Il fait ce que GitHub Actions ferait mal et cher :
 
-   **Un seul simulateur**, et non la matrice iPhone + iPad : la matrice double la
-   facture pour attraper, en pratique, des défauts de mise en page que les
-   **captures de PR** montrent déjà (règle du plan iOS), et que la recette de I6
-   traverse sur trois appareils. Si un défaut spécifique à l'iPad passe deux
-   fois à travers, on ajoutera l'iPad à la matrice — avec la mesure sous les
-   yeux.
+- il construit et teste sur **plusieurs simulateurs**, sur les heures d'Apple ;
+- il **distribue sur TestFlight** sans que nous ayons à gérer certificats et
+  profils — c'est-à-dire sans poser de secret de signature dans le dépôt ;
+- il se déclenche sur les branches et les pull requests du dépôt, avec ses
+  propres conditions de départ, configurées dans App Store Connect et **non dans
+  `ci.yml`**.
 
-**Ce qu'il ne fait pas** :
+**Brancher Xcode Cloud sur le dépôt est une décision d'Ibrahima**, pas une étape
+de I1 : cela donne à Apple un accès en lecture au dépôt `overlearn00/over-learn`
+par l'application GitHub d'Xcode Cloud. La question lui est posée **à la fin de
+I1**, quand il y aura un projet qui compile à lui montrer — pas avant, parce
+qu'un workflow qui ne compile rien ne se vérifie pas.
 
-- pas d'**archive** ni de téléversement : il n'y a rien où téléverser sans compte
-  payant ;
-- pas de **capture automatique** : les captures viennent du simulateur local
-  d'Ibrahima, et c'est déjà la règle du plan (« Claude audite sur le code et les
-  captures ; il ne peut pas lancer le simulateur ») ;
-- pas de **cache de dépendances Swift** dans la première version. À ajouter si
-  la résolution de `supabase-swift` se révèle coûteuse en minutes — avec la
-  mesure, pas par principe.
+### Signature : Ibrahima se connecte, Claude ne tape aucun identifiant Apple
 
-**Permissions** : `contents: read`, comme les trois autres jobs. Un jeton en
-écriture dans un job qui compile du code tiers est précisément ce que le
-commentaire de `ci.yml` refuse.
+- **Claude ne saisit jamais d'identifiant Apple**, ni mot de passe, ni code à
+  usage unique. La connexion du compte dans Xcode (Settings → Accounts) est
+  faite **par Ibrahima, à son clavier**.
+- Le **Team ID** (dix caractères, visible dans App Store Connect → Membership)
+  **n'est pas un secret** : il figure dans chaque application signée distribuée
+  sur l'App Store. Il vit donc dans l'`xcconfig` du dépôt, en clair, à côté de
+  l'URL Supabase et de la clé publiable. **À demander à Ibrahima** : I1 pose la
+  clé (`DEVELOPMENT_TEAM`), la valeur suit.
+- Tant que la valeur manque, les compilations de simulateur tournent avec
+  `CODE_SIGNING_ALLOWED=NO` : la signature n'est nécessaire qu'à partir d'un
+  appareil réel et de TestFlight.
+- Ce qui reste **hors du dépôt pour toujours** : certificats (`.p12`), clés API
+  App Store Connect (`.p8`), profils de provisionnement. Règle globale du poste
+  de travail : une clé téléchargée est importée là où elle sert, puis mise à la
+  Corbeille dans la même session.
 
-**Le job est bloquant.** Il n'est pas « informatif » : un paquet qui ne compile
-pas n'est pas un avertissement. Mais comme il ne se déclenche que sur les chemins
-iOS, il ne bloque jamais une PR web.
+### L'identifiant de paquet (bundle identifier)
 
-### Temps 2 (après I7) — Xcode Cloud prend la compilation de l'application
+**Proposé dans l'ADR de I1**, pas ici : il engage le nom de l'application sur
+l'App Store et dans App Store Connect, et il se change très mal après le premier
+téléversement. La proposition se fait avec le projet Xcode sous les yeux.
 
-Le jour où le compte Apple Developer payant existe :
+### Ce que devient la sortie `ios` du filtre de chemins
 
-- **Xcode Cloud** construit, teste sur plusieurs simulateurs et **distribue sur
-  TestFlight** — ce que GitHub Actions ne peut pas faire sans gérer nous-mêmes
-  certificats et profils, c'est-à-dire des secrets qu'on n'a pas envie de poser
-  dans un dépôt ;
-- **le job `ios` de GitHub Actions ne disparaît pas** : il garde l'étape 1,
-  `swift test` sur `OverlearnKit`. Elle est rapide, elle ne demande pas de
-  simulateur, et c'est elle qui fait échouer une PR qui casse un pluriel. La
-  faire voyager chez Apple serait attendre une file d'attente pour trente
-  secondes de calcul.
-- l'étape 2 (`xcodebuild` sur simulateur) part chez Xcode Cloud, qui la fait
-  mieux et sur son quota d'heures.
+Le filtre `.github/filtre-chemins.sh` expose deux sorties, `web` et `ios`.
+Celle d'origine devait allumer le job macOS ; ce job n'existera pas. `ios`
+**reste**, pour deux raisons honnêtes :
 
-**Pourquoi ne pas attendre Xcode Cloud et laisser iOS sans CI jusqu'à I7.**
-Parce que I1 à I6 écrivent tout le code, et qu'une PR non compilée est une PR non
-relisible. Six phases sans barrière, c'est six phases de dette.
+- elle sert déjà, indirectement : c'est elle qui rend lisible, dans la trace du
+  job `changes`, pourquoi `e2e` a été sauté sur une PR qui ne touche que
+  `apps/ios/` ;
+- la retirer ferait tomber des cas du test `filtre-chemins.test.sh`, pour ne rien
+  gagner en minutes — une sortie non consommée coûte zéro.
+
+Elle n'allume **rien** : Xcode Cloud lit ses propres conditions chez Apple.
+
+## Ce que disait la première version, et pourquoi elle est caduque
+
+Elle prévoyait un quatrième job, `ios`, sur `macos-latest`, filtré par chemins,
+qui aurait joué `swift test` puis `xcodebuild build-for-testing` +
+`test-without-building` sur un seul simulateur. L'argument était : « I1 à I6
+écrivent tout le code, et une PR non compilée est une PR non relisible. Six
+phases sans barrière, c'est six phases de dette. »
+
+L'argument tient toujours ; c'est la **réponse** qui a changé. La dette ne se
+paie plus en minutes macOS chez GitHub mais :
+
+- en local, tout de suite, avec la sortie collée dans la PR ;
+- chez Apple, dans quelques semaines, sur des heures déjà payées.
+
+Garder le job macOS « en attendant » reviendrait à payer dix fois le prix pour
+deux ou trois semaines de couverture, sur un quota gratuit qu'une seule
+exécution épuiserait.
 
 ## Conséquences
 
-- `ci.yml` gagne un job et le filtre une sortie. Le fichier de workflow **n'est
-  pas écrit dans cette PR** : I0 ne touche pas la configuration de la CI (règle
-  du brief). Il arrive en **I1**, avec le projet Xcode qu'il compile — un
-  workflow qui ne compile rien ne se vérifie pas.
-- `deploy.yml` n'est **pas** touché : il appelle `ci.yml` par `workflow_call`
-  pour migrer la base et déployer le web. Un échec iOS ne doit pas empêcher un
-  déploiement web, et il ne le fera pas, parce que le job ne se déclenche pas sur
-  un changement web. **À vérifier explicitement en I1** : le `needs` de la chaîne
-  de déploiement ne doit pas inclure `ios`.
-- La facturation est à **regarder après deux semaines** de I1 (page
-  « Billing » du dépôt). Si le job iOS coûte plus que les trois autres réunis,
-  les leviers sont, dans l'ordre : ne garder que `swift test` sur chaque PR et
-  réserver `xcodebuild` aux PR marquées, ou avancer Xcode Cloud.
-- Android ajoutera un job `android` sur **Linux** (Gradle y tourne), donc sans ce
-  dilemme. Ce qui veut dire qu'iOS restera la plateforme la plus chère à
-  vérifier, et c'est à savoir en lisant une facture.
+- **`ci.yml` ne gagne aucun job.** Le fichier reste à quatre jobs Linux
+  (`changes`, `quality`, `database`, `e2e`) plus le marqueur. Ce qui règle du
+  même coup le point que la première version demandait de vérifier en I1 : le
+  `needs` de la chaîne de déploiement ne peut pas inclure `ios`, puisqu'`ios`
+  n'existe pas.
+- **`deploy.yml` n'est pas touché.** Un échec iOS ne peut pas empêcher un
+  déploiement web : il n'y a plus de job iOS pour échouer chez GitHub.
+- **I1 ne livre pas de workflow iOS.** Il livre le projet Xcode, le paquet
+  `OverlearnKit`, l'`xcconfig` (clé `DEVELOPMENT_TEAM` posée, valeur à venir),
+  et dans sa description la sortie réelle de `swift test` et de
+  `xcodebuild test`.
+- **Deux questions pour Ibrahima à la fin de I1** : brancher Xcode Cloud sur le
+  dépôt (oui / plus tard), et son Team ID.
+- **Android**, plus tard, ajoutera un job sur **Linux** (Gradle y tourne) : pas
+  ce dilemme, et pas cette révision.
+- La facturation reste à **regarder** (page « Billing » du dépôt,
+  `docs/environnements.md`, section « Budget de minutes »). Avec zéro minute
+  macOS, le poste iOS y vaut désormais **zéro**.
+
+## Voir aussi
+
+- [ADR 0053](0053-tests-ios-et-vecteurs-de-pluriels-partages.md) — ce que
+  `swift test` sur `OverlearnKit` attrape vraiment
+- [ADR 0056](0056-ne-pas-reverifier-un-arbre-deja-verifie.md) — ne pas rejouer
+  la CI sur un arbre déjà vérifié
+- [ADR 0057](0057-mode-gratuit-brouillon-d-abord.md) — brouillon d'abord, une
+  seule exécution par PR

@@ -503,9 +503,11 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
 - [ ] **I1 — fondations** : projet Xcode, `apps/ios` + paquet `OverlearnKit`,
       générateur de tokens complété (semantic non couleur + couche composant),
       polices embarquées, i18n (repli, ICU, typographie portés en Swift),
-      `xcconfig` pour l'URL et la clé anon, connexion / déconnexion, thème
-      Automatique / Clair / Sombre, job CI iOS filtré par chemins. **Prochaine
-      étape de la phase 5**
+      `xcconfig` pour l'URL, la clé anon et `DEVELOPMENT_TEAM`, connexion /
+      déconnexion, thème Automatique / Clair / Sombre, identifiant de paquet
+      proposé dans l'ADR de I1. **Aucun job CI iOS** : `swift test` et
+      `xcodebuild test` tournent **en local**, sortie collée dans la PR
+      (ADR 0054 révisé le 2026-11-29). **Prochaine étape de la phase 5**
 - [ ] **Avant I2** : PR **D** (`children_for_device` / `child_for_device`) et
       PR **E** (`delete_account` vérifie le mot de confirmation) —
       `docs/ios/logique-a-deplacer.md`. **PR 32 écrite et auditée le
@@ -520,20 +522,28 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       et OL068 ; ADR 0055. Vérifié sur base fraîche : 654 pgTAP, 143 parcours,
       3 webhook, aucune dérive, `typecheck` vert — les sorties réelles sont
       collées sur la PR
+- [x] 2026-11-29 — **Brief « mode gratuit et compte Apple » reçu et recopié
+      verbatim** dans `docs/brief-mode-gratuit-et-apple.md` : le projet reste
+      sur le quota gratuit d'Actions, toute PR s'ouvre en brouillon, iOS se
+      compile en local, et le compte Apple Developer payant existe déjà
 - [ ] **Réduire la consommation d'Actions** (PR 33, branche
-      `claude/ci-moins-de-minutes-1a3b3b`, **en attente de fusion**) : la CI ne
-      se rejoue plus sur `main` quand l'arbre fusionné porte déjà un marqueur de
-      passage complet (comparaison d'ARBRES Git, pas de SHA de commit), le
-      filtre de chemins sort du YAML dans un script testé sur 19 cas sans
-      Actions, `concurrency` corrigé — l'ancienne clé faisait annuler la CI
+      `claude/ci-moins-de-minutes-1a3b3b`, **brouillon, en attente de
+      fusion**) : la CI ne se rejoue plus sur `main` quand l'arbre fusionné
+      porte déjà un marqueur de passage complet (comparaison d'ARBRES Git, pas
+      de SHA de commit), le filtre de chemins sort du YAML dans un script testé
+      sur 19 cas sans Actions, `concurrency` corrigé — l'ancienne clé faisait annuler la CI
       d'une fusion par la suivante — et `e2e` tourne désormais aussi quand la
       détection tombe. Mesuré : 37 → 22 min par cycle PR web + fusion. ADR 0056.
-      **Rien n'y est vérifié par une exécution d'Actions**, la facturation est
-      bloquée : à relire à la main, et à faire passer la CI EN PREMIER quand
-      elle repart
-- [ ] **Débloquer la facturation GitHub Actions** (Ibrahima) : « recent account
-      payments have failed or your spending limit needs to be increased ».
-      Aucune PR n'est vérifiée par la CI tant que ça dure
+      **Mode gratuit ajouté le 2026-11-29** (ADR 0057) : les jobs sautent tant
+      que la PR est un brouillon, `ready_for_review` déclenche l'exécution
+      unique, rapport Playwright gardé 3 jours (marqueurs 30), et
+      `docs/environnements.md` gagne une section « Budget de minutes ».
+      **Rien n'y est vérifié par une exécution d'Actions** : à relire à la main,
+      et à faire passer la CI EN PREMIER quand le quota repart
+- [ ] **Quota gratuit d'Actions** : aucune PR n'est vérifiée par GitHub tant
+      qu'il n'est pas revenu. Décision d'Ibrahima : on travaille en local, suite
+      complète jouée à la main et collée dans la PR, **aucune fusion** avant que
+      la CI reparte
 - [ ] **Avant I3** : PR **B** (`record_attempt` gagne
       `p_skip_if_unpublished`) et PR **C** (`start_attempt_session` lit le
       niveau de l'enfant). SQL, **arrêt pour audit**
@@ -543,9 +553,15 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       réelle du parc sous iOS 17+ dans App Store Connect, et la liste
       d'appareils d'iPadOS 18 dans Xcode. L'argument retenu est l'iPad de 6ᵉ
       génération (2018), qu'iPadOS 17 accepte encore
-- [ ] **Compte Apple Developer payant** (Ibrahima) : nécessaire seulement à
-      partir de I7 (TestFlight, signature, fiche App Store). Rien à acheter
-      avant
+- [x] 2026-11-29 — **Compte Apple Developer payant** : Ibrahima l'a déjà. Le
+      plan iOS le plaçait en I7 ; il est disponible maintenant, donc Xcode Cloud
+      et ses heures de calcul incluses aussi (ADR 0054 révisé)
+- [ ] **Deux questions à poser à Ibrahima à la fin de I1** : brancher Xcode
+      Cloud sur le dépôt (cela donne à Apple un accès en lecture au dépôt — sa
+      décision, pas une étape de I1), et son **Team ID** (dix caractères, App
+      Store Connect → Membership). Ce n'est pas un secret : il vit en clair dans
+      l'`xcconfig`. Claude ne tape **aucun** identifiant Apple ; la connexion
+      dans Xcode est faite par Ibrahima
 
 ## Fait
 
