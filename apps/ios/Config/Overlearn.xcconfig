@@ -1,0 +1,52 @@
+// ---------------------------------------------------------------------------
+// Over'Learn iOS — réglages d'environnement et de signature.
+//
+// CE FICHIER EST VERSIONNÉ, et il ne contient que des valeurs PUBLIQUES :
+//   - l'adresse du projet Supabase et la clé publiable sont déjà dans le
+//     navigateur de chaque visiteur ; ce n'est pas elles qui protègent les
+//     données, c'est la RLS ;
+//   - le Team ID figure dans chaque application signée distribuée sur l'App
+//     Store (ADR 0054).
+//
+// CE QUI N'Y ENTRE JAMAIS : la clé secrète Supabase (`service_role`), les
+// certificats (.p12), les clés App Store Connect (.p8) et les profils de
+// provisionnement. Une clé qui contourne la RLS ne quitte pas le serveur.
+//
+// Pour garder des valeurs hors du dépôt malgré tout : créer
+// `apps/ios/Config/Local.xcconfig` (ignoré par git), qui écrase celles-ci.
+// ---------------------------------------------------------------------------
+
+// L'ASTUCE DES DEUX BARRES. Dans un xcconfig, `//` ouvre un COMMENTAIRE :
+// écrire `https://exemple.supabase.co` donnerait l'adresse « https: ». On passe
+// donc par une variable qui porte la barre. C'est le piège le plus connu du
+// format, et il ne se voit qu'à l'exécution.
+OVERLEARN_SLASH = /
+
+// Le projet Supabase (recette pour l'instant).
+// À COMPLÉTER : Supabase -> Project Settings -> Data API pour l'hôte,
+// -> API Keys pour la clé publiable.
+OVERLEARN_SUPABASE_HOST =
+OVERLEARN_SUPABASE_URL = https:$(OVERLEARN_SLASH)$(OVERLEARN_SLASH)$(OVERLEARN_SUPABASE_HOST)
+OVERLEARN_SUPABASE_PUBLISHABLE_KEY =
+
+// ---------------------------------------------------------------------------
+// SIGNATURE
+//
+// La clé est posée, la valeur manque : le Team ID d'Ibrahima (dix caractères,
+// App Store Connect -> Membership) n'est pas connu de cette phase. C'est une
+// QUESTION POUR LUI (voir TACHES.md), pas une valeur à deviner.
+//
+// Tant qu'elle est vide, les compilations de simulateur tournent avec
+// `CODE_SIGNING_ALLOWED=NO` : la signature ne devient nécessaire qu'à partir
+// d'un appareil réel et de TestFlight (phase I7).
+//
+// Claude ne saisit aucun identifiant Apple : la connexion du compte dans Xcode
+// (Settings -> Accounts) est faite par Ibrahima, à son clavier (ADR 0054).
+// ---------------------------------------------------------------------------
+DEVELOPMENT_TEAM =
+
+// L'identifiant de paquet. Proposé par l'ADR 0060 ; il se change très mal
+// après le premier téléversement sur App Store Connect.
+OVERLEARN_BUNDLE_ID = fr.overlearn.famille
+
+#include? "Local.xcconfig"

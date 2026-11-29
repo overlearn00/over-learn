@@ -30,6 +30,19 @@ const url = requireEnv('NEXT_PUBLIC_SUPABASE_URL');
 const key = requireEnv('NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY');
 const OUT = 'packages/i18n/fallback.fr.json';
 
+/**
+ * LA SECONDE COPIE, pour le paquet Swift.
+ *
+ * Un paquet Swift ne lit pas hors de son dossier : une ressource doit vivre
+ * dans son arborescence, sinon le paquet casse dès qu'on l'extrait du dépôt
+ * (et Xcode Cloud n'aime pas ces chemins). On écrit donc le MÊME contenu deux
+ * fois, et la dérive des deux fichiers est vérifiée — par la CI contre la base,
+ * et hors ligne par `scripts/check-ios-sync.mjs`, qui refuse deux octets de
+ * différence. Un fichier généré de plus ne coûte rien ; un paquet qui dépend de
+ * l'arborescence du dépôt coûte un jour de débogage.
+ */
+const OUT_IOS = 'apps/ios/OverlearnKit/Sources/OverlearnKit/Resources/fallback.fr.json';
+
 /** Sous la borne de PostgREST, pour que chaque tranche soit rendue entière. */
 const PAGE = 500;
 
@@ -96,5 +109,9 @@ if (Object.keys(strings).length !== rows.length) {
   process.exit(1);
 }
 
-writeFileSync(OUT, `${JSON.stringify(strings, null, 2)}\n`);
-console.log(`${OUT} : ${rows.length} textes français exportés depuis la base.`);
+const json = `${JSON.stringify(strings, null, 2)}\n`;
+writeFileSync(OUT, json);
+writeFileSync(OUT_IOS, json);
+console.log(
+  `${OUT} et ${OUT_IOS} : ${rows.length} textes français exportés depuis la base.`,
+);

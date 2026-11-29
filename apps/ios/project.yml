@@ -1,0 +1,105 @@
+# ---------------------------------------------------------------------------
+# Projet Xcode de l'application famille (ADR 0045).
+#
+# CE FICHIER EST LA SOURCE ; `Overlearn.xcodeproj` est GÉNÉRÉ depuis lui par
+# XcodeGen (`pnpm ios:project`, ou `xcodegen generate` dans ce dossier).
+#
+# Pourquoi un générateur plutôt qu'un `project.pbxproj` écrit à la main : ce
+# format est illisible en revue, et deux branches qui touchent au projet y
+# produisent des conflits qu'on ne sait pas relire. Un `project.yml` de
+# cinquante lignes se relit, lui.
+#
+# Le `.xcodeproj` généré est COMMITTÉ quand même, pour qu'un double-clic
+# ouvre le projet sans rien installer. Une structure de cible se change donc
+# ICI, puis on régénère — jamais l'inverse.
+# ---------------------------------------------------------------------------
+name: Overlearn
+
+options:
+  bundleIdPrefix: fr.overlearn
+  deploymentTarget:
+    iOS: '17.0'
+  createIntermediateGroups: true
+  groupSortPosition: top
+
+packages:
+  OverlearnKit:
+    path: OverlearnKit
+
+configs:
+  Debug: debug
+  Release: release
+
+settings:
+  base:
+    # iOS et iPadOS 17 (ADR 0046) : iPadOS 17 accepte encore l'iPad de 6ᵉ
+    # génération (2018), l'appareil du devoir du soir.
+    IPHONEOS_DEPLOYMENT_TARGET: '17.0'
+    # 1,2 = iPhone ET iPad dès la V1 (ADR 0047). Sans le 2, un iPad
+    # exécuterait l'application dans une fenêtre d'iPhone agrandie.
+    TARGETED_DEVICE_FAMILY: '1,2'
+    SWIFT_VERSION: '6.0'
+    # La concurrence stricte de Swift 6, activée dès I1 : l'allumer plus tard
+    # sur une application écrite coûte dix fois plus (ADR 0049).
+    SWIFT_STRICT_CONCURRENCY: complete
+    SWIFT_TREAT_WARNINGS_AS_ERRORS: false
+    ENABLE_USER_SCRIPT_SANDBOXING: true
+    CODE_SIGN_STYLE: Automatic
+
+targets:
+  Overlearn:
+    type: application
+    platform: iOS
+    sources:
+      - path: Overlearn
+    configFiles:
+      Debug: Config/Overlearn.xcconfig
+      Release: Config/Overlearn.xcconfig
+    dependencies:
+      - package: OverlearnKit
+        product: OverlearnKit
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(OVERLEARN_BUNDLE_ID)
+        INFOPLIST_FILE: Overlearn/Info.plist
+        GENERATE_INFOPLIST_FILE: false
+        # L'application est un lecteur et un cahier d'exercices : le portrait
+        # suffit sur iPhone (un texte en paysage sur 4,7 pouces montre trois
+        # lignes). Sur iPad, les deux sens (ADR 0047).
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
+        # Les ressources de confidentialité sont déclarées par
+        # PrivacyInfo.xcprivacy, pas par un réglage.
+        ENABLE_PREVIEWS: true
+
+  OverlearnUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: OverlearnUITests
+    configFiles:
+      Debug: Config/Overlearn.xcconfig
+      Release: Config/Overlearn.xcconfig
+    dependencies:
+      - target: Overlearn
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(OVERLEARN_BUNDLE_ID).uitests
+        TEST_TARGET_NAME: Overlearn
+
+schemes:
+  Overlearn:
+    build:
+      targets:
+        Overlearn: all
+        OverlearnUITests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      # La langue de la recette : les écrans se lisent en français, et les
+      # textes viennent du repli embarqué quand la base n'est pas joignable.
+      language: fr
+      region: FR
+      targets:
+        - OverlearnUITests

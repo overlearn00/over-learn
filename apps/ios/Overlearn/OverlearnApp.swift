@@ -1,0 +1,99 @@
+import OverlearnKit
+import SwiftUI
+
+/**
+ LE POINT D'ENTRÉE.
+
+ Trois choses s'y passent, et rien de plus :
+   1. les polices embarquées sont enregistrées auprès du système ;
+   2. la configuration est lue depuis l'`Info.plist` (donc depuis l'`xcconfig`) ;
+   3. les objets observables de longue vie sont créés et mis dans
+      l'environnement — la session, le traducteur, le réglage de thème
+      (ADR 0049).
+
+ Aucune règle métier ici, ni ailleurs dans ce dossier : l'application appelle,
+ Postgres décide.
+ */
+@main
+struct OverlearnApp: App {
+    @State private var composition: Composition
+
+    init() {
+        // Avant toute vue : une police non enregistrée ferait retomber
+        // silencieusement SwiftUI sur la police système.
+        OverlearnFonts.register()
+        composition = Composition()
+    }
+
+    var body: some Scene {
+        WindowGroup {
+            switch composition.state {
+            case .ready(let session, let translations):
+                RootView(session: session, translations: translations)
+                    .environment(composition.theme)
+                    // Le réglage « Automatique » laisse `nil` passer, et c'est
+                    // le système qui décide — on ne devine jamais son état.
+                    .preferredColorScheme(composition.theme.setting.preferredColorScheme)
+            case .misconfigured(let problem):
+                ConfigurationProblemView(problem: problem)
+            }
+        }
+    }
+}
+
+/// Le montage de l'application. Séparé de `App` pour une raison simple : une
+/// configuration absente est un cas à AFFICHER, pas un plantage au démarrage.
+@MainActor
+@Observable
+final class Composition {
+    enum State {
+        case ready(AccountSession, TranslationStore)
+        case misconfigured(String)
+    }
+
+    let theme = ThemeStore()
+    let state: State
+
+    init() {
+        do {
+            let config = try OverlearnConfig.fromBundle()
+            state = .ready(
+                AccountSession(gateway: SupabaseAuthGateway(config: config)),
+                TranslationStore(gateway: SupabaseUIStringsGateway(config: config))
+            )
+        } catch {
+            state = .misconfigured(String(describing: error))
+        }
+    }
+}
+
+/**
+ L'écran des réglages manquants.
+
+ SEUL ENDROIT DE L'APPLICATION OÙ UN TEXTE EST ÉCRIT EN DUR, et il faut dire
+ pourquoi : ce message ne peut apparaître que dans une compilation dont
+ l'`xcconfig` est incomplet, c'est-à-dire sur le poste d'un développeur. Il ne
+ part jamais chez une famille — une application livrée sans adresse de base ne
+ passerait pas la première ouverture. Le faire venir de `ui_strings` serait
+ d'ailleurs circulaire : les textes se chargent justement avec cette
+ configuration.
+ */
+struct ConfigurationProblemView: View {
+    let problem: String
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: OverLearnSpace.stackMd) {
+            Text(verbatim: "Configuration incomplète")
+                .font(.overlearnTitle(OverLearnTypography.textTitle))
+            Text(verbatim: problem)
+                .font(.overlearnBody(OverLearnTypography.textBody))
+            Text(verbatim: "apps/ios/Config/Overlearn.xcconfig")
+                .font(.overlearn(OverLearnTypography.fontMono, OverLearnTypography.textBodySmall))
+        }
+        .padding(OverLearnSpace.pageGutter)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(OverLearnTheme.color(OverLearnComponent.heroBg, scheme))
+        .foregroundStyle(OverLearnTheme.color(OverLearnComponent.heroFg, scheme))
+    }
+}

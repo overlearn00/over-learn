@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+	MANIFESTE DE CONFIDENTIALITÉ.
+
+	Il doit décrire ce que l'application collecte VRAIMENT, et il sera comparé
+	aux « étiquettes nutritionnelles » de la fiche App Store (phase I7). Les
+	deux doivent dire la même chose, sinon la soumission est refusée — à juste
+	titre.
+
+	Ce que l'application collecte, et rien d'autre :
+	  - l'adresse électronique du PARENT, pour son compte ;
+	  - le prénom et le niveau scolaire de chaque enfant (règle du projet :
+	    rien d'autre sur un enfant).
+
+	Ce qu'elle ne fait pas, et c'est pourquoi la plupart des clés sont absentes :
+	aucun analytics, aucune publicité, aucun traceur, aucun SDK tiers qui
+	appelle un serveur qui n'est pas le nôtre. Donc aucun « tracking », donc
+	aucune invite ATT : nous ne suivons personne, il n'y a rien à demander.
+
+	NSPrivacyAccessedAPITypes est vide pour l'instant : à compléter si une API
+	« à raison requise » entre dans l'application (l'horodatage de fichier et
+	l'espace disque en sont ; nous n'en employons aucune en I1). À revérifier en
+	phase I6, manifeste final.
+-->
+<plist version="1.0">
+<dict>
+	<key>NSPrivacyTracking</key>
+	<false/>
+	<key>NSPrivacyTrackingDomains</key>
+	<array/>
+	<key>NSPrivacyCollectedDataTypes</key>
+	<array>
+		<dict>
+			<key>NSPrivacyCollectedDataType</key>
+			<string>NSPrivacyCollectedDataTypeEmailAddress</string>
+			<key>NSPrivacyCollectedDataTypeLinked</key>
+			<true/>
+			<key>NSPrivacyCollectedDataTypeTracking</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypePurposes</key>
+			<array>
+				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+			</array>
+		</dict>
+		<dict>
+			<key>NSPrivacyCollectedDataType</key>
+			<string>NSPrivacyCollectedDataTypeName</string>
+			<key>NSPrivacyCollectedDataTypeLinked</key>
+			<true/>
+			<key>NSPrivacyCollectedDataTypeTracking</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypePurposes</key>
+			<array>
+				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+			</array>
+		</dict>
+	</array>
+	<key>NSPrivacyAccessedAPITypes</key>
+	<array/>
+</dict>
+</plist>
