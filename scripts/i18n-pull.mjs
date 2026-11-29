@@ -112,6 +112,4 @@ if (Object.keys(strings).length !== rows.length) {
 const json = `${JSON.stringify(strings, null, 2)}\n`;
 writeFileSync(OUT, json);
 writeFileSync(OUT_IOS, json);
-console.log(
-  `${OUT} et ${OUT_IOS} : ${rows.length} textes français exportés depuis la base.`,
-);
+console.log(`${OUT} et ${OUT_IOS} : ${rows.length} textes français exportés depuis la base.`);

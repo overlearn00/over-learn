@@ -243,7 +243,7 @@ export function swiftTokens() {
     }).join('\n')}`,
     '',
     '    /// Les couleurs semantic, nommées. Un écran demande un TOKEN et le mode',
-    "    /// courant ; il ne choisit jamais entre deux tableaux lui-même, sinon le",
+    '    /// courant ; il ne choisit jamais entre deux tableaux lui-même, sinon le',
     '    /// réglage « Automatique / Clair / Sombre » devrait être relu partout.',
     '    public enum ColorToken: String, CaseIterable, Sendable {',
     ...colorKeys.map((key) => `        case ${camel(key)} = "${key}"`),
@@ -276,7 +276,7 @@ export function swiftTokens() {
 
   out.push(
     '/// Les familles de la charte, en noms LOGIQUES. Le nom PostScript du fichier',
-    "/// embarqué est résolu côté application : il décrit le fichier, pas le token.",
+    '/// embarqué est résolu côté application : il décrit le fichier, pas le token.',
     'public enum OverLearnFontFamily: String, CaseIterable, Sendable {',
     ...uniqueFamilies.map((name) => `    case ${name} = "${name}"`),
     '}',
@@ -444,7 +444,7 @@ export function swiftTokens() {
     '/// dessus : c’est la règle de l’ADR 0003, et c’est ce qui permet de changer le',
     '/// bouton primaire sans relire les écrans.',
     '///',
-    "/// Un token de couleur reste un TOKEN (il change avec le mode) ; les autres",
+    '/// Un token de couleur reste un TOKEN (il change avec le mode) ; les autres',
     '/// portent la valeur du token semantic visé.',
     'public enum OverLearnComponent {',
   );
@@ -458,7 +458,9 @@ export function swiftTokens() {
       const suffix = target.startsWith('tracking.') ? 'Em' : '';
       out.push(`    public static let ${name} = OverLearnTypography.${camel(target)}${suffix}`);
     } else if (group === 'shadow') {
-      out.push(`    public static let ${name} = OverLearnShadow.${camel(target.replace(/^shadow\./, ''))}`);
+      out.push(
+        `    public static let ${name} = OverLearnShadow.${camel(target.replace(/^shadow\./, ''))}`,
+      );
     } else {
       const enumName = { space: 'OverLearnSpace', shape: 'OverLearnShape', size: 'OverLearnSize' }[
         group
@@ -502,7 +504,7 @@ export function kotlinTokens() {
     '// GÉNÉRÉ depuis packages/design-tokens/tokens.json — ne pas éditer.',
     '// Régénérer : pnpm tokens:build.',
     '//',
-    "// Android vient APRÈS iOS (plan `docs/plan-ios.md`, section ANDROID). Ce fichier",
+    '// Android vient APRÈS iOS (plan `docs/plan-ios.md`, section ANDROID). Ce fichier',
     "// est tenu à jour dès maintenant pour qu'une divergence casse ici, à la",
     '// génération, et non six mois plus tard au premier écran Compose.',
     '',
@@ -564,9 +566,7 @@ export function kotlinTokens() {
     if (key.startsWith('font.')) {
       out.push(`    val ${name} = OverLearnFontFamily.${familyCase(value).toUpperCase()}`);
     } else if (key.startsWith('text.')) {
-      out.push(
-        `    val ${name} = OverLearnTextSize(${number(lengthInPoints(value))}.sp)`,
-      );
+      out.push(`    val ${name} = OverLearnTextSize(${number(lengthInPoints(value))}.sp)`);
     } else if (key.startsWith('leading.')) {
       out.push(`    const val ${name} = ${number(Number(value))}f`);
     } else if (key.startsWith('weight.')) {
@@ -638,18 +638,18 @@ export function kotlinTokens() {
   for (const { key, group, target } of componentTargets()) {
     const name = camel(key);
     if (group === 'color') {
-      out.push(
-        `    val ${name} = OverLearnTheme.ColorToken.${camel(target).toUpperCase()}`,
-      );
+      out.push(`    val ${name} = OverLearnTheme.ColorToken.${camel(target).toUpperCase()}`);
     } else if (group === 'typography') {
       const suffix = target.startsWith('tracking.') ? 'Em' : '';
       out.push(`    val ${name} = OverLearnTypography.${camel(target)}${suffix}`);
     } else if (group === 'shadow') {
       out.push(`    val ${name} = OverLearnShadow.${camel(target.replace(/^shadow\./, ''))}`);
     } else {
-      const objectName = { space: 'OverLearnSpace', shape: 'OverLearnShape', size: 'OverLearnSize' }[
-        group
-      ];
+      const objectName = {
+        space: 'OverLearnSpace',
+        shape: 'OverLearnShape',
+        size: 'OverLearnSize',
+      }[group];
       out.push(
         `    val ${name} = ${objectName}.${camel(target.replace(new RegExp(`^${group}\\.`), ''))}`,
       );
