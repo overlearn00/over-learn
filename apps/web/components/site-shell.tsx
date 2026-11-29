@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import Link from 'next/link';
 import type { SupabaseClient } from '@over-learn/db';
 import type { Locale, Translator } from '@over-learn/i18n';
+import { signOutAction } from '@/app/actions';
 import { Logo } from '@/components/logo';
 import { LanguageSelect } from '@/components/language-select';
 import { SiteNav } from '@/components/site-nav';
@@ -26,18 +27,29 @@ import type { SiteSettings } from '@/lib/site';
  *
  * Le choix entre les deux appels vient d'un RÉGLAGE, pas du code : tant que
  * l'inscription publique est fermée, la démonstration est la porte d'entrée.
+ *
+ * DEUX ÉTATS, pas un. Un parent déjà connecté revient sur l'accueil — pour
+ * relire les tarifs, pour montrer le produit à quelqu'un. Lui proposer
+ * « Connexion » le renvoie à un écran qui le redirigera aussitôt. La barre dit
+ * donc, dans ce cas, les deux seules choses utiles : entrer dans son espace, ou
+ * sortir. L'état vient de la PAGE (`signedIn`) et non d'un appel à Supabase
+ * depuis la coquille : `auth.getUser()` est un aller-retour validé par le
+ * serveur d'authentification, et la page vient de le faire.
  */
 export async function SiteShell({
   client,
   locale,
   t,
   settings,
+  signedIn,
   children,
 }: {
   client: SupabaseClient;
   locale: Locale;
   t: Translator;
   settings: SiteSettings;
+  /** La page a déjà lu la session : elle le dit, la coquille ne redemande pas. */
+  signedIn: boolean;
   children: ReactNode;
 }) {
   const languages = await getActiveLanguages(client, locale);
@@ -99,9 +111,28 @@ export async function SiteShell({
                 theme={theme}
               />
 
-              <Link className="ol-site-nav__link" href="/connexion">
-                {t('site.nav.signIn')}
-              </Link>
+              {signedIn ? (
+                <>
+                  <Link className="ol-site-nav__link" href="/espace-parent">
+                    {t('nav.parentArea')}
+                  </Link>
+
+                  {/* Se déconnecter EFFACE des cookies : c'est une écriture,
+                      donc un formulaire et un bouton, pas un lien. Même motif
+                      que le menu du compte de l'application — qui marche sans
+                      une ligne de JavaScript. Au contour, jamais en corail :
+                      l'unique aplat corail de la page est celui du bandeau. */}
+                  <form action={signOutAction} className="ol-site-header__action">
+                    <button className="ol-button" type="submit">
+                      {t('common.signOut')}
+                    </button>
+                  </form>
+                </>
+              ) : (
+                <Link className="ol-site-nav__link" href="/connexion">
+                  {t('site.nav.signIn')}
+                </Link>
+              )}
 
               {/* AU CONTOUR, et non en corail. Le corail de l'écran est celui
                   du bandeau — l'appel à l'action principal de la page. Deux

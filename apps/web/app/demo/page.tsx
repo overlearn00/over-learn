@@ -40,7 +40,7 @@ export async function generateMetadata(): Promise<Metadata> {
 const SAMPLE_CHOICES = ['a', 'b', 'c'] as const;
 
 export default async function DemoPage() {
-  const { client } = await getOptionalUser();
+  const { client, userId } = await getOptionalUser();
   const { locale, t } = await getPage(client);
   const [settings, subjects] = await Promise.all([
     getSiteSettings(client),
@@ -49,7 +49,13 @@ export default async function DemoPage() {
 
   if (!settings.demoOpen) {
     return (
-      <SiteShell client={client} locale={locale} settings={settings} t={t}>
+      <SiteShell
+        client={client}
+        locale={locale}
+        settings={settings}
+        signedIn={userId !== null}
+        t={t}
+      >
         <section className="ol-container ol-section-block">
           <div className="ol-stack ol-measure">
             <h1>{t('demo.title')}</h1>
@@ -61,7 +67,7 @@ export default async function DemoPage() {
   }
 
   return (
-    <SiteShell client={client} locale={locale} settings={settings} t={t}>
+    <SiteShell client={client} locale={locale} settings={settings} signedIn={userId !== null} t={t}>
       <section className="ol-section-band">
         <div className="ol-container ol-stack ol-measure">
           <p>

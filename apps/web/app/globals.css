@@ -1686,6 +1686,15 @@
     gap: var(--spacing-inline-sm);
   }
 
+  /* Le formulaire de déconnexion n'est pas une boîte de plus : son bouton doit
+     se ranger dans la barre comme les liens qui l'entourent. Sans cela, sur
+     téléphone, la colonne étire le formulaire et laisse le bouton à sa largeur,
+     seul désaligné. Les deux autres formulaires de la barre (langue, thème) ont
+     leur propre disposition : la règle ne vise que celui-ci. */
+  .ol-site-header__action {
+    display: contents;
+  }
+
   /* Les quatre entrées de rubrique disparaissent sous 768 px : la barre
      garderait sinon deux lignes à elle seule sur un téléphone. Elles ne sont
      pas perdues — ce sont des ancres vers des sections que la page déroule de

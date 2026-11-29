@@ -33,12 +33,12 @@ export async function generateMetadata(): Promise<Metadata> {
 const AUDIENCES = ['schools', 'region', 'mission', 'university', 'social'] as const;
 
 export default async function SchoolsPage() {
-  const { client } = await getOptionalUser();
+  const { client, userId } = await getOptionalUser();
   const { locale, t } = await getPage(client);
   const settings = await getSiteSettings(client);
 
   return (
-    <SiteShell client={client} locale={locale} settings={settings} t={t}>
+    <SiteShell client={client} locale={locale} settings={settings} signedIn={userId !== null} t={t}>
       {/* Bandeau en deux colonnes : le constat à gauche, une illustration
           ORIGINALE à droite. Pas une photo de banque d'images — un chef
           d'établissement reconnaît une photo achetée, et elle dit le contraire
