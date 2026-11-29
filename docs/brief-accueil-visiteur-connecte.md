@@ -1,10 +1,18 @@
 # Brief — l'accueil pour un visiteur déjà connecté
 
+## Brief reçu d'Ibrahima le 2026-11-29, verbatim
+
+> Small UI fix, next UI PR (no migration, merge after green CI, overlearn00): on
+> the landing, when the visitor is signed in, (1) hide the "Sans compte, sans
+> inscription" hint, which belongs to the demo button, and (2) the header menu
+> shows "Espace parent" / "Se déconnecter" instead of "Connexion". e2e for both
+> states. Report in French.
+
+## Brief de travail, rédigé par Claude depuis celui-ci
+
 > **Brief rédigé par Claude** (session principale), transmis à la session de ce lot.
 > Il n'a pas été écrit mot pour mot par Ibrahima : ce fichier existe pour garder
 > trace de ce qui a été demandé, conformément à la règle du projet.
-> Le fichier était annoncé dans le brief mais absent du dépôt ; il est recopié
-> ici tel que la session l'a reçu.
 
 Petite correction d'interface, AUCUNE migration, aucune nouvelle clé `ui_strings`
 (les trois clés nécessaires existent déjà).
