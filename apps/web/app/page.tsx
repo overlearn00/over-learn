@@ -94,7 +94,7 @@ export default async function WelcomePage() {
       : null;
 
   return (
-    <SiteShell client={client} locale={locale} settings={settings} t={t}>
+    <SiteShell client={client} locale={locale} settings={settings} signedIn={userId !== null} t={t}>
       {/* ----------------------------------------------------------- bandeau */}
       <section className="ol-section-band">
         <div className="ol-container ol-split">
@@ -128,7 +128,11 @@ export default async function WelcomePage() {
               )}
             </p>
 
-            <p className="ol-hint">{t('site.cta.demo.hint')}</p>
+            {/* L'indice appartient au bouton de démonstration : « sans compte,
+                sans inscription » ne dit plus rien à quelqu'un qui en a un, et
+                son bouton est devenu « Espace parent ». La note qui suit, elle,
+                vaut dans les deux états. */}
+            {userId ? null : <p className="ol-hint">{t('site.cta.demo.hint')}</p>}
             <p className="ol-muted">{t('site.hero.note')}</p>
           </div>
 
