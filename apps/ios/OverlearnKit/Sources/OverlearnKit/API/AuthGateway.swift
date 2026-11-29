@@ -63,7 +63,10 @@ public final class SupabaseAuthGateway: AuthGateway {
             // Aucun journal : un client qui écrit les jetons dans la console
             // d'un appareil n'est pas ce qu'on embarque dans une app pour
             // enfants.
-            logger: nil
+            logger: nil,
+            // Dix secondes, et non les soixante d'URLSession.shared : voir
+            // OverlearnHTTP.
+            fetch: OverlearnHTTP.fetch
         )
     }
 

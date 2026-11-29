@@ -28,9 +28,13 @@ struct RootView: View {
         .pageBackground(scheme)
         // `.task` et non un drapeau « est-ce que j'ai déjà chargé ? » : il part
         // à l'affichage et s'annule quand la vue disparaît (ADR 0049).
+        // Les deux chargements partent ENSEMBLE : relire le Trousseau et
+        // relire les textes ne dépendent pas l'un de l'autre, et les
+        // enchaîner doublerait l'attente d'un réseau lent.
         .task {
-            await session.restore()
-            await translations.refresh()
+            async let restored: Void = session.restore()
+            async let refreshed: Void = translations.refresh()
+            _ = await (restored, refreshed)
         }
         .animation(.easeInOut(duration: OverLearnMotion.durationNormal), value: session.state)
     }

@@ -43,7 +43,8 @@ public final class SupabaseUIStringsGateway: UIStringsGateway {
                 "apikey": config.publishableKey,
                 "Authorization": "Bearer \(config.publishableKey)",
             ],
-            logger: nil
+            logger: nil,
+            fetch: OverlearnHTTP.fetch
         )
     }
 
