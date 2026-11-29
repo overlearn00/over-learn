@@ -508,8 +508,32 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       étape de la phase 5**
 - [ ] **Avant I2** : PR **D** (`children_for_device` / `child_for_device`) et
       PR **E** (`delete_account` vérifie le mot de confirmation) —
-      `docs/ios/logique-a-deplacer.md`. Les deux portent du SQL, donc **arrêt
-      pour audit**
+      `docs/ios/logique-a-deplacer.md`. **PR 32 écrite et auditée le
+      2026-11-29, EN ATTENTE DE FUSION** : rien ne sera fusionné avant que la
+      CI reparte (décision d'Ibrahima). Contenu : les deux fonctions de lecture
+      portent le filtre `parent_id = auth.uid()` dans leur corps, `delete_child`
+      est nouvelle, les deux suppressions demandent le code parental par
+      `verify_parent_pin`, la porte directe est fermée (DELETE retiré à
+      `authenticated`), et le mot attendu est refusé s'il fait moins de trois
+      caractères après `btrim` — correctif de l'audit d'Ibrahima, parce qu'une
+      ligne `ui_strings` vidée depuis l'admin aurait vidé la garde. Codes OL067
+      et OL068 ; ADR 0055. Vérifié sur base fraîche : 654 pgTAP, 143 parcours,
+      3 webhook, aucune dérive, `typecheck` vert — les sorties réelles sont
+      collées sur la PR
+- [ ] **Réduire la consommation d'Actions** (PR 33, branche
+      `claude/ci-moins-de-minutes-1a3b3b`, **en attente de fusion**) : la CI ne
+      se rejoue plus sur `main` quand l'arbre fusionné porte déjà un marqueur de
+      passage complet (comparaison d'ARBRES Git, pas de SHA de commit), le
+      filtre de chemins sort du YAML dans un script testé sur 19 cas sans
+      Actions, `concurrency` corrigé — l'ancienne clé faisait annuler la CI
+      d'une fusion par la suivante — et `e2e` tourne désormais aussi quand la
+      détection tombe. Mesuré : 37 → 22 min par cycle PR web + fusion. ADR 0056.
+      **Rien n'y est vérifié par une exécution d'Actions**, la facturation est
+      bloquée : à relire à la main, et à faire passer la CI EN PREMIER quand
+      elle repart
+- [ ] **Débloquer la facturation GitHub Actions** (Ibrahima) : « recent account
+      payments have failed or your spending limit needs to be increased ».
+      Aucune PR n'est vérifiée par la CI tant que ça dure
 - [ ] **Avant I3** : PR **B** (`record_attempt` gagne
       `p_skip_if_unpublished`) et PR **C** (`start_attempt_session` lit le
       niveau de l'enfant). SQL, **arrêt pour audit**
