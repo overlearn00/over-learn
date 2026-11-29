@@ -291,10 +291,18 @@ jobs:
   # Le job le plus cher du fichier : neuf à dix minutes facturées. Il ne
   # démarre que si le filtre a vu bouger du code web (cf. `changes`). Un
   # changement de documentation seule, ou de `apps/ios/` seul, le saute.
+  #
+  # La condition est écrite « différent de `false` », et `!cancelled()` est là
+  # pour la même raison que dans `deploy.yml` : si le job `changes` TOMBE, sa
+  # sortie est vide, et `== 'true'` aurait fait sauter `e2e` — une panne de la
+  # détection aurait désarmé la vérification en silence. C'est exactement ce que
+  # l'exécution 46222497306 a montré : `changes` refusé par la facturation,
+  # `e2e` sauté. Écrit ainsi, un `changes` perdu fait TOURNER `e2e`. Le doute
+  # coûte des minutes ; la certitude fausse coûte un parcours cassé en ligne.
   # ---------------------------------------------------------------------------
   e2e:
     needs: changes
-    if: needs.changes.outputs.web == 'true'
+    if: ${{ !cancelled() && needs.changes.outputs.web != 'false' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

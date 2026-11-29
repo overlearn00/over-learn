@@ -89,6 +89,14 @@ mettre en ligne ne sont pas des vérifications : rien ne les remplace, et rien n
 les saute. `migrate` démarre quand `needs.ci.result` vaut `success` **ou**
 `skipped`, jamais sur `failure` ni `cancelled`.
 
+**Le même repli s'applique au filtre de chemins.** Le job `e2e` est conditionné
+par `!cancelled() && needs.changes.outputs.web != 'false'`, et non par
+`== 'true'` : si le job `changes` **tombe**, sa sortie est vide, et `== 'true'`
+aurait fait sauter `e2e` — une panne de la détection aurait désarmé la
+vérification en silence. L'exécution 46222497306 l'a montré en vrai : `changes`
+refusé par la facturation, `e2e` sauté. C'était déjà le comportement de la
+version précédente du fichier, et ce n'était pas voulu.
+
 **Une défaillance de la détection fait tourner la suite, jamais l'inverse.** Le
 job `deja-verifie` ne s'arrête jamais en erreur : `set +e`, chaque commande
 gardée, `ignorer=false` par défaut, et `exit 0` en sortie. Et le `if` de `ci` est
@@ -226,6 +234,14 @@ levier qui l'effacerait est listé plus bas.
   contrôles tournent néanmoins hors Actions, et ils sont les seuls :
   `.github/filtre-chemins.test.sh` (dix-neuf cas) et
   `.github/forme-des-workflows.test.sh` (forme des deux fichiers).
+- **Un point de validation inattendu** : en poussant la branche, GitHub a créé
+  des exécutions qu'il a refusées en trois secondes pour cause de facturation
+  (46221849079, 46222497306). La seconde montre néanmoins que GitHub a **analysé
+  le fichier et construit le graphe des cinq jobs** : la syntaxe, les
+  expressions `concurrency` (`format()`, `cancel-in-progress` conditionnel), les
+  références `needs.changes.outputs.web` et le `if` multiligne de `marqueur`
+  sont acceptés. **Aucune étape n'a tourné** : rien du comportement n'est
+  vérifié, seulement la forme du fichier.
 - **Ce second contrôle existe à cause d'un défaut réel de la PR qui porte cette
   ADR**, trouvé à la relecture par une autre session : une ligne
   `run: supabase stop` a été **perdue** en recomposant `ci.yml`, et l'étape
