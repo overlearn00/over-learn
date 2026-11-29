@@ -543,7 +543,13 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
 - [ ] **Quota gratuit d'Actions** : aucune PR n'est vérifiée par GitHub tant
       qu'il n'est pas revenu. Décision d'Ibrahima : on travaille en local, suite
       complète jouée à la main et collée dans la PR, **aucune fusion** avant que
-      la CI reparte
+      la CI reparte. **L'ordre à tenir quand il repart**, sinon la PR 32 n'aura
+      jamais de CI — la version de `ci.yml` qui s'applique à une PR est celle de
+      SA branche, et celle de la PR 32 n'écoute pas encore `ready_for_review` :
+      (1) marquer la **PR 33** prête → une exécution, c'est elle qui éprouve le
+      mécanisme ; (2) fusionner en local, pousser `main` ; (3) fusionner `main`
+      dans la branche de la **PR 32** ; (4) la marquer prête → une exécution ;
+      (5) fusionner en local
 - [ ] **Avant I3** : PR **B** (`record_attempt` gagne
       `p_skip_if_unpublished`) et PR **C** (`start_attempt_session` lit le
       niveau de l'enfant). SQL, **arrêt pour audit**
