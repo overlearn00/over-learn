@@ -172,12 +172,18 @@ select is(
   'Un code faux refuse la suppression, par un statut'
 );
 
+-- `reset role` pour lire le compteur : `parent_pin_attempts` n'est lisible que
+-- par un administrateur (`parent_pin_attempts_admin_read`), et sous le rôle
+-- `authenticated` la lecture rendrait zéro ligne — un test qui passerait sans
+-- rien prouver. Les claims, elles, survivent au changement de rôle.
+reset role;
 select is(
   (select failed_count from public.parent_pin_attempts
     where parent_id = '00000000-0000-4000-8000-00000000f001'),
   1,
   'Et il est COMPTÉ : c''est ce que l''exception aurait effacé'
 );
+set local role authenticated;
 
 select is(
   (select count(*)::int from public.children
@@ -264,12 +270,14 @@ select is(
   'Le mot juste ne suffit pas : le code parental est demandé'
 );
 
+reset role;
 select is(
   (select failed_count from public.parent_pin_attempts
     where parent_id = '00000000-0000-4000-8000-00000000f002'),
   1,
   'Et cet essai est compté, lui aussi'
 );
+set local role authenticated;
 
 select is(
   (select count(*)::int from public.parents
@@ -317,12 +325,14 @@ select throws_ok(
   'Une connexion de plus de cinq minutes est refusée, mot et code corrects ou non'
 );
 
+reset role;
 select is(
   (select count(*)::int from public.parent_pin_attempts
     where parent_id = '00000000-0000-4000-8000-00000000f004'),
   0,
   'Et aucun essai de code n''a été compté : le refus arrive avant'
 );
+set local role authenticated;
 
 -- ===========================================================================
 -- 6. LE CHEMIN ÉQUIPE : PAS DE CODE PARENTAL, MAIS LE MOT
@@ -360,9 +370,13 @@ select is(
   'Le compte de la famille a disparu'
 );
 
+-- Compté, et non « la dernière ligne » : les deux suppressions de ce fichier
+-- ont lieu dans la MÊME transaction, donc `occurred_at` est identique pour les
+-- deux et un `order by occurred_at desc limit 1` en choisirait une au hasard.
+reset role;
 select is(
-  (select deleted_by from public.account_deletion_events order by occurred_at desc limit 1),
-  'admin',
+  (select count(*)::int from public.account_deletion_events where deleted_by = 'admin'),
+  1,
   'Et la trace dit que c''est l''équipe qui a supprimé'
 );
 

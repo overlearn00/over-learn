@@ -462,11 +462,20 @@ export async function openParentSpace(page: Page, path: string, pin: string): Pr
 
   // Le verrou peut arriver après une ou deux redirections (sortie du mode
   // enfant, puis verrou). `count()` rendrait la main avant qu'elles soient
-  // finies et le test croirait la page ouverte : on ATTEND le champ, et son
+  // finies et le test croirait la page ouverte : on ATTEND la porte, et son
   // absence au bout de trois secondes signifie qu'il n'y en a pas.
-  const pinField = page.getByLabel('Code parental', { exact: true });
+  //
+  // C'est le TITRE de la porte qu'on attend, et non plus le champ de code.
+  // Depuis que les deux formulaires de suppression redemandent le code
+  // parental (ADR 0055), un champ « Code parental » existe aussi sur
+  // `/espace-parent/reglages` et sur la page d'un profil : le helper croyait
+  // la porte encore fermée, remplissait le champ de la suppression et
+  // cherchait un bouton « Valider » qui n'y est pas. Le titre de niveau 1,
+  // lui, n'appartient qu'à la porte — l'écran des réglages n'a « Code
+  // parental » qu'en titre de section (niveau 2).
+  const gate = page.getByRole('heading', { name: 'Code parental', level: 1 });
 
-  const locked = await pinField
+  const locked = await gate
     .waitFor({ state: 'visible', timeout: 3000 })
     .then(() => true)
     .catch(() => false);
@@ -483,7 +492,7 @@ export async function openParentSpace(page: Page, path: string, pin: string): Pr
 
   // Le mode enfant et l'espace parent ne sont jamais ouverts en même temps :
   // la sortie du mode enfant peut reposer le verrou une fois.
-  const stillLocked = await pinField
+  const stillLocked = await gate
     .waitFor({ state: 'visible', timeout: 3000 })
     .then(() => true)
     .catch(() => false);
