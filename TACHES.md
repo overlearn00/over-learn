@@ -434,20 +434,31 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       dépendances système : le job n'aurait plus rien à télécharger chez
       Ubuntu. Demandé par Ibrahima le 2026-11-11, **à ne pas démarrer** sans
       son accord
-- [ ] **Couleur et thème (branche `feat/couleur-et-theme`) : code écrit, PR
-      arrêtée pour l'audit.** La PR porte une migration — vingt-trois clés
-      `ui_strings` (libellés du thème, aperçu du bandeau, page de chantier) —
-      donc elle s'arrête, comme le dit la politique de fusion du
-      `docs/plan-design-v2.md`. Livré : choix « Automatique / Clair / Sombre »
-      rendu par le serveur (cookie `ol_theme`, `data-theme` sur `<html>`, aucun
-      clignotement), aux trois endroits demandés ; bandes de la page de vente
-      qui n'ont plus jamais le même fond deux fois de suite ; carte de formule
-      avec liseré et coches or et mentions secondaires sur panneau lilas ;
-      icônes des bénéfices en lilas et or ; une couleur par matière sur les
-      pastilles, les barres et les anneaux ; aperçu du bandeau avec ses propres
-      textes. ADR 0044. **Reste à faire** : monter la base locale pour jouer
-      `e2e/18-theme.spec.ts` et prendre les captures 375 px avant/après
-      (`e2e-screens/screens-couleur-et-theme.spec.ts`), puis ouvrir la PR
+- [x] 2026-11-25 — **Couleur et thème : PR 28 fusionnée, Recette verte, en
+      ligne.** Audit passé avant la fusion. Choix « Automatique / Clair /
+      Sombre » rendu par le SERVEUR (cookie `ol_theme`, `data-theme` sur
+      `<html>`, donc aucun clignotement), dans la barre du site, les réglages
+      du parent et le confort de lecture de l'élève — où il s'appelle
+      « Couleurs de l'écran », parce que « thème » désigne déjà la table
+      `themes`. Celui de l'enfant vit dans ses `reading_preferences` (JSONB,
+      aucune colonne ajoutée). Bandes de la page de vente qui n'ont plus jamais
+      le même fond deux fois de suite ; carte de formule avec liseré et coches
+      or, mentions secondaires à filet lilas ; icônes des bénéfices en lilas et
+      or ; une couleur par matière sur les pastilles, les barres et les anneaux,
+      attribuée par ordre d'affichage et non par une table figée dans le code.
+      Aperçu du bandeau avec ses propres textes : une seule salutation, et plus
+      le texte d'écran vide. Primitives inchangées : trois tokens semantic,
+      vingt-cinq de composant, 100 paires AA. ADR 0044, captures 375 px
+      avant/après dans `docs/screens/couleur-et-theme/`. Vérifié en ligne :
+      `ol_theme=dark` rend `data-theme="dark"`, sans cookie aucun attribut
+- [x] 2026-11-25 — **PR 29 : l'attente oubliée du parcours des formules.** La
+      première Recette de la PR 28 est tombée sur `10b-formules` — un spec sur
+      142, sans rapport avec les couleurs, et rien n'a été déployé (la chaîne
+      `needs` a sauté `migrate` et `deploy`). Le test retirait une formule de la
+      vente puis demandait l'accueil sans attendre la confirmation : sur un
+      coureur lent, l'accueil arrivait avant la fin de l'écriture. Le code de la
+      formule passe aussi dans le corps du test, sinon une répétition rejoue le
+      même code et échoue pour une autre raison
 - [ ] **Trois couleurs à décider avec Aïda** (`/dev/couleurs`, fermée par
       défaut, `OVERLEARN_COLOUR_PREVIEW=enabled`) : l'or porte à la fois une
       matière et la réussite ; le mode sombre n'a qu'une seule surface teintée,
