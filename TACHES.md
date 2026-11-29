@@ -582,14 +582,18 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       n'est touchée. `setThemeAction` perd sa lecture préalable et n'envoie que
       `p_theme` ; `lib/reading.ts` ne garde que ses valeurs de présentation.
       20 tests pgTAP (`C2_reading_preferences.sql`), ADR 0059.
-      **NON VÉRIFIÉE : disque sous le seuil.** 27 Go libres au moment du lot
-      (seuil 30), et la place continuait de descendre Docker arrêté — neuf
-      instantanés Time Machine locaux de la journée, et une boucle de
-      plantements (355 rapports dans `DiagnosticReports`,
-      `ReportMemoryException` à 30 % de processeur). `db reset`, `db:test`,
-      `db:types`, `verify` et les parcours **restent à jouer**. Ménage proposé
-      à Ibrahima : 6,9 Go de restes d'installation de Docker Desktop dans le
-      `TMPDIR` (`com.docker.install`, aucun descripteur ouvert)
+      **VÉRIFIÉE en local le 2026-11-29**, la CI ne tournant pas (quota
+      Actions) : `db reset` exit 0, `db:test` **Files=34, Tests=634, PASS**
+      (les 614 de la branche plus les 20 du lot), `db:types` 3 insertions —
+      la seule signature ajoutée —, `db:schema-drift` exit 0, `i18n:pull`
+      1105 textes et 2 lignes nouvelles (OL070, OL071), `verify` exit 0, et
+      les 5 parcours de `18-theme.spec.ts` et `06b-app-enfant.spec.ts`
+      passés, dont « le thème de l'enfant est rangé avec son confort de
+      lecture » qui porte exactement sur le code changé. Un défaut trouvé au
+      passage : la fixture rangeait trois profils sous un seul compte alors
+      que `max_children_per_account` vaut 2 — corrigé en donnant un
+      troisième compte, pas en desserrant la limite. PR en **brouillon**,
+      rien de fusionné
 - [ ] **À confirmer au début de I1** (et non supposé dans l'ADR 0046) : la part
       réelle du parc sous iOS 17+ dans App Store Connect, et la liste
       d'appareils d'iPadOS 18 dans Xcode. L'argument retenu est l'iPad de 6ᵉ
