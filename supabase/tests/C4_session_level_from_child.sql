@@ -51,36 +51,54 @@ select set_config(
   true
 );
 
+-- UNE SÉRIE OUVERTE SE RELIT DANS UNE AUTRE INSTRUCTION. `start_attempt_session`
+-- écrit la ligne ; un `select ... where id = start_attempt_session(...)` ne la
+-- verrait pas, parce que l'instruction lit l'image de la base prise AVANT son
+-- propre appel. On garde donc l'identifiant rendu, puis on relit.
+create temporary table c4_opened (label text primary key, session_id uuid);
+
 -- ================= 1. SANS NIVEAU : c'est celui de l'enfant qui est écrit
 -- Avant ce lot, la série naissait sans niveau quand l'appelant n'en donnait
 -- pas — et une série sans niveau ne pose aucun exercice.
+insert into c4_opened values (
+  'sans_niveau',
+  public.start_attempt_session('00000000-0000-4000-8000-0000000c4c01', 'practice')
+);
+
 select is(
-  (select level_code
-     from public.attempt_sessions
-    where id = public.start_attempt_session(
-      '00000000-0000-4000-8000-0000000c4c01', 'practice'
-    )),
+  (select s.level_code
+     from public.attempt_sessions as s
+     join c4_opened as o on o.session_id = s.id
+    where o.label = 'sans_niveau'),
   'ce2',
   'Aucun niveau fourni : la base lit celui de l''enfant et l''écrit'
 );
 
+insert into c4_opened values (
+  'matiere_seule',
+  public.start_attempt_session('00000000-0000-4000-8000-0000000c4c01', 'practice', 'francais')
+);
+
 select is(
-  (select level_code
-     from public.attempt_sessions
-    where id = public.start_attempt_session(
-      '00000000-0000-4000-8000-0000000c4c01', 'practice', 'francais'
-    )),
+  (select s.level_code
+     from public.attempt_sessions as s
+     join c4_opened as o on o.session_id = s.id
+    where o.label = 'matiere_seule'),
   'ce2',
   'Avec une matière mais sans niveau : toujours celui de l''enfant'
 );
 
 -- Un champ de formulaire vide n'est pas un niveau : il vaut « tu décides ».
+insert into c4_opened values (
+  'niveau_vide',
+  public.start_attempt_session('00000000-0000-4000-8000-0000000c4c01', 'practice', 'francais', '   ')
+);
+
 select is(
-  (select level_code
-     from public.attempt_sessions
-    where id = public.start_attempt_session(
-      '00000000-0000-4000-8000-0000000c4c01', 'practice', 'francais', '   '
-    )),
+  (select s.level_code
+     from public.attempt_sessions as s
+     join c4_opened as o on o.session_id = s.id
+    where o.label = 'niveau_vide'),
   'ce2',
   'Un niveau vide vaut l''absence de niveau, pas un désaccord'
 );
@@ -93,12 +111,16 @@ select lives_ok(
   'Un niveau égal à celui de l''enfant est accepté (non-régression du web actuel)'
 );
 
+insert into c4_opened values (
+  'niveau_accord',
+  public.start_attempt_session('00000000-0000-4000-8000-0000000c4c01', 'practice', 'francais', 'ce2')
+);
+
 select is(
-  (select level_code
-     from public.attempt_sessions
-    where id = public.start_attempt_session(
-      '00000000-0000-4000-8000-0000000c4c01', 'practice', 'francais', 'ce2'
-    )),
+  (select s.level_code
+     from public.attempt_sessions as s
+     join c4_opened as o on o.session_id = s.id
+    where o.label = 'niveau_accord'),
   'ce2',
   'Et le niveau écrit est bien celui-là'
 );
