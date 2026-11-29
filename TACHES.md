@@ -500,14 +500,59 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       vraiment : les 80 couleurs semantic dans les deux modes, et ce qui
       manque — les sept groupes non couleur et les 114 tokens de composant) ·
       **dix ADR, 0045 à 0054**
-- [ ] **I1 — fondations** : projet Xcode, `apps/ios` + paquet `OverlearnKit`,
-      générateur de tokens complété (semantic non couleur + couche composant),
-      polices embarquées, i18n (repli, ICU, typographie portés en Swift),
-      `xcconfig` pour l'URL, la clé anon et `DEVELOPMENT_TEAM`, connexion /
-      déconnexion, thème Automatique / Clair / Sombre, identifiant de paquet
-      proposé dans l'ADR de I1. **Aucun job CI iOS** : `swift test` et
-      `xcodebuild test` tournent **en local**, sortie collée dans la PR
-      (ADR 0054 révisé le 2026-11-29). **Prochaine étape de la phase 5**
+- [x] 2026-11-29 — **I1 — fondations** : `apps/ios` (projet Xcode généré par
+      XcodeGen depuis `project.yml`) + paquet Swift `OverlearnKit` ·
+      **générateur de tokens complété** : 80 couleurs semantic × 2 modes,
+      **83 tokens semantic non couleur** et **114 tokens de composant** en
+      Swift et en Kotlin, avec les conversions `rem` -> point, `clamp` -> borne
+      basse + `Font.TextStyle`, `ch` -> point, flou CSS -> rayon SwiftUI ·
+      **quatre polices embarquées** (les dix `.woff2` du web, licences OFL
+      vérifiées et embarquées) · **i18n porté en Swift** : repli embarqué,
+      cache, chargement depuis `ui_strings`, ICU (pluriels CLDR fr/en,
+      variables, `=N`), typographie française, formats, ordre des replis et
+      relevé des clés manquantes · **fichier de vecteurs partagé**
+      (`packages/i18n/test-vectors/`), lu par la suite Playwright ET par la
+      suite Swift · `xcconfig` versionné (URL et clé publiable, `DEVELOPMENT_TEAM`
+      posé et vide) · connexion / déconnexion par `supabase-swift` ·
+      thème Automatique / Clair / Sombre · `PrivacyInfo.xcprivacy` ·
+      **70 tests Swift Testing** et **4 parcours XCUITest** joués en local ·
+      **ADR 0060**. Pas de job CI iOS, et il n'y en aura pas (ADR 0054 révisé :
+      le quota gratuit d'Actions compte une minute macOS pour dix)
+      **Audit d'Ibrahima, trois correctifs ajoutés le 2026-12-02 :** (1) le
+      manifeste déclare `NSPrivacyAccessedAPICategoryUserDefaults` avec la
+      raison **CA92.1** — `OverlearnConfig` et `ThemeStore` l'emploient, et une
+      API « à raison requise » non déclarée fait refuser la soumission ;
+      `SystemBootTime` / **35F9.1** est noté pour I2. (2) le remplacement
+      d'environnement est **fermé hors DEBUG** : un argument de lancement
+      suffisait à pointer une application signée vers une autre base, où un
+      parent aurait saisi son adresse et son mot de passe.
+      `honouringOverrides`, dont le défaut est le drapeau de compilation, rend
+      la garantie vérifiable depuis un run Debug. (3) la suite XCUITest, jamais
+      jouée, échouait sur **3 tests sur 4** — et l'un des trois cachait un vrai
+      défaut : `.accessibilityIdentifier` posé sur la carte de thème
+      **descendait** sur les trois boutons et remplaçait le leur, donc
+      `theme-dark` n'existait pour personne, **VoiceOver compris**. Les deux
+      autres étaient la suite qui avait tort (des libellés de boutons cherchés
+      dans `staticTexts`, et `43.99999999999994 < 44.0`).
+      **Suite rejouée, machine libre** : `swift test` **70 tests, 11 suites,
+      0 échec** ; `xcodebuild test` sur un iPhone 17 Pro effacé,
+      **4 tests, 0 échec, `** TEST SUCCEEDED **`**
+- [ ] **Deux choses qui demandent Ibrahima, à la fin de I1** : 1. **le Team ID** (dix caractères, App Store Connect -> Membership) —
+      la clé `DEVELOPMENT_TEAM` est posée et vide dans
+      `apps/ios/Config/Overlearn.xcconfig` ; ce n'est pas un secret, mais
+      personne ne doit la deviner. Sans elle, les compilations de simulateur
+      tournent avec `CODE_SIGNING_ALLOWED=NO`, ce qui suffit jusqu'à I7 ; 2. **brancher Xcode Cloud sur le dépôt** : cela donne à Apple un accès en
+      LECTURE à `overlearn00/over-learn` par l'application GitHub d'Xcode
+      Cloud. **C'est sa décision, pas une étape de I1** (ADR 0054). Il y a
+      maintenant un projet qui compile à lui montrer
+- [ ] **L'adresse du projet Supabase de recette et la clé publiable** ne sont
+      pas dans le dépôt : `OVERLEARN_SUPABASE_HOST` et
+      `OVERLEARN_SUPABASE_PUBLISHABLE_KEY` sont vides dans l'`xcconfig`. Les
+      deux valeurs sont **publiques** (Supabase -> Project Settings -> Data API
+      et API Keys). Tant qu'elles manquent, **la connexion réelle n'a pas pu
+      être essayée** : la suite XCUITest lance l'application avec une
+      configuration de test, ce qui prouve le repli embarqué et les thèmes,
+      mais pas l'aller-retour avec GoTrue
 - [ ] **Avant I2** : PR **D** (`children_for_device` / `child_for_device`) et
       PR **E** (`delete_account` vérifie le mot de confirmation) —
       `docs/ios/logique-a-deplacer.md`. **PR 32 écrite et auditée le
@@ -617,16 +662,17 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
 - [ ] **À confirmer au début de I1** (et non supposé dans l'ADR 0046) : la part
       réelle du parc sous iOS 17+ dans App Store Connect, et la liste
       d'appareils d'iPadOS 18 dans Xcode. L'argument retenu est l'iPad de 6ᵉ
-      génération (2018), qu'iPadOS 17 accepte encore
+      génération (2018), qu'iPadOS 17 accepte encore. À noter : ce poste n'a
+      **aucun simulateur iOS 17 ou 18** installé (seulement iOS 27), donc I1 a
+      vérifié la compilation contre la cible 17.0, mais n'a exécuté que sur
+      iOS 27
 - [x] 2026-11-29 — **Compte Apple Developer payant** : Ibrahima l'a déjà. Le
       plan iOS le plaçait en I7 ; il est disponible maintenant, donc Xcode Cloud
       et ses heures de calcul incluses aussi (ADR 0054 révisé)
-- [ ] **Deux questions à poser à Ibrahima à la fin de I1** : brancher Xcode
-      Cloud sur le dépôt (cela donne à Apple un accès en lecture au dépôt — sa
-      décision, pas une étape de I1), et son **Team ID** (dix caractères, App
-      Store Connect → Membership). Ce n'est pas un secret : il vit en clair dans
-      l'`xcconfig`. Claude ne tape **aucun** identifiant Apple ; la connexion
-      dans Xcode est faite par Ibrahima
+- [ ] **Candidat pour plus tard** : une barrière « rien en dur » côté Swift.
+      `scripts/check-no-hardcoded.mjs` ne lit que `.ts`, `.tsx`, `.css`, `.js`,
+      `.mjs` et `.sql` : rien n'empêche aujourd'hui un `Color(` ou un nombre nu
+      dans un `padding` sous `apps/ios/Overlearn/`, sinon la relecture de PR
 
 ## Fait
 
