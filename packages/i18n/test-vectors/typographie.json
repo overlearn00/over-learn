@@ -1,0 +1,101 @@
+{
+  "$commentaire": [
+    "VECTEURS DE TYPOGRAPHIE FRANÇAISE — lus par les deux implémentations.",
+    "ADR 0053. Même règle qu'icu.json : un cas s'ajoute ici, jamais dans une",
+    "seule suite.",
+    "Consommateurs : apps/web/e2e/00-typographie.spec.ts (TypeScript) et",
+    "OverlearnKitTests/TypographyTests.swift (Swift Testing, cas paramétrés).",
+    "\\u202f est l'espace fine insécable, \\u00a0 l'insécable ordinaire : écrites en",
+    "échappement, parce qu'un test qui compare deux espaces invisibles",
+    "différentes échoue sans rien expliquer.",
+    "« locale » dit quelle fonction est visée : fr -> la règle s'applique,",
+    "en -> le texte doit sortir INTACT (applyTypography ne vaut que pour le",
+    "français)."
+  ],
+  "cas": [
+    {
+      "cas": "fine insécable avant le point d'interrogation",
+      "entree": "Besoin d’aide ?",
+      "locale": "fr",
+      "attendu": "Besoin d’aide ?"
+    },
+    {
+      "cas": "fine insécable avant le point d'exclamation",
+      "entree": "Attention !",
+      "locale": "fr",
+      "attendu": "Attention !"
+    },
+    {
+      "cas": "fine insécable avant les deux points",
+      "entree": "Série : 3 jours",
+      "locale": "fr",
+      "attendu": "Série : 3 jours"
+    },
+    {
+      "cas": "fine insécable avant le point-virgule",
+      "entree": "Un point ; deux",
+      "locale": "fr",
+      "attendu": "Un point ; deux"
+    },
+    {
+      "cas": "guillemets français : la fine va après l'ouvrant et avant le fermant",
+      "entree": "le badge « Premier pas »",
+      "locale": "fr",
+      "attendu": "le badge « Premier pas »"
+    },
+    {
+      "cas": "le pourcentage prend une fine derrière un nombre",
+      "entree": "15 % de 240",
+      "locale": "fr",
+      "attendu": "15 % de 240"
+    },
+    {
+      "cas": "un gabarit de chaîne n'est pas un pourcentage : rien à casser",
+      "entree": "%s",
+      "locale": "fr",
+      "attendu": "%s"
+    },
+    {
+      "cas": "!? groupés prennent UNE fine, pas deux",
+      "entree": "Quoi ?!",
+      "locale": "fr",
+      "attendu": "Quoi ?!"
+    },
+    {
+      "cas": "idempotence : un texte déjà espacé ne bouge plus",
+      "entree": "Série : 3 jours",
+      "locale": "fr",
+      "attendu": "Série : 3 jours"
+    },
+    {
+      "cas": "une adresse web et une adresse électronique restent intactes",
+      "entree": "Voir : https://over-learn.fr/aide?x=1 et contact@over-learn.fr",
+      "locale": "fr",
+      "attendu": "Voir : https://over-learn.fr/aide?x=1 et contact@over-learn.fr"
+    },
+    {
+      "cas": "une heure garde ses deux points collés",
+      "entree": "Rendez-vous à 12:30",
+      "locale": "fr",
+      "attendu": "Rendez-vous à 12:30"
+    },
+    {
+      "cas": "une insécable ordinaire déjà posée devient une fine",
+      "entree": "Besoin d’aide ?",
+      "locale": "fr",
+      "attendu": "Besoin d’aide ?"
+    },
+    {
+      "cas": "la règle ne vaut que pour le français : l'anglais sort intact",
+      "entree": "Need help ?",
+      "locale": "en",
+      "attendu": "Need help ?"
+    },
+    {
+      "cas": "le même texte français, lui, est espacé",
+      "entree": "Besoin d’aide ?",
+      "locale": "fr",
+      "attendu": "Besoin d’aide ?"
+    }
+  ]
+}
