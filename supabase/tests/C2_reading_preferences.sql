@@ -255,7 +255,7 @@ select is(
   public.set_reading_preferences(
     '00000000-0000-4000-8000-0000000c2c04', p_size => 1.6, p_theme => 'dark'
   ),
-  null,
+  null::jsonb,
   'Écrire sur l''enfant d''un autre compte ne rend rien'
 );
 
@@ -272,7 +272,7 @@ select is(
   public.set_reading_preferences(
     '00000000-0000-4000-8000-00000000c2ff', p_size => 1.6
   ),
-  null,
+  null::jsonb,
   'Un identifiant inconnu ne rend rien non plus, et ne lève aucune exception'
 );
 
