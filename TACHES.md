@@ -459,6 +459,22 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       coureur lent, l'accueil arrivait avant la fin de l'écriture. Le code de la
       formule passe aussi dans le corps du test, sinon une répétition rejoue le
       même code et échoue pour une autre raison
+- [x] 2026-11-29 — **PR 30 : l'accueil reconnaît un parent déjà connecté.** Le
+      bandeau le savait — il n'y affiche qu'« Espace parent » — mais la barre et
+      l'indice de démonstration l'ignoraient : on proposait « Connexion » à
+      quelqu'un de connecté, sous la phrase « Sans compte, sans inscription ».
+      La barre du site public affiche désormais « Espace parent » et
+      « Se déconnecter », et l'indice ne s'adresse plus qu'au visiteur. L'état
+      vient de la PAGE (propriété `signedIn`) et non d'un second
+      `auth.getUser()` dans la coquille, qui est un aller-retour réseau de
+      plus. Deux parcours e2e, un par état, qui visent l'intérieur de
+      `.ol-site-header` : « Espace parent » est aussi le bouton du bandeau, le
+      trouver sans portée ne prouverait rien. Aucune migration, aucune nouvelle
+      clé `ui_strings`
+- [ ] **Le bouton « Créer un compte » de la barre s'affiche encore à un parent
+      connecté** (laissé hors périmètre de la PR 30) : deux boutons au contour
+      côte à côte, dont un qui propose un compte à quelqu'un qui en a déjà un.
+      À trancher — le masquer, ou le remplacer par autre chose
 - [ ] **Trois couleurs à décider avec Aïda** (`/dev/couleurs`, fermée par
       défaut, `OVERLEARN_COLOUR_PREVIEW=enabled`) : l'or porte à la fois une
       matière et la réussite ; le mode sombre n'a qu'une seule surface teintée,
