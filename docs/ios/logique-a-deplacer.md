@@ -1,7 +1,7 @@
 # La logique qui vit encore dans Next.js, et où elle doit aller
 
 > Phase **I0** du plan `docs/plan-ios.md`. Relevé le 29/11/2026 en lisant les
-> onze fichiers d'actions serveur de la partie famille, ligne par ligne. Aucune
+> douze fichiers d'actions serveur de la partie famille, ligne par ligne. Aucune
 > migration n'est écrite ici : I0 ne livre que de la documentation.
 
 ## La question posée à chaque action

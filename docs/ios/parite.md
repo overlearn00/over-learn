@@ -143,10 +143,11 @@ fiche :
 - **Textes** : `legal.*`, `consent.version` ; le **titre** vient du document,
   pas de `ui_strings`.
 - **Point dur iOS** : le corps est rendu par un mini-balisage maison
-  (`renderBody` : `## ` → titre de niveau 2, `**` retirés, le reste en
-  paragraphes). **Aucune bibliothèque Markdown**, et surtout aucun HTML brut.
-  iOS doit refaire ce découpage à l'identique, sinon les deux plateformes
-  n'affichent pas le même document — c'est un texte opposable.
+  (`renderBody` : `## ` **et `# `** → titre de niveau 2, `**` retirés, lignes
+  vides supprimées, le reste en paragraphes). **Aucune bibliothèque Markdown**,
+  et surtout aucun HTML brut. iOS doit refaire ce découpage à l'identique, sinon
+  les deux plateformes n'affichent pas le même document — c'est un texte
+  opposable.
 
 ### `/auth/callback` (`app/auth/callback/route.ts`)
 
