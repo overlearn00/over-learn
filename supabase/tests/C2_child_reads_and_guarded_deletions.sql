@@ -16,7 +16,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(35);
+select plan(40);
 
 -- ------------------------------------------------------------------ fixtures
 -- Insérés sans session : `children_require_onboarding` ne s'applique pas
@@ -381,7 +381,97 @@ select is(
 );
 
 -- ===========================================================================
--- 7. SANS SESSION, RIEN NE SORT
+-- 7. UN MOT ATTENDU QUI N'EST PLUS UN MOT (audit de la PR 32)
+--
+-- `settings.delete.keyword` est une ligne de `ui_strings`, donc modifiable
+-- depuis l'administration. Deux couches la protègent, et on éprouve les deux.
+-- ===========================================================================
+reset role;
+-- Écrire ces textes SANS session, comme le font une migration et le seed :
+-- `ui_strings_role_guard` réserve l'écriture aux rôles d'équipe (OL036), et le
+-- compte de cette section n'en est pas un. Ce qu'on éprouve ici est la garde du
+-- MOT, pas celle du rôle — elle a son propre fichier.
+select set_config('request.jwt.claims', json_build_object('role', 'authenticated')::text, true);
+
+-- Première couche : la table refuse une valeur vide.
+select throws_ok(
+  $$update public.ui_strings set value = ''
+     where key = 'settings.delete.keyword' and lang = 'fr'$$,
+  '23514',
+  null,
+  'La table refuse de vider le mot de confirmation (ui_strings_value_not_blank)'
+);
+
+-- Seconde couche : celle qui tient si la première saute. Un mot de deux
+-- lettres passe la contrainte de la table, et ne doit pas passer la garde.
+update public.ui_strings set value = 'Zo'
+ where key = 'settings.delete.keyword' and lang = 'fr';
+
+set local role authenticated;
+select set_config(
+  'request.jwt.claims',
+  json_build_object(
+    'sub', '00000000-0000-4000-8000-00000000f001',
+    'role', 'authenticated',
+    'iat', floor(extract(epoch from now())),
+    'amr', json_build_array(
+      json_build_object('method', 'password', 'timestamp', floor(extract(epoch from now())))
+    )
+  )::text,
+  true
+);
+
+select throws_ok(
+  $$select public.delete_account('00000000-0000-4000-8000-00000000f001', 'Zo', '4242')$$,
+  'OL068',
+  null,
+  'Un mot attendu de deux lettres est refusé, même recopié exactement'
+);
+
+select throws_ok(
+  $$select public.delete_account('00000000-0000-4000-8000-00000000f001', '', '4242')$$,
+  'OL068',
+  null,
+  'Et un champ vide ne supprime pas davantage : la comparaison '''' = '''' ne peut pas arriver'
+);
+
+select is(
+  (select count(*)::int from public.parents
+    where id = '00000000-0000-4000-8000-00000000f001'),
+  1,
+  'Le compte est toujours là'
+);
+
+-- Le mot remis, le cas normal refuse toujours pour la bonne raison — ici le
+-- verrou du code, posé plus haut dans ce fichier.
+reset role;
+select set_config('request.jwt.claims', json_build_object('role', 'authenticated')::text, true);
+update public.ui_strings set value = 'SUPPRIMER'
+ where key = 'settings.delete.keyword' and lang = 'fr';
+
+set local role authenticated;
+select set_config(
+  'request.jwt.claims',
+  json_build_object(
+    'sub', '00000000-0000-4000-8000-00000000f001',
+    'role', 'authenticated',
+    'iat', floor(extract(epoch from now())),
+    'amr', json_build_array(
+      json_build_object('method', 'password', 'timestamp', floor(extract(epoch from now())))
+    )
+  )::text,
+  true
+);
+
+select throws_ok(
+  $$select public.delete_account('00000000-0000-4000-8000-00000000f001', 'SUPPRIMER', '4242')$$,
+  'OL001',
+  null,
+  'Avec le mot rétabli, le refus redevient celui du code : la garde du mot ne masque rien'
+);
+
+-- ===========================================================================
+-- 8. SANS SESSION, RIEN NE SORT
 -- ===========================================================================
 reset role;
 set local role authenticated;

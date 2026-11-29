@@ -280,6 +280,23 @@ begin
     Repli sur le français si la langue du compte n'a pas la clé : c'est la règle
     d'i18n du produit (`fr` obligatoire, repli `fr`). Si même le français
     manque, on refuse : une garde sans mot attendu n'est pas une garde.
+
+    ET LE MOT ATTENDU DOIT ÊTRE UN MOT (audit de la PR 32). `ui_strings` est une
+    table qu'Aïda modifie depuis l'administration : un jour, `settings.delete.keyword`
+    peut être vidé ou raccourci à une lettre. Un mot attendu vide ferait
+    comparer `'' <> ''`, donc FAUX, donc un champ vide suffirait à supprimer le
+    compte — sur le geste le plus irréversible du produit. Un mot d'une ou deux
+    lettres n'est pas davantage un geste délibéré.
+
+    La table a déjà sa propre garde (`ui_strings_value_not_blank`, qui refuse
+    une valeur vide à l'écriture), et c'est tant mieux : celle-ci est la seconde
+    couche, celle qui tient si la première saute. Trois caractères au minimum,
+    mesurés APRÈS `btrim` — une valeur faite d'espaces ne vaut pas mieux qu'une
+    valeur vide.
+
+    Le `btrim` est posé sur le mot attendu AUSSI, et non sur la seule saisie :
+    sinon un mot enregistré avec un espace de bord ne pourrait plus jamais être
+    recopié, et la suppression deviendrait impossible pour ce compte.
   */
   select value into v_expected
     from public.ui_strings
@@ -291,7 +308,9 @@ begin
      where key = 'settings.delete.keyword' and lang = 'fr';
   end if;
 
-  if v_expected is null or btrim(coalesce(p_confirmation, '')) <> v_expected then
+  v_expected := btrim(coalesce(v_expected, ''));
+
+  if length(v_expected) < 3 or btrim(coalesce(p_confirmation, '')) <> v_expected then
     raise exception 'Le mot de confirmation ne correspond pas.' using errcode = 'OL068';
   end if;
 
@@ -317,7 +336,7 @@ end;
 $fn$;
 
 comment on function public.delete_account is
-  'Supprime le compte parent et toutes ses données (RGPD). Trois gardes en base : connexion de moins de 5 minutes (OL004), mot de confirmation de ui_strings dans la langue du compte (OL068), puis code parental. Rend ok, wrong_pin ou locked — un code faux ne lève pas, pour que le comptage des échecs survive. Un admin n''est soumis ni à la fraîcheur de connexion ni au code parental, mais bien au mot de confirmation.';
+  'Supprime le compte parent et toutes ses données (RGPD). Trois gardes en base : connexion de moins de 5 minutes (OL004), mot de confirmation de ui_strings dans la langue du compte — refusé aussi si ce mot attendu fait moins de trois caractères (OL068) —, puis code parental. Rend ok, wrong_pin ou locked — un code faux ne lève pas, pour que le comptage des échecs survive. Un admin n''est soumis ni à la fraîcheur de connexion ni au code parental, mais bien au mot de confirmation.';
 
 revoke execute on function public.delete_account(uuid, text, text) from public, anon, authenticated;
 grant execute on function public.delete_account(uuid, text, text) to authenticated;
