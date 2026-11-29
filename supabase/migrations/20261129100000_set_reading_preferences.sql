@@ -227,6 +227,10 @@ grant execute on function public.set_reading_preferences(
 -- chaîne VIDE (sa règle : jamais la clé brute à l'écran), et le client qui
 -- voudrait parler n'aurait rien à dire.
 --
+-- Et puisque ces deux phrases sont des LIGNES et non du code, Aïda les
+-- reformule depuis l'admin, sans migration ni déploiement — c'est tout l'objet
+-- de l'ADR 0004, et il vaut aussi pour un texte que personne ne lit encore.
+--
 -- Le ton suit la charte : on dit ce qui empêche, et jamais « erreur ».
 -- ============================================================================
 

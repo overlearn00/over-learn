@@ -179,7 +179,11 @@ d'autre : il n'avait aucun réglage à afficher.
   un changement de couleurs ne vaut pas un écran d'erreur au milieu d'une
   lecture. Les phrases existent pour le client qui les montrera : iOS mappera
   le code en I4, et une phrase à écrire au dernier moment est une phrase
-  qu'Aïda n'aura pas relue.
+  qu'Aïda n'aura pas relue. Et parce qu'elles vivent dans `ui_strings` et non
+  dans du Swift, elle peut les reformuler **depuis l'admin, sans migration ni
+  déploiement** — avant comme après le jour où iOS les affiche. C'est la
+  promesse de l'[ADR 0004](0004-textes-en-base.md), tenue y compris pour un
+  texte que personne ne lit encore.
 - iOS (I4) appelle la même fonction, avec les mêmes bornes, et n'a **aucune
   borne à porter en Swift**. C'est le but du lot.
 - Ce qui n'est pas fait ici : aucune migration de données. Les lignes existantes
