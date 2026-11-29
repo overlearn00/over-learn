@@ -7,7 +7,16 @@ name: CI
 # aussi sur `push` ferait tourner deux fois les mêmes trois jobs à chaque
 # fusion — des minutes d'Actions pour rien sur un dépôt privé.
 on:
+  # Quatre types, et `ready_for_review` est le seul ajout qui compte.
+  #
+  # Par défaut, `pull_request` écoute `opened`, `synchronize` et `reopened` —
+  # PAS le passage de brouillon à « prête ». Sans ce quatrième type, une pull
+  # request ouverte en brouillon (règle du mode gratuit, ADR 0057) n'aurait
+  # jamais d'exécution : ses jobs sautent tant qu'elle est un brouillon, et le
+  # clic « Ready for review » ne déclencherait rien du tout. La CI ne tournerait
+  # jamais, et personne ne s'en apercevrait avant la fusion.
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   workflow_call:
     outputs:
       arbre:
@@ -50,6 +59,32 @@ concurrency:
         || format('ci-appel-{0}', github.run_id) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# ---------------------------------------------------------------------------
+# BROUILLON = AUCUNE MINUTE. C'est le `if` que portent les cinq jobs.
+#
+# Mode gratuit (ADR 0057) : toute pull request s'ouvre en BROUILLON, la suite
+# complète est jouée en local et sa sortie réelle est collée dans la
+# description, puis la pull request est marquée prête. C'est ce clic, et lui
+# seul, qui dépense des minutes — une exécution par pull request.
+#
+# La garde est répétée sur CHAQUE job parce que GitHub n'accepte pas de `if` au
+# niveau du workflow. Trois choses à savoir avant d'y toucher :
+#
+#   1. `!= true`, et non `== false` : appelée par `deploy.yml`
+#      (`workflow_call`), cette CI n'a pas d'objet `pull_request` du tout.
+#      L'expression vaut alors `null != true`, donc VRAI, et les jobs tournent.
+#      Écrite `== false`, elle ferait sauter la CI de chaque mise en ligne —
+#      une garde d'économie qui désarme la vérification du déploiement ;
+#   2. un job sauté ne démarre aucun coureur, donc ne coûte aucune minute. Une
+#      poussée sur un brouillon crée bien une exécution, à zéro minute ;
+#   3. `e2e` la porte AUSSI, et ce n'est pas une redondance. Son `if` est écrit
+#      pour tourner quand le job `changes` TOMBE (sortie vide). Un `changes`
+#      sauté donne la même sortie vide : sans cette garde, le job le plus cher
+#      du fichier tournerait sur tous les brouillons.
+#
+# `.github/forme-des-workflows.test.sh` vérifie qu'aucun job de ce fichier ne
+# l'oublie — un job ajouté sans garde ne casse rien de visible, il dépense.
+# ---------------------------------------------------------------------------
 jobs:
   # ---------------------------------------------------------------------------
   # Qu'est-ce qui a bougé dans ce changement ?
@@ -79,6 +114,7 @@ jobs:
   # n'est pas de la documentation.
   # ---------------------------------------------------------------------------
   changes:
+    if: ${{ github.event.pull_request.draft != true }}
     runs-on: ubuntu-latest
     outputs:
       web: ${{ steps.filter.outputs.web }}
@@ -172,6 +208,7 @@ jobs:
   # AA ou un token non régénéré font ÉCHOUER le build.
   # ---------------------------------------------------------------------------
   quality:
+    if: ${{ github.event.pull_request.draft != true }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -224,6 +261,7 @@ jobs:
   # silence, ou un privilège EXECUTE laissé à anon, est rattrapé ici.
   # ---------------------------------------------------------------------------
   database:
+    if: ${{ github.event.pull_request.draft != true }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -302,7 +340,10 @@ jobs:
   # ---------------------------------------------------------------------------
   e2e:
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.web != 'false' }}
+    if: >-
+      ${{ !cancelled()
+      && github.event.pull_request.draft != true
+      && needs.changes.outputs.web != 'false' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -359,7 +400,14 @@ jobs:
         with:
           name: rapport-playwright
           path: apps/web/playwright-report
-          retention-days: 7
+          # Trois jours, et non sept : un rapport Playwright pèse des dizaines
+          # de mégaoctets (captures, traces, vidéos), et le stockage d'artefacts
+          # est compté comme les minutes sur un dépôt privé. Un échec se regarde
+          # le jour même ou le lendemain ; passé trois jours, on relance la CI
+          # plutôt que de lire le rapport d'un code qui a déjà bougé. Le
+          # MARQUEUR, lui, garde ses 30 jours : il ne pèse que quelques octets,
+          # et c'est sa durée de vie qui fait l'économie (cf. fin de fichier).
+          retention-days: 3
 
       - name: Arrêt de la base
         if: always()
@@ -406,10 +454,11 @@ jobs:
   marqueur:
     needs: [changes, quality, database, e2e]
     if: >-
-      needs.quality.result == 'success'
+      ${{ github.event.pull_request.draft != true
+      && needs.quality.result == 'success'
       && needs.database.result == 'success'
       && needs.e2e.result == 'success'
-      && needs.changes.outputs.arbre != ''
+      && needs.changes.outputs.arbre != '' }}
     runs-on: ubuntu-latest
     steps:
       - name: Contenu du marqueur
