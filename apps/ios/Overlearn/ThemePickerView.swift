@@ -36,6 +36,11 @@ struct ThemePickerView: View {
                                 .frame(maxWidth: .infinity)
                                 .frame(minHeight: OverLearnSize.touchTarget)
                         }
+                        // L'identifiant est posé SUR LE BOUTON, avant l'habillage :
+                        // posé après `.background(...)`, il atterrissait sur un
+                        // conteneur que XCUITest ne rend pas, et la suite ne
+                        // trouvait plus les trois boutons de thème.
+                        .accessibilityIdentifier("theme-\(setting.rawValue)")
                         .buttonStyle(.plain)
                         .foregroundStyle(
                             OverLearnTheme.color(
@@ -50,7 +55,6 @@ struct ThemePickerView: View {
                                             ? OverLearnComponent.chipBg
                                             : OverLearnComponent.panelBg, scheme))
                         )
-                        .accessibilityIdentifier("theme-\(setting.rawValue)")
                         // VoiceOver doit dire lequel est choisi : sans ce trait,
                         // les trois boutons s'annoncent à l'identique.
                         .accessibilityAddTraits(
