@@ -77,10 +77,12 @@ Deux fichiers dans `.github/workflows/` :
   appelé (`workflow_call`) par le workflow de recette. Trois jobs : `quality`
   (tokens, textes en dur, format, lint, types, build), `database` (migrations
   sur une base jetable, `supabase db lint`, tests pgTAP, dérive des types et du
-  repli français), `e2e` (parcours dans un vrai navigateur).
+  repli français), `e2e` (parcours dans un vrai navigateur). Deux jobs de
+  service l'encadrent : `changes`, qui décide ce que le changement touche, et
+  `marqueur`, qui enregistre l'arbre vérifié quand les trois sont verts.
 - **`deploy.yml`** (« Recette ») — se déclenche sur `push` dans `main` :
-  `ci` → `migrate` (`supabase db push` sur Paris) → `deploy` (`vercel deploy
---prod`). Chaque étape attend la précédente.
+  `deja-verifie` → `ci` → `migrate` (`supabase db push` sur Paris) → `deploy`
+  (`vercel deploy --prod`). Chaque étape attend la précédente.
 
 **Pourquoi cet ordre, et pourquoi Vercel ne déploie plus tout seul.** Un
 déploiement Git part dès que `main` bouge ; la base, elle, n'avance que si
@@ -101,16 +103,29 @@ dont l'auteur du commit n'est pas membre de l'équipe — c'est ce qui bloquait 
 mise en ligne le 2026-11-07, et ce qui obligeait à fusionner depuis une seule
 machine. Un déploiement par jeton ne passe pas par cette vérification.
 
-**Minutes d'Actions.** Le dépôt est privé, donc les minutes sont comptées.
-Deux économies : `ci.yml` ne se déclenche plus sur `push: main` (il y était
-appelé par `deploy.yml`, donc tournait deux fois), et le job `e2e` est sauté
-quand le changement ne touche que `docs/` et des `.md`. La construction de
-l'application, elle, est faite par Vercel et non par le runner.
+**Minutes d'Actions.** Le dépôt est privé, donc les minutes sont comptées, et
+GitHub facture **une minute entamée comme une minute pleine, par job** : un job
+de six secondes coûte une minute. Quatre économies, dans l'ordre où elles ont
+été posées :
 
-> **Protection de branche.** Si un jour `main` exige des vérifications, les noms
-> attendus deviennent `Recette / ci / quality`, `… / ci / database`,
-> `… / ci / e2e` : les jobs d'un workflow appelé sont préfixés par le workflow
-> appelant.
+1. `ci.yml` ne se déclenche plus sur `push: main` (il y était appelé par
+   `deploy.yml`, donc tournait deux fois) ;
+2. la construction de l'application est faite par Vercel, pas par le coureur ;
+3. le job `e2e` est sauté quand le changement ne touche ni le web ni rien
+   d'exécutable. Le classement vit dans `.github/filtre-chemins.sh` et se teste
+   **sans GitHub Actions** : `bash .github/filtre-chemins.test.sh` ;
+4. la CI n'est **pas rejouée** sur `main` quand l'arbre fusionné est celui qui
+   vient de passer au vert sur la _pull request_ — dix-sept minutes qui ne
+   reprouvaient rien. `migrate` et `deploy` tournent, eux, à chaque fusion.
+   [ADR 0056](adr/0056-ne-pas-reverifier-un-arbre-deja-verifie.md) dit ce que la
+   chaîne cesse de prouver et comment forcer la suite complète quand on la veut.
+
+> **Protection de branche.** `main` n'en a aucune aujourd'hui. Si elle arrive,
+> attention : les jobs d'un workflow appelé sont préfixés par le workflow
+> appelant (`Recette / ci / quality`, `… / ci / database`, `… / ci / e2e`) — mais
+> ces trois-là apparaissent `skipped` quand l'arbre est déjà vérifié, et une
+> vérification **requise** et sautée bloque la fusion. Exiger
+> `Recette / deja-verifie`, qui tourne toujours.
 
 ### Où tourne le serveur de l'application
 

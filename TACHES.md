@@ -483,6 +483,24 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       foncé permettrait au lilas de devenir une couleur de texte (4,32:1
       aujourd'hui, 4,5 exigé)
 
+### Outillage — minutes d'Actions
+
+- [ ] 2026-11-29 — **Moins de minutes d'Actions** (branche
+      `claude/ci-moins-de-minutes-1a3b3b`, PR ouverte, **non fusionnée**) :
+      la CI n'est plus rejouée sur `main` quand l'arbre fusionné est celui qui
+      vient de passer au vert (comparaison d'**arbres** Git, marqueur en
+      artefact) ; le filtre de chemins sort du YAML
+      (`.github/filtre-chemins.sh`) et gagne une sortie `ios` et un test de
+      dix-neuf cas qui tourne **sans Actions** ; clés de `concurrency` revues
+      (une CI appelée n'est plus annulée par la fusion suivante) ;
+      [ADR 0056](docs/adr/0056-ne-pas-reverifier-un-arbre-deja-verifie.md).
+      Mesuré : **37 → 22 minutes** par cycle « PR web + fusion ».
+      **Rien n'est vérifié par une exécution d'Actions** — la facturation du
+      dépôt était bloquée. À relire, puis à fusionner quand Actions redémarre
+- [ ] **Vérifier la facture après deux semaines** une fois cette PR fusionnée
+      (page Billing du dépôt), et seulement ensuite décider des leviers listés
+      en fin d'ADR 0056
+
 ### Phase 5 — iOS (plan : `docs/plan-ios.md`, reçu et recopié le 2026-11-29)
 
 - [x] 2026-11-29 — **Plan iOS reçu et recopié verbatim** dans
