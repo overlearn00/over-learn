@@ -102,29 +102,62 @@ elle n'envoie que `p_theme`, et les cinq autres clés restent où elles sont
 parce qu'elles ne sont pas transmises — et non parce qu'on a pensé à les
 recopier.
 
-### Pourquoi `SECURITY INVOKER` suffit, et pourquoi c'est préférable
+### Pourquoi `SECURITY DEFINER` et le privilège retiré à l'appelant
 
-La politique `children_owner_all` vérifie la filiation **en écriture**
-(`using` et `with check` sur `parent_id = auth.uid()`). Une écriture sur
-l'enfant d'un autre compte ne touche donc aucune ligne, sans que la fonction
-ait un seul `if` à écrire pour cela.
+Cette section disait d'abord l'inverse, et il faut dire pourquoi elle a changé :
+c'est l'erreur la plus instructive du lot.
 
-C'est préférable à `SECURITY DEFINER` pour trois raisons :
+La première version raisonnait ainsi : la politique `children_owner_all`
+vérifie déjà la filiation en écriture (`using` et `with check` sur
+`parent_id = auth.uid()`), donc `SECURITY INVOKER` suffit, et on évite un
+privilège emprunté à auditer. Ce raisonnement est **juste sur la filiation**, et
+il **passe à côté de l'essentiel**.
 
-1. **rien à surveiller.** Pas de privilège emprunté, donc pas de
-   `set search_path = ''` dont l'absence serait une faille (la fonction le pose
-   quand même : les noms sont qualifiés de toute façon, autant que la
-   résolution soit déterministe) ;
-2. **la barrière reste la RLS**, lisible dans un seul fichier, et non une
-   vérification recopiée dans un corps de fonction — qu'on peut oublier de
-   recopier dans la suivante ;
-3. **le piège du compte à la fois famille et équipe est évité.** C'est la
-   leçon de l'audit de la PR 18 : `children_select_staff` ouvre le **SELECT**
-   sur tous les enfants à un administrateur. Une fonction `DEFINER` qui aurait
-   lu la ligne puis écrit aurait dû refaire ce filtre à la main. Ici, le
-   `SELECT` élargi ne change rien : l'`UPDATE` reste borné par
-   `children_owner_all`, et **la fonction ne rend que ce que l'`UPDATE` a
-   écrit** — jamais ce qu'un `SELECT` aurait pu lire.
+L'essentiel : `20261106090500_rls.sql` accorde `update` sur **toute** la table
+`public.children` au rôle `authenticated`. La RLS décide _quelles lignes_, pas
+_quelles colonnes_. Donc un client modifié — ou un client futur écrit un peu
+vite — faisait
+
+```sql
+update public.children set reading_preferences = '{"size": 9}' where id = ...;
+```
+
+sur son propre enfant, et écrivait ce qu'il voulait. Les bornes, la liste des
+polices et la liste des thèmes étaient contournables **sans toucher à la
+fonction**. Tout l'ADR ci-dessus décrit une règle que rien n'obligeait à
+emprunter. Le commentaire de la migration affirmait « seule cette fonction écrit
+cette colonne » : c'était un souhait, pas un fait.
+
+La correction tient en deux gestes, et l'ordre compte :
+
+1. **retirer le privilège.** `revoke update on public.children from
+authenticated`, puis le rendre **colonne par colonne** sauf
+   `reading_preferences`. Révoquer sans rendre aurait empêché un parent de
+   renommer son enfant : une panne, pas une sécurité ;
+2. **rendre la fonction `SECURITY DEFINER`.** Sans cela, l'appelant qui vient de
+   perdre le privilège ne pourrait pas écrire par la fonction non plus — on
+   aurait fermé les deux portes.
+
+Ce que `DEFINER` coûte, et comment c'est payé :
+
+- **la RLS ne garde plus l'écriture.** La filiation est donc vérifiée à la main,
+  par `and c.parent_id = auth.uid()` **dans le `where` de l'`UPDATE`**. Dans le
+  `where`, et non dans un `if` séparé : c'est ce qui conserve le comportement
+  décrit plus bas — zéro ligne touchée, `null` rendu, aucune exception qui
+  révélerait qu'un identifiant existe ;
+- **`set search_path = ''` cesse d'être une précaution** pour devenir une
+  obligation : sur une fonction `DEFINER`, un `search_path` libre laisse un
+  appelant détourner un nom non qualifié. Tous les noms du corps sont qualifiés ;
+- **qui peut appeler devient la vraie frontière.** `DEFINER` élève le privilège
+  de ses appelants, donc l'exécution reste refusée à `anon` et à `public`.
+
+Le piège du compte à la fois famille et équipe — la leçon de l'audit de la
+PR 18 — est toujours tenu, mais **par le prédicat et non plus par la RLS** :
+`children_select_staff` ouvre le `SELECT` sur tous les enfants à un
+administrateur, et c'est précisément pourquoi le `parent_id = auth.uid()` doit
+être écrit dans la fonction. Un `DEFINER` sans ce prédicat aurait transformé un
+droit de lecture élargi en droit d'écriture. C'est vérifié en pgTAP depuis un
+compte sans aucun lien de filiation.
 
 ### Pourquoi `null` plutôt qu'une exception quand rien n'est touché
 
@@ -186,8 +219,53 @@ d'autre : il n'avait aucun réglage à afficher.
   texte que personne ne lit encore.
 - iOS (I4) appelle la même fonction, avec les mêmes bornes, et n'a **aucune
   borne à porter en Swift**. C'est le but du lot.
+- **Le rôle `authenticated` perd `update` sur `children.reading_preferences`.**
+  C'est la conséquence qui change le statut de tout ce document : la règle n'est
+  plus seulement écrite, elle est **opposable**. Le privilège est rendu colonne
+  par colonne sur `id`, `parent_id`, `first_name`, `level_code`, `created_at` et
+  `avatar`. `parent_id` garde le sien à dessein : le trigger
+  `children_parent_is_immutable` refuse déjà le déplacement avec **OL007**, et
+  `90_consent_and_children.sql` vérifie ce code précis — retirer le privilège
+  remplacerait un refus parlant par un `42501` nu et casserait un test qui a
+  raison. `id` et `created_at` gardent le leur par périmètre : rien dans le
+  produit ne les écrit, et c'est noté ici plutôt que corrigé en passant.
 - Ce qui n'est pas fait ici : aucune migration de données. Les lignes existantes
-  ne sont pas réécrites, elles seront remises en forme au premier réglage.
+  ne sont pas réécrites, elles seront remises en forme au premier réglage —
+  **remises en forme, pas bornées** : une valeur hors bornes déjà stockée avant
+  cette migration ressort telle quelle si on ne la touche pas.
+
+## La version de la migration, et la barrière qui l'aurait dit
+
+Ce fichier s'est d'abord appelé `20261129100000_set_reading_preferences.sql`.
+Le lot 1 (PR 32) datait la sienne du même `20261129100000`, et le lot 2 du
+`20261129110000` : trois lots écrits le même jour dans trois branches séparées,
+chacun datant sa migration sans voir celle du voisin. Le jour où les lots 1 et 3
+auraient été tous deux sur `main`, `supabase db push` aurait échoué sur la
+version en double, et `deploy.yml` avec lui.
+
+La migration est donc renommée `20261129120000_set_reading_preferences.sql`,
+après celle du lot 2. **Cela ne contredit pas la règle « une migration ne se
+modifie pas après coup »** : cette règle existe pour empêcher un fichier de
+diverger de ce qui a déjà été appliqué quelque part. Celui-ci n'a été appliqué
+sur aucune base — ni en ligne, ni chez Ibrahima — et vit dans une branche non
+fusionnée. Le gel devient réel le jour où il arrive sur `main` ou touche une
+base ; à partir de là, une correction est une nouvelle migration.
+
+Une barrière est ajoutée à `scripts/check-no-hardcoded.mjs`
+(`version-de-migration-en-double`), lancée par `pnpm guards`, donc déjà dans
+`pnpm verify` et dans la CI. Elle est volontairement posée **là** et non dans
+`.github/workflows/ci.yml`, que la PR 33 réécrit de fond en comble : y toucher
+serait se fabriquer un conflit.
+
+Il faut être exact sur sa portée, parce qu'une barrière dont on surestime la
+couverture est pire qu'aucune : **elle ne lit que les fichiers de la branche où
+elle tourne**. Elle n'aurait donc **pas** attrapé cette collision sur la PR du
+lot 3 seule, où un seul des deux fichiers existe. Elle se déclenche au premier
+passage où les deux migrations sont réunies — sur `main`, après la première
+fusion — et `pnpm guards` y tourne **avant** le `db push` de `deploy.yml`. La
+collision est donc attrapée avant le déploiement, jamais pendant. Ce n'est pas
+la détection la plus précoce imaginable ; c'est celle qui ne laisse pas partir
+un `push` qui échouera.
 
 ## À vérifier plus tard
 

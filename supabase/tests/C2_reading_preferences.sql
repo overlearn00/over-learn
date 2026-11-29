@@ -23,7 +23,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(20);
+select plan(27);
 
 -- ------------------------------------------------------------- fixtures
 insert into auth.users (
@@ -336,6 +336,109 @@ select throws_ok(
 );
 
 reset role;
+
+-- --- H. LE CHEMIN DIRECT EST FERMÉ ----------------------------------------
+-- Le coeur de l'affaire. Sans ces assertions, tout ce fichier prouve seulement
+-- que la fonction se comporte bien QUAND ON PASSE PAR ELLE — et le commentaire
+-- « seule cette fonction écrit cette colonne » reste un souhait. Le rôle
+-- `authenticated` n'a plus le privilège UPDATE sur `reading_preferences`, donc
+-- un client modifié ne peut plus contourner les bornes ni les deux listes.
+set local role authenticated;
+select set_config(
+  'request.jwt.claims',
+  json_build_object(
+    'sub', '00000000-0000-4000-8000-0000000c2a01',
+    'role', 'authenticated',
+    'aal', 'aal1'
+  )::text,
+  true
+);
+
+-- Son propre enfant, et pourtant refusé : ce n'est pas la filiation qui
+-- bloque ici, c'est le privilège de colonne.
+select throws_ok(
+  $$update public.children
+       set reading_preferences = '{"size": 9, "font": "comic"}'::jsonb
+     where id = '00000000-0000-4000-8000-0000000c2c01'$$,
+  '42501',
+  null,
+  'Un parent ne peut plus écrire reading_preferences à la main, même chez lui'
+);
+
+-- Et la colonne n'a pas bougé sous la tentative. On vérifie l'ABSENCE des deux
+-- valeurs refusées plutôt qu'une valeur attendue : l'assertion reste vraie si
+-- l'ordre des sections précédentes change un jour.
+select ok(
+  (select reading_preferences ->> 'font' is distinct from 'comic'
+      and (reading_preferences -> 'size')::numeric is distinct from 9
+     from public.children
+    where id = '00000000-0000-4000-8000-0000000c2c01'),
+  'La tentative directe n''a rien écrit : ni la police hors liste, ni la taille hors bornes'
+);
+
+-- La révocation est CIBLÉE : un parent renomme toujours son enfant et corrige
+-- son niveau. Révoquer l'UPDATE sans rendre ces colonnes aurait été une panne,
+-- pas une sécurité.
+select lives_ok(
+  $$update public.children set first_name = 'Lina-Rose', level_code = 'cm1'
+     where id = '00000000-0000-4000-8000-0000000c2c01'$$,
+  'Mais il renomme son enfant et corrige son niveau comme avant'
+);
+
+-- Le trigger d'immuabilité garde toujours `parent_id`, et il parle : OL007, et
+-- non un 42501 nu. C'est pour cela que la colonne garde son privilège.
+select throws_ok(
+  $$update public.children
+       set parent_id = '00000000-0000-4000-8000-0000000c2a02'
+     where id = '00000000-0000-4000-8000-0000000c2c01'$$,
+  'OL007',
+  null,
+  'Déplacer un enfant reste refusé par le trigger, avec son code parlant'
+);
+
+-- Et la fonction, elle, écrit toujours : le privilège retiré à l'appelant ne
+-- lui retire rien, puisqu'elle est `SECURITY DEFINER`.
+select is(
+  (public.set_reading_preferences(
+     '00000000-0000-4000-8000-0000000c2c01', p_size => 1.45
+   ) ->> 'size')::numeric,
+  1.45::numeric,
+  'La fonction écrit toujours, elle : DEFINER ne dépend pas du privilège de l''appelant'
+);
+
+-- --- I. DEFINER N'A PAS OUVERT LE CLOISONNEMENT ---------------------------
+-- La question que `SECURITY DEFINER` pose : la RLS ne garde plus l'écriture,
+-- donc si le `and c.parent_id = auth.uid()` manquait du `where`, la fonction
+-- écrirait chez n'importe qui. On le vérifie depuis le compte de Nour, qui n'a
+-- aucun lien avec Sacha.
+reset role;
+set local role authenticated;
+select set_config(
+  'request.jwt.claims',
+  json_build_object(
+    'sub', '00000000-0000-4000-8000-0000000c2a03',
+    'role', 'authenticated',
+    'aal', 'aal1'
+  )::text,
+  true
+);
+
+select is(
+  public.set_reading_preferences(
+    '00000000-0000-4000-8000-0000000c2c04', p_size => 1.6, p_font => 'lexend'
+  ),
+  null::jsonb,
+  'Sous DEFINER, l''enfant d''un autre compte rend toujours null'
+);
+
+reset role;
+
+select is(
+  (select reading_preferences from public.children
+    where id = '00000000-0000-4000-8000-0000000c2c04'),
+  '{"size": 1.35, "line": 1.6, "letter": 0.02, "rate": 1.2, "font": "opendyslexic", "theme": "light"}'::jsonb,
+  'Et sa ligne est intacte : DEFINER n''a pas percé le cloisonnement'
+);
 
 select * from finish();
 rollback;
