@@ -6,11 +6,12 @@
     "dev": "next dev --port 3000",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint app lib components e2e e2e-lighthouse proxy.ts playwright.config.ts",
+    "lint": "eslint app lib components e2e e2e-fumee e2e-lighthouse proxy.ts playwright.config.ts playwright.fumee.config.ts",
     "typecheck": "tsc --noEmit",
     "e2e": "playwright test",
     "e2e:screens": "playwright test --config playwright.screens.config.ts",
     "e2e:webhook": "playwright test --config playwright.webhook.config.ts",
+    "e2e:fumee": "playwright test --config playwright.fumee.config.ts",
     "e2e:lighthouse": "playwright test --config playwright.lighthouse.config.ts"
   },
   "dependencies": {

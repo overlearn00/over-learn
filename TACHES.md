@@ -475,6 +475,63 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       connecté** (laissé hors périmètre de la PR 30) : deux boutons au contour
       côte à côte, dont un qui propose un compte à quelqu'un qui en a déjà un.
       À trancher — le masquer, ou le remplacer par autre chose
+- [x] 2026-12-02 — **PR 39 : le job `deploy` sautait avec la CI.** Depuis la
+      fusion de la PR 33, quatre exécutions de `Recette` (`52ff8e8`, `f5af6e3`,
+      `e5ef1a9`, `68da00d`) ont montré `ci=skipped`, `migrate=success`,
+      `deploy=SKIPPED` : la base de recette avait les lots 1 à 3, le web en
+      ligne était resté la construction de la PR 38. Rien n'était rouge — un job
+      sauté n'est pas un job en échec. Cause : la condition implicite d'un job
+      qui a des `needs` est `success()`, et `success()` exige que TOUS les jobs
+      en amont, de proche en proche, aient réussi ; le `ci` sauté deux rangs
+      plus haut sautait donc `deploy`, que `migrate` ait réussi ou non.
+      `deploy` porte désormais
+      `if: ${{ !cancelled() && needs.migrate.result == 'success' }}`.
+      `.github/forme-des-workflows.test.sh` gagne un sixième contrôle (tout job
+      qui dépend transitivement d'un job portant un `if` doit porter un `if`) —
+      vérifié dans les deux sens : il échoue sur l'ancien `deploy`, il passe sur
+      le nouveau. Et les DEUX tests de forme tournent maintenant dans le job
+      `quality` : ils ne vivaient qu'en local, lancés à la main, ce qui est
+      exactement pourquoi le défaut a survécu à quatre fusions. ADR 0056,
+      section « Correctif du 2026-12-02 ». Recette de la fusion : `ci=skipped`,
+      `migrate=success`, **`deploy=success`**, Vercel `READY` sur le
+      déploiement `--prod` de `ae75580`
+- [x] 2026-12-02 — **PR 40 : un test de fumée après le déploiement** (ADR 0060).
+      L'autre moitié du défaut de la PR 39 : rien n'était rouge, et les 143
+      parcours Playwright ne pouvaient pas le voir, parce qu'ils jouent le web
+      et la base DU MÊME commit sur une base jetable. Le décalage entre deux
+      versions leur est invisible par construction. Nouveau job `fumee` dans
+      `deploy.yml`, après `deploy`, qui joue sur le site réellement en ligne les
+      deux gestes que les lots 1 à 3 ont déplacés en Postgres : supprimer un
+      profil enfant (`delete_child`) et enregistrer une préférence de lecture
+      (`set_reading_preferences`). Le second était le plus traître — l'écran
+      enregistre sans bouton et sans attendre la réponse, donc un refus de la
+      base ne dit RIEN à l'enfant : le réglage s'applique dans l'aperçu et se
+      perd au rechargement. Quatre garde-fous : liste blanche d'adresses écrite
+      dans `playwright.fumee.config.ts` (pas une variable), aucune clé secrète
+      (le test ne voit que ce qu'un parent voit), il crée l'enfant `[QA]` qu'il
+      supprime, et un secret manquant est une ERREUR et non un saut. Un échec ne
+      défait rien : c'est une alarme, pas une barrière
+- [ ] **Poser les trois secrets du test de fumée** :
+      `FUMEE_PARENT_EMAIL`, `FUMEE_PARENT_PASSWORD`, `FUMEE_PARENT_PIN`, ceux de
+      la famille de test jetable, avec une place libre dans sa limite de profils
+      (`docs/environnements.md`). Tant qu'ils manquent, `fumee` échoue à chaque
+      fusion en les nommant — voulu, et sans effet sur la mise en ligne
+- [ ] **Le test de fumée n'a jamais tourné pour de vrai** : les trois
+      garde-fous de la configuration sont vérifiés (adresse absente, adresse
+      refusée, test découvert sur l'adresse autorisée), et `lint`, `typecheck`,
+      `guards` et `format:check` passent. Mais le parcours lui-même n'a été joué
+      ni en ligne (pas d'identifiants) ni en local (`supabase start` demande
+      l'accord d'Ibrahima, et le disque est sous le seuil). Ses sélecteurs sont
+      lus dans les écrans et repris des parcours existants, pas exécutés
+- [ ] **Recette manuelle de la PR 39, en ligne** : il reste à vérifier à la main
+      les deux parcours cassés par le décalage (supprimer un enfant `[QA]` avec
+      le code parental, et changer un réglage de lecture puis recharger). Il
+      faut l'adresse, le mot de passe et le code parental de la famille de test
+      jetable — `docs/brief-recette-manuelle.md` interdit de taper un mot de
+      passe sans Ibrahima
+- [ ] **PR 37 (I1 — fondations iOS) repassée en brouillon le 2026-12-02** :
+      aucun `xcodebuild test` joué, le dernier résultat consigné dans sa
+      description est `** TEST FAILED **`. La PR 36 était déjà en brouillon
 - [ ] **Trois couleurs à décider avec Aïda** (`/dev/couleurs`, fermée par
       défaut, `OVERLEARN_COLOUR_PREVIEW=enabled`) : l'or porte à la fois une
       matière et la réussite ; le mode sombre n'a qu'une seule surface teintée,
