@@ -776,6 +776,7 @@
   "error.OL066": "Le type de cet exercice ne peut plus changer : il a déjà été publié ou des élèves y ont déjà répondu. Créez un nouvel exercice et archivez celui-ci.",
   "error.OL067": "Ce profil n'est pas celui de votre compte.",
   "error.OL068": "Le mot de confirmation ne correspond pas.",
+  "error.OL069": "Le niveau demandé n'est pas celui de cet enfant. Changez-le dans son profil, ou laissez l'application le choisir.",
   "foundations.action.decreaseText": "Réduire le texte",
   "foundations.action.increaseText": "Agrandir le texte",
   "foundations.action.resetText": "Taille par défaut",

@@ -8,7 +8,7 @@ import type { AuthError, PostgrestError } from '@over-learn/db';
  * avec un nom de contrainte — et un parent n'a pas à le lire. On traduit donc
  * un CODE en clé `ui_strings`, et c'est la base qui porte la phrase.
  *
- * Les codes OL001…OL068 sont les nôtres : ils viennent des fonctions et des
+ * Les codes OL001…OL069 sont les nôtres : ils viennent des fonctions et des
  * triggers de la base, et ont chacun leur clé `error.OLxxx`.
  *
  * Un code faux à la suppression n'en a PAS : `delete_child` et `delete_account`
@@ -69,6 +69,10 @@ const OWN_CODES = new Set([
   // et le mot de confirmation ne correspond pas (ADR 0055).
   'OL067',
   'OL068',
+  // Une série ne s'ouvre pas sur un niveau qui n'est pas celui de l'enfant :
+  // le niveau vient de `children.level_code`, et un désaccord est refusé
+  // plutôt que remplacé en silence (`start_attempt_session`).
+  'OL069',
 ]);
 
 /** Codes GoTrue (authentification) et leur clé de texte. */
@@ -115,7 +119,7 @@ export function authErrorKey(error: AuthError | null): string {
 
 /**
  * Erreur levée par un appel `rpc` : PostgREST rend le SQLSTATE dans `code`.
- * Les exceptions de nos fonctions arrivent donc ici avec OL001…OL068 intacts.
+ * Les exceptions de nos fonctions arrivent donc ici avec OL001…OL069 intacts.
  */
 export function rpcErrorKey(error: { code?: string; message?: string } | null): string {
   if (!error) return 'error.generic';

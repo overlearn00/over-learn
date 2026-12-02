@@ -887,7 +887,7 @@ isOneToOne: false
 { Args: { "p_child_id": string,"p_message_key": string,"p_params"?: Json }; Returns: string
                            },
 "record_attempt":
-{ Args: { "p_choice_id"?: string,"p_client_elapsed_ms"?: number,"p_exercise_id": string,"p_hints_used"?: number,"p_item_index"?: number,"p_outcome"?: Database["public"]['Enums']["attempt_outcome"],"p_session_id": string }; Returns: Json
+{ Args: { "p_choice_id"?: string,"p_client_elapsed_ms"?: number,"p_exercise_id": string,"p_hints_used"?: number,"p_item_index"?: number,"p_outcome"?: Database["public"]['Enums']["attempt_outcome"],"p_session_id": string,"p_skip_if_unpublished"?: boolean }; Returns: Json
                            },
 "record_audit":
 { Args: { "p_action": string,"p_details"?: Json,"p_entity_id": string,"p_entity_type": string }; Returns: undefined

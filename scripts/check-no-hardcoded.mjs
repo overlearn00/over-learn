@@ -93,6 +93,13 @@ const NOW_ALLOWED_FILES = [
   // globale, et un compte de test décalé ne doit pas répondre à un exercice
   // non encore publié.
   'supabase/migrations/20261111141400_audit_hardening.sql',
+  // Lot 2 du brief « le SQL avant le Swift » (S5) : `record_attempt` est
+  // redéfinie pour sauter elle-même une question dépubliée
+  // (`p_skip_if_unpublished`). Elle reprend la même porte de publication, donc
+  // le même now() et la même raison — une publication est globale, et un compte
+  // de test décalé ne doit pas répondre à un exercice non encore publié. Les
+  // dates POSÉES sur la tentative viennent toujours d'app_now.
+  'supabase/migrations/20261129110000_skip_unpublished_and_level_from_child.sql',
   // Textes légaux, phase 3b : `publish_legal_document` horodate avec
   // l'horloge RÉELLE. Une publication de CGU est GLOBALE et juridiquement
   // opposable ; si elle suivait app_now, un compte de test décalé lirait un
