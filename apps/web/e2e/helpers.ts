@@ -30,6 +30,40 @@ export function adminClient(): SupabaseClient {
   return createClient(url, key, { auth: { persistSession: false } });
 }
 
+/**
+ * Un client Supabase CONNECTÉ COMME CE PARENT, et non avec la clé secrète.
+ *
+ * Pourquoi ce deuxième client existe : `app_now(p_parent_id)` ne rend l'heure
+ * décalée qu'à l'appelant qui EST ce parent, ou à un administrateur
+ * (`20261106120100_app_now_caller_check.sql`). Elle rend l'heure RÉELLE à tout
+ * autre appelant, sans un mot d'erreur — un test qui compare l'écran à cette
+ * valeur ne compare donc rien.
+ *
+ * Deux appelants sont exclus, pour deux raisons différentes :
+ *  - la CLÉ SECRÈTE : `auth.uid()` y est nul, et `is_staff()` y est faux ;
+ *  - un membre du staff connecté par MOT DE PASSE SEUL : depuis
+ *    `20261107150000_staff_mfa.sql`, `is_staff()` exige `aal2`, et un mot de
+ *    passe s'arrête à `aal1`. Monter un second facteur pour lire une heure
+ *    serait beaucoup de décor pour une seule assertion.
+ *
+ * Le parent, lui, passe par la première branche de la fonction, qui ne demande
+ * aucun second facteur. Ce client ne sert qu'à LIRE.
+ */
+export async function parentClient(email: string, password: string): Promise<SupabaseClient> {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  if (!url || !key) {
+    throw new Error(
+      'NEXT_PUBLIC_SUPABASE_URL et NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY sont requis.',
+    );
+  }
+
+  const client = createClient(url, key, { auth: { persistSession: false } });
+  const { error } = await client.auth.signInWithPassword({ email, password });
+  if (error) throw error;
+  return client;
+}
+
 export function uniqueEmail(prefix: string): string {
   return `${prefix}.${Date.now()}.${Math.floor(Math.random() * 1e6)}@overlearn.test`;
 }
