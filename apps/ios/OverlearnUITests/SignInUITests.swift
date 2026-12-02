@@ -75,11 +75,15 @@ final class SignInUITests: XCTestCase {
         // Pas de réseau nécessaire : ces phrases sont dans fallback.fr.json,
         // généré depuis la base. Si elles manquent, le traducteur rend une
         // chaîne vide — jamais la clé brute — et ce test le voit.
-        XCTAssertTrue(app.staticTexts["Se connecter"].exists)
+        // Un libellé de BOUTON s'annonce comme bouton, pas comme texte : le
+        // bouton est l'élément d'accessibilité, et le `Text` qu'il habille
+        // n'est pas exposé séparément. Les chercher dans `staticTexts` était
+        // la seule raison de l'échec — les cinq phrases étaient bien à l'écran.
+        XCTAssertTrue(app.buttons["Se connecter"].exists)
         XCTAssertTrue(app.staticTexts["Thème"].exists)
-        XCTAssertTrue(app.staticTexts["Automatique"].exists)
-        XCTAssertTrue(app.staticTexts["Clair"].exists)
-        XCTAssertTrue(app.staticTexts["Sombre"].exists)
+        XCTAssertTrue(app.buttons["Automatique"].exists)
+        XCTAssertTrue(app.buttons["Clair"].exists)
+        XCTAssertTrue(app.buttons["Sombre"].exists)
     }
 
     func testLesTroisThèmesSeChoisissent() {
@@ -94,14 +98,30 @@ final class SignInUITests: XCTestCase {
         }
     }
 
+    /// La cible tactile, à un centième de point près.
+    ///
+    /// La tolérance n'est pas une complaisance : la mise en page rend
+    /// `43.99999999999994` pour une contrainte de 44, parce qu'un flottant ne
+    /// retombe pas toujours sur un entier. Un bouton que la charte refuse est un
+    /// bouton qu'un enfant RATE — c'est-à-dire plus petit d'un point, pas de
+    /// six dix-millièmes de milliardième.
+    private func assertTouchTarget(
+        _ element: XCUIElement, _ what: String,
+        file: StaticString = #filePath, line: UInt = #line
+    ) {
+        XCTAssertGreaterThanOrEqual(
+            element.frame.height, 44 - 0.01,
+            "\(what) : cible tactile sous 44 points", file: file, line: line)
+    }
+
     func testLaCibleTactileDesBoutonsAtteint44Points() {
         // Règle dys de la charte, tenue par un token. Un bouton plus petit est
         // un bouton qu'un enfant rate.
         let app = launch()
         let submit = waitForSignIn(app)
-        XCTAssertGreaterThanOrEqual(submit.frame.height, 44)
+        assertTouchTarget(submit, "bouton-connexion")
         for identifier in ["theme-automatic", "theme-light", "theme-dark"] {
-            XCTAssertGreaterThanOrEqual(element(app, identifier).frame.height, 44)
+            assertTouchTarget(element(app, identifier), identifier)
         }
     }
 }

@@ -36,11 +36,6 @@ struct ThemePickerView: View {
                                 .frame(maxWidth: .infinity)
                                 .frame(minHeight: OverLearnSize.touchTarget)
                         }
-                        // L'identifiant est posé SUR LE BOUTON, avant l'habillage :
-                        // posé après `.background(...)`, il atterrissait sur un
-                        // conteneur que XCUITest ne rend pas, et la suite ne
-                        // trouvait plus les trois boutons de thème.
-                        .accessibilityIdentifier("theme-\(setting.rawValue)")
                         .buttonStyle(.plain)
                         .foregroundStyle(
                             OverLearnTheme.color(
@@ -59,6 +54,13 @@ struct ThemePickerView: View {
                         // les trois boutons s'annoncent à l'identique.
                         .accessibilityAddTraits(
                             theme.setting == setting ? [.isButton, .isSelected] : .isButton)
+                        // L'IDENTIFIANT EST POSÉ EN DERNIER, sur la vue que
+                        // XCUITest rend vraiment. Posé en premier, avant
+                        // `.buttonStyle` et `.background`, il restait sur une
+                        // vue interne que l'arbre d'accessibilité n'expose pas :
+                        // les trois boutons étaient à l'écran, et
+                        // `theme-dark` n'existait pour personne.
+                        .accessibilityIdentifier("theme-\(setting.rawValue)")
                     }
                 }
 
@@ -69,6 +71,10 @@ struct ThemePickerView: View {
                         OverLearnTypography.leadingBody, size: OverLearnTypography.textMeta)
             }
         }
-        .accessibilityIdentifier("reglage-theme")
+        // PAS D'IDENTIFIANT SUR LA CARTE. Posé ici, il DESCENDAIT sur les trois
+        // boutons qu'elle contient et remplaçait le leur : l'arbre
+        // d'accessibilité ne montrait que trois boutons `reglage-theme`, et
+        // `theme-dark` n'existait pour personne. Les identifiants des boutons
+        // sont ce que la suite cherche ; celui de la carte ne servait à rien.
     }
 }
