@@ -29,6 +29,12 @@
 #      (`github.event.pull_request.draft`). Mode gratuit, ADR 0057 — un job
 #      ajouté sans elle tournerait sur chaque poussée d'un brouillon. Il ne
 #      casserait rien de visible : il dépenserait, en silence, le quota du mois.
+#   6. tout job qui dépend — DE PROCHE EN PROCHE — d'un job sautable (un job
+#      qui porte un `if`) porte lui-même un `if` explicite. C'est le défaut du
+#      2026-12-02 : `deploy` n'avait que `needs: migrate`, sa condition
+#      implicite `success()` regardait TOUT l'amont, y voyait le `ci` sauté de
+#      l'ADR 0056, et sautait. Quatre fusions ont migré la base sans jamais
+#      mettre l'application en ligne, en vert, sans une ligne d'erreur.
 #
 # Portée : le contrôle suit l'indentation de ces deux fichiers — jobs à deux
 # espaces, étapes à six — celle que `pnpm format:check` impose déjà. Un
@@ -173,9 +179,138 @@ else
   printf '  ok   tous les jobs sautent sur un brouillon (%s mentions)\n' "$gardes"
 fi
 
+# -----------------------------------------------------------------------------
+# 6. UN JOB EN AVAL D'UN JOB SAUTABLE DOIT PORTER SON PROPRE `if`.
+#
+# La règle de GitHub, et c'est elle qui a mordu : la condition implicite d'un
+# job qui a des `needs` est `success()`, et `success()` est vrai quand TOUS les
+# jobs en amont — de proche en proche, pas seulement les `needs` directs — ont
+# réussi. Un seul job sauté quelque part en amont suffit donc à sauter tout
+# l'aval qui n'a pas écrit sa condition.
+#
+# Un job est tenu pour SAUTABLE dès qu'il porte un `if` : on ne cherche pas à
+# évaluer l'expression, on constate qu'elle existe. C'est volontairement large,
+# et c'est le bon sens du contrôle — un `if` qui ne saute jamais n'existe pas.
+#
+# Le contrôle ne signale que les jobs qui ont des `needs` : un job racine n'a
+# pas d'amont, son absence de `if` ne regarde personne.
+#
+# Dans le programme `awk` : `besoins[j]` liste les `needs` directs,
+# `ancetres[j]` leur fermeture transitive, calculée par points fixes (au plus
+# un tour par job, donc toujours terminale). Les trois écritures de `needs`
+# acceptées par GitHub sont lues : `needs: a`, `needs: [a, b]`, et la liste à
+# tirets sur les lignes suivantes.
+# -----------------------------------------------------------------------------
+sans_if=0
+
+for fichier in "$ici"/workflows/*.yml; do
+  nom="$(basename "$fichier")"
+  printf 'Conditions en aval dans %s\n' "$nom"
+
+  sortie="$(
+    awk -v nom="$nom" '
+      function ajouter(j, texte,   i, m, morceaux) {
+        gsub(/[][",]/, " ", texte)
+        m = split(texte, morceaux, /[[:space:]]+/)
+        for (i = 1; i <= m; i++)
+          if (morceaux[i] != "")
+            besoins[j] = besoins[j] " " morceaux[i]
+      }
+
+      /^jobs:[[:space:]]*$/ { dans_jobs = 1; next }
+
+      dans_jobs && /^  [A-Za-z_][A-Za-z0-9_-]*:[[:space:]]*$/ {
+        job = $0
+        gsub(/[: ]/, "", job)
+        n++
+        ordre[n] = job
+        ligne[job] = NR
+        liste = ""
+        next
+      }
+
+      dans_jobs && job != "" && /^    if:/ { a_if[job] = 1; liste = ""; next }
+
+      dans_jobs && job != "" && /^    needs:/ {
+        reste = $0
+        sub(/^    needs:[[:space:]]*/, "", reste)
+        if (reste == "")
+          liste = "oui"
+        else {
+          ajouter(job, reste)
+          liste = ""
+        }
+        next
+      }
+
+      liste == "oui" && /^      - / {
+        valeur = $0
+        sub(/^      - /, "", valeur)
+        ajouter(job, valeur)
+        next
+      }
+
+      dans_jobs && /^    [A-Za-z_][A-Za-z0-9_-]*:/ { liste = "" }
+
+      END {
+        # Fermeture transitive des `needs`, par points fixes.
+        for (tour = 0; tour <= n; tour++) {
+          bouge = 0
+          for (i = 1; i <= n; i++) {
+            j = ordre[i]
+            m = split(besoins[j], directs, /[[:space:]]+/)
+            for (k = 1; k <= m; k++) {
+              p = directs[k]
+              if (p == "") continue
+              if (index(ancetres[j], " " p " ") == 0) {
+                ancetres[j] = ancetres[j] " " p " "
+                bouge = 1
+              }
+              m2 = split(ancetres[p], plusloin, /[[:space:]]+/)
+              for (k2 = 1; k2 <= m2; k2++) {
+                q = plusloin[k2]
+                if (q == "") continue
+                if (index(ancetres[j], " " q " ") == 0) {
+                  ancetres[j] = ancetres[j] " " q " "
+                  bouge = 1
+                }
+              }
+            }
+          }
+          if (!bouge) break
+        }
+
+        for (i = 1; i <= n; i++) {
+          j = ordre[i]
+          if (a_if[j]) continue
+          if (besoins[j] == "") continue
+          coupables = ""
+          m = split(ancetres[j], amont, /[[:space:]]+/)
+          for (k = 1; k <= m; k++) {
+            q = amont[k]
+            if (q == "" || !a_if[q]) continue
+            if (index(" " coupables " ", " " q " ") > 0) continue
+            coupables = coupables (coupables == "" ? "" : ", ") q
+          }
+          if (coupables != "")
+            printf "  SANS IF  %s:%d  job `%s` dépend de `%s` (sautable) sans porter de `if` explicite : `success()` le sautera aussi\n", nom, ligne[j], j, coupables
+        }
+      }
+    ' "$fichier"
+  )"
+
+  if [ -n "$sortie" ]; then
+    printf '%s\n' "$sortie"
+    sans_if=$((sans_if + 1))
+  else
+    printf "  ok   aucun job en aval d'un job sautable sans condition propre\n"
+  fi
+done
+
 echo
-if [ "$echecs" -eq 0 ] && [ "$sans_garde" -eq 0 ]; then
-  echo 'Les deux workflows sont bien formés, et ci.yml garde ses brouillons.'
+if [ "$echecs" -eq 0 ] && [ "$sans_garde" -eq 0 ] && [ "$sans_if" -eq 0 ]; then
+  echo 'Les deux workflows sont bien formés, ci.yml garde ses brouillons, et'
+  echo 'aucun job en aval ne compte sur `success()` pour décider à sa place.'
   exit 0
 fi
 if [ "$echecs" -gt 0 ]; then
@@ -184,5 +319,11 @@ fi
 if [ "$sans_garde" -gt 0 ]; then
   echo 'Un job sans garde de brouillon : il tournera sur chaque poussée, et'
   echo 'dépensera des minutes que le mode gratuit refuse de dépenser.'
+fi
+if [ "$sans_if" -gt 0 ]; then
+  echo 'Un job en aval sans `if` explicite : un job sauté en amont le sautera'
+  echo 'en silence, en vert. Écrire la condition en entier, par exemple'
+  echo '`if: ${{ !cancelled() && needs.X.result == <<success>> }}`, guillemets'
+  echo 'simples à la place des chevrons.'
 fi
 exit 1

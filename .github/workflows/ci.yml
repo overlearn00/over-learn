@@ -213,6 +213,17 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # Les deux contrôles mécaniques des fichiers de workflow, en premier :
+      # ils ne demandent ni `pnpm install` ni dépendance, ils coûtent une
+      # seconde, et ils portent des défauts que personne ne voit en relisant.
+      # Jusqu'ici ils ne vivaient qu'en local, lancés à la main — c'est
+      # précisément pour cela que le `deploy` sans `if` du 2026-12-02 a pu
+      # passer quatre fusions. Un test qui n'est jamais lancé ne garde rien.
+      - name: Forme des workflows et filtre de chemins
+        run: |
+          bash .github/forme-des-workflows.test.sh
+          bash .github/filtre-chemins.test.sh
+
       - uses: pnpm/action-setup@v6
         with:
           version: 12.16.1

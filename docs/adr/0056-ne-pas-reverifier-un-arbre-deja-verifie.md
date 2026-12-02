@@ -276,3 +276,39 @@ Posés ici pour qu'on ne les redécouvre pas, et qu'on ne les tire pas par réfl
 4. **Cacher `node_modules` entre jobs.** `setup-node` avec `cache: pnpm` le fait
    déjà ; l'installation n'est pas le poste coûteux, les 143 parcours
    Playwright le sont.
+
+## Correctif du 2026-12-02 : `success()` regarde tout l'amont
+
+Le saut de vérification décrit ici a eu un effet de bord qu'on n'avait pas vu,
+et qui a tenu quatre fusions (#33, #32, #34, #35) : **la base était migrée,
+l'application ne partait jamais en ligne**, et l'exécution était verte.
+
+La cause est une règle de GitHub Actions. La condition implicite d'un job qui a
+des `needs` est `success()`, et `success()` n'est pas « mes `needs` directs ont
+réussi » : il est vrai quand **tous les jobs en amont, de proche en proche**, ont
+réussi. Dans `deploy.yml` :
+
+- `ci` est sauté dès qu'un marqueur existe — c'est tout l'objet de cet ADR ;
+- `migrate` s'en protège, puisqu'il porte `needs.ci.result == 'skipped'` dans son
+  propre `if`, et il tournait bien ;
+- `deploy` n'avait que `needs: migrate`. Son `success()` implicite remontait
+  jusqu'à `ci`, le voyait sauté, et sautait `deploy` aussi.
+
+Rien n'était rouge : un job sauté n'est pas un job en échec. Le symptôme s'est vu
+côté produit, pas côté CI — les écrans de l'application appelaient encore des
+fonctions SQL que les lots 1 à 3 avaient remplacées.
+
+Deux changements :
+
+1. `deploy` porte sa condition en entier,
+   `if: ${{ !cancelled() && needs.migrate.result == 'success' }}` : seul le
+   résultat de `migrate` décide ;
+2. `.github/forme-des-workflows.test.sh` gagne un sixième contrôle — **tout job
+   qui dépend, transitivement, d'un job portant un `if` doit porter un `if`** —
+   et les deux tests de forme sont désormais lancés par le job `quality`. Ils ne
+   vivaient qu'en local, à la main : c'est exactement pour cela que le défaut a
+   survécu à quatre fusions. Un test qui n'est jamais lancé ne garde rien.
+
+La leçon généralise celle de la section précédente : dans un workflow où un job
+peut être sauté volontairement, **aucun job en aval ne doit laisser `success()`
+décider à sa place**.

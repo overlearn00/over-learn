@@ -237,6 +237,22 @@ jobs:
   # ---------------------------------------------------------------------------
   deploy:
     needs: migrate
+    # Ce `if` n'est pas une redondance du `needs`, et son absence a coûté
+    # quatre fusions mises en ligne nulle part (#32, #34, #35 et la fusion de
+    # #33 elle-même).
+    #
+    # La condition implicite d'un job qui a des `needs` est `success()`, et
+    # `success()` ne regarde PAS seulement les `needs` directs : il est vrai
+    # quand TOUS les jobs en amont, de proche en proche, ont réussi. Or `ci`
+    # est sauté dès que l'arbre est déjà vérifié (ADR 0056). `migrate` s'en
+    # protège avec son propre `if` et tourne ; `deploy`, lui, n'avait que le
+    # `needs`, donc `success()` voyait un `ci` sauté deux rangs plus haut et le
+    # sautait aussi. Résultat : base migrée, application jamais déployée —
+    # exactement l'écart que l'ADR 0040 interdit, mais dans l'autre sens.
+    #
+    # Écrit ainsi, seul le résultat de `migrate` décide. `.github/forme-des-workflows.test.sh`
+    # échoue désormais sur un job qui dépend d'un job sautable sans `if` explicite.
+    if: ${{ !cancelled() && needs.migrate.result == 'success' }}
     runs-on: ubuntu-latest
     # Le 2026-11-08, ce job a tourné SIX HEURES avant que GitHub ne le tue.
     # `vercel deploy` attend par défaut la fin de la construction, et une
