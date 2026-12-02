@@ -222,13 +222,21 @@ d'autre : il n'avait aucun réglage à afficher.
 - **Le rôle `authenticated` perd `update` sur `children.reading_preferences`.**
   C'est la conséquence qui change le statut de tout ce document : la règle n'est
   plus seulement écrite, elle est **opposable**. Le privilège est rendu colonne
-  par colonne sur `id`, `parent_id`, `first_name`, `level_code`, `created_at` et
-  `avatar`. `parent_id` garde le sien à dessein : le trigger
-  `children_parent_is_immutable` refuse déjà le déplacement avec **OL007**, et
-  `90_consent_and_children.sql` vérifie ce code précis — retirer le privilège
-  remplacerait un refus parlant par un `42501` nu et casserait un test qui a
-  raison. `id` et `created_at` gardent le leur par périmètre : rien dans le
-  produit ne les écrit, et c'est noté ici plutôt que corrigé en passant.
+  par colonne, et **uniquement** sur les trois colonnes qu'un parent modifie
+  depuis un écran : `first_name`, `level_code` et `avatar`.
+  `id`, `parent_id` et `created_at` ne sont pas rendues. La première version de
+  ce lot les gardait pour préserver le refus parlant **OL007** du trigger
+  `children_parent_is_immutable`, vérifié par `90_consent_and_children.sql`.
+  C'était le mauvais arbitrage : un privilège d'écriture qu'aucun écran
+  n'emploie reste une porte ouverte dans une table de mineurs, et le confort
+  d'un message d'erreur ne le paie pas. Le refus arrive donc plus tôt, au
+  privilège, et il est nu (`42501`). Le trigger n'est pas pour autant sans
+  couverture : il garde toujours les rôles qui ont le privilège
+  (`service_role`, les semences, l'admin), et `C2_reading_preferences.sql`
+  (section H bis) vérifie son **OL007** depuis un tel rôle. La liste exacte des
+  colonnes rendues est en outre épinglée par `has_column_privilege` (section
+  H ter) : une migration future qui réaccorderait `parent_id` fait échouer la
+  CI avant d'atteindre une base.
 - Ce qui n'est pas fait ici : aucune migration de données. Les lignes existantes
   ne sont pas réécrites, elles seront remises en forme au premier réglage —
   **remises en forme, pas bornées** : une valeur hors bornes déjà stockée avant

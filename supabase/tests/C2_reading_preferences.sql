@@ -23,7 +23,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(27);
+select plan(31);
 
 -- ------------------------------------------------------------- fixtures
 insert into auth.users (
@@ -385,15 +385,28 @@ select lives_ok(
   'Mais il renomme son enfant et corrige son niveau comme avant'
 );
 
--- Le trigger d'immuabilité garde toujours `parent_id`, et il parle : OL007, et
--- non un 42501 nu. C'est pour cela que la colonne garde son privilège.
+-- Déplacer un enfant : le client n'a plus le privilège sur `parent_id`, donc
+-- le refus arrive au privilège et il est nu. On préfère ce 42501 au refus
+-- parlant du trigger : aucun écran ne déplace un enfant, et un privilège que
+-- personne n'emploie est une porte ouverte dans une table de mineurs. La
+-- phrase OL007 n'est pas perdue pour autant — elle garde les rôles qui, eux,
+-- ont le privilège, et la section H bis le vérifie.
 select throws_ok(
   $$update public.children
        set parent_id = '00000000-0000-4000-8000-0000000c2a02'
      where id = '00000000-0000-4000-8000-0000000c2c01'$$,
-  'OL007',
+  '42501',
   null,
-  'Déplacer un enfant reste refusé par le trigger, avec son code parlant'
+  'Déplacer un enfant est refusé dès le privilège de colonne, côté client'
+);
+
+-- `id` et `created_at` non plus : ni l'un ni l'autre n'est écrit par un écran.
+select throws_ok(
+  $$update public.children set created_at = '2020-01-01T00:00:00Z'
+     where id = '00000000-0000-4000-8000-0000000c2c01'$$,
+  '42501',
+  null,
+  'Et il ne réécrit pas la date de création du profil'
 );
 
 -- Et la fonction, elle, écrit toujours : le privilège retiré à l'appelant ne
@@ -404,6 +417,47 @@ select is(
    ) ->> 'size')::numeric,
   1.45::numeric,
   'La fonction écrit toujours, elle : DEFINER ne dépend pas du privilège de l''appelant'
+);
+
+-- --- H bis. LA PHRASE OL007 GARDE ENCORE LES RÔLES PRIVILÉGIÉS ------------
+-- Le privilège retiré au client ne retire rien au trigger. Pour un rôle qui a
+-- le privilège — `service_role`, une semence, l'admin — le déplacement est
+-- toujours refusé, et avec son code parlant. Sans cette assertion, retirer la
+-- colonne du grant aurait silencieusement laissé le trigger sans couverture
+-- par ce fichier.
+reset role;
+
+select throws_ok(
+  $$update public.children
+       set parent_id = '00000000-0000-4000-8000-0000000c2a02'
+     where id = '00000000-0000-4000-8000-0000000c2c01'$$,
+  'OL007',
+  null,
+  'Pour un rôle privilégié, le trigger refuse toujours, et il parle (OL007)'
+);
+
+-- --- H ter. LA LISTE DES COLONNES RENDUES EST ÉPINGLÉE --------------------
+-- Les deux assertions ci-dessus décrivent un comportement ; celles-ci
+-- décrivent le privilège lui-même. Une migration future qui réaccorderait
+-- `parent_id` « pour retrouver le refus parlant » ferait échouer la CI ici,
+-- avant d'atteindre une base de production.
+select ok(
+  (select bool_and(
+            pg_catalog.has_column_privilege(
+              'authenticated', 'public.children', c, 'UPDATE'
+            ))
+     from unnest(array['first_name', 'level_code', 'avatar']) as c),
+  'authenticated garde l''UPDATE sur les trois colonnes qu''un parent modifie'
+);
+
+select ok(
+  (select bool_and(
+            not pg_catalog.has_column_privilege(
+              'authenticated', 'public.children', c, 'UPDATE'
+            ))
+     from unnest(array['id', 'parent_id', 'created_at', 'reading_preferences'])
+          as c),
+  'et il ne l''a sur aucune autre : ni id, ni parent_id, ni created_at, ni reading_preferences'
 );
 
 -- --- I. DEFINER N'A PAS OUVERT LE CLOISONNEMENT ---------------------------

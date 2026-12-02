@@ -258,20 +258,25 @@ grant execute on function public.set_reading_preferences(
 -- donc jusqu'ici un client modifié écrivait `reading_preferences` à la main et
 -- la fonction ci-dessus n'était qu'une politesse.
 --
--- On révoque l'UPDATE de table, puis on le rend COLONNE PAR COLONNE, sauf
--- `reading_preferences`. Révoquer l'UPDATE sans le rendre aurait empêché un
--- parent de renommer son enfant ou de corriger son niveau : ce n'est pas une
--- sécurité, c'est une panne.
+-- On révoque l'UPDATE de table, puis on ne rend QUE les trois colonnes qu'un
+-- parent modifie vraiment : `first_name` et `level_code` (l'écran des profils
+-- enfants) et `avatar` (l'écran avatar). Révoquer l'UPDATE sans rendre ces
+-- trois-là aurait empêché un parent de renommer son enfant ou de corriger son
+-- niveau : ce n'est pas une sécurité, c'est une panne.
 --
--- Pourquoi `parent_id` GARDE son privilège, alors qu'un parent n'a rien à y
--- écrire : le trigger `children_parent_is_immutable` refuse déjà le
--- déplacement avec OL007, et `90_consent_and_children.sql` vérifie ce code
--- précis. Retirer le privilège changerait ce refus parlant en un 42501 nu, et
--- ferait échouer un test qui a raison. La garde existe, elle est à sa place.
+-- `reading_preferences` n'est pas rendue : elle s'écrit par la fonction
+-- ci-dessus, et par elle seule. C'est tout l'objet de ce fichier.
 --
--- `id` et `created_at` restent accordés pour la même raison de périmètre : les
--- toucher ne relève pas de ce déplacement. Rien dans le produit ne les écrit,
--- et c'est noté comme tel plutôt que corrigé en passant.
+-- `id`, `parent_id` et `created_at` ne sont pas rendues non plus. Aucun écran
+-- ne les écrit, et un privilège que personne n'emploie n'est pas un détail de
+-- périmètre : c'est une porte laissée ouverte dans une table d'enfants
+-- mineurs. Le trigger `children_parent_is_immutable` garde toujours le
+-- déplacement d'un profil avec son code parlant OL007 — pour les rôles qui,
+-- eux, ont le privilège : `service_role`, les semences, l'admin. Côté client,
+-- le refus arrive désormais plus tôt, au privilège, et il est nu : 42501.
+-- Les deux refus sont vérifiés en pgTAP, et la liste exacte des colonnes
+-- rendues est épinglée par `has_column_privilege`, pour qu'une migration
+-- future qui réaccorderait `parent_id` fasse échouer la CI.
 --
 -- `service_role` n'est pas concerné : il contourne ces privilèges, et c'est
 -- lui qui sert les semences et l'admin.
@@ -279,7 +284,7 @@ grant execute on function public.set_reading_preferences(
 
 revoke update on public.children from authenticated;
 
-grant update (id, parent_id, first_name, level_code, created_at, avatar)
+grant update (first_name, level_code, avatar)
   on public.children to authenticated;
 
 comment on column public.children.reading_preferences is
