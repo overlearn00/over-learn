@@ -24,7 +24,7 @@ struct ConfigTests {
         #expect(config.publishableKey == "sb_publishable_xxx")
     }
 
-    @Test("un argument de lancement remplace la valeur de l'Info.plist, en DEBUG seulement")
+    @Test("un argument de lancement remplace la valeur de l'Info.plist, en DEBUG")
     func overrides() throws {
         let bundle = FakeBundle()
         bundle.values = [
@@ -42,18 +42,32 @@ struct ConfigTests {
             // l'application sans projet Supabase joignable.
             #expect(config.supabaseURL.host() == "autre.supabase.co")
         #else
-            // EN RELEASE, LE CHEMIN N'EXISTE PAS. Une application signée et
-            // installée ne se laisse pas pointer vers une autre base par un
-            // argument de lancement ou une clé des réglages : le parent y
-            // entrerait son adresse et son mot de passe chez quelqu'un
-            // d'autre. Ce test est la raison pour laquelle la suite se joue
-            // AUSSI en Release (`xcodebuild -configuration Release test`) :
-            // joué seulement en DEBUG, il ne garderait rien.
             #expect(config.supabaseURL.host() == "recette.supabase.co")
         #endif
 
         // Ce qui n'est pas remplacé vient toujours de l'Info.plist.
         #expect(config.publishableKey == "sb_publishable_recette")
+    }
+
+    @Test("le remplacement écarté, la valeur du paquet gagne : c'est le Release")
+    func overrideSourceDiscarded() throws {
+        // CE TEST EST LE COMPORTEMENT D'UN RELEASE, joué en DEBUG. Le
+        // remplacement est bien posé dans les réglages, et il ne peut rien :
+        // `honouringOverrides` à faux écarte la source, exactement comme le
+        // fait le drapeau de compilation dans un paquet signé.
+        let bundle = FakeBundle()
+        bundle.values = [
+            OverlearnConfig.urlKey: "https://recette.supabase.co",
+            OverlearnConfig.publishableKeyKey: "sb_publishable_recette",
+        ]
+        let defaults = UserDefaults(suiteName: "fr.overlearn.tests.config.release")!
+        defaults.removePersistentDomain(forName: "fr.overlearn.tests.config.release")
+        defaults.set("https://ailleurs.supabase.co", forKey: OverlearnConfig.urlKey)
+
+        let config = try OverlearnConfig.fromBundle(
+            bundle, overrides: defaults, honouringOverrides: false
+        )
+        #expect(config.supabaseURL.host() == "recette.supabase.co")
     }
 
     @Test("la compilation dit elle-même si le remplacement est écouté")

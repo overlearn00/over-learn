@@ -66,9 +66,8 @@ public struct OverlearnConfig: Sendable, Equatable {
      dépendre d'un projet Supabase joignable, et un essai contre une autre base
      sans modifier l'`xcconfig`.
 
-     IL N'EXISTE QU'EN DEBUG, et le `#if` ci-dessous est la seule raison pour
-     laquelle on peut l'écrire ainsi. Les deux valeurs sont bien publiques, mais
-     ce n'est pas la question : un argument de lancement, ou une clé écrite dans
+     IL N'EXISTE QU'EN DEBUG. Les deux valeurs sont bien publiques, mais ce
+     n'est pas la question : un argument de lancement, ou une clé écrite dans
      les réglages de l'application, suffirait à faire parler une application
      INSTALLÉE à une autre base que la nôtre. Un parent y entrerait son adresse
      électronique et son mot de passe, et nous aurions construit nous-mêmes
@@ -80,13 +79,24 @@ public struct OverlearnConfig: Sendable, Equatable {
      fonctionner, et le parent ne saurait pas pourquoi.
      */
     public static func fromBundle(
-        _ bundle: Bundle = .main, overrides: UserDefaults? = .standard
+        _ bundle: Bundle = .main,
+        overrides: UserDefaults? = .standard,
+        honouringOverrides: Bool = OverlearnConfig.honoursEnvironmentOverrides
     ) throws -> OverlearnConfig {
+        // LA PORTE SE FERME ICI, EN UNE LIGNE. En Release, la source de
+        // remplacement est écartée avant d'être lue une seule fois.
+        //
+        // `honouringOverrides` a pour valeur par défaut le drapeau de
+        // compilation : un appel ordinaire, dans l'application, ne peut donc
+        // pas rouvrir la porte en Release. Le paramètre existe pour que la
+        // suite puisse jouer EN DEBUG le comportement d'un Release — sans lui,
+        // la garantie ne serait vérifiée que par une exécution en
+        // configuration Release, et elle ne le serait donc jamais.
+        let source = honouringOverrides ? overrides : nil
+
         func value(_ key: String) -> String? {
-            #if DEBUG
-                let overridden = overrides?.string(forKey: key)
-                if let overridden, !overridden.isEmpty { return overridden }
-            #endif
+            let overridden = source?.string(forKey: key)
+            if let overridden, !overridden.isEmpty { return overridden }
             let fromBundle = bundle.object(forInfoDictionaryKey: key) as? String
             return (fromBundle?.isEmpty == false) ? fromBundle : nil
         }

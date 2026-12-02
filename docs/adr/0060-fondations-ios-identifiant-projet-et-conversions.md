@@ -126,9 +126,16 @@ autre base que la nôtre — et un parent y aurait saisi son adresse électroniq
 et son mot de passe. Le chemin est donc fermé par `#if DEBUG`. En Release, la
 configuration ne peut venir que de l'`Info.plist`, donc de l'`xcconfig` compilé
 dans le paquet. `OverlearnConfig.honoursEnvironmentOverrides` expose la
-garantie pour qu'elle soit **vérifiable** plutôt que seulement écrite, et
-`ConfigTests` l'affirme des deux côtés du `#if` — ce qui n'a de valeur que si la
-suite se joue aussi en configuration Release.
+garantie pour qu'elle soit **vérifiable** plutôt que seulement écrite.
+
+Et elle est vérifiée **en DEBUG**, ce qui n'allait pas de soi : un `#if` ne se
+teste pas depuis la configuration qu'il exclut. `fromBundle` prend donc un
+paramètre `honouringOverrides` dont la valeur par défaut **est** le drapeau de
+compilation. Un appel ordinaire ne peut pas rouvrir la porte en Release, et la
+suite peut jouer le comportement d'un Release sans se jouer en Release :
+`ConfigTests` pose un remplacement dans les réglages, passe `false`, et exige la
+valeur du paquet. Sans ce paramètre, la garantie n'aurait été affirmée que par
+une exécution en configuration Release — donc jamais.
 
 C'est aussi pourquoi `DEBUG` est posé explicitement par configuration dans
 `project.yml` : XcodeGen le ferait par défaut pour une configuration de type
