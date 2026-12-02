@@ -110,12 +110,29 @@ les clés App Store Connect `.p8`, les profils de provisionnement.
 (`OVERLEARN_SLASH = /`). C'est le piège le plus connu du format, il ne se voit
 qu'à l'exécution, et il est écrit en commentaire dans le fichier lui-même.
 
-**Un remplacement par argument de lancement** complète le dispositif :
-`OverlearnConfig` lit d'abord `UserDefaults` (donc `-OLSupabaseURL …` au
-lancement), puis l'`Info.plist`. Il sert à deux choses et à rien d'autre : la
-suite XCUITest, qui doit pouvoir lancer l'application **sans projet Supabase
-joignable**, et un essai contre une autre base sans toucher au fichier. Rien de
-secret ne passe par ce chemin, puisque les deux valeurs sont publiques.
+**Un remplacement par argument de lancement, en DEBUG seulement**, complète le
+dispositif : `OverlearnConfig` lit d'abord `UserDefaults` (donc
+`-OLSupabaseURL …` au lancement), puis l'`Info.plist`. Il sert à deux choses et
+à rien d'autre : la suite XCUITest, qui doit pouvoir lancer l'application **sans
+projet Supabase joignable**, et un essai contre une autre base sans toucher au
+fichier.
+
+La première version de ce lot le laissait actif dans **toutes** les
+compilations, au motif que les deux valeurs sont publiques. Ce n'était pas la
+bonne question. Le risque n'est pas la fuite d'un secret, c'est l'**orientation**
+de l'application : un argument de lancement, ou une clé écrite dans les réglages
+d'une application installée, suffisait à faire parler un paquet signé à une
+autre base que la nôtre — et un parent y aurait saisi son adresse électronique
+et son mot de passe. Le chemin est donc fermé par `#if DEBUG`. En Release, la
+configuration ne peut venir que de l'`Info.plist`, donc de l'`xcconfig` compilé
+dans le paquet. `OverlearnConfig.honoursEnvironmentOverrides` expose la
+garantie pour qu'elle soit **vérifiable** plutôt que seulement écrite, et
+`ConfigTests` l'affirme des deux côtés du `#if` — ce qui n'a de valeur que si la
+suite se joue aussi en configuration Release.
+
+C'est aussi pourquoi `DEBUG` est posé explicitement par configuration dans
+`project.yml` : XcodeGen le ferait par défaut pour une configuration de type
+`debug`, mais une garantie de sécurité ne se repose pas sur un défaut d'outil.
 
 ## Décision 4 — Les polices embarquées sont les `.woff2` du web, et c'est un écart assumé à l'ADR 0052
 
