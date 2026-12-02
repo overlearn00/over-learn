@@ -1,7 +1,7 @@
 'use server';
 
 import { redirect } from 'next/navigation';
-import { dbErrorKey } from '@/lib/errors';
+import { dbErrorKey, rpcErrorKey } from '@/lib/errors';
 import { internalPath } from '@/lib/safe-next';
 import { readPreferences } from '@/lib/reading';
 import { writeThemeCookie } from '@/lib/theme-cookie';
@@ -28,6 +28,14 @@ import {
 function name(formData: FormData): string {
   return String(formData.get('first_name') ?? '').trim();
 }
+
+/*
+  Format du code, vérifié avant l'appel : un champ vide ou à trois chiffres ne
+  peut pas être le bon code, et l'envoyer ferait compter un essai pour rien —
+  cinq hésitations verrouilleraient le compte un quart d'heure. La règle, elle,
+  reste en base (`set_parent_pin`, `verify_parent_pin`).
+*/
+const PIN_PATTERN = /^[0-9]{4,6}$/;
 
 export async function createChildAction(formData: FormData): Promise<void> {
   const firstName = name(formData);
@@ -77,16 +85,46 @@ export async function updateChildAction(formData: FormData): Promise<void> {
   redirect('/espace-parent/enfants?ok=children.saved');
 }
 
+/**
+ * SUPPRIMER UN PROFIL : UNE FONCTION, ET LE CODE PARENTAL.
+ *
+ * L'action faisait `children.delete` à travers la RLS. Deux changements, et le
+ * second est la raison du premier (ADR 0055) :
+ *
+ *  - la suppression passe par `delete_child`, qui vérifie la filiation
+ *    elle-même et demande le CODE PARENTAL. Le comptage des échecs et le
+ *    verrou de quinze minutes sont ceux de `verify_parent_pin` : une seule
+ *    garde pour le web, iOS et Android ;
+ *  - le privilège DELETE a été retiré à `authenticated` sur `children`. Sans
+ *    cela, la garde n'aurait existé que dans l'écran qui veut bien la
+ *    demander.
+ *
+ * Elle rend un STATUT et ne lève pas sur un code faux : une exception
+ * annulerait la transaction, donc l'échec qu'elle vient d'enregistrer. Même
+ * lecture qu'à la porte du code, et les mêmes messages.
+ */
 export async function deleteChildAction(formData: FormData): Promise<void> {
   const childId = String(formData.get('child_id') ?? '');
+  const pin = String(formData.get('pin') ?? '');
+  const back = `/espace-parent/enfants/${childId}`;
+
+  if (!PIN_PATTERN.test(pin)) redirect(`${back}?e=onboarding.pin.format`);
 
   const { client, userId } = await requireOnboardedParent();
-  const { error } = await client.from('children').delete().eq('id', childId);
+  const { data, error } = await client.rpc('delete_child', {
+    p_child_id: childId,
+    p_pin: pin,
+  });
 
-  if (error) redirect(`/espace-parent/enfants/${childId}?e=${dbErrorKey(error)}`);
+  // OL001 arrive ici : le verrou du code était déjà actif avant cet essai.
+  if (error) redirect(`${back}?e=${rpcErrorKey(error)}`);
+  // Et voici l'essai qui vient de le poser : même message, une tentative plus tôt.
+  if (data === 'locked') redirect(`${back}?e=error.OL001`);
+  if (data !== 'ok') redirect(`${back}?e=pin.gate.wrong`);
 
   // L'enfant supprimé était peut-être celui qui jouait : le cookie doit suivre,
-  // sinon le mode enfant désignerait un profil qui n'existe plus.
+  // sinon le mode enfant désignerait un profil qui n'existe plus. L'état de
+  // l'appareil reste côté client (ADR 0012, ADR 0050).
   if ((await getActiveChildId(userId)) === childId) {
     await clearActiveChildId();
   }
@@ -101,23 +139,21 @@ export async function selectChildAction(formData: FormData): Promise<void> {
   const { client, userId } = await requireOnboardedParent();
 
   /*
-    LE PROFIL DOIT APPARTENIR À CE COMPTE, et le filtre est écrit ici.
+    LE PROFIL DOIT APPARTENIR À CE COMPTE, ET C'EST LA BASE QUI LE DIT.
 
-    L'ancien commentaire disait que « la RLS le garantit déjà à la lecture ».
-    C'était faux pour un compte d'équipe : `children_select_staff` laisse
-    `admin` et `support` lire TOUS les enfants, et ce contrôle laissait donc
-    passer n'importe quel identifiant — un formulaire forgé installait le mode
-    enfant sur le profil d'un inconnu (audit de la PR 18, point 3). La RLS
-    reste la barrière des écritures ; la LECTURE, elle, doit dire de qui on
-    parle.
+    Un premier commentaire affirmait que « la RLS le garantit déjà à la
+    lecture ». C'était faux pour un compte d'équipe : `children_select_staff`
+    laisse `admin` et `support` lire TOUS les enfants, et ce contrôle laissait
+    donc passer n'importe quel identifiant — un formulaire forgé installait le
+    mode enfant sur le profil d'un inconnu (audit de la PR 18, point 3).
+
+    Le correctif avait été d'écrire le filtre `parent_id` ici. Il est désormais
+    DANS `child_for_device`, qui rend `null` pour un profil d'une autre famille
+    (ADR 0055) : une barrière au lieu d'une recopie par client.
   */
-  const { data } = await client
-    .from('children')
-    .select('id, reading_preferences')
-    .eq('id', childId)
-    .eq('parent_id', userId)
-    .maybeSingle();
+  const { data } = await client.rpc('child_for_device', { p_child_id: childId });
   if (!data) redirect('/qui-joue?e=error.forbidden');
+  const profile = data as unknown as { reading_preferences: unknown };
 
   await setActiveChildId(userId, childId);
 
@@ -130,7 +166,7 @@ export async function selectChildAction(formData: FormData): Promise<void> {
     rejoint l'autre : sinon un enfant qui préfère le sombre retrouverait le
     réglage de son frère sur la tablette partagée.
   */
-  await writeThemeCookie(readPreferences(data.reading_preferences).theme);
+  await writeThemeCookie(readPreferences(profile.reading_preferences).theme);
 
   // Entrer en mode enfant REFERME l'espace parent. Sans cela, la fenêtre de
   // trente minutes ouverte par la connexion survivait au passage en mode

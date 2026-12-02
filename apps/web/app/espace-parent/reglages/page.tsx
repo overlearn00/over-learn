@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { ParentShell } from '@/components/parent-shell';
 import { Card, Checkbox, Field, FormStatus, SelectField, Submit } from '@/components/ui';
+import { createServerTranslator, resolveLocale } from '@over-learn/i18n';
 import { getActiveLanguages, getPage } from '@/lib/i18n';
 import { requireUnlockedParent } from '@/lib/session';
 import { setThemeAction } from '@/app/actions';
@@ -34,6 +35,19 @@ export default async function SettingsPage({
 
   const languages = await getActiveLanguages(client, locale);
   const theme = await readThemeCookie();
+
+  /*
+    LE MOT À RECOPIER VIENT DE LA LANGUE DU COMPTE, pas de la langue
+    d'affichage.
+
+    La base le lit dans `parents.locale` (OL068), alors que l'écran parle la
+    langue du cookie, qui passe devant (`lib/i18n.ts`). Les deux divergent dès
+    qu'un parent change de langue sans changer son compte : l'écran demandait
+    alors un mot que la base refuse. Le libellé porte donc un trou, et le mot
+    qu'on y met est celui que la base attend (ADR 0055).
+  */
+  const accountT = await createServerTranslator(client, resolveLocale(state.locale));
+  const expectedWord = accountT('settings.delete.keyword');
 
   return (
     <ParentShell
@@ -144,9 +158,25 @@ export default async function SettingsPage({
           <Checkbox label={t('settings.delete.step1')} name="understood" />
           <Field
             autoComplete="off"
-            label={t('settings.delete.step2')}
+            label={t('settings.delete.step2Word', { word: expectedWord })}
             name="keyword"
             required={false}
+          />
+          {/* Le code parental, redemandé ici alors que l'espace parent est
+              déjà ouvert : le verrou d'écran est un état d'appareil (ADR 0012,
+              ADR 0050), que la base ne connaît pas. La garde qui compte est
+              dans `delete_account`, partagée avec iOS et Android (ADR 0055). */}
+          <Field
+            autoComplete="off"
+            hint={t('delete.pin.hint')}
+            inputMode="numeric"
+            label={t('onboarding.pin.field')}
+            maxLength={6}
+            minLength={4}
+            name="pin"
+            pattern="[0-9]{4,6}"
+            required={false}
+            type="password"
           />
           <Submit label={t('settings.delete.submit')} variant="danger" />
         </form>

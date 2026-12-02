@@ -33,7 +33,7 @@ select set_config(
 );
 
 select throws_ok(
-  $$select public.delete_account('00000000-0000-4000-8000-0000000000d1')$$,
+  $$select public.delete_account('00000000-0000-4000-8000-0000000000d1', 'SUPPRIMER')$$,
   '42501',
   null,
   'Un parent ne peut pas supprimer le compte d''un autre'
@@ -51,8 +51,13 @@ select set_config(
   true
 );
 
+-- Le mot de confirmation est désormais comparé PAR LA BASE (OL068, ADR 0055) :
+-- sans lui, la suppression est refusée. Ce compte n'a pas de code parental,
+-- donc `verify_parent_pin` rend « ok » — un compte sans code est un compte sans
+-- enfant créé par un client, puisque le trigger children_require_onboarding
+-- l'exige (OL006). Les cas du mot et du code ont leur propre fichier (C2).
 select lives_ok(
-  $$select public.delete_account('00000000-0000-4000-8000-0000000000d1')$$,
+  $$select public.delete_account('00000000-0000-4000-8000-0000000000d1', 'SUPPRIMER')$$,
   'Le parent peut supprimer son propre compte'
 );
 
