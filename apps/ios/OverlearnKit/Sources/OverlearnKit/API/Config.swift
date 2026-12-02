@@ -42,14 +42,38 @@ public struct OverlearnConfig: Sendable, Equatable {
     public static let publishableKeyKey = "OLSupabasePublishableKey"
 
     /**
-     Lit la configuration : d'abord un éventuel REMPLACEMENT, puis l'`Info.plist`.
+     Le remplacement d'environnement est-il écouté dans cette compilation ?
+
+     `true` en DEBUG, `false` en Release. Exposé plutôt que caché parce qu'une
+     garantie de sécurité qu'on ne peut pas interroger n'est pas vérifiable :
+     `ConfigTests` lit cette valeur, et la suite échoue si un jour un Release
+     redevient pointable.
+     */
+    public static var honoursEnvironmentOverrides: Bool {
+        #if DEBUG
+            return true
+        #else
+            return false
+        #endif
+    }
+
+    /**
+     Lit la configuration : en DEBUG un éventuel REMPLACEMENT, puis l'`Info.plist`.
 
      Le remplacement passe par `UserDefaults`, donc par les arguments de
      lancement (`-OLSupabaseURL https://…`). Il sert à deux choses, et à rien
      d'autre : la suite XCUITest, qui doit pouvoir lancer l'application sans
      dépendre d'un projet Supabase joignable, et un essai contre une autre base
-     sans modifier l'`xcconfig`. Les deux valeurs sont publiques ; il n'y a donc
-     rien à protéger ici — et rien de secret ne passera jamais par ce chemin.
+     sans modifier l'`xcconfig`.
+
+     IL N'EXISTE QU'EN DEBUG, et le `#if` ci-dessous est la seule raison pour
+     laquelle on peut l'écrire ainsi. Les deux valeurs sont bien publiques, mais
+     ce n'est pas la question : un argument de lancement, ou une clé écrite dans
+     les réglages de l'application, suffirait à faire parler une application
+     INSTALLÉE à une autre base que la nôtre. Un parent y entrerait son adresse
+     électronique et son mot de passe, et nous aurions construit nous-mêmes
+     l'hameçonnage. En Release, la valeur ne peut venir que de l'`Info.plist`,
+     donc de l'`xcconfig` compilé dans le paquet signé.
 
      Échoue FORT et tôt si une valeur manque : une application qui démarre sans
      adresse de base afficherait un écran de connexion qui ne peut pas
@@ -59,8 +83,10 @@ public struct OverlearnConfig: Sendable, Equatable {
         _ bundle: Bundle = .main, overrides: UserDefaults? = .standard
     ) throws -> OverlearnConfig {
         func value(_ key: String) -> String? {
-            let overridden = overrides?.string(forKey: key)
-            if let overridden, !overridden.isEmpty { return overridden }
+            #if DEBUG
+                let overridden = overrides?.string(forKey: key)
+                if let overridden, !overridden.isEmpty { return overridden }
+            #endif
             let fromBundle = bundle.object(forInfoDictionaryKey: key) as? String
             return (fromBundle?.isEmpty == false) ? fromBundle : nil
         }

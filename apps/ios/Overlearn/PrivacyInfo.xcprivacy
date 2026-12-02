@@ -18,10 +18,20 @@
 	appelle un serveur qui n'est pas le nôtre. Donc aucun « tracking », donc
 	aucune invite ATT : nous ne suivons personne, il n'y a rien à demander.
 
-	NSPrivacyAccessedAPITypes est vide pour l'instant : à compléter si une API
-	« à raison requise » entre dans l'application (l'horodatage de fichier et
-	l'espace disque en sont ; nous n'en employons aucune en I1). À revérifier en
-	phase I6, manifeste final.
+	NSPrivacyAccessedAPITypes déclare les API « à raison requise » que
+	l'application emploie VRAIMENT. En I1, il y en a une : UserDefaults, lu et
+	écrit par `OverlearnConfig` (remplacement d'environnement, DEBUG seulement)
+	et par `ThemeStore` (le réglage clair / sombre / automatique du parent).
+	La raison est CA92.1 — accès aux réglages de l'application elle-même, hors
+	groupe d'applications. C'est exact : il n'y a pas d'app group ici, et rien
+	de ce qui est écrit ne sort du bac à sable.
+
+	À AJOUTER EN I2 : la fenêtre de trente minutes se mesurera avec le temps
+	depuis le démarrage du système, donc
+	NSPrivacyAccessedAPICategorySystemBootTime avec la raison 35F9.1 (mesurer
+	un temps écoulé). L'oublier ferait refuser la soumission.
+
+	À revérifier en phase I6, manifeste final.
 -->
 <plist version="1.0">
 <dict>
@@ -57,6 +67,15 @@
 		</dict>
 	</array>
 	<key>NSPrivacyAccessedAPITypes</key>
-	<array/>
+	<array>
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategoryUserDefaults</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>CA92.1</string>
+			</array>
+		</dict>
+	</array>
 </dict>
 </plist>
