@@ -31,19 +31,25 @@ export function adminClient(): SupabaseClient {
 }
 
 /**
- * Un client Supabase CONNECTÉ COMME MEMBRE DU STAFF, pas avec la clé secrète.
+ * Un client Supabase CONNECTÉ COMME CE PARENT, et non avec la clé secrète.
  *
  * Pourquoi ce deuxième client existe : `app_now(p_parent_id)` ne rend l'heure
- * décalée qu'à l'appelant qui est ce parent, ou à un administrateur
- * (`20261106120100_app_now_caller_check.sql`). La clé secrète n'est ni l'un ni
- * l'autre — `auth.uid()` y est nul et `is_staff()` y est faux — donc un appel
- * fait avec `adminClient()` rend l'heure RÉELLE, sans un mot d'erreur. Un test
- * qui compare l'écran à cette valeur ne compare donc rien.
+ * décalée qu'à l'appelant qui EST ce parent, ou à un administrateur
+ * (`20261106120100_app_now_caller_check.sql`). Elle rend l'heure RÉELLE à tout
+ * autre appelant, sans un mot d'erreur — un test qui compare l'écran à cette
+ * valeur ne compare donc rien.
  *
- * Il ne sert qu'à LIRE ce que la base applique, du point de vue d'un rôle qui
- * a le droit de le voir.
+ * Deux appelants sont exclus, pour deux raisons différentes :
+ *  - la CLÉ SECRÈTE : `auth.uid()` y est nul, et `is_staff()` y est faux ;
+ *  - un membre du staff connecté par MOT DE PASSE SEUL : depuis
+ *    `20261107150000_staff_mfa.sql`, `is_staff()` exige `aal2`, et un mot de
+ *    passe s'arrête à `aal1`. Monter un second facteur pour lire une heure
+ *    serait beaucoup de décor pour une seule assertion.
+ *
+ * Le parent, lui, passe par la première branche de la fonction, qui ne demande
+ * aucun second facteur. Ce client ne sert qu'à LIRE.
  */
-export async function staffClient(): Promise<SupabaseClient> {
+export async function parentClient(email: string, password: string): Promise<SupabaseClient> {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
   if (!url || !key) {
@@ -53,10 +59,7 @@ export async function staffClient(): Promise<SupabaseClient> {
   }
 
   const client = createClient(url, key, { auth: { persistSession: false } });
-  const { error } = await client.auth.signInWithPassword({
-    email: DEMO_ADMIN.email,
-    password: DEMO_ADMIN.password,
-  });
+  const { error } = await client.auth.signInWithPassword({ email, password });
   if (error) throw error;
   return client;
 }

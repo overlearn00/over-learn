@@ -12,7 +12,7 @@ import {
   STRONG_PASSWORD,
   uniqueEmail,
   userIdByEmail,
-  staffClient,
+  parentClient,
 } from './helpers';
 
 /**
@@ -99,14 +99,15 @@ test('une famille de test créée depuis l’écran est jouable tout de suite', 
   // côté : on la compare à `app_now`, qui est la référence de la logique
   // métier.
   //
-  // L'appel passe par un client CONNECTÉ COMME ADMINISTRATEUR, et non par la
-  // clé secrète : `app_now` ne décale l'heure que pour le parent lui-même ou
-  // pour un administrateur, et rend l'heure réelle à tout autre appelant.
-  // Appelée avec la clé secrète, elle rendait donc l'heure du jour, et la
-  // comparaison ne portait sur rien — ce qui n'a sauté aux yeux que le
-  // 2026-12-02, quand « dans trente jours » est devenu une autre ANNÉE.
-  const staff = await staffClient();
-  const { data: simulated, error: simulatedError } = await staff.rpc('app_now', {
+  // L'appel passe par un client CONNECTÉ COMME CE PARENT, et non par la clé
+  // secrète : `app_now` ne décale l'heure que pour le parent lui-même ou pour
+  // un administrateur ayant franchi un second facteur, et rend l'heure réelle
+  // à tout autre appelant. Appelée avec la clé secrète, elle rendait donc
+  // l'heure du jour, et la comparaison ne portait sur rien — ce qui n'a sauté
+  // aux yeux que le 2026-12-02, quand « dans trente jours » est devenu une
+  // autre ANNÉE.
+  const parent = await parentClient(email, STRONG_PASSWORD);
+  const { data: simulated, error: simulatedError } = await parent.rpc('app_now', {
     p_parent_id: parentId,
   });
   expect(simulatedError).toBeNull();
