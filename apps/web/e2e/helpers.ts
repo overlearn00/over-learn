@@ -30,6 +30,37 @@ export function adminClient(): SupabaseClient {
   return createClient(url, key, { auth: { persistSession: false } });
 }
 
+/**
+ * Un client Supabase CONNECTÉ COMME MEMBRE DU STAFF, pas avec la clé secrète.
+ *
+ * Pourquoi ce deuxième client existe : `app_now(p_parent_id)` ne rend l'heure
+ * décalée qu'à l'appelant qui est ce parent, ou à un administrateur
+ * (`20261106120100_app_now_caller_check.sql`). La clé secrète n'est ni l'un ni
+ * l'autre — `auth.uid()` y est nul et `is_staff()` y est faux — donc un appel
+ * fait avec `adminClient()` rend l'heure RÉELLE, sans un mot d'erreur. Un test
+ * qui compare l'écran à cette valeur ne compare donc rien.
+ *
+ * Il ne sert qu'à LIRE ce que la base applique, du point de vue d'un rôle qui
+ * a le droit de le voir.
+ */
+export async function staffClient(): Promise<SupabaseClient> {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  if (!url || !key) {
+    throw new Error(
+      'NEXT_PUBLIC_SUPABASE_URL et NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY sont requis.',
+    );
+  }
+
+  const client = createClient(url, key, { auth: { persistSession: false } });
+  const { error } = await client.auth.signInWithPassword({
+    email: DEMO_ADMIN.email,
+    password: DEMO_ADMIN.password,
+  });
+  if (error) throw error;
+  return client;
+}
+
 export function uniqueEmail(prefix: string): string {
   return `${prefix}.${Date.now()}.${Math.floor(Math.random() * 1e6)}@overlearn.test`;
 }
