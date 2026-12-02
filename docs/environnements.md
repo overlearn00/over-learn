@@ -77,10 +77,12 @@ Deux fichiers dans `.github/workflows/` :
   appelé (`workflow_call`) par le workflow de recette. Trois jobs : `quality`
   (tokens, textes en dur, format, lint, types, build), `database` (migrations
   sur une base jetable, `supabase db lint`, tests pgTAP, dérive des types et du
-  repli français), `e2e` (parcours dans un vrai navigateur).
+  repli français), `e2e` (parcours dans un vrai navigateur). Deux jobs de
+  service l'encadrent : `changes`, qui décide ce que le changement touche, et
+  `marqueur`, qui enregistre l'arbre vérifié quand les trois sont verts.
 - **`deploy.yml`** (« Recette ») — se déclenche sur `push` dans `main` :
-  `ci` → `migrate` (`supabase db push` sur Paris) → `deploy` (`vercel deploy
---prod`). Chaque étape attend la précédente.
+  `deja-verifie` → `ci` → `migrate` (`supabase db push` sur Paris) → `deploy`
+  (`vercel deploy --prod`). Chaque étape attend la précédente.
 
 **Pourquoi cet ordre, et pourquoi Vercel ne déploie plus tout seul.** Un
 déploiement Git part dès que `main` bouge ; la base, elle, n'avance que si
@@ -101,16 +103,143 @@ dont l'auteur du commit n'est pas membre de l'équipe — c'est ce qui bloquait 
 mise en ligne le 2026-11-07, et ce qui obligeait à fusionner depuis une seule
 machine. Un déploiement par jeton ne passe pas par cette vérification.
 
-**Minutes d'Actions.** Le dépôt est privé, donc les minutes sont comptées.
-Deux économies : `ci.yml` ne se déclenche plus sur `push: main` (il y était
-appelé par `deploy.yml`, donc tournait deux fois), et le job `e2e` est sauté
-quand le changement ne touche que `docs/` et des `.md`. La construction de
-l'application, elle, est faite par Vercel et non par le runner.
+**Minutes d'Actions.** Le dépôt est privé, donc les minutes sont comptées, et
+GitHub facture **une minute entamée comme une minute pleine, par job** : un job
+de six secondes coûte une minute. Cinq économies, dans l'ordre où elles ont
+été posées :
 
-> **Protection de branche.** Si un jour `main` exige des vérifications, les noms
-> attendus deviennent `Recette / ci / quality`, `… / ci / database`,
-> `… / ci / e2e` : les jobs d'un workflow appelé sont préfixés par le workflow
-> appelant.
+1. `ci.yml` ne se déclenche plus sur `push: main` (il y était appelé par
+   `deploy.yml`, donc tournait deux fois) ;
+2. la construction de l'application est faite par Vercel, pas par le coureur ;
+3. le job `e2e` est sauté quand le changement ne touche ni le web ni rien
+   d'exécutable. Le classement vit dans `.github/filtre-chemins.sh` ;
+4. la CI n'est **pas rejouée** sur `main` quand l'arbre fusionné est celui qui
+   vient de passer au vert sur la _pull request_ — dix-sept minutes qui ne
+   reprouvaient rien. `migrate` et `deploy` tournent, eux, à chaque fusion.
+   [ADR 0056](adr/0056-ne-pas-reverifier-un-arbre-deja-verifie.md) dit ce que la
+   chaîne cesse de prouver et comment forcer la suite complète quand on la veut.
+5. **toute _pull request_ s'ouvre en BROUILLON, et les cinq jobs sautent tant
+   qu'elle l'est.** La suite complète est jouée en local, sa sortie réelle est
+   collée dans la description, puis la _pull request_ est marquée prête — et ce
+   clic déclenche l'exécution unique. Une PR relue en trois poussées coûtait
+   jusqu'à trois exécutions ; elle en coûte une.
+   [ADR 0057](adr/0057-mode-gratuit-brouillon-d-abord.md).
+
+**Les deux contrôles qui tournent sans GitHub Actions.** À lancer avant de
+toucher à `.github/` — ils ne demandent ni Actions ni `pnpm install` :
+
+```bash
+bash .github/filtre-chemins.test.sh
+```
+
+```bash
+bash .github/forme-des-workflows.test.sh
+```
+
+Le premier vérifie, sur dix-neuf cas, ce qu'un changement déclenche. Le second
+vérifie la forme des deux workflows : toute étape a un `run` ou un `uses`, tout
+job un `runs-on` ou un `uses`, aucun identifiant de job en double — et, dans
+`ci.yml` seulement, que **chaque job porte la garde de brouillon**. Il existe
+parce qu'une ligne `run: supabase stop` a été perdue en recomposant `ci.yml` —
+l'étape gardait son `name` et son `if`, et GitHub aurait refusé **le fichier
+entier** au premier démarrage, sur chaque _pull request_. Une ligne manquante ne
+ressemble à rien à la relecture.
+
+> **Protection de branche.** `main` n'en a aucune aujourd'hui. Si elle arrive,
+> attention : les jobs d'un workflow appelé sont préfixés par le workflow
+> appelant (`Recette / ci / quality`, `… / ci / database`, `… / ci / e2e`) — mais
+> ces trois-là apparaissent `skipped` quand l'arbre est déjà vérifié, et une
+> vérification **requise** et sautée bloque la fusion. Exiger
+> `Recette / deja-verifie`, qui tourne toujours.
+
+### Budget de minutes
+
+Le projet tourne sur le **quota gratuit** d'Actions, et non sur une facture : la
+facturation du compte est bloquée depuis le 2026-11-29 (« recent account
+payments have failed or your spending limit needs to be increased »). Un quota
+gratuit ne se dépasse pas — il s'arrête. Un mois épuisé, c'est une _pull
+request_ qui ne peut plus être vérifiée du tout, pas une ligne de plus sur une
+facture. D'où ce budget.
+
+#### Ce qu'une _pull request_ coûte, job par job
+
+Mesuré sur les exécutions réelles de novembre 2026, arrondi comme GitHub
+arrondit — **à la minute pleine, par job** :
+
+| Job            | Durée observée      | Facturé |
+| -------------- | ------------------- | ------- |
+| `changes`      | 6 à 10 s            | 1 min   |
+| `quality`      | 1 min 10 à 1 min 31 | 2 min   |
+| `database`     | 3 min 18 à 3 min 34 | 4 min   |
+| `e2e`          | 8 min 07 à 9 min 41 | 10 min  |
+| `marqueur`     | quelques s          | 1 min   |
+| `deja-verifie` | quelques s          | 1 min   |
+| `migrate`      | 24 à 27 s           | 1 min   |
+| `deploy`       | 1 min 07 à 1 min 10 | 2 min   |
+
+Trois cycles, de la poussée à la mise en ligne :
+
+| Cycle                                  | Détail                               | Minutes |
+| -------------------------------------- | ------------------------------------ | ------- |
+| PR qui touche le web, puis fusion      | 18 (CI + marqueur) + 4 (fusion)      | **22**  |
+| PR de documentation seule, puis fusion | 7 (`e2e` sauté) + 4                  | **11**  |
+| PR `apps/ios/` seule, puis fusion      | 7 (`e2e` sauté, aucun job macOS) + 4 | **11**  |
+
+**Zéro minute** pour : une poussée sur un brouillon, une relecture, un
+commentaire. Le coût part au clic sur « Ready for review ».
+
+**Ce que le mode gratuit change vraiment.** Avant, chaque poussée sur une PR
+ouverte relançait les dix-huit minutes ; `cancel-in-progress` n'en récupérait
+qu'une partie, et seulement si la poussée arrivait pendant l'exécution. Une PR
+relue en trois poussées pouvait coûter cinquante minutes. Elle en coûte
+dix-huit.
+
+#### La limite du mois
+
+|             | Minutes incluses par mois | Stockage d'artefacts |
+| ----------- | ------------------------- | -------------------- |
+| GitHub Free | **2 000**                 | 500 Mo               |
+| GitHub Pro  | 3 000                     | 1 Go                 |
+
+Le compteur **se remet à zéro le 1er du mois**, à l'heure UTC. Les coureurs
+Linux comptent **au tarif simple** ; macOS compte **dix fois**, Windows deux
+fois. C'est la raison pour laquelle il n'y a aucun job iOS chez GitHub
+([ADR 0054](adr/0054-ci-ios-job-filtre-puis-xcode-cloud.md)) : un seul
+`xcodebuild` de dix minutes consommerait **cent minutes** de quota, soit un
+vingtième du mois pour une compilation.
+
+À 22 minutes le cycle complet, 2 000 minutes valent **environ 90 cycles par
+mois** — trois par jour, tous les jours. Le projet en est loin, et c'est le but :
+la marge sert aux jours où l'on reprend une PR quatre fois.
+
+**Le stockage compte aussi**, et il est plus vite épuisé que les minutes : un
+rapport Playwright pèse des dizaines de mégaoctets (captures, traces, vidéos).
+D'où les rétentions :
+
+- **rapport Playwright : 3 jours**, et seulement en cas d'échec. Passé trois
+  jours, le code a bougé : on relance plutôt qu'on ne lit ;
+- **marqueur `arbre-verifie-…` : 30 jours**, et c'est voulu. Il pèse quelques
+  octets, et c'est sa durée de vie qui fait l'économie — un marqueur expiré est
+  lu comme absent, donc la CI retourne.
+
+#### Où regarder
+
+1. **Le compteur du mois** — <https://github.com/settings/billing>, section
+   _Plans and usage_ → _Actions_ : minutes consommées sur minutes incluses, et
+   la date de remise à zéro. C'est la seule page qui dit la vérité sur le quota
+   restant ; le dépôt, lui, n'affiche que ses propres exécutions.
+2. **Ce que chaque exécution a coûté** — onglet _Actions_ du dépôt → une
+   exécution → _Usage_ (en bas du résumé) : le temps facturé job par job. C'est
+   là qu'on vérifie un chiffre du tableau ci-dessus plutôt que de le croire.
+3. **Le stockage** — même page de facturation, section _Storage_. Un pic
+   signifie presque toujours des rapports Playwright accumulés.
+
+**Quand le quota approche de la fin** : les leviers, dans l'ordre, sont de
+sauter `database` sur une PR de documentation seule (−4 min), de ne garder
+`e2e` que sur la PR et jamais sur la fusion, et de relire en local plutôt que de
+marquer prête une PR qu'on sait incomplète. Aucun de ces leviers ne touche aux
+tests pgTAP : ce qui prouve que la base refuse un accès interdit ne s'économise
+pas.
 
 ### Où tourne le serveur de l'application
 

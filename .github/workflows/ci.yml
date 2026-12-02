@@ -7,74 +7,200 @@ name: CI
 # aussi sur `push` ferait tourner deux fois les mêmes trois jobs à chaque
 # fusion — des minutes d'Actions pour rien sur un dépôt privé.
 on:
+  # Quatre types, et `ready_for_review` est le seul ajout qui compte.
+  #
+  # Par défaut, `pull_request` écoute `opened`, `synchronize` et `reopened` —
+  # PAS le passage de brouillon à « prête ». Sans ce quatrième type, une pull
+  # request ouverte en brouillon (règle du mode gratuit, ADR 0057) n'aurait
+  # jamais d'exécution : ses jobs sautent tant qu'elle est un brouillon, et le
+  # clic « Ready for review » ne déclencherait rien du tout. La CI ne tournerait
+  # jamais, et personne ne s'en apercevrait avant la fusion.
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   workflow_call:
+    outputs:
+      arbre:
+        description: >-
+          L'arbre Git (`git rev-parse HEAD^{tree}`) que cette exécution a
+          vérifié. Le workflow appelant n'en a pas besoin aujourd'hui ; il est
+          exposé pour que l'on puisse le lire dans les traces sans ouvrir le
+          job.
+        value: ${{ jobs.changes.outputs.arbre }}
 
 # Des barrières ne font que LIRE le dépôt. Un jeton en écriture ici serait
 # offert à tout code exécuté par la CI, dépendances comprises.
 permissions:
   contents: read
 
+# ---------------------------------------------------------------------------
+# Deux régimes, et c'est voulu.
+#
+# Sur une pull request, une nouvelle poussée rend l'exécution précédente sans
+# objet : on l'annule (`cancel-in-progress`). Le groupe porte le NUMÉRO de la
+# pull request, pas `github.ref`, pour deux raisons :
+#
+#   1. appelée par `deploy.yml`, cette CI voit `github.workflow` = « Recette »
+#      et `github.ref` = `refs/heads/main`. Avec l'ancienne clé
+#      (`${{ github.workflow }}-${{ github.ref }}`), deux fusions rapprochées
+#      se partageaient le groupe `Recette-refs/heads/main` et la seconde
+#      ANNULAIT la CI de la première — alors que `deploy.yml` sérialise
+#      justement ses mises en ligne avec `cancel-in-progress: false` ;
+#   2. deux préfixes distincts (`ci-pr-` et `ci-appel-`) rendent toute
+#      collision entre une exécution de pull request et une exécution de
+#      `main` impossible à écrire, pas seulement improbable.
+#
+# Appelée, la CI prend `github.run_id` — celui de l'exécution APPELANTE, qui
+# est unique : elle n'annule rien et ne se fait annuler par rien.
+# ---------------------------------------------------------------------------
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: >-
+    ${{ github.event_name == 'pull_request'
+        && format('ci-pr-{0}', github.event.pull_request.number)
+        || format('ci-appel-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# ---------------------------------------------------------------------------
+# BROUILLON = AUCUNE MINUTE. C'est le `if` que portent les cinq jobs.
+#
+# Mode gratuit (ADR 0057) : toute pull request s'ouvre en BROUILLON, la suite
+# complète est jouée en local et sa sortie réelle est collée dans la
+# description, puis la pull request est marquée prête. C'est ce clic, et lui
+# seul, qui dépense des minutes — une exécution par pull request.
+#
+# La garde est répétée sur CHAQUE job parce que GitHub n'accepte pas de `if` au
+# niveau du workflow. Trois choses à savoir avant d'y toucher :
+#
+#   1. `!= true`, et non `== false` : appelée par `deploy.yml`
+#      (`workflow_call`), cette CI n'a pas d'objet `pull_request` du tout.
+#      L'expression vaut alors `null != true`, donc VRAI, et les jobs tournent.
+#      Écrite `== false`, elle ferait sauter la CI de chaque mise en ligne —
+#      une garde d'économie qui désarme la vérification du déploiement ;
+#   2. un job sauté ne démarre aucun coureur, donc ne coûte aucune minute. Une
+#      poussée sur un brouillon crée bien une exécution, à zéro minute ;
+#   3. `e2e` la porte AUSSI, et ce n'est pas une redondance. Son `if` est écrit
+#      pour tourner quand le job `changes` TOMBE (sortie vide). Un `changes`
+#      sauté donne la même sortie vide : sans cette garde, le job le plus cher
+#      du fichier tournerait sur tous les brouillons.
+#
+# `.github/forme-des-workflows.test.sh` vérifie qu'aucun job de ce fichier ne
+# l'oublie — un job ajouté sans garde ne casse rien de visible, il dépense.
+# ---------------------------------------------------------------------------
 jobs:
   # ---------------------------------------------------------------------------
-  # Y a-t-il du CODE dans ce changement ?
+  # Qu'est-ce qui a bougé dans ce changement ?
   #
-  # Une modification qui ne touche que la documentation n'a aucune chance de
-  # casser un parcours dans un navigateur. Le job `e2e` monte une base, installe
-  # Chromium et construit l'application : c'est le plus long des trois, et le
-  # quota d'Actions d'un dépôt privé n'est pas infini. On le saute donc quand
-  # rien d'exécutable n'a bougé.
+  # Ce job répond à deux questions et expose un fait :
+  #
+  #   `web`   — faut-il monter un navigateur ? Un changement qui ne touche que
+  #             de la documentation, ou que `apps/ios/`, n'a aucune chance de
+  #             casser un parcours dans Chromium. Le job `e2e` monte une base,
+  #             installe Chromium et construit l'application : c'est le plus
+  #             long des trois, neuf à dix minutes facturées, et le quota
+  #             d'Actions d'un dépôt privé n'est pas infini.
+  #   `ios`   — faut-il compiler la partie Swift ? Le job qui la consomme
+  #             n'existe pas encore (il arrive en I1, cf. ADR 0054) : la sortie
+  #             est posée maintenant pour que le filtre soit écrit, relu et
+  #             discuté une seule fois.
+  #   `arbre` — l'arbre Git vérifié par cette exécution. Il sert au marqueur,
+  #             en fin de fichier.
+  #
+  # Le classement chemin par chemin n'est PAS dans ce fichier : il vit dans
+  # `.github/filtre-chemins.sh`, et `.github/filtre-chemins.test.sh` le vérifie
+  # sur dix-neuf cas, sur un Mac, en une seconde. Ce job se charge du reste —
+  # trouver la base de comparaison, et tout faire tourner dès qu'il ne sait pas.
   #
   # Les deux autres jobs tournent toujours : `quality` relit aussi les fichiers
   # générés et le format, `database` vaut pour une migration — et une migration
   # n'est pas de la documentation.
   # ---------------------------------------------------------------------------
   changes:
+    if: ${{ github.event.pull_request.draft != true }}
     runs-on: ubuntu-latest
     outputs:
-      code: ${{ steps.filter.outputs.code }}
+      web: ${{ steps.filter.outputs.web }}
+      ios: ${{ steps.filter.outputs.ios }}
+      arbre: ${{ steps.filter.outputs.arbre }}
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
       - id: filter
-        name: Documentation seule ?
+        name: Ce changement touche-t-il le web, iOS, ou rien d'exécutable ?
         env:
           EVENT: ${{ github.event_name }}
           PR_BASE: ${{ github.event.pull_request.base.sha }}
           PUSH_BEFORE: ${{ github.event.before }}
           HEAD: ${{ github.sha }}
         run: |
+          # `set -e` est déjà posé par le shell du coureur. Chaque commande qui
+          # peut légitimement échouer ici est gardée (`|| true`, `if !`) : une
+          # détection qui se plante doit TOUT faire tourner, pas faire échouer
+          # le job — un job en échec ferait sauter `e2e` par le jeu des `needs`,
+          # c'est-à-dire exactement l'inverse de ce qu'on veut.
           set -euo pipefail
+
+          # L'arbre vérifié par cette exécution. `github.sha` est figé pour
+          # toute l'exécution — sur une pull request, c'est le commit de FUSION
+          # calculé au moment de l'événement, donc tous les jobs lisent le même
+          # contenu. C'est cet arbre, et non le commit, que le marqueur
+          # enregistre : une fusion locale produit toujours un SHA de commit
+          # neuf, même quand le contenu est identique au bit près.
+          arbre="$(git rev-parse "$HEAD^{tree}" 2>/dev/null || true)"
+          printf 'arbre=%s\n' "$arbre" >> "$GITHUB_OUTPUT"
+          echo "Arbre vérifié : ${arbre:-inconnu}"
+
+          # Tout faire tourner. Appelé partout où l'on ne sait pas décider :
+          # le doute coûte quelques minutes, la certitude fausse coûte un
+          # parcours cassé en ligne.
+          tout_lancer() {
+            echo "$1"
+            {
+              echo 'web=true'
+              echo 'ios=true'
+            } >> "$GITHUB_OUTPUT"
+            exit 0
+          }
+
           if [ "$EVENT" = 'pull_request' ]; then
             base="$PR_BASE"
           else
             base="$PUSH_BEFORE"
           fi
 
-          # Première poussée d'une branche, poussée forcée, ou base inconnue :
-          # on ne sait pas comparer, donc on ne saute rien. Le doute coûte
-          # quelques minutes ; la certitude fausse coûte un parcours cassé.
+          # Première poussée d'une branche, poussée forcée, base inconnue, ou
+          # déclenchement manuel : on ne sait pas comparer.
           if [ -z "${base:-}" ] || [ "$base" = '0000000000000000000000000000000000000000' ] \
              || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
-            echo 'code=true' >> "$GITHUB_OUTPUT"
-            exit 0
+            tout_lancer 'Base de comparaison inconnue : rien ne sera sauté.'
           fi
 
-          changed="$(git diff --name-only "$base" "$HEAD")"
-          echo "Fichiers modifiés :"
+          if ! changed="$(git diff --name-only "$base" "$HEAD")"; then
+            tout_lancer 'Comparaison impossible : rien ne sera sauté.'
+          fi
+
+          if [ -z "$changed" ]; then
+            # Un diff vide n'est normalement pas possible ici. S'il arrive,
+            # c'est que la base n'est pas celle qu'on croit.
+            tout_lancer 'Aucun fichier modifié : rien ne sera sauté.'
+          fi
+
+          echo 'Fichiers modifiés :'
           echo "$changed"
 
-          if echo "$changed" | grep -qvE '^(docs/|[^/]*\.md$|\.github/[^/]*\.md$)'; then
-            echo 'code=true' >> "$GITHUB_OUTPUT"
-          else
-            echo 'code=false' >> "$GITHUB_OUTPUT"
+          # Le classement vit dans `.github/filtre-chemins.sh`, pas ici. Deux
+          # raisons : il se relit sans ouvrir un YAML, et surtout il se TESTE
+          # sur un Mac, sans GitHub Actions —
+          # `bash .github/filtre-chemins.test.sh`, dix-neuf cas. C'est la seule
+          # façon de vérifier un filtre de chemins quand les minutes d'Actions
+          # sont bloquées, et un filtre qui se trompe ne casse rien de visible :
+          # il saute silencieusement une vérification.
+          if ! sortie="$(printf '%s\n' "$changed" | bash .github/filtre-chemins.sh)"; then
+            tout_lancer 'Le filtre de chemins a échoué : rien ne sera sauté.'
           fi
+
+          echo "$sortie"
+          printf '%s\n' "$sortie" >> "$GITHUB_OUTPUT"
 
   # ---------------------------------------------------------------------------
   # Qualité : c'est ici que les règles non négociables deviennent des barrières.
@@ -82,6 +208,7 @@ jobs:
   # AA ou un token non régénéré font ÉCHOUER le build.
   # ---------------------------------------------------------------------------
   quality:
+    if: ${{ github.event.pull_request.draft != true }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -134,6 +261,7 @@ jobs:
   # silence, ou un privilège EXECUTE laissé à anon, est rattrapé ici.
   # ---------------------------------------------------------------------------
   database:
+    if: ${{ github.event.pull_request.draft != true }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -197,10 +325,25 @@ jobs:
   # un cookie de session perdu, un formulaire qui n'envoie rien. Ce que les
   # tests de navigateur ne doivent pas prétendre : remplacer la preuve que la
   # base refuse — c'est le rôle du job ci-dessus.
+  #
+  # Le job le plus cher du fichier : neuf à dix minutes facturées. Il ne
+  # démarre que si le filtre a vu bouger du code web (cf. `changes`). Un
+  # changement de documentation seule, ou de `apps/ios/` seul, le saute.
+  #
+  # La condition est écrite « différent de `false` », et `!cancelled()` est là
+  # pour la même raison que dans `deploy.yml` : si le job `changes` TOMBE, sa
+  # sortie est vide, et `== 'true'` aurait fait sauter `e2e` — une panne de la
+  # détection aurait désarmé la vérification en silence. C'est exactement ce que
+  # l'exécution 46222497306 a montré : `changes` refusé par la facturation,
+  # `e2e` sauté. Écrit ainsi, un `changes` perdu fait TOURNER `e2e`. Le doute
+  # coûte des minutes ; la certitude fausse coûte un parcours cassé en ligne.
   # ---------------------------------------------------------------------------
   e2e:
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: >-
+      ${{ !cancelled()
+      && github.event.pull_request.draft != true
+      && needs.changes.outputs.web != 'false' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -257,8 +400,101 @@ jobs:
         with:
           name: rapport-playwright
           path: apps/web/playwright-report
-          retention-days: 7
+          # Trois jours, et non sept : un rapport Playwright pèse des dizaines
+          # de mégaoctets (captures, traces, vidéos), et le stockage d'artefacts
+          # est compté comme les minutes sur un dépôt privé. Un échec se regarde
+          # le jour même ou le lendemain ; passé trois jours, on relance la CI
+          # plutôt que de lire le rapport d'un code qui a déjà bougé. Le
+          # MARQUEUR, lui, garde ses 30 jours : il ne pèse que quelques octets,
+          # et c'est sa durée de vie qui fait l'économie (cf. fin de fichier).
+          retention-days: 3
 
       - name: Arrêt de la base
         if: always()
         run: supabase stop
+
+  # ---------------------------------------------------------------------------
+  # LE MARQUEUR — « cet arbre-là est passé entièrement ».
+  #
+  # Le problème qu'il résout. Une fusion locale dans `main` produit un commit
+  # neuf, donc un SHA neuf, alors que l'ARBRE — le contenu, fichier par fichier
+  # — est très souvent celui que la pull request venait de faire passer au
+  # vert. `deploy.yml` rejouait alors les trois mêmes jobs sur le même contenu :
+  # dix-sept minutes facturées pour reprouver ce qui était déjà prouvé.
+  #
+  # Ce job écrit un artefact dont le NOM contient l'arbre vérifié.
+  # `deploy.yml` demande ensuite à l'API : « existe-t-il un artefact
+  # `arbre-verifie-<arbre de main>` ? » Si oui, il saute la CI.
+  #
+  # Pourquoi un artefact, et pas autre chose :
+  #
+  # - un CACHE ne traverse pas les branches. Un cache écrit depuis une pull
+  #   request est rangé sous `refs/pull/N/merge` et `main` ne le voit pas :
+  #   le mécanisme serait mort-né ;
+  # - un STATUT ou un check sur le commit demanderait `statuses: write` ou
+  #   `checks: write` à un workflow qui exécute du code tiers. `ci.yml` refuse
+  #   un jeton en écriture, et il a raison de le refuser ;
+  # - interroger l'API pour « une exécution verte sur un commit de même arbre »
+  #   serait FAUX : sur une pull request, la CI vérifie l'arbre du commit de
+  #   FUSION (`github.sha`), pas celui du sommet de la branche — et l'API ne
+  #   donne que le second. On aurait conclu « vérifié » pour un arbre que
+  #   personne n'a testé. D'où le choix de laisser l'exécution enregistrer
+  #   elle-même l'arbre qu'elle a réellement lu.
+  #
+  # `actions/upload-artifact` s'authentifie avec `ACTIONS_RUNTIME_TOKEN`, pas
+  # avec `GITHUB_TOKEN` : écrire ce marqueur n'élargit aucune permission.
+  #
+  # CE QUE LE MARQUEUR NE DIT PAS, et c'est le point à retenir : il n'est écrit
+  # que si les TROIS jobs sont verts. Si `e2e` a été sauté par le filtre, aucun
+  # marqueur n'est posé — la fusion correspondante relancera la CI, qui sautera
+  # `e2e` à son tour par le même filtre. Autrement dit : un marqueur veut dire
+  # « la suite complète est passée sur cet arbre », jamais « on a regardé ce
+  # qu'il y avait à regarder ». Voir ADR 0056 pour la limite assumée.
+  # ---------------------------------------------------------------------------
+  marqueur:
+    needs: [changes, quality, database, e2e]
+    if: >-
+      ${{ github.event.pull_request.draft != true
+      && needs.quality.result == 'success'
+      && needs.database.result == 'success'
+      && needs.e2e.result == 'success'
+      && needs.changes.outputs.arbre != '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Contenu du marqueur
+        env:
+          ARBRE: ${{ needs.changes.outputs.arbre }}
+          SERVEUR: ${{ github.server_url }}
+          DEPOT: ${{ github.repository }}
+          EXECUTION: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          # Une garde, pas une formalité : un nom d'artefact tronqué à
+          # « arbre-verifie- » ferait sauter la CI de TOUTES les fusions.
+          case "$ARBRE" in
+            [0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]*) ;;
+            *)
+              echo "::error::Arbre inattendu : « $ARBRE ». Aucun marqueur posé."
+              exit 1
+              ;;
+          esac
+          {
+            printf 'arbre=%s\n' "$ARBRE"
+            printf 'execution=%s/%s/actions/runs/%s\n' "$SERVEUR" "$DEPOT" "$EXECUTION"
+            printf 'evenement=%s\n' "${GITHUB_EVENT_NAME}"
+            printf 'date=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          } > marqueur.txt
+          cat marqueur.txt
+
+      - name: Marqueur « suite complète passée »
+        uses: actions/upload-artifact@v4
+        with:
+          name: arbre-verifie-${{ needs.changes.outputs.arbre }}
+          path: marqueur.txt
+          # Au-delà d'un mois, un arbre identique à celui d'une pull request
+          # d'il y a cinq semaines n'existe plus en pratique. Et un marqueur
+          # expiré est lu comme absent : la CI retourne.
+          retention-days: 30
+          # Deux exécutions sur le même arbre (une relance, par exemple)
+          # écriraient le même nom. Sans cela, la seconde échoue.
+          overwrite: true
