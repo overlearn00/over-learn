@@ -1,7 +1,5 @@
 'use server';
 
-import { DEFAULT_READING_PREFERENCES, isReadingFont } from '@/lib/reading';
-import { resolveTheme } from '@/lib/theme';
 import { getLocale } from '@/lib/i18n';
 import { getActiveChildId, requireOnboardedParent } from '@/lib/session';
 
@@ -14,8 +12,18 @@ import { getActiveChildId, requireOnboardedParent } from '@/lib/session';
  * permet pas de l'identifier, et lui éviter de refaire ses réglages à chaque
  * texte est exactement ce que le produit doit faire.
  *
+ * LES BORNES ONT QUITTÉ CE FICHIER (déplacement S1, ADR 0059). Elles vivaient
+ * ici en cinq `clamp`, avec la liste des polices : donc dans un client sur
+ * trois. `set_reading_preferences` les tient maintenant, et c'est elle qui
+ * ramène un nombre hors bornes et refuse une police hors liste.
+ *
+ * LE THÈME N'EST PLUS RENVOYÉ. Avant, cet écran réécrivait l'objet entier et
+ * devait donc recopier le thème pour ne pas l'effacer. Ce n'est plus une
+ * précaution à tenir : un argument absent laisse sa clé où elle est, et le
+ * thème n'est tout simplement pas transmis.
+ *
  * La RLS vérifie la filiation : une écriture sur l'enfant d'un autre compte ne
- * touche aucune ligne.
+ * touche aucune ligne, et la fonction rend `null`.
  */
 export async function saveReadingPreferencesAction(preferences: {
   size: number;
@@ -23,41 +31,26 @@ export async function saveReadingPreferencesAction(preferences: {
   letter: number;
   rate: number;
   font: string;
-  theme?: string;
 }): Promise<void> {
   const { client, userId } = await requireOnboardedParent();
   const childId = await getActiveChildId(userId);
   if (!childId) return;
 
-  // Bornes côté serveur : un client modifié pourrait envoyer n'importe quoi, et
-  // une taille de texte à 400 rendrait l'écran inutilisable jusqu'à ce qu'un
-  // adulte comprenne pourquoi.
-  const clamp = (value: number, min: number, max: number, fallback: number): number =>
-    Number.isFinite(value) ? Math.min(Math.max(value, min), max) : fallback;
+  const { error } = await client.rpc('set_reading_preferences', {
+    p_child_id: childId,
+    p_size: preferences.size,
+    p_line: preferences.line,
+    p_letter: preferences.letter,
+    p_rate: preferences.rate,
+    p_font: preferences.font,
+  });
 
-  // Même raisonnement pour la police : une valeur hors liste ne doit pas être
-  // écrite, sinon le panneau de lecture porterait un attribut inconnu et
-  // retomberait silencieusement sur la police d'interface.
-  const font = isReadingFont(preferences.font)
-    ? preferences.font
-    : DEFAULT_READING_PREFERENCES.font;
-
-  await client
-    .from('children')
-    .update({
-      reading_preferences: {
-        size: clamp(preferences.size, 1, 1.6, 1),
-        line: clamp(preferences.line, 1.4, 2.6, 1.8),
-        letter: clamp(preferences.letter, 0, 0.12, 0),
-        rate: clamp(preferences.rate, 0.5, 1.4, 1),
-        font,
-        // Le thème est posé par `setThemeAction`, pas par cet écran — mais il
-        // vit dans le MÊME objet. L'omettre ici le ferait disparaître au
-        // premier déplacement d'un curseur d'interligne.
-        theme: resolveTheme(preferences.theme),
-      },
-    })
-    .eq('id', childId);
+  // Même raisonnement que pour l'avancement de lecture, plus bas : régler un
+  // curseur est un geste de confort au milieu d'une lecture, pas le but de
+  // l'enfant. L'échec reste visible côté serveur.
+  if (error) {
+    console.error(`Préférences de lecture non enregistrées : ${error.message}`);
+  }
 }
 
 /**

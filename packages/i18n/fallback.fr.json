@@ -777,6 +777,8 @@
   "error.OL067": "Ce profil n'est pas celui de votre compte.",
   "error.OL068": "Le mot de confirmation ne correspond pas.",
   "error.OL069": "Le niveau demandé n'est pas celui de cet enfant. Changez-le dans son profil, ou laissez l'application le choisir.",
+  "error.OL070": "Cette police de lecture n'existe pas. Rechargez la page et choisissez-en une dans la liste.",
+  "error.OL071": "Ce réglage de couleurs n'existe pas. Rechargez la page et choisissez Automatique, Clair ou Sombre.",
   "foundations.action.decreaseText": "Réduire le texte",
   "foundations.action.increaseText": "Agrandir le texte",
   "foundations.action.resetText": "Taille par défaut",

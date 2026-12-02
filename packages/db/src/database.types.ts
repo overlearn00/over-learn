@@ -930,6 +930,9 @@ isOneToOne: false
 "set_parent_pin":
 { Args: { "p_current_pin"?: string,"p_new_pin": string }; Returns: string
                            },
+"set_reading_preferences":
+{ Args: { "p_child_id": string,"p_font"?: string,"p_letter"?: number,"p_line"?: number,"p_rate"?: number,"p_size"?: number,"p_theme"?: string }; Returns: Json
+                           },
 "set_test_time_offset":
 { Args: { "p_offset_seconds": number,"p_parent_id": string }; Returns: Json
                            },
