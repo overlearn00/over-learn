@@ -29,11 +29,14 @@ struct OverlearnApp: App {
         WindowGroup {
             switch composition.state {
             case .ready(let session, let translations):
-                RootView(session: session, translations: translations)
-                    .environment(composition.theme)
-                    // Le réglage « Automatique » laisse `nil` passer, et c'est
-                    // le système qui décide — on ne devine jamais son état.
-                    .preferredColorScheme(composition.theme.setting.preferredColorScheme)
+                RootView(
+                    session: session, translations: translations,
+                    makeParentStore: composition.makeParentStore
+                )
+                .environment(composition.theme)
+                // Le réglage « Automatique » laisse `nil` passer, et c'est
+                // le système qui décide — on ne devine jamais son état.
+                .preferredColorScheme(composition.theme.setting.preferredColorScheme)
             case .misconfigured(let problem):
                 ConfigurationProblemView(problem: problem)
             }
@@ -53,17 +56,63 @@ final class Composition {
 
     let theme = ThemeStore()
     let state: State
+    /// Conservées pour fabriquer le modèle de l'espace parent, qui a besoin de
+    /// l'identifiant du compte — connu seulement après la connexion.
+    private let auth: (any AuthGateway)?
+    private let parent: (any ParentGateway)?
+    private let flags: DeviceFlags
 
     init() {
+        #if DEBUG
+            // LA SUITE DE PARCOURS, SANS BASE JOIGNABLE (voir ADR 0061).
+            //
+            // XCUITest ne peut pas atteindre un projet Supabase : la porte du
+            // code parental et la confirmation de suppression ne seraient donc
+            // vérifiées par aucun test, alors que ce sont exactement les deux
+            // écrans où une erreur coûte cher. Un montage de test, DEBUG
+            // seulement, les rend jouables.
+            if TestBackend.isRequested {
+                let auth = TestBackend.auth
+                let parent = TestBackend.parent
+                self.auth = auth
+                self.parent = parent
+                // Trousseau remplacé par de la mémoire : une suite ne doit pas
+                // laisser de traces sur le poste, et deux exécutions
+                // successives doivent partir du même état.
+                self.flags = DeviceFlags(storage: InMemoryDeviceFlagStorage())
+                state = .ready(
+                    AccountSession(gateway: auth),
+                    TranslationStore(gateway: TestBackend.strings)
+                )
+                return
+            }
+        #endif
+
         do {
             let config = try OverlearnConfig.fromBundle()
+            let auth = SupabaseAuthGateway(config: config)
+            self.auth = auth
+            self.parent = SupabaseParentGateway(config: config, tokens: auth)
+            self.flags = DeviceFlags()
             state = .ready(
-                AccountSession(gateway: SupabaseAuthGateway(config: config)),
+                AccountSession(gateway: auth),
                 TranslationStore(gateway: SupabaseUIStringsGateway(config: config))
             )
         } catch {
+            self.auth = nil
+            self.parent = nil
+            self.flags = DeviceFlags()
             state = .misconfigured(String(describing: error))
         }
+    }
+
+    /// Le modèle de l'espace parent, fabriqué une fois par compte connecté :
+    /// l'identifiant du compte entre dans la charge des drapeaux d'appareil
+    /// (ADR 0012), donc il ne peut pas être connu avant la connexion.
+    func makeParentStore(for user: OverlearnUser) -> ParentStore? {
+        guard let parent, let auth else { return nil }
+        return ParentStore(
+            gateway: parent, auth: auth, accountId: user.id, flags: flags)
     }
 }
 

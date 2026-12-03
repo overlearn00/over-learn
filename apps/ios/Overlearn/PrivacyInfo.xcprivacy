@@ -19,17 +19,33 @@
 	aucune invite ATT : nous ne suivons personne, il n'y a rien à demander.
 
 	NSPrivacyAccessedAPITypes déclare les API « à raison requise » que
-	l'application emploie VRAIMENT. En I1, il y en a une : UserDefaults, lu et
-	écrit par `OverlearnConfig` (remplacement d'environnement, DEBUG seulement)
-	et par `ThemeStore` (le réglage clair / sombre / automatique du parent).
-	La raison est CA92.1 — accès aux réglages de l'application elle-même, hors
-	groupe d'applications. C'est exact : il n'y a pas d'app group ici, et rien
-	de ce qui est écrit ne sort du bac à sable.
+	l'application emploie VRAIMENT. Il y en a deux.
 
-	À AJOUTER EN I2 : la fenêtre de trente minutes se mesurera avec le temps
-	depuis le démarrage du système, donc
-	NSPrivacyAccessedAPICategorySystemBootTime avec la raison 35F9.1 (mesurer
-	un temps écoulé). L'oublier ferait refuser la soumission.
+	  - UserDefaults, lu et écrit par `OverlearnConfig` (remplacement
+	    d'environnement, DEBUG seulement), par `ThemeStore` (le réglage clair /
+	    sombre / automatique du parent) et par `TestBackend` (montage de test,
+	    DEBUG seulement, ADR 0061). Raison CA92.1 — accès aux réglages de
+	    l'application elle-même, hors groupe d'applications. C'est exact : il
+	    n'y a pas d'app group ici, et rien de ce qui est écrit ne sort du bac à
+	    sable.
+
+	  - Le temps depuis le démarrage du système (`ProcessInfo.systemUptime`),
+	    lu par `DeviceFlags` (I2). Raison 35F9.1 — mesurer un temps écoulé.
+	    C'est exact, et c'est le seul usage : les drapeaux d'appareil de
+	    l'ADR 0050 (mode enfant, fenêtre de trente minutes de l'espace parent)
+	    gardent une RÉFÉRENCE de démarrage à côté de leur date d'écriture, pour
+	    qu'un redémarrage ou une horloge reculée referme le verrou au lieu de
+	    l'ouvrir. La valeur n'est jamais envoyée nulle part, ni croisée avec
+	    quoi que ce soit : elle ne quitte pas le Trousseau de l'appareil, où
+	    elle est écrite avec `WhenUnlockedThisDeviceOnly`. Elle ne sert donc à
+	    aucune empreinte d'appareil, ce que la raison 35F9.1 interdit.
+
+	    L'oublier ferait refuser la soumission.
+
+	Ce que l'espace parent (I2) n'ajoute PAS aux données collectées : le code
+	parental n'est jamais stocké sur l'appareil (il est vérifié par la base,
+	`verify_parent_pin`), et aucun drapeau d'appareil ne contient de prénom
+	d'enfant — seulement un identifiant.
 
 	À revérifier en phase I6, manifeste final.
 -->
@@ -74,6 +90,14 @@
 			<key>NSPrivacyAccessedAPITypeReasons</key>
 			<array>
 				<string>CA92.1</string>
+			</array>
+		</dict>
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategorySystemBootTime</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>35F9.1</string>
 			</array>
 		</dict>
 	</array>

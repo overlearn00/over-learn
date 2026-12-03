@@ -1,0 +1,180 @@
+import OverlearnKit
+import SwiftUI
+
+/**
+ L'AIGUILLAGE, ET LES TROIS SURFACES DE LA FAMILLE.
+
+ Sur le web, `/apres-connexion` est une page sans rendu dont le seul travail est
+ de rediriger. Ici, c'est cette vue : elle lit `account_state()` et choisit. La
+ LISTE et l'ORDRE des destinations ne sont pas écrits ici — ils sont dans
+ `ParentRoute`, testé par `ParentRouteTests`, parce qu'un aiguillage recopié
+ dans une vue est un aiguillage qu'on finira par recopier faux.
+
+ Trois surfaces se partagent ensuite l'application, et le passage de l'une à
+ l'autre est la vraie matière de la phase I2 :
+
+   « qui joue ? »  --- choisir un profil --->  mode enfant
+        |                                           |
+        | « espace parent »                         | « sortir du mode enfant »
+        v                                           v
+   porte du code  ------ code bon ----->  espace parent / retour au choix
+
+ LA PORTE EST AU MILIEU, ET ELLE N'EST PAS CONTOURNABLE PAR LA NAVIGATION :
+ `openParentArea()` regarde le drapeau avant de choisir, et le drapeau est le
+ même objet que celui qu'écrit l'entrée en mode enfant (ADR 0050). Sans cela,
+ l'enfant revient au choix de profil, touche « espace parent » et entre dans la
+ fenêtre de trente minutes ouverte par la connexion de son parent.
+ */
+struct ParentFlowView: View {
+    let user: OverlearnUser
+    let session: AccountSession
+    let translations: TranslationStore
+    /// Construite par la composition, pour que la suite XCUITest puisse en
+    /// fournir une qui ne parle à personne (voir `Composition`).
+    let store: ParentStore
+
+    @Environment(\.colorScheme) private var scheme
+    @State private var surface: Surface = .picker
+
+    /// Où l'on est, et — pour la porte du code — où l'on va ensuite.
+    private enum Surface: Equatable {
+        case picker
+        case childMode
+        case parentArea
+        case pinGate(next: Next)
+
+        enum Next: Equatable { case parentArea, picker }
+    }
+
+    private var translator: Translator { translations.translator }
+
+    var body: some View {
+        Group {
+            switch store.route {
+            case .loading:
+                LoadingView(translator: translator, scheme: scheme)
+            case .failed(let key):
+                RouteFailureView(errorKey: key, translator: translator, scheme: scheme) {
+                    Task { await store.loadRoute() }
+                }
+            case .staffNeedsMfa:
+                StaffOnWebView(
+                    session: session, translations: translations, store: store)
+            case .consent:
+                ConsentView(store: store, translations: translations)
+            case .createPin:
+                CreatePinView(store: store, translations: translations)
+            case .firstChild:
+                FirstChildView(store: store, translations: translations)
+            case .childPicker:
+                family
+            }
+        }
+        .task { await store.loadRoute() }
+    }
+
+    @ViewBuilder private var family: some View {
+        switch surface {
+        case .picker:
+            ChildPickerView(store: store, translations: translations) {
+                surface = .childMode
+            } openParentArea: {
+                openParentArea()
+            }
+        case .childMode:
+            ChildModeView(store: store, translations: translations) {
+                // Sortir du mode enfant passe par le code : c'est la règle du
+                // produit, et c'est aussi la seule porte qui referme le
+                // marqueur « un enfant a eu la main sur cet appareil ».
+                surface = .pinGate(next: .picker)
+            }
+        case .parentArea:
+            ParentAreaView(
+                user: user, session: session, translations: translations, store: store
+            ) {
+                surface = .picker
+            }
+        case .pinGate(let next):
+            PinGateView(store: store, translations: translations) {
+                switch next {
+                case .parentArea: surface = .parentArea
+                case .picker: surface = .picker
+                }
+            } cancel: {
+                surface = store.activeChildId == nil ? .picker : .childMode
+            }
+        }
+    }
+
+    /// LE SEUL CHEMIN VERS L'ESPACE PARENT. Il regarde le drapeau, et le
+    /// drapeau seul : un parent qui a tapé son code il y a moins de trente
+    /// minutes entre directement, les autres passent par la porte.
+    private func openParentArea() {
+        surface = store.parentIsUnlocked ? .parentArea : .pinGate(next: .parentArea)
+    }
+}
+
+/// `account_state()` n'a pas répondu. On le dit, avec un bouton pour réessayer :
+/// un écran vide laisserait croire à un compte cassé alors que c'est le réseau.
+struct RouteFailureView: View {
+    let errorKey: String
+    let translator: Translator
+    let scheme: ColorScheme
+    let retry: () -> Void
+
+    var body: some View {
+        VStack(spacing: OverLearnSpace.stackMd) {
+            StatusMessage(
+                key: errorKey, tone: .error, translator: translator, scheme: scheme,
+                identifier: "message-erreur")
+            Button(action: retry) { Text(translator("common.continue")) }
+                .buttonStyle(AccentButtonStyle(scheme: scheme))
+        }
+        .padding(OverLearnSpace.pageGutter)
+        .frame(maxWidth: OverLearnComponent.formMeasure)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .accessibilityIdentifier("ecran-echec-aiguillage")
+    }
+}
+
+/**
+ UN COMPTE D'ÉQUIPE SANS SECOND FACTEUR.
+
+ Le web l'enverrait vers `/admin/securite` pour inscrire son facteur.
+ L'administration reste web (ADR 0054), donc l'application n'a aucune
+ destination à lui offrir — et une application qui le renverrait en boucle vers
+ un écran d'aiguillage serait pire que muette.
+
+ Elle le dit donc, et propose la seule sortie qu'elle possède : se déconnecter.
+ `ui_strings` n'a pas encore de phrase pour cette situation, qui n'existait pas
+ côté web ; les deux clés manquantes sont listées dans la pull request et dans
+ `docs/ios/i2-cles-manquantes.md`. L'écran les demande déjà, donc le jour où
+ Aïda ajoute les deux lignes, il parle — sans recompilation.
+ */
+struct StaffOnWebView: View {
+    let session: AccountSession
+    let translations: TranslationStore
+    let store: ParentStore
+
+    @Environment(\.colorScheme) private var scheme
+
+    private var translator: Translator { translations.translator }
+
+    var body: some View {
+        PageScaffold(
+            titleKey: "staff.onWeb.title", translator: translator, scheme: scheme,
+            identifier: "ecran-equipe-sur-le-site", introKey: "staff.onWeb.body"
+        ) {
+            Button {
+                Task {
+                    store.flags.clearAll()
+                    await session.signOut()
+                }
+            } label: {
+                Text(translator("common.signOut"))
+            }
+            .buttonStyle(SecondaryButtonStyle(scheme: scheme))
+            .accessibilityIdentifier("bouton-deconnexion")
+        }
+    }
+}
