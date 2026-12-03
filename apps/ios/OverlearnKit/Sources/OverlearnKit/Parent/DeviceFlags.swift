@@ -47,6 +47,46 @@ public enum DeviceFlagKind: String, CaseIterable, Sendable {
         case .activeChild, .childLock: return 30 * 24 * 60 * 60
         }
     }
+
+    /**
+     SUR QUELLE HORLOGE SON ÉCHÉANCE SE MESURE — et les deux familles ne se
+     vérifient PAS pareil. Fusionner les deux chemins rouvrirait un trou ; ce
+     qui suit dit lequel.
+
+     `parentUnlocked` se mesure sur le **temps depuis le démarrage**, et pas du
+     tout sur l'horloge murale. Raison : l'horloge murale se règle à la main
+     dans les Réglages, et un recul DANS la fenêtre suffisait à la prolonger —
+     10 h 00 le code est tapé, 10 h 25 l'horloge revient à 10 h 05, et le verrou
+     repart pour vingt-cinq minutes, autant de fois qu'on veut. L'uptime, lui,
+     ne se règle pas : il n'avance que d'une façon, et un redémarrage le fait
+     reculer, ce qui referme — comportement déjà voulu, donc rien n'est perdu.
+     C'est l'énoncé exact de l'ADR 0050 : « la référence, c'est le démarrage ».
+
+     `activeChild` et `childLock` durent TRENTE JOURS : ils doivent survivre à
+     un redémarrage, donc l'uptime seul ne peut pas porter leur échéance (il
+     repart de zéro). Ils gardent l'horloge murale, PLUS un recoupement que
+     l'uptime permet : si le temps mural écoulé est nettement inférieur au temps
+     d'uptime écoulé, l'horloge a reculé, et le drapeau se referme. Après un
+     redémarrage ce recoupement n'est plus calculable, et on retombe sur
+     l'horloge murale seule — acceptable, parce que ces deux drapeaux gardent un
+     USAGE (qui joue, un enfant a eu l'appareil) et non une donnée : les forger
+     ne fait approcher aucune donnée de plus (ADR 0050, « la garantie de
+     sécurité, dite franchement »).
+     */
+    var expiry: DeviceFlagExpiry {
+        switch self {
+        case .parentUnlocked: return .sinceBoot
+        case .activeChild, .childLock: return .wallClock
+        }
+    }
+}
+
+/// L'horloge sur laquelle l'échéance d'un drapeau se mesure.
+enum DeviceFlagExpiry {
+    /// Le temps depuis le démarrage de l'appareil : inréglable à la main.
+    case sinceBoot
+    /// L'horloge murale, recoupée avec l'uptime quand c'est possible.
+    case wallClock
 }
 
 /// La charge d'une entrée. `value` porte l'identifiant du profil pour
@@ -55,6 +95,9 @@ public enum DeviceFlagKind: String, CaseIterable, Sendable {
 struct DeviceFlagPayload: Codable, Sendable, Equatable {
     let accountId: String
     let value: String
+    /// L'échéance sur l'horloge murale. Écrite pour les trois drapeaux, LUE
+    /// pour les deux qui durent trente jours seulement : celle du verrou
+    /// parental se mesure sur l'uptime (`DeviceFlagKind.expiry`).
     let expiresAt: Date
     /**
      Le temps écoulé depuis le DÉMARRAGE de l'appareil, au moment de l'écriture.
@@ -62,14 +105,18 @@ struct DeviceFlagPayload: Codable, Sendable, Equatable {
      LA SEULE RÉGRESSION FRANCHE DU PORTAGE, ET SA PARADE (ADR 0050). Sur le
      web, l'expiration est vérifiée par le serveur, sur son horloge. Ici, c'est
      l'horloge de l'appareil — qu'un enfant peut reculer dans les Réglages pour
-     prolonger les trente minutes. On garde donc aussi cette référence : si
-     l'appareil a redémarré (l'uptime a reculé), ou si l'horloge a reculé par
-     rapport à ce qu'elle disait, le verrou est considéré FERMÉ.
+     prolonger les trente minutes.
+
+     Pour le verrou parental, cette référence ne sert pas de garde-fou : elle
+     porte l'échéance ELLE-MÊME, et l'horloge murale n'a aucune prise. Pour les
+     deux drapeaux de trente jours, qui doivent survivre à un redémarrage, elle
+     sert de recoupement. Le détail, et pourquoi les deux ne peuvent pas se
+     vérifier pareil, est sur `DeviceFlagKind.expiry`.
 
      Un doute sur l'heure ferme la porte, il ne l'ouvre pas.
      */
     let bootReference: TimeInterval
-    /// L'instant de l'écriture, pour détecter une horloge qui recule.
+    /// L'instant de l'écriture, pour recouper l'horloge murale avec l'uptime.
     let writtenAt: Date
 }
 
@@ -207,12 +254,18 @@ public struct DeviceFlags: Sendable {
     /**
      La valeur d'un drapeau, ou `nil` s'il ne vaut rien.
 
-     Quatre raisons de rendre `nil`, et chacune ferme la porte :
+     Les raisons de rendre `nil`, et chacune ferme la porte :
        1. l'entrée n'existe pas ;
        2. elle appartient à un AUTRE compte (ADR 0012) ;
-       3. son échéance est passée ;
-       4. l'heure n'est plus celle qu'elle était — redémarrage, ou horloge
-          reculée (la parade de l'ADR 0050).
+       3. son échéance est passée — mesurée sur l'horloge que
+          `DeviceFlagKind.expiry` désigne, et les deux familles de drapeaux n'y
+          répondent pas pareil (la raison est écrite là-bas) ;
+       4. l'heure n'est plus celle qu'elle était : redémarrage pour le verrou
+          parental, horloge reculée pour les deux autres.
+
+     Une tolérance d'une seconde partout, et pas davantage : `Date()` et
+     `systemUptime` ne sont pas lus au même instant, et un écart de quelques
+     millisecondes n'est pas une fraude.
      */
     public func value(_ kind: DeviceFlagKind, accountId: String) -> String? {
         guard let data = storage.read(kind),
@@ -221,25 +274,35 @@ public struct DeviceFlags: Sendable {
 
         guard payload.accountId == accountId else { return nil }
 
-        let now = clock.now()
-        guard payload.expiresAt > now else { return nil }
-
-        /*
-          L'HEURE EST-ELLE ENCORE CRÉDIBLE ?
-
-          Deux signes, et un seul suffit à refermer :
-            - l'uptime a RECULÉ : l'appareil a redémarré depuis l'écriture, donc
-              la référence ne vaut plus rien ;
-            - l'horloge a reculé par rapport à l'instant de l'écriture : on
-              l'a déplacée à la main.
-
-          Une tolérance d'une seconde, et pas davantage : `Date()` et
-          `systemUptime` ne sont pas lus au même instant, et un écart de
-          quelques millisecondes n'est pas une fraude.
-        */
         let tolerance: TimeInterval = 1
-        if clock.uptime() + tolerance < payload.bootReference { return nil }
-        if now + tolerance < payload.writtenAt { return nil }
+        let uptimeElapsed = clock.uptime() - payload.bootReference
+        // L'uptime a reculé : la machine a redémarré depuis l'écriture, donc la
+        // référence de démarrage ne désigne plus le même démarrage.
+        let rebooted = uptimeElapsed + tolerance < 0
+
+        switch kind.expiry {
+        case .sinceBoot:
+            // NI `expiresAt` NI `now` N'INTERVIENNENT ICI, et c'est le fond de
+            // la correction : tout ce qui se règle dans les Réglages est sans
+            // prise sur cette échéance.
+            if rebooted { return nil }
+            if uptimeElapsed > kind.lifetime { return nil }
+
+        case .wallClock:
+            let now = clock.now()
+            guard payload.expiresAt > now else { return nil }
+
+            let wallElapsed = now.timeIntervalSince(payload.writtenAt)
+            if rebooted {
+                // Le recoupement n'est plus calculable ; reste le contrôle
+                // grossier : une horloge placée AVANT l'écriture ferme.
+                if wallElapsed + tolerance < 0 { return nil }
+            } else if wallElapsed + tolerance < uptimeElapsed {
+                // L'appareil a vécu plus longtemps que l'horloge ne le dit :
+                // elle a été reculée à la main.
+                return nil
+            }
+        }
 
         return payload.value
     }

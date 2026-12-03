@@ -28,10 +28,13 @@ au stockage local.
 
 Un drapeau est **fermé** (lu comme absent) dans quatre cas, et la lecture elle
 seule décide : absent ; écrit pour un **autre compte** ; **échu** ; ou
-**incohérent** avec l'horloge — la machine a redémarré, ou la date a été
-reculée. La tolérance est d'une seconde. Un enfant qui recule l'horloge de
-l'iPhone pour rallonger sa fenêtre la **referme** donc, ce qui est le bon sens
-du verrou : en cas de doute, on redemande le code.
+**incohérent** avec l'horloge. La tolérance est d'une seconde partout.
+
+L'échéance ne se mesure pas sur la même horloge selon le drapeau, et c'est la
+section « Deux horloges » plus bas qui dit pourquoi : un enfant qui recule
+l'horloge de l'iPhone ne gagne **rien** sur l'espace parent, et **referme** les
+deux drapeaux de trente jours. En cas de doute sur l'heure, on redemande le
+code.
 
 ## Le tableau des transitions
 
@@ -58,10 +61,44 @@ du verrou : en cas de doute, on redemande le code.
 | Déconnexion                               | `ParentAreaView`                             | **tout effacé** | **tout effacé**   | **tout effacé**                                          |
 | Reconnexion volontaire (OL004)            | `DeleteAccountCard` → `signOutForFreshLogin` | **tout effacé** | **tout effacé**   | **tout effacé**                                          |
 | Compte supprimé                           | `DeleteAccountCard` → `deleteAccount`        | **tout effacé** | **tout effacé**   | **tout effacé**                                          |
-| Redémarrage de l'appareil                 | —                                            | **fermé**       | **fermé**         | **fermé**                                                |
-| Horloge reculée                           | —                                            | **fermé**       | **fermé**         | **fermé**                                                |
-| 30 minutes passées                        | —                                            | —               | **fermé**         | —                                                        |
+| Redémarrage de l'appareil                 | —                                            | —               | **fermé**         | —                                                        |
+| Horloge reculée                           | —                                            | **fermé**       | sans effet        | **fermé**                                                |
+| 30 minutes d'appareil allumé              | —                                            | —               | **fermé**         | —                                                        |
 | 30 jours passés                           | —                                            | **fermé**       | **fermé**         | **fermé**                                                |
+
+## Deux horloges, et pourquoi elles ne sont pas la même
+
+Corrigé le **2026-12-03**, après audit. Les trois drapeaux ne mesurent pas leur
+échéance sur la même horloge, et les confondre rouvre un trou précis.
+
+**L'espace parent (trente minutes) se mesure sur le TEMPS DEPUIS LE DÉMARRAGE,
+et pas du tout sur l'horloge murale.** L'horloge murale se règle à la main dans
+les Réglages, et il suffisait de la reculer **sans franchir l'instant de
+l'écriture** pour repartir :
+
+- 10 h 00 — le code est tapé. Échéance : 10 h 30.
+- 10 h 25 — l'enfant ramène l'horloge à 10 h 05.
+- 10 h 05 est encore **après** 10 h 00, donc le contrôle « l'horloge a-t-elle
+  reculé avant l'écriture ? » se taisait ; l'uptime n'avait pas reculé non plus.
+  Le verrou repartait pour vingt-cinq minutes, **autant de fois qu'on voulait**.
+
+Depuis la correction, ni `expiresAt` ni l'heure courante n'interviennent pour ce
+drapeau : il est fermé si l'uptime a reculé (redémarrage) ou s'il a dépassé
+trente minutes. Reculer l'horloge ne referme plus la porte — elle devient
+simplement **sans prise**, ce qui est plus fort : on ne peut plus rien y gagner.
+
+**Les deux drapeaux de trente jours gardent l'horloge murale**, parce qu'ils
+doivent survivre à un redémarrage — un uptime repart de zéro et les effacerait
+tous les soirs. Ce qui les protège est un **recoupement** : si le temps écoulé
+sur l'horloge est nettement inférieur au temps écoulé sur l'uptime, l'horloge a
+été reculée, et le drapeau se referme. Après un redémarrage, ce recoupement
+n'est plus calculable et on retombe sur l'horloge seule. C'est acceptable, et
+l'ADR 0050 le dit déjà : ces deux drapeaux gardent un **usage**, pas une donnée
+— les forger ne fait approcher aucune donnée de plus, la RLS les tient.
+
+C'est aussi pourquoi un redémarrage **ne referme plus** le marqueur « un enfant
+a eu la main » : le refermer là le rendait effaçable par un simple
+redémarrage — l'inverse de ce qu'il garde.
 
 ## Les cinq points que le tableau tranche
 
