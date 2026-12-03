@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { enterChildMode, openParentSpace, signIn } from '../e2e/helpers';
+import { openParentSpace, signIn } from '../e2e/helpers';
 
 /**
  * LES DEUX GESTES QUI DISENT SI LA BASE ET L'APPLICATION SE PARLENT.
@@ -35,6 +35,15 @@ import { enterChildMode, openParentSpace, signIn } from '../e2e/helpers';
 /** Le contenu de la page, hors barre du site — plusieurs libellés y existent en double. */
 const inMain = (page: Page) => page.locator('#contenu');
 
+/**
+ * Le préfixe qui dit « ce profil appartient à ce test ».
+ *
+ * Il sert deux fois : à nommer l'enfant qu'on crée, et à reconnaître ceux
+ * qu'une exécution précédente aurait laissés. C'est la seule chose que ce test
+ * s'autorise à supprimer.
+ */
+const PREFIXE = '[QA] fumee';
+
 function identifiants(): { email: string; password: string; pin: string } {
   const email = process.env.FUMEE_PARENT_EMAIL;
   const password = process.env.FUMEE_PARENT_PASSWORD;
@@ -63,7 +72,96 @@ function identifiants(): { email: string; password: string; pin: string } {
  * confondu avec celui de cette exécution.
  */
 function prenomDuJour(): string {
-  return `[QA] fumee ${new Date().toISOString().slice(0, 16).replace('T', ' ')}`;
+  return `${PREFIXE} ${new Date().toISOString().slice(0, 16).replace('T', ' ')}`;
+}
+
+/**
+ * Supprime le profil nommé EXACTEMENT `prenom`, depuis la liste des enfants.
+ *
+ * Une seule fonction pour les deux usages — le ménage du début et la
+ * suppression qui est le geste testé — parce qu'un ménage qui passerait par un
+ * autre chemin que celui qu'on vérifie ne prouverait rien sur ce chemin.
+ *
+ * `exact: true` n'est pas une précaution de style : par défaut, Playwright
+ * cherche le nom accessible en SOUS-CHAÎNE. Un prénom qui serait le début d'un
+ * autre viserait alors deux cartes.
+ */
+async function supprimerLeProfil(page: Page, prenom: string, pin: string): Promise<void> {
+  await openParentSpace(page, '/espace-parent/enfants', pin);
+
+  // Le prénom est un titre de niveau 2 dans sa carte, pas un lien : on vise le
+  // « Modifier » DE CETTE carte, et non le premier de la liste.
+  await page
+    .locator('li', { has: page.getByRole('heading', { name: prenom, level: 2, exact: true }) })
+    .getByRole('link', { name: 'Modifier' })
+    .click();
+
+  await expect(page.getByRole('heading', { name: 'Modifier le profil' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: `Supprimer le profil de ${prenom} ?`, exact: true }),
+  ).toBeVisible();
+
+  await page.getByLabel('Code parental', { exact: true }).fill(pin);
+  await page.getByRole('button', { name: 'Oui, supprimer ce profil' }).click();
+
+  // `deleteChildAction` renvoie sur la liste avec `?ok=children.deleted` quand
+  // la fonction SQL a répondu « ok », et sur la fiche avec `?e=...` dans tous
+  // les autres cas — dont le cas « cette fonction n'existe pas », qui était le
+  // défaut en ligne.
+  await expect(page.getByRole('status')).toContainText('Profil supprimé.');
+  await expect(page).toHaveURL(/\/espace-parent\/enfants\?ok=children\.deleted/);
+}
+
+/**
+ * LE MÉNAGE D'AVANT, et pourquoi il n'est pas optionnel.
+ *
+ * Ce test crée un enfant puis le supprime. Une exécution qui s'arrête au
+ * milieu — coupure réseau, `deploy` relancé, runner tué — laisse donc le
+ * profil derrière elle. Le compte de fumée a une limite de deux profils : au
+ * DEUXIÈME reste, le bouton « Ajouter un enfant » disparaît et plus aucune
+ * exécution ne peut repartir. L'alarme serait alors cassée en permanence, pour
+ * une raison qui n'a rien à voir avec ce qu'elle surveille.
+ *
+ * On ne supprime QUE ce que ce test a écrit : le prénom doit commencer par
+ * `[QA] fumee`. Le reste de la famille de recette ne nous appartient pas,
+ * `[QA]` d'une autre provenance compris.
+ *
+ * La liste est relue à chaque tour : la suppression renvoie sur une page neuve,
+ * et les éléments de la précédente ne valent plus rien. La borne de la boucle
+ * évite qu'une suppression refusée sans erreur tourne sans fin.
+ */
+/**
+ * Entrer en mode enfant — réécrit ici, et PAS le `enterChildMode` des helpers.
+ *
+ * Celui-là construit `new RegExp(name)`, ce qui marche pour « Awa » et casse
+ * pour nos prénoms : dans une expression régulière, `[QA]` est une classe de
+ * caractères qui vaut « Q ou A ». Le motif cherché ne serait plus le prénom.
+ * Ici le nom est une CHAÎNE, que Playwright cherche littéralement, en
+ * sous-chaîne — le bouton porte aussi le niveau scolaire.
+ */
+async function entrerEnModeEnfant(page: Page, prenom: string): Promise<void> {
+  await page.goto('/qui-joue');
+  await page.getByRole('button', { name: prenom }).click();
+  await expect(page.getByRole('heading', { name: `Salut ${prenom}` })).toBeVisible();
+}
+
+async function supprimerLesRestes(page: Page, pin: string): Promise<void> {
+  for (let tour = 0; tour < 6; tour += 1) {
+    await openParentSpace(page, '/espace-parent/enfants', pin);
+
+    const titres = (await page.getByRole('heading', { level: 2 }).allTextContents()).map((titre) =>
+      titre.trim(),
+    );
+    const reste = titres.find((titre) => titre.startsWith(PREFIXE));
+    if (!reste) return;
+
+    console.log(`Reste d'une exécution précédente, supprimé : ${reste}`);
+    await supprimerLeProfil(page, reste, pin);
+  }
+
+  throw new Error(
+    `Six profils « ${PREFIXE} » d'affilée : la suppression ne fait plus son effet, ou la liste ne se rafraîchit pas.`,
+  );
 }
 
 test('le site en ligne sait encore supprimer un enfant et enregistrer une préférence de lecture', async ({
@@ -74,18 +172,24 @@ test('le site en ligne sait encore supprimer un enfant et enregistrer une préf�
 
   await signIn(page, email, password);
 
+  // ------------------------------------------------------------------ ménage
+  // AVANT tout le reste : les restes d'une exécution qui s'est arrêtée en
+  // chemin. Deux restes suffiraient à bloquer toutes les suivantes.
+  await supprimerLesRestes(page, pin);
+
   // ------------------------------------------------------------------ créer
   // L'enfant de ce test est créé par ce test. On ne supprime jamais un profil
-  // existant : la famille de recette sert aussi à autre chose.
+  // qu'on n'a pas écrit : la famille de recette sert aussi à autre chose.
   await openParentSpace(page, '/espace-parent/enfants', pin);
 
-  // Si ce lien manque, le compte est à sa limite de profils : la liste affiche
-  // OL002 à sa place. Ce n'est pas le défaut qu'on cherche, et il faut le dire
-  // autrement qu'avec « élément introuvable ».
+  // Si ce lien manque, le compte est à sa limite de profils APRÈS le ménage :
+  // la liste affiche OL002 à sa place. Ce n'est pas le défaut qu'on cherche, et
+  // il faut le dire autrement qu'avec « élément introuvable ».
   const ajouter = page.getByRole('link', { name: 'Ajouter un enfant' });
   await expect(
     ajouter,
-    'Le compte de fumée est à sa limite de profils enfants : il faut lui laisser une place libre.',
+    'Le compte de fumée est à sa limite de profils enfants, et aucun reste `[QA] fumee` ne ' +
+      "l'explique : il faut lui laisser une place libre.",
   ).toBeVisible();
 
   await ajouter.click();
@@ -100,7 +204,7 @@ test('le site en ligne sait encore supprimer un enfant et enregistrer une préf�
   // ------------------------------------------------- la préférence de lecture
   // GESTE 2. `set_reading_preferences` est appelée ici, par l'action serveur
   // de `app/enfant/lire/actions.ts`.
-  await enterChildMode(page, prenom);
+  await entrerEnModeEnfant(page, prenom);
   await page.goto('/enfant/reglages');
 
   const taille = page.locator('#reading-size');
@@ -151,30 +255,11 @@ test('le site en ligne sait encore supprimer un enfant et enregistrer une préf�
 
   // ---------------------------------------------------------------- supprimer
   // GESTE 1. La suppression passe par le code parental depuis l'ADR 0055, et
-  // par une fonction SQL depuis le lot 1.
-  await openParentSpace(page, '/espace-parent/enfants', pin);
+  // par une fonction SQL depuis le lot 1. C'est la même fonction que celle du
+  // ménage, et c'est voulu : le ménage emprunte le chemin qu'on vérifie.
+  await supprimerLeProfil(page, prenom, pin);
 
-  // Le prénom est un titre de niveau 2 dans sa carte, pas un lien : on vise le
-  // « Modifier » DE CETTE carte, et non le premier de la liste.
-  await page
-    .locator('li', { has: page.getByRole('heading', { name: prenom, level: 2 }) })
-    .getByRole('link', { name: 'Modifier' })
-    .click();
-
-  await expect(page.getByRole('heading', { name: 'Modifier le profil' })).toBeVisible();
-  await expect(
-    page.getByRole('heading', { name: `Supprimer le profil de ${prenom} ?` }),
-  ).toBeVisible();
-
-  await page.getByLabel('Code parental', { exact: true }).fill(pin);
-  await page.getByRole('button', { name: 'Oui, supprimer ce profil' }).click();
-
-  // CE QUI COMPTE, et c'est la partie que `delete_child` décide seule : le
-  // succès, puis l'absence. `deleteChildAction` renvoie sur la liste avec
-  // `?ok=children.deleted` quand la fonction a répondu « ok », et sur la fiche
-  // avec `?e=...` dans tous les autres cas — dont le cas « cette fonction
-  // n'existe pas », qui était le défaut en ligne.
-  await expect(page.getByRole('status')).toContainText('Profil supprimé.');
-  await expect(page).toHaveURL(/\/espace-parent\/enfants\?ok=children\.deleted/);
-  await expect(page.getByRole('heading', { name: prenom, level: 2 })).toBeHidden();
+  // CE QUI COMPTE : le profil a disparu de la liste. Sans clé secrète, c'est
+  // la seule preuve disponible — et c'est celle que le parent voit.
+  await expect(page.getByRole('heading', { name: prenom, level: 2, exact: true })).toBeHidden();
 });

@@ -511,6 +511,16 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       (le test ne voit que ce qu'un parent voit), il crée l'enfant `[QA]` qu'il
       supprime, et un secret manquant est une ERREUR et non un saut. Un échec ne
       défait rien : c'est une alarme, pas une barrière
+- [x] 2026-12-03 — **Correctif demandé à l'audit de la PR 40** : le test
+      commence par supprimer les restes `[QA] fumee` d'une exécution arrêtée en
+      chemin, puis crée le sien. Le compte a une limite de deux profils : au
+      deuxième reste, le bouton d'ajout disparaissait et plus aucune exécution
+      ne pouvait repartir — l'alarme serait restée cassée pour une raison
+      étrangère à ce qu'elle surveille. Le ménage passe par la MÊME fonction que
+      le geste testé. Trouvé au passage : `enterChildMode` des helpers construit
+      `new RegExp(name)`, et `[QA]` y est une classe de caractères — vérifié en
+      node, `new RegExp(prenom).test(prenom)` rend `false`. Le test de fumée a
+      donc sa propre entrée en mode enfant, qui cherche une chaîne
 - [ ] **Poser les trois secrets du test de fumée** :
       `FUMEE_PARENT_EMAIL`, `FUMEE_PARENT_PASSWORD`, `FUMEE_PARENT_PIN`, ceux de
       la famille de test jetable, avec une place libre dans sa limite de profils

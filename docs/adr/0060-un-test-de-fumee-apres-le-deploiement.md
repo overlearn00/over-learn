@@ -78,6 +78,19 @@ de se tromper.
    secrets ne sont pas posés, le job échoue en nommant ceux qui manquent. C'est
    la leçon directe du défaut : ce qui se dérobe en silence finit par ne plus
    jamais tourner, et rien n'est rouge pour le dire.
+5. **Le ménage d'avant.** Le test commence par supprimer les profils dont le
+   prénom commence par `[QA] fumee`, puis seulement crée le sien. Une exécution
+   qui s'arrête au milieu — coupure réseau, runner tué, `deploy` relancé —
+   laisse son profil derrière elle, et le compte a une limite de **deux**
+   profils : au deuxième reste, le bouton « Ajouter un enfant » disparaît et
+   plus aucune exécution ne peut repartir. Sans ce ménage, un seul incident
+   suffisait à casser l'alarme en permanence, pour une raison étrangère à ce
+   qu'elle surveille.
+
+   Le ménage passe par **la même fonction que le geste testé**, et c'est voulu :
+   un ménage qui emprunterait un autre chemin ne prouverait rien sur celui-là.
+   Et il ne supprime que le préfixe de ce test — un `[QA]` d'une autre
+   provenance ne nous appartient pas.
 
 ## Conséquences
 
@@ -87,7 +100,14 @@ de se tromper.
   mise en ligne.
 - Le compte de fumée doit garder une place libre dans sa limite de profils,
   sinon le bouton d'ajout n'existe pas. Le job le dit explicitement plutôt que
-  d'échouer sur « élément introuvable ».
+  d'échouer sur « élément introuvable », et il précise qu'aucun reste
+  `[QA] fumee` ne l'explique — donc que la place manque pour une autre raison.
+- `enterChildMode` des helpers locaux n'est **pas** réutilisable ici : il
+  construit `new RegExp(name)`, et dans une expression régulière `[QA]` est une
+  classe de caractères qui vaut « Q ou A ». `new RegExp(prenom).test(prenom)`
+  rend `false` sur nos prénoms. Le test de fumée a donc sa propre entrée en mode
+  enfant, qui cherche le nom comme une CHAÎNE. À retenir pour tout parcours qui
+  nommerait ses données avec des crochets.
 - Quelques minutes d'Actions par fusion (installation, navigateur, un
   parcours). À comparer au coût réel de l'incident : quatre fusions et une
   soirée à chercher pourquoi le site ne suivait pas la base.
