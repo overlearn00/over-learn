@@ -18,6 +18,7 @@
     "ios:sync": "node scripts/check-ios-sync.mjs",
     "ios:project": "cd apps/ios && xcodegen generate",
     "ios:test": "swift test --package-path apps/ios/OverlearnKit",
+    "ios:captures": "bash scripts/ios-captures.sh",
     "db:reset": "supabase db reset",
     "db:types": "node scripts/gen-db-types.mjs",
     "db:test": "supabase test db",
