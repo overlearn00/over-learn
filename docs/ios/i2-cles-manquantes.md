@@ -12,14 +12,14 @@ Swift et sans déployer. En attendant, le traducteur rend la clé brute, ce qui 
 voit tout de suite à l'écran — c'est voulu : un texte de remplacement écrit en
 dur serait **invisible** et resterait des mois.
 
-| Clé | Écran | Texte français proposé |
-| --- | --- | --- |
-| `licences.menu` | Réglages, la ligne qui mène aux licences | Licences des polices |
-| `licences.title` | L'écran des licences, son titre | Licences des polices |
-| `licences.intro` | L'écran des licences, sous le titre | Les polices de l'application sont publiées sous licence libre SIL Open Font License. Leur texte est reproduit ici, comme la licence l'exige. |
-| `billing.ios.readOnly` | Abonnement, sous le statut | L'abonnement se gère depuis le site, sur un ordinateur ou le navigateur du téléphone. Cet écran montre où en est le vôtre. |
-| `staff.onWeb.title` | Compte staff connecté dans l'application famille | Ce compte s'utilise sur le site |
-| `staff.onWeb.body` | Idem, sous le titre | L'administration d'Over'learn n'existe pas dans l'application. Connectez-vous sur le site avec ce compte ; l'application est faite pour les comptes parents. |
+| Clé                    | Écran                                            | Texte français proposé                                                                                                                                       |
+| ---------------------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `licences.menu`        | Réglages, la ligne qui mène aux licences         | Licences des polices                                                                                                                                         |
+| `licences.title`       | L'écran des licences, son titre                  | Licences des polices                                                                                                                                         |
+| `licences.intro`       | L'écran des licences, sous le titre              | Les polices de l'application sont publiées sous licence libre SIL Open Font License. Leur texte est reproduit ici, comme la licence l'exige.                 |
+| `billing.ios.readOnly` | Abonnement, sous le statut                       | L'abonnement se gère depuis le site, sur un ordinateur ou le navigateur du téléphone. Cet écran montre où en est le vôtre.                                   |
+| `staff.onWeb.title`    | Compte staff connecté dans l'application famille | Ce compte s'utilise sur le site                                                                                                                              |
+| `staff.onWeb.body`     | Idem, sous le titre                              | L'administration d'Over'learn n'existe pas dans l'application. Connectez-vous sur le site avec ce compte ; l'application est faite pour les comptes parents. |
 
 ## Pourquoi ces textes-là, et ce qu'ils doivent dire
 

@@ -16,11 +16,11 @@ un verrou parental écrit dans un fichier de préférences se change avec un câ
 et un ordinateur. Code :
 [`DeviceFlags.swift`](../../apps/ios/OverlearnKit/Sources/OverlearnKit/Parent/DeviceFlags.swift).
 
-| Drapeau | Service | Durée | Ce qu'il contient |
-| --- | --- | --- | --- |
-| Profil qui joue | `fr.overlearn.child` | 30 jours | l'**identifiant** du profil, l'identifiant du compte, l'échéance, la référence de démarrage, la date d'écriture |
-| Espace parent ouvert | `fr.overlearn.unlocked` | 30 minutes | idem, valeur `"1"` |
-| Un enfant a eu la main | `fr.overlearn.childLock` | 30 jours | idem, valeur `"1"` |
+| Drapeau                | Service                  | Durée      | Ce qu'il contient                                                                                               |
+| ---------------------- | ------------------------ | ---------- | --------------------------------------------------------------------------------------------------------------- |
+| Profil qui joue        | `fr.overlearn.child`     | 30 jours   | l'**identifiant** du profil, l'identifiant du compte, l'échéance, la référence de démarrage, la date d'écriture |
+| Espace parent ouvert   | `fr.overlearn.unlocked`  | 30 minutes | idem, valeur `"1"`                                                                                              |
+| Un enfant a eu la main | `fr.overlearn.childLock` | 30 jours   | idem, valeur `"1"`                                                                                              |
 
 **Aucun prénom d'enfant n'est écrit sur l'appareil** : un identifiant, et la
 base rend le prénom. C'est la règle « prénom + niveau, rien d'autre » appliquée
@@ -37,31 +37,31 @@ du verrou : en cas de doute, on redemande le code.
 
 `—` : inchangé. Les trois dernières colonnes sont l'état **après** l'événement.
 
-| Événement | Où | Profil qui joue | Espace parent | Marqueur enfant |
-| --- | --- | --- | --- | --- |
-| Connexion par mot de passe | `SignInView` (I1) | — | — | — |
-| Consentement enregistré | `ConsentView` | — | — | — |
-| Code choisi à la mise en route | `CreatePinView` → `createPin` | — | **ouvert 30 min** | **fermé** |
-| Premier profil enfant créé | `FirstChildView` → `createChild` | **ce profil** | — | — |
-| Profil créé alors qu'il y en a déjà | `ChildFormView` → `createChild` | — | — | — |
-| Profil modifié | `ChildFormView` → `updateChild` | — | — | — |
-| Code parental vérifié (porte) | `PinGateView` → `verifyPin` | — | **ouvert 30 min** | **fermé** |
-| Code faux, ou code bloqué (OL001) | `PinGateView` | — | — | — |
-| Code changé (code actuel exigé) | `ChangePinView` → `changePin` | — | **ouvert 30 min** | **fermé** |
-| Code remplacé après connexion fraîche | `ForgotPinView` → `resetPin` | — | **ouvert 30 min** | **fermé** |
-| Profil choisi dans « Qui joue ? » | `ChildPickerView` → `selectChild` | **ce profil** | **refermé** | **posé 30 j** |
-| Profil refusé par la base (autre famille) | `selectChild` | — | — | — |
-| Sortie du mode enfant | `ChildModeView` | — | — | — (la porte du code suit, et c'est **elle** qui referme) |
-| Profil actif supprimé | `ChildFormView` → `deleteChild` | **vidé** | — | — |
-| Autre profil supprimé | `ChildFormView` → `deleteChild` | — | — | — |
-| Mot de passe changé | `SettingsView` → `changePassword` | — | — | — |
-| Déconnexion | `ParentAreaView` | **tout effacé** | **tout effacé** | **tout effacé** |
-| Reconnexion volontaire (OL004) | `DeleteAccountCard` → `signOutForFreshLogin` | **tout effacé** | **tout effacé** | **tout effacé** |
-| Compte supprimé | `DeleteAccountCard` → `deleteAccount` | **tout effacé** | **tout effacé** | **tout effacé** |
-| Redémarrage de l'appareil | — | **fermé** | **fermé** | **fermé** |
-| Horloge reculée | — | **fermé** | **fermé** | **fermé** |
-| 30 minutes passées | — | — | **fermé** | — |
-| 30 jours passés | — | **fermé** | **fermé** | **fermé** |
+| Événement                                 | Où                                           | Profil qui joue | Espace parent     | Marqueur enfant                                          |
+| ----------------------------------------- | -------------------------------------------- | --------------- | ----------------- | -------------------------------------------------------- |
+| Connexion par mot de passe                | `SignInView` (I1)                            | —               | —                 | —                                                        |
+| Consentement enregistré                   | `ConsentView`                                | —               | —                 | —                                                        |
+| Code choisi à la mise en route            | `CreatePinView` → `createPin`                | —               | **ouvert 30 min** | **fermé**                                                |
+| Premier profil enfant créé                | `FirstChildView` → `createChild`             | **ce profil**   | —                 | —                                                        |
+| Profil créé alors qu'il y en a déjà       | `ChildFormView` → `createChild`              | —               | —                 | —                                                        |
+| Profil modifié                            | `ChildFormView` → `updateChild`              | —               | —                 | —                                                        |
+| Code parental vérifié (porte)             | `PinGateView` → `verifyPin`                  | —               | **ouvert 30 min** | **fermé**                                                |
+| Code faux, ou code bloqué (OL001)         | `PinGateView`                                | —               | —                 | —                                                        |
+| Code changé (code actuel exigé)           | `ChangePinView` → `changePin`                | —               | **ouvert 30 min** | **fermé**                                                |
+| Code remplacé après connexion fraîche     | `ForgotPinView` → `resetPin`                 | —               | **ouvert 30 min** | **fermé**                                                |
+| Profil choisi dans « Qui joue ? »         | `ChildPickerView` → `selectChild`            | **ce profil**   | **refermé**       | **posé 30 j**                                            |
+| Profil refusé par la base (autre famille) | `selectChild`                                | —               | —                 | —                                                        |
+| Sortie du mode enfant                     | `ChildModeView`                              | —               | —                 | — (la porte du code suit, et c'est **elle** qui referme) |
+| Profil actif supprimé                     | `ChildFormView` → `deleteChild`              | **vidé**        | —                 | —                                                        |
+| Autre profil supprimé                     | `ChildFormView` → `deleteChild`              | —               | —                 | —                                                        |
+| Mot de passe changé                       | `SettingsView` → `changePassword`            | —               | —                 | —                                                        |
+| Déconnexion                               | `ParentAreaView`                             | **tout effacé** | **tout effacé**   | **tout effacé**                                          |
+| Reconnexion volontaire (OL004)            | `DeleteAccountCard` → `signOutForFreshLogin` | **tout effacé** | **tout effacé**   | **tout effacé**                                          |
+| Compte supprimé                           | `DeleteAccountCard` → `deleteAccount`        | **tout effacé** | **tout effacé**   | **tout effacé**                                          |
+| Redémarrage de l'appareil                 | —                                            | **fermé**       | **fermé**         | **fermé**                                                |
+| Horloge reculée                           | —                                            | **fermé**       | **fermé**         | **fermé**                                                |
+| 30 minutes passées                        | —                                            | —               | **fermé**         | —                                                        |
+| 30 jours passés                           | —                                            | **fermé**       | **fermé**         | **fermé**                                                |
 
 ## Les cinq points que le tableau tranche
 
