@@ -234,51 +234,61 @@ export interface ChildProfile {
   level_label: string;
 }
 
+/** Ce que `children_for_device()` et `child_for_device()` rendent, par profil. */
+export interface DeviceChild {
+  id: string;
+  first_name: string;
+  level_code: string;
+  level_label: Record<string, string> | null;
+  reading_preferences: unknown;
+}
+
 /**
- * LES PROFILS DE LA FAMILLE — ceux de CE compte, et le filtre est écrit ici.
+ * Le profil tel que la base le rend, traduit pour l'écran.
  *
- * La version précédente s'en remettait entièrement à la RLS, avec ce
- * commentaire : « cette requête ne peut pas rendre l'enfant d'un autre
- * compte ». C'était faux pour une personne, et cette personne existe.
+ * `level_label` arrive en JSONB par langue, comme partout dans ce produit :
+ * la langue d'AFFICHAGE vient du cookie et n'est pas forcément celle du compte
+ * (`lib/i18n.ts`), donc c'est au client de choisir sa traduction. Repli sur le
+ * français, puis sur le code du niveau — jamais rien de vide à l'écran.
+ */
+export function toChildProfile(row: DeviceChild, locale: string): ChildProfile {
+  return {
+    id: row.id,
+    first_name: row.first_name,
+    level_code: row.level_code,
+    level_label: row.level_label?.[locale] ?? row.level_label?.fr ?? row.level_code,
+  };
+}
+
+/**
+ * LES PROFILS DE LA FAMILLE — ceux de CE compte, et c'est la BASE qui filtre.
  *
- * `children` porte DEUX politiques de lecture : `children_owner_all` (ses
- * propres enfants) et `children_select_staff` (toute la base, pour
- * l'assistance et l'administration des familles). Un compte qui est à la fois
- * une famille et un membre d'équipe — c'est le cas d'Ibrahima et d'Aïda —
- * remplit la seconde : « Qui joue ? » lui listait alors les prénoms et les
+ * Deux versions ont précédé celle-ci. La première s'en remettait entièrement à
+ * la RLS, avec ce commentaire : « cette requête ne peut pas rendre l'enfant
+ * d'un autre compte ». C'était faux pour une personne, et cette personne
+ * existe : `children` porte DEUX politiques de lecture,
+ * `children_owner_select` (ses propres enfants) et `children_select_staff`
+ * (toute la base, pour l'assistance). Un compte à la fois famille et équipe — Ibrahima, Aïda —
+ * remplissait la seconde : « Qui joue ? » lui listait les prénoms et les
  * niveaux de TOUS les enfants du produit, et un clic l'installait en mode
- * enfant sur le profil d'un inconnu. Le prénom et le niveau sont les deux
- * seules données qu'on collecte sur un enfant : les montrer à un autre parent,
- * c'est les montrer en entier.
+ * enfant sur le profil d'un inconnu (audit de la PR 18, point 3).
  *
- * Le filtre est donc explicite. La RLS reste la barrière — elle refuserait
- * toujours les tentatives, les lectures et les messages d'un enfant d'une
- * autre famille — mais une barrière qui dépend de l'absence d'un rôle n'est
- * pas une barrière : c'est une coïncidence.
+ * La seconde a donc écrit `.eq('parent_id', userId)` ici. C'était juste, mais
+ * recopié à la main — ici, dans `selectChildAction`, puis dans la page de
+ * progression. Trois copies, trois occasions d'en oublier une, et iOS en
+ * aurait ajouté trois autres.
  *
- * Trouvé en écrivant le test du verrou parental devant l'administration, qui
- * demande justement un compte famille ET équipe.
+ * `children_for_device()` porte ce filtre DANS SON CORPS, une fois, pour les
+ * trois clients (ADR 0055). La RLS reste la barrière ; la fonction ajoute ce
+ * que la RLS seule ne peut pas dire — de qui on parle.
  */
 export async function listChildren(
   client: SupabaseClient,
-  userId: string,
   locale: string,
 ): Promise<ChildProfile[]> {
-  const { data } = await client
-    .from('children')
-    .select('id, first_name, level_code, school_levels(label)')
-    .eq('parent_id', userId)
-    .order('created_at');
-
-  return (data ?? []).map((row) => {
-    const level = row.school_levels as { label: Record<string, string> } | null;
-    return {
-      id: row.id,
-      first_name: row.first_name,
-      level_code: row.level_code,
-      level_label: level?.label?.[locale] ?? level?.label?.fr ?? row.level_code,
-    };
-  });
+  const { data } = await client.rpc('children_for_device');
+  const rows = (data ?? []) as unknown as DeviceChild[];
+  return rows.map((row) => toChildProfile(row, locale));
 }
 
 export async function getActiveChild(
@@ -288,8 +298,9 @@ export async function getActiveChild(
 ): Promise<ChildProfile | null> {
   const childId = await getActiveChildId(userId);
   if (!childId) return null;
-  const children = await listChildren(client, userId, locale);
-  return children.find((child) => child.id === childId) ?? null;
+  const { data } = await client.rpc('child_for_device', { p_child_id: childId });
+  if (!data) return null;
+  return toChildProfile(data as unknown as DeviceChild, locale);
 }
 
 /**

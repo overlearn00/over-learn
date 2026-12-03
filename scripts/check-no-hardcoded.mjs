@@ -93,6 +93,13 @@ const NOW_ALLOWED_FILES = [
   // globale, et un compte de test décalé ne doit pas répondre à un exercice
   // non encore publié.
   'supabase/migrations/20261111141400_audit_hardening.sql',
+  // Lot 2 du brief « le SQL avant le Swift » (S5) : `record_attempt` est
+  // redéfinie pour sauter elle-même une question dépubliée
+  // (`p_skip_if_unpublished`). Elle reprend la même porte de publication, donc
+  // le même now() et la même raison — une publication est globale, et un compte
+  // de test décalé ne doit pas répondre à un exercice non encore publié. Les
+  // dates POSÉES sur la tentative viennent toujours d'app_now.
+  'supabase/migrations/20261129110000_skip_unpublished_and_level_from_child.sql',
   // Textes légaux, phase 3b : `publish_legal_document` horodate avec
   // l'horloge RÉELLE. Une publication de CGU est GLOBALE et juridiquement
   // opposable ; si elle suivait app_now, un compte de test décalé lirait un
@@ -227,6 +234,47 @@ function* walk(dir) {
   }
 }
 
+/**
+ * BARRIÈRE « VERSION DE MIGRATION EN DOUBLE ».
+ *
+ * Une version de migration est le nombre en tête du nom de fichier. Deux
+ * fichiers qui la partagent font échouer `supabase db push`, donc `deploy.yml`,
+ * et le message de Supabase ne dit pas lequel des deux est en trop.
+ *
+ * Le cas réel : plusieurs lots écrits le même jour dans des branches séparées,
+ * chacun datant sa migration `…100000` sans voir celle du voisin.
+ *
+ * CE QUE CETTE BARRIÈRE VOIT, ET CE QU'ELLE NE VOIT PAS — à dire franchement :
+ * elle ne lit que les fichiers de la branche sur laquelle elle tourne. Deux
+ * branches qui portent chacune la même version séparément passent toutes les
+ * deux. Elle se déclenche au PREMIER passage où les deux migrations sont
+ * réunies, c'est-à-dire sur `main` après la première fusion — et `pnpm guards`
+ * y tourne AVANT que `deploy.yml` ne fasse son `db push`. La collision est donc
+ * attrapée avant le déploiement, jamais pendant. Ce n'est pas la détection la
+ * plus précoce possible, c'est celle qui ne laisse pas passer le `push`.
+ */
+function migrationVersionCollisions() {
+  const dir = join(ROOT, 'supabase', 'migrations');
+  let entries;
+  try {
+    entries = readdirSync(dir).filter((n) => n.endsWith('.sql'));
+  } catch {
+    return [];
+  }
+
+  const byVersion = new Map();
+  for (const name of entries.sort()) {
+    const version = name.match(/^(\d+)/)?.[1];
+    if (!version) continue;
+    if (!byVersion.has(version)) byVersion.set(version, []);
+    byVersion.get(version).push(name);
+  }
+
+  return [...byVersion.entries()]
+    .filter(([, names]) => names.length > 1)
+    .map(([version, names]) => ({ version, names }));
+}
+
 const failures = [];
 let scanned = 0;
 
@@ -262,6 +310,8 @@ for (const file of walk(ROOT)) {
   });
 }
 
+const collisions = migrationVersionCollisions();
+
 if (failures.length > 0) {
   console.error(`Barrières « rien en dur » : ${failures.length} violation(s).\n`);
   for (const f of failures) {
@@ -272,7 +322,28 @@ if (failures.length > 0) {
   console.error(
     'à ALLOWED_PATHS dans scripts/check-no-hardcoded.mjs, avec la raison en commentaire.',
   );
-  process.exit(1);
 }
 
-console.log(`Barrières « rien en dur » : ${scanned} fichiers contrôlés, aucune violation.`);
+if (collisions.length > 0) {
+  console.error(
+    `\nBarrière « version-de-migration-en-double » : ${collisions.length} version(s) partagée(s).\n`,
+  );
+  for (const { version, names } of collisions) {
+    console.error(`  version ${version} portée par ${names.length} fichiers :`);
+    for (const name of names) console.error(`      supabase/migrations/${name}`);
+  }
+  console.error(
+    "\nUne version ne peut appartenir qu'à un fichier : « supabase db push » échoue\n" +
+      'sur le doublon, et le déploiement avec lui. Renommer la migration la plus\n' +
+      'récente avec un horodatage postérieur à toutes les autres. Un fichier jamais\n' +
+      'appliqué peut être renommé ; un fichier déjà appliqué, jamais — il faut alors\n' +
+      'une nouvelle migration.',
+  );
+}
+
+if (failures.length > 0 || collisions.length > 0) process.exit(1);
+
+console.log(
+  `Barrières « rien en dur » : ${scanned} fichiers contrôlés, aucune violation.\n` +
+    'Barrière « version-de-migration-en-double » : aucune version partagée.',
+);

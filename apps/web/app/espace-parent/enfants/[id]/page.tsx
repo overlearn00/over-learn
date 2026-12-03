@@ -4,7 +4,7 @@ import { ParentShell } from '@/components/parent-shell';
 import { Card, Field, FormStatus, SelectField, Submit } from '@/components/ui';
 import { getPage } from '@/lib/i18n';
 import { getActiveLevels } from '@/lib/reference';
-import { listChildren, requireUnlockedParent } from '@/lib/session';
+import { type DeviceChild, requireUnlockedParent, toChildProfile } from '@/lib/session';
 import { deleteChildAction, updateChildAction } from '@/app/espace-parent/enfants/actions';
 
 /**
@@ -26,16 +26,15 @@ export default async function EditChildPage({
 }) {
   const { id } = await params;
   const { e, ok } = await searchParams;
-  const { client, userId, state } = await requireUnlockedParent(`/espace-parent/enfants/${id}`);
+  const { client, state } = await requireUnlockedParent(`/espace-parent/enfants/${id}`);
   const { locale, t } = await getPage(client, state.locale);
 
-  // On passe par la liste, filtrée sur ce compte (`listChildren` porte la
-  // clause `parent_id` : la RLS seule laisserait passer un membre d'équipe).
-  // Un identifiant étranger ne s'y trouve pas, donc la page est introuvable —
-  // pas « interdite », introuvable.
-  const children = await listChildren(client, userId, locale);
-  const child = children.find((candidate) => candidate.id === id);
-  if (!child) notFound();
+  // `child_for_device` rend null pour un identifiant qui n'est pas de ce
+  // compte — le filtre est dans la fonction, et non recopié ici (ADR 0055).
+  // La page est alors introuvable, pas « interdite » : introuvable.
+  const { data } = await client.rpc('child_for_device', { p_child_id: id });
+  if (!data) notFound();
+  const child = toChildProfile(data as unknown as DeviceChild, locale);
 
   const levels = await getActiveLevels(client, locale);
 
@@ -71,11 +70,27 @@ export default async function EditChildPage({
         <Submit label={t('common.save')} variant="primary" />
       </form>
 
+      {/* LE CODE PARENTAL EST REDEMANDÉ ICI, bien que l'espace parent soit
+          déjà déverrouillé. Le verrou d'écran est un état d'appareil (ADR 0012,
+          ADR 0050) que la base ne connaît pas ; la garde qui compte est dans
+          `delete_child`, et elle est la même pour le web, iOS et Android
+          (ADR 0055). Le champ réemploie les libellés de la porte du code. */}
       <Card>
         <h2>{t('children.delete.title', { name: child.first_name })}</h2>
         <p>{t('children.delete.body')}</p>
-        <form action={deleteChildAction}>
+        <form action={deleteChildAction} className="ol-stack ol-stack--tight">
           <input name="child_id" type="hidden" value={child.id} />
+          <Field
+            autoComplete="off"
+            hint={t('delete.pin.hint')}
+            inputMode="numeric"
+            label={t('onboarding.pin.field')}
+            maxLength={6}
+            minLength={4}
+            name="pin"
+            pattern="[0-9]{4,6}"
+            type="password"
+          />
           <Submit label={t('children.delete.confirm')} variant="danger" />
         </form>
       </Card>

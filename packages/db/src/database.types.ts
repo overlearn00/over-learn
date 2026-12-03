@@ -709,6 +709,9 @@ isOneToOne: false
 "badge_rule_is_met":
 { Args: { "p_child_id": string,"p_rule": Json }; Returns: boolean
                            },
+"child_for_device":
+{ Args: { "p_child_id": string }; Returns: Json
+                           },
 "child_library":
 { Args: { "p_child_id": string,"p_lang"?: string,"p_resource_type"?: string,"p_subject_code"?: string }; Returns: {
               "completed": boolean,"last_page": number,"level_code": string,"pages_read": number,"pages_total": number,"resource_id": string,"resource_type": string,"slug": string,"subject_code": string,"summary": Json,"title": Json
@@ -728,6 +731,9 @@ isOneToOne: false
                            },
 "child_to_review":
 { Args: { "p_child_id": string,"p_limit"?: number }; Returns: Json
+                           },
+"children_for_device":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "choices_contain_id":
 { Args: { "p_choices": Json,"p_id": string }; Returns: boolean
@@ -780,7 +786,10 @@ isOneToOne: false
 { Args: { "p_child_id": string }; Returns: Json
                            },
 "delete_account":
-{ Args: { "p_parent_id": string }; Returns: undefined
+{ Args: { "p_confirmation"?: string,"p_parent_id": string,"p_pin"?: string }; Returns: string
+                           },
+"delete_child":
+{ Args: { "p_child_id": string,"p_pin"?: string }; Returns: string
                            },
 "delete_content":
 { Args: { "p_entity": string,"p_id": string }; Returns: undefined
@@ -878,7 +887,7 @@ isOneToOne: false
 { Args: { "p_child_id": string,"p_message_key": string,"p_params"?: Json }; Returns: string
                            },
 "record_attempt":
-{ Args: { "p_choice_id"?: string,"p_client_elapsed_ms"?: number,"p_exercise_id": string,"p_hints_used"?: number,"p_item_index"?: number,"p_outcome"?: Database["public"]['Enums']["attempt_outcome"],"p_session_id": string }; Returns: Json
+{ Args: { "p_choice_id"?: string,"p_client_elapsed_ms"?: number,"p_exercise_id": string,"p_hints_used"?: number,"p_item_index"?: number,"p_outcome"?: Database["public"]['Enums']["attempt_outcome"],"p_session_id": string,"p_skip_if_unpublished"?: boolean }; Returns: Json
                            },
 "record_audit":
 { Args: { "p_action": string,"p_details"?: Json,"p_entity_id": string,"p_entity_type": string }; Returns: undefined
@@ -920,6 +929,9 @@ isOneToOne: false
                            },
 "set_parent_pin":
 { Args: { "p_current_pin"?: string,"p_new_pin": string }; Returns: string
+                           },
+"set_reading_preferences":
+{ Args: { "p_child_id": string,"p_font"?: string,"p_letter"?: number,"p_line"?: number,"p_rate"?: number,"p_size"?: number,"p_theme"?: string }; Returns: Json
                            },
 "set_test_time_offset":
 { Args: { "p_offset_seconds": number,"p_parent_id": string }; Returns: Json

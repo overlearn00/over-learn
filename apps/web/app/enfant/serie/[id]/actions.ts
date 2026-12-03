@@ -13,6 +13,21 @@ import { requireOnboardedParent } from '@/lib/session';
  * essais et refuse au-delà du réglage. Un navigateur modifié ne peut donc pas
  * s'accorder une bonne réponse : il n'a aucun privilège d'écriture sur la
  * table, et la justesse ne lui appartient pas.
+ *
+ * UNE QUESTION RETIRÉE PENDANT LA SÉRIE NE FERME PLUS LA SÉRIE — ET C'EST LA
+ * BASE QUI LE SAIT. Si Aïda dépublie ou archive un exercice pendant qu'un
+ * enfant est dessus, la question est sautée et la série continue. C'était, ici
+ * même, un enchaînement écrit en TypeScript : on reconnaissait le code OL012
+ * et on rappelait `record_attempt` avec `p_outcome = 'skipped'`. Une règle de
+ * produit dans un client, donc à réécrire en Swift et en Kotlin, avec la
+ * reconnaissance du code d'erreur — et un enfant qui perd sa série entière le
+ * jour où l'un des trois l'oublie (défaut n° 1 de la recette du 11 novembre
+ * 2026).
+ *
+ * `p_skip_if_unpublished` porte cette règle en base
+ * (`20261129110000_skip_unpublished_and_level_from_child.sql`) : un appel, une
+ * transaction, et un retour qui dit `outcome = 'skipped'`. L'écran n'a plus
+ * qu'à lire ce que la base a décidé.
  */
 export async function answerAction(formData: FormData): Promise<void> {
   const sessionId = String(formData.get('session_id') ?? '');
@@ -33,6 +48,7 @@ export async function answerAction(formData: FormData): Promise<void> {
     p_item_index: 0,
     p_hints_used: 0,
     p_outcome: 'answered',
+    p_skip_if_unpublished: true,
     // Le temps annoncé par le navigateur sert au confort de lecture du parent,
     // jamais à accorder quoi que ce soit. Une valeur absurde est bornée en base.
     ...(Number.isFinite(elapsed) && elapsed > 0
@@ -40,39 +56,21 @@ export async function answerAction(formData: FormData): Promise<void> {
       : {}),
   });
 
-  /*
-    UNE QUESTION RETIRÉE PENDANT LA SÉRIE NE FERME PLUS LA SÉRIE.
-
-    Défaut bloquant de la recette du 11 novembre 2026 (n° 1). Si Aïda dépublie
-    ou archive un exercice pendant qu'un enfant est dessus, la base refuse la
-    tentative (OL012) — et c'est juste : on ne note pas un enfant sur une
-    question retirée. L'écran, lui, affichait « Cet exercice n'est pas
-    disponible. » et ne proposait plus que « Terminer », qui abandonnait TOUTE
-    la série.
-
-    On marque donc la question SAUTÉE et on continue. `record_attempt` accepte
-    ce geste-là sur un exercice dépublié depuis
-    `20261111140100_record_attempt_skip.sql`, et une question sautée ne compte
-    dans aucun chiffre : `child_metrics` n'agrège que les réponses.
-
-    Le message est neutre et passé : ce n'est ni une panne ni une faute de
-    l'enfant.
-  */
-  if (error && rpcErrorKey(error) === 'error.OL012') {
-    await client.rpc('record_attempt', {
-      p_session_id: sessionId,
-      p_exercise_id: exerciseId,
-      p_item_index: 0,
-      p_hints_used: 0,
-      p_outcome: 'skipped',
-    });
-
-    redirect(`${back}?i=practice.skipped`);
-  }
-
   if (error) redirect(`${back}?e=${rpcErrorKey(error)}`);
 
-  const result = data as { is_correct: boolean; tries_left: number } | null;
+  const result = data as {
+    is_correct: boolean;
+    tries_left: number;
+    outcome: string;
+  } | null;
+
+  /*
+    La question a été écartée par la base. Le message est neutre et passé : ce
+    n'est ni une panne ni une faute de l'enfant. Et une question sautée ne
+    compte dans aucun chiffre — `child_metrics` n'agrège que les réponses.
+  */
+  if (result?.outcome === 'skipped') redirect(`${back}?i=practice.skipped`);
+
   const outcome = result?.is_correct ? 'correct' : 'wrong';
 
   redirect(`${back}?f=${outcome}&x=${exerciseId}&left=${result?.tries_left ?? 0}`);

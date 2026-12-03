@@ -254,14 +254,21 @@ select lives_ok(
   'La limite relevée s''applique immédiatement, sans migration'
 );
 
--- Déplacer un enfant vers un autre compte contournerait la limite.
+-- Déplacer un enfant vers un autre compte contournerait la limite. Depuis
+-- `20261129120000_set_reading_preferences.sql`, le rôle `authenticated` n'a
+-- plus le privilège UPDATE sur `parent_id` : le refus arrive donc au
+-- privilège, avant le trigger, et il est nu. Le trigger
+-- `children_parent_is_immutable` garde toujours les rôles privilégiés avec son
+-- code parlant OL007, et `C2_reading_preferences.sql` (section H bis) le
+-- vérifie. Ce qui compte ici est que la limite ne se contourne pas : elle ne
+-- se contourne pas.
 select throws_ok(
   $$update public.children
        set parent_id = '00000000-0000-4000-8000-0000000c0002'
      where parent_id = '00000000-0000-4000-8000-0000000c0001'$$,
-  'OL007',
+  '42501',
   null,
-  'Un profil enfant ne change pas de compte propriétaire (OL007)'
+  'Un profil enfant ne change pas de compte propriétaire : le client n''a pas le privilège'
 );
 
 -- --- Un réglage invalide est refusé par la base ---------------------------

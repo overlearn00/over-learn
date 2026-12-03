@@ -8,8 +8,13 @@ import type { AuthError, PostgrestError } from '@over-learn/db';
  * avec un nom de contrainte — et un parent n'a pas à le lire. On traduit donc
  * un CODE en clé `ui_strings`, et c'est la base qui porte la phrase.
  *
- * Les codes OL001…OL066 sont les nôtres : ils viennent des fonctions et des
+ * Les codes OL001…OL071 sont les nôtres : ils viennent des fonctions et des
  * triggers de la base, et ont chacun leur clé `error.OLxxx`.
+ *
+ * Un code faux à la suppression n'en a PAS : `delete_child` et `delete_account`
+ * rendent un statut (`wrong_pin`, `locked`) au lieu de lever, sinon
+ * l'annulation de la transaction effacerait le comptage des échecs
+ * (ADR 0055). L'écran réemploie `pin.gate.wrong` et `error.OL001`.
  */
 
 /** Codes applicatifs levés par la base. Un code inconnu retombe sur error.generic. */
@@ -60,6 +65,20 @@ const OWN_CODES = new Set([
   'OL064',
   'OL065',
   'OL066',
+  // Suppressions de la famille : le profil demandé n'est pas celui du compte,
+  // et le mot de confirmation ne correspond pas (ADR 0055).
+  'OL067',
+  'OL068',
+  // Une série ne s'ouvre pas sur un niveau qui n'est pas celui de l'enfant :
+  // le niveau vient de `children.level_code`, et un désaccord est refusé
+  // plutôt que remplacé en silence (`start_attempt_session`).
+  'OL069',
+  // Confort de lecture : la police et le thème sont des listes FERMÉES, donc
+  // une valeur hors liste est refusée et non ramenée (ADR 0059). Sans ces deux
+  // lignes, le refus retomberait sur « error.generic » et les deux phrases
+  // écrites dans `ui_strings` ne seraient jamais lues.
+  'OL070',
+  'OL071',
 ]);
 
 /** Codes GoTrue (authentification) et leur clé de texte. */
@@ -106,7 +125,7 @@ export function authErrorKey(error: AuthError | null): string {
 
 /**
  * Erreur levée par un appel `rpc` : PostgREST rend le SQLSTATE dans `code`.
- * Les exceptions de nos fonctions arrivent donc ici avec OL001…OL056 intacts.
+ * Les exceptions de nos fonctions arrivent donc ici avec OL001…OL071 intacts.
  */
 export function rpcErrorKey(error: { code?: string; message?: string } | null): string {
   if (!error) return 'error.generic';

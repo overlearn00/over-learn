@@ -12,6 +12,7 @@ import {
   STRONG_PASSWORD,
   uniqueEmail,
   userIdByEmail,
+  parentClient,
 } from './helpers';
 
 /**
@@ -97,7 +98,20 @@ test('une famille de test créée depuis l’écran est jouable tout de suite', 
   // L'écran affiche l'heure que la base applique, pas un calcul refait de son
   // côté : on la compare à `app_now`, qui est la référence de la logique
   // métier.
-  const { data: simulated } = await admin.rpc('app_now', { p_parent_id: parentId });
+  //
+  // L'appel passe par un client CONNECTÉ COMME CE PARENT, et non par la clé
+  // secrète : `app_now` ne décale l'heure que pour le parent lui-même ou pour
+  // un administrateur ayant franchi un second facteur, et rend l'heure réelle
+  // à tout autre appelant. Appelée avec la clé secrète, elle rendait donc
+  // l'heure du jour, et la comparaison ne portait sur rien — ce qui n'a sauté
+  // aux yeux que le 2026-12-02, quand « dans trente jours » est devenu une
+  // autre ANNÉE.
+  const parent = await parentClient(email, STRONG_PASSWORD);
+  const { data: simulated, error: simulatedError } = await parent.rpc('app_now', {
+    p_parent_id: parentId,
+  });
+  expect(simulatedError).toBeNull();
+
   const shown = await adminPage
     .locator('div.ol-card')
     .filter({ hasText: name })
@@ -105,8 +119,14 @@ test('une famille de test créée depuis l’écran est jouable tout de suite', 
     .nth(1)
     .innerText();
 
-  const simulatedYear = new Date(simulated as unknown as string).getFullYear();
-  expect(shown).toContain(String(simulatedYear));
+  // On compare le JOUR ENTIER, pas la seule année : une année commune suffisait
+  // à rendre l'assertion vraie onze mois sur douze.
+  const simulatedDay = new Intl.DateTimeFormat('fr-FR', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  }).format(new Date(simulated as unknown as string));
+  expect(shown).toContain(simulatedDay);
 
   // ------------------------------------------------- voir comme cet enfant
   await adminPage

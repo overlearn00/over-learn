@@ -13,7 +13,6 @@ import {
 import { internalPath } from '@/lib/safe-next';
 import { THEME_COOKIE } from '@/lib/cookie-names';
 import { resolveTheme } from '@/lib/theme';
-import { readPreferences } from '@/lib/reading';
 import { cookieOptions, LOCALE_COOKIE } from '@/lib/signed-cookie';
 
 /**
@@ -99,12 +98,16 @@ export async function setThemeAction(formData: FormData): Promise<void> {
     sur l'ordinateur familial, et son frère garder le clair — c'est la même
     raison qui met déjà l'interligne et la police là-dedans.
 
-    Lecture AVANT écriture, et non un objet neuf : `reading_preferences` porte
-    aussi la taille, l'interligne, l'espacement et la police. Les écraser pour
-    changer une couleur remettrait tout le confort de lecture à zéro.
+    UN SEUL APPEL, ET PLUS DE LECTURE PRÉALABLE (déplacement S1, ADR 0059).
+    Cette action faisait « lire, fusionner, réécrire » pour ne pas effacer la
+    taille, l'interligne, l'espacement et la police rangés dans le même objet.
+    C'était une course : le frère qui changeait son interligne au même moment
+    sur un autre appareil perdait son réglage. `set_reading_preferences` ne
+    reçoit ici que `p_theme`, et les cinq autres clés restent où elles sont
+    parce qu'elles ne sont pas transmises.
 
     La RLS vérifie la filiation : une écriture sur l'enfant d'un autre compte
-    ne touche aucune ligne.
+    ne touche aucune ligne, et la fonction rend `null`.
   */
   const client = await getServerClient();
   const { data: auth } = await client.auth.getUser();
@@ -112,16 +115,18 @@ export async function setThemeAction(formData: FormData): Promise<void> {
 
   const childId = await getActiveChildId(auth.user.id);
   if (childId) {
-    const { data: row } = await client
-      .from('children')
-      .select('reading_preferences')
-      .eq('id', childId)
-      .maybeSingle();
+    const { error } = await client.rpc('set_reading_preferences', {
+      p_child_id: childId,
+      p_theme: theme,
+    });
 
-    await client
-      .from('children')
-      .update({ reading_preferences: { ...readPreferences(row?.reading_preferences), theme } })
-      .eq('id', childId);
+    // Le cookie est déjà posé : l'écran est au bon thème quoi qu'il arrive.
+    // Ce qui peut manquer, c'est la mémoire de l'enfant, et une page qui
+    // afficherait une erreur après un simple changement de couleurs serait
+    // plus déroutante que le défaut. L'échec reste visible côté serveur.
+    if (error) {
+      console.error(`Thème de l'enfant non enregistré : ${error.message}`);
+    }
   }
 
   redirect(await sameOriginReferer());

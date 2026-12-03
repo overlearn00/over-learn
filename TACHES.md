@@ -543,7 +543,13 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
 - [ ] **Quota gratuit d'Actions** : aucune PR n'est vérifiée par GitHub tant
       qu'il n'est pas revenu. Décision d'Ibrahima : on travaille en local, suite
       complète jouée à la main et collée dans la PR, **aucune fusion** avant que
-      la CI reparte
+      la CI reparte. **L'ordre à tenir quand il repart**, sinon la PR 32 n'aura
+      jamais de CI — la version de `ci.yml` qui s'applique à une PR est celle de
+      SA branche, et celle de la PR 32 n'écoute pas encore `ready_for_review` :
+      (1) marquer la **PR 33** prête → une exécution, c'est elle qui éprouve le
+      mécanisme ; (2) fusionner en local, pousser `main` ; (3) fusionner `main`
+      dans la branche de la **PR 32** ; (4) la marquer prête → une exécution ;
+      (5) fusionner en local
 - [ ] **Avant I3** : PR **B** (`record_attempt` gagne
       `p_skip_if_unpublished`) et PR **C** (`start_attempt_session` lit le
       niveau de l'enfant). **PR 34 écrite et auditée le 2026-11-29, BROUILLON,
@@ -565,7 +571,49 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       niveau suivant » sera décidé, OL069 devra faire une exception pour
       `kind = 'placement'`
 - [ ] **Avant I4** : PR **A** (`set_reading_preferences`, bornes et fusion en
-      base). SQL, **arrêt pour audit**
+      base). SQL, **arrêt pour audit**. **Écrite le 2026-11-29** (branche
+      `claude/sql-preferences-de-lecture-41f790`) : les cinq `clamp` et la
+      liste des polices quittent `apps/web` pour une fonction
+      `SECURITY INVOKER`, un argument à `null` laisse sa clé inchangée — ce qui
+      ferme la course entre deux appareils que la fusion « lire, modifier,
+      réécrire » côté client laissait ouverte —, un nombre hors bornes est
+      ramené, une police (**OL070**) ou un thème (**OL071**) hors liste est
+      refusé, et la fonction rend `null` sans rien dire quand aucune ligne
+      n'est touchée. `setThemeAction` perd sa lecture préalable et n'envoie que
+      `p_theme` ; `lib/reading.ts` ne garde que ses valeurs de présentation.
+      20 tests pgTAP (`C2_reading_preferences.sql`), ADR 0059.
+      **VÉRIFIÉE en local le 2026-11-29**, la CI ne tournant pas (quota
+      Actions) : `db reset` exit 0, `db:test` **Files=34, Tests=634, PASS**
+      (les 614 de la branche plus les 20 du lot), `db:types` 3 insertions —
+      la seule signature ajoutée —, `db:schema-drift` exit 0, `i18n:pull`
+      1105 textes et 2 lignes nouvelles (OL070, OL071), `verify` exit 0, et
+      les 5 parcours de `18-theme.spec.ts` et `06b-app-enfant.spec.ts`
+      passés, dont « le thème de l'enfant est rangé avec son confort de
+      lecture » qui porte exactement sur le code changé. Un défaut trouvé au
+      passage : la fixture rangeait trois profils sous un seul compte alors
+      que `max_children_per_account` vaut 2 — corrigé en donnant un
+      troisième compte, pas en desserrant la limite. PR en **brouillon**,
+      rien de fusionné.
+      **Audit d'Ibrahima, deux correctifs ajoutés le 2026-11-29 :** (1) la
+      migration est renommée `20261129120000` — elle portait la même version
+      que celle du lot 1, et `supabase db push` aurait échoué sur le doublon
+      le jour où les deux arrivent sur `main` ; une barrière
+      `version-de-migration-en-double` est ajoutée à `pnpm guards`. (2) le
+      commentaire « seule cette fonction écrit cette colonne » était un
+      souhait : `authenticated` gardait `update` sur toute la table
+      `children`, donc les bornes étaient contournables sans passer par la
+      fonction. L'UPDATE est révoqué puis rendu colonne par colonne sauf
+      `reading_preferences`, et la fonction passe en `security definer` avec
+      `parent_id = auth.uid()` écrit dans son `where`. 7 assertions pgTAP de
+      plus (27 au total).
+      **Vérifiés en base** (par la session principale, `supabase start`
+      ayant été refusé ici par le classificateur de permissions) : `db reset`
+      exit 0 et **117 migrations**, `db:test` **Files=34, Tests=641, PASS**
+      — 634 avant le durcissement, 641 après —, `db:types` sans dérive,
+      `db:schema-drift`, `guards` et `verify` exit 0, et les **5 parcours
+      rejoués APRÈS la révocation du privilège** (11,4 s), ce qui est le
+      point : la révocation était exactement ce qui pouvait casser ce chemin
+      à l'exécution sans qu'aucun test SQL ne le voie
 - [ ] **À confirmer au début de I1** (et non supposé dans l'ADR 0046) : la part
       réelle du parc sous iOS 17+ dans App Store Connect, et la liste
       d'appareils d'iPadOS 18 dans Xcode. L'argument retenu est l'iPad de 6ᵉ

@@ -15,6 +15,13 @@
 # jeton (`vercel deploy`) ne passe pas par cette vérification — c'est aussi ce
 # qui débloque les fusions faites depuis une autre machine.
 #
+# Troisième chose, ajoutée après coup : la CI ne se rejoue PAS quand l'arbre
+# fusionné est celui qui vient de passer au vert sur la pull request. Le job
+# `deja-verifie` compare des ARBRES Git, jamais des SHA de commit — une fusion
+# locale produit toujours un commit neuf, même pour un contenu identique au bit
+# près. `migrate` et `deploy`, eux, tournent à CHAQUE fusion : appliquer une
+# migration et mettre en ligne ne sont pas des vérifications. Voir ADR 0056.
+#
 # Les trois secrets sont créés par Ibrahima dans GitHub :
 # docs/environnements.md explique où les prendre et comment les poser. Aucune
 # valeur n'est écrite ici, ni affichée dans les traces.
@@ -34,14 +41,133 @@ on:
 permissions:
   contents: read
 
+# Une seule mise en ligne à la fois, et on n'en annule JAMAIS une en cours.
+#
+# `cancel-in-progress: false` n'est pas un oubli : entre `migrate` et `deploy`,
+# il existe un instant où la base distante est migrée et l'application pas
+# encore déployée. Annuler là laisserait une base en avance et une application
+# en retard — précisément l'incident du 2026-11-06 que l'ADR 0040 répare. Deux
+# fusions rapprochées font donc la queue, dans l'ordre.
+#
+# Le groupe est une chaîne FIXE : deux exécutions de ce workflow se partagent
+# le même groupe, et aucune clé d'un autre workflow ne peut valoir « recette »
+# (celles de `ci.yml` commencent par `ci-pr-` ou `ci-appel-`).
 concurrency:
   group: recette
   cancel-in-progress: false
 
 jobs:
+  # ---------------------------------------------------------------------------
+  # CET ARBRE A-T-IL DÉJÀ ÉTÉ VÉRIFIÉ, ENTIÈREMENT, QUELQUE PART ?
+  #
+  # Ibrahima fusionne depuis son Mac (le plan Hobby de Vercel l'y oblige, cf.
+  # plus haut). Après la fusion, l'arbre de `main` est très souvent celui que la
+  # CI de la pull request venait de faire passer au vert — byte pour byte. Le
+  # commit, lui, est neuf : son SHA ne peut donc servir à rien ici. On compare
+  # l'ARBRE (`git rev-parse HEAD^{tree}`), qui est le contenu.
+  #
+  # La preuve est posée par le job `marqueur` de `ci.yml` : un artefact nommé
+  # `arbre-verifie-<arbre>`, écrit UNIQUEMENT quand `quality`, `database` ET
+  # `e2e` sont verts. Ici, on demande simplement à l'API s'il existe.
+  #
+  # Trois propriétés, et elles sont la raison d'être du job :
+  #
+  #   1. un arbre qui n'est passé NULLE PART n'a pas de marqueur, donc la suite
+  #      complète tourne. C'est le cas d'une fusion qui résout un conflit, d'un
+  #      correctif appliqué directement sur `main`, d'une fusion dont la base a
+  #      bougé depuis l'exécution de la pull request — et aussi d'un arbre dont
+  #      la CI a sauté `e2e` par filtre de chemins ;
+  #   2. `migrate` et `deploy` tournent à chaque fusion, qu'on saute la CI ou
+  #      non. Ils ne vérifient rien : ils appliquent et mettent en ligne ;
+  #   3. toute défaillance de la détection rend `ignorer=false`. Le job ne
+  #      s'arrête jamais en erreur, et le `if` de `ci` est écrit pour LANCER la
+  #      CI sur une sortie vide — API muette, jeton refusé, `jq` absent, job
+  #      entièrement perdu : la suite tourne. Le défaut penche toujours du côté
+  #      qui coûte des minutes, jamais du côté qui coûte une mise en ligne.
+  # ---------------------------------------------------------------------------
+  deja-verifie:
+    runs-on: ubuntu-latest
+    # `actions: read` et rien d'autre : lire la liste des artefacts du dépôt.
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      ignorer: ${{ steps.marqueur.outputs.ignorer }}
+      arbre: ${{ steps.marqueur.outputs.arbre }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - id: marqueur
+        name: Marqueur de vérification pour cet arbre
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -uo pipefail
+          # `set -e` est volontairement RETIRÉ ici : la moindre commande qui
+          # échoue doit laisser `ignorer=false` et rendre la main sans erreur,
+          # pas interrompre le job. Un job en échec ferait sauter `migrate`.
+          set +e
+
+          ignorer=false
+
+          arbre="$(git rev-parse 'HEAD^{tree}')"
+          if [ -z "$arbre" ]; then
+            echo 'Arbre illisible : la CI complète va tourner.'
+            {
+              echo 'ignorer=false'
+              echo 'arbre='
+            } >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "Arbre de main : $arbre"
+
+          reponse="$(gh api \
+            "repos/$GITHUB_REPOSITORY/actions/artifacts?name=arbre-verifie-$arbre&per_page=100")"
+          if [ $? -ne 0 ] || [ -z "$reponse" ]; then
+            echo 'API Actions muette : la CI complète va tourner.'
+            {
+              printf 'ignorer=false\n'
+              printf 'arbre=%s\n' "$arbre"
+            } >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          # Un artefact expiré est lu comme absent : son contenu n'existe plus,
+          # et rien ne garantit qu'il disait ce qu'on croit.
+          frais="$(printf '%s' "$reponse" \
+            | jq -r '[.artifacts[]? | select(.expired == false)] | length')"
+          case "${frais:-}" in
+            ''|*[!0-9]*)
+              echo "Réponse inattendue de l'API : la CI complète va tourner."
+              frais=0
+              ;;
+          esac
+          echo "Marqueurs frais pour cet arbre : $frais"
+
+          if [ "$frais" -gt 0 ]; then
+            ignorer=true
+            echo "::notice::Arbre $arbre déjà vérifié en entier : la CI n'est pas rejouée. Les migrations et le déploiement tournent normalement."
+          else
+            echo "::notice::Aucun marqueur pour l'arbre $arbre : la CI complète tourne."
+          fi
+
+          {
+            printf 'ignorer=%s\n' "$ignorer"
+            printf 'arbre=%s\n' "$arbre"
+          } >> "$GITHUB_OUTPUT"
+          exit 0
+
   # La CI complète, celle des pull requests, réutilisée telle quelle. Un seul
   # fichier de barrières : ce qui bloque une PR bloque une mise en ligne.
+  #
+  # `!cancelled()` est ici le mécanisme de repli, pas une précaution de style :
+  # sans lui, un `deja-verifie` en échec ferait SAUTER ce job (règle des
+  # `needs`), c'est-à-dire sauter la vérification sur une panne — exactement ce
+  # qu'il ne faut pas. Avec lui, une sortie absente ou vide vaut « différent de
+  # `true` », donc la CI tourne.
   ci:
+    needs: deja-verifie
+    if: ${{ !cancelled() && needs.deja-verifie.outputs.ignorer != 'true' }}
     uses: ./.github/workflows/ci.yml
 
   # ---------------------------------------------------------------------------
@@ -50,9 +176,18 @@ jobs:
   # `supabase db push` n'applique que les migrations absentes de la table
   # `supabase_migrations.schema_migrations` du projet distant : rejouer le
   # workflow ne rejoue pas l'existant.
+  #
+  # CE JOB TOURNE À CHAQUE FUSION, y compris quand la CI a été sautée : une
+  # migration appliquée n'est pas une vérification. `needs.ci.result` vaut
+  # `skipped` quand l'arbre était déjà vérifié, `success` quand la CI vient de
+  # tourner — les deux autorisent la migration. Tout le reste (`failure`,
+  # `cancelled`) ne migre rien et ne déploie rien, comme avant.
   # ---------------------------------------------------------------------------
   migrate:
-    needs: ci
+    needs: [deja-verifie, ci]
+    if: >-
+      ${{ !cancelled()
+      && (needs.ci.result == 'success' || needs.ci.result == 'skipped') }}
     runs-on: ubuntu-latest
     # Un `db push` normal dure quelques secondes. Au-delà de vingt minutes, ce
     # n'est plus une migration lente : c'est une commande qui attend quelque
@@ -102,6 +237,22 @@ jobs:
   # ---------------------------------------------------------------------------
   deploy:
     needs: migrate
+    # Ce `if` n'est pas une redondance du `needs`, et son absence a coûté
+    # quatre fusions mises en ligne nulle part (#32, #34, #35 et la fusion de
+    # #33 elle-même).
+    #
+    # La condition implicite d'un job qui a des `needs` est `success()`, et
+    # `success()` ne regarde PAS seulement les `needs` directs : il est vrai
+    # quand TOUS les jobs en amont, de proche en proche, ont réussi. Or `ci`
+    # est sauté dès que l'arbre est déjà vérifié (ADR 0056). `migrate` s'en
+    # protège avec son propre `if` et tourne ; `deploy`, lui, n'avait que le
+    # `needs`, donc `success()` voyait un `ci` sauté deux rangs plus haut et le
+    # sautait aussi. Résultat : base migrée, application jamais déployée —
+    # exactement l'écart que l'ADR 0040 interdit, mais dans l'autre sens.
+    #
+    # Écrit ainsi, seul le résultat de `migrate` décide. `.github/forme-des-workflows.test.sh`
+    # échoue désormais sur un job qui dépend d'un job sautable sans `if` explicite.
+    if: ${{ !cancelled() && needs.migrate.result == 'success' }}
     runs-on: ubuntu-latest
     # Le 2026-11-08, ce job a tourné SIX HEURES avant que GitHub ne le tue.
     # `vercel deploy` attend par défaut la fin de la construction, et une

@@ -54,7 +54,7 @@ export default async function MessagesPage({
     return row ? String(row.value) : fallback;
   };
 
-  const children = await listChildren(client, userId, locale);
+  const children = await listChildren(client, locale);
   const childName = new Map(children.map((child) => [child.id, child.first_name]));
   const prefs = (parent?.notification_prefs ?? {}) as { in_app?: boolean };
 
