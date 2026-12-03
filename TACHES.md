@@ -604,6 +604,41 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       **Suite rejouée, machine libre** : `swift test` **70 tests, 11 suites,
       0 échec** ; `xcodebuild test` sur un iPhone 17 Pro effacé,
       **4 tests, 0 échec, `** TEST SUCCEEDED **`**
+- [x] 2026-12-03 — **I2 — espace parent** (PR brouillon, **non fusionnée**) :
+      mise en route (consentement + versions des textes, code parental, premier
+      profil, dans l'ordre que `account_state()` impose) · enfants **liste,
+      création, modification, suppression**, la limite venant de la base
+      (`can_add_child`, OL002) et jamais recalculée en Swift · **« Qui joue ? »**
+      et le mode enfant · **porte du code** (vérification, changement, oubli
+      après connexion fraîche, messages `pin.gate.*`, OL001, OL004) · réglages
+      (nom affiché, langue, thème, mot de passe) · **écran des licences** des
+      quatre polices (condition de l'OFL) · **suppression du compte dans
+      l'application** (règle App Store 5.1.1(v)), derrière la case, le mot à
+      recopier et le code · **abonnement en lecture seule**, sans prix ni achat
+      (I8) · drapeaux d'appareil au **Trousseau** (ADR 0050) avec référence de
+      démarrage, donc un redémarrage ou une horloge reculée **referme** le
+      verrou · manifeste de confidentialité complété
+      (`SystemBootTime` / **35F9.1**, noté depuis I1) · **ADR 0061** (montage de
+      test DEBUG) · `docs/ios/etats-d-appareil.md` (tableau exigé par l'ADR
+      0050), `i2-cles-manquantes.md`, `i2-tableau-de-bord.md`,
+      `i2-boite-de-confirmation.md` · **32 captures** clair et sombre dans
+      `docs/screens/ios/i2/`, prises par la suite elle-même
+      (`pnpm ios:captures`).
+      **Suites jouées** : `swift test` **139 tests, 18 suites, 0 échec** (70
+      avant I2) ; `xcodebuild test` sur iPhone 17 Pro **17 tests, 4 ignorés
+      (captures), 0 échec, `** TEST SUCCEEDED **`**.
+      **Aucun SQL, aucune migration, aucun changement de RLS ni d'auth.**
+- [ ] **I2 — ce qui attend Ibrahima** : (1) **six clés `ui_strings` manquantes**
+      (`licences.title`, `licences.intro`, `licences.menu`,
+      `billing.ios.readOnly`, `staff.onWeb.title`, `staff.onWeb.body`) — textes
+      français proposés dans `docs/ios/i2-cles-manquantes.md`, à saisir par Aïda
+      puis `pnpm i18n:pull` ; les écrans les demandent déjà. (2) **la boîte de
+      confirmation d'iOS 26 n'expose aucun bouton « Annuler »** : constat et
+      trois options dans `docs/ios/i2-boite-de-confirmation.md`, rien corrigé
+      sans décision. (3) **le tableau de bord parent (S3)** : rien à
+      chronométrer en I2, la question se rouvre au début de **I3** —
+      `docs/ios/i2-tableau-de-bord.md`. (4) **la connexion réelle n'a toujours
+      pas été jouée** : l'`xcconfig` est vide (même point qu'en I1)
 - [ ] **Deux choses qui demandent Ibrahima, à la fin de I1** : 1. **le Team ID** (dix caractères, App Store Connect -> Membership) —
       la clé `DEVELOPMENT_TEAM` est posée et vide dans
       `apps/ios/Config/Overlearn.xcconfig` ; ce n'est pas un secret, mais
