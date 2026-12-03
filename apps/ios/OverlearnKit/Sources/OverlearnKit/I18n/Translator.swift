@@ -1,0 +1,104 @@
+import Foundation
+
+/**
+ TRADUCTION DE L'INTERFACE — port de `packages/i18n/src/strings.ts`.
+
+ Trois niveaux, dans cet ordre : langue demandée -> français de la base ->
+ fichier de repli français embarqué (généré depuis la base par
+ `pnpm i18n:pull`). Le dernier existe pour le PREMIER LANCEMENT et le
+ HORS-LIGNE : sans lui, une app ouverte avant la réponse du réseau afficherait
+ des clés brutes.
+
+ Et jamais la clé brute à l'écran. Une clé introuvable rend une chaîne vide —
+ moins pire qu'un « home.cta.start » montré à un élève — et le trou se voit dans
+ `missing`, que la page de preuve et les tests lisent. Afficher du vide sans que
+ personne ne le voie serait le vrai défaut ; c'est `missing` qui l'empêche.
+
+ L'ORDRE DE LA FIN N'EST PAS NÉGOCIABLE : interpolation ICU, PUIS typographie.
+ La fine insécable doit tomber après qu'un prénom ou un nombre a été inséré.
+ */
+
+public typealias UIStrings = [String: String]
+
+/// Les clés demandées et introuvables. Une classe et non un `Set` rendu : un
+/// écran garde le traducteur dans son environnement, et le relevé doit survivre
+/// à la copie du traducteur.
+public final class MissingKeyLog: @unchecked Sendable {
+    private let lock = NSLock()
+    private var keys: Set<String> = []
+
+    public init() {}
+
+    public func record(_ key: String) {
+        lock.lock()
+        keys.insert(key)
+        lock.unlock()
+    }
+
+    public var all: Set<String> {
+        lock.lock()
+        defer { lock.unlock() }
+        return keys
+    }
+}
+
+public struct Translator: Sendable {
+    /// Textes de la langue demandée, tels que lus dans `ui_strings`.
+    public let strings: UIStrings
+    public let locale: OverlearnLocale
+    /// Textes français issus de la base, employés avant le repli embarqué.
+    public let frenchStrings: UIStrings
+    /// Le repli embarqué dans l'application.
+    public let bundled: UIStrings
+    public let missing: MissingKeyLog
+
+    public init(
+        strings: UIStrings,
+        locale: OverlearnLocale,
+        frenchStrings: UIStrings = [:],
+        bundled: UIStrings = BundledFallback.french,
+        missing: MissingKeyLog = MissingKeyLog()
+    ) {
+        self.strings = strings
+        self.locale = locale
+        self.frenchStrings = frenchStrings
+        self.bundled = bundled
+        self.missing = missing
+    }
+
+    public func callAsFunction(_ key: String, _ vars: MessageVars? = nil) -> String {
+        guard let value = strings[key] ?? frenchStrings[key] ?? bundled[key] else {
+            missing.record(key)
+            return ""
+        }
+        return applyTypography(formatMessage(value, vars, locale), locale)
+    }
+}
+
+/// Fusionne les lignes de `ui_strings` : le français d'abord, la langue
+/// demandée par-dessus.
+public func mergeStrings(_ french: UIStrings, _ requested: UIStrings) -> UIStrings {
+    french.merging(requested) { _, new in new }
+}
+
+/// Le repli français embarqué, lu une fois depuis les ressources du paquet.
+public enum BundledFallback {
+    public static let french: UIStrings = load()
+
+    /// Le fichier manquant est une FAUTE DE CONSTRUCTION, pas un cas à
+    /// tolérer : sans lui, l'application n'a aucun texte au premier lancement.
+    /// On le dit fort en débogage, et on sert un dictionnaire vide en
+    /// production — l'écran serait vide, mais l'application ne s'arrêterait pas
+    /// au milieu d'une série.
+    private static func load() -> UIStrings {
+        guard let url = Bundle.module.url(forResource: "fallback.fr", withExtension: "json"),
+            let data = try? Data(contentsOf: url),
+            let strings = try? JSONDecoder().decode(UIStrings.self, from: data)
+        else {
+            assertionFailure(
+                "fallback.fr.json absent des ressources du paquet : relancer pnpm i18n:pull.")
+            return [:]
+        }
+        return strings
+    }
+}

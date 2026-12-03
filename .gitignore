@@ -33,3 +33,17 @@ blob-report/
 
 # Vercel
 .vercel
+
+# iOS / Xcode. Le .xcodeproj EST committé (généré depuis apps/ios/project.yml
+# par `pnpm ios:project`, voir ADR 0060) ; ce qui suit ne l'est jamais : ce sont
+# des états de poste de travail, pas du projet.
+apps/ios/**/xcuserdata/
+apps/ios/**/*.xcuserstate
+apps/ios/DerivedData/
+apps/ios/OverlearnKit/.build/
+apps/ios/OverlearnKit/.swiftpm/
+# Réglages d'environnement gardés hors du dépôt (facultatif : les valeurs du
+# fichier versionné sont publiques).
+apps/ios/Config/Local.xcconfig
+# Captures de simulateur rejouées à la demande.
+apps/ios/Captures/

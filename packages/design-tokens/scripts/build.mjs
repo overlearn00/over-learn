@@ -11,10 +11,9 @@ import {
   componentRefs,
   semanticVarName,
   componentVarName,
-  parseColor,
-  toHex8,
   MODELESS_GROUPS,
 } from './lib.mjs';
+import { swiftTokens, kotlinTokens } from './native.mjs';
 
 const OUT = join(ROOT, 'generated');
 mkdirSync(OUT, { recursive: true });
@@ -195,64 +194,21 @@ export const avatarOutfitPalettes = ${JSON.stringify(
 `;
 writeFileSync(join(OUT, 'tokens.ts'), ts);
 
-// --- Stubs natifs : générés dès maintenant pour que l'export casse ici, pas dans 6 mois ---
-const swiftCase = (k) => k.replace(/[.-](\w)/g, (_, c) => c.toUpperCase());
-const pascal = (k) => k.charAt(0).toUpperCase() + swiftCase(k).slice(1);
+// --- Exports natifs : Swift (iOS) et Kotlin (Android) -------------------
+// Les trois couches, moins les primitives. La traduction des unités CSS vers
+// les unités natives est dans scripts/native.mjs, avec son raisonnement.
+const { swift, counts } = swiftTokens();
+writeFileSync(join(OUT, 'Tokens.swift'), `${swift}\n`);
+writeFileSync(join(OUT, 'Tokens.kt'), `${kotlinTokens()}\n`);
 
-const swiftColor = (value) => {
-  const { r, g, b, a } = parseColor(value);
-  const n = (v) => (v / 255).toFixed(4);
-  return `Color(.sRGB, red: ${n(r)}, green: ${n(g)}, blue: ${n(b)}, opacity: ${a.toFixed(4)})`;
-};
-
-const swiftModes = MODES.map((mode) => {
-  const colors = semanticColors(mode);
-  return `    public enum ${pascal(mode)} {
-${Object.entries(colors)
-  .map(([k, v]) => `        public static let ${swiftCase(k)} = ${swiftColor(v)}`)
-  .join('\n')}
-    }`;
-}).join('\n');
-
-const swift = `// GÉNÉRÉ depuis tokens.json — ne pas éditer.
-import SwiftUI
-
-public enum OverLearnTheme {
-${swiftModes}
-}
-`;
-writeFileSync(join(OUT, 'Tokens.swift'), swift);
-
-const kotlinColor = (value) => {
-  const hex = toHex8(value);
-  // Compose attend AARRGGBB. Sans alpha dans le token, l'opacité est pleine.
-  const argb = hex.length === 8 ? hex.slice(6, 8) + hex.slice(0, 6) : `FF${hex}`;
-  return `Color(0x${argb})`;
-};
-
-const kotlinModes = MODES.map((mode) => {
-  const colors = semanticColors(mode);
-  return `    object ${pascal(mode)} {
-${Object.entries(colors)
-  .map(([k, v]) => `        val ${swiftCase(k)} = ${kotlinColor(v)}`)
-  .join('\n')}
-    }`;
-}).join('\n');
-
-const kotlin = `// GÉNÉRÉ depuis tokens.json — ne pas éditer.
-package fr.overlearn.designtokens
-
-import androidx.compose.ui.graphics.Color
-
-object OverLearnTheme {
-${kotlinModes}
-}
-`;
-writeFileSync(join(OUT, 'Tokens.kt'), kotlin);
+// La copie lue par le paquet Swift est un LIEN SYMBOLIQUE versionné
+// (apps/ios/OverlearnKit/Sources/OverlearnKit/Tokens/Tokens.swift) : un seul
+// fichier, donc aucune copie à garder à jour (ADR 0045).
 
 console.log(
   `tokens: palette « ${tokens.meta.name} », ` +
-    `${Object.keys(light).length} couleurs semantic par mode (${MODES.join(', ')}), ` +
-    `${Object.keys(components).length} tokens de composant ` +
+    `${counts.colors} couleurs semantic par mode (${MODES.join(', ')}), ` +
+    `${counts.modeless} tokens semantic non couleur, ` +
+    `${counts.components} tokens de composant ` +
     `-> generated/{tokens.css,tokens.ts,Tokens.swift,Tokens.kt}`,
 );

@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>fr</string>
+	<key>CFBundleDisplayName</key>
+	<string>Over'learn</string>
+	<key>CFBundleExecutable</key>
+	<string>$(EXECUTABLE_NAME)</string>
+	<key>CFBundleIdentifier</key>
+	<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>$(PRODUCT_NAME)</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>0.1.0</string>
+	<key>CFBundleVersion</key>
+	<string>1</string>
+	<key>LSRequiresIPhoneOS</key>
+	<true/>
+	<!-- L'adresse du projet Supabase et la clé publiable, injectées par
+	     apps/ios/Config/Overlearn.xcconfig. Deux valeurs PUBLIQUES ; la clé
+	     secrète n'entre jamais ici. -->
+	<key>OLSupabaseURL</key>
+	<string>$(OVERLEARN_SUPABASE_URL)</string>
+	<key>OLSupabasePublishableKey</key>
+	<string>$(OVERLEARN_SUPABASE_PUBLISHABLE_KEY)</string>
+	<key>UIApplicationSceneManifest</key>
+	<dict>
+		<key>UIApplicationSupportsMultipleScenes</key>
+		<true/>
+	</dict>
+	<key>UILaunchScreen</key>
+	<dict/>
+	<!-- Pas de UIRequiresFullScreen : l'application doit accepter d'être
+	     réduite à la moitié de l'écran d'un iPad, parce que c'est le
+	     comportement par défaut et que le refuser est un réglage qu'on
+	     regrette (ADR 0047). -->
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
+</dict>
+</plist>

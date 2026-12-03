@@ -22,6 +22,14 @@ const IGNORED_DIRS = new Set([
   'dist',
   'generated',
   'coverage',
+  // Sorties de compilation Swift : `.build` contient les dépendances
+  // récupérées par SwiftPM (supabase-swift et ses exemples, qui portent leurs
+  // propres migrations SQL avec des now()). Les relire reviendrait à juger le
+  // code d'un tiers avec nos règles, et la barrière échouerait sur un dossier
+  // que personne n'édite et que git ignore.
+  '.build',
+  '.swiftpm',
+  'DerivedData',
 ]);
 
 /** tokens.json EST la source des couleurs : c'est le seul endroit où un hex est légitime. */

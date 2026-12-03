@@ -1,0 +1,174 @@
+{
+  "$commentaire": [
+    "VECTEURS DE PLURIELS ET DE VARIABLES — lus par les deux implémentations.",
+    "ADR 0053. Un cas s'ajoute TOUJOURS ici, jamais dans une seule suite : une",
+    "correction trouvée sur iOS doit faire échouer le web s'il a le même défaut.",
+    "Consommateurs : apps/web/e2e/00-pluriels.spec.ts (TypeScript) et",
+    "OverlearnKitTests/MessageTests.swift (Swift Testing, cas paramétrés).",
+    "Les caractères invisibles sont écrits en échappement JSON (\\u202f = espace",
+    "fine insécable) : un littéral recopié d'un éditeur à l'autre se perd."
+  ],
+  "cas": [
+    {
+      "cas": "français : 0 est au singulier",
+      "gabarit": "Tu as réussi {correct, plural, one {# question} other {# questions}} sur {total}.",
+      "variables": { "correct": 0, "total": 2 },
+      "locale": "fr",
+      "attendu": "Tu as réussi 0 question sur 2."
+    },
+    {
+      "cas": "français : 1 est au singulier",
+      "gabarit": "Tu as réussi {correct, plural, one {# question} other {# questions}} sur {total}.",
+      "variables": { "correct": 1, "total": 2 },
+      "locale": "fr",
+      "attendu": "Tu as réussi 1 question sur 2."
+    },
+    {
+      "cas": "français : 2 est au pluriel",
+      "gabarit": "Tu as réussi {correct, plural, one {# question} other {# questions}} sur {total}.",
+      "variables": { "correct": 2, "total": 2 },
+      "locale": "fr",
+      "attendu": "Tu as réussi 2 questions sur 2."
+    },
+    {
+      "cas": "anglais : 0 est au PLURIEL, contrairement au français",
+      "gabarit": "{earned, plural, one {# badge} other {# badges}} earned out of {total}",
+      "variables": { "earned": 0, "total": 6 },
+      "locale": "en",
+      "attendu": "0 badges earned out of 6"
+    },
+    {
+      "cas": "anglais : seul 1 est au singulier",
+      "gabarit": "{earned, plural, one {# badge} other {# badges}} earned out of {total}",
+      "variables": { "earned": 1, "total": 6 },
+      "locale": "en",
+      "attendu": "1 badge earned out of 6"
+    },
+    {
+      "cas": "anglais : 2 est au pluriel",
+      "gabarit": "{earned, plural, one {# badge} other {# badges}} earned out of {total}",
+      "variables": { "earned": 2, "total": 6 },
+      "locale": "en",
+      "attendu": "2 badges earned out of 6"
+    },
+    {
+      "cas": "une valeur passée en chaîne est lue comme un nombre",
+      "gabarit": "Tu as réussi {correct, plural, one {# question} other {# questions}} sur {total}.",
+      "variables": { "correct": "1", "total": "3" },
+      "locale": "fr",
+      "attendu": "Tu as réussi 1 question sur 3."
+    },
+    {
+      "cas": "=0 passe devant la catégorie de la langue",
+      "gabarit": "{count, plural, =0 {Aucun essai} one {# essai} other {# essais}}",
+      "variables": { "count": 0 },
+      "locale": "fr",
+      "attendu": "Aucun essai"
+    },
+    {
+      "cas": "=N absent pour cette valeur : la catégorie reprend la main (1)",
+      "gabarit": "{count, plural, =0 {Aucun essai} one {# essai} other {# essais}}",
+      "variables": { "count": 1 },
+      "locale": "fr",
+      "attendu": "1 essai"
+    },
+    {
+      "cas": "=N absent pour cette valeur : la catégorie reprend la main (3)",
+      "gabarit": "{count, plural, =0 {Aucun essai} one {# essai} other {# essais}}",
+      "variables": { "count": 3 },
+      "locale": "fr",
+      "attendu": "3 essais"
+    },
+    {
+      "cas": "une variable vit à l'intérieur d'une branche (singulier)",
+      "gabarit": "{count, plural, one {# question · {minutes} min} other {# questions · {minutes} min}}",
+      "variables": { "count": 1, "minutes": 2 },
+      "locale": "fr",
+      "attendu": "1 question · 2 min"
+    },
+    {
+      "cas": "une variable vit à l'intérieur d'une branche (pluriel)",
+      "gabarit": "{count, plural, one {# question · {minutes} min} other {# questions · {minutes} min}}",
+      "variables": { "count": 4, "minutes": 6 },
+      "locale": "fr",
+      "attendu": "4 questions · 6 min"
+    },
+    {
+      "cas": "une variable absente laisse un trou visible, pas un nombre inventé",
+      "gabarit": "Bonjour {name}",
+      "variables": {},
+      "locale": "fr",
+      "attendu": "Bonjour {name}"
+    },
+    {
+      "cas": "variable de pluriel absente : le BLOC ENTIER reste intact (gabarit passé à un composant)",
+      "gabarit": "Tu as réussi {correct, plural, one {# question} other {# questions}} sur {total}.",
+      "variables": { "total": 2 },
+      "locale": "fr",
+      "attendu": "Tu as réussi {correct, plural, one {# question} other {# questions}} sur 2."
+    },
+    {
+      "cas": "un nombre passe par le formateur de la langue : « 1 000 » en français",
+      "gabarit": "Tu as réussi {correct, plural, one {# question} other {# questions}} sur {total}.",
+      "variables": { "correct": 1000, "total": 1200 },
+      "locale": "fr",
+      "attendu": "Tu as réussi 1 000 questions sur 1 200."
+    },
+    {
+      "cas": "le même nombre en anglais : « 1,000 »",
+      "gabarit": "{earned, plural, one {# badge} other {# badges}} earned out of {total}",
+      "variables": { "earned": 1000, "total": 1200 },
+      "locale": "en",
+      "attendu": "1,000 badges earned out of 1,200"
+    },
+    {
+      "cas": "# est TOUJOURS une quantité, même reçu en chaîne",
+      "gabarit": "Tu as réussi {correct, plural, one {# question} other {# questions}} sur {total}.",
+      "variables": { "correct": "1000", "total": 2 },
+      "locale": "fr",
+      "attendu": "Tu as réussi 1 000 questions sur 2."
+    },
+    {
+      "cas": "une variable simple reçue en CHAÎNE reste telle quelle : une version n'est pas une quantité",
+      "gabarit": "Version {version}",
+      "variables": { "version": "2026" },
+      "locale": "fr",
+      "attendu": "Version 2026"
+    },
+    {
+      "cas": "français : un million est « many » et retombe sur other quand la branche manque",
+      "gabarit": "{count, plural, one {# page} other {# pages}}",
+      "variables": { "count": 1000000 },
+      "locale": "fr",
+      "attendu": "1 000 000 pages"
+    },
+    {
+      "cas": "français : la branche « many » existe et sert (un million)",
+      "gabarit": "{count, plural, one {# page} many {# de pages} other {# pages}}",
+      "variables": { "count": 1000000 },
+      "locale": "fr",
+      "attendu": "1 000 000 de pages"
+    },
+    {
+      "cas": "une propriété héritée ne se résout jamais : {constructor} et {toString}",
+      "gabarit": "{constructor} et {toString}",
+      "variables": {},
+      "locale": "fr",
+      "attendu": "{constructor} et {toString}"
+    },
+    {
+      "cas": "une propriété héritée ne se résout jamais, même en tête de pluriel",
+      "gabarit": "{hasOwnProperty, plural, one {un} other {plusieurs}}",
+      "variables": { "total": 1 },
+      "locale": "fr",
+      "attendu": "{hasOwnProperty, plural, one {un} other {plusieurs}}"
+    },
+    {
+      "cas": "une clé PROPRE portant ce nom, elle, est bien lue",
+      "gabarit": "{constructor}",
+      "variables": { "constructor": "Aïda" },
+      "locale": "fr",
+      "attendu": "Aïda"
+    }
+  ]
+}

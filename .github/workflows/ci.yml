@@ -324,7 +324,11 @@ jobs:
             printf 'NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=%s\n' "$PUBLISHABLE_KEY"
           } > apps/web/.env.local
           pnpm i18n:pull
+          # Les DEUX copies : celle du paquet web et celle lue par le paquet
+          # Swift. Une seule des deux à jour afficherait des clés manquantes
+          # sur un seul des deux clients.
           git diff --exit-code -- packages/i18n/fallback.fr.json
+          git diff --exit-code -- apps/ios/OverlearnKit/Sources/OverlearnKit/Resources/fallback.fr.json
 
       - name: Arrêt de la base
         if: always()

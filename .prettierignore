@@ -27,3 +27,9 @@ docs/plan-ios.md
 # Généré par Next à chaque build
 apps/web/next-env.d.ts
 .next/
+
+# L'application iOS. Prettier reformaterait le project.yml (source du projet
+# Xcode), les .pbxproj et .xcscheme générés, et le JSON des ressources du
+# paquet : la CI échouerait alors sur des fichiers que personne n'édite à la
+# main. Le Swift, lui, n'est pas du ressort de Prettier.
+apps/ios/
