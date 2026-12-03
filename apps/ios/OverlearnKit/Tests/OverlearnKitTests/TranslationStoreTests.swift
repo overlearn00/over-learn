@@ -90,4 +90,43 @@ struct TranslationStoreTests {
         #expect(store.translator("clé.qui.n.existe.pas") == "")
         #expect(store.missingKeys.contains("clé.qui.n.existe.pas"))
     }
+
+    // -----------------------------------------------------------------------
+    // AJOUT DE I2 : la langue d'affichage suit celle du compte.
+    // -----------------------------------------------------------------------
+
+    @Test("changer de langue relit le corpus dans la nouvelle langue")
+    func changingLocaleReloads() async {
+        let gateway = FakeStringsGateway()
+        gateway.byLocale[.fr] = ["settings.delete.keyword": "SUPPRIMER"]
+        gateway.byLocale[.en] = ["settings.delete.keyword": "DELETE"]
+        let store = TranslationStore(locale: .fr, gateway: gateway, cache: temporaryCache())
+        await store.refresh()
+        #expect(store.translator("settings.delete.keyword") == "SUPPRIMER")
+
+        await store.use(.en)
+
+        #expect(store.locale == .en)
+        #expect(store.translator("settings.delete.keyword") == "DELETE")
+        // C'EST LA RAISON D'ÊTRE DE CE RÉGLAGE, et elle n'est pas cosmétique :
+        // la base lit le mot de confirmation de la suppression dans
+        // `parents.locale` (OL068). Si l'affichage ne suivait pas le compte,
+        // l'écran demanderait « SUPPRIMER » quand la base attend « DELETE »
+        // (ADR 0055).
+    }
+
+    @Test("demander la langue déjà employée ne relance aucun chargement")
+    func sameLocaleIsANoop() async {
+        let gateway = FakeStringsGateway()
+        gateway.byLocale[.fr] = ["theme.auto": "Auto"]
+        let store = TranslationStore(locale: .fr, gateway: gateway, cache: temporaryCache())
+        await store.refresh()
+        let before = gateway.calls
+
+        await store.use(.fr)
+
+        #expect(gateway.calls == before)
+        // Sans cette garde, chaque lecture de l'état du compte relancerait un
+        // chargement complet des textes.
+    }
 }

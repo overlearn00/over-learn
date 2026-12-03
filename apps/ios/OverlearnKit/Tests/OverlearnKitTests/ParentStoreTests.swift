@@ -1,0 +1,516 @@
+import Foundation
+import Testing
+
+@testable import OverlearnKit
+
+/**
+ LE MODÈLE DE L'ESPACE PARENT, SANS RÉSEAU.
+
+ Ce que cette suite cherche n'est pas « est-ce que ça marche » mais « est-ce que
+ le client s'abstient de décider ». Chaque test vise une règle que l'application
+ pourrait être tentée de reprendre à la base, et vérifie qu'elle ne l'a pas
+ reprise : la limite d'enfants, le comptage des essais de code, le mot de
+ confirmation, l'appartenance d'un profil.
+ */
+
+private final class FakeParentGateway: ParentGateway, @unchecked Sendable {
+    private let lock = NSLock()
+
+    var state = AccountState(childrenCount: 1, maxChildren: 2, canAddChild: true)
+    var profiles: [ChildProfile] = [
+        ChildProfile(id: "enfant-1", firstName: "Lina", levelCode: "cm1")
+    ]
+    var levels: [SchoolLevel] = [SchoolLevel(code: "cm1", label: ["fr": "CM1"])]
+    var languagesList: [AppLanguage] = [AppLanguage(code: "fr", label: ["fr": "Français"])]
+    var documents: [LegalDocument] = []
+    var pinStateValue = PinState(hasPin: true, loginAgeSeconds: 30)
+    var accessStateValue = AccessState(hasAccess: true, status: "trialing")
+
+    /// Ce que la base répondra, statuts compris.
+    var nextPinOutcome: PinOutcome = .ok
+    var failure: OverlearnRequestFailure?
+    /// Ce que le modèle a VRAIMENT envoyé, pour vérifier qu'il n'invente rien.
+    var lastConsent: (terms: String, privacy: String)?
+    var lastSetPin: (newPin: String, currentPin: String?)?
+    var lastDeletedChild: String?
+    var lastDeleteAccount: (parentId: String, confirmation: String, pin: String)?
+    var createdChildId = "enfant-neuf"
+    var resetCalls = 0
+
+    private func check() throws {
+        if let failure { throw failure }
+    }
+
+    func accountState() async throws -> AccountState {
+        try check()
+        return lock.withLock { state }
+    }
+    func children() async throws -> [ChildProfile] {
+        try check()
+        return lock.withLock { profiles }
+    }
+    func child(id: String) async throws -> ChildProfile? {
+        try check()
+        return lock.withLock { profiles.first { $0.id == id } }
+    }
+    func schoolLevels() async throws -> [SchoolLevel] {
+        try check()
+        return levels
+    }
+    func languages() async throws -> [AppLanguage] {
+        try check()
+        return languagesList
+    }
+    func legalDocuments(versions: [String]) async throws -> [LegalDocument] {
+        try check()
+        return documents
+    }
+    func pinState() async throws -> PinState {
+        try check()
+        return pinStateValue
+    }
+    func accessState() async throws -> AccessState {
+        try check()
+        return accessStateValue
+    }
+    func recordConsent(termsVersion: String, privacyVersion: String) async throws {
+        try check()
+        lock.withLock { lastConsent = (termsVersion, privacyVersion) }
+    }
+    func setPin(newPin: String, currentPin: String?) async throws -> PinOutcome {
+        try check()
+        lock.withLock { lastSetPin = (newPin, currentPin) }
+        return nextPinOutcome
+    }
+    func verifyPin(_ pin: String) async throws -> PinOutcome {
+        try check()
+        return nextPinOutcome
+    }
+    func resetPin(newPin: String) async throws {
+        try check()
+        lock.withLock { resetCalls += 1 }
+    }
+    func createChild(firstName: String, levelCode: String) async throws -> String {
+        try check()
+        lock.withLock {
+            profiles.append(
+                ChildProfile(id: createdChildId, firstName: firstName, levelCode: levelCode))
+            state = AccountState(
+                childrenCount: profiles.count, maxChildren: 2,
+                canAddChild: profiles.count < 2)
+        }
+        return createdChildId
+    }
+    func updateChild(id: String, firstName: String, levelCode: String) async throws {
+        try check()
+    }
+    func deleteChild(id: String, pin: String) async throws -> PinOutcome {
+        try check()
+        guard nextPinOutcome == .ok else { return nextPinOutcome }
+        lock.withLock {
+            lastDeletedChild = id
+            profiles.removeAll { $0.id == id }
+        }
+        return .ok
+    }
+    func updateProfile(displayName: String?, locale: String) async throws { try check() }
+    func deleteAccount(parentId: String, confirmation: String, pin: String) async throws
+        -> PinOutcome
+    {
+        try check()
+        lock.withLock { lastDeleteAccount = (parentId, confirmation, pin) }
+        return nextPinOutcome
+    }
+}
+
+private final class StubAuthGateway: AuthGateway, @unchecked Sendable {
+    var signOutCalls = 0
+    func restore() async -> OverlearnUser? { OverlearnUser(id: "compte-1", email: "p@test") }
+    func signIn(email: String, password: String) async throws -> OverlearnUser {
+        OverlearnUser(id: "compte-1", email: email)
+    }
+    func signOut() async throws { signOutCalls += 1 }
+    func accessToken() async -> String? { "jeton" }
+    func currentUserId() async -> String? { "compte-1" }
+}
+
+@Suite("Espace parent")
+@MainActor
+struct ParentStoreTests {
+    private func makeStore(
+        _ gateway: FakeParentGateway = FakeParentGateway(),
+        _ auth: StubAuthGateway = StubAuthGateway()
+    ) -> (ParentStore, FakeParentGateway, StubAuthGateway) {
+        let store = ParentStore(
+            gateway: gateway, auth: auth, accountId: "compte-1",
+            flags: DeviceFlags(storage: InMemoryDeviceFlagStorage()))
+        return (store, gateway, auth)
+    }
+
+    @Test("au départ, on ne sait pas encore où aller")
+    func startsLoading() {
+        let (store, _, _) = makeStore()
+        #expect(store.route == .loading)
+    }
+
+    @Test("l'aiguillage vient de la base, pas d'un compteur local")
+    func routeComesFromDatabase() async {
+        let (store, gateway, _) = makeStore()
+        gateway.state = AccountState(needsConsent: true)
+        await store.loadRoute()
+        #expect(store.route == .consent)
+    }
+
+    @Test("une lecture d'état en échec se DIT, au lieu d'un écran vide")
+    func routeFailure() async {
+        let (store, gateway, _) = makeStore()
+        gateway.failure = OverlearnRequestFailure(errorKey: "error.generic")
+        await store.loadRoute()
+        #expect(store.route == .failed("error.generic"))
+    }
+
+    // ------------------------------------------------------------ consentement
+
+    @Test("les deux cases sont exigées, et le refus ne part même pas au serveur")
+    func consentNeedsBothBoxes() async {
+        let (store, gateway, _) = makeStore()
+        gateway.state = AccountState(
+            needsConsent: true, termsVersion: "cgu-1", privacyVersion: "conf-1")
+        await store.loadRoute()
+
+        #expect(await store.recordConsent(acceptsTerms: true, acceptsPrivacy: false) == false)
+        #expect(store.errorKey == "consent.error.notAccepted")
+        #expect(gateway.lastConsent == nil)
+        // Un consentement groupé ne vaut rien devant la CNIL : les CGU et le
+        // traitement des données d'un enfant ne sont pas le même accord.
+    }
+
+    @Test("les versions acceptées sont celles que la base a annoncées")
+    func consentSendsAnnouncedVersions() async {
+        let (store, gateway, _) = makeStore()
+        gateway.state = AccountState(
+            needsConsent: true, termsVersion: "cgu-2026-01", privacyVersion: "conf-2026-01")
+        await store.loadRoute()
+
+        #expect(await store.recordConsent(acceptsTerms: true, acceptsPrivacy: true))
+        #expect(gateway.lastConsent?.terms == "cgu-2026-01")
+        #expect(gateway.lastConsent?.privacy == "conf-2026-01")
+        // La base les re-vérifie (OL005) : si un texte est publié pendant que
+        // l'écran est ouvert, l'accord est refusé au lieu d'être tracé sur un
+        // texte que personne n'a lu.
+    }
+
+    // ------------------------------------------------------------ code parental
+
+    @Test("LE CODE CRÉÉ OUVRE L'ESPACE PARENT, sans le redemander")
+    func creatingPinUnlocks() async {
+        let (store, gateway, _) = makeStore()
+        gateway.state = AccountState(needsPin: true)
+        await store.loadRoute()
+
+        #expect(await store.createPin("4321", confirmation: "4321"))
+        #expect(gateway.lastSetPin?.newPin == "4321")
+        // Aucun code actuel : le compte n'en avait pas.
+        #expect(gateway.lastSetPin?.currentPin == nil)
+        #expect(store.parentIsUnlocked)
+    }
+
+    @Test("UN CODE FAUX N'OUVRE RIEN, même si l'appel a réussi")
+    func wrongPinDoesNotUnlock() async {
+        let (store, gateway, _) = makeStore()
+        gateway.nextPinOutcome = .wrong
+
+        #expect(await store.verifyPin("1111") == false)
+        #expect(store.errorKey == "pin.gate.wrong")
+        #expect(!store.parentIsUnlocked)
+        // C'EST LE PIÈGE DU PORTAGE : `verify_parent_pin` ne lève pas
+        // d'exception sur un code faux, pour que le comptage des échecs survive
+        // à la transaction. Un code qui regarderait seulement « est-ce que
+        // l'appel a levé ? » aurait ouvert l'espace parent ici.
+    }
+
+    @Test("l'essai qui verrouille le dit tout de suite, avec la phrase d'OL001")
+    func lockingAttemptSaysSo() async {
+        let (store, gateway, _) = makeStore()
+        gateway.nextPinOutcome = .locked
+
+        #expect(await store.verifyPin("1111") == false)
+        #expect(store.errorKey == "error.OL001")
+        #expect(!store.parentIsUnlocked)
+    }
+
+    @Test("un code bon ouvre la porte et relâche le marqueur « mode enfant »")
+    func rightPinUnlocksAndReleases() async {
+        let (store, _, _) = makeStore()
+        store.flags.enterChildMode(childId: "enfant-1", accountId: "compte-1")
+        #expect(store.flags.childLockIsEngaged(accountId: "compte-1"))
+
+        #expect(await store.verifyPin("1234"))
+        #expect(store.parentIsUnlocked)
+        #expect(!store.flags.childLockIsEngaged(accountId: "compte-1"))
+    }
+
+    @Test("un code mal formé n'est pas envoyé : il ferait compter un essai pour rien")
+    func badFormatIsNotSent() async {
+        let (store, gateway, _) = makeStore()
+        gateway.nextPinOutcome = .ok
+
+        #expect(await store.verifyPin("12") == false)
+        #expect(store.errorKey == "onboarding.pin.format")
+        #expect(!store.parentIsUnlocked)
+        // Cinq hésitations verrouilleraient le compte un quart d'heure.
+    }
+
+    @Test("la porte dit POURQUOI elle est là")
+    func gateExplainsItself() {
+        let (store, _, _) = makeStore()
+        #expect(store.pinGateReasonKey == "pin.gate.why.time")
+        store.flags.enterChildMode(childId: "enfant-1", accountId: "compte-1")
+        #expect(store.pinGateReasonKey == "pin.gate.why.childMode")
+        // Un écran muet qui redemande un code passe pour un défaut.
+    }
+
+    @Test("le changement de code transmet le code ACTUEL")
+    func changePinSendsCurrent() async {
+        let (store, gateway, _) = makeStore()
+        #expect(
+            await store.changePin(
+                newPin: "5555", confirmation: "5555", currentPin: "1234"))
+        #expect(gateway.lastSetPin?.currentPin == "1234")
+        #expect(store.noticeKey == "pin.change.done")
+        // Sans le code actuel, un enfant qui a la session de son parent
+        // remplacerait simplement le code par le sien.
+    }
+
+    @Test("deux saisies différentes sont refusées sans appel")
+    func mismatchIsNotSent() async {
+        let (store, gateway, _) = makeStore()
+        #expect(
+            await store.changePin(
+                newPin: "5555", confirmation: "6666", currentPin: "1234") == false)
+        #expect(store.errorKey == "onboarding.pin.mismatch")
+        #expect(gateway.lastSetPin == nil)
+    }
+
+    @Test("la réinitialisation ouvre la porte, et la fraîcheur est jugée par la base")
+    func resetPin() async {
+        let (store, gateway, _) = makeStore()
+        #expect(await store.resetPin("4444", confirmation: "4444"))
+        #expect(gateway.resetCalls == 1)
+        #expect(store.parentIsUnlocked)
+        #expect(store.noticeKey == "pin.reset.done")
+        // Aucun mot de passe n'est comparé ici : la base regarde l'âge de la
+        // connexion dans le jeton signé et lève OL004 si c'est trop vieux.
+    }
+
+    @Test("OL004 remonte tel quel quand la connexion est trop ancienne")
+    func resetRefusedWhenLoginIsOld() async {
+        let (store, gateway, _) = makeStore()
+        gateway.failure = OverlearnRequestFailure(errorKey: "error.OL004")
+        #expect(await store.resetPin("4444", confirmation: "4444") == false)
+        #expect(store.errorKey == "error.OL004")
+        #expect(!store.parentIsUnlocked)
+    }
+
+    // ----------------------------------------------------------------- enfants
+
+    @Test("LA LIMITE N'EST PAS COMPTÉE ICI : elle vient de can_add_child")
+    func limitComesFromDatabase() async {
+        let (store, gateway, _) = makeStore()
+        gateway.state = AccountState(childrenCount: 9, maxChildren: 2, canAddChild: true)
+        await store.loadRoute()
+        // Neuf enfants pour deux places, et la base dit pourtant « oui » : le
+        // modèle la croit. C'est volontaire — la limite vit dans `app_settings`
+        // et dans un trigger, et deux limites écrites à deux endroits finissent
+        // par être deux limites différentes.
+        #expect(store.account?.canAddChild == true)
+    }
+
+    @Test("le refus de limite remonte avec sa clé, OL002")
+    func limitRefusalKey() async {
+        let (store, gateway, _) = makeStore()
+        gateway.failure = OverlearnRequestFailure(errorKey: "error.OL002")
+        #expect(await store.createChild(firstName: "Noé", levelCode: "cm1") == false)
+        #expect(store.errorKey == "error.OL002")
+    }
+
+    @Test("un prénom vide est refusé avant l'appel")
+    func emptyNameRefused() async {
+        let (store, _, _) = makeStore()
+        #expect(await store.createChild(firstName: "   ", levelCode: "cm1") == false)
+        #expect(store.errorKey == "common.required")
+    }
+
+    @Test("le premier profil devient celui qui joue")
+    func firstChildBecomesActive() async {
+        let (store, _, _) = makeStore()
+        #expect(await store.createChild(firstName: "Lina", levelCode: "cm1"))
+        #expect(store.activeChildId == "enfant-neuf")
+        // Sinon « qui joue ? » s'ouvrirait sur un seul nom à toucher pour rien.
+    }
+
+    @Test("un second profil ne vole pas la place du premier")
+    func secondChildDoesNotStealActive() async {
+        let (store, gateway, _) = makeStore()
+        store.flags.setActiveChild("enfant-1", accountId: "compte-1")
+        gateway.createdChildId = "enfant-2"
+        #expect(await store.createChild(firstName: "Noé", levelCode: "cm1"))
+        #expect(store.activeChildId == "enfant-1")
+    }
+
+    @Test("SUPPRIMER UN PROFIL PASSE PAR LE CODE, et un code faux n'efface rien")
+    func deleteChildNeedsPin() async {
+        let (store, gateway, _) = makeStore()
+        gateway.nextPinOutcome = .wrong
+
+        #expect(await store.deleteChild(id: "enfant-1", pin: "1111") == false)
+        #expect(store.errorKey == "pin.gate.wrong")
+        #expect(gateway.lastDeletedChild == nil)
+        // Du point de vue du serveur, n'importe quelle session valide pouvait
+        // effacer la progression d'un enfant — y compris celle d'un enfant qui
+        // tient le téléphone de son parent (ADR 0055).
+    }
+
+    @Test("le profil supprimé n'est plus celui qui joue")
+    func deletingActiveChildClearsFlag() async {
+        let (store, gateway, _) = makeStore()
+        store.flags.setActiveChild("enfant-1", accountId: "compte-1")
+        gateway.nextPinOutcome = .ok
+
+        #expect(await store.deleteChild(id: "enfant-1", pin: "1234"))
+        #expect(store.activeChildId == nil)
+        #expect(store.noticeKey == "children.deleted")
+        // Sinon le mode enfant désignerait un profil qui n'existe plus.
+    }
+
+    @Test("supprimer un AUTRE profil laisse celui qui joue tranquille")
+    func deletingOtherChildKeepsActive() async {
+        let (store, gateway, _) = makeStore()
+        store.flags.setActiveChild("enfant-1", accountId: "compte-1")
+        gateway.profiles.append(
+            ChildProfile(id: "enfant-2", firstName: "Noé", levelCode: "6e"))
+        gateway.nextPinOutcome = .ok
+
+        #expect(await store.deleteChild(id: "enfant-2", pin: "1234"))
+        #expect(store.activeChildId == "enfant-1")
+    }
+
+    // ------------------------------------------------------------ « qui joue ? »
+
+    @Test("CHOISIR UN PROFIL REFERME L'ESPACE PARENT")
+    func selectingChildLocksParentArea() async {
+        let (store, _, _) = makeStore()
+        store.flags.unlockParentArea(accountId: "compte-1")
+
+        #expect(await store.selectChild(id: "enfant-1"))
+        #expect(store.activeChildId == "enfant-1")
+        #expect(!store.parentIsUnlocked)
+        #expect(store.flags.childLockIsEngaged(accountId: "compte-1"))
+    }
+
+    @Test("UN PROFIL D'UNE AUTRE FAMILLE EST REFUSÉ PAR LA BASE, et rien n'est posé")
+    func foreignProfileIsRefused() async {
+        let (store, _, _) = makeStore()
+        store.flags.unlockParentArea(accountId: "compte-1")
+
+        #expect(await store.selectChild(id: "enfant-d-un-inconnu") == false)
+        #expect(store.errorKey == "error.forbidden")
+        #expect(store.activeChildId == nil)
+        #expect(store.parentIsUnlocked)
+        // `child_for_device` rend `null` : le filtre est dans la fonction, pas
+        // recopié ici. Un identifiant forgé installait le mode enfant sur le
+        // profil d'un inconnu (audit de la PR 18, point 3).
+    }
+
+    // -------------------------------------------------------- suppression du compte
+
+    @Test("LE MOT DE CONFIRMATION EST COMPARÉ À LA CASSE PRÈS")
+    func keywordIsCaseSensitive() async {
+        let (store, gateway, _) = makeStore()
+        gateway.nextPinOutcome = .ok
+
+        #expect(
+            await store.deleteAccount(
+                understood: true, typedWord: "supprimer", expectedWord: "SUPPRIMER",
+                pin: "1234") == false)
+        #expect(store.errorKey == "settings.delete.keywordMismatch")
+        #expect(gateway.lastDeleteAccount == nil)
+        // Une recette du 11 novembre 2026 a supprimé un compte en tapant
+        // « supprimer » en minuscules pour éprouver le refus. Le refus qui
+        // compte est OL068, en base ; celui-ci évite l'aller-retour.
+    }
+
+    @Test("les blancs de bord sont pardonnés, pas la casse")
+    func keywordTrimsEdges() async {
+        let (store, gateway, _) = makeStore()
+        gateway.nextPinOutcome = .ok
+        #expect(
+            await store.deleteAccount(
+                understood: true, typedWord: "  SUPPRIMER ", expectedWord: "SUPPRIMER",
+                pin: "1234"))
+        // Un espace collé par un clavier de téléphone n'est pas une hésitation.
+        #expect(gateway.lastDeleteAccount?.confirmation == "SUPPRIMER")
+    }
+
+    @Test("la case non cochée arrête tout")
+    func understoodIsRequired() async {
+        let (store, gateway, _) = makeStore()
+        #expect(
+            await store.deleteAccount(
+                understood: false, typedWord: "SUPPRIMER", expectedWord: "SUPPRIMER",
+                pin: "1234") == false)
+        #expect(store.errorKey == "settings.delete.step1")
+        #expect(gateway.lastDeleteAccount == nil)
+    }
+
+    @Test("UN CODE FAUX NE SUPPRIME PAS LE COMPTE, même si l'appel a réussi")
+    func wrongPinDoesNotDeleteAccount() async {
+        let (store, gateway, auth) = makeStore()
+        gateway.nextPinOutcome = .wrong
+
+        #expect(
+            await store.deleteAccount(
+                understood: true, typedWord: "SUPPRIMER", expectedWord: "SUPPRIMER",
+                pin: "1111") == false)
+        #expect(store.errorKey == "pin.gate.wrong")
+        #expect(auth.signOutCalls == 0)
+    }
+
+    @Test("le compte supprimé ferme la session et efface les trois drapeaux")
+    func deletingAccountClearsEverything() async {
+        let (store, gateway, auth) = makeStore()
+        gateway.nextPinOutcome = .ok
+        store.flags.enterChildMode(childId: "enfant-1", accountId: "compte-1")
+
+        #expect(
+            await store.deleteAccount(
+                understood: true, typedWord: "SUPPRIMER", expectedWord: "SUPPRIMER",
+                pin: "1234"))
+        #expect(auth.signOutCalls == 1)
+        #expect(store.activeChildId == nil)
+        #expect(!store.flags.childLockIsEngaged(accountId: "compte-1"))
+        #expect(gateway.lastDeleteAccount?.parentId == "compte-1")
+    }
+
+    @Test("se reconnecter volontairement ferme la session et l'appareil")
+    func freshLoginClearsDevice() async {
+        let (store, _, auth) = makeStore()
+        store.flags.enterChildMode(childId: "enfant-1", accountId: "compte-1")
+        await store.signOutForFreshLogin()
+        #expect(auth.signOutCalls == 1)
+        #expect(store.activeChildId == nil)
+    }
+
+    // ------------------------------------------------------------- abonnement
+
+    @Test("l'abonnement est lu, et aucun prix n'entre dans le modèle")
+    func accessIsReadOnly() async {
+        let (store, gateway, _) = makeStore()
+        gateway.accessStateValue = AccessState(
+            hasAccess: true, status: "active",
+            currentPeriodEnd: Date(timeIntervalSince1970: 1_800_000_000), maxChildren: 2)
+        await store.loadAccess()
+        #expect(store.access?.statusKey == "billing.status.active")
+        #expect(store.access?.currentPeriodEnd != nil)
+    }
+}

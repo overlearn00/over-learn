@@ -136,7 +136,26 @@ public final class TranslationStore {
     /// Un écran peut l'afficher ; aucun ne doit afficher l'erreur brute.
     public private(set) var errorKey: String?
 
-    private let locale: OverlearnLocale
+    /**
+     LA LANGUE D'AFFICHAGE, QUI SUIT CELLE DU COMPTE (ajout de I2).
+
+     Elle était `let` en I1, parce qu'aucun écran ne la changeait. L'espace
+     parent en a deux besoins, et le second n'est pas du confort :
+
+       1. les réglages offrent un choix de langue, qui écrit `parents.locale` —
+          un choix qui ne changerait pas l'écran ne serait pas un choix ;
+       2. le MOT À RECOPIER de la suppression de compte est lu par la base dans
+          `parents.locale` (OL068). Le web porte deux langues à la fois — un
+          cookie d'affichage qui passe devant la langue du compte — et a dû
+          construire un second traducteur pour ne pas demander « SUPPRIMER »
+          quand la base attend « DELETE » (ADR 0055). L'application n'a pas de
+          cookie : en faisant suivre l'affichage au compte, les deux langues
+          sont la même, et la divergence ne peut pas se produire.
+
+     Ce n'est pas un cache de donnée métier (ADR 0049) : c'est une préférence
+     d'affichage, et sa source de vérité reste `parents.locale` en base.
+     */
+    public private(set) var locale: OverlearnLocale
     private let gateway: any UIStringsGateway
     private let cache: UIStringsCache
     private let missing = MissingKeyLog()
@@ -182,6 +201,27 @@ public final class TranslationStore {
         } catch {
             errorKey = OverlearnErrorKeys.generic
         }
+    }
+
+    /**
+     Change la langue d'affichage, et relit le corpus.
+
+     Appelée avec `parents.locale` dès qu'`account_state()` répond. Elle ne fait
+     RIEN si la langue est déjà la bonne : sans cette garde, chaque lecture de
+     l'état du compte relancerait un chargement complet des textes.
+     */
+    public func use(_ newLocale: OverlearnLocale) async {
+        guard newLocale != locale else { return }
+        locale = newLocale
+        // On repart de ce qu'on a déjà pour cette langue — cache, puis repli
+        // embarqué — afin que l'écran ne clignote pas en attendant le réseau.
+        translator = Translator(
+            strings: cache.read(newLocale) ?? [:],
+            locale: newLocale,
+            frenchStrings: newLocale == .default ? [:] : (cache.read(.default) ?? [:]),
+            missing: missing
+        )
+        await refresh()
     }
 
     /// Les clés demandées et introuvables, pour une page de preuve ou un test.

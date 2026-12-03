@@ -40,6 +40,41 @@ public protocol AuthGateway: Sendable {
     func restore() async -> OverlearnUser?
     func signIn(email: String, password: String) async throws -> OverlearnUser
     func signOut() async throws
+
+    /**
+     Le jeton d'accès de la session, RELU à chaque fois.
+
+     Ajouté en I2, parce que l'espace parent lit des données du compte : avec la
+     seule clé publiable, `auth.uid()` est nul et la RLS ne rend rien. Relu et
+     non gardé : un jeton d'accès expire au bout d'une heure, et
+     `supabase-swift` le rafraîchit tout seul — un en-tête figé au lancement
+     déconnecterait le parent au pire moment.
+     */
+    func accessToken() async -> String?
+    /// L'identifiant du compte connecté, pour les écritures qui le portent
+    /// (`children.parent_id`, `delete_account(p_parent_id)`).
+    func currentUserId() async -> String?
+    /// Le mot de passe du compte, changé par GoTrue. Jamais comparé ici : c'est
+    /// le serveur d'authentification qui tient cette règle.
+    func changePassword(_ newPassword: String) async throws
+}
+
+/**
+ Les trois ajouts de I2 ont un comportement par défaut : « pas de session, et
+ rien n'a abouti ».
+
+ Ce n'est pas de la complaisance envers les doublures de test — c'est le
+ comportement JUSTE pour une porte qui n'en sait rien, et il ferme plutôt qu'il
+ n'ouvre. Une doublure de la suite I1 qui ne les implémente pas continue donc de
+ compiler, et une éventuelle seconde implémentation ne pourra pas, en les
+ oubliant, laisser passer un appel sans jeton.
+ */
+extension AuthGateway {
+    public func accessToken() async -> String? { nil }
+    public func currentUserId() async -> String? { nil }
+    public func changePassword(_ newPassword: String) async throws {
+        throw OverlearnAuthFailure(code: nil)
+    }
 }
 
 /**
@@ -97,6 +132,28 @@ public final class SupabaseAuthGateway: AuthGateway {
             // Localement, l'utilisateur est bien déconnecté — le dire comme une
             // panne serait faux.
             if error.errorCode.rawValue == "session_not_found" { return }
+            throw OverlearnAuthFailure(code: error.errorCode.rawValue)
+        } catch {
+            throw OverlearnAuthFailure(code: nil)
+        }
+    }
+
+    public func accessToken() async -> String? {
+        // `session` rafraîchit le jeton si nécessaire ; `currentSession`
+        // rendrait un jeton périmé, et PostgREST répondrait « JWT expired » au
+        // milieu d'un geste du parent.
+        try? await client.session.accessToken
+    }
+
+    public func currentUserId() async -> String? {
+        guard let session = try? await client.session else { return nil }
+        return session.user.id.uuidString
+    }
+
+    public func changePassword(_ newPassword: String) async throws {
+        do {
+            _ = try await client.update(user: UserAttributes(password: newPassword))
+        } catch let error as AuthError {
             throw OverlearnAuthFailure(code: error.errorCode.rawValue)
         } catch {
             throw OverlearnAuthFailure(code: nil)
