@@ -685,6 +685,28 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       conteneur SwiftUI **descend sur tous ses descendants**, et sur un
       simulateur fraîchement créé le premier `tap()` n'amène pas toujours le
       clavier.
+- [x] **I2 — les cinq constats graves de l'audit du 8 décembre** (2026-12-08) :
+      (1) le bouton « mode enfant » **ne refermait pas le verrou** — l'enfant
+      entrait dans l'espace parent sans code ; corrigé, deux tests, et la
+      transition manquante ajoutée au tableau de `etats-d-appareil.md`.
+      (3) la migration des six clés n'était pas rejouable : **nouveau fichier
+      idempotent**, l'appliquée n'est pas retouchée, les deux remèdes et leur
+      coût dans `docs/ios/i2-migration-idempotence.md`.
+      (4) la barrière des clés se contournait de **six** façons : règle
+      inversée (on part des sites d'appel), exclusion des fichiers générés
+      **par chemin**, six contournements sur six refusés.
+      (5) quatre tests passaient à vide : réparés, et le nouveau test de la
+      borne murale **rougit** quand on supprime le garde qu'il couvre.
+      (2) le comportement de `kern.boottime` quand on règle l'horloge
+      **n'est pas mesuré** et rien n'a été corrigé : voir ci-dessous.
+- [ ] **I2 — à mesurer sur un APPAREIL RÉEL : `kern.boottime` et l'horloge.**
+      Deux scénarios de contournement du verrou dépendent d'un seul fait — ce
+      drapeau se déplace-t-il quand on règle l'heure à la main ? La mesure est
+      **impossible au simulateur** : un processus du simulateur lit le noyau de
+      l'**hôte** (`kern.boottime = 1795106336` des deux côtés, à la seconde).
+      Il faut un iPhone réel, ou changer l'horloge du Mac (mot de passe
+      administrateur). Addendum écrit dans l'ADR 0050, correctif non écrit
+      tant que la mesure manque.
 - [ ] **I2 — ce qui attend Ibrahima** : (0) **la capture web du tableau de bord
       parent manque** : la seule capture de `/espace-parent` montre la porte du
       code, donc la planche de parité de cet écran n'est pas une comparaison.
