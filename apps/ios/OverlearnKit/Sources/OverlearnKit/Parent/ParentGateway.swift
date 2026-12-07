@@ -23,21 +23,57 @@ import PostgREST
 public struct OverlearnRequestFailure: Error, Sendable, Equatable {
     public let errorKey: String
 
-    public init(errorKey: String) { self.errorKey = errorKey }
+    /**
+     CE QUI A ÉCHOUÉ, ET AVEC QUEL CODE — EN DEBUG SEULEMENT.
+
+     `error.generic` est muet par construction : il dit « quelque chose », pas
+     « quoi ». Le 7 décembre, l'application s'est arrêtée sur cet écran contre
+     la Recette, et il a fallu déduire la cause par élimination — un
+     raisonnement sur un ensemble dont on ne savait pas qu'il était complet.
+
+     Ce champ porte donc le nom de l'appel et le SQLSTATE revenu. Trois règles
+     le bornent, et elles ne sont pas négociables :
+
+     - il est **nul en Release**, et rien ne l'affiche ni ne le journalise ;
+     - il ne contient **que** le nom de la méthode et un code technique —
+       jamais un prénom, un identifiant, une adresse, ni le message du serveur,
+       qui pourrait en porter ;
+     - il explique un refus, il ne le décide pas : `errorKey` reste la seule
+       chose qui gouverne l'écran.
+     */
+    public let diagnostic: String?
+
+    public init(errorKey: String, diagnostic: String? = nil) {
+        self.errorKey = errorKey
+        self.diagnostic = diagnostic
+    }
 
     /// Depuis une erreur de PostgREST : le SQLSTATE devient la clé, et nos
     /// codes OL001…OL068 arrivent intacts.
-    public init(postgrest error: any Error) {
+    ///
+    /// `appel` prend sa valeur par défaut **chez l'appelant** — c'est la règle
+    /// des arguments par défaut en Swift —, donc `#function` nomme la méthode
+    /// de la passerelle qui a échoué, sans toucher aux dix sites d'appel.
+    public init(postgrest error: any Error, appel: String = #function) {
+        let nature: String
         if let error = error as? PostgrestError {
             self.errorKey = OverlearnErrorKeys.rpc(code: error.code)
+            nature = "SQLSTATE \(error.code ?? "absent")"
         } else if error is DecodingError {
             // Une réponse qu'on ne sait pas lire est notre faute, pas celle du
             // parent : clé générique, et le détail reste dans le journal du
             // développeur.
             self.errorKey = OverlearnErrorKeys.generic
+            nature = "réponse illisible (décodage)"
         } else {
             self.errorKey = OverlearnErrorKeys.generic
+            nature = "échec sans code (réseau ou transport)"
         }
+        #if DEBUG
+            self.diagnostic = "\(appel) → \(nature)"
+        #else
+            self.diagnostic = nil
+        #endif
     }
 }
 

@@ -54,7 +54,10 @@ struct ParentFlowView: View {
             case .loading:
                 LoadingView(translator: translator, scheme: scheme)
             case .failed(let key):
-                RouteFailureView(errorKey: key, translator: translator, scheme: scheme) {
+                RouteFailureView(
+                    errorKey: key, diagnostic: store.lastDiagnostic, translator: translator,
+                    scheme: scheme
+                ) {
                     Task { await store.loadRoute() }
                 }
             case .staffNeedsMfa:
@@ -136,6 +139,8 @@ struct ParentFlowView: View {
 /// un écran vide laisserait croire à un compte cassé alors que c'est le réseau.
 struct RouteFailureView: View {
     let errorKey: String
+    /// Nul en Release : `OverlearnRequestFailure.diagnostic` n'y est pas rempli.
+    let diagnostic: String?
     let translator: Translator
     let scheme: ColorScheme
     let retry: () -> Void
@@ -147,6 +152,27 @@ struct RouteFailureView: View {
                 identifier: "message-erreur")
             Button(action: retry) { Text(translator("common.continue")) }
                 .buttonStyle(AccentButtonStyle(scheme: scheme))
+
+            // CE QUI A ÉCHOUÉ, POUR LE DÉVELOPPEUR SEULEMENT.
+            //
+            // « Quelque chose n'a pas fonctionné » ne dit pas QUOI, et c'est
+            // juste pour un parent — mais devant la Recette, cela oblige à
+            // deviner la cause par élimination. Cette ligne nomme l'appel et
+            // le SQLSTATE revenu.
+            //
+            // Elle ne part JAMAIS en Release : le champ y vaut `nil`, et cette
+            // vue est de toute façon compilée sans ce bloc. Elle ne porte ni
+            // prénom, ni identifiant, ni message du serveur.
+            #if DEBUG
+                if let diagnostic {
+                    Text(diagnostic)
+                        .font(.overlearnBody(OverLearnTypography.textBodySmall))
+                        .foregroundStyle(
+                            OverLearnTheme.color(.textMuted, scheme))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityIdentifier("diagnostic-echec")
+                }
+            #endif
         }
         .padding(OverLearnSpace.pageGutter)
         .frame(maxWidth: OverLearnComponent.formMeasure)

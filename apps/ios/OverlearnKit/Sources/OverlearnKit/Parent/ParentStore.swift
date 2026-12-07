@@ -101,12 +101,26 @@ public final class ParentStore {
             let state = try await gateway.accountState()
             account = state
             route = ParentRoute(state)
+            lastDiagnostic = nil
         } catch let failure as OverlearnRequestFailure {
             route = .failed(failure.errorKey)
+            lastDiagnostic = failure.diagnostic
         } catch {
             route = .failed(OverlearnErrorKeys.generic)
+            lastDiagnostic = nil
         }
     }
+
+    /**
+     CE QUI A ÉCHOUÉ EN DERNIER — EN DEBUG SEULEMENT, et jamais à l'écran d'un
+     parent.
+
+     `OverlearnRequestFailure.diagnostic` vaut `nil` en Release : cette
+     propriété y est donc toujours nulle, et l'écran d'échec n'affiche rien de
+     plus. Elle existe pour qu'un développeur devant la Recette lise QUEL appel
+     a échoué et AVEC QUEL CODE, au lieu de le déduire par élimination.
+     */
+    public private(set) var lastDiagnostic: String?
 
     /// Les profils, lus par `children_for_device()` — une seule requête, et le
     /// filtre `parent_id` est dans la fonction (ADR 0055).
@@ -569,6 +583,7 @@ public final class ParentStore {
             return true
         } catch let failure as OverlearnRequestFailure {
             errorKey = failure.errorKey
+            lastDiagnostic = failure.diagnostic
             return false
         } catch let failure as OverlearnAuthFailure {
             errorKey = failure.errorKey
