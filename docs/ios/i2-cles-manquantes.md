@@ -27,7 +27,7 @@ relevée dans `missing`.
 | `licences.intro`       | L'écran des licences, sous le titre              | Les polices de l'application sont publiées sous licence libre SIL Open Font License. Leur texte est reproduit ici, comme la licence l'exige.                 |
 | `billing.ios.readOnly` | Abonnement, sous le statut                       | L'abonnement se gère depuis le site, sur un ordinateur ou le navigateur du téléphone. Cet écran montre où en est le vôtre.                                   |
 | `staff.onWeb.title`    | Compte staff connecté dans l'application famille | Ce compte s'utilise sur le site                                                                                                                              |
-| `staff.onWeb.body`     | Idem, sous le titre                              | L'administration d'Over'learn n'existe pas dans l'application. Connectez-vous sur le site avec ce compte ; l'application est faite pour les comptes parents. |
+| `staff.onWeb.body`     | Idem, sous le titre                              | L'administration d'Over'Learn n'existe pas dans l'application. Connectez-vous sur le site avec ce compte ; l'application est faite pour les comptes parents. |
 
 ## Pourquoi ces textes-là, et ce qu'ils doivent dire
 
@@ -56,14 +56,28 @@ compte : ce n'est pas une erreur de la personne.
 
 ## Ce qu'il reste à faire, et par qui
 
-1. **Aïda** saisit les six clés dans l'admin (textes → `ui_strings`), en
-   français. L'anglais peut attendre : la langue par défaut est `fr`, et une
-   traduction manquante retombe sur le français.
-2. Quelqu'un relance `pnpm i18n:pull`, qui régénère
-   `packages/i18n/fallback.fr.json`, puis la copie iOS. Le fichier de repli est
-   **généré**, jamais édité à la main.
-3. Les trois écrans montrent alors leur texte, sans rien recompiler côté règles.
+**Les six clés sont semées en brouillon** par la migration
+`20261207200000_ui_strings_i2_parent_app.sql` (décision d'Ibrahima du
+2026-12-07 : un écran muet ne pouvait pas attendre, l'un des trous étant une
+infraction à l'OFL). Un `insert` simple, sans `on conflict` : si une clé existe
+déjà, la migration échoue, et c'est voulu — cela signifierait qu'Aïda l'a
+saisie, et c'est son texte qui compte.
 
-Aucune migration n'est nécessaire : `ui_strings` est une table de contenu, pas
-de schéma. C'est exactement ce que la règle « rien qui exige un déploiement
-pour corriger un texte » devait acheter.
+1. **Aïda** relit et reformule les six textes depuis l'admin
+   (textes → `ui_strings`), **sans migration et sans déploiement**. Deux
+   contraintes survivent à toute reformulation, et elles sont écrites dans les
+   commentaires de la migration : `billing.ios.readOnly` reste sans lien, sans
+   prix et sans bouton (règle 3.1.1 de l'App Store), et les trois `licences.*`
+   sont dues au titre de l'OFL (ADR 0052).
+2. L'anglais peut attendre : la langue par défaut est `fr`, et une traduction
+   manquante retombe sur le français. La migration ne pose aucune ligne `en`.
+3. Après l'application de la migration en base, `pnpm i18n:pull` régénère
+   `packages/i18n/fallback.fr.json` et la copie iOS. Le fichier de repli est
+   **généré**, jamais édité à la main — et il ne peut pas être régénéré tant que
+   la migration n'est pas appliquée au projet Supabase, puisque le script lit la
+   base.
+
+`ui_strings` reste une table de contenu : cette migration sème un brouillon, ce
+n'est pas un déploiement qui corrige un texte. La règle « rien qui exige un
+déploiement pour corriger un texte » vaut pour les corrections d'Aïda, et elles
+passent toujours par l'admin.
