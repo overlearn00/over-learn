@@ -9,7 +9,11 @@
     "Ajouter une ligne ici n'est pas un détail : c'est retirer quelque chose de",
     "la surveillance. La barrière vérifie donc aussi CE FICHIER — un préfixe",
     "déclaré qui ne correspond à aucune clé réelle la fait échouer, parce qu'un",
-    "préfixe mort couvrirait n'importe quoi."
+    "préfixe mort couvrirait n'importe quoi.",
+    "Depuis l'audit du 8 decembre, la barriere ne cherche plus seulement des",
+    "chaines qui RESSEMBLENT a une cle : elle part aussi des SITES D'APPEL. Un",
+    "argument qui n'est ni un litteral ni une interpolation declaree doit etre",
+    "nomme ci-dessous, dans 'indirections', avec ce qui le produit."
   ],
   "prefixesDynamiques": [
     {
@@ -67,6 +71,56 @@
     {
       "valeur": "kern.boottime",
       "pourquoi": "Nom sysctl de l'instant de démarrage, lu pour détecter un redémarrage (ADR 0050)."
+    },
+    {
+      "valeur": "urlKey",
+      "pourquoi": "Nom d'une entree de l'Info.plist (OLSupabaseURL) dans Config.swift, pas un texte d'interface."
+    },
+    {
+      "valeur": "publishableKeyKey",
+      "pourquoi": "Nom d'une entree de l'Info.plist (la cle publiable) dans Config.swift, pas un texte d'interface."
+    }
+  ],
+  "indirections": [
+    {
+      "identifiant": "errorKey",
+      "produitPar": "OverlearnErrorKeys et ParentStore.errorKey",
+      "pourquoi": "Toutes ses valeurs possibles sont des litteraux ecrits dans ErrorKeys.swift et dans le store, ou des cles fabriquees sous le prefixe 'error.' declare plus haut. La passe de FORME les verifie la ou elles sont ecrites."
+    },
+    {
+      "identifiant": "generic",
+      "produitPar": "OverlearnErrorKeys.generic",
+      "pourquoi": "Litteral 'error.generic' ecrit dans ErrorKeys.swift, verifie par la passe de forme."
+    },
+    {
+      "identifiant": "noticeKey",
+      "produitPar": "ParentStore.noticeKey",
+      "pourquoi": "Le store ne lui affecte que des litteraux ('children.deleted', etc.), verifies la ou ils sont ecrits."
+    },
+    {
+      "identifiant": "titleKey",
+      "produitPar": "parametre des composants reutilisables (FormCard, Section, ListRow)",
+      "pourquoi": "C'est un passe-plat : la cle est fournie par l'appelant, et c'est CET appel que la barriere verifie. Un composant ne connait jamais sa cle."
+    },
+    {
+      "identifiant": "introKey",
+      "produitPar": "parametre des memes composants",
+      "pourquoi": "Meme passe-plat que titleKey, et il accepte nil."
+    },
+    {
+      "identifiant": "labelKey",
+      "produitPar": "le modele d'un reglage (setting.labelKey)",
+      "pourquoi": "Les reglages sont construits dans le code avec des litteraux, verifies par la passe de forme."
+    },
+    {
+      "identifiant": "pinGateReasonKey",
+      "produitPar": "ParentStore.pinGateReasonKey",
+      "pourquoi": "Deux litteraux possibles, ecrits dans le store."
+    },
+    {
+      "identifiant": "statusKey",
+      "produitPar": "SubscriptionAccess.statusKey",
+      "pourquoi": "C'est l'interpolation 'billing.status.<statut>', deja declaree plus haut AVEC SES SIX VALEURS, qui sont celles de l'enum subscription_status plus 'none'."
     }
   ]
 }

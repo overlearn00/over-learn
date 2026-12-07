@@ -35,7 +35,7 @@
  *
  * Usage : node scripts/check-ios-keys.mjs
  */
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 
 const racine = path.resolve(import.meta.dirname, '..');
@@ -61,36 +61,135 @@ const REPLI_PARTAGE = path.join(racine, 'packages/i18n/fallback.fr.json');
 const DECLARATION = path.join(racine, 'apps/ios/cles-dynamiques.json');
 const SOURCES = ['apps/ios/Overlearn', 'apps/ios/OverlearnKit/Sources'];
 
-/** Une chaîne qui a la FORME d'une clé : `famille.sous.partie`. */
+/**
+ * LA RÈGLE EST INVERSÉE, ET C'EST TOUT LE SUJET.
+ *
+ * La première version cherchait des chaînes qui RESSEMBLENT à une clé. Un
+ * relecteur l'a traversée avec cinq écritures, sortie 0 et compte inchangé :
+ * interpolation en tête (`"\(famille).titre.x"`), concaténation
+ * (`"licences" + ".chapeau.x"`), interpolation après un segment sans point,
+ * majuscule initiale, et `_` dans le premier segment. Aucune n'a même été VUE.
+ *
+ * Chercher ce qui ressemble à une clé, c'est accepter d'avance tout ce qui n'y
+ * ressemble pas. On part donc désormais des ENDROITS QUI CONSOMMENT une clé —
+ * ils sont peu nombreux et on les connaît — et on exige de chacun que son
+ * argument soit vérifiable :
+ *
+ *   - un littéral simple          -> il doit exister dans le repli ;
+ *   - une chaîne interpolée       -> son préfixe doit être déclaré ;
+ *   - une concaténation (`+`)     -> REFUSÉE, toujours : rien ne la suit ;
+ *   - un identifiant (variable)   -> il doit être déclaré, avec sa raison.
+ *
+ * Une écriture nouvelle ne passe donc plus inaperçue : elle tombe dans le
+ * dernier cas et réclame une déclaration.
+ */
+/**
+ * LA RÈGLE DE FORME RESTE, ELLE N'EST PAS REMPLACÉE.
+ *
+ * L'inversion décrite ci-dessous ajoute ; elle ne retire rien. La retirer
+ * perdrait les TABLES DE CLÉS — `ErrorKeys.swift` écrit
+ * `static let generic = "error.generic"` et une table `authCodes` entière, qui
+ * ne sont pas des sites d'appel. Une barrière qui ne regarderait que les
+ * appels laisserait partir une table entière de clés inexistantes.
+ */
 const FORME_DE_CLE = /"([a-z][A-Za-z0-9]*(?:\.[A-Za-z0-9_]+)+)"/g;
-/** Une chaîne à trous : `"error.\(code)"`. */
+/** Une chaîne à trous écrite hors d'un site d'appel : `"error.\(code)"`. */
 const CLE_FABRIQUEE = /"([a-z][A-Za-z0-9.]*)\\\(/g;
 
-/**
- * LES FICHIERS GÉNÉRÉS SONT HORS CHAMP, et il fallait s'en apercevoir tôt.
- *
- * `Tokens.swift` est un lien vers le fichier produit par `pnpm tokens:build`,
- * et ses littéraux (`surface.page`, `avatar.skin.1`) sont des NOMS DE TOKENS,
- * pas des clés de texte. Sans cette exclusion la barrière criait soixante fois
- * à tort au premier essai — et une barrière qui crie à tort est une barrière
- * que quelqu'un désactive. La règle ne nomme aucun chemin : elle reconnaît
- * l'en-tête que les générateurs du dépôt écrivent réellement.
- *
- * LA LIGNE ENTIÈRE, ET NON LE MOT SEUL. Un fichier écrit à la main dont un
- * commentaire d'en-tête parlerait du générateur sortirait du champ en silence
- * si le mot « GÉNÉRÉ » suffisait. Le marqueur est donc la ligne complète des
- * générateurs (`// GÉNÉRÉ depuis <source> — ne pas éditer.`), en première
- * position du fichier.
- *
- * ET L'EXCLUSION SE VOIT. Les fichiers écartés sont NOMMÉS à chaque exécution,
- * comme les exceptions de `cles-dynamiques.json` portent leur raison : une
- * exclusion qu'on lit est une exclusion qu'on peut contester.
- */
-const EN_TETE_GENERE = /^\s*(?:\/\/|\/\*|#)\s*GÉNÉRÉ depuis .+ — ne pas éditer\./m;
+const CONSOMMATEURS = [
+  { motif: /\btranslator\s*\(/g, quoi: 'translator(…)' },
+  // L'étiquette d'un argument NOMMÉ, et rien d'autre : elle suit forcément une
+  // parenthèse ouvrante ou une virgule. Sans cette ancre, `publishableKey:` et
+  // le `:` d'un ternaire étaient lus comme des arguments de clé — deux cris
+  // pour du code juste.
+  {
+    motif: /(?<=[(,]\s*)(?:key|titleKey|introKey|errorKey|noticeKey|reasonKey|labelKey|statusKey)\s*:\s*/g,
+    quoi: 'argument de clé',
+  },
+];
 
-function estGenere(source) {
-  return EN_TETE_GENERE.test(source.split('\n').slice(0, 5).join('\n'));
+/** Les arguments qui ne sont pas une clé et qu'il ne faut pas réclamer. */
+const PAS_UN_ARGUMENT = new Set(['nil', 'key', 'self.key', 'Self.key']);
+
+/**
+ * Lit un littéral de chaîne Swift à partir du guillemet ouvrant, en respectant
+ * les échappements et les interpolations imbriquées. Rend le texte et s'il est
+ * interpolé. Une expression régulière s'arrêterait au premier `"` venu, donc
+ * au milieu d'une interpolation qui en contient un.
+ */
+function litteralSwift(source, debut) {
+  let i = debut + 1;
+  let texte = '';
+  let interpole = false;
+  while (i < source.length) {
+    const c = source[i];
+    if (c === '\\') {
+      if (source[i + 1] === '(') {
+        interpole = true;
+        let profondeur = 1;
+        i += 2;
+        while (i < source.length && profondeur > 0) {
+          if (source[i] === '(') profondeur += 1;
+          else if (source[i] === ')') profondeur -= 1;
+          i += 1;
+        }
+        texte += '\u0000';
+        continue;
+      }
+      i += 2;
+      continue;
+    }
+    if (c === '"') return { texte, interpole, fin: i + 1 };
+    texte += c;
+    i += 1;
+  }
+  return null;
 }
+
+/** Lit une expression d'argument jusqu'à la virgule ou la parenthèse de fin. */
+function expression(source, debut) {
+  let i = debut;
+  let profondeur = 0;
+  let texte = '';
+  while (i < source.length) {
+    const c = source[i];
+    if (c === '(' || c === '[') profondeur += 1;
+    else if (c === ')' || c === ']') {
+      if (profondeur === 0) break;
+      profondeur -= 1;
+    } else if (c === ',' && profondeur === 0) break;
+    // PAS D'ARRÊT À LA FIN DE LIGNE : un ternaire s'écrit souvent sur deux
+    // lignes, la condition puis les branches. S'arrêter au saut de ligne ne
+    // lisait que la condition — d'où un cri sur « canceled », qui est un
+    // statut comparé, pas une clé. La parenthèse fermante de l'appel suffit à
+    // borner, puisqu'on compte la profondeur.
+    texte += c;
+    i += 1;
+  }
+  return texte.trim();
+}
+
+/**
+ * LES FICHIERS GÉNÉRÉS SONT HORS CHAMP, ET L'EXCLUSION SE FAIT PAR CHEMIN.
+ *
+ * `Tokens.swift` est produit par `pnpm tokens:build` et ses littéraux
+ * (`surface.page`, `avatar.skin.1`) sont des NOMS DE TOKENS, pas des clés de
+ * texte. Sans cette exclusion la barrière criait soixante fois à tort au
+ * premier essai — et une barrière qui crie à tort est une barrière que
+ * quelqu'un désactive.
+ *
+ * ELLE NE CROIT PLUS CE QUE LE FICHIER DIT DE LUI-MÊME. La première version
+ * reconnaissait l'en-tête `// GÉNÉRÉ depuis … — ne pas éditer.`. Un relecteur
+ * l'a contournée en une ligne : coller cet en-tête en tête d'une vue écrite à
+ * la main la sortait de la surveillance, et rien ne vérifiait qu'un générateur
+ * l'avait réellement produite. **Un garde qui croit ce que le gardé déclare
+ * n'est pas un garde.**
+ *
+ * La liste ci-dessous est donc fermée, et elle est vérifiée : un chemin déclaré
+ * qui n'existe pas fait échouer la barrière, pour qu'une exclusion ne survive
+ * pas au fichier qu'elle couvrait.
+ */
+const GENERES = ['apps/ios/OverlearnKit/Sources/OverlearnKit/Tokens/Tokens.swift'];
 
 function fichiersSwift(dossier) {
   const trouves = [];
@@ -184,42 +283,183 @@ for (const entree of declaration.pasDesCles ?? []) {
 
 // 2. LE CODE. Les clés citées en clair doivent exister ; les clés fabriquées
 //    doivent tomber sous un préfixe déclaré.
-let litterales = 0;
+// Les deux passes se recoupent : on compte des CLÉS DISTINCTES, pas des
+// occurrences, sinon le chiffre double sans que rien n'ait été vérifié de plus.
+const litterales = new Set();
+const sitesVerifies = { forme: 0, appels: 0 };
 let fabriquees = 0;
 const generesIgnores = [];
 
+/**
+ * Vérifie un littéral de clé, interpolé ou non. Sert aussi bien à l'argument
+ * direct qu'aux branches d'un ternaire : `translator(c ? "a.b" : "a.c")` cite
+ * DEUX clés, et les deux doivent exister.
+ */
+function verifierLitteral(lu, relatif) {
+  if (lu.interpole) {
+    const prefixe = lu.texte.split('\u0000')[0];
+    fabriquees += 1;
+    if (!prefixes.some((entree) => prefixe.startsWith(entree.prefixe))) {
+      fautes.push(
+        `${relatif} : la clé fabriquée « ${prefixe}… » ne tombe sous aucun préfixe déclaré. ` +
+          `L'ajouter à apps/ios/cles-dynamiques.json avec ce qui la fabrique et pourquoi. ` +
+          `Une interpolation EN TÊTE de clé (« \\(x).suite ») n'a pas de préfixe du tout : ` +
+          `elle ne peut pas être surveillée, elle se réécrit.`,
+      );
+    }
+    return;
+  }
+  if (pasDesCles.has(lu.texte)) return;
+  litterales.add(lu.texte);
+  sitesVerifies.appels += 1;
+  if (!(lu.texte in repli)) {
+    fautes.push(
+      `${relatif} : la clé « ${lu.texte} » n'existe pas dans le repli français. L'écran ` +
+        `partirait muet en Release. L'écrire en base puis relancer pnpm i18n:pull, ou — si ` +
+        `ce n'est pas une clé — la déclarer dans apps/ios/cles-dynamiques.json avec sa raison.`,
+    );
+  }
+}
+
+/**
+ * Les littéraux d'une expression — les BRANCHES d'un ternaire, pas sa
+ * condition. `access.status == "canceled" ? "billing.a" : "billing.b"` cite
+ * deux clés et compare une troisième chaîne qui n'en est pas une : réclamer
+ * « canceled » en base serait un cri sur du code juste.
+ */
+function litterauxDe(expr) {
+  const trouves = [];
+  const point = expr.indexOf('?');
+  let i = point >= 0 ? point + 1 : 0;
+  while (i < expr.length) {
+    if (expr[i] === '"') {
+      const lu = litteralSwift(expr, i);
+      if (!lu) break;
+      trouves.push(lu);
+      i = lu.fin;
+      continue;
+    }
+    i += 1;
+  }
+  return trouves;
+}
+
+const indirections = new Map(
+  (declaration.indirections ?? []).map((entree) => [entree.identifiant, entree]),
+);
+const indirectionsVues = new Set();
+let concatenations = 0;
+
+/** Un type dans une signature (`key: String`), pas un argument. */
+const EST_UN_TYPE = /^[A-Z][A-Za-z0-9]*\??$/;
+/** Le dernier segment d'une expression : `store.errorKey` -> `errorKey`. */
+const dernierSegment = (expr) => expr.split('.').pop();
+
 for (const dossier of SOURCES) {
   for (const fichier of fichiersSwift(path.join(racine, dossier))) {
-    const source = readFileSync(fichier, 'utf8');
     const relatif = path.relative(racine, fichier);
-    if (estGenere(source)) {
+    if (GENERES.includes(relatif)) {
       generesIgnores.push(path.basename(fichier));
       continue;
     }
+    const source = readFileSync(fichier, 'utf8');
 
+    // Passe 1 : la FORME, partout dans le fichier — les tables de clés.
     for (const [, cle] of source.matchAll(FORME_DE_CLE)) {
       if (pasDesCles.has(cle)) continue;
-      litterales += 1;
+      litterales.add(cle);
+      sitesVerifies.forme += 1;
       if (!(cle in repli)) {
         fautes.push(
-          `${relatif} : la clé « ${cle} » n'existe pas dans le repli français. ` +
-            `L'écran partirait muet en Release. L'écrire en base puis relancer pnpm i18n:pull, ` +
-            `ou — si ce n'est pas une clé — la déclarer dans apps/ios/cles-dynamiques.json avec sa raison.`,
+          `${relatif} : la clé « ${cle} » n'existe pas dans le repli français. L'écran ` +
+            `partirait muet en Release. L'écrire en base puis relancer pnpm i18n:pull, ou ` +
+            `— si ce n'est pas une clé — la déclarer dans apps/ios/cles-dynamiques.json.`,
         );
       }
     }
-
     for (const [, debut] of source.matchAll(CLE_FABRIQUEE)) {
       if (!debut.includes('.')) continue;
       fabriquees += 1;
-      const couvert = prefixes.some((entree) => debut.startsWith(entree.prefixe));
-      if (!couvert) {
+      if (!prefixes.some((entree) => debut.startsWith(entree.prefixe))) {
         fautes.push(
-          `${relatif} : la clé fabriquée « ${debut}… » ne tombe sous aucun préfixe déclaré. ` +
-            `L'ajouter à apps/ios/cles-dynamiques.json avec ce qui la fabrique et pourquoi.`,
+          `${relatif} : la clé fabriquée « ${debut}… » ne tombe sous aucun préfixe déclaré.`,
         );
       }
     }
+
+    // Passe 2 : les SITES D'APPEL — ce que la forme ne peut pas voir.
+    for (const { motif } of CONSOMMATEURS) {
+      motif.lastIndex = 0;
+      let trouve;
+      while ((trouve = motif.exec(source)) !== null) {
+        let i = trouve.index + trouve[0].length;
+        while (i < source.length && /\s/.test(source[i])) i += 1;
+
+        // 1. UN LITTÉRAL. Interpolé ou non, on le lit en entier.
+        if (source[i] === '"') {
+          const lu = litteralSwift(source, i);
+          if (lu) verifierLitteral(lu, relatif);
+          continue;
+        }
+
+        // 2. UNE EXPRESSION. Type, concaténation, ou identifiant.
+        const expr = expression(source, i);
+        if (!expr || PAS_UN_ARGUMENT.has(expr) || EST_UN_TYPE.test(expr)) continue;
+
+        if (expr.includes('+')) {
+          concatenations += 1;
+          fautes.push(
+            `${relatif} : clé assemblée par concaténation (« ${expr} »). Une clé se cite ` +
+              `EN ENTIER, ou s'interpole sous un préfixe déclaré — jamais par « + », parce ` +
+              `qu'aucune des deux vérifications ne peut la suivre.`,
+          );
+          continue;
+        }
+
+        // UN TERNAIRE DE LITTÉRAUX cite des clés vérifiables : on les vérifie,
+        // toutes, plutôt que d'exiger une déclaration pour une forme qui n'en
+        // a pas besoin. Réclamer une déclaration ici ferait crier la barrière
+        // sur du code juste — et c'est ainsi qu'on finit par la désactiver.
+        const cites = litterauxDe(expr);
+        if (cites.length > 0) {
+          for (const lu of cites) verifierLitteral(lu, relatif);
+          continue;
+        }
+
+        const nom = dernierSegment(expr);
+        // Un identifiant déclaré « ce n'est pas une clé » : une entrée de
+        // l'Info.plist, du Trousseau, de UserDefaults. Chacune porte sa raison
+        // dans le fichier de déclaration.
+        if (pasDesCles.has(expr) || pasDesCles.has(nom)) continue;
+        if (indirections.has(nom)) {
+          indirectionsVues.add(nom);
+          continue;
+        }
+        fautes.push(
+          `${relatif} : la clé vient de « ${expr} », que la barrière ne peut pas suivre. ` +
+            `Déclarer « ${nom} » dans apps/ios/cles-dynamiques.json (indirections) avec ce ` +
+            `qui le produit et pourquoi c'est vérifiable ailleurs.`,
+        );
+      }
+    }
+  }
+}
+
+// Une exclusion morte couvre n'importe quoi : les deux listes sont vérifiées.
+for (const chemin of GENERES) {
+  if (!existsSync(path.join(racine, chemin))) {
+    fautes.push(
+      `apps/ios/… : le fichier généré déclaré « ${chemin} » n'existe pas. Une exclusion ` +
+        `qui survit à son fichier couvrirait le prochain fichier portant ce nom.`,
+    );
+  }
+}
+for (const [nom] of indirections) {
+  if (!indirectionsVues.has(nom)) {
+    fautes.push(
+      `apps/ios/cles-dynamiques.json : l'indirection « ${nom} » n'est employée nulle part. ` +
+        `Une déclaration morte est une porte ouverte que personne ne saura refermer.`,
+    );
   }
 }
 
@@ -238,7 +478,8 @@ const ignores =
     : ' Aucun fichier généré ignoré.';
 
 console.log(
-  `Barrière « clés iOS » : ${litterales} clés citées et ${fabriquees} clés fabriquées, ` +
+  `Barrière « clés iOS » : ${litterales.size} clés distinctes (${sitesVerifies.forme} littéraux de forme, ` +
+    `${sitesVerifies.appels} arguments de site d'appel) et ${fabriquees} clés fabriquées, ` +
     `toutes couvertes par le repli embarqué (${Object.keys(repli).length} textes), ` +
     `identique à celui du paquet partagé.${ignores}`,
 );
