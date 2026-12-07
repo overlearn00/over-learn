@@ -148,6 +148,56 @@
             lock.withLock { profiles.first { $0.id == id } }
         }
 
+        /**
+         LES CHIFFRES DES CARTES, EN FICTION ASSUMÉE.
+
+         Ils servent à deux choses, et à rien d'autre : montrer la mise en page
+         sur une capture, et donner à la suite XCUITest de quoi vérifier qu'une
+         carte paraît AVANT ses nombres. Les valeurs sont donc stables et
+         inventées, comme le reste de ce montage, et le premier enfant a des
+         matières commencées quand le second n'en a aucune — les deux états de
+         l'anneau se voient alors sur la même capture.
+         */
+        func subjects() async throws -> [Subject] {
+            [
+                Subject(
+                    code: "francais", label: ["fr": "Français", "en": "French"],
+                    shortLabel: ["fr": "Français", "en": "French"]),
+                Subject(
+                    code: "maths", label: ["fr": "Mathématiques", "en": "Maths"],
+                    shortLabel: ["fr": "Maths", "en": "Maths"]),
+                Subject(
+                    code: "anglais", label: ["fr": "Anglais", "en": "English"],
+                    shortLabel: ["fr": "Anglais", "en": "English"]),
+            ]
+        }
+
+        func childMetrics(id: String) async throws -> ChildMetrics {
+            guard id.hasPrefix("1") else { return ChildMetrics(bySubject: [:]) }
+            return ChildMetrics(bySubject: [
+                "francais": SubjectProgress(attempted: 12, solved: 9),
+                "maths": SubjectProgress(attempted: 5, solved: 3),
+            ])
+        }
+
+        func childStreak(id: String) async throws -> Int {
+            id.hasPrefix("1") ? 4 : 0
+        }
+
+        func lastActivity(childId: String) async throws -> Date? {
+            guard childId.hasPrefix("1") else { return nil }
+            // Une date FIXE, et c'est important : une date relative à
+            // maintenant ferait changer la capture à chaque passage, donc un
+            // diff de capture à chaque exécution de la suite.
+            return OverlearnTimestamp.date(from: "2026-12-05T09:30:00+00:00")
+        }
+
+        func publishedBadgeCount() async throws -> Int { 12 }
+
+        func earnedBadgeCount(childId: String) async throws -> Int {
+            childId.hasPrefix("1") ? 3 : 0
+        }
+
         func schoolLevels() async throws -> [SchoolLevel] {
             [
                 SchoolLevel(code: "cm1", label: ["fr": "CM1"]),

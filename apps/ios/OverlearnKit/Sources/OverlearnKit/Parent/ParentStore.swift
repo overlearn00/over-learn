@@ -36,6 +36,16 @@ public final class ParentStore {
     public private(set) var legalDocuments: [LegalDocument] = []
     public private(set) var pin: PinState?
     public private(set) var access: AccessState?
+    /// Les matières publiées, dans l'ordre d'Aïda : c'est cet ordre qui donne
+    /// sa teinte à chaque anneau, et il n'y a pas de table « matière ->
+    /// couleur » (même raison que sur le web, `lib/subject-tone.ts`).
+    public private(set) var subjects: [Subject] = []
+    /// Combien de badges le produit publie : le dénominateur de « 3 badges
+    /// gagnés sur 12 », partagé par toutes les cartes.
+    public private(set) var badgesTotal: Int?
+    /// Les chiffres d'une carte, par identifiant d'enfant. Absent = pas encore
+    /// demandé ; présent avec des champs à `nil` = réponses en vol.
+    public private(set) var overviews: [String: ChildOverview] = [:]
 
     /// La clé du dernier refus, jamais son message.
     public var errorKey: String?
@@ -102,6 +112,59 @@ public final class ParentStore {
     /// filtre `parent_id` est dans la fonction (ADR 0055).
     public func loadChildren() async {
         await run { self.children = try await self.gateway.children() }
+    }
+
+    /**
+     LES CHIFFRES DES CARTES, EN QUATRE APPELS PAR ENFANT.
+
+     Pourquoi pas `run` : `run` lève le drapeau de travail et pose `errorKey`.
+     Ici, ni l'un ni l'autre n'a de sens. Les cartes sont DÉJÀ à l'écran avec
+     le prénom et le niveau, l'écran ne doit donc pas se griser ; et une
+     statistique qui manque n'est pas un refus à montrer à un parent — la carte
+     vaut sans elle.
+
+     Les quatre lectures d'un même enfant partent ensemble et s'appliquent
+     chacune à son arrivée, et les enfants sont servis en parallèle. Sur une
+     famille de trois enfants, cela fait QUATORZE requêtes au total : deux
+     partagées (les matières, le nombre de badges publiés) et douze pour les
+     cartes. C'est le coût du tableau de bord tant que la vue de synthèse du
+     lot S3 n'est pas fusionnée, et c'est ce chiffre qu'il faut regarder le
+     jour où l'on décide de la rouvrir. Le web en fait cinq par enfant.
+     */
+    public func loadOverviews() async {
+        guard !children.isEmpty else { return }
+
+        if subjects.isEmpty {
+            subjects = (try? await gateway.subjects()) ?? []
+        }
+        if badgesTotal == nil {
+            badgesTotal = try? await gateway.publishedBadgeCount()
+        }
+
+        for child in children where overviews[child.id] == nil {
+            overviews[child.id] = ChildOverview(isLoading: true)
+        }
+
+        await withTaskGroup(of: Void.self) { group in
+            for child in children {
+                group.addTask { await self.loadOverview(for: child.id) }
+            }
+        }
+    }
+
+    /// Un enfant, trois réponses, appliquées dès qu'elles arrivent.
+    private func loadOverview(for id: String) async {
+        let gateway = self.gateway
+        let metrics = Task { try? await gateway.childMetrics(id: id) }
+        let streak = Task { try? await gateway.childStreak(id: id) }
+        let activity = Task { try? await gateway.lastActivity(childId: id) }
+        let badges = Task { try? await gateway.earnedBadgeCount(childId: id) }
+
+        if let value = await metrics.value { overviews[id]?.metrics = value }
+        if let value = await streak.value { overviews[id]?.streak = value }
+        if let value = await activity.value { overviews[id]?.lastActivity = value }
+        if let value = await badges.value { overviews[id]?.badgesEarned = value }
+        overviews[id]?.isLoading = false
     }
 
     public func loadLevels() async {

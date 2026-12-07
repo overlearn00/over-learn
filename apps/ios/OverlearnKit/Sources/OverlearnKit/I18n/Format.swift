@@ -17,6 +17,14 @@ public enum OverlearnFormat {
         value.formatted(Date.FormatStyle(date: .long).locale(locale.foundation))
     }
 
+    /// Une date moyenne : « 29 nov. 2026 ». C'est le `dateStyle: 'medium'` de
+    /// la carte d'enfant du web, et c'est ce format-là parce qu'une carte
+    /// étroite porte trois lignes : un mois écrit en entier les pousse à deux
+    /// lignes sur un iPhone SE.
+    public static func dateMedium(_ value: Date, _ locale: OverlearnLocale) -> String {
+        value.formatted(Date.FormatStyle(date: .abbreviated).locale(locale.foundation))
+    }
+
     /// Une date longue et l'heure courte : « 29 novembre 2026 à 10:00 ».
     public static func dateTime(_ value: Date, _ locale: OverlearnLocale) -> String {
         value.formatted(

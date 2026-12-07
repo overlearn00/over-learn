@@ -112,6 +112,51 @@ final class ParentAreaUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Choisis ton prénom pour commencer."].exists)
     }
 
+    func testQuiJoueMontreUneGrandeCarteParEnfant() {
+        let app = launch()
+        _ = waitFor(app, "ecran-qui-joue")
+
+        // La carte EST la cible : on touche le profil par son identifiant, et
+        // la carte entière le porte, pas seulement le texte du prénom.
+        let card = waitFor(app, "profil-11111111-1111-1111-1111-111111111111")
+        XCTAssertTrue(card.isHittable)
+        XCTAssertTrue(app.staticTexts["Lina"].exists)
+        XCTAssertTrue(app.staticTexts["Noé"].exists)
+        // Une cible d'au moins 44 points de haut, la règle de la charte. La
+        // carte porte un rond de 84, donc elle est largement au-dessus : ce
+        // qu'on vérifie ici, c'est qu'elle n'est pas retombée à une ligne.
+        XCTAssertGreaterThanOrEqual(card.frame.height, 44)
+    }
+
+    func testLEspaceParentMontreUneCarteParEnfantAvecSesChiffres() {
+        let app = launch()
+        _ = waitFor(app, "ecran-qui-joue")
+        waitFor(app, "bouton-espace-parent").tap()
+        _ = waitFor(app, "ecran-verrou")
+        typePin(app, rightPin)
+        waitFor(app, "bouton-valider-code").tap()
+        _ = waitFor(app, "ecran-espace-parent")
+
+        // Le prénom et le niveau d'abord : ils viennent de la lecture des
+        // profils, et la carte existe sans attendre ses chiffres.
+        let card = waitFor(app, "carte-enfant-11111111-1111-1111-1111-111111111111")
+        XCTAssertTrue(card.exists)
+        XCTAssertTrue(app.staticTexts["Lina"].exists)
+
+        // Puis les chiffres, chacun quand sa réponse arrive. L'anneau ne porte
+        // jamais l'information seul : la phrase est lisible à côté de lui.
+        _ = waitFor(app, "anneau-11111111-1111-1111-1111-111111111111-francais", 10)
+        XCTAssertTrue(
+            app.staticTexts["Dernière série\(fine): 5 déc. 2026"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Série\(fine): 4 jours"].exists)
+
+        // Le second enfant n'a rien commencé, et la carte le DIT plutôt que de
+        // rester vide : c'est la différence entre « zéro » et « pas de
+        // réponse ».
+        _ = waitFor(app, "carte-enfant-22222222-2222-2222-2222-222222222222")
+        XCTAssertTrue(app.staticTexts["Pas encore de série."].exists)
+    }
+
     // ------------------------------------------------- la porte du code parental
 
     func testLaPorteDuCodeRefuseUnCodeFauxEtLeDit() {

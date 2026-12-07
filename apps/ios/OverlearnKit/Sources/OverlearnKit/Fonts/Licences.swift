@@ -8,7 +8,8 @@ import Foundation
  paquet `.ipa` installé chez une famille ; un lien ne voyage pas avec lui, et
  une page qui disparaît emporterait la licence. Les quatre fichiers sont donc
  embarqués depuis I1 (`FontRegistry`), et cet écran les rend LISIBLES — ce qui
- est l'autre moitié de la condition.
+ est l'autre moitié de la condition. L'ISC de lucide a rejoint la liste quand
+ les icônes ont été embarquées : même obligation, même écran.
 
  LE TEXTE N'EST PAS TRADUIT, et ce n'est pas un oubli de la règle n° 1 de
  `CLAUDE.md` : une licence est un document juridique, et sa version opposable
@@ -32,12 +33,13 @@ public struct FontLicence: Sendable, Equatable, Identifiable {
 
 extension OverlearnFonts {
     /**
-     Les quatre licences, dans l'ordre de `licenceFiles`.
+     Les licences, dans l'ordre de `licenceFiles` : les quatre polices, et le
+     jeu d'icônes.
 
      Un fichier illisible est écarté SILENCIEUSEMENT à l'écran mais bruyamment
      en débogage : un écran de licences vide est une faute de construction, pas
      un cas à tolérer, et elle doit se voir sur le poste du développeur plutôt
-     que chez une famille. `FontLicencesTests` échoue si l'une des quatre
+     que chez une famille. `FontLicencesTests` échoue si l'une d'elles
      manque, ce qui est la vraie barrière.
      */
     public static func licences() -> [FontLicence] {
@@ -48,10 +50,10 @@ extension OverlearnFonts {
                 assertionFailure("Licence absente du bundle : \(name).txt")
                 return nil
             }
-            // « Lexend-OFL » -> « Lexend ». Le suffixe nomme la licence, qui est
-            // la même pour les quatre ; le répéter quatre fois à l'écran
-            // n'apprendrait rien.
-            let family = name.replacingOccurrences(of: "-OFL", with: "")
+            // « Lexend-OFL » -> « Lexend », « Lucide-ISC » -> « Lucide ». Le
+            // suffixe nomme la licence ; le répéter à chaque ligne de l'écran
+            // n'apprendrait rien, et il n'y en a que deux sortes.
+            let family = name.split(separator: "-").dropLast().joined(separator: "-")
             return FontLicence(id: name, family: family, text: text)
         }
     }

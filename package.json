@@ -19,6 +19,8 @@
     "ios:project": "cd apps/ios && xcodegen generate",
     "ios:test": "swift test --package-path apps/ios/OverlearnKit",
     "ios:captures": "bash scripts/ios-captures.sh",
+    "ios:parite": "bash scripts/ios-parite.sh",
+    "ios:icones": "node scripts/ios-icones.mjs",
     "db:reset": "supabase db reset",
     "db:types": "node scripts/gen-db-types.mjs",
     "db:test": "supabase test db",

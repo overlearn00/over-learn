@@ -71,6 +71,31 @@ final class CaptureScreens: XCTestCase {
         }
     }
 
+    /**
+     TAPER DANS UN CHAMP EN S'ASSURANT QUE LE CLAVIER EST LÀ.
+
+     Sur un simulateur **fraîchement créé** — et les planches de parité en
+     créent deux à chaque passage —, le premier `tap()` sur un champ n'amène
+     pas toujours le clavier : le champ existe, le focus n'est pas encore à
+     lui, et `typeText` échoue sur « Neither element nor any descendant has
+     keyboard focus ». Sur l'appareil de référence, déjà démarré cent fois, le
+     cas ne se produit jamais : c'est exactement le genre de panne qui n'arrive
+     que sur la machine de quelqu'un d'autre.
+
+     Le clavier à l'écran sert de preuve du focus — il ne paraît que pour un
+     champ qui l'a. On touche le champ À CHAQUE FOIS, même quand le clavier est
+     déjà monté : deux champs de code se suivent, et sauter le geste écrirait le
+     second code dans le premier champ. Trois essais, puis on tape quand même
+     pour que l'échec dise ce qu'il a vu plutôt que de se taire.
+     */
+    private func typeInto(_ app: XCUIApplication, _ field: XCUIElement, _ text: String) {
+        for _ in 0..<3 {
+            field.tap()
+            if app.keyboards.element.waitForExistence(timeout: 5) { break }
+        }
+        field.typeText(text)
+    }
+
     /// Une capture de l'écran entier, nommée `<écran>-<thème>.png`.
     ///
     /// `XCUIScreen` et non `app.screenshot()` : la boîte de confirmation du
@@ -104,10 +129,8 @@ final class CaptureScreens: XCTestCase {
 
         let fields = app.secureTextFields
         XCTAssertTrue(fields.element(boundBy: 0).waitForExistence(timeout: 10))
-        fields.element(boundBy: 0).tap()
-        fields.element(boundBy: 0).typeText("1234")
-        fields.element(boundBy: 1).tap()
-        fields.element(boundBy: 1).typeText("1234")
+        typeInto(app, fields.element(boundBy: 0), "1234")
+        typeInto(app, fields.element(boundBy: 1), "1234")
         scrollTo(app, element(app, "bouton-enregistrer-code"))
         element(app, "bouton-enregistrer-code").tap()
 
@@ -130,14 +153,12 @@ final class CaptureScreens: XCTestCase {
         // Un code faux, pour montrer le message de refus : c'est l'état que la
         // revue doit voir, pas l'écran vide.
         let pin = app.secureTextFields.element(boundBy: 0)
-        pin.tap()
-        pin.typeText("9999")
+        typeInto(app, pin, "9999")
         element(app, "bouton-valider-code").tap()
         _ = waitFor(app, "message-erreur", 10)
         shoot("verrou-code-refuse")
 
-        pin.tap()
-        pin.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 8))
+        typeInto(app, pin, String(repeating: XCUIKeyboardKey.delete.rawValue, count: 8))
         pin.typeText("1234")
         element(app, "bouton-valider-code").tap()
 
@@ -162,8 +183,7 @@ final class CaptureScreens: XCTestCase {
         waitFor(app, "bouton-espace-parent").tap()
         _ = waitFor(app, "ecran-verrou")
         let pin = app.secureTextFields.element(boundBy: 0)
-        pin.tap()
-        pin.typeText("1234")
+        typeInto(app, pin, "1234")
         element(app, "bouton-valider-code").tap()
         _ = waitFor(app, "ecran-espace-parent")
 
@@ -191,8 +211,7 @@ final class CaptureScreens: XCTestCase {
         waitFor(app, "bouton-espace-parent").tap()
         _ = waitFor(app, "ecran-verrou")
         let pin = app.secureTextFields.element(boundBy: 0)
-        pin.tap()
-        pin.typeText("1234")
+        typeInto(app, pin, "1234")
         element(app, "bouton-valider-code").tap()
         _ = waitFor(app, "ecran-espace-parent")
 

@@ -4,13 +4,17 @@ import SwiftUI
 /**
  L'ESPACE PARENT : le sommaire, et les écrans qu'il ouvre.
 
- CE QU'IL N'EST PAS ENCORE, et c'est une limite de périmètre assumée : le
- tableau de bord du web montre, par enfant, ses métriques, sa série, ses badges
- et sa dernière activité. Ce n'est pas la phase I2 (le plan les place en I3 et
- I5), et le relevé I0 a mesuré ce que cela coûterait tel quel : cinq lectures
- par enfant, huit en comptant l'avatar. Le constat et la décision à prendre sont
- écrits dans `docs/ios/i2-tableau-de-bord.md` — pas de fonction d'agrégation
- écrite ici, parce qu'elle serait du SQL, et le SQL s'arrête pour audit.
+ UNE CARTE PAR ENFANT, comme `/espace-parent` sur le web (décision d'Ibrahima
+ du 2026-12-07 : la parité visuelle est de I2, pas de I6). Ce que la carte
+ montre et ce qu'elle coûte est écrit dans `ChildCards.swift` et dans
+ `ParentStore.loadOverviews()` : QUATRE APPELS PAR ENFANT (métriques, série,
+ dernière activité, badges gagnés) et DEUX LECTURES PARTAGÉES pour l'écran (les
+ matières, le nombre de badges publiés), parce que la vue de synthèse du lot S3
+ n'est pas fusionnée. Les cartes paraissent avec le prénom et le niveau, et les
+ chiffres arrivent ensuite — `docs/ios/i2-parite-visuelle.md` garde le relevé.
+
+ Les badges sont un NOMBRE et non une image : leur illustration appartient à
+ I5, avec l'avatar (décision d'Ibrahima du 2026-12-07).
 
  Un `NavigationStack` plutôt que des feuilles empilées : le geste de retour de
  l'iPhone fonctionne alors sans qu'on l'écrive, et VoiceOver annonce la
@@ -27,6 +31,7 @@ struct ParentAreaView: View {
     @State private var path: [ParentDestination] = []
 
     private var translator: Translator { translations.translator }
+    private var locale: OverlearnLocale { translations.translator.locale }
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -65,10 +70,24 @@ struct ParentAreaView: View {
                     }
                 }
 
+                // LES CARTES, AVANT LES DESTINATIONS. Un parent vient voir
+                // ses enfants, pas un sommaire : le sommaire suit.
+                if !store.children.isEmpty {
+                    VStack(spacing: OverLearnSpace.stackSm) {
+                        ForEach(store.children) { child in
+                            ChildOverviewCard(
+                                child: child, overview: store.overviews[child.id],
+                                subjects: store.subjects, badgesTotal: store.badgesTotal,
+                                translator: translator,
+                                locale: locale, scheme: scheme)
+                        }
+                    }
+                }
+
                 VStack(spacing: OverLearnSpace.stackSm) {
-                    link("nav.children", .children, "lien-enfants")
-                    link("nav.settings", .settings, "lien-reglages")
-                    link("billing.menu", .subscription, "lien-abonnement")
+                    link("nav.children", .children, "lien-enfants", icone: "children")
+                    link("nav.settings", .settings, "lien-reglages", icone: "settings")
+                    link("billing.menu", .subscription, "lien-abonnement", icone: "billing")
                 }
 
                 // LE SEUL ACCENT DE L'ÉCRAN : repasser la main à l'enfant est
@@ -88,7 +107,8 @@ struct ParentAreaView: View {
                         await session.signOut()
                     }
                 } label: {
-                    Text(translator("common.signOut"))
+                    NavigationLabel(
+                        key: "common.signOut", icone: "signOut", translator: translator)
                 }
                 .buttonStyle(SecondaryButtonStyle(scheme: scheme))
                 .disabled(session.isWorking)
@@ -100,14 +120,19 @@ struct ParentAreaView: View {
                     .pageBackground(scheme)
             }
         }
-        .task { await store.loadChildren() }
+        .task {
+            await store.loadChildren()
+            // Après les profils, et jamais avant : les cartes doivent être à
+            // l'écran pendant que leurs chiffres voyagent.
+            await store.loadOverviews()
+        }
     }
 
-    private func link(_ key: String, _ destination: ParentDestination, _ identifier: String)
-        -> some View
-    {
+    private func link(
+        _ key: String, _ destination: ParentDestination, _ identifier: String, icone: String
+    ) -> some View {
         NavigationLink(value: destination) {
-            Text(translator(key))
+            NavigationLabel(key: key, icone: icone, translator: translator)
         }
         .buttonStyle(SecondaryButtonStyle(scheme: scheme))
         .accessibilityIdentifier(identifier)

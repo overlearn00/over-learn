@@ -52,6 +52,22 @@ public protocol ParentGateway: Sendable {
     func pinState() async throws -> PinState
     func accessState() async throws -> AccessState
 
+    // ------------------------------------------- les chiffres d'une carte
+    //
+    // Trois lectures par enfant, plus une lecture de matières partagée par
+    // toutes les cartes. Elles sont séparées parce que la base les rend
+    // séparées : la vue de synthèse qui les réunirait est le lot S3, et elle
+    // n'est pas fusionnée. Aucune ne porte de règle — elles comptent en base.
+    func subjects() async throws -> [Subject]
+    func childMetrics(id: String) async throws -> ChildMetrics
+    func childStreak(id: String) async throws -> Int
+    /// Début de la dernière série de l'enfant, ou `nil` s'il n'a jamais joué.
+    func lastActivity(childId: String) async throws -> Date?
+    /// Combien de badges sont publiés — le dénominateur, partagé par les cartes.
+    func publishedBadgeCount() async throws -> Int
+    /// Combien l'enfant en a gagné.
+    func earnedBadgeCount(childId: String) async throws -> Int
+
     // ------------------------------------------------------------- écritures
     func recordConsent(termsVersion: String, privacyVersion: String) async throws
     /// Rend un STATUT : `set_parent_pin` ne lève pas sur un code actuel faux.
@@ -197,6 +213,79 @@ public final class SupabaseParentGateway: ParentGateway {
 
     public func accessState() async throws -> AccessState {
         try await rpcValue("access_state")
+    }
+
+    public func subjects() async throws -> [Subject] {
+        let client = try await authorised()
+        do {
+            let response: PostgrestResponse<[Subject]> =
+                try await client
+                .from("subjects")
+                .select("code,label,short_label")
+                .eq("is_active", value: true)
+                .order("sort_order")
+                .execute()
+            return response.value
+        } catch {
+            throw OverlearnRequestFailure(postgrest: error)
+        }
+    }
+
+    public func childMetrics(id: String) async throws -> ChildMetrics {
+        try await rpcValue("child_metrics", ["p_child_id": id])
+    }
+
+    public func childStreak(id: String) async throws -> Int {
+        try await rpcValue("child_streak", ["p_child_id": id])
+    }
+
+    public func publishedBadgeCount() async throws -> Int {
+        let client = try await authorised()
+        do {
+            // On compte des lignes et on n'en lit qu'une colonne : le nombre de
+            // badges du produit se compte en dizaines, pas en milliers.
+            let response: PostgrestResponse<[BadgeCode]> =
+                try await client.from("badges").select("code").execute()
+            return response.value.count
+        } catch {
+            throw OverlearnRequestFailure(postgrest: error)
+        }
+    }
+
+    public func earnedBadgeCount(childId: String) async throws -> Int {
+        let client = try await authorised()
+        do {
+            let response: PostgrestResponse<[EarnedBadge]> =
+                try await client
+                .from("student_badges")
+                .select("badge_code")
+                .eq("child_id", value: childId)
+                .execute()
+            return response.value.count
+        } catch {
+            throw OverlearnRequestFailure(postgrest: error)
+        }
+    }
+
+    public func lastActivity(childId: String) async throws -> Date? {
+        let client = try await authorised()
+        do {
+            // Une ligne au plus, la plus récente. La RLS décide de ce qui est
+            // lisible : un parent ne voit que les séries de SES enfants, et le
+            // détail des réponses reste fermé tant que la visibilité du compte
+            // vaut « aggregate ».
+            let response: PostgrestResponse<[AttemptSessionStart]> =
+                try await client
+                .from("attempt_sessions")
+                .select("started_at")
+                .eq("child_id", value: childId)
+                .order("started_at", ascending: false)
+                .limit(1)
+                .execute()
+            return response.value.first?.startedAt
+        } catch {
+            throw OverlearnRequestFailure(postgrest: error)
+        }
     }
 
     // ------------------------------------------------------------- écritures

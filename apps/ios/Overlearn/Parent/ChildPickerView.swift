@@ -40,33 +40,20 @@ struct ChildPickerView: View {
                 key: store.noticeKey, tone: .success, translator: translator, scheme: scheme,
                 identifier: "message-succes")
 
+            // DE GRANDES CARTES, PAS DES BOUTONS BORDÉS. L'écran s'adresse à
+            // un enfant : le rond de l'avatar, le prénom en grand, le niveau
+            // dessous, et toute la carte touchable. L'identifiant par profil
+            // reste le même — la suite doit toucher CELUI qu'elle vise.
             VStack(spacing: OverLearnSpace.stackSm) {
                 ForEach(store.children) { child in
-                    Button {
+                    ChildPickerCard(
+                        child: child, translator: translator, locale: locale,
+                        scheme: scheme, isWorking: store.isWorking
+                    ) {
                         Task {
                             if await store.selectChild(id: child.id) { enterChildMode() }
                         }
-                    } label: {
-                        // Le prénom en grand, le niveau en dessous : l'enfant
-                        // cherche son prénom, pas une ligne de tableau.
-                        VStack(alignment: .leading, spacing: OverLearnSpace.stack2xs) {
-                            Text(child.firstName)
-                                .font(.overlearnTitle(OverLearnTypography.textCardTitle))
-                            Text(
-                                translator(
-                                    "child.home.level",
-                                    ["level": .text(child.levelName(locale))])
-                            )
-                            .font(.overlearnBody(OverLearnTypography.textBodySmall))
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .frame(minHeight: OverLearnSize.touchTarget)
                     }
-                    .buttonStyle(SecondaryButtonStyle(scheme: scheme))
-                    .disabled(store.isWorking)
-                    // Un identifiant par profil : la suite doit pouvoir toucher
-                    // CELUI qu'elle vise, et VoiceOver annonce le prénom.
-                    .accessibilityIdentifier("profil-\(child.id)")
                 }
             }
 

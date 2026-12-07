@@ -37,6 +37,28 @@ private final class FakeParentGateway: ParentGateway, @unchecked Sendable {
     var createdChildId = "enfant-neuf"
     var resetCalls = 0
 
+    // Les chiffres d'une carte, et de quoi faire échouer CHACUNE des trois
+    // lectures séparément : c'est ce qui prouve qu'une carte survit à la perte
+    // d'une statistique.
+    var subjectsList: [Subject] = [
+        Subject(code: "francais", label: ["fr": "Français"], shortLabel: ["fr": "Français"]),
+        Subject(code: "maths", label: ["fr": "Mathématiques"], shortLabel: ["fr": "Maths"]),
+    ]
+    var metricsValue = ChildMetrics(bySubject: [
+        "francais": SubjectProgress(attempted: 10, solved: 7)
+    ])
+    var streakValue = 3
+    var lastActivityValue: Date? = OverlearnTimestamp.date(from: "2026-12-05T09:30:00+00:00")
+    var metricsFails = false
+    var streakFails = false
+    var activityFails = false
+    var subjectCalls = 0
+    var metricsCalls = 0
+    var badgeTotalCalls = 0
+    var badgesTotalValue = 12
+    var badgesEarnedValue = 3
+    var badgesFail = false
+
     private func check() throws {
         if let failure { throw failure }
     }
@@ -72,6 +94,37 @@ private final class FakeParentGateway: ParentGateway, @unchecked Sendable {
     func accessState() async throws -> AccessState {
         try check()
         return accessStateValue
+    }
+    func subjects() async throws -> [Subject] {
+        try check()
+        lock.withLock { subjectCalls += 1 }
+        return subjectsList
+    }
+    func childMetrics(id: String) async throws -> ChildMetrics {
+        try check()
+        lock.withLock { metricsCalls += 1 }
+        if metricsFails { throw OverlearnRequestFailure(errorKey: "error.generic") }
+        return metricsValue
+    }
+    func childStreak(id: String) async throws -> Int {
+        try check()
+        if streakFails { throw OverlearnRequestFailure(errorKey: "error.generic") }
+        return streakValue
+    }
+    func lastActivity(childId: String) async throws -> Date? {
+        try check()
+        if activityFails { throw OverlearnRequestFailure(errorKey: "error.generic") }
+        return lastActivityValue
+    }
+    func publishedBadgeCount() async throws -> Int {
+        try check()
+        lock.withLock { badgeTotalCalls += 1 }
+        return badgesTotalValue
+    }
+    func earnedBadgeCount(childId: String) async throws -> Int {
+        try check()
+        if badgesFail { throw OverlearnRequestFailure(errorKey: "error.generic") }
+        return badgesEarnedValue
     }
     func recordConsent(termsVersion: String, privacyVersion: String) async throws {
         try check()
@@ -502,6 +555,94 @@ struct ParentStoreTests {
     }
 
     // ------------------------------------------------------------- abonnement
+
+    // ------------------------------------------------------ cartes d'enfant
+
+    @Test("LES CARTES EXISTENT AVANT LEURS CHIFFRES")
+    func cardsComeBeforeNumbers() async {
+        let (store, gateway, _) = makeStore()
+        gateway.profiles = [
+            ChildProfile(id: "enfant-1", firstName: "Lina", levelCode: "cm1"),
+            ChildProfile(id: "enfant-2", firstName: "Noé", levelCode: "6e"),
+        ]
+        await store.loadChildren()
+
+        // Le prénom et le niveau viennent de la lecture des profils : à cet
+        // instant, l'écran a déjà de quoi dessiner deux cartes, et aucun
+        // chiffre n'est encore demandé.
+        #expect(store.children.count == 2)
+        #expect(store.overviews.isEmpty)
+        #expect(gateway.metricsCalls == 0)
+
+        await store.loadOverviews()
+        #expect(store.overviews["enfant-1"]?.metrics?.bySubject["francais"]?.solved == 7)
+        #expect(store.overviews["enfant-2"]?.streak == 3)
+        // Le compte de badges est un NOMBRE, et son dénominateur est partagé.
+        #expect(store.overviews["enfant-1"]?.badgesEarned == 3)
+        #expect(store.badgesTotal == 12)
+        #expect(store.overviews["enfant-1"]?.isLoading == false)
+    }
+
+    @Test("QUATRE APPELS PAR ENFANT, et les matières une seule fois")
+    func fourCallsPerChild() async {
+        let (store, gateway, _) = makeStore()
+        gateway.profiles = [
+            ChildProfile(id: "enfant-1", firstName: "Lina", levelCode: "cm1"),
+            ChildProfile(id: "enfant-2", firstName: "Noé", levelCode: "6e"),
+        ]
+        await store.loadChildren()
+        await store.loadOverviews()
+        await store.loadOverviews()
+
+        // Le chiffre que la PR doit annoncer : quatre lectures par enfant et
+        // par passage (métriques, série, dernière activité, badges gagnés),
+        // dont on compte ici celle des métriques. Les deux lectures partagées
+        // — les matières et le nombre de badges publiés — ne sont faites
+        // qu'une fois pour tout l'écran : elles ne dépendent pas de l'enfant.
+        #expect(gateway.metricsCalls == 4)
+        #expect(gateway.subjectCalls == 1)
+        #expect(gateway.badgeTotalCalls == 1)
+    }
+
+    @Test("une statistique perdue ne fait pas disparaître la carte")
+    func aLostNumberKeepsTheCard() async {
+        let (store, gateway, _) = makeStore()
+        gateway.metricsFails = true
+        gateway.activityFails = true
+        await store.loadChildren()
+        await store.loadOverviews()
+
+        let overview = store.overviews["enfant-1"]
+        #expect(overview != nil)
+        #expect(overview?.metrics == nil)
+        #expect(overview?.lastActivity == nil)
+        // La série, elle, est arrivée : les quatre lectures sont indépendantes.
+        #expect(overview?.streak == 3)
+        // Et SURTOUT : aucun refus affiché. Un parent n'a que faire d'un
+        // message d'erreur sur une statistique ; la carte vaut sans elle.
+        #expect(store.errorKey == nil)
+        #expect(store.isWorking == false)
+    }
+
+    @Test("un horodatage de Postgres se lit avec ou sans fraction de seconde")
+    func timestampsWithAndWithoutFraction() {
+        let plain = OverlearnTimestamp.date(from: "2026-12-05T09:30:00+00:00")
+        let fraction = OverlearnTimestamp.date(from: "2026-12-05T09:30:00.123456+00:00")
+        #expect(plain != nil)
+        #expect(fraction != nil)
+        // Une forme non reconnue rend nil, et la carte reste muette sur ce
+        // point — elle ne doit pas afficher « pas encore de série ».
+        #expect(OverlearnTimestamp.date(from: "hier") == nil)
+    }
+
+    @Test("une matière jamais commencée se décode en zéro, pas en échec")
+    func neverStartedSubjectDecodesToZero() throws {
+        let json = Data(#"{"by_subject":{"maths":{},"francais":{"attempted":3}}}"#.utf8)
+        let metrics = try JSONDecoder().decode(ChildMetrics.self, from: json)
+        #expect(metrics.bySubject["maths"]?.attempted == 0)
+        #expect(metrics.bySubject["francais"]?.attempted == 3)
+        #expect(metrics.bySubject["francais"]?.solved == 0)
+    }
 
     @Test("l'abonnement est lu, et aucun prix n'entre dans le modèle")
     func accessIsReadOnly() async {
