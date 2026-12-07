@@ -1,0 +1,72 @@
+{
+  "_lisez-moi": [
+    "Ce fichier est lu par scripts/check-ios-keys.mjs, la barrière qui empêche",
+    "un écran de partir muet. Il déclare les deux choses que la lecture du code",
+    "ne peut pas deviner : les clés que le code FABRIQUE à l'exécution, et les",
+    "chaînes qui RESSEMBLENT à une clé sans en être une.",
+    "Chaque entrée porte sa raison. Une entrée sans raison est une porte ouverte",
+    "que personne ne saura refermer.",
+    "Ajouter une ligne ici n'est pas un détail : c'est retirer quelque chose de",
+    "la surveillance. La barrière vérifie donc aussi CE FICHIER — un préfixe",
+    "déclaré qui ne correspond à aucune clé réelle la fait échouer, parce qu'un",
+    "préfixe mort couvrirait n'importe quoi."
+  ],
+  "prefixesDynamiques": [
+    {
+      "prefixe": "error.",
+      "fabriquePar": "OverlearnErrorKeys.database(code:)",
+      "pourquoi": "PostgREST rend le SQLSTATE de nos fonctions et la cle se construit par interpolation, « error.<code> ». Les codes possibles sont ceux de ownCodes, lus dans le fichier lui-meme pour que cette liste ne vieillisse pas a cote de lui : un OL067 ajoute sans son texte fait echouer la barriere.",
+      "valeursDepuis": {
+        "fichier": "apps/ios/OverlearnKit/Sources/OverlearnKit/API/ErrorKeys.swift",
+        "symbole": "ownCodes"
+      }
+    },
+    {
+      "prefixe": "billing.status.",
+      "fabriquePar": "AccessState.statusKey",
+      "pourquoi": "Les valeurs de l'enum subscription_status de la base, plus « none » quand le compte n'a aucune ligne d'abonnement. Ecrites ici parce qu'elles vivent en base et non dans le code Swift.",
+      "valeurs": [
+        "active",
+        "trialing",
+        "past_due",
+        "canceled",
+        "incomplete",
+        "none"
+      ]
+    }
+  ],
+  "pasDesCles": [
+    {
+      "valeur": "fr.overlearn.child",
+      "pourquoi": "Identifiant d'entrée du Trousseau (drapeau d'appareil, ADR 0050)."
+    },
+    {
+      "valeur": "fr.overlearn.childLock",
+      "pourquoi": "Identifiant d'entrée du Trousseau (verrou enfant, ADR 0050)."
+    },
+    {
+      "valeur": "fr.overlearn.device",
+      "pourquoi": "Identifiant d'entrée du Trousseau (appareil connu, ADR 0050)."
+    },
+    {
+      "valeur": "fr.overlearn.unlocked",
+      "pourquoi": "Identifiant d'entrée du Trousseau (espace parent ouvert, ADR 0050)."
+    },
+    {
+      "valeur": "fr.overlearn.locale",
+      "pourquoi": "Clé UserDefaults de la langue retenue sur l'appareil."
+    },
+    {
+      "valeur": "fr.overlearn.theme",
+      "pourquoi": "Clé UserDefaults du thème choisi, et argument de lancement des captures."
+    },
+    {
+      "valeur": "fallback.fr",
+      "pourquoi": "Nom du fichier de repli embarqué, lu dans le paquet de ressources."
+    },
+    {
+      "valeur": "kern.boottime",
+      "pourquoi": "Nom sysctl de l'instant de démarrage, lu pour détecter un redémarrage (ADR 0050)."
+    }
+  ]
+}
