@@ -646,11 +646,56 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       est lu : un `SecItemDelete` raté dans `enterChildMode()` laisse l'espace
       parent **ouvert**, c'est la seule panne qui ne doit pas passer inaperçue.
       32 captures refaites.
-- [ ] **I2 — ce qui attend Ibrahima** : (1) **six clés `ui_strings` manquantes**
+- [x] 2026-12-07 — **I2 — lots A, B et D** (`311378b` -> `0ed5055`, branche
+      poussée, PR toujours en brouillon) :
+      **A, les six clés semées** par une migration horodatée
+      (`20261207200000_ui_strings_i2_parent_app.sql`), insertion simple sans
+      `on conflict` — si une clé existe déjà, échouer est la bonne réponse,
+      c'est qu'Aïda l'a écrite. Migration appliquée par Ibrahima, puis
+      `pnpm i18n:pull` sur la **Recette cloud** : +6 clés, **−16** qui
+      n'avaient jamais existé en Recette (`common.direction` et quinze
+      `foundations.*`, entrées dans le repli embarqué depuis la phase 0 parce
+      que la photo avait été prise sur une base locale). La règle est
+      maintenant écrite en tête de `scripts/i18n-pull.mjs`.
+      **D, la barrière des clés** (`scripts/check-ios-keys.mjs`, dans
+      `pnpm guards`) : une clé citée par le code iOS qui manque au repli
+      **fait échouer la construction**, jamais un avertissement. Elle lit le
+      repli **embarqué** (celui que l'application lit vraiment) et échoue si
+      les deux exemplaires diffèrent ; les clés fabriquées à l'exécution sont
+      déclarées dans `apps/ios/cles-dynamiques.json`, dont les codes d'erreur
+      sont lus dans `ownCodes` pour que la liste ne vieillisse pas ; les
+      fichiers générés écartés sont **nommés** à chaque exécution.
+      `docs/ios/i2-barriere-des-cles.md` garde la limite connue : une clé se
+      cite en entier ou s'interpole, **jamais par `+`**.
+      **B, la parité visuelle** : une carte par enfant dans l'espace parent
+      (prénom, niveau, dernière série, série, compte de badges, un anneau par
+      matière) et de grandes cartes dans « Qui joue ? ». Aucun nombre calculé
+      en Swift. **Quatre appels par enfant + deux partagés = 14 requêtes pour
+      trois enfants**, tenus par un test. Affichage progressif : la carte
+      paraît avant ses chiffres, `nil` n'est jamais rendu par un zéro, une
+      statistique perdue n'affiche aucun refus. Rond tokenisé à la place de
+      l'avatar et **compte** à la place des badges (I5). Quatre icônes lucide
+      en **PDF vectoriel** fabriquées hors ligne (`pnpm ios:icones`), vérifiées
+      sans objet image et avec 17 à 114 tracés, licence ISC embarquée — l'écran
+      des licences en montre cinq. Huit captures et huit planches
+      (`pnpm ios:parite`, iPhone SE et 17 Pro Max, clair et sombre).
+      Sorties réelles : **153 tests** `swift test`, **19 tests xcodebuild**
+      (dont 11 de parcours) 0 échec, **`pnpm verify` vert**.
+      Deux défauts trouvés en testant : `accessibilityIdentifier` sur un
+      conteneur SwiftUI **descend sur tous ses descendants**, et sur un
+      simulateur fraîchement créé le premier `tap()` n'amène pas toujours le
+      clavier.
+- [ ] **I2 — ce qui attend Ibrahima** : (0) **la capture web du tableau de bord
+      parent manque** : la seule capture de `/espace-parent` montre la porte du
+      code, donc la planche de parité de cet écran n'est pas une comparaison.
+      Il faut une capture prise par quelqu'un qui a le code — aucun agent ne
+      tape de mot de passe. (1) **six clés `ui_strings` manquantes**
       (`licences.title`, `licences.intro`, `licences.menu`,
       `billing.ios.readOnly`, `staff.onWeb.title`, `staff.onWeb.body`) — textes
-      français proposés dans `docs/ios/i2-cles-manquantes.md`, à saisir par Aïda
-      puis `pnpm i18n:pull` ; les écrans les demandent déjà. (2) **boîte de
+      français **semés par la migration du 7 décembre et tirés dans le repli**
+      (`docs/ios/i2-cles-manquantes.md`) : il reste à Aïda à les **reformuler**
+      dans l'admin si les miens ne lui conviennent pas, et à y ajouter les
+      icônes dans `licences.intro`, qui ne parle que des polices. (2) **boîte de
       confirmation : corrigée** (passage en `.alert`, les deux boutons rendent,
       capture `confirmation-de-suppression-light.png`). Reste une question de
       goût dans `docs/ios/i2-boite-de-confirmation.md` : faut-il **aussi** un
