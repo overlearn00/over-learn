@@ -18,10 +18,21 @@
  * Usage : node scripts/ios-parite.mjs
  */
 import { mkdirSync, readFileSync, existsSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import path from 'node:path';
-import sharp from 'sharp';
 
 const racine = path.resolve(import.meta.dirname, '..');
+
+/**
+ * SHARP EST RÉSOLU DEPUIS `apps/web`, où il est déclaré.
+ *
+ * pnpm n'aplatit pas les dépendances : un `import 'sharp'` depuis la racine
+ * échoue (`ERR_MODULE_NOT_FOUND`), alors que le paquet est bien installé. Le
+ * déclarer une seconde fois à la racine pour un montage de documentation
+ * serait payer une dépendance native deux fois ; on le prend donc là où il est,
+ * et le script dit pourquoi plutôt que de laisser quelqu'un « réparer » ça.
+ */
+const sharp = createRequire(path.join(racine, 'apps/web/package.json'))('sharp');
 const css = readFileSync(path.join(racine, 'packages/design-tokens/generated/tokens.css'), 'utf8');
 
 /**

@@ -156,4 +156,24 @@ Deux conséquences à connaître :
 capture web correspondante** (`docs/screens/design-v2/`). Les deux simulateurs
 sont créés puis supprimés par le script : ce sont des appareils jetables.
 
-Résultat dans `docs/screens/ios/i2-parite/` : huit captures et quatre planches.
+Résultat dans `docs/screens/ios/i2-parite/` : huit captures et huit planches.
+
+**Une planche sur deux compare vraiment deux fois le même écran.** Pour
+« Qui joue ? », oui : `08-qui-joue-375.png` montre l'écran du web, et la
+comparaison se lit. Pour l'espace parent, **non** : la seule capture web
+disponible (`20-espace-parent-375.png`) montre la **porte du code parental**,
+parce que la série de captures du web s'est arrêtée devant elle. Le tableau de
+bord du parent n'a jamais été photographié sur le web.
+
+En faire une capture demanderait d'ouvrir une session parent et de taper un
+code sur le site : **aucun agent ne tape de mot de passe**, donc je ne l'ai pas
+fait. La planche de l'espace parent vaut comme preuve de l'écran iOS (clair,
+sombre, petit et grand format), pas comme comparaison. La comparaison des
+éléments s'est faite en lisant le code du web
+(`apps/web/app/espace-parent/page.tsx`, `components/progress-ring.tsx`), et
+c'est ce que décrit la première partie de ce document.
+
+Pour que la planche devienne une vraie comparaison, il suffit d'une capture du
+tableau de bord parent sur le web, à prendre par quelqu'un qui a le code. Elle
+se dépose sous le nom attendu et `pnpm ios:parite` remonte les planches sans
+rien changer d'autre.

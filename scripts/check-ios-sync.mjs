@@ -46,6 +46,50 @@ if (fallback) {
   );
 }
 
+/**
+ * LES LICENCES QUI NE VIENNENT PAS DES POLICES.
+ *
+ * Le dossier `Licences` du paquet iOS porte d'abord les quatre textes des
+ * polices, recopiés du web. Il porte aussi, depuis I2, la licence ISC de
+ * lucide : les icônes de l'application sont imprimées depuis ce paquet
+ * (`pnpm ios:icones`), et l'ISC n'a qu'une condition — que son avis voyage avec
+ * les fichiers.
+ *
+ * Sa source n'est pas `apps/web/app/fonts/licences` mais le paquet installé :
+ * c'est donc à lui qu'on la compare, pour qu'une mise à jour de lucide qui
+ * changerait l'avis ne passe pas inaperçue.
+ */
+const LICENCES_HORS_POLICES = {
+  'Lucide-ISC.txt': { paquet: 'lucide-react', fichier: 'LICENSE' },
+};
+
+/** Le dossier d'un paquet installé, quelle que soit la version résolue par pnpm. */
+function dossierDuPaquet(nom) {
+  const pnpmDir = join(ROOT, 'node_modules/.pnpm');
+  const entry = readdirSync(pnpmDir).find((name) => name.startsWith(`${nom}@`));
+  return entry ? join('node_modules/.pnpm', entry, 'node_modules', nom) : null;
+}
+
+for (const [fichier, { paquet, fichier: amont }] of Object.entries(LICENCES_HORS_POLICES)) {
+  const embarque = `${KIT}/Resources/Licences/${fichier}`;
+  if (!existsSync(join(ROOT, embarque))) continue;
+  const dossier = dossierDuPaquet(paquet);
+  if (!dossier) {
+    problems.push(
+      `${embarque} : le paquet ${paquet} n'est pas installé, sa licence ne peut pas être vérifiée. ` +
+        'Lancer `pnpm install`.',
+    );
+    continue;
+  }
+  const difference = sameBytes(join(dossier, amont), embarque);
+  if (difference) {
+    problems.push(
+      `${difference} — la licence de ${paquet} a changé en amont : relancer \`pnpm ios:icones\`, ` +
+        "qui la recopie avec les icônes. L'ISC exige que son avis voyage avec les fichiers.",
+    );
+  }
+}
+
 // 2. Les polices et les licences, recopiées depuis le web.
 for (const [source, destination] of [
   ['apps/web/app/fonts', `${KIT}/Resources/Fonts`],
@@ -62,6 +106,9 @@ for (const [source, destination] of [
     if (difference) problems.push(`${difference} — recopier depuis ${source}/${file}.`);
   }
   for (const file of destinationFiles) {
+    // Les licences qui ont leur propre source sont vérifiées plus haut : le
+    // web ne les sert pas depuis ce dossier, et c'est normal.
+    if (LICENCES_HORS_POLICES[file]) continue;
     if (!sourceFiles.includes(file)) {
       problems.push(
         `${join(destination, file)} n'existe pas dans ${source} : un fichier embarqué que le web ne sert pas.`,
