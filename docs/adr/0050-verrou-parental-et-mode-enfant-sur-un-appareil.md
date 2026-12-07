@@ -1,8 +1,10 @@
 # ADR 0050 — Verrou parental et mode enfant sur un appareil : trois drapeaux dans le Trousseau
 
 **Date :** 2026-11-29 · **Statut :** accepté · **Phase :** I0 ·
-**Amendé le 2026-12-07** (section « Une régression franche par rapport au web,
-et sa parade » : les deux bornes de la fenêtre de trente minutes)
+**Amendé le 2026-12-07** (les deux bornes de la fenêtre de trente minutes) ·
+**Amendé le 2026-12-08** (mesure de `kern.boottime` : la parade de décembre
+reposait sur une fausse hypothèse — voir « Une régression franche par rapport au
+web, et sa parade »)
 
 ## Contexte
 
@@ -109,49 +111,94 @@ Sur le web, la date d'expiration du cookie est vérifiée **par le serveur**, su
 son horloge. Sur un appareil, c'est l'horloge de l'appareil — qu'un enfant peut
 reculer dans les Réglages pour prolonger les trente minutes.
 
-Parade retenue : l'entrée `unlocked` garde **deux** bornes, et **les deux doivent
-tenir** pour que le verrou soit considéré ouvert.
+#### Ce que nous avons cru, et ce que la mesure a dit
 
-| Borne     | Ce qui est écrit                                                        | Ce qu'elle arrête                   |
-| --------- | ----------------------------------------------------------------------- | ----------------------------------- |
-| **mur**   | l'échéance (écriture + 30 min), comparée à `Date()`                     | le temps qui passe normalement      |
-| **éveil** | `ProcessInfo.processInfo.systemUptime` à l'écriture, comparé à l'actuel | l'horloge reculée dans les Réglages |
+La parade écrite en novembre, et resserrée le 7 décembre, tenait sur deux bornes
+— l'échéance murale et le temps d'éveil (`ProcessInfo.processInfo.systemUptime`)
+— plus une **détection de redémarrage** par `sysctlbyname("kern.boottime")`. Le
+raisonnement : l'uptime ne se règle pas, et `kern.boottime` dit si l'on est
+encore dans la même session de démarrage.
 
-S'y ajoute une **détection de redémarrage** : l'instant de démarrage réel de
-l'appareil (`sysctlbyname("kern.boottime")`), relevé à l'écriture et comparé au
-relevé courant. S'il a bougé, l'appareil a redémarré et **le verrou est fermé**.
+**La seconde moitié était fausse, et nous l'avons mesurée le 8 décembre 2026** au
+lieu de continuer à la supposer. Horloge du Mac reculée de dix minutes à la main,
+lecture avant et pendant :
 
-**C'est un ET, pas un OU, et c'est tout le sujet de cette section.** Chacune des
-deux bornes, prise seule, se contourne :
+```
+AVANT    { sec = 1795106336 }   Thu Nov 19 17:38:56 2026
+PENDANT  { sec = 1795105689 }   Thu Nov 19 17:28:09 2026
+APRES    { sec = 1795106336 }   Thu Nov 19 17:38:56 2026
+```
 
-- **le mur seul** se contourne en reculant l'horloge dans les Réglages — c'est la
-  régression que cette section existe pour fermer ;
-- **l'éveil seul** se contourne en **redémarrant**. L'uptime repart de zéro : un
-  verrou écrit à 1 800 s d'uptime, un redémarrage, puis dix secondes d'activité,
-  donnent un écart _négatif_. Lu comme « moins de trente minutes se sont
-  écoulées », il rouvre l'espace parent sans code, de façon répétable. Et la
-  détection de redémarrage **ne peut pas se déduire de ce même compteur** : après
-  un redémarrage, l'uptime courant est _petit_, pas incohérent. Seul
-  `kern.boottime` dit qu'on n'est plus dans la même session de démarrage.
+`kern.boottime` a reculé de 647 secondes : exactement le décalage appliqué. D'où
+le fait, à retenir avant toute autre ligne de cette section :
 
-Cette erreur a été commise sur la branche de I2, en décembre, parce que l'ADR ne
-disait « deux bornes » nulle part : le texte de novembre parlait d'« une
-référence au démarrage » et laissait croire qu'elle remplaçait l'échéance. Elle
-est écrite ici pour que la prochaine lecture ne la refasse pas.
+> **`kern.boottime` n'est pas une mesure du démarrage. C'est « l'heure actuelle
+> moins l'uptime », recalculée à chaque réglage de l'horloge.** Le comparer à une
+> valeur écrite revient à comparer deux horodatages muraux, c'est-à-dire deux
+> valeurs que l'enfant contrôle depuis les Réglages.
 
-**Conséquence assumée : les trente minutes se comptent en temps éveillé, pas en
-temps mural.** Un appareil posé une heure, écran éteint, ne consomme presque pas
-la fenêtre, et le parent qui reprend son téléphone ne retape pas son code. C'est
-voulu : la borne « mur » plafonne de toute façon la dérive, et un doute sur
-l'heure ferme la porte, il ne l'ouvre pas — exactement la règle de
-l'[ADR 0011](0011-reinitialisation-du-code-parental.md) sur la fraîcheur d'une
-connexion.
+Conséquence : la détection de redémarrage se **falsifie**. L'enfant redémarre,
+règle l'horloge à l'instant où l'uptime porte la bonne valeur, et
+`boottime = heure réglée − uptime` retombe sur la valeur écrite. Le code conclut
+« pas de redémarrage » ; l'écart d'uptime, négatif après un redémarrage, passe la
+borne haute ; l'espace parent s'ouvre sans code, et de façon répétable.
 
-**Et le test doit échouer pour la bonne raison.** Un test de redémarrage qui se
-contente de remettre l'uptime à zéro passe _aussi_ sur l'implémentation trouée :
-il faut lui donner la valeur qui sépare les deux (uptime courant **inférieur** à
-la référence écrite, instant de démarrage déplacé), sinon il ne prouve rien et
-sa réussite rassure à tort.
+Le test censé couvrir ce cas passait, parce qu'il déplaçait l'horloge et l'instant
+de démarrage **séparément** — un état qu'aucun appareil ne peut produire, comme la
+mesure vient de l'établir.
+
+#### La parade, revue, et elle n'est pas la même selon la durée du drapeau
+
+C'est le point sur lequel une lecture rapide se trompera : les trois drapeaux
+n'ont pas le même rapport au redémarrage. `unlocked` **doit** fermer quand
+l'appareil redémarre ; `child` et `childLock` **doivent** survivre un mois,
+redémarrages compris. Un mécanisme unique ne peut donc pas les servir tous.
+
+| Drapeau              | Borne de durée               | Ce qui détecte la fraude            |
+| -------------------- | ---------------------------- | ----------------------------------- |
+| `unlocked` (30 min)  | `mach_continuous_time()`     | le compteur lui-même                |
+| `child`, `childLock` | l'échéance murale (30 jours) | une **marque haute** de l'heure vue |
+
+**`mach_continuous_time()` pour les trente minutes.** Il avance pendant le
+sommeil, ne se règle pas, et **repart de zéro au redémarrage**. Un écart négatif
+entre la valeur écrite et la valeur lue est donc la preuve d'un redémarrage — une
+preuve que le compteur produit lui-même, là où un horodatage mural se fabrique.
+`kern.boottime` disparaît de ce chemin : il n'y servait qu'à détecter ce que ce
+compteur détecte mieux.
+
+**Une marque haute pour les trente jours.** Le temps continu ne peut pas les
+borner, puisqu'un redémarrage légitime le remet à zéro et fermerait un drapeau
+qui doit vivre un mois. On conserve donc la plus grande heure murale jamais
+observée, et tout drapeau se ferme quand l'heure lue lui est antérieure. Trois
+points qui ne sont pas des détails : elle vit **dans le Trousseau**, parce qu'un
+`UserDefaults` s'édite ; elle ne se réécrit qu'au-delà d'une marge, pour ne pas
+écrire à chaque affichage ; et elle est **par appareil et non par compte**, sans
+quoi changer de compte la remettrait à zéro et rouvrirait la porte.
+
+**Conséquence assumée, inchangée : les trente minutes se comptent en temps
+continu, pas en temps mural d'horloge réglable.** Un appareil posé une heure
+consomme bien sa fenêtre, lui — c'est la différence avec `systemUptime`, et c'est
+voulu : un doute sur l'heure ferme la porte, il ne l'ouvre pas, exactement la
+règle de l'[ADR 0011](0011-reinitialisation-du-code-parental.md) sur la fraîcheur
+d'une connexion.
+
+#### Ce que cette section a coûté, et pourquoi c'est écrit ici
+
+Deux erreurs successives, toutes deux par supposition :
+
+1. en décembre, l'ADR ne disait « deux bornes » nulle part, et une lecture
+   littérale a mesuré les trente minutes sur le seul uptime — ce qui rouvrait
+   l'espace parent après un redémarrage ;
+2. la correction de cette erreur a introduit `kern.boottime` **sans vérifier ce
+   qu'il mesure**, et a donc remplacé un trou par un autre, plus difficile à voir.
+
+La règle qui en sort, et qui vaut au-delà de ce fichier : **une primitive du
+système sur laquelle repose un contrôle d'accès se mesure avant d'être employée.**
+Dix minutes ont suffi. Deux audits et une suite de tests verte n'avaient pas
+suffi.
+
+Un test de cette section ne prouve rien s'il ne déplace pas l'horloge et l'instant
+de démarrage **ensemble** : l'appareil ne sait pas les bouger séparément.
 
 `app_now()` n'a rien à voir ici ([ADR 0005](0005-app-now.md)) : ces trente
 minutes ne sont pas une donnée métier, et les décaler ne simulerait rien.
