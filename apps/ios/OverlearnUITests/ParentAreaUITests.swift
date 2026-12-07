@@ -213,6 +213,39 @@ final class ParentAreaUITests: XCTestCase {
 
     // -------------------------------------------- mode enfant et verrou parental
 
+    /**
+     LE TROU QUE LE PARCOURS VOISIN NE VOYAIT PAS.
+
+     Le test suivant fait choisir un profil tout de suite après le bouton
+     « mode enfant », et c'est `selectChild` qui referme le verrou. Entre les
+     deux gestes il y a pourtant un écran, « Qui joue ? » — et c'est là que le
+     téléphone change de mains. Un enfant qui ne choisit rien et touche
+     « Espace parent » entrait SANS CODE pendant les trente minutes du parent.
+
+     Ce test prend ce chemin-là et rien d'autre : bouton, puis la porte.
+     */
+    func testQuitterLEspaceParentReferemeLeVerrouAvantTouteSelection() {
+        let app = launch()
+        _ = waitFor(app, "ecran-qui-joue")
+
+        waitFor(app, "bouton-espace-parent").tap()
+        _ = waitFor(app, "ecran-verrou")
+        typePin(app, rightPin)
+        waitFor(app, "bouton-valider-code").tap()
+        _ = waitFor(app, "ecran-espace-parent")
+
+        XCTAssertTrue(scrollTo(app, element(app, "bouton-mode-enfant")))
+        element(app, "bouton-mode-enfant").tap()
+        _ = waitFor(app, "ecran-qui-joue")
+
+        // AUCUN PROFIL N'EST CHOISI. On revient directement à la porte.
+        waitFor(app, "bouton-espace-parent").tap()
+        _ = waitFor(app, "ecran-verrou")
+        XCTAssertFalse(
+            element(app, "ecran-espace-parent").waitForExistence(timeout: 2),
+            "l'espace parent s'est ouvert sans code après le bouton mode enfant")
+    }
+
     func testEntrerEnModeEnfantReferemeLEspaceParent() {
         let app = launch()
         _ = waitFor(app, "ecran-qui-joue")

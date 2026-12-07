@@ -105,6 +105,11 @@ struct ParentFlowView: View {
             ParentAreaView(
                 user: user, session: session, translations: translations, store: store
             ) {
+                // LE VERROU SE REFERME ICI, PAS AU CHOIX DU PROFIL. Sans cet
+                // appel, l'enfant qui reçoit le téléphone touche « espace
+                // parent » depuis « qui joue ? » et entre sans code, dans la
+                // fenêtre de trente minutes du parent (ADR 0050).
+                store.leaveParentArea()
                 surface = .picker
             }
         case .pinGate(let next):

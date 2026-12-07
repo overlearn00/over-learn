@@ -52,6 +52,7 @@ code.
 | Code faux, ou code bloqué (OL001)         | `PinGateView`                                | —               | —                 | —                                                        |
 | Code changé (code actuel exigé)           | `ChangePinView` → `changePin`                | —               | **ouvert 30 min** | **fermé**                                                |
 | Code remplacé après connexion fraîche     | `ForgotPinView` → `resetPin`                 | —               | **ouvert 30 min** | **fermé**                                                |
+| Bouton « mode enfant » (quitter l'espace) | `ParentAreaView` → `leaveParentArea`         | —               | **refermé**       | —                                                        |
 | Profil choisi dans « Qui joue ? »         | `ChildPickerView` → `selectChild`            | **ce profil**   | **refermé**       | **posé 30 j**                                            |
 | Profil refusé par la base (autre famille) | `selectChild`                                | —               | —                 | —                                                        |
 | Sortie du mode enfant                     | `ChildModeView`                              | —               | —                 | — (la porte du code suit, et c'est **elle** qui referme) |
@@ -60,11 +61,27 @@ code.
 | Mot de passe changé                       | `SettingsView` → `changePassword`            | —               | —                 | —                                                        |
 | Déconnexion                               | `ParentAreaView`                             | **tout effacé** | **tout effacé**   | **tout effacé**                                          |
 | Reconnexion volontaire (OL004)            | `DeleteAccountCard` → `signOutForFreshLogin` | **tout effacé** | **tout effacé**   | **tout effacé**                                          |
-| Compte supprimé                           | `DeleteAccountCard` → `deleteAccount`        | **tout effacé** | **tout effacé**   | **tout effacé**                                          |
-| Redémarrage de l'appareil                 | —                                            | —               | **fermé**         | —                                                        |
-| Horloge reculée                           | —                                            | **fermé**       | sans effet        | **fermé**                                                |
-| 30 minutes d'appareil allumé              | —                                            | —               | **fermé**         | —                                                        |
-| 30 jours passés                           | —                                            | **fermé**       | **fermé**         | **fermé**                                                |
+
+**La ligne « Bouton mode enfant » manquait, et son absence a coûté le verrou.**
+Le bouton rendait la main à l'enfant en changeant d'écran, sans toucher au
+drapeau : l'espace parent restait ouvert pour ses trente minutes restantes.
+L'enfant arrivait sur « Qui joue ? », touchait « Espace parent » et entrait
+**sans code** — adresse du compte, prénoms, niveaux, métriques, badges,
+abonnement, et de quoi écrire le nom affiché et la langue.
+
+Le verrou se referme désormais **au départ**, et non au choix du profil. Les
+deux moments ne sont pas le même : entre eux, le téléphone change de mains.
+Fermer tôt coûte un code à retaper au parent qui se ravise ; fermer tard coûte
+l'espace parent en entier.
+
+Et la leçon sur ce tableau lui-même : **une transition absente du tableau est
+une transition que personne ne relève.** Le trou ne se voyait pas en lisant
+l'écran, il se voyait en cherchant la ligne qui aurait dû exister ici.
+| Compte supprimé | `DeleteAccountCard` → `deleteAccount` | **tout effacé** | **tout effacé** | **tout effacé** |
+| Redémarrage de l'appareil | — | — | **fermé** | — |
+| Horloge reculée | — | **fermé** | sans effet | **fermé** |
+| 30 minutes d'appareil allumé | — | — | **fermé** | — |
+| 30 jours passés | — | **fermé** | **fermé** | **fermé** |
 
 ## Deux horloges, et pourquoi elles ne sont pas la même
 

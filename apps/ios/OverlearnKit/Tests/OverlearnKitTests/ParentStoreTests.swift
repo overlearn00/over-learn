@@ -292,6 +292,21 @@ struct ParentStoreTests {
         #expect(!store.parentIsUnlocked)
     }
 
+    @Test("QUITTER L'ESPACE PARENT REFERME LE VERROU, sans attendre le choix d'un profil")
+    func leavingParentAreaLocks() async {
+        let (store, _, _) = makeStore()
+        #expect(await store.verifyPin("1234"))
+        #expect(store.parentIsUnlocked)
+
+        // Le bouton « mode enfant ». Avant le correctif, il changeait d'écran
+        // et rien d'autre : l'enfant revenait sur « qui joue ? », touchait
+        // « espace parent » et entrait SANS CODE pendant les trente minutes
+        // restantes. Le verrou se referme au départ, pas au choix du profil —
+        // entre les deux, le téléphone a changé de mains.
+        store.leaveParentArea()
+        #expect(!store.parentIsUnlocked)
+    }
+
     @Test("un code bon ouvre la porte et relâche le marqueur « mode enfant »")
     func rightPinUnlocksAndReleases() async {
         let (store, _, _) = makeStore()

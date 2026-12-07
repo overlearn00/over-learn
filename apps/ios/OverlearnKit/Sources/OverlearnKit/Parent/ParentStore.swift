@@ -431,6 +431,27 @@ public final class ParentStore {
         return true
     }
 
+    /**
+     QUITTER L'ESPACE PARENT REFERME LE VERROU, TOUT DE SUITE.
+
+     Le bouton « mode enfant » rendait la main à l'enfant en changeant d'écran
+     et rien d'autre : `parentUnlocked` vivait ses trente minutes restantes.
+     L'enfant arrivait sur « qui joue ? », touchait « espace parent » et
+     entrait SANS CODE — adresse du compte, prénoms, niveaux, métriques,
+     abonnement, et de quoi écrire le nom affiché.
+
+     `enterChildMode` referme bien le verrou, mais il n'est appelé que quand
+     l'enfant CHOISIT un profil. Entre le bouton et ce choix, la fenêtre restait
+     ouverte — et c'est exactement là que le téléphone change de mains.
+
+     Le verrou se referme donc au départ, sans attendre le choix : fermer tôt ne
+     coûte qu'un code à retaper au parent qui se ravise, là où fermer tard
+     coûte l'espace parent en entier.
+     */
+    public func leaveParentArea() {
+        flags.lockParentArea()
+    }
+
     // ----------------------------------------------------------- les réglages
 
     public func updateProfile(displayName: String, locale: String) async -> Bool {
