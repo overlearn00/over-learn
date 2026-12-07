@@ -103,7 +103,8 @@ const CONSOMMATEURS = [
   // le `:` d'un ternaire étaient lus comme des arguments de clé — deux cris
   // pour du code juste.
   {
-    motif: /(?<=[(,]\s*)(?:key|titleKey|introKey|errorKey|noticeKey|reasonKey|labelKey|statusKey)\s*:\s*/g,
+    motif:
+      /(?<=[(,]\s*)(?:key|titleKey|introKey|errorKey|noticeKey|reasonKey|labelKey|statusKey)\s*:\s*/g,
     quoi: 'argument de clé',
   },
 ];
