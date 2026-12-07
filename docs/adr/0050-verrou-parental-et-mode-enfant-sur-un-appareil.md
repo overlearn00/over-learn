@@ -1,6 +1,8 @@
 # ADR 0050 — Verrou parental et mode enfant sur un appareil : trois drapeaux dans le Trousseau
 
-**Date :** 2026-11-29 · **Statut :** accepté · **Phase :** I0
+**Date :** 2026-11-29 · **Statut :** accepté · **Phase :** I0 ·
+**Amendé le 2026-12-07** (section « Une régression franche par rapport au web,
+et sa parade » : les deux bornes de la fenêtre de trente minutes)
 
 ## Contexte
 
@@ -36,11 +38,11 @@ protège.
 **Trois entrées dans le Trousseau (Keychain)**, qui reprennent exactement les
 trois rôles ci-dessus, et **aucune signature**.
 
-| Entrée                   | Contenu                                                            |
-| ------------------------ | ------------------------------------------------------------------ |
-| `fr.overlearn.child`     | identifiant du profil + identifiant du compte + échéance           |
-| `fr.overlearn.unlocked`  | identifiant du compte + échéance (30 min) + référence de démarrage |
-| `fr.overlearn.childLock` | identifiant du compte + échéance                                   |
+| Entrée                   | Contenu                                                                              |
+| ------------------------ | ------------------------------------------------------------------------------------ |
+| `fr.overlearn.child`     | identifiant du profil + identifiant du compte + échéance                             |
+| `fr.overlearn.unlocked`  | identifiant du compte + échéance (30 min) + référence d'éveil + instant de démarrage |
+| `fr.overlearn.childLock` | identifiant du compte + échéance                                                     |
 
 Attributs, et chacun répond à une menace précise :
 
@@ -107,13 +109,49 @@ Sur le web, la date d'expiration du cookie est vérifiée **par le serveur**, su
 son horloge. Sur un appareil, c'est l'horloge de l'appareil — qu'un enfant peut
 reculer dans les Réglages pour prolonger les trente minutes.
 
-Parade retenue, et elle est suffisante : l'entrée `unlocked` garde **aussi** une
-référence au démarrage de l'appareil (`ProcessInfo.processInfo.systemUptime`
-rapporté à l'instant de l'écriture). Si l'appareil a redémarré, ou si l'horloge a
-reculé par rapport à la référence, **le verrou est considéré fermé** et le code
-est redemandé. Un doute sur l'heure ferme la porte, il ne l'ouvre pas — c'est
-exactement la règle de l'[ADR 0011](0011-reinitialisation-du-code-parental.md)
-sur la fraîcheur d'une connexion.
+Parade retenue : l'entrée `unlocked` garde **deux** bornes, et **les deux doivent
+tenir** pour que le verrou soit considéré ouvert.
+
+| Borne     | Ce qui est écrit                                                        | Ce qu'elle arrête                   |
+| --------- | ----------------------------------------------------------------------- | ----------------------------------- |
+| **mur**   | l'échéance (écriture + 30 min), comparée à `Date()`                     | le temps qui passe normalement      |
+| **éveil** | `ProcessInfo.processInfo.systemUptime` à l'écriture, comparé à l'actuel | l'horloge reculée dans les Réglages |
+
+S'y ajoute une **détection de redémarrage** : l'instant de démarrage réel de
+l'appareil (`sysctlbyname("kern.boottime")`), relevé à l'écriture et comparé au
+relevé courant. S'il a bougé, l'appareil a redémarré et **le verrou est fermé**.
+
+**C'est un ET, pas un OU, et c'est tout le sujet de cette section.** Chacune des
+deux bornes, prise seule, se contourne :
+
+- **le mur seul** se contourne en reculant l'horloge dans les Réglages — c'est la
+  régression que cette section existe pour fermer ;
+- **l'éveil seul** se contourne en **redémarrant**. L'uptime repart de zéro : un
+  verrou écrit à 1 800 s d'uptime, un redémarrage, puis dix secondes d'activité,
+  donnent un écart _négatif_. Lu comme « moins de trente minutes se sont
+  écoulées », il rouvre l'espace parent sans code, de façon répétable. Et la
+  détection de redémarrage **ne peut pas se déduire de ce même compteur** : après
+  un redémarrage, l'uptime courant est _petit_, pas incohérent. Seul
+  `kern.boottime` dit qu'on n'est plus dans la même session de démarrage.
+
+Cette erreur a été commise sur la branche de I2, en décembre, parce que l'ADR ne
+disait « deux bornes » nulle part : le texte de novembre parlait d'« une
+référence au démarrage » et laissait croire qu'elle remplaçait l'échéance. Elle
+est écrite ici pour que la prochaine lecture ne la refasse pas.
+
+**Conséquence assumée : les trente minutes se comptent en temps éveillé, pas en
+temps mural.** Un appareil posé une heure, écran éteint, ne consomme presque pas
+la fenêtre, et le parent qui reprend son téléphone ne retape pas son code. C'est
+voulu : la borne « mur » plafonne de toute façon la dérive, et un doute sur
+l'heure ferme la porte, il ne l'ouvre pas — exactement la règle de
+l'[ADR 0011](0011-reinitialisation-du-code-parental.md) sur la fraîcheur d'une
+connexion.
+
+**Et le test doit échouer pour la bonne raison.** Un test de redémarrage qui se
+contente de remettre l'uptime à zéro passe _aussi_ sur l'implémentation trouée :
+il faut lui donner la valeur qui sépare les deux (uptime courant **inférieur** à
+la référence écrite, instant de démarrage déplacé), sinon il ne prouve rien et
+sa réussite rassure à tort.
 
 `app_now()` n'a rien à voir ici ([ADR 0005](0005-app-now.md)) : ces trente
 minutes ne sont pas une donnée métier, et les décaler ne simulerait rien.
@@ -178,6 +216,11 @@ portage ne la rend ni plus forte ni plus faible ; il la met au bon endroit.
 - **Trois entrées de Trousseau, pas une.** Les fusionner en un seul objet JSON
   ferait disparaître la différence de **durée** entre les trente minutes du
   verrou et le mois du choix de profil, qui est une décision de produit.
+- **Les deux bornes du verrou sont un ET.** Toute lecture du drapeau `unlocked`
+  vérifie l'échéance **et** l'éveil **et** l'instant de démarrage ; un seul de
+  ces trois contrôles suffit à fermer, aucun ne suffit à ouvrir. Simplifier cette
+  conjonction « parce que l'autre borne la couvre » rouvre l'espace parent sans
+  code.
 - La déconnexion, la suppression du compte et le changement de compte effacent
   les trois entrées. Un oubli ici laisserait le verrou ouvert pour le compte
   suivant sur le même appareil — c'est déjà écrit dans `signOutAction`, et c'est
