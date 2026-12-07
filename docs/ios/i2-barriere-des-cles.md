@@ -114,3 +114,90 @@ Et la ligne de succès **nomme** les fichiers écartés (« 1 fichier généré 
 Tokens.swift »), comme chaque exception de `cles-dynamiques.json` porte sa
 raison. Une exclusion qu'on lit à chaque exécution est une exclusion qu'on peut
 contester.
+
+---
+
+# Révision du 8 décembre — la règle est inversée, et l'exclusion ne se déclare plus
+
+Un relecteur neuf a traversé cette barrière avec **cinq écritures**, sortie 0 et
+compte littéral inchangé à 176. Aucune n'a même été **vue** :
+
+| L'écriture                  | Pourquoi elle passait                                |
+| --------------------------- | ---------------------------------------------------- |
+| `"\(famille).titre.x"`      | interpolation EN TÊTE : aucun préfixe à comparer     |
+| `"licences" + ".chapeau.x"` | concaténation : ni littéral entier, ni interpolation |
+| `"licences\(x).chapeau"`    | interpolation après un segment sans point            |
+| `"Licences.chapeau.x"`      | majuscule initiale : la forme exigeait `[a-z]`       |
+| `"mes_licences.chapeau.x"`  | `_` dans le premier segment : même raison            |
+
+Et une sixième, la moins chère de toutes : **coller la ligne
+`// GÉNÉRÉ depuis … — ne pas éditer.`** en tête d'une vue écrite à la main la
+sortait de la surveillance. Le resserrement du marqueur sur la ligne entière
+n'y changeait rien : **rien ne vérifiait qu'un générateur l'avait produite.**
+
+## Ce qui a changé, et pourquoi c'était structurel
+
+Chercher des chaînes qui **ressemblent** à une clé, c'est accepter d'avance tout
+ce qui n'y ressemble pas. La liste ci-dessus n'est pas une liste de bogues :
+c'est la même erreur, écrite cinq fois.
+
+La barrière part donc maintenant des **endroits qui consomment une clé** —
+`translator(…)` et les arguments nommés `key:`, `titleKey:`, `introKey:`,
+`errorKey:`, `noticeKey:`, `reasonKey:`, `labelKey:`, `statusKey:` — et exige de
+chacun que son argument soit vérifiable :
+
+- **un littéral simple** → il doit exister dans le repli embarqué ;
+- **une chaîne interpolée** → son préfixe doit être déclaré ;
+- **une concaténation (`+`)** → refusée, toujours : aucune des deux
+  vérifications ne peut la suivre ;
+- **un identifiant** → il doit être déclaré dans `cles-dynamiques.json`, avec ce
+  qui le produit et pourquoi c'est vérifiable ailleurs.
+
+**La règle de forme reste**, et c'est important : l'inversion **ajoute**, elle
+ne remplace pas. La retirer perdrait les **tables de clés** —
+`ErrorKeys.swift` écrit `static let generic = "error.generic"` et une table
+`authCodes` entière, qui ne sont des arguments de personne.
+
+**L'exclusion des fichiers générés se fait par chemin**, contre une liste fermée
+d'une seule entrée aujourd'hui (`Tokens.swift`), et cette liste est elle-même
+vérifiée : un chemin déclaré qui n'existe plus fait échouer la barrière, pour
+qu'une exclusion ne survive pas au fichier qu'elle couvrait. **Un garde qui
+croit ce que le gardé déclare n'est pas un garde.**
+
+De même, une **indirection déclarée mais employée nulle part** fait échouer :
+une déclaration morte est une porte ouverte que personne ne saura refermer.
+
+## Les deux pièges de l'inversion, et comment ils sont traités
+
+Une barrière qui crie à tort finit désactivée, donc deux formes justes ont dû
+être reconnues plutôt que réclamées :
+
+1. **Le ternaire de littéraux.** `translator(c ? "a.b" : "a.c")` cite **deux**
+   clés, et les deux sont vérifiées. Seules les branches comptent : la condition
+   peut comparer une chaîne qui n'est pas une clé (`status == "canceled"`), et
+   l'exiger en base serait un cri sur du code juste. Le ternaire s'écrit souvent
+   sur deux lignes, donc la lecture d'un argument ne s'arrête plus à la fin de
+   ligne — la parenthèse fermante borne, puisqu'on compte la profondeur.
+2. **Les passe-plats.** `titleKey` et `introKey` sont des paramètres de
+   composants réutilisables : un composant ne connaît jamais sa clé, c'est
+   **l'appel** qui la fournit, et c'est cet appel que la barrière vérifie.
+
+## La preuve, rejouée
+
+Les six écritures, posées une par une dans un fichier du périmètre :
+
+```
+  ✓ refusé : interpolation en tête
+  ✓ refusé : concaténation
+  ✓ refusé : interpolation sans point devant
+  ✓ refusé : majuscule initiale
+  ✓ refusé : souligné dans le premier segment
+  ✓ refusé : en-tête GÉNÉRÉ collé à la main
+refusés : 6 / 6
+arbre réel : vert
+```
+
+Sortie sur l'arbre réel : **134 clés distinctes** (176 littéraux de forme,
+132 arguments de site d'appel) et 3 clés fabriquées. Le compte est désormais en
+clés **distinctes** : les deux passes se recoupent, et additionner leurs
+occurrences aurait doublé le chiffre sans que rien de plus n'ait été vérifié.
