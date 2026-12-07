@@ -76,9 +76,41 @@ premier faux positif. La barrière vit donc dans `pnpm verify` et dans la CI, o�
 elle tourne pour **toute** modification, y compris celles qui ne compilent pas
 l'application — et où personne ne peut la contourner d'un clic.
 
-## Ce qu'elle ne garantit pas
+## Ce que la barrière ne voit pas
 
-Elle ne voit pas une clé passée en **variable** (`translator(cle)` où `cle` est
-calculée ailleurs qu'avec un préfixe déclaré). Le projet n'en a aucune
-aujourd'hui, et les deux familles de clés construites sont déclarées. C'est la
-limite à connaître si quelqu'un en écrit une.
+Deux formes lui échappent, et il vaut mieux les écrire que les découvrir en
+Release.
+
+1. **Une clé passée en variable** : `translator(cle)`, où `cle` est calculée
+   ailleurs que sous un préfixe déclaré. Le projet n'en a aucune aujourd'hui.
+2. **Une clé assemblée par concaténation** : `translator("parent." + suffixe)`.
+   Elle passe entre les deux expressions — `FORME_DE_CLE` veut une chaîne
+   complète, et la détection des clés fabriquées veut une interpolation
+   (`\(`).
+
+D'où la consigne, qui tient en une ligne : **une clé se cite en entier, ou
+s'interpole ; jamais par `+`.** Une clé interpolée reste surveillée, parce que
+son préfixe doit être déclaré ; une clé concaténée ne l'est pas du tout.
+
+## Les deux exemplaires du repli
+
+L'application embarque `OverlearnKit/Sources/OverlearnKit/Resources/fallback.fr.json` ;
+le web lit celui de `packages/i18n`. La barrière lit **l'exemplaire embarqué**,
+celui qui peut laisser un écran muet, et **échoue si les deux diffèrent**.
+
+`pnpm ios:sync` tient déjà cette égalité, mais le travail `quality` de la CI
+n'appelle que `pnpm guards` : sans ce contrôle, la garantie reposerait en CI sur
+une hypothèse que rien ne vérifie, et un exemplaire iOS périmé passerait au
+vert. Une barrière doit mesurer la chose qu'elle protège, pas sa copie.
+
+## L'exclusion des fichiers générés se voit
+
+Le marqueur est la **ligne entière** que les générateurs écrivent
+(`// GÉNÉRÉ depuis <source> — ne pas éditer.`, dans les cinq premières lignes),
+et non le mot « GÉNÉRÉ » seul : un fichier écrit à la main dont l'en-tête
+parlerait du générateur sortirait sinon du champ en silence.
+
+Et la ligne de succès **nomme** les fichiers écartés (« 1 fichier généré ignoré :
+Tokens.swift »), comme chaque exception de `cles-dynamiques.json` porte sa
+raison. Une exclusion qu'on lit à chaque exécution est une exclusion qu'on peut
+contester.

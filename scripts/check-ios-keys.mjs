@@ -39,7 +39,25 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 
 const racine = path.resolve(import.meta.dirname, '..');
-const REPLI = path.join(racine, 'packages/i18n/fallback.fr.json');
+/**
+ * LE REPLI QUI COMPTE EST CELUI QUE L'APPLICATION EMBARQUE.
+ *
+ * Il y a deux exemplaires du repli français : celui du paquet partagé
+ * (`packages/i18n`) et celui des ressources d'`OverlearnKit`. Le second est le
+ * seul que l'application lit à l'exécution, donc le seul qui puisse laisser un
+ * écran muet — une barrière doit mesurer la chose qu'elle protège, pas sa
+ * copie.
+ *
+ * Les deux sont tenus égaux par `pnpm ios:sync`, mais le travail `quality` de
+ * la CI n'appelle que `pnpm guards`. Cette barrière vérifie donc elle-même
+ * l'égalité : sans cela, sa garantie reposerait en CI sur une hypothèse que
+ * rien ne contrôle, et un exemplaire iOS périmé passerait au vert.
+ */
+const REPLI = path.join(
+  racine,
+  'apps/ios/OverlearnKit/Sources/OverlearnKit/Resources/fallback.fr.json',
+);
+const REPLI_PARTAGE = path.join(racine, 'packages/i18n/fallback.fr.json');
 const DECLARATION = path.join(racine, 'apps/ios/cles-dynamiques.json');
 const SOURCES = ['apps/ios/Overlearn', 'apps/ios/OverlearnKit/Sources'];
 
@@ -55,11 +73,23 @@ const CLE_FABRIQUEE = /"([a-z][A-Za-z0-9.]*)\\\(/g;
  * et ses littéraux (`surface.page`, `avatar.skin.1`) sont des NOMS DE TOKENS,
  * pas des clés de texte. Sans cette exclusion la barrière criait soixante fois
  * à tort au premier essai — et une barrière qui crie à tort est une barrière
- * que quelqu'un désactive. La règle ne nomme aucun chemin : elle lit l'en-tête
- * que tous les générateurs du dépôt écrivent.
+ * que quelqu'un désactive. La règle ne nomme aucun chemin : elle reconnaît
+ * l'en-tête que les générateurs du dépôt écrivent réellement.
+ *
+ * LA LIGNE ENTIÈRE, ET NON LE MOT SEUL. Un fichier écrit à la main dont un
+ * commentaire d'en-tête parlerait du générateur sortirait du champ en silence
+ * si le mot « GÉNÉRÉ » suffisait. Le marqueur est donc la ligne complète des
+ * générateurs (`// GÉNÉRÉ depuis <source> — ne pas éditer.`), en première
+ * position du fichier.
+ *
+ * ET L'EXCLUSION SE VOIT. Les fichiers écartés sont NOMMÉS à chaque exécution,
+ * comme les exceptions de `cles-dynamiques.json` portent leur raison : une
+ * exclusion qu'on lit est une exclusion qu'on peut contester.
  */
+const EN_TETE_GENERE = /^\s*(?:\/\/|\/\*|#)\s*GÉNÉRÉ depuis .+ — ne pas éditer\./m;
+
 function estGenere(source) {
-  return source.slice(0, 400).includes('GÉNÉRÉ');
+  return EN_TETE_GENERE.test(source.split('\n').slice(0, 5).join('\n'));
 }
 
 function fichiersSwift(dossier) {
@@ -75,12 +105,25 @@ function fichiersSwift(dossier) {
   return trouves;
 }
 
-const repli = JSON.parse(readFileSync(REPLI, 'utf8'));
+const repliBrut = readFileSync(REPLI, 'utf8');
+const repli = JSON.parse(repliBrut);
 const declaration = JSON.parse(readFileSync(DECLARATION, 'utf8'));
 const prefixes = declaration.prefixesDynamiques ?? [];
 const pasDesCles = new Set((declaration.pasDesCles ?? []).map((entree) => entree.valeur));
 
 const fautes = [];
+
+// 0. LES DEUX EXEMPLAIRES DU REPLI DOIVENT ÊTRE LE MÊME TEXTE. L'application
+//    lit celui des ressources, le web celui du paquet ; s'ils divergent, un
+//    écran peut partir muet alors que le repli partagé, lui, porte la clé.
+if (repliBrut !== readFileSync(REPLI_PARTAGE, 'utf8')) {
+  fautes.push(
+    `les deux exemplaires du repli français diffèrent : ` +
+      `${path.relative(racine, REPLI)} n'est pas ${path.relative(racine, REPLI_PARTAGE)}. ` +
+      `C'est celui des ressources que l'application embarque — relancer pnpm i18n:pull, ` +
+      `qui écrit les deux depuis la base.`,
+  );
+}
 
 // 1. LA DÉCLARATION D'ABORD. Un préfixe mort, une exception sans raison : la
 //    barrière se vide d'elle-même si on ne regarde pas son propre fichier.
@@ -143,12 +186,16 @@ for (const entree of declaration.pasDesCles ?? []) {
 //    doivent tomber sous un préfixe déclaré.
 let litterales = 0;
 let fabriquees = 0;
+const generesIgnores = [];
 
 for (const dossier of SOURCES) {
   for (const fichier of fichiersSwift(path.join(racine, dossier))) {
     const source = readFileSync(fichier, 'utf8');
     const relatif = path.relative(racine, fichier);
-    if (estGenere(source)) continue;
+    if (estGenere(source)) {
+      generesIgnores.push(path.basename(fichier));
+      continue;
+    }
 
     for (const [, cle] of source.matchAll(FORME_DE_CLE)) {
       if (pasDesCles.has(cle)) continue;
@@ -185,7 +232,13 @@ if (fautes.length > 0) {
   process.exit(1);
 }
 
+const ignores =
+  generesIgnores.length > 0
+    ? ` ${generesIgnores.length} fichier(s) généré(s) ignoré(s) : ${generesIgnores.sort().join(', ')}.`
+    : ' Aucun fichier généré ignoré.';
+
 console.log(
   `Barrière « clés iOS » : ${litterales} clés citées et ${fabriquees} clés fabriquées, ` +
-    `toutes couvertes par le repli français (${Object.keys(repli).length} textes).`,
+    `toutes couvertes par le repli embarqué (${Object.keys(repli).length} textes), ` +
+    `identique à celui du paquet partagé.${ignores}`,
 );
