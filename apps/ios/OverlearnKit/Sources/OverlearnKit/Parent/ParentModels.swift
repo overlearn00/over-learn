@@ -209,8 +209,14 @@ public struct LegalDocument: Decodable, Sendable, Equatable {
 
  `loginAgeSeconds` est l'âge de la connexion PAR MOT DE PASSE, mesuré par la
  base sur l'horloge réelle (ADR 0005 : ce n'est pas une donnée métier, et un
- compte de test ne doit pas pouvoir rajeunir sa connexion). L'application ne le
- compare donc à rien : elle lit `canReset`, que la base a rempli.
+ compte de test ne doit pas pouvoir rajeunir sa connexion).
+
+ LA BASE NE REND PAS DE `canReset` : c'est l'âge qu'elle rend, et la comparaison
+ aux trois cents secondes se fait ici, comme sur le web. Elle ne décide rien —
+ elle choisit seulement QUEL ÉCRAN montrer, celui qui remplace le code ou celui
+ qui propose de se reconnecter. Le refus, lui, reste celui de la base : elle
+ relit l'âge dans le jeton signé et lève OL004. Un client qui mentirait ici
+ n'obtiendrait qu'un écran et un refus.
  */
 public struct PinState: Decodable, Sendable, Equatable {
     public let hasPin: Bool

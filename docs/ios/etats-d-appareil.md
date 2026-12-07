@@ -19,8 +19,8 @@ et un ordinateur. Code :
 | Drapeau                | Service                  | Durée      | Ce qu'il contient                                                                                               |
 | ---------------------- | ------------------------ | ---------- | --------------------------------------------------------------------------------------------------------------- |
 | Profil qui joue        | `fr.overlearn.child`     | 30 jours   | l'**identifiant** du profil, l'identifiant du compte, l'échéance, la référence de démarrage, la date d'écriture |
-| Espace parent ouvert   | `fr.overlearn.unlocked`  | 30 minutes | idem, valeur `"1"`                                                                                              |
-| Un enfant a eu la main | `fr.overlearn.childLock` | 30 jours   | idem, valeur `"1"`                                                                                              |
+| Espace parent ouvert   | `fr.overlearn.unlocked`  | 30 minutes | idem, valeur `"ok"`                                                                                             |
+| Un enfant a eu la main | `fr.overlearn.childLock` | 30 jours   | idem, valeur `"engaged"`                                                                                        |
 
 **Aucun prénom d'enfant n'est écrit sur l'appareil** : un identifiant, et la
 base rend le prénom. C'est la règle « prénom + niveau, rien d'autre » appliquée
@@ -68,37 +68,66 @@ code.
 
 ## Deux horloges, et pourquoi elles ne sont pas la même
 
-Corrigé le **2026-12-03**, après audit. Les trois drapeaux ne mesurent pas leur
-échéance sur la même horloge, et les confondre rouvre un trou précis.
+Corrigé le **2026-12-03**, puis **re-corrigé le 2026-12-07** — la première
+version fermait un trou en en ouvrant un plus large. Les deux sont décrits ici,
+parce que le second est le genre d'erreur qu'on refait.
 
-**L'espace parent (trente minutes) se mesure sur le TEMPS DEPUIS LE DÉMARRAGE,
-et pas du tout sur l'horloge murale.** L'horloge murale se règle à la main dans
-les Réglages, et il suffisait de la reculer **sans franchir l'instant de
+### Le verrou parental répond à DEUX bornes, et la plus courte gagne
+
+**L'uptime empêche de prolonger.** L'horloge murale se règle à la main dans les
+Réglages, et il suffisait de la reculer **sans franchir l'instant de
 l'écriture** pour repartir :
 
 - 10 h 00 — le code est tapé. Échéance : 10 h 30.
 - 10 h 25 — l'enfant ramène l'horloge à 10 h 05.
 - 10 h 05 est encore **après** 10 h 00, donc le contrôle « l'horloge a-t-elle
-  reculé avant l'écriture ? » se taisait ; l'uptime n'avait pas reculé non plus.
-  Le verrou repartait pour vingt-cinq minutes, **autant de fois qu'on voulait**.
+  reculé avant l'écriture ? » se taisait. Le verrou repartait pour vingt-cinq
+  minutes, **autant de fois qu'on voulait**.
 
-Depuis la correction, ni `expiresAt` ni l'heure courante n'interviennent pour ce
-drapeau : il est fermé si l'uptime a reculé (redémarrage) ou s'il a dépassé
-trente minutes. Reculer l'horloge ne referme plus la porte — elle devient
-simplement **sans prise**, ce qui est plus fort : on ne peut plus rien y gagner.
+**L'échéance murale, elle, borne tout.** La première correction l'avait
+retirée, en croyant l'uptime suffisant. Il ne l'était pas : l'uptime **repart de
+zéro** à chaque démarrage, donc il repasse par la valeur enregistrée à
+l'écriture, et là l'entrée redevenait valide pour trente minutes de plus.
 
-**Les deux drapeaux de trente jours gardent l'horloge murale**, parce qu'ils
-doivent survivre à un redémarrage — un uptime repart de zéro et les effacerait
-tous les soirs. Ce qui les protège est un **recoupement** : si le temps écoulé
-sur l'horloge est nettement inférieur au temps écoulé sur l'uptime, l'horloge a
-été reculée, et le drapeau se referme. Après un redémarrage, ce recoupement
-n'est plus calculable et on retombe sur l'horloge seule. C'est acceptable, et
-l'ADR 0050 le dit déjà : ces deux drapeaux gardent un **usage**, pas une donnée
-— les forger ne fait approcher aucune donnée de plus, la RLS les tient.
+- le parent tape le code dix minutes après un démarrage ;
+- l'enfant éteint le téléphone — **éteindre ne demande aucun code** — et le
+  rallume ;
+- dix minutes plus tard il ouvre l'application et touche « espace parent » :
+  c'était **ouvert, sans code**. Et le même enchaînement arrive tout seul : un
+  téléphone rangé quinze jours puis rallumé rouvrait l'espace parent.
 
-C'est aussi pourquoi un redémarrage **ne referme plus** le marqueur « un enfant
-a eu la main » : le refermer là le rendait effaçable par un simple
-redémarrage — l'inverse de ce qu'il garde.
+Les deux bornes sont donc en ET, et c'est la plus courte qui ferme.
+
+### Le redémarrage se détecte par `kern.boottime`, et pas autrement
+
+L'instant de démarrage du système est écrit dans la charge et comparé à la
+lecture, à cinq secondes près : différent → fermé. C'est la lettre de l'ADR
+0050, et c'est la seule mesure qui ne revienne jamais sur ses pas.
+
+**Ne pas remplacer par `now - uptime`.** `ProcessInfo.systemUptime` compte le
+temps **éveillé**, pas le temps écoulé : chaque mise en veille creuse l'écart
+entre les deux. Un verrou qui s'y fierait se refermerait à chaque fois que
+l'écran s'éteint, et le parent retaperait son code toute la journée.
+
+Même raison pour l'autre moitié : **les trente minutes d'uptime sont du temps
+éveillé**. Un téléphone posé sur la table en veille ne les consomme pas — ce
+qui, seul, laisserait la fenêtre ouverte bien plus de trente minutes de temps
+réel. C'est l'échéance murale qui ferme ce cas-là. Encore les deux bornes.
+
+### Les deux drapeaux de trente jours gardent l'horloge murale
+
+Ils doivent survivre à un redémarrage : un uptime qui repart de zéro les
+effacerait tous les soirs. Ce qui les protège est un **recoupement** — si le
+temps écoulé sur l'horloge est nettement inférieur au temps écoulé sur l'uptime,
+l'horloge a été reculée, et le drapeau se referme. Après un redémarrage, ce
+recoupement n'est plus calculable et on retombe sur l'horloge seule. C'est
+acceptable, et l'ADR 0050 le dit déjà : ces deux drapeaux gardent un **usage**,
+pas une donnée — les forger ne fait approcher aucune donnée de plus, la RLS les
+tient.
+
+C'est aussi pourquoi un redémarrage **ne referme pas** le marqueur « un enfant a
+eu la main » : le refermer là le rendait effaçable par un simple redémarrage,
+l'inverse de ce qu'il garde.
 
 ## Les cinq points que le tableau tranche
 

@@ -53,14 +53,24 @@ public enum DeviceFlagKind: String, CaseIterable, Sendable {
      vérifient PAS pareil. Fusionner les deux chemins rouvrirait un trou ; ce
      qui suit dit lequel.
 
-     `parentUnlocked` se mesure sur le **temps depuis le démarrage**, et pas du
-     tout sur l'horloge murale. Raison : l'horloge murale se règle à la main
-     dans les Réglages, et un recul DANS la fenêtre suffisait à la prolonger —
+     `parentUnlocked` répond à DEUX bornes, et la plus courte gagne : le temps
+     depuis le démarrage **et** l'échéance sur l'horloge murale.
+
+     L'uptime est là parce que l'horloge murale se règle à la main dans les
+     Réglages, et qu'un recul DANS la fenêtre suffisait à la prolonger —
      10 h 00 le code est tapé, 10 h 25 l'horloge revient à 10 h 05, et le verrou
-     repart pour vingt-cinq minutes, autant de fois qu'on veut. L'uptime, lui,
-     ne se règle pas : il n'avance que d'une façon, et un redémarrage le fait
-     reculer, ce qui referme — comportement déjà voulu, donc rien n'est perdu.
-     C'est l'énoncé exact de l'ADR 0050 : « la référence, c'est le démarrage ».
+     repartait pour vingt-cinq minutes, autant de fois qu'on veut. L'uptime, lui,
+     ne se règle pas.
+
+     L'échéance murale est là parce que l'uptime seul ne borne RIEN après un
+     redémarrage : il repart de zéro, donc il repasse par la valeur enregistrée,
+     et l'entrée redevenait valide pour trente minutes de plus. Un enfant qui
+     éteint puis rallume le téléphone — ce qui ne demande aucun code — rouvrait
+     l'espace parent (audit du 2026-12-07).
+
+     ATTENTION, LES TRENTE MINUTES D'UPTIME SONT DU TEMPS ÉVEILLÉ : un téléphone
+     posé sur la table en veille ne les consomme pas. C'est l'échéance murale
+     qui ferme ce cas-là, et c'est pourquoi il faut les deux.
 
      `activeChild` et `childLock` durent TRENTE JOURS : ils doivent survivre à
      un redémarrage, donc l'uptime seul ne peut pas porter leur échéance (il
@@ -116,6 +126,16 @@ struct DeviceFlagPayload: Codable, Sendable, Equatable {
      Un doute sur l'heure ferme la porte, il ne l'ouvre pas.
      */
     let bootReference: TimeInterval
+    /**
+     L'instant où le système avait démarré, au moment de l'écriture.
+
+     C'EST LUI QUI DÉTECTE UN REDÉMARRAGE, et non l'uptime. L'uptime seul ne
+     pouvait pas : il repart de zéro, donc il finit par repasser par la valeur
+     enregistrée, et le drapeau redevenait alors valide — un téléphone éteint
+     puis rallumé rouvrait l'espace parent sans code (audit du 2026-12-07).
+     Cet instant, lui, change à chaque démarrage et ne revient jamais.
+     */
+    let bootInstant: Date
     /// L'instant de l'écriture, pour recouper l'horloge murale avec l'uptime.
     let writtenAt: Date
 }
@@ -173,11 +193,28 @@ public struct KeychainDeviceFlagStorage: DeviceFlagStorage {
         var request = query(kind)
         request[kSecValueData as String] = data
         request[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
-        SecItemAdd(request as CFDictionary, nil)
+        // UNE ÉCRITURE RATÉE EST SANS DANGER : le drapeau manque, donc le code
+        // est redemandé. On crie quand même en DEBUG, parce qu'un Trousseau
+        // qui refuse d'écrire ferait retaper le code toutes les minutes et que
+        // personne ne saurait pourquoi.
+        report(SecItemAdd(request as CFDictionary, nil), "écriture", kind)
     }
 
     public func remove(_ kind: DeviceFlagKind) {
-        SecItemDelete(query(kind) as CFDictionary)
+        // UNE SUPPRESSION RATÉE, ELLE, EST OUVERTE PAR DÉFAUT. `enterChildMode`
+        // referme l'espace parent EN SUPPRIMANT l'entrée : si la suppression
+        // échoue en silence, la fenêtre de trente minutes survit au passage en
+        // mode enfant, et l'enfant entre sans code. C'est le seul statut dont
+        // l'échec compte vraiment.
+        report(SecItemDelete(query(kind) as CFDictionary), "suppression", kind)
+    }
+
+    /// `errSecItemNotFound` sur une suppression n'est pas un échec : l'entrée
+    /// n'était pas là, ce qui est l'état voulu.
+    private func report(_ status: OSStatus, _ what: String, _ kind: DeviceFlagKind) {
+        guard status != errSecSuccess, status != errSecItemNotFound else { return }
+        assertionFailure(
+            "Trousseau : \(what) de \(kind.rawValue) refusée, OSStatus \(status)")
     }
 }
 
@@ -213,16 +250,50 @@ public final class InMemoryDeviceFlagStorage: DeviceFlagStorage, @unchecked Send
 public struct DeviceClock: Sendable {
     public let now: @Sendable () -> Date
     public let uptime: @Sendable () -> TimeInterval
+    /// L'instant où le système a démarré, tel que le noyau le dit.
+    public let bootInstant: @Sendable () -> Date
 
     public init(
         now: @escaping @Sendable () -> Date = { Date() },
         uptime: @escaping @Sendable () -> TimeInterval = {
             ProcessInfo.processInfo.systemUptime
-        }
+        },
+        bootInstant: @escaping @Sendable () -> Date = { systemBootInstant() }
     ) {
         self.now = now
         self.uptime = uptime
+        self.bootInstant = bootInstant
     }
+}
+
+/**
+ L'INSTANT DE DÉMARRAGE DU SYSTÈME, lu au noyau (`kern.boottime`).
+
+ POURQUOI PAS `Date() - systemUptime`, qui aurait l'air équivalent :
+ `ProcessInfo.systemUptime` compte le temps **éveillé**, et non le temps écoulé.
+ Chaque mise en veille creuse l'écart entre les deux, donc cette différence
+ dérive de plusieurs minutes par nuit — un verrou qui s'y fierait se refermerait
+ chaque fois que l'écran s'éteint, et le parent retaperait son code toute la
+ journée. `kern.boottime`, lui, ne bouge pas tant que la machine ne redémarre
+ pas.
+
+ Déclaré au manifeste de confidentialité :
+ `NSPrivacyAccessedAPICategorySystemBootTime`, raison **35F9.1** (mesurer un
+ temps écoulé). La valeur ne quitte pas le Trousseau de l'appareil et n'est
+ croisée avec rien : elle ne sert à aucune empreinte, ce que 35F9.1 interdit.
+
+ Si l'appel échoue — il ne devrait jamais —, on rend l'époque, qui ne
+ correspondra à aucune écriture : un doute referme la porte, il ne l'ouvre pas.
+ */
+public func systemBootInstant() -> Date {
+    var boot = timeval()
+    var size = MemoryLayout<timeval>.stride
+    guard sysctlbyname("kern.boottime", &boot, &size, nil, 0) == 0 else {
+        return Date(timeIntervalSince1970: 0)
+    }
+    return Date(
+        timeIntervalSince1970: TimeInterval(boot.tv_sec)
+            + TimeInterval(boot.tv_usec) / 1_000_000)
 }
 
 /**
@@ -276,20 +347,39 @@ public struct DeviceFlags: Sendable {
 
         let tolerance: TimeInterval = 1
         let uptimeElapsed = clock.uptime() - payload.bootReference
-        // L'uptime a reculé : la machine a redémarré depuis l'écriture, donc la
-        // référence de démarrage ne désigne plus le même démarrage.
-        let rebooted = uptimeElapsed + tolerance < 0
+        let now = clock.now()
+
+        /*
+          LA MACHINE A-T-ELLE REDÉMARRÉ ? C'est l'instant de démarrage qui le
+          dit, et lui seul. Une tolérance de cinq secondes parce que
+          `kern.boottime` est ajusté de quelques microsecondes quand l'horloge
+          se recale sur le réseau ; cinq secondes absorbent cela sans laisser
+          passer un redémarrage, qui déplace la valeur de plusieurs minutes au
+          minimum.
+        */
+        let bootTolerance: TimeInterval = 5
+        let rebooted =
+            abs(clock.bootInstant().timeIntervalSince(payload.bootInstant)) > bootTolerance
 
         switch kind.expiry {
         case .sinceBoot:
-            // NI `expiresAt` NI `now` N'INTERVIENNENT ICI, et c'est le fond de
-            // la correction : tout ce qui se règle dans les Réglages est sans
-            // prise sur cette échéance.
+            // DEUX BORNES, ET LA PLUS COURTE GAGNE.
+            //
+            // L'uptime empêche de PROLONGER la fenêtre : reculer l'horloge dans
+            // les Réglages n'a aucune prise sur lui.
+            //
+            // L'horloge murale la BORNE : sans elle, un redémarrage remettait
+            // l'uptime à zéro, et l'entrée redevenait valide pour trente
+            // minutes de plus dès que l'appareil avait retrouvé le même uptime
+            // qu'à l'écriture. Un téléphone éteint puis rallumé rouvrait
+            // l'espace parent sans code (audit du 2026-12-07).
+            //
+            // Et le redémarrage referme, ce qui est la lettre de l'ADR 0050.
             if rebooted { return nil }
+            guard payload.expiresAt > now else { return nil }
             if uptimeElapsed > kind.lifetime { return nil }
 
         case .wallClock:
-            let now = clock.now()
             guard payload.expiresAt > now else { return nil }
 
             let wallElapsed = now.timeIntervalSince(payload.writtenAt)
@@ -335,6 +425,7 @@ public struct DeviceFlags: Sendable {
             value: value,
             expiresAt: now.addingTimeInterval(kind.lifetime),
             bootReference: clock.uptime(),
+            bootInstant: clock.bootInstant(),
             writtenAt: now
         )
         guard let data = try? JSONEncoder().encode(payload) else { return }

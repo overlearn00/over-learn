@@ -24,9 +24,24 @@ struct DeviceFlagsTests {
     private final class Clock: @unchecked Sendable {
         var instant = Date(timeIntervalSince1970: 1_000_000)
         var uptime: TimeInterval = 5_000
+        /// L'instant de démarrage du système, tel que `kern.boottime` le rend.
+        /// C'est LUI qui dit qu'il y a eu redémarrage, et non l'uptime : voir
+        /// `reboot()`.
+        var bootInstant = Date(timeIntervalSince1970: 900_000)
 
         var device: DeviceClock {
-            DeviceClock(now: { self.instant }, uptime: { self.uptime })
+            DeviceClock(
+                now: { self.instant }, uptime: { self.uptime },
+                bootInstant: { self.bootInstant })
+        }
+
+        /// Un redémarrage, tel qu'il se passe vraiment : l'uptime repart de
+        /// presque zéro, l'instant de démarrage change, et l'horloge murale,
+        /// elle, continue d'avancer.
+        func reboot(after seconds: TimeInterval) {
+            instant = instant.addingTimeInterval(seconds)
+            bootInstant = instant.addingTimeInterval(-3)
+            uptime = 3
         }
     }
 
@@ -163,11 +178,67 @@ struct DeviceFlagsTests {
         let flags = makeFlags(clock)
         flags.unlockParentArea(accountId: account)
 
-        // L'appareil redémarre : l'uptime repart de presque zéro, et l'horloge
-        // avance normalement. La référence de démarrage ne correspond plus.
-        clock.uptime = 12
-        clock.instant = clock.instant.addingTimeInterval(60)
+        clock.reboot(after: 60)
         #expect(!flags.parentIsUnlocked(accountId: account))
+    }
+
+    @Test("ÉTEINDRE PUIS RALLUMER NE ROUVRE PAS L'ESPACE PARENT")
+    func rebootDoesNotReopenLater() {
+        // LE DÉFAUT RELEVÉ À L'AUDIT DU 2026-12-07, et il était plus large que
+        // celui qu'il remplaçait. La détection de redémarrage reposait sur
+        // l'uptime : « fermé tant que l'uptime est INFÉRIEUR à celui de
+        // l'écriture ». Or l'uptime repart de zéro et finit par repasser par
+        // cette valeur — et là, l'écart redevenait nul, donc « pas de
+        // redémarrage », donc ouvert pour trente minutes de plus. Comme ce
+        // chemin ne regardait pas l'horloge, rien ne le plafonnait.
+        //
+        //   le parent tape le code 600 s après un démarrage ;
+        //   l'enfant éteint le téléphone (aucun code demandé) et le rallume ;
+        //   il attend 600 s, ouvre l'application : c'était ouvert. Sans code.
+        let clock = Clock()
+        clock.uptime = 600
+        let flags = makeFlags(clock)
+        flags.unlockParentArea(accountId: account)
+
+        clock.reboot(after: 120)
+        #expect(!flags.parentIsUnlocked(accountId: account))
+
+        // Le moment exact où le trou s'ouvrait : même uptime qu'à l'écriture.
+        clock.uptime = 600
+        clock.instant = clock.instant.addingTimeInterval(600)
+        #expect(!flags.parentIsUnlocked(accountId: account))
+    }
+
+    @Test("UN TÉLÉPHONE ÉTEINT QUINZE JOURS NE ROUVRE RIEN NON PLUS")
+    func longShutdownDoesNotReopen() {
+        // Le même enchaînement arrive tout seul, sans personne pour le
+        // chercher : il suffit de ranger le téléphone dans un tiroir.
+        let clock = Clock()
+        let flags = makeFlags(clock)
+        flags.unlockParentArea(accountId: account)
+
+        clock.reboot(after: 15 * 24 * 60 * 60)
+        clock.uptime = 10_000
+        #expect(!flags.parentIsUnlocked(accountId: account))
+    }
+
+    @Test("une veille prolongée ne referme PAS la porte avant l'heure")
+    func sleepDoesNotCloseEarly() {
+        // `systemUptime` compte le temps ÉVEILLÉ. Si le redémarrage se
+        // détectait par `now - uptime`, chaque mise en veille creuserait
+        // l'écart et le verrou se refermerait dès que l'écran s'éteint — le
+        // parent retaperait son code toute la journée. `kern.boottime`, lui,
+        // ne bouge pas : l'instant de démarrage est le même, donc la porte
+        // tient, et c'est l'échéance murale qui la fermera.
+        let clock = Clock()
+        let flags = makeFlags(clock)
+        flags.unlockParentArea(accountId: account)
+
+        // Dix minutes passent, dont huit en veille : l'horloge avance de dix
+        // minutes, l'uptime de deux.
+        clock.instant = clock.instant.addingTimeInterval(10 * 60)
+        clock.uptime += 2 * 60
+        #expect(flags.parentIsUnlocked(accountId: account))
     }
 
     @Test("un redémarrage NE referme PAS un drapeau de trente jours")
@@ -179,8 +250,7 @@ struct DeviceFlagsTests {
         let flags = makeFlags(clock)
         flags.enterChildMode(childId: "enfant-1", accountId: account)
 
-        clock.uptime = 12
-        clock.instant = clock.instant.addingTimeInterval(3 * 24 * 60 * 60)
+        clock.reboot(after: 3 * 24 * 60 * 60)
         #expect(flags.activeChildId(accountId: account) == "enfant-1")
         #expect(flags.childLockIsEngaged(accountId: account))
     }
