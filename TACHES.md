@@ -685,6 +685,13 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       conteneur SwiftUI **descend sur tous ses descendants**, et sur un
       simulateur fraîchement créé le premier `tap()` n'amène pas toujours le
       clavier.
+- [ ] **I2 — à confirmer : le projet Supabase visé s'appelle `production`.**
+      `supabase migration list --linked` répond « project over-learn
+      (rpqlcqtzoeqyaajoxlrz) · **production** », là où nous l'appelons tous
+      « Recette ». C'est ce projet que l'application iOS vise et où les six
+      lignes `ui_strings` du 7 décembre sont posées. Rien n'a été changé : soit
+      l'étiquette est un défaut de nommage côté Supabase, soit nous travaillons
+      sur la production en l'appelant autrement, et il faut le savoir avant I7.
 - [ ] **I2 — ce qui attend Ibrahima** : (0) **la capture web du tableau de bord
       parent manque** : la seule capture de `/espace-parent` montre la porte du
       code, donc la planche de parité de cet écran n'est pas une comparaison.
