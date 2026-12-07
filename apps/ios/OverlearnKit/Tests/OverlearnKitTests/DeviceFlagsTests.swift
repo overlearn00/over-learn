@@ -255,16 +255,39 @@ struct DeviceFlagsTests {
         #expect(flags.childLockIsEngaged(accountId: account))
     }
 
-    @Test("une horloge AVANCÉE ne prolonge rien non plus")
-    func clockForwardStillExpires() {
-        // L'avance ne sert à rien à l'enfant (elle rapproche l'échéance), mais
-        // le test dit que la fermeture vient bien de l'échéance et non de la
-        // parade : l'uptime seul suffit à fermer, horloge immobile.
+    @Test("L'UPTIME SEUL FERME, horloge immobile")
+    func uptimeAloneExpires() {
+        // Le nom d'avant — « une horloge avancée ne prolonge rien » — ne
+        // décrivait pas ce que le test fait : l'horloge n'y bouge pas. Il
+        // vérifie la borne d'ÉVEIL, et c'est utile, mais il faut le dire.
         let clock = Clock()
         let flags = makeFlags(clock)
         flags.unlockParentArea(accountId: account)
 
         clock.uptime += 31 * 60
+        #expect(!flags.parentIsUnlocked(accountId: account))
+    }
+
+    @Test("LE SOMMEIL FERME AUSSI, et c'est la borne murale qui le fait")
+    func sleepClosesThroughTheWallBound() {
+        // LE TROU DE COUVERTURE RELEVÉ LE 8 DÉCEMBRE. Les deux tests de
+        // redémarrage s'arrêtent tous les deux sur `rebooted`, et celui
+        // ci-dessus ne fait bouger que l'uptime : AUCUN ne traversait
+        // `guard payload.expiresAt > now` dans la branche `.sinceBoot`.
+        // Preuve : supprimer cette ligne laissait les 154 tests verts.
+        //
+        // Le cas réel qu'elle couvre est le plus banal de tous : le téléphone
+        // DORT. L'uptime ne compte que le temps éveillé, donc il ne consomme
+        // pas la nuit ; sans la borne murale, l'espace parent ouvert hier soir
+        // serait encore ouvert ce matin, sans code.
+        let clock = Clock()
+        let flags = makeFlags(clock)
+        flags.unlockParentArea(accountId: account)
+
+        // Trente et une minutes passent au mur, dont une seule éveillée. Pas
+        // de redémarrage : `bootInstant` ne bouge pas.
+        clock.instant = clock.instant.addingTimeInterval(31 * 60)
+        clock.uptime += 60
         #expect(!flags.parentIsUnlocked(accountId: account))
     }
 
@@ -336,12 +359,27 @@ struct DeviceFlagsTests {
         flags.setActiveChild("enfant-1", accountId: account)
 
         let data = try #require(storage.read(.activeChild))
-        let written = try #require(String(data: data, encoding: .utf8))
-        #expect(written.contains("enfant-1"))
-        // Seulement l'identifiant. Le prénom et le niveau sont les deux seules
-        // données que nous collectons sur un enfant ; les poser sur l'appareil
-        // les exposerait à quiconque l'ouvre (ADR 0012).
-        #expect(!written.lowercased().contains("lina"))
+
+        // ON DÉCODE LA CHARGE, ON NE CHERCHE PAS UN PRÉNOM DEDANS. La version
+        // d'avant écrivait « enfant-1 » puis vérifiait que la chaîne ne
+        // contenait pas « lina » : elle prouvait que « enfant-1 » ne contient
+        // pas « lina », ce qui est vrai de toute éternité et qu'AUCUNE
+        // modification de `DeviceFlags` ne pouvait faire rougir. Un test qui
+        // ne peut pas échouer ne garde rien.
+        //
+        // La vraie garantie est la liste EXACTE des champs écrits : un champ
+        // ajouté demain — le prénom « pour éviter un appel », le niveau « pour
+        // l'affichage » — fait échouer ce test le jour même. Le prénom et le
+        // niveau sont les deux seules données que nous collectons sur un
+        // enfant ; les poser sur l'appareil les exposerait à quiconque
+        // l'ouvre (ADR 0012).
+        let objet = try #require(
+            JSONSerialization.jsonObject(with: data) as? [String: Any])
+        #expect(
+            Set(objet.keys) == [
+                "accountId", "value", "expiresAt", "bootReference", "bootInstant", "writtenAt",
+            ])
+        #expect(objet["value"] as? String == "enfant-1")
     }
 }
 
