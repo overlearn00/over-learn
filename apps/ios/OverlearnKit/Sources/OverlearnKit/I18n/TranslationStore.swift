@@ -150,24 +150,41 @@ public final class TranslationStore {
           construire un second traducteur pour ne pas demander « SUPPRIMER »
           quand la base attend « DELETE » (ADR 0055). L'application n'a pas de
           cookie : en faisant suivre l'affichage au compte, les deux langues
-          sont la même, et la divergence ne peut pas se produire.
+          sont la même.
+
+     ENCORE FALLAIT-IL L'APPELER. En I2, `use(_:)` n'était appelée que par le
+     sélecteur des réglages, jamais avec `account_state().accountLocale` : un
+     parent dont le compte était en anglais lisait « saisissez SUPPRIMER »
+     pendant que la base attendait « DELETE », recevait OL068 à chaque essai, et
+     ne pouvait PLUS JAMAIS supprimer son compte — l'obligation 5.1.1(v) de
+     l'App Store tombait avec (audit du 2026-12-07). `ParentFlowView` applique
+     maintenant la langue du compte dès que l'état répond.
 
      Ce n'est pas un cache de donnée métier (ADR 0049) : c'est une préférence
-     d'affichage, et sa source de vérité reste `parents.locale` en base.
+     d'affichage, et sa source de vérité reste `parents.locale` en base. On la
+     retient quand même localement, pour que le premier écran après un
+     relancement soit déjà dans la bonne langue — sans quoi l'application
+     s'ouvre en français puis bascule, ce qui est laid et, le temps d'un
+     aller-retour réseau, affiche le mauvais mot de confirmation.
      */
     public private(set) var locale: OverlearnLocale
     private let gateway: any UIStringsGateway
     private let cache: UIStringsCache
+    private let preference: LocalePreference
     private let missing = MissingKeyLog()
 
     public init(
-        locale: OverlearnLocale = .default,
+        locale: OverlearnLocale? = nil,
         gateway: any UIStringsGateway,
-        cache: UIStringsCache = UIStringsCache()
+        cache: UIStringsCache = UIStringsCache(),
+        preference: LocalePreference = LocalePreference()
     ) {
+        // La langue retenue au dernier lancement, à défaut le français.
+        let locale = locale ?? preference.read() ?? .default
         self.locale = locale
         self.gateway = gateway
         self.cache = cache
+        self.preference = preference
         // On démarre avec ce qu'on a DÉJÀ : le cache s'il existe, le repli
         // embarqué sinon. Jamais un écran vide en attendant le réseau.
         self.translator = Translator(
@@ -213,6 +230,7 @@ public final class TranslationStore {
     public func use(_ newLocale: OverlearnLocale) async {
         guard newLocale != locale else { return }
         locale = newLocale
+        preference.write(newLocale)
         // On repart de ce qu'on a déjà pour cette langue — cache, puis repli
         // embarqué — afin que l'écran ne clignote pas en attendant le réseau.
         translator = Translator(
@@ -226,4 +244,48 @@ public final class TranslationStore {
 
     /// Les clés demandées et introuvables, pour une page de preuve ou un test.
     public var missingKeys: Set<String> { missing.all }
+}
+
+
+/**
+ LA LANGUE D'AFFICHAGE RETENUE SUR L'APPAREIL.
+
+ Dans `UserDefaults` et non dans le Trousseau, exprès : elle n'ouvre aucune
+ porte et ne garde rien de confidentiel — c'est le même raisonnement que le
+ réglage de thème. Mettre dans le Trousseau ce qui n'a pas besoin d'y être
+ brouille ce qui s'y trouve vraiment (ADR 0050).
+
+ Ce n'est PAS la source de vérité : `parents.locale`, en base, l'est. Ceci
+ évite seulement que le premier écran après un relancement s'affiche dans la
+ mauvaise langue le temps d'un aller-retour réseau — ce qui, pour le mot de
+ confirmation de la suppression, afficherait le mauvais mot.
+
+ `UserDefaults` est déjà déclaré au manifeste de confidentialité (CA92.1).
+ */
+public struct LocalePreference: Sendable {
+    private let key = "fr.overlearn.locale"
+    /// Le domaine à écrire. `nil` = celui de l'application ; la suite lui donne
+    /// un domaine jetable, pour ne rien laisser sur le poste.
+    private let suiteName: String?
+
+    public init(suiteName: String? = nil) {
+        self.suiteName = suiteName
+    }
+
+    /// `UserDefaults` n'est pas `Sendable`, donc on le rouvre à chaque accès
+    /// plutôt que de le retenir : il est fait pour ça, et c'est deux appels par
+    /// lancement.
+    private var defaults: UserDefaults {
+        guard let suiteName else { return .standard }
+        return UserDefaults(suiteName: suiteName) ?? .standard
+    }
+
+    public func read() -> OverlearnLocale? {
+        guard let raw = defaults.string(forKey: key) else { return nil }
+        return OverlearnLocale(rawValue: raw)
+    }
+
+    public func write(_ locale: OverlearnLocale) {
+        defaults.set(locale.rawValue, forKey: key)
+    }
 }

@@ -71,6 +71,19 @@ struct ParentFlowView: View {
             }
         }
         .task { await store.loadRoute() }
+        // LA LANGUE DU COMPTE MÈNE L'AFFICHAGE, dès que l'état répond.
+        //
+        // Ce n'est pas une politesse : la base lit le mot de confirmation de la
+        // suppression de compte dans `parents.locale` (OL068). Sans cette
+        // ligne, un compte en anglais lisait « saisissez SUPPRIMER » pendant
+        // que la base attendait « DELETE » — et le compte ne pouvait PLUS être
+        // supprimé, ce que la règle 5.1.1(v) de l'App Store exige (audit du
+        // 2026-12-07). Un seul traducteur, une seule langue, pas de divergence
+        // possible.
+        .task(id: store.account?.locale) {
+            guard let locale = store.account?.accountLocale else { return }
+            await translations.use(locale)
+        }
     }
 
     @ViewBuilder private var family: some View {

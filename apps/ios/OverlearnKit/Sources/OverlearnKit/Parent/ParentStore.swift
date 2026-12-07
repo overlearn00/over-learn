@@ -416,9 +416,12 @@ public final class ParentStore {
 
      LE MOT ATTENDU EST CELUI DE LA LANGUE DU COMPTE, pas de l'affichage : la
      base le lit dans `parents.locale`. Un parent dont l'affichage diffère de son
-     compte lisait « saisissez SUPPRIMER » quand la base attendait « DELETE »
-     (ADR 0055). L'écran nomme donc le mot dans un trou, et il vient du
-     traducteur de la LANGUE DU COMPTE.
+     compte lit « saisissez SUPPRIMER » quand la base attend « DELETE », reçoit
+     OL068 à chaque essai, et ne peut plus supprimer son compte (ADR 0055).
+     C'est arrivé : en I2, rien n'appliquait `account_state().accountLocale` à
+     l'affichage, et l'audit du 2026-12-07 l'a relevé. La parade n'est donc PAS
+     dans ce fichier — elle est dans `ParentFlowView`, qui fait suivre la langue
+     d'affichage à celle du compte, de sorte qu'il n'y en ait qu'une.
 
      La comparaison locale reste, en confort : elle affiche le refus sans
      aller-retour. Le refus qui compte est OL068.
