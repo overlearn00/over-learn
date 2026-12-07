@@ -177,9 +177,7 @@ final class CaptureScreens: XCTestCase {
         element(app, "bouton-supprimer-compte").tap()
         _ = waitFor(app, "confirmer-suppression-compte", 10)
         shoot("confirmation-de-suppression")
-        // Fermée en touchant à côté : la boîte système n'expose pas son
-        // bouton « Annuler » (voir `ParentAreaUITests`).
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.97)).tap()
+        element(app, "annuler-suppression-compte").tap()
 
         scrollTo(app, element(app, "lien-licences"))
         element(app, "lien-licences").tap()

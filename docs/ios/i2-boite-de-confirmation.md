@@ -1,7 +1,12 @@
 # La boîte de confirmation d'iOS 26 n'expose qu'une action
 
-**Phase :** I2 · **Relevé le :** 2026-12-03 · **Statut :** constat, pas encore
-corrigé — **demande une décision**
+**Phase :** I2 · **Relevé le :** 2026-12-03 · **Corrigé le :** 2026-12-07
+
+> **Corrigé.** Les deux boîtes destructives sont passées de
+> `confirmationDialog` à `alert`, qui rend ses deux boutons. Le contournement
+> `dy: 0.97` a disparu des tests : ils pressent le vrai bouton « Annuler », par
+> son identifiant. Ce document reste parce que le constat vaut pour les
+> prochaines boîtes, et parce qu'une question reste ouverte (en bas).
 
 ## Le constat
 
@@ -47,31 +52,32 @@ L'arbre d'accessibilité et le rendu ne sont pas la même chose : **un bouton pe
 `docs/screens/ios/i2/confirmation-de-suppression-{light,dark}.png` montrent
 l'écran tel qu'il est ; c'est là qu'on tranche entre les deux cas.
 
-## Ce qui n'a PAS été fait, et pourquoi
+## Ce qui a été fait
 
-Aucune correction n'a été écrite. La raison est que les trois corrections
-possibles sont des **décisions de produit**, pas des détails d'implémentation :
+`.alert(_:isPresented:)` à la place de `.confirmationDialog`, pour les deux
+gestes : supprimer un profil enfant, supprimer le compte. Une alerte rend tous
+ses boutons, donc « Annuler » existe à l'écran **et** dans l'arbre
+d'accessibilité, donc VoiceOver l'annonce.
 
-- **remplacer la boîte système par une feuille écrite à la main** : on maîtrise
-  alors les deux boutons, leur identifiant et leur lecture par VoiceOver — au
-  prix d'un composant de plus à tenir, et d'un écran qui ne ressemble plus aux
-  autres boîtes d'iOS ;
-- **garder la boîte et ajouter l'annulation AVANT elle** (un bouton « Finalement
-  non » sur l'écran lui-même) : honnête, mais c'est reconnaître que la boîte ne
-  suffit pas ;
-- **ne rien faire si le bouton est bien dessiné** et se contenter du constat
-  d'accessibilité, en le corrigeant à la passe VoiceOver de **I6**.
+Ce qu'on y perd : le bouton destructeur de l'alerte est rouge **sur fond
+clair**, là où l'action sheet le dessinait en rouge plein. C'est un prix
+acceptable — le bouton de l'écran, lui, reste pleinement rouge
+(`DangerButtonStyle`), et c'est celui qu'on voit en premier. Captures :
+`docs/screens/ios/i2/confirmation-de-suppression-{light,dark}.png`.
 
-Trancher demandait de regarder les captures avec Ibrahima, et le brief de I2
-demandait de s'arrêter plutôt que d'inventer. La suppression fonctionne, est
-gardée par trois conditions côté base, et refuse comme elle doit : ce constat
-porte sur la **sortie de secours**, pas sur la garde.
+Les deux autres pistes (une feuille écrite à la main, une annulation posée sur
+l'écran avant la boîte) n'ont pas été prises : l'alerte système suffit, et elle
+ne demande aucun composant de plus à tenir.
 
-## À vérifier au moment de décider
+## Ce qui reste à décider, en une ligne
 
-- Le même relevé sur **iOS 17 et 18** (cible minimale : 17.0, ADR 0046). Le
-  comportement peut être propre à iOS 26 ; dans ce cas la correction est une
-  rustine pour une version et doit le dire.
-- La même boîte sur **iPad** (ADR 0047), où un `confirmationDialog` se présente
-  en popover.
-- Le passage VoiceOver, qui dira si le bouton existe mais n'est pas lu.
+**Faut-il aussi un « Annuler » sur l'écran lui-même**, avant la boîte ? Mon avis
+est non : l'alerte a sa sortie, l'ajouter ferait deux annulations pour un seul
+geste. C'est le seul point que je porte à Ibrahima.
+
+## À vérifier à la passe de I6
+
+- Le même écran sur **iOS 17 et 18** (cible minimale, ADR 0046) : la boîte y
+  était peut-être déjà correcte, auquel cas rien ne change.
+- La même alerte sur **iPad** (ADR 0047).
+- Le passage VoiceOver complet, qui est de toute façon au programme de I6.

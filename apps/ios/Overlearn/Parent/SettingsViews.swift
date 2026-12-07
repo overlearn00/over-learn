@@ -295,10 +295,26 @@ struct DeleteAccountCard: View {
                 .accessibilityIdentifier("bouton-reconnexion-fraiche")
             }
         }
-        .confirmationDialog(
+        /*
+          UNE `alert` ET NON UNE `confirmationDialog`.
+
+          Sur iOS 26, la boîte de `confirmationDialog` ne rend QU'UNE action :
+          le bouton d'annulation écrit juste en dessous n'apparaît ni à l'écran
+          ni dans l'arbre d'accessibilité (relevé le 2026-12-03, corrigé le
+          2026-12-07). Une boîte destructive dont la seule sortie est de
+          toucher à côté n'est pas une boîte de confirmation : personne n'a
+          appris ce geste, VoiceOver n'annonce rien, et c'est l'écran qu'un
+          relecteur de l'App Store regarde (règle 5.1.1(v)).
+
+          `alert` rend ses deux boutons. On y perd la couleur rouge pleine du
+          bouton destructeur — le rôle `.destructive` d'une alerte se dessine
+          en rouge sur fond clair — et c'est un prix acceptable : le bouton de
+          l'écran, lui, reste pleinement rouge, et c'est celui qu'on voit en
+          premier.
+        */
+        .alert(
             translator("settings.delete.title"),
-            isPresented: $confirms,
-            titleVisibility: .visible
+            isPresented: $confirms
         ) {
             // Le bouton de la boîte porte le MÊME texte que celui qui l'ouvre :
             // c'est voulu (le parent relit ce qu'il déclenche), mais les deux

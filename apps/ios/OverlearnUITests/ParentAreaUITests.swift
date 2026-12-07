@@ -232,15 +232,18 @@ final class ParentAreaUITests: XCTestCase {
         XCTAssertTrue(
             confirm.waitForExistence(timeout: 10),
             "La confirmation destructive n'apparaît pas")
-        // LE REFUS SE MESURE ICI : la boîte est ouverte, et rien n'a été
-        // supprimé — l'écran des réglages est toujours là, derrière.
-        //
-        // La boîte est fermée en touchant à côté, et non par son bouton
-        // « Annuler » : sur iOS 26, l'arbre d'accessibilité de la boîte de
-        // `confirmationDialog` n'expose QUE l'action destructrice (relevé le
-        // 2026-12-03, `docs/ios/i2-boite-de-confirmation.md`). Le bouton porte
-        // quand même son identifiant, pour le jour où le système l'exposera.
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.97)).tap()
+        // ET LA BOÎTE A UNE SORTIE. C'est l'objet de la correction du
+        // 2026-12-07 : la `confirmationDialog` d'iOS 26 ne rendait que
+        // l'action destructrice, et le seul moyen de reculer était de toucher
+        // à côté — un geste que personne n'a appris et que VoiceOver
+        // n'annonce pas. Le test presse maintenant le vrai bouton.
+        let cancel = element(app, "annuler-suppression-compte")
+        XCTAssertTrue(
+            cancel.waitForExistence(timeout: 10),
+            "La boîte destructive n'offre aucune sortie")
+        cancel.tap()
+
+        // Annuler ne supprime rien : on est toujours dans les réglages.
         XCTAssertTrue(element(app, "ecran-reglages").waitForExistence(timeout: 10))
         XCTAssertFalse(element(app, "ecran-connexion").exists)
     }

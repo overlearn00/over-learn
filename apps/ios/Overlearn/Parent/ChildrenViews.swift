@@ -126,10 +126,9 @@ struct ChildrenListView: View {
  (ADR 0055), et le champ réemploie les libellés de la porte du code : aucun
  libellé neuf pour dire une chose déjà dite.
 
- PAS DE `confirmationDialog` SEUL pour confirmer : un geste irréversible se
- confirme par un ACTE (taper le code), pas par un second appui. La boîte de
- dialogue système sert à dire ce qui va être effacé ; le code est ce qui
- autorise.
+ PAS DE BOÎTE DE DIALOGUE SEULE pour confirmer : un geste irréversible se
+ confirme par un ACTE (taper le code), pas par un second appui. La boîte système
+ sert à dire ce qui va être effacé ; le code est ce qui autorise.
  */
 struct ChildFormView: View {
     let store: ParentStore
@@ -196,10 +195,26 @@ struct ChildFormView: View {
             await store.loadLevels()
             prepare()
         }
-        .confirmationDialog(
+        /*
+          UNE `alert` ET NON UNE `confirmationDialog`.
+
+          Sur iOS 26, la boîte de `confirmationDialog` ne rend QU'UNE action :
+          le bouton d'annulation écrit juste en dessous n'apparaît ni à l'écran
+          ni dans l'arbre d'accessibilité (relevé le 2026-12-03, corrigé le
+          2026-12-07). Une boîte destructive dont la seule sortie est de
+          toucher à côté n'est pas une boîte de confirmation : personne n'a
+          appris ce geste, VoiceOver n'annonce rien, et c'est l'écran qu'un
+          relecteur de l'App Store regarde (règle 5.1.1(v)).
+
+          `alert` rend ses deux boutons. On y perd la couleur rouge pleine du
+          bouton destructeur — le rôle `.destructive` d'une alerte se dessine
+          en rouge sur fond clair — et c'est un prix acceptable : le bouton de
+          l'écran, lui, reste pleinement rouge, et c'est celui qu'on voit en
+          premier.
+        */
+        .alert(
             translator("children.delete.title", ["name": .text(child?.firstName ?? "")]),
-            isPresented: $confirmsDeletion,
-            titleVisibility: .visible
+            isPresented: $confirmsDeletion
         ) {
             Button(translator("children.delete.confirm"), role: .destructive) {
                 Task {
