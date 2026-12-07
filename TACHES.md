@@ -624,21 +624,46 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       `i2-boite-de-confirmation.md` · **32 captures** clair et sombre dans
       `docs/screens/ios/i2/`, prises par la suite elle-même
       (`pnpm ios:captures`).
-      **Suites jouées** : `swift test` **139 tests, 18 suites, 0 échec** (70
-      avant I2) ; `xcodebuild test` sur iPhone 17 Pro **17 tests, 4 ignorés
-      (captures), 0 échec, `** TEST SUCCEEDED **`**.
+      **Suites jouées** (après les corrections du 2026-12-07) : `swift test`
+      **148 tests, 18 suites, 0 échec** (70 avant I2) ; `xcodebuild test` sur
+      iPhone 17 Pro **17 tests, 4 ignorés (captures), 0 échec,
+      `** TEST SUCCEEDED **`** ; `pnpm verify` vert (contraste AA 100 paires,
+      « rien en dur » 350 fichiers sans violation).
       **Aucun SQL, aucune migration, aucun changement de RLS ni d'auth.**
+- [x] 2026-12-07 — **I2 — corrections d'audit** (`ca1ac5e` -> `510993e`, branche
+      poussée, PR toujours en brouillon) : (1) le verrou parent ne dépend plus de
+      l'horloge murale seule, et un **vrai redémarrage** est reconnu par
+      `kern.boottime` et non par `now - uptime`, qui dérive à chaque veille ; le
+      test « UN REDÉMARRAGE REFERME LA PORTE » passait à vide, il joue désormais
+      le chemin exact (écriture à 600 s d'uptime, redémarrage, relecture à
+      600 s). (2) la langue d'affichage **suit celle du compte** dès la réponse
+      de `account_state()` : sans cela, un compte en anglais ne pouvait plus se
+      supprimer (OL068 à chaque essai), ce que la règle App Store 5.1.1(v)
+      n'autorise pas. (3) les deux boîtes destructrices passent en `.alert` :
+      sur iOS 26 le `confirmationDialog` ne rendait **qu'un seul bouton**. (4)
+      une clé de traduction manquante rend la **clé** en DEBUG et `""` en
+      Release — trois écrans étaient partis muets. (5) l'`OSStatus` du Trousseau
+      est lu : un `SecItemDelete` raté dans `enterChildMode()` laisse l'espace
+      parent **ouvert**, c'est la seule panne qui ne doit pas passer inaperçue.
+      32 captures refaites.
 - [ ] **I2 — ce qui attend Ibrahima** : (1) **six clés `ui_strings` manquantes**
       (`licences.title`, `licences.intro`, `licences.menu`,
       `billing.ios.readOnly`, `staff.onWeb.title`, `staff.onWeb.body`) — textes
       français proposés dans `docs/ios/i2-cles-manquantes.md`, à saisir par Aïda
-      puis `pnpm i18n:pull` ; les écrans les demandent déjà. (2) **la boîte de
-      confirmation d'iOS 26 n'expose aucun bouton « Annuler »** : constat et
-      trois options dans `docs/ios/i2-boite-de-confirmation.md`, rien corrigé
-      sans décision. (3) **le tableau de bord parent (S3)** : rien à
+      puis `pnpm i18n:pull` ; les écrans les demandent déjà. (2) **boîte de
+      confirmation : corrigée** (passage en `.alert`, les deux boutons rendent,
+      capture `confirmation-de-suppression-light.png`). Reste une question de
+      goût dans `docs/ios/i2-boite-de-confirmation.md` : faut-il **aussi** un
+      « Annuler » sur l'écran lui-même ? Mon avis est non — la flèche de retour
+      en tient lieu, et un second « Annuler » dilue l'accent unique. (3) **le tableau de bord parent (S3)** : rien à
       chronométrer en I2, la question se rouvre au début de **I3** —
       `docs/ios/i2-tableau-de-bord.md`. (4) **la connexion réelle n'a toujours
-      pas été jouée** : l'`xcconfig` est vide (même point qu'en I1)
+      pas été jouée** : l'`xcconfig` est vide (même point qu'en I1). (5) **la CI
+      ne contrôle rien sur cette PR** : le job `changes` porte
+      `if: github.event.pull_request.draft != true`, donc une PR en brouillon
+      saute tout, et le job iOS prévu par l'**ADR 0054** n'existe toujours pas —
+      la sortie `ios` du filtre n'est consommée par personne. Les suites iOS ne
+      tournent donc que sur le Mac d'Ibrahima. À traiter hors I2.
 - [ ] **Deux choses qui demandent Ibrahima, à la fin de I1** : 1. **le Team ID** (dix caractères, App Store Connect -> Membership) —
       la clé `DEVELOPMENT_TEAM` est posée et vide dans
       `apps/ios/Config/Overlearn.xcconfig` ; ce n'est pas un secret, mais
