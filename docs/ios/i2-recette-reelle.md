@@ -27,10 +27,37 @@ dépenser la session vivante dessus.
 | Mot de confirmation (OL068)          | `error.OL068` existe : « Le mot de confirmation ne correspond pas. »                                                                                          | que la comparaison se fait **en base**            |
 | Aucun prénom d'enfant sur l'appareil | Les trois entrées du Trousseau sont `fr.overlearn.child`, `.unlocked`, `.childLock`, et `activeChild` reçoit **`childId`** — un identifiant, jamais un prénom | qu'aucune **autre** écriture n'apparaisse en vrai |
 
-Le quatrième point utile : `error.unknown` **n'existe pas** dans le repli. Si la
-base renvoie un code que l'application ne connaît pas, le chemin de repli n'a pas
-de texte. À surveiller à l'étape 3 — c'est le genre de trou qui ne se voit qu'au
-moment où il s'ouvre.
+## Un trou que j'ai cru voir, et qui n'existe pas
+
+`error.unknown` n'existe pas dans le repli. J'ai d'abord cru à un écran muet
+pour tout code que Recette renverrait et que l'application ne connaît pas.
+**C'est faux, et la vérification vaut d'être écrite, parce qu'elle dit comment
+lire les refus de l'étape 3.**
+
+`OverlearnErrorKeys.database(code:)` n'interpole `"error.\(code)"` **que** sous
+`ownCodes.contains(code)` (`ErrorKeys.swift:64`). Tout le reste est traité
+nommément — `42501` → `error.forbidden`, `23001` → `error.lastAdmin` — ou tombe
+sur `generic`, c'est-à-dire **`error.generic`**, présent dans le repli : « Quelque
+chose n'a pas fonctionné. Réessayez. » Idem pour `auth(code:)`, qui finit sur
+`auth.error.generic`. Les quatre textes existent, vérifiés un par un.
+
+Donc **aucune septième clé à semer** : une clé que rien ne fabrique est
+exactement ce que la barrière du lot D apprend à refuser.
+
+La troisième interpolation est la seule qui n'ait pas de `contains` :
+`"billing.status.\(status)"` (`ParentModels.swift:304`). Elle est couverte
+autrement — `cles-dynamiques.json` déclare ses six valeurs une par une, et ce
+sont **exactement** les cinq de l'enum `subscription_status`
+(`20261107100000_subscriptions.sql:19` : `trialing, active, past_due, canceled,
+incomplete`) plus `none` quand il n'y a pas de ligne. C'est la barrière qui tient
+ce fait, puisqu'elle vérifie chaque valeur et non le préfixe.
+
+**D'où la consigne de lecture pour l'étape 3 :** chaque refus observé affichera
+soit un **`error.OLxxx` précis**, soit ce **`error.generic`**. **Noter lequel des
+deux, à chaque fois.** Un `error.generic` là où un code précis était attendu ne
+serait pas un défaut de texte : ce serait la base qui ne renvoie pas le SQLSTATE
+qu'on croit. C'est la raison d'être de l'étape, et seul un backend réel peut le
+montrer.
 
 ## Les neuf points, dans l'ordre
 
@@ -45,6 +72,7 @@ Chaque ligne se remplit **pendant** la session, avec ce qui est arrivé.
 3. **Code parental.** `set_parent_pin`, puis `verify_parent_pin`. Puis **trois
    échecs volontaires** : le verrouillage `OL001` doit arriver et le refus
    s'afficher **en français**. Un refus muet ici est un défaut de clé, pas de SQL.
+   Et pour chaque refus : **est-ce le texte précis d'`OL001`, ou `error.generic` ?**
    → _à observer_
 4. **Enfant `[QA]`** : création, modification, suppression. À la suppression,
    **un mauvais code d'abord** : `delete_child` doit rendre `wrong_pin` et **ne
