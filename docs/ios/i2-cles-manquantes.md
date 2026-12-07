@@ -8,9 +8,17 @@ lister, et livrer l'écran avec la clé branchée.
 
 C'est ce qui a été fait. Les six écrans concernés appellent déjà la clé. Le jour
 où Aïda la saisit dans l'admin, le texte apparaît sans toucher une ligne de
-Swift et sans déployer. En attendant, le traducteur rend la clé brute, ce qui se
-voit tout de suite à l'écran — c'est voulu : un texte de remplacement écrit en
-dur serait **invisible** et resterait des mois.
+Swift et sans déployer. En attendant — et c'est la phrase que l'audit du 2026-12-07 a corrigée — le
+traducteur rendait une **chaîne vide**, pas la clé. Conséquence : trois écrans
+sont partis **muets**, et ça ne se voyait pas en développant. Le bouton des
+licences était une bande vide que VoiceOver n'annonçait pas, l'écran des
+licences s'ouvrait sans titre ni chapeau (donc une infraction à l'OFL
+invisible), et l'encadré d'abonnement était une boîte vide.
+
+Corrigé : **en DEBUG, une clé introuvable s'affiche telle quelle**, donc le trou
+saute aux yeux là où on travaille. **En Release, la chaîne vide reste** : un
+parent n'a rien à faire d'un identifiant technique. Dans les deux cas la clé est
+relevée dans `missing`.
 
 | Clé                    | Écran                                            | Texte français proposé                                                                                                                                       |
 | ---------------------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
