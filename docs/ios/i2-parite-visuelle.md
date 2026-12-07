@@ -177,3 +177,33 @@ Pour que la planche devienne une vraie comparaison, il suffit d'une capture du
 tableau de bord parent sur le web, à prendre par quelqu'un qui a le code. Elle
 se dépose sous le nom attendu et `pnpm ios:parite` remonte les planches sans
 rien changer d'autre.
+
+## L'anneau à 0 % se lit « terminé », et ce défaut vient du web
+
+Sur les planches, l'anneau d'**Anglais à 0 %** paraît comme un **cercle indigo
+plein**, alors que le libellé dessous dit « Pas encore commencé ». Deux lectures
+contraires sur la même carte.
+
+Le code iOS est juste : à `ratio == 0` **aucun arc n'est tracé**, pas même un
+point — c'est le bout arrondi d'un trait de longueur nulle qui ferait une
+pastille. Ce qu'on voit est la **piste**, pas le remplissage. Et la piste de la
+troisième matière est `subjectCTrackBg`, c'est-à-dire `surface-inverse` :
+l'indigo foncé.
+
+Cette paire n'est pas un choix du portage. Le web emploie **exactement la même**
+(`apps/web/app/globals.css:3192`, `.ol-progress[data-subject-tone='c']`), et
+pour une raison écrite et valable : l'[ADR 0044](../adr/0044-choix-du-theme-et-trois-teintes-de-la-charte.md)
+mesure l'or en remplissage sur la piste crème à **1,05:1** — refusé —, et sur une
+piste indigo à **9,94:1** — accepté. La piste foncée achète le contraste de la
+barre d'or. Elle le paie par une piste qui, en forme d'anneau, ressemble à un
+disque rempli.
+
+**Rien n'est corrigé ici, et c'est délibéré.** Changer la couleur de la piste
+côté iOS serait inventer une couleur — interdit par les règles du projet — et
+surtout **masquer un défaut du web** au lieu de le montrer : les deux
+plateformes se mettraient à diverger sur un dessin qu'Aïda n'a pas tranché. Le
+constat est remonté pour elle.
+
+D'où la limite à retenir en lisant les planches : **elles prouvent la fidélité
+du port, pas la justesse du dessin.** Un défaut fidèlement porté reste un défaut
+porté fidèlement.
