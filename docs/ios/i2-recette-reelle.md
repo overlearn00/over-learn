@@ -145,10 +145,20 @@ pas dans les textes, il est dans ce que la base renvoie.
 `OverlearnErrorKeys.database(code:)` traite nommément `42501`, `23001`, `23514`
 et `22P02` ; **`P0002` ne tombe sous aucun cas** et finit sur `generic`.
 
-L'écran montre `generic`, **pas** le texte de `42501`. Donc le compte est bien
-connecté — la session existe — et **il n'a pas de ligne dans `public.parents`**
-sur la Recette. La connexion a réussi ; c'est le compte qui n'est pas un compte
-parent.
+L'écran montre `generic`, **pas** le texte de `42501`. La chaîne tient, mais
+**elle n'est pas établie, et la différence compte** : elle suppose que l'appel
+qui échoue est bien `account_state()`. N'importe quel autre appel tombant sur un
+code non traité — ou un décodage qui échoue — donnerait le même `generic`. C'est
+un raisonnement par élimination sur un ensemble dont je ne sais pas qu'il est
+complet.
+
+Et il y a une raison de douter : `20261106090200_accounts.sql:66` crée le
+déclencheur `on_auth_user_created` sur `auth.users`, qui insère la ligne
+`public.parents` **à toute création de compte**. Si la Recette porte ce
+déclencheur — et ses migrations sont appliquées —, un compte créé là-bas devrait
+avoir sa ligne. **Trois hypothèses, donc** : le compte connecté n'est pas celui
+qu'on croit ; le déclencheur n'a pas joué ; ou l'appel qui échoue n'est pas
+celui-là. On ne corrige rien tant qu'on ne sait pas laquelle.
 
 C'est précisément ce qu'un faux backend ne pouvait pas montrer.
 
@@ -170,14 +180,28 @@ C'est précisément ce qu'un faux backend ne pouvait pas montrer.
 Rien n'est corrigé : les deux sont des décisions de produit, et le brief de I2
 n'ouvre pas ce chantier.
 
-## Un défaut trouvé à côté, sans rapport avec iOS
+## Ce que j'ai d'abord pris pour une clé périmée, et qui est autre chose
 
-La clé `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` du **dépôt principal**
-(`apps/web/.env.local`) est **refusée par le serveur** : `401 Invalid API key`.
-Celle du worktree — celle qui a servi à remplir `Local.xcconfig` — répond `200`.
-Les deux fichiers portent donc des clés différentes, et seule celle du worktree
-est encore valable. Conséquence immédiate : **`pnpm i18n:pull` lancé depuis le
-dépôt principal échouerait aujourd'hui.** Aucun fichier n'a été modifié.
+J'ai relevé que la clé publiable du **dépôt principal** était refusée en `401`
+alors que celle du worktree répond `200`, et j'en ai conclu « deux clés, une
+seule encore valable ». **C'est faux, et la vraie raison est plus utile.**
+
+```
+dépôt principal : NEXT_PUBLIC_SUPABASE_URL = http://127.0.0.1:54321
+worktree        : NEXT_PUBLIC_SUPABASE_URL = https://rpqlcqtzoeqyaajoxlrz.supabase.co
+```
+
+Le dépôt principal pointe sur la **base Supabase locale**. Sa clé n'est donc pas
+une clé de Recette périmée : c'est la clé **locale**, qui ne vaut évidemment
+rien contre le projet distant. Les deux fichiers sont cohérents, chacun avec sa
+base.
+
+Ce n'est pas un détail de forme. C'est la cause exacte du défaut de la phase 0 :
+le repli français avait été régénéré depuis une base locale et avait emporté
+`common.direction` plus quinze `foundations.*` qui n'existent que dans
+`supabase/seed.sql`. D'où la règle, déjà écrite en tête de
+`scripts/i18n-pull.mjs` et qui tient toujours : **le repli commité se génère
+depuis la Recette cloud, et depuis elle seule.**
 
 ## Les points qui restent bloqués
 
