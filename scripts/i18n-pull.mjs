@@ -8,6 +8,20 @@
  * français embarqué. Ce fichier est donc une PHOTO de la base, jamais édité à
  * la main — la CI échoue s'il diverge.
  *
+ * LA PHOTO SE PREND SUR LA RECETTE CLOUD, JAMAIS SUR UNE BASE LOCALE.
+ *
+ * Ce script lit `NEXT_PUBLIC_SUPABASE_URL`, donc la base que le `.env.local`
+ * désigne. Lancé contre une base locale, il embarque dans le repli — et donc
+ * dans le paquet iOS — des clés qui n'existent QUE dans `supabase/seed.sql` :
+ * on croit alors avoir des textes qu'aucun client n'aura jamais, et rien ne le
+ * signale, puisque le fichier est cohérent avec la base qu'on a interrogée.
+ *
+ * Ce n'est pas une hypothèse : le repli a porté seize clés `foundations.*` et
+ * `common.direction` depuis la phase 0 (commit `0c670ef`) sans qu'elles aient
+ * jamais existé en Recette. Le pull du 2026-12-07 les a retirées, et c'est la
+ * bonne réponse. Avant de lancer ce script, vérifier que l'URL est bien celle
+ * du projet cloud.
+ *
  * L'EXPORT EST PAGINÉ, et c'est une correction de la phase F.
  *
  * PostgREST borne toute réponse à mille lignes (`db-max-rows`), SANS erreur :
