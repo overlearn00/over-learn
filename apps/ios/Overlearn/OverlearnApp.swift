@@ -31,7 +31,8 @@ struct OverlearnApp: App {
             case .ready(let session, let translations):
                 RootView(
                     session: session, translations: translations,
-                    makeParentStore: composition.makeParentStore
+                    makeParentStore: composition.makeParentStore,
+                    afterRestore: composition.afterRestore
                 )
                 .environment(composition.theme)
                 // Le réglage « Automatique » laisse `nil` passer, et c'est
@@ -61,6 +62,20 @@ final class Composition {
     private let auth: (any AuthGateway)?
     private let parent: (any ParentGateway)?
     private let flags: DeviceFlags
+    /**
+     CE QUI SE PASSE APRÈS LA RELECTURE DU TROUSSEAU, et presque toujours rien.
+
+     Vide dans tous les cas sauf un : une recette lancée par
+     `scripts/recette-ios.sh`, qui pose trois variables d'environnement et
+     attend une application DÉJÀ CONNECTÉE (chemin A de
+     `docs/ios/recette-compte-ephemere.md`).
+
+     POURQUOI UNE FERMETURE ET NON UN `#if` DANS `RootView` : en Release, la
+     fonction qui décide n'existe même pas dans le binaire, et la vue n'a
+     pourtant aucune compilation conditionnelle à porter. Un seul endroit
+     distingue les deux mondes, et c'est l'`init` ci-dessous.
+     */
+    let afterRestore: @MainActor @Sendable (AccountSession) async -> Void
 
     init() {
         #if DEBUG
@@ -81,6 +96,9 @@ final class Composition {
                 // successives doivent partir du même état.
                 self.flags = DeviceFlags(
                     storage: InMemoryDeviceFlagStorage(), clock: TestBackend.clock)
+                // Pas de connexion automatique ici : ce montage ne parle à
+                // aucune base, et XCUITest joue la connexion lui-même.
+                self.afterRestore = { _ in }
                 state = .ready(
                     AccountSession(gateway: auth),
                     TranslationStore(gateway: TestBackend.strings)
@@ -95,6 +113,11 @@ final class Composition {
             self.auth = auth
             self.parent = SupabaseParentGateway(config: config, tokens: auth)
             self.flags = DeviceFlags()
+            #if DEBUG
+                self.afterRestore = RecetteAutoSignIn.step(config: config)
+            #else
+                self.afterRestore = { _ in }
+            #endif
             state = .ready(
                 AccountSession(gateway: auth),
                 TranslationStore(gateway: SupabaseUIStringsGateway(config: config))
@@ -103,6 +126,9 @@ final class Composition {
             self.auth = nil
             self.parent = nil
             self.flags = DeviceFlags()
+            // Sans configuration, il n'y a pas d'hôte à comparer, donc aucune
+            // recette possible : l'écran affiché est celui du réglage manquant.
+            self.afterRestore = { _ in }
             state = .misconfigured(String(describing: error))
         }
     }

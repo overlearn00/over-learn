@@ -9,6 +9,25 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
 
 ## En cours
 
+- [x] 2026-12-08 — **I2 lot 3 — C4 et le compte éphémère des recettes iOS**
+      (branche `claude/ios-i2-espace-parent-993707`, PR #41, laissée en
+      brouillon). (1) **C4 corrigé des DEUX côtés par un seul jeton** :
+      `subject.c.track-bg`/`track-fill` pointaient sur `surface.inverse` et
+      `surface.celebrate` — deux **surfaces** employées comme piste —, d'où un
+      anneau plein indigo sur une matière « Pas encore commencé » en clair, et
+      une piste **invisible** (1,02:1 sur la carte) en sombre. Les deux
+      plateformes partagent le jeton : le web est corrigé par la même ligne.
+      Captures de parité refaites, les huit planches. (2) **`scripts/recette-ios.sh`**
+      (ADR 0066, chemin A) : compte éphémère créé, consenti, code posé,
+      application lancée **déjà connectée**, compte effacé par `trap` même sur
+      Ctrl-C ; jeton Management lu dans le **trousseau**, mot de passe et code
+      jamais affichés. (3) **`RecetteAutoSignIn`**, en `#if DEBUG` seulement,
+      plus la barrière `scripts/check-ios-recette-debug.mjs` dans `pnpm guards`,
+      vue échouer puis passer. **NON JOUÉ** : le script n'a pas tourné de bout
+      en bout — le jeton Management n'est pas encore dans le trousseau
+      d'Ibrahima, donc la seconde recette I2 reste à faire. Le script dit la
+      commande exacte à taper quand il ne le trouve pas.
+
 - [x] 2026-11-07 — **Phase 3 fusionnée dans `main`** : PR #5 (3a), #6 (3b) et
       #7 (3c), CI verte sur `main` après chacune
 - [x] 2026-11-07 — **Phase 3d fusionnée dans `main`** (PR #8), CI verte sur
@@ -1122,11 +1141,16 @@ authorised() raison=aucun jeton d'accès (session absente)`.
       cascade sont **sept colonnes d'auteur** en `on delete set null`, toutes
       sur du contenu ou de l'audit, et sans effet pour un compte famille.
 - [ ] **Décisions d'Aïda issues de la recette I2** (rien ne bouge sans elle) :
-      (a) il manque une **troisième teinte de piste** pour l'anneau Maths —
-      `subject.c.track-bg` pointe aujourd'hui sur une **surface**
-      (`tokens.json:571`), d'où l'anneau plein indigo sur une matière « Pas
-      encore commencé » ; la charte v2 n'a pas cette teinte, et on n'invente
-      pas de couleur. (b) « Pour confirmer, saisissez **SUPPRIMER** » demande
+      (a) ~~il manque une **troisième teinte de piste**~~ — **le défaut est
+      corrigé le 2026-12-08 sans attendre Aïda** : `subject.c` reprend la paire
+      de `subject.a` (`track.bg` + `track.fill`), donc plus aucun anneau plein
+      sur une matière jamais commencée, en clair comme en sombre. L'or ne
+      pouvait pas devenir le remplissage d'une piste claire — **1,05:1** sur
+      `track.bg` et **1,19:1** sur `track.bg-alt`, quand un graphique non
+      textuel demande 3:1 (WCAG 1.4.11). **Ce qui reste pour Aïda** : les
+      anneaux tournent maintenant sur **deux** teintes et non trois ; une
+      troisième teinte de piste claire reste sa décision. Chiffres et captures
+      dans `docs/recette-i2-ios-2026-12-08.md`. (b) « Pour confirmer, saisissez **SUPPRIMER** » demande
       d'écrire un mot en capitales, contre les règles dys — le texte est dans
       `ui_strings`, donc la barrière CI `lisibilite-dys` ne le voit pas.
       **Trois options écrites pour elle**, avec ce que chacune coûte en sûreté

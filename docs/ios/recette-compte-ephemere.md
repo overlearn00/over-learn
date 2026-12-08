@@ -4,6 +4,19 @@
 > « propose the same pattern for the iOS Recette runs (ephemeral account created
 > and deleted by a script, the key never displayed), so Ibrahima no longer types
 > anything ». Rien n'est implémenté par ce document.
+>
+> **TRANCHÉ ET LIVRÉ LE 2026-12-08 : le chemin A.** Ce document reste tel qu'il
+> a été écrit, parce qu'il porte les trois chemins et la raison du choix ; ce
+> qui existe aujourd'hui est `scripts/recette-ios.sh`, le type
+> `RecetteAutoSignIn` (en `#if DEBUG`) et la barrière
+> `scripts/check-ios-recette-debug.mjs`. La décision, les trois clous et **ce
+> que chacun ne ferme pas** sont écrits dans
+> [l'ADR 0066](../adr/0066-les-recettes-ios-ont-un-compte-ephemere.md), qui fait
+> foi en cas de divergence avec les lignes ci-dessous.
+>
+> Les trois questions de la dernière section ont reçu leur réponse : **A** ;
+> **oui, le jeton va au trousseau** ; **`ios.recette@test.overlearn.fr` est à
+> supprimer**, il n'a plus d'emploi.
 
 ## Ce qui se passe aujourd'hui
 

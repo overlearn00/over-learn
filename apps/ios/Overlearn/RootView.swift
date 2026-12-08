@@ -20,6 +20,15 @@ struct RootView: View {
     /// connexion : l'identifiant du compte entre dans la charge des drapeaux
     /// d'appareil (ADR 0012).
     let makeParentStore: (OverlearnUser) -> ParentStore?
+    /**
+     CE QUI SE PASSE APRÈS LA RELECTURE DU TROUSSEAU.
+
+     Vide, sauf pendant une recette lancée par `scripts/recette-ios.sh`, qui
+     attend une application déjà connectée. `Composition` décide ; cette vue
+     ne sait pas lequel des deux mondes elle sert, et c'est voulu — il n'y a
+     ici aucune compilation conditionnelle à relire.
+     */
+    let afterRestore: @MainActor @Sendable (AccountSession) async -> Void
 
     @Environment(\.colorScheme) private var scheme
     /// Gardé ici et non refabriqué à chaque rendu : c'est un objet observable de
@@ -53,6 +62,10 @@ struct RootView: View {
             async let restored: Void = session.restore()
             async let refreshed: Void = translations.refresh()
             _ = await (restored, refreshed)
+            // APRÈS la relecture, et jamais à sa place : une session valide
+            // dans le Trousseau doit rester celle qui sert. Vide en dehors
+            // d'une recette, et absente du binaire Release.
+            await afterRestore(session)
         }
         // Le modèle suit le compte : un changement de compte sur le même
         // appareil doit en fabriquer un AUTRE, sinon les drapeaux du précédent
