@@ -48,6 +48,7 @@ Lire `docs/brief-phase-0.md` pour le périmètre en cours, `TACHES.md` pour l'é
 - Les clients ne lisent que le contenu `published`.
 - Toute fonction `SECURITY DEFINER` : `set search_path = ''` + noms qualifiés (`public.x`).
 - La clé `service_role` **ne quitte jamais le serveur**. Aucune variable sensible sans préfixe `NEXT_PUBLIC_` lue côté client.
+- **Aucun agent ne stocke ni ne lit un identifiant, même temporairement** : ni mot de passe, ni code, ni jeton, dans aucun fichier, même en dehors du dépôt. Un mot de passe est choisi et tapé par Ibrahima, et aucun agent ne le connaît.
 - **Aucun analytics, aucune publicité, aucun traceur.**
 - Données enfant collectées : **prénom + niveau scolaire, rien d'autre**.
 - Consentement parental horodaté + version des CGU acceptée, stockés.
@@ -78,6 +79,7 @@ Next.js est une couche de présentation : rendu, formulaires, appels. Pas de cal
 
 - pnpm + Turborepo, TypeScript **strict**.
 - Une migration = un fichier horodaté dans `supabase/migrations/`, jamais modifié après coup.
+- **Seul le workflow de déploiement écrit dans la base de Recette, après fusion dans `main`** (ADR 0062). Aucun `db push`, aucun éditeur SQL, aucune écriture MCP ou REST sur le projet distant, depuis aucune session.
 - Tests de sécurité en **pgTAP** : ils tentent l'accès interdit et vérifient l'échec.
 - La CI doit **échouer** sur : couleur en dur, texte en dur, propriété physique, table sans RLS, drift des tokens ou du fallback fr, contraste sous AA.
 - Commits en anglais, impératif, portée courte (`feat(tokens): ...`).
