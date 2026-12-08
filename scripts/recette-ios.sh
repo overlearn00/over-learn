@@ -506,7 +506,57 @@ else
   fi
 fi
 xcrun simctl bootstatus "$simulateur" -b >/dev/null 2>&1 || xcrun simctl boot "$simulateur" || true
-open -a Simulator
+
+# ---------------------------------------------------------------------------
+# LA FENÊTRE DU SIMULATEUR : UN AGRÉMENT, JAMAIS UNE CAUSE D'ÉCHEC
+#
+# Mesuré le 2026-12-09 : Xcode n'est pas dans `/Applications` sur cette machine
+# (`xcode-select -p` rend `~/Downloads/Xcode.app/Contents/Developer`).
+# `open -a Simulator` cherche par NOM dans les emplacements d'applications, ne
+# trouve rien, sort non nul — et sous `set -Eeuo pipefail` la recette mourait
+# LÀ, après avoir créé un compte dans la Recette. Le `trap` l'a bien effacé,
+# c'est son travail, mais une ligne de confort ne doit pas déclencher ce
+# travail.
+#
+# ET RÉSOUDRE LE CHEMIN NE SUFFIT PAS : cherché le 2026-12-09, il n'y a AUCUN
+# `Simulator.app` sur cette machine — ni sous `Contents/Developer/Applications`
+# (ce dossier n'existe pas), ni ailleurs dans `Xcode.app` (3,6 Gio parcourus),
+# ni dans `/Applications`, et LaunchServices ne connaît pas
+# `com.apple.iphonesimulator`. Xcode y livre `DeviceHub.app`
+# (`com.apple.dt.Devices`), qui est la fenêtre des appareils, pas l'écran du
+# simulateur. La fenêtre est donc à essayer, jamais à exiger.
+#
+# DEUX CORRECTIONS, parce que chacune seule laisse une fragilité : le chemin
+# est RÉSOLU depuis `xcode-select -p` — à trois emplacements, puis par
+# identifiant de paquet — et la ligne est de toute façon non fatale. `simctl` installe, lance et pilote un
+# appareil démarré sans que `Simulator.app` soit au premier plan ; la recette se
+# regarde aussi bien dans le panneau du simulateur de Claude. C'est la seule
+# ligne d'agrément du script : vérifié le 2026-12-09, il n'y a ni `osascript`,
+# ni autre `open`, et tout le reste est soit nécessaire, soit déjà suivi d'un
+# `|| true` explicite.
+# ---------------------------------------------------------------------------
+ouvrir_la_fenetre() {
+  local racine='' xcode='' chemin=''
+  racine="$(xcode-select -p 2>/dev/null || true)"
+  xcode="${racine%/Contents/Developer}"
+  for chemin in \
+    "$racine/Applications/Simulator.app" \
+    "$xcode/Contents/Applications/Simulator.app" \
+    '/Applications/Simulator.app'; do
+    [ -n "$racine" ] || break
+    if [ -d "$chemin" ]; then
+      if open -a "$chemin"; then return 0; fi
+      echo "La fenêtre $chemin n'a pas voulu s'ouvrir." >&2
+    fi
+  done
+  # Dernier essai, par identifiant de paquet plutôt que par chemin : il attrape
+  # un emplacement qu'on n'a pas prévu, si LaunchServices le connaît.
+  if open -b com.apple.iphonesimulator >/dev/null 2>&1; then return 0; fi
+  echo "Pas de fenêtre de simulateur sur cette machine : la recette continue" >&2
+  echo "sans elle (simctl pilote un appareil démarré sans elle)." >&2
+  return 0
+}
+ouvrir_la_fenetre
 
 # ---------------------------------------------------------------------------
 # LA COMPILATION, SIGNÉE — SURTOUT PAS `CODE_SIGNING_ALLOWED=NO`
@@ -574,8 +624,14 @@ xcrun simctl launch "$simulateur" "$paquet" >/dev/null
 cat <<PRET
 
 L'application est lancée et se connecte toute seule. Le code parental a été
-posé, mais il n'est PAS AFFICHÉ : si un écran le demande, c'est un défaut à
-noter — l'espace parent doit s'ouvrir sans le redemander après la connexion.
+posé, mais il n'est PAS AFFICHÉ : si un écran le demande à l'ouverture de
+l'espace parent, c'est un défaut à noter — il doit s'ouvrir sans le redemander
+après la connexion.
+
+LE CODE N'EST PAS RÉCUPÉRABLE : personne ne le connaît, pas même ce script.
+Le geste qui le demande légitimement est la SUPPRESSION du compte (geste 11 de
+docs/ios/i2-seconde-recette.md) : passer alors par « Code oublié » à la porte
+du code, qui repose un code neuf par reset_parent_pin.
 
 Le journal de la session, dans un autre terminal :
 

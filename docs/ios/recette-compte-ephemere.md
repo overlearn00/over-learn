@@ -119,6 +119,17 @@ changerait.
 Et une tâche qui disparaît : faire tourner le mot de passe de
 `ios.recette@test.overlearn.fr`. Ce compte serait supprimé, et non renouvelé.
 
+## Le code parental n'est pas récupérable
+
+Le script pose un code à six chiffres tiré de `/dev/urandom` et ne l'affiche
+jamais : personne ne le connaît, pas même lui. L'espace parent s'ouvre quand
+même, puisque l'application arrive déjà connectée — mais le **geste 11** de
+`docs/ios/i2-seconde-recette.md`, la suppression du compte, le demande
+légitimement. La recette passe alors par « Code oublié » à la porte du code,
+qui repose un code neuf par `reset_parent_pin`. Le texte affiché à la fin du
+script le dit en toutes lettres, pour qu'on ne cherche pas un code qui n'existe
+pas.
+
 ## Ce qu'il reste à trancher avant d'écrire une ligne
 
 1. **Chemin A, B ou C** — la proposition est A, avec ses trois clous.
