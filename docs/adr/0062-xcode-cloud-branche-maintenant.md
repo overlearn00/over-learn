@@ -23,13 +23,13 @@ preuve de compilation à partir de la phase I3.
 
 ### Le premier workflow, et lui seul
 
-| | |
-| --- | --- |
-| Déclencheur | pull request vers `main` |
-| Action | `Build` + `Test` |
-| Scheme | `Overlearn` (déjà partagé dans `xcshareddata`) |
-| Simulateurs | iPhone SE (3ᵉ gén.), un grand iPhone, iPad — les trois appareils que les captures de chaque PR iOS montrent déjà |
-| Signature | aucune (`CODE_SIGNING_ALLOWED=NO` tant que le Team ID manque) |
+|              |                                                                                                                                  |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------- |
+| Déclencheur  | pull request vers `main`                                                                                                         |
+| Action       | `Build` + `Test`                                                                                                                 |
+| Scheme       | `Overlearn` (déjà partagé dans `xcshareddata`)                                                                                   |
+| Simulateurs  | iPhone SE (3ᵉ gén.), un grand iPhone, iPad — les trois appareils que les captures de chaque PR iOS montrent déjà                 |
+| Signature    | aucune (`CODE_SIGNING_ALLOWED=NO` tant que le Team ID manque)                                                                    |
 | Distribution | **aucune.** Pas de TestFlight : c'est la phase I7, et elle demande des textes légaux validés et un projet Supabase de production |
 
 Pas de workflow sur `main`, pas de workflow nocturne : les heures incluses ne se
