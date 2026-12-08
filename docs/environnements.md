@@ -306,7 +306,7 @@ lisibles, même par leur auteur.
 | `VERCEL_ORG_ID`         | Vercel → Team Settings → General → _Team ID_.                                                                                                                                                    |
 | `VERCEL_PROJECT_ID`     | Vercel → projet `over-learn` → Settings → General → _Project ID_.                                                                                                                                |
 
-#### Trois secrets de plus, pour le test de fumée
+#### Aucun secret pour le test de fumée : le compte est éphémère
 
 Le job `fumee` de `Recette` joue deux parcours sur le site **réellement en
 ligne**, après le déploiement : supprimer un profil enfant, et enregistrer une
@@ -314,53 +314,42 @@ préférence de lecture. Ce sont les deux gestes que les lots 1 à 3 ont déplac
 en Postgres, et les deux qui sont restés cassés quatre fusions durant sans que
 rien ne devienne rouge (ADR 0060).
 
-| Secret                  | Quelle valeur                                                                           |
-| ----------------------- | --------------------------------------------------------------------------------------- |
-| `FUMEE_PARENT_EMAIL`    | L'adresse de la famille de test **jetable**, celle de `docs/brief-recette-manuelle.md`. |
-| `FUMEE_PARENT_PASSWORD` | Son mot de passe.                                                                       |
-| `FUMEE_PARENT_PIN`      | Son code parental (4 à 6 chiffres).                                                     |
+**Il n'y a rien à poser.** Le compte de fumée n'existe plus entre deux
+exécutions : le job le crée, s'en sert, puis l'efface — même quand le test
+échoue (ADR 0065).
 
-Jamais un compte réel, et jamais le compte d'Ibrahima : le test crée un enfant,
-écrit dessus, puis le supprime. Il ne touche aucune donnée qu'il n'a pas écrite
-lui-même, et le profil qu'il crée porte `[QA]` dans son prénom.
+| Ce dont le job a besoin  | D'où ça vient                                                                                                                                                                        |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| La clé secrète du projet | Lue à la demande par l'API Management, avec `SUPABASE_ACCESS_TOKEN`, celui que `migrate` possède déjà. Masquée par `::add-mask::` avant tout usage, jamais écrite dans `GITHUB_ENV`. |
+| Un mot de passe          | `openssl rand -hex 24`, tiré dans le runner, masqué, jeté avec le compte.                                                                                                            |
+| Un code parental         | Six chiffres tirés de `/dev/urandom`, masqués.                                                                                                                                       |
+| Une adresse              | `fumee+<exécution>-<tentative>@example.com`, confirmée d'office — `example.com` ne reçoit aucun courriel.                                                                            |
 
-**Le compte doit avoir une place libre** dans sa limite de profils enfants,
-sinon le bouton « Ajouter un enfant » n'existe pas et le job échoue en le
-disant.
+**Personne ne connaît ces valeurs, pas même pendant qu'elles existent**, et
+aucun identifiant de recette n'est stocké nulle part. C'est la règle de
+`CLAUDE.md` tenue par la suppression de l'objet à protéger, et non par la
+discipline de celui qui le garde.
 
-##### Les poser : `scripts/fumee-setup.sh`, une seule fois
+L'ordre des étapes est une mesure de sécurité : dépendances et navigateur
+AVANT, test APRÈS. La clé secrète ne vit que dans le shell de l'étape qui
+prépare le compte et dans celui du nettoyage — jamais dans l'environnement de
+`pnpm fumee`, ni d'aucune dépendance qu'il charge.
 
-```bash
-bash scripts/fumee-setup.sh
-```
+Le nettoyage est en `always()`, et il a **deux chemins** : par identifiant, ou
+— si la création a réussi côté serveur et échoué côté client — par l'adresse,
+qui est connue avant la création. `parents.id` référence
+`auth.users (id) on delete cascade`, donc effacer l'utilisateur efface le
+parent, ses enfants et tout ce qui pend dessous. S'il échoue malgré tout, il
+écrit en clair qu'un compte est resté, et lequel.
 
-Le script demande le mot de passe du compte et le code parental, les lit sans
-les afficher, puis enchaîne : connexion à la Recette avec la **clé publiable**,
-consentement aux versions courantes des textes juridiques
-(`current_legal_version` puis `record_consent`), pose du code
-(`reset_parent_pin`, qui n'exige pas l'ancien quand la connexion a moins de cinq
-minutes), les trois `gh secret set`, et la relance de la dernière exécution de
-`Recette`. Il finit en disant si `fumee` est vert.
+La trace Playwright est **éteinte** sur ce parcours : elle enregistrerait le
+jeton du compte et le code tapé, dans une pièce jointe déposée avant le
+nettoyage.
 
-Ce qu'il ne fait jamais : créer un compte, choisir un mot de passe, écrire une
-valeur sensible sur le disque ou dans l'historique, en passer une en argument de
-commande (`ps` les montre), toucher à la clé `service_role` ou ouvrir l'éditeur
-SQL. **Aucun agent ne connaît ces deux valeurs** : seul Ibrahima les tape.
+Un échec de `fumee` ne défait rien — la base est migrée et l'application est en
+ligne ; c'est une alarme, pas une barrière.
 
-Si le compte n'existe pas, ou si son mot de passe est inconnu, le script
-s'arrête et dit quoi faire dans le tableau de bord Supabase — en cochant
-« Auto Confirm User », puisque `example.com` ne reçoit aucun courriel. Il faut
-aussi une **clé publiable de la Recette** dans l'environnement : celle
-d'`apps/web/.env.local` vise la base locale, et le script l'écarte en le disant
-plutôt que de produire un faux « mot de passe refusé ».
-
-Tant que les trois ne sont pas posés, `fumee` **échoue** à chaque fusion, en
-nommant ceux qui manquent. Ce n'est pas une négligence : un job qui se dérobe en
-silence est exactement ce qui a laissé passer le défaut du 2026-12-02. Un échec
-de `fumee` ne défait rien — la base est migrée et l'application est en ligne ;
-c'est une alarme, pas une barrière.
-
-Une fois les six posés : onglet **Actions** → workflow **Recette** → _Run
+Une fois les secrets de déploiement posés : onglet **Actions** → workflow **Recette** → _Run
 workflow_. Il doit passer les trois jobs de CI, afficher « Migrations à
 appliquer » (vide si tout est déjà en place), puis déployer.
 

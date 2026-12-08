@@ -79,7 +79,25 @@ export default defineConfig({
   use: {
     baseURL: BASE_URL,
     locale: 'fr-FR',
-    trace: 'retain-on-failure',
+    /*
+      AUCUNE TRACE, ET C'EST UNE MESURE DE SÉCURITÉ.
+
+      Une trace Playwright enregistre les requêtes AVEC LEURS CORPS et les
+      valeurs saisies. Sur ce parcours, cela veut dire la réponse de
+      `/auth/v1/token` — donc le jeton d'accès et le jeton de rafraîchissement
+      du compte — et le code parental tapé dans son champ.
+
+      Et l'artefact part AVANT l'étape de nettoyage, pour trois jours,
+      téléchargeable par qui a accès au dépôt. Si le nettoyage échoue ensuite,
+      ce sont les identifiants d'un compte VIVANT qui dorment dans une pièce
+      jointe (ADR 0065).
+
+      Ce qu'on perd : une trace à rejouer. Ce job est une ALARME, pas un outil
+      de diagnostic — le message, l'étape et le rapport HTML suffisent à dire
+      « la base et l'application ne se parlent plus ». La trace reste allumée
+      pour les 143 parcours locaux, qui ne touchent aucune donnée en ligne.
+    */
+    trace: 'off',
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   // AUCUN `webServer` : le site est déjà en ligne, c'est tout l'objet du test.

@@ -2,6 +2,13 @@
 
 **Date :** 2026-12-02 · **Statut :** accepté · **Phase :** transverse (CI)
 
+> **Une conséquence de cet ADR est dépassée :** les trois secrets
+> `FUMEE_PARENT_*` n'existent plus. Le compte de fumée est créé et effacé
+> par le job lui-même, à chaque exécution — voir
+> [ADR 0065](0065-le-compte-de-fumee-est-ephemere.md). Tout le reste de cet
+> ADR tient : le job reste une alarme après le déploiement, un manque y est
+> une erreur et non un saut, et il ne grandit pas.
+
 ## Contexte
 
 Le 2026-12-02, quatre fusions ont migré la base de recette sans jamais mettre
