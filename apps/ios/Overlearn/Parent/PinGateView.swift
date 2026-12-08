@@ -29,6 +29,9 @@ import SwiftUI
  */
 struct PinGateView: View {
     let store: ParentStore
+    /// Pour la seule sortie qui ferme la session : « me reconnecter
+    /// maintenant » doit RAMENER à l'écran de connexion, visiblement (C0).
+    let session: AccountSession
     let translations: TranslationStore
     let unlocked: () -> Void
     let cancel: () -> Void
@@ -42,7 +45,8 @@ struct PinGateView: View {
     var body: some View {
         PageScaffold(
             titleKey: "pin.gate.title", translator: translator, scheme: scheme,
-            identifier: "ecran-verrou", introKey: "pin.gate.intro"
+            identifier: "ecran-verrou", introKey: "pin.gate.intro",
+            messageTick: store.messageTick
         ) {
             // Où l'on va, puis pourquoi le code est demandé. Deux phrases, et
             // la seconde change selon l'état réel de l'appareil.
@@ -107,7 +111,7 @@ struct PinGateView: View {
             }
         }
         .sheet(isPresented: $showsForgot) {
-            ForgotPinView(store: store, translations: translations) {
+            ForgotPinView(store: store, session: session, translations: translations) {
                 showsForgot = false
                 unlocked()
             }
@@ -134,6 +138,7 @@ struct PinGateView: View {
  */
 struct ForgotPinView: View {
     let store: ParentStore
+    let session: AccountSession
     let translations: TranslationStore
     let done: () -> Void
 
@@ -147,7 +152,8 @@ struct ForgotPinView: View {
     var body: some View {
         PageScaffold(
             titleKey: "pin.reset.title", translator: translator, scheme: scheme,
-            identifier: "ecran-code-oublie", introKey: "pin.reset.intro"
+            identifier: "ecran-code-oublie", introKey: "pin.reset.intro",
+            messageTick: store.messageTick
         ) {
             StatusMessage(
                 key: store.errorKey, tone: .error, translator: translator, scheme: scheme)
@@ -185,12 +191,18 @@ struct ForgotPinView: View {
                 StatusMessage(
                     key: "error.OL004", tone: .info, translator: translator, scheme: scheme,
                     identifier: "message-connexion-ancienne")
+                // SE DÉCONNECTER POUR DE VRAI. `signOutForFreshLogin`
+                // fermait la session sans toucher à `AccountSession.state` :
+                // l'écran ne bougeait pas, et le `try?` avalait l'échec. Le
+                // parent restait sur le même écran, persuadé que le bouton
+                // était cassé (constat C0).
                 Button {
-                    Task { await store.signOutForFreshLogin() }
+                    Task { await store.signOut(session) }
                 } label: {
                     Text(translator("settings.delete.freshLogin"))
                 }
                 .buttonStyle(AccentButtonStyle(scheme: scheme))
+                .disabled(session.isWorking)
                 .accessibilityIdentifier("bouton-se-reconnecter")
             }
 

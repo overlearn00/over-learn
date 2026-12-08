@@ -38,7 +38,8 @@ struct ConsentView: View {
     var body: some View {
         PageScaffold(
             titleKey: "consent.title", translator: translator, scheme: scheme,
-            identifier: "ecran-consentement", introKey: "consent.intro"
+            identifier: "ecran-consentement", introKey: "consent.intro",
+            messageTick: store.messageTick
         ) {
             // Un consentement déjà donné, mais sur d'anciennes versions : on le
             // dit, sinon le parent croit à un bug.
@@ -135,7 +136,8 @@ struct CreatePinView: View {
     var body: some View {
         PageScaffold(
             titleKey: "onboarding.pin.title", translator: translator, scheme: scheme,
-            identifier: "ecran-creation-code", introKey: "onboarding.pin.intro"
+            identifier: "ecran-creation-code", introKey: "onboarding.pin.intro",
+            messageTick: store.messageTick
         ) {
             StatusMessage(
                 key: store.errorKey, tone: .error, translator: translator, scheme: scheme)
@@ -175,10 +177,24 @@ struct CreatePinView: View {
  Le trigger `children_require_onboarding` refuse la création sans consentement
  (OL003) et sans code parental (OL006). L'écran n'a donc rien à vérifier : s'il
  est atteint, c'est que `account_state()` l'a autorisé.
+
+ IL N'EST PAS UNE IMPASSE, et c'est la correction du constat C3. Un parent qui
+ vient d'effacer les données de son dernier enfant retombe ici : sans sortie, il
+ ne pouvait plus atteindre les Réglages, la déconnexion ni la suppression de son
+ compte, et devait créer un profil fictif pour s'en aller. Le web laisse sortir
+ (`/bienvenue/enfant` est rendu dans `Shell` avec `signedIn`, et le logotype de
+ la barre haute pointe vers `/espace-parent`), et la règle 5.1.1(v) de l'App
+ Store exige qu'un compte créé dans l'application puisse y être supprimé sans
+ condition.
+
+ La sortie passe par la PORTE DU CODE, comme toutes les autres : c'est
+ `ParentFlowView.openParentArea()` qui est au bout de cette fermeture, donc le
+ verrou de l'ADR 0050 n'a pas de second chemin à garder.
  */
 struct FirstChildView: View {
     let store: ParentStore
     let translations: TranslationStore
+    let openParentArea: () -> Void
 
     var body: some View {
         ChildFormView(
@@ -187,6 +203,7 @@ struct FirstChildView: View {
             introKey: "onboarding.firstChild.intro",
             identifier: "ecran-premier-enfant",
             showsDeletion: false,
+            openParentArea: openParentArea,
             dismiss: nil)
     }
 }

@@ -37,7 +37,8 @@ struct ParentAreaView: View {
         NavigationStack(path: $path) {
             PageScaffold(
                 titleKey: "parent.area.title", translator: translator, scheme: scheme,
-                identifier: "ecran-espace-parent", introKey: "parent.area.intro"
+                identifier: "ecran-espace-parent", introKey: "parent.area.intro",
+                messageTick: store.messageTick
             ) {
                 StatusMessage(
                     key: store.noticeKey, tone: .success, translator: translator,
@@ -99,13 +100,14 @@ struct ParentAreaView: View {
                 .accessibilityIdentifier("bouton-mode-enfant")
 
                 Button {
-                    Task {
-                        // La déconnexion efface les trois drapeaux : un oubli
-                        // ici laisserait le verrou ouvert pour le compte
-                        // suivant sur le même appareil (ADR 0050).
-                        store.flags.clearAll()
-                        await session.signOut()
-                    }
+                    // UN SEUL CHEMIN DE DÉCONNEXION POUR TOUTE
+                    // L'APPLICATION. Les trois drapeaux tombent, l'état de
+                    // session change — c'est lui que l'application observe —
+                    // et un refus est reporté là où cet écran le lit. Les deux
+                    // lignes qui étaient ici étaient justes ; trois autres
+                    // endroits faisaient autrement, et c'est de là que venait
+                    // le constat C0.
+                    Task { await store.signOut(session) }
                 } label: {
                     NavigationLabel(
                         key: "common.signOut", icone: "signOut", translator: translator)
@@ -120,6 +122,12 @@ struct ParentAreaView: View {
                     .pageBackground(scheme)
             }
         }
+        // CHANGER D'ÉCRAN EFFACE LES BANNIÈRES (constat C5). « Profil
+        // enregistré. » est resté affiché à travers quatre écrans et douze
+        // minutes faute de ce nettoyage. Un succès posé POUR l'écran
+        // d'arrivée voyage une fois, et `screenChanged()` est seul à savoir
+        // lesquels.
+        .onChange(of: path) { _, _ in store.screenChanged() }
         .task {
             await store.loadChildren()
             // Après les profils, et jamais avant : les cartes doivent être à

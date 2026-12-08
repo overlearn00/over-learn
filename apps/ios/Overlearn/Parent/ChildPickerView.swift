@@ -32,7 +32,8 @@ struct ChildPickerView: View {
     var body: some View {
         PageScaffold(
             titleKey: "children.picker.title", translator: translator, scheme: scheme,
-            identifier: "ecran-qui-joue", introKey: "children.picker.intro"
+            identifier: "ecran-qui-joue", introKey: "children.picker.intro",
+            messageTick: store.messageTick
         ) {
             StatusMessage(
                 key: store.errorKey, tone: .error, translator: translator, scheme: scheme)

@@ -68,9 +68,35 @@ struct ParentFlowView: View {
                 ConsentView(store: store, translations: translations)
             case .createPin:
                 CreatePinView(store: store, translations: translations)
-            case .firstChild:
-                FirstChildView(store: store, translations: translations)
-            case .childPicker:
+            case .firstChild, .childPicker:
+                /*
+                  LES DEUX ROUTES PARTAGENT LA MÊME SURFACE, ET C'EST LA
+                  CORRECTION DU CONSTAT C3.
+
+                  `firstChild` rendait `FirstChildView` SEUL, hors de la
+                  machinerie `surface` : ni la porte du code, ni l'espace
+                  parent n'étaient atteignables depuis cet écran. Un parent qui
+                  venait d'effacer les données de son dernier enfant y
+                  retombait et ne pouvait plus atteindre les Réglages, la
+                  déconnexion ni la suppression de son compte — il lui fallait
+                  recréer un profil fictif pour en sortir.
+
+                  Deux raisons de corriger, et la seconde bloque la mise en
+                  ligne :
+
+                    - PARITÉ. Le web rend `/bienvenue/enfant` dans `Shell`
+                      avec `signedIn`, donc avec la barre haute, dont le
+                      logotype pointe vers `/espace-parent` (`top-bar.tsx`,
+                      ligne 59) et dont le menu de compte est présent. Le web
+                      laisse sortir ; l'application non.
+                    - APP STORE 5.1.1(v). Un compte créé dans l'application
+                      doit pouvoir y être supprimé, SANS CONDITION. « Ajoutez
+                      d'abord un enfant » est une condition.
+
+                  Partager la surface plutôt qu'ouvrir une seconde porte : il
+                  n'y a toujours qu'un seul chemin vers l'espace parent
+                  (`openParentArea()`), donc toujours un seul verrou à auditer.
+                */
                 family
             }
         }
@@ -115,15 +141,29 @@ struct ParentFlowView: View {
             else { return }
             surface = .pinGate(next: .parentArea)
         }
+        // CHANGER DE SURFACE EFFACE LES BANNIÈRES (constat C5). Un refus
+        // appartient à l'écran du geste ; un succès posé POUR l'écran
+        // d'arrivée voyage une fois, et `ParentStore.screenChanged()` est seul
+        // à connaître la différence.
+        .onChange(of: surface) { _, _ in store.screenChanged() }
     }
 
     @ViewBuilder private var family: some View {
         switch surface {
         case .picker:
-            ChildPickerView(store: store, translations: translations) {
-                surface = .childMode
-            } openParentArea: {
-                openParentArea()
+            if store.route == .firstChild {
+                // Pas encore de profil : le formulaire du premier enfant, avec
+                // la sortie vers l'espace parent — derrière le code, comme
+                // partout ailleurs.
+                FirstChildView(store: store, translations: translations) {
+                    openParentArea()
+                }
+            } else {
+                ChildPickerView(store: store, translations: translations) {
+                    surface = .childMode
+                } openParentArea: {
+                    openParentArea()
+                }
             }
         case .childMode:
             ChildModeView(store: store, translations: translations) {
@@ -144,7 +184,7 @@ struct ParentFlowView: View {
                 surface = .picker
             }
         case .pinGate(let next):
-            PinGateView(store: store, translations: translations) {
+            PinGateView(store: store, session: session, translations: translations) {
                 switch next {
                 case .parentArea: surface = .parentArea
                 case .picker: surface = .picker
@@ -240,14 +280,12 @@ struct StaffOnWebView: View {
             identifier: "ecran-equipe-sur-le-site", introKey: "staff.onWeb.body"
         ) {
             Button {
-                Task {
-                    store.flags.clearAll()
-                    await session.signOut()
-                }
+                Task { await store.signOut(session) }
             } label: {
                 Text(translator("common.signOut"))
             }
             .buttonStyle(SecondaryButtonStyle(scheme: scheme))
+            .disabled(session.isWorking)
             .accessibilityIdentifier("bouton-deconnexion")
         }
     }

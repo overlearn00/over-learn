@@ -101,6 +101,20 @@ final class CaptureScreens: XCTestCase {
     /// `XCUIScreen` et non `app.screenshot()` : la boîte de confirmation du
     /// système est posée au-dessus de l'application, et une capture de la seule
     /// fenêtre de l'application ne la montrerait pas.
+    /// Écrit un relevé texte à côté des captures.
+    ///
+    /// Il existe parce qu'une capture d'écran ne peut pas tout prouver ici :
+    /// le simulateur piloté par `xcodebuild` croit qu'un clavier matériel est
+    /// branché, donc iOS ne DESSINE pas le pavé — alors qu'il l'expose bien à
+    /// l'accessibilité. Ce que l'œil ne voit pas sur l'image, le relevé le
+    /// nomme : le type du clavier monté, et la liste de ses touches.
+    private func note(_ name: String, _ contents: String) {
+        let file = folder.appendingPathComponent("\(name).txt")
+        do { try Data(contents.utf8).write(to: file) } catch {
+            XCTFail("relevé \(name) non écrit : \(error)")
+        }
+    }
+
     private func shoot(_ name: String) {
         let image = XCUIScreen.main.screenshot().pngRepresentation
         let file = folder.appendingPathComponent("\(name)-\(scheme).png")
@@ -203,6 +217,221 @@ final class CaptureScreens: XCTestCase {
         element(app, "lien-licences").tap()
         _ = waitFor(app, "ecran-licences")
         shoot("licences-des-polices")
+    }
+
+    // ------------------------------- les quatre corrections du lot du 2026-12-08
+    //
+    // ELLES NE SONT PAS DE LA DÉCORATION : la revue d'Ibrahima demande « la
+    // preuve par l'observation, pas par le raisonnement » sur le clavier et le
+    // remplissage automatique, et c'est la seule façon de la donner. Les
+    // quatre sont prises sur le FAUX CLIENT (`-OLFakeBackend 1`) : les quatre
+    // écrans sont derrière la connexion, et aucun agent ne tape un mot de
+    // passe.
+
+    /// C0 — « Me reconnecter maintenant » ramène à l'écran de connexion.
+    ///
+    /// Les deux captures sont le avant et le après d'UN SEUL appui. C'est tout
+    /// le constat : l'écran ne bougeait pas.
+    func testCaptureC0DeconnexionVisible() throws {
+        let app = launch()
+        _ = waitFor(app, "ecran-qui-joue")
+        waitFor(app, "bouton-espace-parent").tap()
+        _ = waitFor(app, "ecran-verrou")
+        typeInto(app, app.secureTextFields.element(boundBy: 0), "1234")
+        element(app, "bouton-valider-code").tap()
+        _ = waitFor(app, "ecran-espace-parent")
+
+        scrollTo(app, element(app, "lien-reglages"))
+        element(app, "lien-reglages").tap()
+        _ = waitFor(app, "ecran-reglages")
+
+        scrollTo(app, element(app, "bouton-reconnexion-fraiche"))
+        shoot("c0-avant-reconnexion")
+        element(app, "bouton-reconnexion-fraiche").tap()
+
+        _ = waitFor(app, "ecran-connexion", 15)
+        shoot("c0-apres-reconnexion")
+    }
+
+    /// C3 — un parent sans enfant atteint les Réglages et la suppression de
+    /// compte. C'est l'exigence App Store 5.1.1(v), et c'était impossible.
+    func testCaptureC3PremierEnfantNEstPasUneImpasse() throws {
+        let app = launch(emptyAccount: true)
+
+        // Consentement et code, pour atteindre « premier enfant » : c'est le
+        // seul chemin, et c'est aussi celui d'un vrai parent.
+        _ = waitFor(app, "ecran-consentement")
+        app.switches.element(boundBy: 0).tap()
+        app.switches.element(boundBy: 1).tap()
+        scrollTo(app, element(app, "bouton-consentement"))
+        element(app, "bouton-consentement").tap()
+
+        _ = waitFor(app, "ecran-creation-code")
+        let codes = app.secureTextFields
+        XCTAssertTrue(codes.element(boundBy: 0).waitForExistence(timeout: 10))
+        typeInto(app, codes.element(boundBy: 0), "1234")
+        typeInto(app, codes.element(boundBy: 1), "1234")
+        scrollTo(app, element(app, "bouton-enregistrer-code"))
+        element(app, "bouton-enregistrer-code").tap()
+
+        _ = waitFor(app, "ecran-premier-enfant")
+        scrollTo(app, element(app, "bouton-espace-parent"))
+        shoot("c3-premier-enfant-avec-sortie")
+
+        // La sortie passe par `openParentArea()`, c'est-à-dire par la MÊME
+        // porte que partout ailleurs — et donc par le même verrou. Ici elle
+        // ne le montre pas, et c'est voulu : le parent vient de taper son
+        // code à l'écran précédent, `createPin` a posé le drapeau de
+        // déverrouillage, et lui redemander le code deux secondes plus tard
+        // serait le défaut, pas la preuve. Le verrou sur cette surface est
+        // capturé par `testCaptureC0DeconnexionVisible` et par
+        // `testCaptureC1C2ClavierDuCodeSansRemplissage`.
+        element(app, "bouton-espace-parent").tap()
+
+        _ = waitFor(app, "ecran-espace-parent")
+        shoot("c3-espace-parent-sans-enfant")
+
+        scrollTo(app, element(app, "lien-reglages"))
+        element(app, "lien-reglages").tap()
+        _ = waitFor(app, "ecran-reglages")
+        scrollTo(app, element(app, "bouton-supprimer-compte"))
+        shoot("c3-suppression-de-compte-atteinte")
+    }
+
+    /// C1 + C2 — le clavier du champ de code, et ce qui n'est PAS au-dessus.
+    ///
+    /// La capture est de l'ÉCRAN ENTIER, clavier compris : c'est là que se lit
+    /// ce qui compte. Le pavé numérique prouve C1 ; l'absence de rangée de
+    /// suggestions et de touche de remplissage au-dessus du clavier prouve C2.
+    /// Le champ est `isSecure`, donc iOS le traitait comme un mot de passe et
+    /// proposait de l'enregistrer.
+    func testCaptureC1C2ClavierDuCodeSansRemplissage() throws {
+        let app = launch()
+        _ = waitFor(app, "ecran-qui-joue")
+        waitFor(app, "bouton-espace-parent").tap()
+        _ = waitFor(app, "ecran-verrou")
+
+        let code = waitFor(app, "champ-code")
+        for _ in 0..<3 {
+            code.tap()
+            if app.keyboards.element.waitForExistence(timeout: 5) { break }
+        }
+        XCTAssertTrue(app.keyboards.element.exists, "le clavier n'est pas monté")
+        shoot("c1-c2-clavier-du-code")
+
+        // Le relevé, et c'est LUI la preuve de C1 et de C2.
+        //
+        // C1 : un pavé numérique monte des touches « 0 » à « 9 » et rien
+        // d'autre ; un clavier de lettres monterait « a », « b », « espace »,
+        // « Entrée ». La liste ci-dessous tranche sans interprétation.
+        //
+        // C2 : iOS pose ses affordances de remplissage DANS la barre du
+        // clavier, comme des éléments d'accessibilité nommés — « Mots de
+        // passe », « Passwords », « Depuis Messages », « From Messages »,
+        // « AutoFill ». Leur absence de la liste est l'observation demandée.
+        // On l'assène aussi comme une assertion, pour que la barrière tienne
+        // sans relecture humaine.
+        let clavier = app.keyboards.element
+        let touches = clavier.buttons.allElementsBoundByIndex.map { bouton -> String in
+            let libelle = bouton.label.isEmpty ? bouton.identifier : bouton.label
+            return "  - " + libelle
+        }
+        // Un pavé logiciel monte des touches. Zéro touche veut dire qu'aucun
+        // pavé n'est DESSINÉ : le simulateur a un clavier matériel branché, et
+        // ce qu'XCUITest appelle alors « le clavier » est la barre de
+        // raccourcis, vide. Le relevé doit le dire, sinon un résultat sans
+        // interdit ressemble à une preuve alors qu'il n'y a rien eu à voir.
+        let observationFaite = !touches.isEmpty
+        let verdict =
+            observationFaite
+            ? "Observation faite : le pavé est monté et ses touches sont listées."
+            : """
+            OBSERVATION NON FAITE — ne pas lire ce relevé comme une preuve.
+
+            Zéro touche : aucun clavier logiciel n'a été dessiné. Le simulateur
+            piloté par xcodebuild a un clavier matériel branché, et sur cette
+            machine (Xcode 27) il n'existe plus de Simulator.app pour le
+            débrancher : l'application du simulateur est remplacée par
+            DeviceHub, qui ne lit pas la préférence ConnectHardwareKeyboard du
+            domaine com.apple.iphonesimulator.
+
+            C1 (clavier numérique) et C2 (aucun remplissage) se vérifient donc
+            à la main, geste 3 de docs/ios/i2-seconde-recette.md. Le test, lui,
+            reste en place : le jour où il tourne là où un pavé se dessine, il
+            liste les touches et refuse toute affordance de remplissage.
+            """
+
+        note(
+            "c1-c2-releve-du-clavier",
+            """
+            Relevé pris pendant testCaptureC1C2ClavierDuCodeSansRemplissage.
+            Écran : porte du code parental (champ-code, isSecure).
+
+            Type de clavier monté : \(clavier.identifier)
+            Nombre de touches : \(touches.count)
+
+            \(verdict)
+
+            Touches :
+            \(touches.joined(separator: "\n"))
+            """)
+
+        let interdits = [
+            "mot de passe", "mots de passe", "password", "passwords",
+            "depuis messages", "from messages", "remplissage", "autofill",
+            "code de vérification", "verification code",
+        ]
+        for bouton in clavier.buttons.allElementsBoundByIndex {
+            let libelle = bouton.label.lowercased()
+            for interdit in interdits where libelle.contains(interdit) {
+                XCTFail(
+                    "le clavier du code parental propose « \(bouton.label) » : "
+                        + "le remplissage automatique est revenu (C2, ADR 0063)")
+            }
+        }
+
+        // Un chiffre tapé, pour montrer le masquage ET que le pavé répond.
+        code.typeText("1")
+        shoot("c1-c2-clavier-du-code-un-chiffre")
+    }
+
+    /// C6 + C7 — un refus posé en haut d'une page défilée se voit quand même.
+    ///
+    /// Le geste est tout en bas (la carte de suppression d'un profil), la
+    /// bannière tout en haut. Avant ce lot, le parent restait sur le bas de
+    /// page et ne voyait rien : il concluait que son geste n'avait rien fait,
+    /// et recommençait.
+    func testCaptureC6RefusVisibleLaOuOnRegarde() throws {
+        let app = launch()
+        _ = waitFor(app, "ecran-qui-joue")
+        waitFor(app, "bouton-espace-parent").tap()
+        _ = waitFor(app, "ecran-verrou")
+        typeInto(app, app.secureTextFields.element(boundBy: 0), "1234")
+        element(app, "bouton-valider-code").tap()
+        _ = waitFor(app, "ecran-espace-parent")
+
+        scrollTo(app, element(app, "lien-enfants"))
+        element(app, "lien-enfants").tap()
+        _ = waitFor(app, "ecran-enfants")
+        element(app, "lien-modifier-11111111-1111-1111-1111-111111111111").tap()
+        _ = waitFor(app, "ecran-modifier-enfant")
+
+        // Le bas de la page, un code faux, et l'écran tel que le parent le voit
+        // au moment où il appuie.
+        scrollTo(app, element(app, "champ-code-suppression"))
+        typeInto(app, element(app, "champ-code-suppression"), "9999")
+        scrollTo(app, element(app, "bouton-supprimer-profil"))
+        shoot("c6-avant-le-geste-bas-de-page")
+
+        element(app, "bouton-supprimer-profil").tap()
+        _ = waitFor(app, "confirmer-suppression-profil", 10)
+        element(app, "confirmer-suppression-profil").tap()
+
+        // Le refus arrive, et l'écran remonte jusqu'à lui.
+        let message = waitFor(app, "message-erreur", 15)
+        XCTAssertTrue(
+            message.waitForExistence(timeout: 10), "le message de refus n'est pas apparu")
+        shoot("c6-apres-le-refus-remonte")
     }
 
     func testCapturesDeLAbonnementEtDuModeEnfant() throws {

@@ -48,9 +48,61 @@ public final class ParentStore {
     public private(set) var overviews: [String: ChildOverview] = [:]
 
     /// La clé du dernier refus, jamais son message.
-    public var errorKey: String?
+    public var errorKey: String? {
+        get { storedErrorKey }
+        set {
+            storedErrorKey = newValue
+            if newValue != nil { messageTick += 1 }
+        }
+    }
+
     /// La clé du dernier succès (« Profil enregistré. »).
-    public var noticeKey: String?
+    public var noticeKey: String? {
+        get { storedNoticeKey }
+        set {
+            storedNoticeKey = newValue
+            if newValue != nil { messageTick += 1 }
+        }
+    }
+
+    private var storedErrorKey: String?
+    private var storedNoticeKey: String?
+
+    /**
+     COMBIEN DE MESSAGES ONT ÉTÉ POSÉS, refus et succès confondus.
+
+     Les écrans s'en servent pour REMONTER jusqu'au message. Le besoin vient
+     des constats C6 et C7 de la recette du 2026-12-08 : la bannière est en
+     haut de la page, les boutons qui la provoquent sont tout en bas, et la
+     base avait bel et bien refusé avec OL004 — le message existait, il était
+     deux écrans plus haut. Le parent ne voyait rien et concluait que son geste
+     n'avait rien fait.
+
+     POURQUOI UN COMPTEUR ET NON LA CLÉ. Deux refus IDENTIQUES à la suite — le
+     même OL004 sur deux essais — ne changent pas la clé, donc ne
+     déclencheraient aucun `onChange` : l'écran remonterait la première fois et
+     plus jamais. Or c'est exactement la situation d'un parent qui réessaie
+     après avoir redescendu la page.
+
+     Il ne redescend jamais : un entier qui ne fait que croître n'a pas de
+     valeur « rien à signaler » à confondre avec un message effacé.
+     */
+    public private(set) var messageTick = 0
+
+    /**
+     Vrai quand le message de succès courant s'adresse à l'écran d'ARRIVÉE.
+
+     Les deux cas existent et ne se devinent pas : « Profil supprimé. » se lit
+     sur la liste où le formulaire renvoie, « Réglages enregistrés. » se lit
+     sur l'écran qui ne bouge pas. Sans cette distinction, l'un des deux est
+     toujours faux — soit la bannière meurt avant d'être lue, soit elle
+     traverse quatre écrans et douze minutes, ce qui est le constat C5.
+
+     Un seul changement d'écran est pardonné, celui que le geste provoque
+     lui-même ; le suivant efface.
+     */
+    private var noticeCrossesOneMove = false
+
     public private(set) var isWorking = false
 
     private let gateway: any ParentGateway
@@ -231,6 +283,7 @@ public final class ParentStore {
      re-vérifiée par la base (OL005).
      */
     public func recordConsent(acceptsTerms: Bool, acceptsPrivacy: Bool) async -> Bool {
+        beginGesture()
         guard acceptsTerms, acceptsPrivacy else {
             errorKey = "consent.error.notAccepted"
             return false
@@ -271,6 +324,7 @@ public final class ParentStore {
      code actuel verrouille aussi, et le dit aussi.
      */
     public func changePin(newPin: String, confirmation: String, currentPin: String?) async -> Bool {
+        beginGesture()
         if let key = ParentPin.formatErrorKey(newPin) {
             errorKey = key
             return false
@@ -301,7 +355,11 @@ public final class ParentStore {
         // s'ouvre, et le marqueur « mode enfant » tombe durablement.
         flags.unlockParentArea(accountId: accountId)
         flags.releaseChildLock()
-        noticeKey = currentPin == nil ? nil : "pin.change.done"
+        // À la mise en route, aucun message : la route change, et c'est
+        // l'écran suivant qui dit où l'on en est. Sur l'écran de changement,
+        // le message est pour l'écran d'arrivée — `ChangePinView` referme et
+        // renvoie au sommaire.
+        if currentPin != nil { succeed("pin.change.done", surLEcranSuivant: true) }
         return true
     }
 
@@ -316,6 +374,7 @@ public final class ParentStore {
      C'est précisément le raisonnement qui a mis ce comptage en base.
      */
     public func verifyPin(_ pin: String) async -> Bool {
+        beginGesture()
         if let key = ParentPin.formatErrorKey(pin) {
             errorKey = key
             return false
@@ -343,6 +402,7 @@ public final class ParentStore {
      OL004 — aucun mot de passe n'est comparé ici, jamais.
      */
     public func resetPin(_ newPin: String, confirmation: String) async -> Bool {
+        beginGesture()
         if let key = ParentPin.formatErrorKey(newPin) {
             errorKey = key
             return false
@@ -356,13 +416,14 @@ public final class ParentStore {
 
         flags.unlockParentArea(accountId: accountId)
         flags.releaseChildLock()
-        noticeKey = "pin.reset.done"
+        succeed("pin.reset.done", surLEcranSuivant: true)
         return true
     }
 
     // ------------------------------------------------------------- les enfants
 
     public func createChild(firstName: String, levelCode: String) async -> Bool {
+        beginGesture()
         let name = firstName.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else {
             errorKey = "common.required"
@@ -380,13 +441,14 @@ public final class ParentStore {
         if activeChildId == nil {
             flags.setActiveChild(created, accountId: accountId)
         }
-        noticeKey = "children.saved"
         await loadChildren()
         await loadRoute()
+        succeed("children.saved", surLEcranSuivant: true)
         return true
     }
 
     public func updateChild(id: String, firstName: String, levelCode: String) async -> Bool {
+        beginGesture()
         let name = firstName.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else {
             errorKey = "common.required"
@@ -397,8 +459,8 @@ public final class ParentStore {
                 id: id, firstName: name, levelCode: levelCode)
         }
         guard done else { return false }
-        noticeKey = "children.saved"
         await loadChildren()
+        succeed("children.saved", surLEcranSuivant: true)
         return true
     }
 
@@ -411,6 +473,7 @@ public final class ParentStore {
      `delete_child`, et elle est la même pour le web, iOS et Android (ADR 0055).
      */
     public func deleteChild(id: String, pin: String) async -> Bool {
+        beginGesture()
         if let key = ParentPin.formatErrorKey(pin) {
             errorKey = key
             return false
@@ -428,9 +491,9 @@ public final class ParentStore {
         // Le profil supprimé était peut-être celui qui jouait : le drapeau doit
         // suivre, sinon le mode enfant désignerait un profil qui n'existe plus.
         if activeChildId == id { flags.clearActiveChild() }
-        noticeKey = "children.deleted"
         await loadChildren()
         await loadRoute()
+        succeed("children.deleted", surLEcranSuivant: true)
         return true
     }
 
@@ -442,6 +505,7 @@ public final class ParentStore {
      ici : c'est la leçon de l'audit de la PR 18, point 3.
      */
     public func selectChild(id: String) async -> Bool {
+        beginGesture()
         var profile: ChildProfile?
         let called = await run { profile = try await self.gateway.child(id: id) }
         guard called else { return false }
@@ -479,14 +543,16 @@ public final class ParentStore {
     // ----------------------------------------------------------- les réglages
 
     public func updateProfile(displayName: String, locale: String) async -> Bool {
+        beginGesture()
         let done = await run {
             try await self.gateway.updateProfile(
                 displayName: displayName.trimmingCharacters(in: .whitespacesAndNewlines),
                 locale: locale)
         }
         guard done else { return false }
-        noticeKey = "settings.saved"
         await loadRoute()
+        // L'écran ne bouge pas : le message est pour celui-ci.
+        succeed("settings.saved")
         return true
     }
 
@@ -494,6 +560,7 @@ public final class ParentStore {
     /// de Supabase (`config.toml`), pas de cet écran : on envoie, et le serveur
     /// refuse ou accepte.
     public func changePassword(_ password: String, confirmation: String) async -> Bool {
+        beginGesture()
         guard password == confirmation else {
             errorKey = "onboarding.pin.mismatch"
             return false
@@ -502,7 +569,7 @@ public final class ParentStore {
             isWorking = true
             defer { isWorking = false }
             try await auth.changePassword(password)
-            noticeKey = "settings.password.done"
+            succeed("settings.password.done")
             return true
         } catch let failure as OverlearnAuthFailure {
             errorKey = failure.errorKey
@@ -535,8 +602,10 @@ public final class ParentStore {
      aller-retour. Le refus qui compte est OL068.
      */
     public func deleteAccount(
-        understood: Bool, typedWord: String, expectedWord: String, pin: String
+        understood: Bool, typedWord: String, expectedWord: String, pin: String,
+        session: AccountSession
     ) async -> Bool {
+        beginGesture()
         guard understood else {
             errorKey = "settings.delete.step1"
             return false
@@ -565,18 +634,93 @@ public final class ParentStore {
 
         // Le compte n'existe plus : la session qui le désigne non plus, et les
         // trois drapeaux de l'appareil non plus.
-        try? await auth.signOut()
-        flags.clearAll()
+        //
+        // PAR LA SESSION, ET NON PAR LA PASSERELLE. Ce chemin appelait
+        // `auth.signOut()` en direct, avec un `try?` : la session était bien
+        // fermée côté serveur, mais `AccountSession.state` restait
+        // `.signedIn`, donc l'application restait dans l'espace parent d'un
+        // compte qui n'existait plus — et l'échec éventuel disparaissait. Même
+        // défaut que C0, au pire endroit possible.
+        await signOut(session)
         return true
     }
 
-    /// Se reconnecter volontairement : on ferme la session, le parent ressaisit
-    /// son mot de passe, et la base voit alors une connexion fraîche. Plus
-    /// honnête qu'un formulaire qui redemanderait le mot de passe pour le
-    /// comparer nous-mêmes.
-    public func signOutForFreshLogin() async {
-        try? await auth.signOut()
+    /**
+     SE DÉCONNECTER : LA SEULE SORTIE, ET ELLE SE VOIT.
+
+     Quatre endroits fermaient la session, et de trois façons différentes :
+     `ParentAreaView` et `StaffOnWebView` faisaient `flags.clearAll()` puis
+     `session.signOut()` — le bon geste ; `signOutForFreshLogin` et
+     `deleteAccount` appelaient `auth.signOut()` en direct, donc sans toucher
+     à `AccountSession.state`, donc sans que l'écran bouge (constat C0).
+
+     Un seul chemin désormais, et il fait les trois choses qu'une déconnexion
+     demande : fermer les drapeaux de l'appareil, fermer la session POUR DE
+     BON — c'est-à-dire en changeant l'état que l'application observe — et
+     REPORTER un éventuel refus là où les écrans de l'espace parent le lisent.
+
+     L'ORDRE N'EST PAS INDIFFÉRENT. Les drapeaux tombent d'abord : si la
+     déconnexion échoue, le verrou parental est refermé plutôt que laissé
+     ouvert. Fermer tôt coûte un code à retaper, fermer tard coûte l'espace
+     parent en entier (ADR 0050).
+     */
+    public func signOut(_ session: AccountSession) async {
+        beginGesture()
         flags.clearAll()
+        await session.signOut()
+        // Le refus de GoTrue vit sur la session ; les écrans de l'espace
+        // parent lisent `store.errorKey`. Sans ce report, une déconnexion
+        // refusée ne dirait rien du tout : ni l'écran ne change, ni le message
+        // ne paraît — soit exactement C0.
+        errorKey = session.errorKey
+    }
+
+    // -------------------------------------------------------------- messages
+
+    /**
+     UN GESTE COMMENCE : les deux bannières s'effacent.
+
+     `errorKey` était nettoyé dans `run`, donc à chaque LECTURE aussi ;
+     `noticeKey` ne l'était nulle part. Les deux étaient faux.
+
+     Nettoyer sur les lectures effaçait un refus que le parent n'avait pas
+     encore lu — il suffisait qu'un écran recharge ses profils en arrivant. Ne
+     jamais nettoyer le succès laissait « Profil enregistré. » traverser quatre
+     écrans et douze minutes (constat C5, capture 11 de la recette du
+     2026-12-08).
+
+     Le bon moment est donc celui-ci, et il est unique : le début d'un GESTE du
+     parent. Un futur message hérite du nettoyage sans qu'on y pense, à la
+     seule condition d'appeler cette méthode — et toutes les mutations publiques
+     de ce fichier commencent par elle.
+     */
+    private func beginGesture() {
+        errorKey = nil
+        noticeKey = nil
+        noticeCrossesOneMove = false
+    }
+
+    /// Poser le message de succès, et dire s'il s'adresse à l'écran d'arrivée.
+    private func succeed(_ key: String, surLEcranSuivant: Bool = false) {
+        noticeKey = key
+        noticeCrossesOneMove = surLEcranSuivant
+    }
+
+    /**
+     LE PARENT A CHANGÉ D'ÉCRAN — à appeler par les vues qui tiennent une
+     navigation (`ParentAreaView.path`, `ParentFlowView.surface`).
+
+     Un refus appartient à l'écran où le geste a eu lieu : changer d'écran
+     l'efface, sans condition. Un succès peut avoir été posé POUR l'écran
+     d'arrivée, et celui-là voyage une fois.
+     */
+    public func screenChanged() {
+        errorKey = nil
+        if noticeCrossesOneMove {
+            noticeCrossesOneMove = false
+        } else {
+            noticeKey = nil
+        }
     }
 
     // ---------------------------------------------------------------- outil
@@ -604,10 +748,16 @@ public final class ParentStore {
         */
         guard !isWorking else { return false }
         isWorking = true
-        errorKey = nil
         defer { isWorking = false }
         do {
             try await body()
+            // CE QUI A RÉUSSI EFFACE LE REFUS PRÉCÉDENT, et c'est tout ce que
+            // `run` a le droit d'effacer. Nettoyer à l'ENTRÉE effaçait aussi
+            // les refus qu'une simple lecture d'écran venait recouvrir ; ne
+            // jamais nettoyer laisserait un refus périmé sous une liste qui
+            // s'est rechargée correctement. Le succès, lui, n'appartient pas à
+            // `run` : il est posé par le geste, et effacé par `beginGesture`.
+            errorKey = nil
             return true
         } catch let failure as OverlearnRequestFailure {
             errorKey = failure.errorKey

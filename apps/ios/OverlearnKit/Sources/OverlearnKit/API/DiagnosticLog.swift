@@ -40,6 +40,22 @@
      entier disparaît en Release et que la Recette ne porte que des données de
      démonstration. Si un jour ce bloc devait survivre en Release, c'est cette
      ligne-là qu'il faudrait retirer en premier.
+
+     **AJOUT DU 2026-12-08 : LA COUCHE D'AUTHENTIFICATION.** Les deux premières
+     catégories ne voyaient que ce qui se passe APRÈS la connexion
+     (`ParentGateway`, `ParentStore`). Or la troisième panne de la suppression
+     de compte est restée sans explication : la session a été écrite à
+     05:18:50, les drapeaux posés à 05:19:39, puis **quatre `SecItemDelete`
+     sans `SecItemAdd` à 05:21:43**, et à 05:22:11 l'application a refusé un
+     appel faute de jeton. Zéro `-34018` sur la séquence, donc ce n'est pas une
+     rechute du défaut d'habilitation du trousseau. Aucune cause n'est avancée
+     ici — c'est précisément le point : rien, dans l'application, ne voyait
+     cette couche. `session` la voit désormais.
+
+     **CE QUI N'EST JAMAIS JOURNALISÉ PAR `session`** : ni jeton, ni mot de
+     passe, ni adresse, ni identifiant de compte. Les valeurs du trousseau sont
+     réduites à un NOMBRE D'OCTETS — assez pour distinguer « écrit » de « écrit
+     vide », jamais assez pour reconstituer quoi que ce soit.
      */
     enum OverlearnLog {
         /// Sous-système à soi, pour que `log show` n'ait pas à trier le bruit
@@ -47,6 +63,19 @@
         /// depuis un paquet Swift, et un sous-système dédié se cherche mieux.
         static let requests = Logger(
             subsystem: "fr.overlearn.diagnostic", category: "requetes")
+
+        /// La vie de la session : connexion, déconnexion, et les trois gestes
+        /// du trousseau (écriture, lecture, effacement).
+        ///
+        /// Catégorie distincte pour que la recette puisse ne lire QUE cette
+        /// couche :
+        ///
+        /// ```
+        /// log show --last 10m --info \
+        ///   --predicate 'subsystem == "fr.overlearn.diagnostic" AND category == "session"'
+        /// ```
+        static let sessions = Logger(
+            subsystem: "fr.overlearn.diagnostic", category: "session")
 
         /// Un appel réseau a échoué : quel appel, quel code, quel message.
         ///
@@ -75,6 +104,29 @@
         static func refusal(call: String, reason: String) {
             requests.error(
                 "REFUS \(call, privacy: .public) raison=\(reason, privacy: .public)")
+        }
+
+        /**
+         UN ÉVÉNEMENT DE LA VIE DE LA SESSION.
+
+         `geste` dit quoi (`connexion`, `deconnexion`, `relecture`,
+         `trousseau-ecriture`…), `issue` dit comment cela s'est terminé, et
+         `detail` porte ce qui tranche sans rien révéler : un nombre d'octets,
+         un code d'erreur, « absente » / « presente ».
+
+         Pourquoi une ligne par geste et non un seul message à la fin : la
+         séquence de la nuit du 8 décembre ne se lit QUE dans l'ordre des
+         gestes — une écriture, puis quatre effacements, puis un appel sans
+         jeton. Un résumé aurait perdu l'ordre, et l'ordre est toute
+         l'information.
+         */
+        static func session(geste: String, issue: String, detail: String? = nil) {
+            sessions.info(
+                """
+                \(geste, privacy: .public) \
+                issue=\(issue, privacy: .public) \
+                detail=\(detail ?? "aucun", privacy: .public)
+                """)
         }
     }
 

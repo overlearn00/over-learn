@@ -29,12 +29,20 @@ struct SignInView: View {
 
                 TokenCard(scheme: scheme) {
                     VStack(alignment: .leading, spacing: OverLearnSpace.stackMd) {
+                        // LE GESTIONNAIRE DE MOTS DE PASSE A LE DROIT DE
+                        // TRAVAILLER ICI, et c'est voulu : un parent qui laisse
+                        // son trousseau remplir son adresse et son mot de passe
+                        // en choisit un plus solide. Seul le CODE PARENTAL est
+                        // exclu du remplissage (voir `TokenFieldFill`), parce
+                        // que là, c'est l'enfant qui tient le téléphone.
                         TokenField(
                             titleKey: "common.email", text: $email, translator: translator,
-                            scheme: scheme, keyboard: .emailAddress, identifier: "champ-adresse")
+                            scheme: scheme, keyboard: .emailAddress, remplissage: .adresse,
+                            identifier: "champ-adresse")
                         TokenField(
                             titleKey: "common.password", text: $password, translator: translator,
-                            scheme: scheme, isSecure: true, identifier: "champ-mot-de-passe")
+                            scheme: scheme, isSecure: true, remplissage: .motDePasseExistant,
+                            identifier: "champ-mot-de-passe")
 
                         if let errorKey = session.errorKey {
                             Text(translator(errorKey))

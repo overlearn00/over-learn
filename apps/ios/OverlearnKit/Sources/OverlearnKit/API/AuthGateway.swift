@@ -90,11 +90,30 @@ extension AuthGateway {
 public final class SupabaseAuthGateway: AuthGateway {
     private let client: AuthClient
 
+    /**
+     LE STOCKAGE DE LA SESSION, OBSERVÉ EN DEBUG — ET LE MÊME EN RELEASE.
+
+     En Release, c'est exactement `defaultLocalStorage`, sans un octet de
+     différence : l'enveloppe n'existe pas dans le binaire signé.
+
+     En DEBUG, chaque geste du trousseau laisse une ligne. C'est le seul
+     endroit d'où l'application peut VOIR ce que la nuit du 8 décembre a
+     montré de l'extérieur : une session écrite, puis effacée trois minutes
+     plus tard sans que personne n'ait demandé de déconnexion.
+     */
+    private static var localStorage: any AuthLocalStorage {
+        #if DEBUG
+            ObservedAuthStorage(inner: AuthClient.Configuration.defaultLocalStorage)
+        #else
+            AuthClient.Configuration.defaultLocalStorage
+        #endif
+    }
+
     public init(config: OverlearnConfig) {
         self.client = AuthClient(
             url: config.supabaseURL.appendingPathComponent("auth/v1"),
             headers: ["apikey": config.publishableKey],
-            localStorage: AuthClient.Configuration.defaultLocalStorage,
+            localStorage: Self.localStorage,
             // Aucun journal : un client qui écrit les jetons dans la console
             // d'un appareil n'est pas ce qu'on embarque dans une app pour
             // enfants.
@@ -109,17 +128,46 @@ public final class SupabaseAuthGateway: AuthGateway {
         // `session` rafraîchit le jeton si nécessaire ; `currentSession`
         // rendrait une session périmée. L'absence de session n'est pas une
         // panne : c'est quelqu'un qui n'est pas connecté.
-        guard let session = try? await client.session else { return nil }
-        return Self.user(from: session)
+        do {
+            let session = try await client.session
+            #if DEBUG
+                OverlearnLog.session(geste: "relecture", issue: "session presente")
+            #endif
+            return Self.user(from: session)
+        } catch {
+            // UNE SESSION ABSENTE ET UNE SESSION ILLISIBLE SE RESSEMBLENT ICI,
+            // et c'est le trou que la panne du 8 décembre a laissé ouvert : le
+            // `try?` d'avant rendait `nil` dans les deux cas, donc l'écran de
+            // connexion sans un mot. Le journal les sépare.
+            #if DEBUG
+                OverlearnLog.session(
+                    geste: "relecture", issue: "aucune session",
+                    detail: (error as? AuthError)?.errorCode.rawValue
+                        ?? String(describing: type(of: error)))
+            #endif
+            return nil
+        }
     }
 
     public func signIn(email: String, password: String) async throws -> OverlearnUser {
         do {
             let session = try await client.signIn(email: email, password: password)
+            #if DEBUG
+                OverlearnLog.session(geste: "connexion", issue: "acceptee")
+            #endif
             return Self.user(from: session)
         } catch let error as AuthError {
+            #if DEBUG
+                OverlearnLog.session(
+                    geste: "connexion", issue: "refusee", detail: error.errorCode.rawValue)
+            #endif
             throw OverlearnAuthFailure(code: error.errorCode.rawValue)
         } catch {
+            #if DEBUG
+                OverlearnLog.session(
+                    geste: "connexion", issue: "echec",
+                    detail: String(describing: type(of: error)))
+            #endif
             throw OverlearnAuthFailure(code: nil)
         }
     }
@@ -127,13 +175,32 @@ public final class SupabaseAuthGateway: AuthGateway {
     public func signOut() async throws {
         do {
             try await client.signOut()
+            #if DEBUG
+                OverlearnLog.session(geste: "deconnexion", issue: "faite")
+            #endif
         } catch let error as AuthError {
             // `session_not_found` : la session avait déjà expiré côté serveur.
             // Localement, l'utilisateur est bien déconnecté — le dire comme une
             // panne serait faux.
-            if error.errorCode.rawValue == "session_not_found" { return }
+            if error.errorCode.rawValue == "session_not_found" {
+                #if DEBUG
+                    OverlearnLog.session(
+                        geste: "deconnexion", issue: "faite",
+                        detail: "session deja absente du serveur")
+                #endif
+                return
+            }
+            #if DEBUG
+                OverlearnLog.session(
+                    geste: "deconnexion", issue: "refusee", detail: error.errorCode.rawValue)
+            #endif
             throw OverlearnAuthFailure(code: error.errorCode.rawValue)
         } catch {
+            #if DEBUG
+                OverlearnLog.session(
+                    geste: "deconnexion", issue: "echec",
+                    detail: String(describing: type(of: error)))
+            #endif
             throw OverlearnAuthFailure(code: nil)
         }
     }
@@ -142,20 +209,54 @@ public final class SupabaseAuthGateway: AuthGateway {
         // `session` rafraîchit le jeton si nécessaire ; `currentSession`
         // rendrait un jeton périmé, et PostgREST répondrait « JWT expired » au
         // milieu d'un geste du parent.
-        try? await client.session.accessToken
+        do {
+            return try await client.session.accessToken
+        } catch {
+            // CE REFUS EST CELUI DE 05:22:11. `ParentGateway.authorised()` le
+            // journalise déjà, mais depuis l'autre bout : là-bas on sait
+            // seulement qu'il n'y avait pas de jeton, ici on sait POURQUOI.
+            #if DEBUG
+                OverlearnLog.session(
+                    geste: "jeton", issue: "absent",
+                    detail: (error as? AuthError)?.errorCode.rawValue
+                        ?? String(describing: type(of: error)))
+            #endif
+            return nil
+        }
     }
 
     public func currentUserId() async -> String? {
-        guard let session = try? await client.session else { return nil }
-        return session.user.id.uuidString
+        do {
+            return try await client.session.user.id.uuidString
+        } catch {
+            #if DEBUG
+                OverlearnLog.session(
+                    geste: "identifiant du compte", issue: "absent",
+                    detail: (error as? AuthError)?.errorCode.rawValue
+                        ?? String(describing: type(of: error)))
+            #endif
+            return nil
+        }
     }
 
     public func changePassword(_ newPassword: String) async throws {
         do {
             _ = try await client.update(user: UserAttributes(password: newPassword))
+            #if DEBUG
+                OverlearnLog.session(geste: "mot de passe", issue: "change")
+            #endif
         } catch let error as AuthError {
+            #if DEBUG
+                OverlearnLog.session(
+                    geste: "mot de passe", issue: "refuse", detail: error.errorCode.rawValue)
+            #endif
             throw OverlearnAuthFailure(code: error.errorCode.rawValue)
         } catch {
+            #if DEBUG
+                OverlearnLog.session(
+                    geste: "mot de passe", issue: "echec",
+                    detail: String(describing: type(of: error)))
+            #endif
             throw OverlearnAuthFailure(code: nil)
         }
     }
@@ -164,3 +265,79 @@ public final class SupabaseAuthGateway: AuthGateway {
         OverlearnUser(id: session.user.id.uuidString, email: session.user.email)
     }
 }
+
+#if DEBUG
+
+    /**
+     LE TROUSSEAU, OBSERVÉ — DEBUG SEULEMENT.
+
+     Une enveloppe qui ne décide de rien : elle passe les trois gestes
+     d'`AuthLocalStorage` au stockage réel, dans le même ordre, avec les mêmes
+     erreurs, et écrit une ligne de journal au passage. Retirer `#if DEBUG`
+     laisserait le comportement identique — c'est le test qu'une enveloppe
+     d'observation doit passer.
+
+     POURQUOI ELLE EXISTE. La trace du 8 décembre (session écrite à 05:18:50,
+     quatre `SecItemDelete` à 05:21:43, aucun `SecItemAdd`) a été lue DEPUIS
+     L'EXTÉRIEUR, dans le journal du système. On y voit des appels Security,
+     pas qui les a demandés : `supabase-swift` efface aussi la session quand un
+     rafraîchissement de jeton échoue, et rien ne distinguait cela d'une
+     déconnexion voulue. Ces lignes-ci sont écrites PAR l'application, donc
+     elles arrivent entrelacées avec `connexion`, `deconnexion` et `jeton` dans
+     la même catégorie : l'ordre devient lisible.
+
+     CE QUI N'EST JAMAIS ÉCRIT : la valeur. Un jeton de session fait quelques
+     centaines d'octets et contient l'identifiant du compte ; on n'en garde que
+     la LONGUEUR, qui suffit à séparer « écrit » de « écrit vide » et ne
+     reconstitue rien. La clé, elle, est écrite : c'est un nom de rangement
+     (`sb-…-auth-token`), pas une donnée du parent, et sans elle on ne saurait
+     pas lequel des quatre effacements porte la session.
+     */
+    private struct ObservedAuthStorage: AuthLocalStorage {
+        let inner: any AuthLocalStorage
+
+        func store(key: String, value: Data) throws {
+            do {
+                try inner.store(key: key, value: value)
+                OverlearnLog.session(
+                    geste: "trousseau-ecriture", issue: "faite",
+                    detail: "cle=\(key) octets=\(value.count)")
+            } catch {
+                OverlearnLog.session(
+                    geste: "trousseau-ecriture", issue: "echec",
+                    detail: "cle=\(key) erreur=\(error)")
+                throw error
+            }
+        }
+
+        func retrieve(key: String) throws -> Data? {
+            do {
+                let value = try inner.retrieve(key: key)
+                OverlearnLog.session(
+                    geste: "trousseau-lecture",
+                    issue: value == nil ? "rien" : "trouvee",
+                    detail: "cle=\(key) octets=\(value?.count ?? 0)")
+                return value
+            } catch {
+                OverlearnLog.session(
+                    geste: "trousseau-lecture", issue: "echec",
+                    detail: "cle=\(key) erreur=\(error)")
+                throw error
+            }
+        }
+
+        func remove(key: String) throws {
+            do {
+                try inner.remove(key: key)
+                OverlearnLog.session(
+                    geste: "trousseau-effacement", issue: "fait", detail: "cle=\(key)")
+            } catch {
+                OverlearnLog.session(
+                    geste: "trousseau-effacement", issue: "echec",
+                    detail: "cle=\(key) erreur=\(error)")
+                throw error
+            }
+        }
+    }
+
+#endif

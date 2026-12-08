@@ -178,11 +178,16 @@ private final class FakeParentGateway: ParentGateway, @unchecked Sendable {
 
 private final class StubAuthGateway: AuthGateway, @unchecked Sendable {
     var signOutCalls = 0
+    /// Pour éprouver qu'un échec de déconnexion SE VOIT (constat C0).
+    var signOutFailure: OverlearnAuthFailure?
     func restore() async -> OverlearnUser? { OverlearnUser(id: "compte-1", email: "p@test") }
     func signIn(email: String, password: String) async throws -> OverlearnUser {
         OverlearnUser(id: "compte-1", email: email)
     }
-    func signOut() async throws { signOutCalls += 1 }
+    func signOut() async throws {
+        signOutCalls += 1
+        if let signOutFailure { throw signOutFailure }
+    }
     func accessToken() async -> String? { "jeton" }
     func currentUserId() async -> String? { "compte-1" }
 }
@@ -198,6 +203,15 @@ struct ParentStoreTests {
             gateway: gateway, auth: auth, accountId: "compte-1",
             flags: DeviceFlags(storage: InMemoryDeviceFlagStorage()))
         return (store, gateway, auth)
+    }
+
+    /// La session du compte, posée sur la même doublure que le modèle : c'est
+    /// elle qui porte l'état que l'application observe, et c'est tout l'objet
+    /// du constat C0.
+    private func makeSession(_ auth: StubAuthGateway) async -> AccountSession {
+        let session = AccountSession(gateway: auth)
+        await session.restore()
+        return session
     }
 
     @Test("au départ, on ne sait pas encore où aller")
@@ -500,7 +514,7 @@ struct ParentStoreTests {
         #expect(
             await store.deleteAccount(
                 understood: true, typedWord: "supprimer", expectedWord: "SUPPRIMER",
-                pin: "1234") == false)
+                pin: "1234", session: await makeSession(StubAuthGateway())) == false)
         #expect(store.errorKey == "settings.delete.keywordMismatch")
         #expect(gateway.lastDeleteAccount == nil)
         // Une recette du 11 novembre 2026 a supprimé un compte en tapant
@@ -510,12 +524,12 @@ struct ParentStoreTests {
 
     @Test("les blancs de bord sont pardonnés, pas la casse")
     func keywordTrimsEdges() async {
-        let (store, gateway, _) = makeStore()
+        let (store, gateway, auth) = makeStore()
         gateway.nextPinOutcome = .ok
         #expect(
             await store.deleteAccount(
                 understood: true, typedWord: "  SUPPRIMER ", expectedWord: "SUPPRIMER",
-                pin: "1234"))
+                pin: "1234", session: await makeSession(auth)))
         // Un espace collé par un clavier de téléphone n'est pas une hésitation.
         #expect(gateway.lastDeleteAccount?.confirmation == "SUPPRIMER")
     }
@@ -526,7 +540,7 @@ struct ParentStoreTests {
         #expect(
             await store.deleteAccount(
                 understood: false, typedWord: "SUPPRIMER", expectedWord: "SUPPRIMER",
-                pin: "1234") == false)
+                pin: "1234", session: await makeSession(StubAuthGateway())) == false)
         #expect(store.errorKey == "settings.delete.step1")
         #expect(gateway.lastDeleteAccount == nil)
     }
@@ -539,34 +553,146 @@ struct ParentStoreTests {
         #expect(
             await store.deleteAccount(
                 understood: true, typedWord: "SUPPRIMER", expectedWord: "SUPPRIMER",
-                pin: "1111") == false)
+                pin: "1111", session: await makeSession(auth)) == false)
         #expect(store.errorKey == "pin.gate.wrong")
         #expect(auth.signOutCalls == 0)
     }
 
-    @Test("le compte supprimé ferme la session et efface les trois drapeaux")
+    @Test("LE COMPTE SUPPRIMÉ RAMÈNE À L'ÉCRAN DE CONNEXION, pas seulement au serveur")
     func deletingAccountClearsEverything() async {
         let (store, gateway, auth) = makeStore()
+        let session = await makeSession(auth)
         gateway.nextPinOutcome = .ok
         store.flags.enterChildMode(childId: "enfant-1", accountId: "compte-1")
 
         #expect(
             await store.deleteAccount(
                 understood: true, typedWord: "SUPPRIMER", expectedWord: "SUPPRIMER",
-                pin: "1234"))
+                pin: "1234", session: session))
         #expect(auth.signOutCalls == 1)
         #expect(store.activeChildId == nil)
         #expect(!store.flags.childLockIsEngaged(accountId: "compte-1"))
         #expect(gateway.lastDeleteAccount?.parentId == "compte-1")
+        // CE QUI MANQUAIT. L'appel direct à `auth.signOut()` fermait la
+        // session côté serveur sans toucher à cet état — donc l'application
+        // restait dans l'espace parent d'un compte qui n'existait plus.
+        #expect(session.state == .signedOut)
     }
 
-    @Test("se reconnecter volontairement ferme la session et l'appareil")
+    @Test("se reconnecter volontairement ramène VISIBLEMENT à la connexion")
     func freshLoginClearsDevice() async {
         let (store, _, auth) = makeStore()
+        let session = await makeSession(auth)
         store.flags.enterChildMode(childId: "enfant-1", accountId: "compte-1")
-        await store.signOutForFreshLogin()
+
+        await store.signOut(session)
         #expect(auth.signOutCalls == 1)
         #expect(store.activeChildId == nil)
+        // Le constat C0 en une ligne : sans cet état, l'écran ne bougeait pas.
+        #expect(session.state == .signedOut)
+        #expect(store.errorKey == nil)
+    }
+
+    @Test("UNE DÉCONNEXION REFUSÉE SE DIT, au lieu de disparaître dans un try?")
+    func refusedSignOutIsVisible() async {
+        let (store, _, auth) = makeStore()
+        auth.signOutFailure = OverlearnAuthFailure(code: "over_request_rate_limit")
+        let session = await makeSession(auth)
+
+        await store.signOut(session)
+        // L'état ne change pas — la session est toujours là —, et la raison
+        // arrive sur le modèle que les écrans de l'espace parent lisent.
+        #expect(session.state != .signedOut)
+        #expect(store.errorKey == "auth.error.rateLimit")
+    }
+
+    // ------------------------------------------------------ les deux bannières
+
+    @Test("UN GESTE EFFACE LA BANNIÈRE VERTE DU GESTE PRÉCÉDENT")
+    func noticeDoesNotSurviveTheNextGesture() async {
+        let (store, gateway, _) = makeStore()
+        #expect(await store.updateProfile(displayName: "Parent", locale: "fr"))
+        #expect(store.noticeKey == "settings.saved")
+
+        // Le geste suivant échoue : le succès d'avant ne doit plus être là
+        // pour le contredire. « Profil enregistré. » a tenu douze minutes et
+        // quatre écrans avant cette correction (constat C5).
+        gateway.failure = OverlearnRequestFailure(errorKey: "error.OL004")
+        #expect(await store.updateProfile(displayName: "Parent", locale: "fr") == false)
+        #expect(store.noticeKey == nil)
+        #expect(store.errorKey == "error.OL004")
+    }
+
+    @Test("une lecture n'efface pas un refus que le parent n'a pas encore lu")
+    func readsDoNotWipeARefusal() async {
+        let (store, gateway, _) = makeStore()
+        gateway.failure = OverlearnRequestFailure(errorKey: "error.OL002")
+        #expect(await store.createChild(firstName: "Lina", levelCode: "cm1") == false)
+        #expect(store.errorKey == "error.OL002")
+
+        // L'écran recharge ses profils en arrivant : `run` nettoyait `errorKey`
+        // À L'ENTRÉE, donc ce simple rechargement effaçait le refus.
+        gateway.failure = nil
+        await store.loadChildren()
+        #expect(store.errorKey == nil)
+        // ... et une lecture qui RÉUSSIT a bien le droit de l'effacer : un
+        // refus périmé sous une liste correcte serait un mensonge de plus.
+    }
+
+    @Test("LE COMPTEUR DE MESSAGES MONTE MÊME QUAND LE REFUS EST LE MÊME")
+    func tickRisesOnIdenticalRefusals() async {
+        let (store, gateway, _) = makeStore()
+        gateway.failure = OverlearnRequestFailure(errorKey: "error.OL004")
+
+        #expect(await store.updateProfile(displayName: "A", locale: "fr") == false)
+        let premier = store.messageTick
+        #expect(await store.updateProfile(displayName: "A", locale: "fr") == false)
+
+        // Deux fois le MÊME OL004. La clé n'a pas changé, donc aucun
+        // `onChange` ne se déclencherait : l'écran remonterait la première
+        // fois et plus jamais, alors que c'est justement le parent qui
+        // réessaie après avoir redescendu la page.
+        #expect(store.errorKey == "error.OL004")
+        #expect(store.messageTick > premier)
+    }
+
+    @Test("un succès posé pour l'écran d'arrivée survit à UN changement d'écran")
+    func travellingNoticeSurvivesOneMove() async {
+        let (store, gateway, _) = makeStore()
+        gateway.nextPinOutcome = .ok
+        gateway.profiles = [ChildProfile(id: "enfant-1", firstName: "Lina", levelCode: "cm1")]
+        await store.loadChildren()
+
+        #expect(await store.deleteChild(id: "enfant-1", pin: "1234"))
+        #expect(store.noticeKey == "children.deleted")
+
+        // Le formulaire referme et renvoie à la liste : c'est LÀ que le
+        // message se lit.
+        store.screenChanged()
+        #expect(store.noticeKey == "children.deleted")
+
+        // Le changement d'écran suivant, lui, l'efface.
+        store.screenChanged()
+        #expect(store.noticeKey == nil)
+    }
+
+    @Test("un succès qui ne change pas d'écran ne voyage pas")
+    func stayingNoticeDoesNotTravel() async {
+        let (store, _, _) = makeStore()
+        #expect(await store.updateProfile(displayName: "Parent", locale: "fr"))
+        #expect(store.noticeKey == "settings.saved")
+        store.screenChanged()
+        #expect(store.noticeKey == nil)
+    }
+
+    @Test("changer d'écran efface toujours le refus")
+    func screenChangeClearsRefusals() async {
+        let (store, gateway, _) = makeStore()
+        gateway.failure = OverlearnRequestFailure(errorKey: "error.OL004")
+        #expect(await store.updateProfile(displayName: "A", locale: "fr") == false)
+        #expect(store.errorKey == "error.OL004")
+        store.screenChanged()
+        #expect(store.errorKey == nil)
     }
 
     // ------------------------------------------------------------- abonnement

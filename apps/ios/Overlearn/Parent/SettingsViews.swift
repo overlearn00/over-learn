@@ -36,7 +36,8 @@ struct SettingsView: View {
     var body: some View {
         PageScaffold(
             titleKey: "settings.title", translator: translator, scheme: scheme,
-            identifier: "ecran-reglages", introKey: nil
+            identifier: "ecran-reglages", introKey: nil,
+            messageTick: store.messageTick
         ) {
             StatusMessage(
                 key: store.errorKey, tone: .error, translator: translator, scheme: scheme)
@@ -53,9 +54,13 @@ struct SettingsView: View {
                         .font(.overlearnBody(OverLearnTypography.textBodySmall))
                         .foregroundStyle(OverLearnTheme.color(.textMuted, scheme))
 
+                    // Un nom de personne prend la majuscule (constat C8) :
+                    // `.never` était posé sur TOUS les `TextField` sans
+                    // surcharge possible, et il fallait la taper soi-même.
                     TokenField(
                         titleKey: "common.displayName", text: $displayName,
-                        translator: translator, scheme: scheme, identifier: "champ-nom-affiche")
+                        translator: translator, scheme: scheme, capitalisation: .words,
+                        identifier: "champ-nom-affiche")
                     TokenPicker(
                         titleKey: "settings.language.title", selection: $locale,
                         options: languageOptions, translator: translator, scheme: scheme,
@@ -93,12 +98,19 @@ struct SettingsView: View {
                 VStack(alignment: .leading, spacing: OverLearnSpace.stackMd) {
                     SectionTitle(
                         key: "settings.password.title", translator: translator, scheme: scheme)
+                    // UN MOT DE PASSE, LUI, A LE DROIT D'ÊTRE ENREGISTRÉ :
+                    // c'est le gestionnaire du parent qui travaille, et le lui
+                    // refuser ferait choisir un mot de passe plus faible. Seul
+                    // le CODE PARENTAL est exclu du trousseau (voir
+                    // `TokenFieldFill`).
                     TokenField(
                         titleKey: "common.password", text: $password, translator: translator,
-                        scheme: scheme, isSecure: true, identifier: "champ-mot-de-passe")
+                        scheme: scheme, isSecure: true, remplissage: .nouveauMotDePasse,
+                        identifier: "champ-mot-de-passe")
                     TokenField(
                         titleKey: "auth.reset.update.confirm", text: $passwordConfirmation,
                         translator: translator, scheme: scheme, isSecure: true,
+                        remplissage: .nouveauMotDePasse,
                         identifier: "champ-mot-de-passe-confirmation")
                     Text(translator("common.passwordHint"))
                         .font(.overlearnBody(OverLearnTypography.textMeta))
@@ -286,12 +298,18 @@ struct DeleteAccountCard: View {
                 // Plutôt que de redemander le mot de passe pour le comparer
                 // nous-mêmes, on propose de se reconnecter : c'est GoTrue qui
                 // vérifie.
+                // ELLE RAMÈNE À L'ÉCRAN DE CONNEXION, VISIBLEMENT.
+                // `signOutForFreshLogin` fermait la session côté serveur sans
+                // changer `AccountSession.state` : l'application restait
+                // affichée comme connectée alors qu'elle ne l'était plus, et
+                // le `try?` faisait disparaître un échec éventuel (C0).
                 Button {
-                    Task { await store.signOutForFreshLogin() }
+                    Task { await store.signOut(session) }
                 } label: {
                     Text(translator("settings.delete.freshLogin"))
                 }
                 .buttonStyle(SecondaryButtonStyle(scheme: scheme))
+                .disabled(session.isWorking)
                 .accessibilityIdentifier("bouton-reconnexion-fraiche")
             }
         }
@@ -323,7 +341,7 @@ struct DeleteAccountCard: View {
                 Task {
                     _ = await store.deleteAccount(
                         understood: understood, typedWord: typedWord,
-                        expectedWord: expectedWord, pin: pin)
+                        expectedWord: expectedWord, pin: pin, session: session)
                 }
             }
             .accessibilityIdentifier("confirmer-suppression-compte")
@@ -357,7 +375,8 @@ struct ChangePinView: View {
     var body: some View {
         PageScaffold(
             titleKey: "pin.change.title", translator: translator, scheme: scheme,
-            identifier: "ecran-changer-code", introKey: "onboarding.pin.intro"
+            identifier: "ecran-changer-code", introKey: "onboarding.pin.intro",
+            messageTick: store.messageTick
         ) {
             StatusMessage(
                 key: store.errorKey, tone: .error, translator: translator, scheme: scheme)

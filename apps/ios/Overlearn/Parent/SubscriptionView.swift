@@ -40,7 +40,8 @@ struct SubscriptionView: View {
     var body: some View {
         PageScaffold(
             titleKey: "billing.title", translator: translator, scheme: scheme,
-            identifier: "ecran-abonnement", introKey: nil
+            identifier: "ecran-abonnement", introKey: nil,
+            messageTick: store.messageTick
         ) {
             StatusMessage(
                 key: store.errorKey, tone: .error, translator: translator, scheme: scheme)

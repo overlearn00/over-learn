@@ -24,7 +24,8 @@ struct ChildrenListView: View {
     var body: some View {
         PageScaffold(
             titleKey: "children.title", translator: translator, scheme: scheme,
-            identifier: "ecran-enfants", introKey: "children.intro"
+            identifier: "ecran-enfants", introKey: "children.intro",
+            messageTick: store.messageTick
         ) {
             StatusMessage(
                 key: store.errorKey, tone: .error, translator: translator, scheme: scheme)
@@ -138,6 +139,11 @@ struct ChildFormView: View {
     let introKey: String?
     let identifier: String
     let showsDeletion: Bool
+    /// LA SORTIE VERS L'ESPACE PARENT, pour le seul écran qui en a besoin : le
+    /// premier profil, où le parent est autrement prisonnier (C3, App Store
+    /// 5.1.1(v)). Nulle part ailleurs — dans l'espace parent, le sommaire est
+    /// déjà derrière le bouton de retour.
+    var openParentArea: (() -> Void)?
     let dismiss: (() -> Void)?
 
     @Environment(\.colorScheme) private var scheme
@@ -157,16 +163,23 @@ struct ChildFormView: View {
     var body: some View {
         PageScaffold(
             titleKey: titleKey, translator: translator, scheme: scheme,
-            identifier: identifier, introKey: introKey
+            identifier: identifier, introKey: introKey,
+            messageTick: store.messageTick
         ) {
             StatusMessage(
                 key: store.errorKey, tone: .error, translator: translator, scheme: scheme)
 
             TokenCard(scheme: scheme) {
                 VStack(alignment: .leading, spacing: OverLearnSpace.stackMd) {
+                    // LE PRÉNOM PREND LA MAJUSCULE (constat C8). `.never`
+                    // était posé sur tous les `TextField` de `TokenField`,
+                    // sans surcharge : il fallait taper la capitale soi-même
+                    // pour chaque enfant. Le choix se fait désormais ici,
+                    // parce que c'est ici qu'on sait ce que le champ contient.
                     TokenField(
                         titleKey: "common.firstName", text: $firstName,
-                        translator: translator, scheme: scheme, identifier: "champ-prenom")
+                        translator: translator, scheme: scheme, capitalisation: .words,
+                        identifier: "champ-prenom")
                     TokenPicker(
                         titleKey: "common.level", selection: $levelCode,
                         options: levelOptions, translator: translator, scheme: scheme,
@@ -189,6 +202,16 @@ struct ChildFormView: View {
 
             if showsDeletion, let child {
                 deletionCard(child)
+            }
+
+            // Secondaire, et non corail : sur cet écran, ce qui fait avancer
+            // est d'ajouter le premier profil.
+            if let openParentArea {
+                Button(action: openParentArea) {
+                    Text(translator("nav.parentArea"))
+                }
+                .buttonStyle(SecondaryButtonStyle(scheme: scheme))
+                .accessibilityIdentifier("bouton-espace-parent")
             }
         }
         .task {
