@@ -663,8 +663,8 @@ object OverLearnComponent {
     val subjectBTrackFill = OverLearnTheme.ColorToken.TRACKFILLALT
     val subjectCBg = OverLearnTheme.ColorToken.SURFACECELEBRATE
     val subjectCFg = OverLearnTheme.ColorToken.TEXTONCELEBRATE
-    val subjectCTrackBg = OverLearnTheme.ColorToken.SURFACEINVERSE
-    val subjectCTrackFill = OverLearnTheme.ColorToken.SURFACECELEBRATE
+    val subjectCTrackBg = OverLearnTheme.ColorToken.TRACKBG
+    val subjectCTrackFill = OverLearnTheme.ColorToken.TRACKFILL
     val featureIconTintBg = OverLearnTheme.ColorToken.SURFACEBRANDSUBTLE
     val featureIconTintFg = OverLearnTheme.ColorToken.TEXTBRAND
     val featureIconCelebrateBg = OverLearnTheme.ColorToken.SURFACECELEBRATE

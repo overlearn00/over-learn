@@ -162,6 +162,66 @@ surface, pas une piste**, là où `subject.a` et `subject.b` pointent sur
 ➜ Il manque une **troisième teinte de piste**, qui n'existe pas dans la charte
 v2. **Décision d'Aïda** : je n'invente pas de couleur (règle du `CLAUDE.md`).
 
+#### Corrigé le 2026-12-08, et sans inventer de couleur
+
+Ce qui a été **mesuré** avant de choisir, parce que la sortie dépendait des
+chiffres. L'or `#F4C95D` était le remplissage de la troisième matière ; pour
+rester le remplissage sur une piste CLAIRE, il devait atteindre 3:1, le seuil
+d'un graphique non textuel (WCAG 1.4.11) :
+
+| Remplissage envisagé              | Sur la piste             | Contraste  | Verdict          |
+| --------------------------------- | ------------------------ | ---------- | ---------------- |
+| or `#F4C95D`                      | `track.bg` `#D9D2C4`     | **1,05:1** | très insuffisant |
+| or `#F4C95D`                      | `track.bg-alt` `#E6DDEC` | **1,19:1** | très insuffisant |
+| indigo `#2E3457` (= `track.fill`) | `track.bg` `#D9D2C4`     | **8,00:1** | conforme         |
+| lilas `#8B6F9E`                   | `track.bg` `#D9D2C4`     | **2,87:1** | insuffisant      |
+| indigo `#2E3457`                  | `track.bg-alt` `#E6DDEC` | **9,12:1** | conforme         |
+
+La palette ne contient que **deux** pistes claires. L'or n'en habille aucune :
+il ne peut donc pas rester le remplissage de la troisième matière. La paire
+`track.bg-alt` + `track.fill` (9,12:1) donnerait bien une troisième combinaison
+distincte, mais elle croise deux paires qu'Aïda n'a jamais dessinées ensemble —
+et comme **le nom de la matière est écrit sous chaque anneau**, la teinte ne
+porte aucune information. Elle ne vaut donc pas une décision de charte prise
+sans Aïda.
+
+`subject.c` reprend donc la paire de `subject.a` : les anneaux tournent sur
+**deux** teintes et non trois. Une troisième teinte claire reste une décision
+d'Aïda.
+
+**Le thème sombre avait le même défaut de nature, et il se voyait moins.**
+`subject.c.track-bg` y valait `surface.inverse` = `#1D2140`, soit **1,02:1 sur
+la carte `#232049`** : une piste rigoureusement invisible. Un sujet jamais
+commencé ne montrait donc rien du tout en sombre — pas un anneau plein, un
+anneau absent. Les deux thèmes sont corrigés par le même changement de jeton
+(sombre : `track.fill` `#B9C0E0` sur `track.bg` `#3A3660` = **6,22:1**).
+
+#### « 0 % » et « pas encore commencé » se distinguent-ils ?
+
+**Non, et les deux plateformes se comportent exactement pareil** — ce qui est
+la bonne nouvelle de la mesure.
+
+|                    | web (`progress-ring.tsx`)               | iOS (`ChildCards.swift`)                            |
+| ------------------ | --------------------------------------- | --------------------------------------------------- |
+| rien commencé      | `ratio = total > 0 ? … : 0` → aucun arc | `guard attempted > 0 else { return 0 }` → aucun arc |
+| commencé, 0 trouvé | `ratio = 0` → aucun arc                 | `ratio = 0` → aucun arc                             |
+
+Les deux états donnent **le même dessin** : piste nue, aucun arc. C'est
+défendable, et c'est même la règle que les deux composants écrivent noir sur
+blanc : « l'anneau ne porte jamais l'information seul » — la phrase sous
+l'anneau (« 3 bonnes réponses sur 5 » ou « Pas encore commencé ») est ce qui
+distingue, et elle est lue par les lecteurs d'écran comme par les yeux.
+
+**Une divergence subsiste, et elle est dans la PHRASE, pas dans l'anneau.**
+Quand `child_metrics` rend une ligne dont `attempted` vaut 0 — cas atteignable :
+un enfant qui ouvre un exercice et abandonne chaque question, `attempted =
+count(*) filter (where q.answered)` —, iOS écrit « Pas encore commencé » (`guard
+let row, row.attempted > 0`) et le web écrit « 0 bonne réponse sur 0 » (`row ?
+t('progress.ratio', …)`). Le web est le moins juste des deux. **Rien n'a été
+changé ici** : c'est hors de C4, le brief demandait de mesurer et de dire, et
+toucher au texte du web dans une PR iOS mélangerait deux sujets. À reprendre
+côté web en alignant la condition sur celle d'iOS.
+
 **C5 — La bannière verte ne s'efface jamais.** « Profil enregistré. » est resté
 affiché à travers 4 écrans et plusieurs minutes — on la voit encore sur la
 capture `11`, prise ~12 minutes après l'enregistrement.
