@@ -1230,7 +1230,12 @@ uppercase`). Elle ne lit ni `fallback.fr.json` ni les migrations
       la clé `DEVELOPMENT_TEAM` est posée et vide dans
       `apps/ios/Config/Overlearn.xcconfig` ; ce n'est pas un secret, mais
       personne ne doit la deviner. Sans elle, les compilations de simulateur
-      tournent avec `CODE_SIGNING_ALLOWED=NO`, ce qui suffit jusqu'à I7
+      peuvent tourner avec `CODE_SIGNING_ALLOWED=NO` — ce qui suffit pour
+      compiler et pour des captures, mais **pas pour un parcours réel** :
+      mesuré le 2026-12-08, le trousseau est alors injoignable (`-34018`,
+      `errSecMissingEntitlement`), donc aucune session n'est conservée. Une
+      recette se fait sur une compilation signée « Sign to Run Locally », qui
+      ne demande aucun Team ID. Le Team ID reste nécessaire à partir de I7
 - [ ] **Brancher Xcode Cloud sur le dépôt ?** Cela donne à Apple un accès en
       **lecture** à `overlearn00/over-learn` par l'application GitHub d'Xcode
       Cloud. **C'est la décision d'Ibrahima, pas une étape de I1** (ADR 0054),

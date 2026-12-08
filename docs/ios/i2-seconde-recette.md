@@ -10,27 +10,69 @@
 
 ## Avant de commencer
 
-1. L'application à installer est celle du commit de code de ce lot, construite
-   en **Debug** (le journal de diagnostic n'existe qu'en Debug).
-2. Ouvrir le journal **avant** de commencer, dans un terminal à côté — il se lit
-   aussi après coup, mais l'avoir sous les yeux évite de refaire un parcours
-   pour une ligne manquée :
+### L'application est déjà posée sur le simulateur (2026-12-08)
+
+Construite en **Debug** — le journal de diagnostic n'existe qu'en Debug — et
+installée sur `iPhone 17 Pro` (`C09D4DD3-9536-4DC8-9912-9FBFD9766E96`), à partir
+du sommet de la branche. La CI de la PR #41 est verte sur ce même code
+(`changes`, `quality`, `database`, `e2e`, `marqueur`). Rien n'a été joué contre
+la Recette : l'application en est à son écran de connexion.
+
+Pour la reconstruire :
 
 ```bash
-log stream --predicate 'subsystem == "fr.overlearn.diagnostic"' --info --style compact
+cd apps/ios && xcodegen generate && xcodebuild build -project Overlearn.xcodeproj -scheme Overlearn -destination "id=C09D4DD3-9536-4DC8-9912-9FBFD9766E96" -configuration Debug
 ```
 
-La couche d'authentification, instrumentée pour ce lot, est la catégorie
-`session` :
+### Ne PAS recetter une compilation `CODE_SIGNING_ALLOWED=NO`
+
+C'est le piège, et il a été mesuré le 8 décembre plutôt que supposé. Sans
+signature, **le trousseau est injoignable** : chaque lecture rend `-34018`
+(`errSecMissingEntitlement`), donc la session ne peut être ni écrite ni relue,
+et l'application se comporte comme si elle était déconnectée en permanence. Les
+défauts qu'on croirait voir seraient ceux de la compilation, pas du code.
+
+La commande ci-dessus n'ajoute pas ce drapeau : Xcode signe alors en
+« Sign to Run Locally », qui ne demande **aucun Team ID**, et le trousseau
+fonctionne. Les deux codes à savoir distinguer dans le journal :
+
+| Ce qu'on lit dans `trousseau-lecture` | Ce que ça veut dire                                                                       |
+| ------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `-34018` (`errSecMissingEntitlement`) | **Le trousseau ne marche pas.** Compilation non signée : tout le reste est faux           |
+| `errSecItemNotFound`                  | Le trousseau marche, il n'y a simplement pas encore de session. Normal avant la connexion |
+
+`scripts/ios-captures.sh` et `scripts/ios-parite.sh` passent, eux,
+`CODE_SIGNING_ALLOWED=NO` : pour des captures d'écran c'est sans effet, mais
+aucun parcours qui touche à la session ne doit être jugé sur ces compilations.
+
+### Le journal, à ouvrir avant de commencer
+
+Il se lit aussi après coup, mais l'avoir sous les yeux évite de refaire un
+parcours pour une ligne manquée. **Sur simulateur, le journal n'est pas celui du
+Mac** : il faut entrer dans l'appareil avec `simctl spawn`, sans quoi la
+commande ne rend rien.
 
 ```bash
-log show --last 30m --info --predicate 'subsystem == "fr.overlearn.diagnostic" AND category == "session"' --style compact
+xcrun simctl spawn C09D4DD3-9536-4DC8-9912-9FBFD9766E96 log stream --predicate 'subsystem == "fr.overlearn.diagnostic"' --info --style compact
+```
+
+Et pour relire après coup la seule couche d'authentification, instrumentée pour
+ce lot — la catégorie `session` :
+
+```bash
+xcrun simctl spawn C09D4DD3-9536-4DC8-9912-9FBFD9766E96 log show --last 30m --info --predicate 'subsystem == "fr.overlearn.diagnostic" AND category == "session"' --style compact
 ```
 
 On y lit, dans l'ordre : `etat-connexion`, `trousseau-ecriture`,
 `trousseau-lecture`, `trousseau-effacement`, `jeton`, `etat-deconnexion`.
 Jamais un jeton, jamais une adresse, jamais un identifiant de compte : les
 valeurs du trousseau sont réduites à un nombre d'octets.
+
+### Le relevé à faire AVANT le geste 11
+
+Dans le tableau de bord Supabase, onglet **Authentication**, relever l'**UUID**
+du compte utilisé. Après la suppression, il n'y a plus rien à relever, et la
+cascade devient invérifiable. C'est une lecture d'écran, autorisée (ADR 0064).
 
 ## Les gestes, dans cet ordre
 
@@ -54,12 +96,10 @@ qu'en refaisant tout.
 
 ## Le geste 11 en détail : la suppression du compte et sa cascade
 
-**Ce qu'il faut noter AVANT**, sinon la vérification est impossible après : dans
-le tableau de bord Supabase, onglet **Authentication**, relever l'**UUID** du
-compte `ios.recette@test.overlearn.fr`. C'est une lecture d'écran, elle est
-autorisée (ADR 0064, « Lecture seule »).
+L'UUID du compte doit avoir été relevé avant (voir « Avant de commencer ») :
+après la suppression, il n'existe plus.
 
-Puis, dans l'application : cocher la case, recopier `SUPPRIMER`, taper le code
+Dans l'application : cocher la case, recopier `SUPPRIMER`, taper le code
 parental, confirmer. La base exige en plus une **connexion de moins de cinq
 minutes** (OL004) : si le refus tombe, le bouton « Me reconnecter maintenant »
 est juste en dessous — et depuis ce lot, il ramène vraiment à la connexion.
