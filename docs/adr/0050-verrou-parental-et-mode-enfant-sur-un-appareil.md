@@ -337,3 +337,61 @@ faisait bouger que l'uptime : supprimer la ligne `guard payload.expiresAt > now`
 laissait les 154 tests verts. Le test « LE SOMMEIL FERME AUSSI » couvre
 désormais le cas le plus banal — le téléphone dort — et rougit si la ligne
 disparaît.
+
+---
+
+## Addendum du 2026-12-08 — `childLock` ne décide d'aucun accès : il choisit une phrase
+
+Relevé par la relecture de la PR 41, mesuré avant d'être écrit, et **tranché par
+la session de pilotage** : on le DIT maintenant, on décidera ensuite.
+
+### Ce qu'il fait, exactement
+
+Le troisième drapeau — « un enfant s'est servi de cet appareil » — est lu à
+**un seul endroit de tout le code** : `ParentStore.pinGateReasonKey`
+(`ParentStore.swift:84`), qui choisit entre deux textes sur la porte du code :
+
+| `childLock` | la porte dit                                                         |
+| ----------- | -------------------------------------------------------------------- |
+| posé        | `pin.gate.why.childMode` — « un enfant a eu la main sur l'appareil » |
+| absent      | `pin.gate.why.time` — « la fenêtre s'est refermée »                  |
+
+C'est tout. Il est posé par `enterChildMode` (`DeviceFlags.swift:637`), retiré
+par `releaseChildLock` depuis trois endroits (`ParentStore.swift:293`, `324`,
+`348`), il dure trente jours et il traverse un redémarrage. **Mais rien ne
+repasse en mode enfant une fois le code tapé** : le parent qui sort de l'espace
+parent retombe sur « qui joue ? », pas sur l'écran de l'enfant.
+
+Autrement dit, il **n'ouvre ni ne ferme aucune porte**. La section « La garantie
+de sécurité, dite franchement » le laissait déjà entendre au point 5 — « ne
+garde donc sur iOS que la cohérence du produit » — mais sans dire que cette
+cohérence se réduit aujourd'hui au choix d'une phrase.
+
+### Et son seul signal s'efface en reculant l'horloge
+
+Un marqueur de trente jours posé dans le Trousseau donne l'impression d'un
+souvenir durable. Il ne l'est pas : comme les deux autres drapeaux, il tombe
+quand l'heure murale passe **sous la marque haute** (`DeviceFlags.value(_:)`,
+garde `clockWentBackwards`). L'enfant qui recule l'horloge dans les Réglages
+efface donc la trace de son propre passage, et la porte du code lui dira « la
+fenêtre s'est refermée » au lieu de « un enfant a eu la main sur l'appareil ».
+
+**Ce n'est pas un défaut de la marque haute**, et il ne faut surtout pas
+l'exempter : la règle « un doute sur l'heure ferme la porte » est ce qui tient
+les deux autres drapeaux, et une exception pour celui-ci ouvrirait précisément
+la fenêtre de trente minutes que la marque protège. C'est la conséquence
+assumée d'un drapeau qui porte un INDICE et non un DROIT.
+
+### Pourquoi nous ne lui donnons pas d'effet aujourd'hui
+
+Lui en donner un — « sortir de l'espace parent repasse en mode enfant tant que
+le marqueur est posé » — **change un comportement de produit**, pas une ligne
+d'implémentation : cela modifie ce que voit un parent qui referme l'espace
+parent. Cette PR porte déjà cinq correctifs de sécurité ; on ne glisse pas une
+décision de produit dedans.
+
+La question reste donc ouverte, avec le cas résiduel du drapeau relu au retour
+au premier plan — une application tenue au premier plan sans interruption plus
+de trente minutes garde sa fenêtre, et la fermer demande une minuterie. Les
+deux sont deux moitiés de la même question : **quand le mode enfant se
+restaure-t-il tout seul ?** Elle est posée dans `TACHES.md`, avec ses options.

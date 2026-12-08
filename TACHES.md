@@ -763,16 +763,41 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       `ui_strings` — la poser afficherait la clé brute à l'écran. Le
       raisonnement est écrit dans `run(_:)` plutôt qu'une clé inventée. Il faut
       qu'Aïda écrive le texte en base avant d'ajouter le message.
-- [ ] **I2 — point 8 : `childLock` n'a presque aucun effet, et c'est une
-      décision, pas un correctif.** État mesuré : il n'est lu qu'à **un**
-      endroit (`ParentStore.pinGateReasonKey:84`, pour choisir le texte de la
-      porte) et **rien** ne repasse en mode enfant une fois le code tapé. Deux
-      voies : (a) lui donner un effet — sortir de l'espace parent repasse en
-      mode enfant tant que le marqueur est posé — ou (b) écrire dans l'ADR 0050
-      qu'il ne sert qu'à choisir une phrase. (a) change un comportement
-      produit, (b) ne change que de la documentation. Proposé à la session de
-      pilotage le 2026-12-08, en suggérant (b) dans I2 et (a) comme tâche à
-      part. **En attente de sa réponse ; rien n'a été touché.**
+- [x] 2026-12-08 — **I2 — point 8 : `childLock` est dit, et la décision est
+      reportée exprès.** La session de pilotage a tranché (b) dans I2, (a) en
+      tâche à part. L'**addendum** de l'ADR 0050 écrit donc ce qui a été
+      mesuré : le drapeau est lu à **un seul endroit de tout le code**
+      (`ParentStore.pinGateReasonKey`, `ParentStore.swift:84`) pour choisir
+      entre `pin.gate.why.childMode` et `pin.gate.why.time` — il **n'ouvre ni
+      ne ferme aucune porte** —, et **son seul signal s'efface en reculant
+      l'horloge**, parce qu'il tombe sous la marque haute comme les deux autres
+      drapeaux. Dit aussi dans l'addendum, parce que c'est la tentation
+      évidente : **ne PAS exempter `childLock` de la marque haute**. La règle
+      « un doute sur l'heure ferme la porte » tient les deux autres drapeaux ;
+      une exception ici rouvrirait la fenêtre de trente minutes qu'elle
+      protège. C'est le prix d'un drapeau qui porte un indice et non un droit.
+- [ ] **iOS — quand le mode enfant se restaure-t-il tout seul ? Décision de
+      produit, hors I2.** Deux constats de la relecture de la PR 41 sont deux
+      moitiés de la même question, et c'est pour ça qu'ils sont réunis ici :
+      **(1)** `childLock` ne décide d'aucun accès — rien ne repasse en mode
+      enfant une fois le code tapé, le parent qui sort de l'espace parent
+      retombe sur « qui joue ? » (voir l'addendum de l'ADR 0050) ;
+      **(2)** le drapeau de l'espace parent est relu au retour au premier plan,
+      mais une application tenue au premier plan **sans interruption** plus de
+      trente minutes garde sa fenêtre — verrouillage automatique désactivé,
+      téléphone posé sur la table. Le cas est écrit dans
+      `ParentFlowView.swift`, il n'est pas découvert.
+      **Les options, à trancher avec Ibrahima :**
+      (a) sortir de l'espace parent repasse en **mode enfant** tant que le
+      marqueur est posé — ferme (1), ne touche pas (2) ;
+      (b) une **minuterie** referme la fenêtre au bout des trente minutes même
+      sans passage en arrière-plan — ferme (2), ne touche pas (1) ;
+      (c) les deux, qui est la seule réponse complète et aussi la seule qui
+      change deux comportements visibles d'un coup.
+      **Pourquoi pas maintenant** : (a) et (b) changent ce que voit un parent,
+      pas une ligne d'implémentation, et la PR 41 porte déjà cinq correctifs de
+      sécurité. On ne glisse pas une décision de produit dans une PR de
+      sécurité à une heure du matin.
 - [ ] **iOS — 414 avertissements de concurrence noient la suite d'interface. Hygiène, pas échéance.**
       `xcodebuild test` sort **416 avertissements**, dont **414 de la même
       famille** : les méthodes XCUITest sont isolées au `MainActor`, les
