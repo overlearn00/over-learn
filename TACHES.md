@@ -936,6 +936,27 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       donc **aucune sortie praticable** — ce que la règle 5.1.1(v) de l'App
       Store exige d'offrir. Aucun test existant ne pouvait l'attraper : chacun
       vérifie une pièce, le défaut n'est que dans leur rencontre.
+- [ ] **I2 — LA SESSION QUI S'EFFACE TROIS MINUTES APRÈS AVOIR ÉTÉ ÉCRITE.**
+      Troisième tentative de suppression de compte, le 2026-12-08 à 5:18, après
+      qu'Ibrahima a saisi son mot de passe lui-même. La trace du trousseau, sans
+      interprétation :
+      `05:18:50 SecItemAdd` (connexion, session écrite) · `05:19:39
+      Delete/Add ×2, Delete` (code parental validé, drapeaux posés) ·
+      **`05:21:43 SecItemDelete ×4, AUCUN Add`** · `05:22:11 REFUS
+      authorised() raison=aucun jeton d'accès (session absente)`.
+      Relance : l'app ouvre sur « Se connecter ». La session avait donc bien
+      disparu — pendant que je saisissais le code parental, sans aucun geste de
+      déconnexion.
+      **Établi** : zéro erreur `-34018` sur toute la séquence. Le correctif
+      `f2dc6bf` tient, ce n'est pas une rechute du trousseau.
+      **Non établi, et pas inventé ici** : ce qui a déclenché les quatre
+      `SecItemDelete`. `DiagnosticLog` ne couvre que `ParentGateway` et
+      `ParentStore` — l'APRÈS-connexion. Elle ne voit ni `AccountSession`, ni
+      `AuthGateway`, ni l'écriture de session de `supabase-swift`.
+      → **Prochain lot, à faire avant de retoucher à la suppression** :
+      instrumenter `AccountSession.signIn()`, `AuthGateway` et le cycle de vie
+      de la session, puis rejouer la séquence. Trois tentatives ont échoué pour
+      trois causes différentes ; la quatrième ne doit pas être à l'aveugle.
 - [ ] **I2 — finir la suppression du compte jetable.** Les quatre garde-fous du
       client passent ; la base refuse avec **OL004 (« connexion de moins de 300
       secondes »)**, ce qui est le bon comportement. Reprendre demande de

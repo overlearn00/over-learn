@@ -225,9 +225,36 @@ puis de **saisir le mot de passe**.
 
 Deuxième essai, après relance de l'app : le bouton « Me reconnecter
 maintenant » **a bien fermé la session, sans rien montrer** (C0). L'app a été
-relancée, et elle ouvre désormais sur « Se connecter ». **L'écran de saisie
-attend donc Ibrahima**, avec `ios.recette@test.overlearn.fr`. Le code parental
-reste 4916.
+relancée, et elle a ouvert sur « Se connecter ».
+
+**Troisième essai, 2026-12-08 à 5:18, après qu'Ibrahima a saisi son mot de
+passe lui-même : la suppression n'est toujours pas partie**, pour une raison
+nouvelle et non élucidée. Voici la trace, sans interprétation :
+
+```
+05:18:50  SecItemAdd      ← connexion réussie, session écrite au trousseau
+05:19:39  Delete/Add ×2, Delete   ← validation du code parental, drapeaux posés
+05:21:43  SecItemDelete ×4, AUCUN Add   ← quelque chose efface le trousseau
+05:22:11  REFUS authorised() raison=aucun jeton d'accès (session absente)
+```
+
+Relance de l'app : elle ouvre sur « Se connecter ». **La session avait donc
+réellement disparu**, trois minutes après avoir été écrite, sans qu'aucun
+geste de déconnexion ait été fait entre-temps — je saisissais le code parental.
+
+**Ce qui est établi** : aucune erreur `-34018` sur toute la séquence. Le
+correctif du trousseau (`f2dc6bf`) tient ; ce n'est pas une rechute.
+
+**Ce que je ne sais pas, et que je n'invente pas** : ce qui a provoqué les
+quatre `SecItemDelete` de 5:21:43. L'instrumentation `DiagnosticLog` ne couvre
+que `ParentGateway` et `ParentStore` — donc l'APRÈS-connexion. Elle ne voit ni
+`AccountSession`, ni `AuthGateway`, ni l'écriture de session de
+`supabase-swift`. **Tant qu'elle ne les couvre pas, toute cause avancée ici
+serait une hypothèse déguisée en mesure.**
+
+Le prochain pas utile est donc un lot en soi : étendre `DiagnosticLog` à
+`AccountSession.signIn()`, `AuthGateway` et au cycle de vie de la session,
+puis rejouer cette séquence. Ce n'est pas un bricolage de fin de nuit.
 
 Je m'arrête là. Règle écrite d'Ibrahima, dans `apps/ios/Config/Local.xcconfig` :
 
