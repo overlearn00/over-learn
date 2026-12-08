@@ -338,13 +338,16 @@ jobs:
   # échoue — l'enregistrement part sans attendre la réponse.
   #
   # Il tourne APRÈS `deploy`, jamais avant : vérifier l'ancienne version ne dit
-  # rien de la nouvelle. Et son `if` est écrit en entier, pour la raison même
-  # que ce fichier vient de corriger.
+  # rien de la nouvelle.
   #
-  # TROIS SECRETS, à créer par Ibrahima (docs/environnements.md) :
-  # `FUMEE_PARENT_EMAIL`, `FUMEE_PARENT_PASSWORD`, `FUMEE_PARENT_PIN` — ceux de
-  # la famille de test JETABLE, jamais d'un compte réel. Le test crée l'enfant
-  # qu'il supprime : il ne touche aucune donnée qu'il n'a pas écrite.
+  # AUCUN SECRET `FUMEE_*`, ET C'EST LE POINT (ADR 0065).
+  #
+  # Un compte de recette durable, c'est un mot de passe qu'un humain choisit,
+  # tape et garde — donc un identifiant stocké chez GitHub, et une personne
+  # dérangée chaque fois qu'il faut le changer. Le compte est donc créé ici,
+  # pour cette exécution, avec un mot de passe et un code tirés au hasard dans
+  # le runner, et supprimé à la fin — même quand le test échoue. Personne ne
+  # connaît ces valeurs, pas même pendant qu'elles existent.
   #
   # UN ÉCHEC ICI NE DÉFAIT RIEN. La base est migrée, l'application est en
   # ligne : le job est une ALARME, pas une barrière. Il dit « la base et
@@ -354,33 +357,14 @@ jobs:
     needs: deploy
     if: ${{ !cancelled() && needs.deploy.result == 'success' }}
     runs-on: ubuntu-latest
-    # Un parcours, pas une suite. Au-delà du quart d'heure, c'est le site qui ne
+    # Un parcours, pas une suite — mais il faut aussi installer le navigateur
+    # et préparer le compte. Au-delà de vingt minutes, c'est le site qui ne
     # répond pas.
-    timeout-minutes: 15
+    timeout-minutes: 20
+    env:
+      HOTE: https://${{ secrets.SUPABASE_PROJECT_REF }}.supabase.co
     steps:
       - uses: actions/checkout@v7
-
-      # Les secrets manquants sont une ERREUR, pas un saut.
-      #
-      # C'est la leçon du défaut que cette PR corrige : un job qui se dérobe en
-      # silence finit par ne plus jamais tourner, et rien n'est rouge pour le
-      # dire. Tant que les trois secrets ne sont pas posés, cette alarme sonne.
-      - name: Les trois secrets sont-ils posés ?
-        env:
-          EMAIL: ${{ secrets.FUMEE_PARENT_EMAIL }}
-          MOT_DE_PASSE: ${{ secrets.FUMEE_PARENT_PASSWORD }}
-          CODE: ${{ secrets.FUMEE_PARENT_PIN }}
-        run: |
-          set -uo pipefail
-          manquants=''
-          [ -n "$EMAIL" ] || manquants="$manquants FUMEE_PARENT_EMAIL"
-          [ -n "$MOT_DE_PASSE" ] || manquants="$manquants FUMEE_PARENT_PASSWORD"
-          [ -n "$CODE" ] || manquants="$manquants FUMEE_PARENT_PIN"
-          if [ -n "$manquants" ]; then
-            echo "::error::Secrets absents :$manquants. Ce sont les identifiants de la famille de test jetable (docs/environnements.md). Sans eux, les deux parcours cassés en ligne ne sont vérifiés par personne."
-            exit 1
-          fi
-          echo 'Les trois secrets sont posés.'
 
       - uses: pnpm/action-setup@v6
         with:
@@ -396,14 +380,148 @@ jobs:
       - name: Navigateur de test
         run: pnpm --filter @over-learn/web exec playwright install --with-deps chromium
 
-      # Aucune clé Supabase ici, ni publique ni secrète : le test ne voit que ce
-      # qu'un parent voit, par l'interface du site en ligne.
+      # -----------------------------------------------------------------------
+      # LE COMPTE ÉPHÉMÈRE
+      #
+      # L'ORDRE DES ÉTAPES EST UNE MESURE DE SÉCURITÉ. L'installation des
+      # dépendances et du navigateur passe AVANT cette étape, et le test passe
+      # APRÈS : la clé secrète n'existe donc que dans le shell de cette étape
+      # et dans celui du nettoyage. Elle n'est jamais écrite dans `GITHUB_ENV`,
+      # donc jamais dans l'environnement de `pnpm fumee`, ni d'aucune
+      # dépendance qu'il charge.
+      #
+      # La clé est LUE à la demande par l'API Management, avec le jeton que ce
+      # workflow possède déjà pour `migrate`. Elle n'est donc pas un secret de
+      # plus à ranger, et il n'y a rien à faire tourner quand elle change.
+      #
+      # Le jeton voyage dans un en-tête, donc sur la ligne de commande, donc
+      # visible par `ps`. C'est acceptable ICI et nulle part ailleurs : le
+      # runner est une machine jetable d'un seul locataire, détruite à la fin
+      # du job. Sur une machine partagée — celle d'Ibrahima — ce serait une
+      # faute.
+      # -----------------------------------------------------------------------
+      - name: Compte éphémère
+        id: compte
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          PROJET: ${{ secrets.SUPABASE_PROJECT_REF }}
+        run: |
+          set -Eeuo pipefail
+
+          lire_les_cles() {
+            local reponse
+            reponse="$(curl -sS --fail-with-body \
+              -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+              "https://api.supabase.com/v1/projects/$PROJET/api-keys?reveal=true")"
+
+            # Les noms migrent de `service_role`/`anon` vers `secret`/`publishable`.
+            # On accepte les deux générations, sans jamais afficher la réponse.
+            cle_secrete="$(printf '%s' "$reponse" |
+              jq -r '[.[] | select(.name == "secret" or .name == "service_role")][0].api_key // empty')"
+            cle_publiable="$(printf '%s' "$reponse" |
+              jq -r '[.[] | select(.name == "publishable" or .name == "anon")][0].api_key // empty')"
+            unset reponse
+
+            # Le masque AVANT tout usage : une fois posé, GitHub remplace la
+            # valeur partout dans le journal, y compris dans un message d'erreur
+            # que nous n'avons pas écrit.
+            #
+            # `if` et non `[ … ] && echo` : sous `set -e`, un test faux en
+            # DERNIÈRE commande d'une fonction la fait rendre 1, et le script
+            # mourrait ici — avant le message qui explique quoi faire.
+            if [ -n "$cle_secrete" ]; then echo "::add-mask::$cle_secrete"; fi
+            if [ -n "$cle_publiable" ]; then echo "::add-mask::$cle_publiable"; fi
+          }
+
+          lire_les_cles
+          if [ -z "$cle_secrete" ] || [ -z "$cle_publiable" ]; then
+            echo "::error::L'API Management n'a pas rendu les deux clés du projet $PROJET. Vérifier que SUPABASE_ACCESS_TOKEN est valide et porte ce projet. Un manque est une erreur, jamais un saut."
+            exit 1
+          fi
+
+          # Un mot de passe en hexadécimal : aucun caractère à échapper, ni pour
+          # le shell, ni pour JSON. Un code de SIX chiffres, parce qu'un masque
+          # sur quatre chiffres effacerait aussi des durées et des compteurs
+          # dans tout le journal.
+          mot_de_passe="$(openssl rand -hex 24)"
+          echo "::add-mask::$mot_de_passe"
+          code="$(printf '%06d' "$(( $(od -An -N4 -tu4 < /dev/urandom | tr -d ' ') % 1000000 ))")"
+          echo "::add-mask::$code"
+
+          # Une adresse par exécution ET par tentative : deux exécutions qui se
+          # croisent ne se marchent pas dessus.
+          adresse="fumee+${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}@example.com"
+          echo "Compte éphémère : $adresse"
+
+          # --- Création, confirmée d'office : « example.com » ne reçoit rien.
+          corps="$(jq -cn --arg a "$adresse" --arg m "$mot_de_passe" \
+            '{email: $a, password: $m, email_confirm: true}')"
+          utilisateur="$(printf '%s' "$corps" | curl -sS --fail-with-body -X POST \
+            -H "apikey: $cle_secrete" -H "Authorization: Bearer $cle_secrete" \
+            -H 'Content-Type: application/json' --data @- \
+            "$HOTE/auth/v1/admin/users")"
+          identifiant="$(printf '%s' "$utilisateur" | jq -r '.id // empty')"
+          if [ -z "$identifiant" ]; then
+            echo "::error::La création du compte éphémère n'a rendu aucun identifiant."
+            exit 1
+          fi
+
+          # L'IDENTIFIANT PART TOUT DE SUITE, avant le consentement et le code :
+          # si la suite échoue, le nettoyage doit tout de même pouvoir effacer
+          # le compte. Ce n'est pas un secret, c'est un UUID.
+          echo "utilisateur=$identifiant" >> "$GITHUB_OUTPUT"
+          echo "  créé."
+
+          # --- Connexion, avec la clé PUBLIABLE : à partir d'ici, le script n'a
+          # que les droits d'un parent devant son navigateur.
+          corps="$(jq -cn --arg a "$adresse" --arg m "$mot_de_passe" '{email: $a, password: $m}')"
+          jeton="$(printf '%s' "$corps" | curl -sS --fail-with-body -X POST \
+            -H "apikey: $cle_publiable" -H 'Content-Type: application/json' --data @- \
+            "$HOTE/auth/v1/token?grant_type=password" | jq -r '.access_token // empty')"
+          [ -n "$jeton" ] || { echo "::error::La connexion du compte éphémère a échoué."; exit 1; }
+          echo "::add-mask::$jeton"
+
+          parent() {
+            # $1 = fonction ; le corps JSON arrive sur l'entrée standard.
+            curl -sS --fail-with-body -X POST \
+              -H "apikey: $cle_publiable" -H "Authorization: Bearer $jeton" \
+              -H 'Content-Type: application/json' --data @- \
+              "$HOTE/rest/v1/rpc/$1"
+          }
+
+          # --- Consentement, aux versions COURANTES : `record_consent` refuse
+          # toute autre (OL005), donc on les lit plutôt que de les écrire.
+          version() {
+            printf '{"p_type":"%s"}' "$1" | parent current_legal_version | jq -r 'if . == null then "" else . end'
+          }
+          cgu="$(version terms)"
+          confidentialite="$(version privacy)"
+          if [ -z "$cgu" ] || [ -z "$confidentialite" ]; then
+            echo "::error::Aucun texte juridique publié dans la Recette : le consentement ne peut pas être recueilli."
+            exit 1
+          fi
+          jq -cn --arg t "$cgu" --arg p "$confidentialite" \
+            '{p_terms_version: $t, p_privacy_version: $p}' | parent record_consent >/dev/null
+          echo "  consentement enregistré (CGU $cgu, confidentialité $confidentialite)."
+
+          # --- Code parental. `reset_parent_pin` et non `set_parent_pin` : il
+          # n'exige pas d'ancien code tant que la connexion par mot de passe a
+          # moins de cinq minutes, ce qui est le cas ici.
+          jq -cn --arg c "$code" '{p_new_pin: $c}' | parent reset_parent_pin >/dev/null
+          echo "  code parental posé."
+
+          # Seules ces trois valeurs passent à l'étape suivante. Pas la clé.
+          {
+            echo "FUMEE_PARENT_EMAIL=$adresse"
+            echo "FUMEE_PARENT_PASSWORD=$mot_de_passe"
+            echo "FUMEE_PARENT_PIN=$code"
+          } >> "$GITHUB_ENV"
+
+      # Aucune clé Supabase dans cette étape, ni publique ni secrète : le test
+      # ne voit que ce qu'un parent voit, par l'interface du site en ligne.
       - name: Les deux gestes, sur le site en ligne
         env:
           FUMEE_BASE_URL: https://over-learn.vercel.app
-          FUMEE_PARENT_EMAIL: ${{ secrets.FUMEE_PARENT_EMAIL }}
-          FUMEE_PARENT_PASSWORD: ${{ secrets.FUMEE_PARENT_PASSWORD }}
-          FUMEE_PARENT_PIN: ${{ secrets.FUMEE_PARENT_PIN }}
         run: pnpm fumee
 
       - name: Rapport Playwright (en cas d'échec)
@@ -413,3 +531,49 @@ jobs:
           name: rapport-fumee
           path: apps/web/playwright-report
           retention-days: 3
+
+      # -----------------------------------------------------------------------
+      # LE NETTOYAGE, QUOI QU'IL ARRIVE
+      #
+      # `always()` : un test rouge laisserait sinon un compte derrière lui à
+      # chaque fusion. `parents.id` référence `auth.users (id) on delete
+      # cascade`, donc effacer l'utilisateur efface le parent, ses enfants et
+      # tout ce qui pend dessous — y compris le profil `[QA]` si le test est
+      # mort avant de le supprimer lui-même.
+      #
+      # La clé est relue ici : elle n'a jamais traversé `GITHUB_ENV`.
+      # -----------------------------------------------------------------------
+      - name: Effacer le compte éphémère
+        if: always()
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          PROJET: ${{ secrets.SUPABASE_PROJECT_REF }}
+          UTILISATEUR: ${{ steps.compte.outputs.utilisateur }}
+        run: |
+          set -Eeuo pipefail
+
+          if [ -z "$UTILISATEUR" ]; then
+            echo 'Aucun compte créé : rien à effacer.'
+            exit 0
+          fi
+
+          reponse="$(curl -sS --fail-with-body \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+            "https://api.supabase.com/v1/projects/$PROJET/api-keys?reveal=true")"
+          cle_secrete="$(printf '%s' "$reponse" |
+            jq -r '[.[] | select(.name == "secret" or .name == "service_role")][0].api_key // empty')"
+          unset reponse
+          # `if` et non `&&` : voir l'étape de création. Ici le piège serait
+          # pire, car le script mourrait juste avant le message qui dit qu'un
+          # compte est resté derrière.
+          if [ -n "$cle_secrete" ]; then echo "::add-mask::$cle_secrete"; fi
+
+          if [ -z "$cle_secrete" ]; then
+            echo "::error::Clé secrète illisible : le compte éphémère $UTILISATEUR N'A PAS ÉTÉ EFFACÉ. À supprimer à la main dans Authentication → Users."
+            exit 1
+          fi
+
+          curl -sS --fail-with-body -X DELETE \
+            -H "apikey: $cle_secrete" -H "Authorization: Bearer $cle_secrete" \
+            "$HOTE/auth/v1/admin/users/$UTILISATEUR" >/dev/null
+          echo "Compte éphémère $UTILISATEUR effacé, en cascade."

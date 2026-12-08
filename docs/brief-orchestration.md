@@ -12,7 +12,7 @@ ROLE
 
 CURRENT STATE (Dec 3)
 - main a8ae51c, Recette green. Web phases, recette fixes, SQL lots 1–3, deploy fix (#39) and iOS I1 (#37) are merged and live.
-- PR #40 (post-deploy smoke test) waits for Ibrahima: onboard fumee.recette@example.com and create secrets FUMEE_PARENT_EMAIL / FUMEE_PARENT_PASSWORD / FUMEE_PARENT_PIN. Do not merge before he confirms.
+- PR #40 (post-deploy smoke test) is merged. Its account is ephemeral: the job creates it, uses it and deletes it on every run (ADR 0065). Nothing to onboard, no FUMEE_* secret, and Ibrahima is never asked for a test password or PIN again — that holds for the iOS Recette runs too (docs/ios/recette-compte-ephemere.md).
 - Next: iOS phase I2 (parent area), branch claude/ios-i2-espace-parent-993707, then I3–I6 per docs/plan-ios.md. Android only after iOS is validated.
 - Open decisions that belong to Ibrahima (do not decide them): bundle id fr.overlearn.famille (register nothing in App Store Connect), prices and Stripe, Aïda's colour choices on /dev/couleurs, avatar illustrations, app icon, which free trial.
 
