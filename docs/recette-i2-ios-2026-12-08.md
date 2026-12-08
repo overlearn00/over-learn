@@ -52,21 +52,21 @@ correction : **0** erreur `-34018`, **0** refus au journal de diagnostic.
 
 ## 1. Le parcours, étape par étape
 
-| # | Étape | Verdict | Capture |
-|---|---|---|---|
-| 1 | Connexion (mot de passe saisi par Ibrahima) | ✅ | — |
-| 2 | Consentement CGU + confidentialité (`cgu-2026-01` / `confidentialite-2026-01`) | ✅ | `01` |
-| 3 | Création du code parental | ✅ masqué, 4 points | `02` |
-| 4 | Création de l'enfant « QA Lina », niveau CP | ✅ | `03` |
-| 5 | « Qui joue ? » | ✅ | `04` |
-| 6 | Modification du profil : CP → CM1 → CM2 | ✅ | — |
-| 7 | Passage en mode enfant, verrou engagé | ✅ | — |
-| 8 | Retour « Espace parent » : **le code est redemandé** | ✅ | `06` |
-| 9 | Suppression d'enfant, mauvais code `1111` → « Code incorrect. » | ✅ garde-fou serveur | `07` |
-| 10 | Suppression d'enfant, bon code | ⚠️ réussie **au deuxième essai** | — |
-| 11 | Suppression du compte jetable | ⛔ **non menée à terme** — voir § 3 | `09`, `10`, `11` |
-| 12 | Relance de l'app, session survivante | ✅ le correctif trousseau tient | — |
-| 13 | « Me reconnecter maintenant » | ⛔ **sans effet visible** — voir C0 | — |
+| #   | Étape                                                                          | Verdict                             | Capture          |
+| --- | ------------------------------------------------------------------------------ | ----------------------------------- | ---------------- |
+| 1   | Connexion (mot de passe saisi par Ibrahima)                                    | ✅                                  | —                |
+| 2   | Consentement CGU + confidentialité (`cgu-2026-01` / `confidentialite-2026-01`) | ✅                                  | `01`             |
+| 3   | Création du code parental                                                      | ✅ masqué, 4 points                 | `02`             |
+| 4   | Création de l'enfant « QA Lina », niveau CP                                    | ✅                                  | `03`             |
+| 5   | « Qui joue ? »                                                                 | ✅                                  | `04`             |
+| 6   | Modification du profil : CP → CM1 → CM2                                        | ✅                                  | —                |
+| 7   | Passage en mode enfant, verrou engagé                                          | ✅                                  | —                |
+| 8   | Retour « Espace parent » : **le code est redemandé**                           | ✅                                  | `06`             |
+| 9   | Suppression d'enfant, mauvais code `1111` → « Code incorrect. »                | ✅ garde-fou serveur                | `07`             |
+| 10  | Suppression d'enfant, bon code                                                 | ⚠️ réussie **au deuxième essai**    | —                |
+| 11  | Suppression du compte jetable                                                  | ⛔ **non menée à terme** — voir § 3 | `09`, `10`, `11` |
+| 12  | Relance de l'app, session survivante                                           | ✅ le correctif trousseau tient     | —                |
+| 13  | « Me reconnecter maintenant »                                                  | ⛔ **sans effet visible** — voir C0 | —                |
 
 **Le point 8 est le résultat important de cette recette.** C'est la première
 fois que le verrou parental de l'ADR 0050 est vérifié de bout en bout sur un
@@ -95,7 +95,7 @@ La session, elle, **est bel et bien fermée** : relancer l'app ouvre sur
 « Se connecter ». L'app était donc **déconnectée côté serveur et connectée côté
 écran** — et toute action suivante échouerait sans que le parent comprenne.
 
-*Cause exacte*, `ParentStore.swift:577` :
+_Cause exacte_, `ParentStore.swift:577` :
 
 ```swift
 public func signOutForFreshLogin() async {
@@ -122,7 +122,7 @@ Les quatre champs de code parental (création, déverrouillage, suppression
 d'enfant, suppression de compte) ouvrent le clavier **alphabétique AZERTY**,
 alors que l'écran annonce « Quatre à six chiffres ».
 
-*Cause exacte*, `apps/ios/Overlearn/Components.swift:85-93` : dans `TokenField`,
+_Cause exacte_, `apps/ios/Overlearn/Components.swift:85-93` : dans `TokenField`,
 `.keyboardType(keyboard)` n'est posé que sur la branche `TextField`. Les champs
 de code sont `isSecure: true`, donc branche `SecureField` — le paramètre
 `keyboard: .numberPad` écrit au site d'appel est **silencieusement jeté**.
@@ -133,7 +133,7 @@ Le système offre « Enregistrer le mot de passe ? » sur le champ de code. S'il
 est enregistré, le remplissage automatique le propose : **l'enfant touche le
 champ, accepte la suggestion, et le verrou n'existe plus.**
 
-*Cause exacte* : `textContentType` n'apparaît **nulle part** dans l'app iOS
+_Cause exacte_ : `textContentType` n'apparaît **nulle part** dans l'app iOS
 (0 occurrence). Un `SecureField` sans `textContentType` est traité par iOS
 comme un champ de mot de passe ordinaire. Capture `08`.
 
@@ -144,7 +144,7 @@ suppression de compte. Pour effacer les données de son enfant **puis** son
 compte, un parent doit d'abord **recréer un enfant fictif**. C'est contraire à
 l'esprit du droit à l'effacement. Capture `12`.
 
-*Cause exacte*, `ParentRoute.init` (`ParentRoute.swift:38-50`) : la règle est
+_Cause exacte_, `ParentRoute.init` (`ParentRoute.swift:38-50`) : la règle est
 `children_count == 0 → firstChild`. Elle ne distingue pas « n'a jamais eu
 d'enfant » de « en a supprimé tous ». **C'est une rupture de parité, pas une
 règle partagée** : sur le web, `/bienvenue/enfant` est rendu dans `Shell` avec
@@ -166,7 +166,7 @@ v2. **Décision d'Aïda** : je n'invente pas de couleur (règle du `CLAUDE.md`).
 affiché à travers 4 écrans et plusieurs minutes — on la voit encore sur la
 capture `11`, prise ~12 minutes après l'enregistrement.
 
-*Cause exacte*, `ParentStore.swift` : `noticeKey` est **assigné** en 6 endroits
+_Cause exacte_, `ParentStore.swift` : `noticeKey` est **assigné** en 6 endroits
 (lignes 304, 359, 383, 400, 431, 488, 505) et **jamais remis à `nil`**.
 `errorKey`, lui, est bien nettoyé à chaque appel (ligne 607).
 
@@ -196,7 +196,7 @@ fonctionné. Les vues enfants posent leur `StatusMessage` au même endroit
 je ne l'ai pas prouvé, et je ne le présente pas comme établi.
 
 **C8 — « Prénom » ne met pas la majuscule.** J'ai dû taper la capitale moi-même.
-*Cause exacte* : `.textInputAutocapitalization(.never)` est posé dans
+_Cause exacte_ : `.textInputAutocapitalization(.never)` est posé dans
 `TokenField` (`Components.swift:91`) pour **tous** les `TextField`, sans
 possibilité de surcharge au site d'appel. Capture `03`.
 
