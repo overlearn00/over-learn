@@ -19,12 +19,15 @@
 	aucune invite ATT : nous ne suivons personne, il n'y a rien à demander.
 
 	NSPrivacyAccessedAPITypes déclare les API « à raison requise » que
-	l'application emploie VRAIMENT. Il y en a deux.
+	l'application emploie VRAIMENT. Il y en a deux, et il n'y en a pas une de
+	trop : vérifié le 2026-12-08 en cherchant les appels des trois autres
+	catégories — horodatage de fichier, espace disque, clavier actif. Aucun.
 
 	  - UserDefaults, lu et écrit par `OverlearnConfig` (remplacement
 	    d'environnement, DEBUG seulement), par `ThemeStore` (le réglage clair /
-	    sombre / automatique du parent) et par `TestBackend` (montage de test,
-	    DEBUG seulement, ADR 0061). Raison CA92.1 — accès aux réglages de
+	    sombre / automatique du parent), par `TranslationStore` (la langue
+	    retenue sur l'appareil) et par `TestBackend` (montage de test, DEBUG
+	    seulement, ADR 0061). Raison CA92.1 — accès aux réglages de
 	    l'application elle-même, hors groupe d'applications. C'est exact : il
 	    n'y a pas d'app group ici, et rien de ce qui est écrit ne sort du bac à
 	    sable.

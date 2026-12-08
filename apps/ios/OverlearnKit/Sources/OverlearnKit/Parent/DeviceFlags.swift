@@ -475,14 +475,18 @@ public struct DeviceFlags: Sendable {
        1. l'entrée existe et appartient à CE compte (ADR 0012) ;
        2. l'horloge n'a pas reculé sous la marque haute — c'est le contrôle qui
           ferme les fraudes par réglage d'horloge, `kern.boottime` compris ;
-       3. l'échéance murale n'est pas passée — elle PORTE la durée de vie, et
-          elle le peut parce que le contrôle 2 rend l'horloge infalsifiable ;
+       3. l'échéance murale n'est pas passée ;
        4. la machine n'a pas redémarré, vue par DEUX repères indépendants : un
           écart négatif du compteur continu, et un instant de démarrage
-          différent.
+          différent ;
+       5. la durée de vie n'est pas consommée sur le COMPTEUR, le seul repère
+          que personne ne règle.
 
-     Les trois premiers valent pour les trois drapeaux. Seul le quatrième
-     distingue les deux familles, par `DeviceFlagKind.closesOnReboot`.
+     Les contrôles 3 et 5 portent la même durée sur deux horloges différentes,
+     et c'est voulu : l'une se règle, l'autre non ; l'une est à jour à chaque
+     lecture, l'autre ne monte que quand on la regarde. Tous valent pour les
+     trois drapeaux ; seul le quatrième distingue les deux familles, par
+     `DeviceFlagKind.closesOnReboot`.
      */
     public func value(_ kind: DeviceFlagKind, accountId: String) -> String? {
         guard let data = storage.read(kind.slot),
@@ -515,22 +519,38 @@ public struct DeviceFlags: Sendable {
             if kind.closesOnReboot { return nil }
         }
 
-        // PAS DE BORNE « écart du compteur > durée de vie » ICI, ET C'EST
-        // MESURÉ, pas supposé. Elle avait été écrite, puis retirée le
-        // 2026-12-08 : AUCUNE chronologie possible ne l'atteint.
-        //
-        //   - pour atteindre une durée de vie en écart de compteur sans que
-        //     l'échéance murale soit passée, il faudrait que l'horloge murale
-        //     ait pris du retard sur le temps réel — c'est-à-dire qu'on l'ait
-        //     reculée ;
-        //   - or un recul déplace `kern.boottime` d'autant (mesure du
-        //     2026-12-08), donc il est lu comme un redémarrage, et la marque
-        //     haute l'a déjà vu de son côté.
-        //
-        // La supprimer n'a fait rougir aucun test, et c'est le signe qu'on
-        // connaît : un verrou que rien ne peut atteindre est un verrou que
-        // personne ne peut auditer. La durée de vie est portée par l'échéance
-        // murale, que la marque haute rend infalsifiable.
+        /*
+          5. LA DURÉE DE VIE, MESURÉE SUR LE COMPTEUR — le seul repère que
+             personne ne règle.
+
+             ELLE AVAIT ÉTÉ RETIRÉE le 2026-12-08, au motif qu'aucune
+             chronologie ne l'atteignait, « la preuve étant que la supprimer ne
+             faisait rougir aucun test ». C'était le renversement exact de la
+             leçon de la veille : un garde sans test rouge n'est pas un garde
+             inutile, c'est un garde NON TESTÉ. Remise le même jour, avec le
+             test qui manquait.
+
+             LA CHRONOLOGIE QU'ELLE SEULE COUVRIRAIT. La marque haute ne monte
+             que quand l'application OBSERVE l'heure : entre l'ouverture du
+             verrou et la lecture suivante, le temps réel passe sans témoin.
+
+               T        le code est tapé — marque = T, échéance = T+30 min
+                        le téléphone dort trois heures, sans aucune lecture
+               T+3 h    l'enfant règle l'horloge sur T+1 min : AU-DESSUS de la
+                        marque, EN DESSOUS de l'échéance
+               T+3 h    il ouvre l'application
+
+             Ni la marque ni l'échéance ne protestent. Ce qui ferme la porte
+             est `kern.boottime`, déplacé par le réglage — UN SEUL garde, pour
+             une fenêtre prolongée de trois heures. Et la détection de
+             redémarrage a déjà été refaite deux fois cette semaine.
+
+             Elle est écrite en garde INDÉPENDANT, et non en `else` du
+             redémarrage : après un vrai redémarrage l'écart est négatif, donc
+             elle ne ferme rien à tort, et elle reste debout quand le reste
+             tombe.
+        */
+        if elapsed > kind.lifetime { return nil }
 
         return payload.value
     }

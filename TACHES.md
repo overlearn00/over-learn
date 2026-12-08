@@ -719,9 +719,30 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       déjà fermé : la première preuve le croyait rouge parce qu'elle déplaçait
       l'heure **sans** déplacer `kern.boottime`, un état qu'aucun téléphone ne
       produit. Détail dans `docs/ios/etats-d-appareil.md`.
-      **Chaque garde est couvert** : supprimé un par un, chacun fait rougir au
-      moins un test. Une borne « écart du compteur > durée de vie » a été
-      écrite puis retirée — aucune chronologie ne l'atteint.
+      **Chaque garde est couvert** : supprimé un par un, chacun des sept fait
+      rougir au moins un test. La borne « écart du compteur > durée de vie » a
+      été retirée puis **remise** le même jour : elle couvre seule la
+      chronologie « trois heures de sommeil, puis l'horloge replacée juste
+      au-dessus de la marque », et l'avoir retirée parce qu'aucun test ne
+      rougissait était le renversement exact de la leçon de la veille.
+- [ ] **iOS — 416 avertissements de concurrence dans la suite d'interface, à
+      trancher hors I2** (relevé le 2026-12-08, comptés sur le journal de
+      `xcodebuild test`). 414 sur 416 sont de la même famille : les méthodes
+      XCUITest sont isolées au `MainActor`, les classes de test ne le sont pas.
+      Les sept plus nombreux : 102 `tap()`, 52 `exists`, 40 `subscript(_:)`,
+      32 `waitForExistence(timeout:)`, 28 `staticTexts`, 20 `launchArguments`,
+      18 `element(boundBy:)`, 10 `secureTextFields`. Les deux restants ne sont
+      pas de la concurrence (`AppIntents.framework` absent).
+      **Attention à la raison invoquée, elle est fausse** : il ne s'agit PAS
+      d'avertissements « du mode Swift 5 qui deviendront des erreurs en
+      Swift 6 ». La cible est **déjà** compilée en `-swift-version 6` avec
+      `SWIFT_STRICT_CONCURRENCY: complete` (`project.yml:41-44`), et elle
+      compile. Ce qui les transformerait en erreurs est
+      `SWIFT_TREAT_WARNINGS_AS_ERRORS` passé à `true` (il est à `false`), ou un
+      futur compilateur qui durcit ce groupe de diagnostics.
+      Le remède est mécanique — `@MainActor` sur les classes de test — mais il
+      touche **toute** la suite, I1 comprise : ce n'est pas de la dette de I2.
+      Rien n'a été touché. À traiter probablement avec le job CI iOS manquant.
 - [ ] **I2 — le diagnostic de l'écran d'échec n'a pas encore été lu.**
       L'application a été recompilée et relancée sur la Recette le 2026-12-08
       avec l'instrumentation DEBUG qui nomme l'appel et le SQLSTATE : elle est

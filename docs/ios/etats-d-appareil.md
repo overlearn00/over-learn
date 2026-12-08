@@ -173,20 +173,36 @@ plus de cinq secondes se lit comme un redémarrage et **referme la fenêtre de
 trente minutes**. Un parent qui change l'heure retape son code. C'est le prix,
 et il est accepté.
 
-### Ce qui porte la durée de vie, et ce qui ne la porte pas
+### La durée de vie est portée DEUX fois, sur deux horloges
 
-**L'échéance murale**, pour les trois drapeaux, et elle seule. Elle le peut
-parce que la marque haute rend l'horloge infalsifiable — ce qui n'était pas le
-cas avant le 8 décembre, et c'est pourquoi la version d'avant faisait porter
-l'échéance par des horloges différentes selon le drapeau.
+**L'échéance murale** d'abord, pour les trois drapeaux. Elle le peut parce que
+la marque haute rend l'horloge infalsifiable — ce qui n'était pas le cas avant
+le 8 décembre, et c'est pourquoi la version d'avant faisait porter l'échéance
+par des horloges différentes selon le drapeau.
 
-Une borne « écart du compteur supérieur à la durée de vie » a été écrite puis
-**retirée** : aucune chronologie possible ne l'atteint. Pour y arriver il
-faudrait que l'horloge murale ait pris du retard sur le temps réel, c'est-à-dire
-qu'on l'ait reculée — et un recul déplace `kern.boottime` (donc redémarrage) et
-se voit à la marque. La supprimer ne faisait rougir aucun test : c'est le signe
-qu'on connaît. Un verrou que rien ne peut atteindre est un verrou que personne
-ne peut auditer.
+**L'écart du compteur continu** ensuite, sur la même durée. Elle avait été
+écrite, puis retirée dans la journée au motif qu'aucune chronologie ne
+l'atteignait — « la preuve étant que la supprimer ne faisait rougir aucun
+test ». C'était le renversement exact de la leçon de la veille : **un garde sans
+test rouge n'est pas un garde inutile, c'est un garde non testé.** Remise le
+même jour, avec le test qui manquait.
+
+La chronologie qu'elle couvre, et que ni la marque ni l'échéance ne voient — la
+marque ne monte que quand l'application **observe** l'heure :
+
+```
+T        le code est tapé          marque = T, échéance = T+30 min
+         le téléphone dort trois heures, sans aucune lecture
+T+3 h    l'enfant règle l'horloge sur T+1 min
+         (au-dessus de la marque, en dessous de l'échéance)
+T+3 h    il ouvre l'application
+```
+
+Sans elle, ce qui ferme la porte est `kern.boottime`, déplacé par le réglage :
+**un seul garde**, pour une fenêtre prolongée de trois heures — et la détection
+de redémarrage a déjà été refaite deux fois en une semaine. Un test l'isole en
+neutralisant `kern.boottime`, et il dit dans son nom que cette neutralisation
+n'est pas une chronologie possible.
 
 ### Les deux drapeaux de trente jours
 

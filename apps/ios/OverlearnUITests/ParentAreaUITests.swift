@@ -224,7 +224,7 @@ final class ParentAreaUITests: XCTestCase {
 
      Ce test prend ce chemin-là et rien d'autre : bouton, puis la porte.
      */
-    func testQuitterLEspaceParentReferemeLeVerrouAvantTouteSelection() {
+    func testQuitterLEspaceParentRefermeLeVerrouAvantTouteSelection() {
         let app = launch()
         _ = waitFor(app, "ecran-qui-joue")
 
@@ -246,7 +246,7 @@ final class ParentAreaUITests: XCTestCase {
             "l'espace parent s'est ouvert sans code après le bouton mode enfant")
     }
 
-    func testEntrerEnModeEnfantReferemeLEspaceParent() {
+    func testEntrerEnModeEnfantRefermeLEspaceParent() {
         let app = launch()
         _ = waitFor(app, "ecran-qui-joue")
 

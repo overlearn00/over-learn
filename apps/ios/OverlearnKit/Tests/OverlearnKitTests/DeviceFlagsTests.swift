@@ -27,12 +27,37 @@ struct DeviceFlagsTests {
     /// vraiment, et les seuls gestes qu'il permet.
     private final class Clock: @unchecked Sendable {
         /// L'horloge murale : elle se règle dans les Réglages.
-        var instant = Date(timeIntervalSince1970: 1_000_000)
+        ///
+        /// `private(set)` ET PAS AUTREMENT. Déplacer `instant` sans déplacer
+        /// `bootInstant` décrit un état qu'aucun téléphone ne produit, et ce
+        /// piège s'est refermé DEUX fois sur cette suite — la seconde en
+        /// voulant corriger la première. Les trois gestes plus bas sont la
+        /// seule façon de faire bouger quoi que ce soit ici.
+        private(set) var instant = Date(timeIntervalSince1970: 1_000_000)
         /// Le compteur continu du noyau (`mach_continuous_time`) : il avance
         /// pendant le sommeil, ne se règle pas, repart de zéro au démarrage.
-        var continuous: TimeInterval = 5_000
+        private(set) var continuous: TimeInterval
         /// `kern.boottime`, c'est-à-dire « heure actuelle moins temps écoulé ».
-        var bootInstant = Date(timeIntervalSince1970: 995_000)
+        private(set) var bootInstant: Date
+
+        /**
+         NEUTRALISE `kern.boottime` : réglé à `true`, régler l'horloge ne le
+         déplace plus.
+
+         CE N'EST PAS UNE CHRONOLOGIE POSSIBLE, et c'est écrit ici pour qu'on
+         ne s'y trompe pas : un vrai téléphone déplace toujours les deux
+         ensemble. C'est une neutralisation DÉLIBÉRÉE, du même ordre que
+         supprimer un garde pour voir qui rougit — elle sert à prouver qu'un
+         autre garde tient SEUL, et à rien d'autre. Un seul test l'emploie, et
+         il le dit dans son nom.
+         */
+        private let boottimeNeutralise: Bool
+
+        init(continuousAtStart: TimeInterval = 5_000, boottimeNeutralise: Bool = false) {
+            continuous = continuousAtStart
+            bootInstant = instant.addingTimeInterval(-continuousAtStart)
+            self.boottimeNeutralise = boottimeNeutralise
+        }
 
         var device: DeviceClock {
             DeviceClock(
@@ -62,6 +87,7 @@ struct DeviceFlagsTests {
         /// de l'avoir pris.
         func setWallClock(by seconds: TimeInterval) {
             instant = instant.addingTimeInterval(seconds)
+            guard !boottimeNeutralise else { return }
             bootInstant = bootInstant.addingTimeInterval(seconds)
         }
     }
@@ -316,6 +342,67 @@ struct DeviceFlagsTests {
         #expect(flags.parentIsUnlocked(accountId: account))
     }
 
+    @Test("TROIS HEURES DE SOMMEIL, PUIS L'HORLOGE REPLACÉE JUSTE AU-DESSUS")
+    func sleepThenClockPlacedJustAboveTheMark() {
+        // LA CHRONOLOGIE QUE NI LA MARQUE NI L'ÉCHÉANCE NE VOIENT. La marque
+        // ne monte que quand l'application OBSERVE l'heure : pendant que le
+        // téléphone dort, personne ne regarde, et elle reste à T.
+        //
+        //   T       le code est tapé — marque = T, échéance = T+30 min
+        //   T+3 h   l'enfant règle l'horloge sur T+1 min : au-dessus de la
+        //           marque, en dessous de l'échéance
+        //
+        // Ici, la porte se ferme deux fois : `kern.boottime` a bougé avec le
+        // réglage, ET l'écart du compteur vaut trois heures. Le test suivant
+        // retire le premier pour montrer que le second tient seul.
+        let clock = Clock()
+        let flags = makeFlags(clock)
+        flags.unlockParentArea(accountId: account)
+
+        clock.advance(3 * 60 * 60)
+        clock.setWallClock(by: -(3 * 60 * 60) + 60)
+        #expect(!flags.parentIsUnlocked(accountId: account))
+    }
+
+    @Test("LA MÊME, AVEC kern.boottime NEUTRALISÉ : le compteur tient seul")
+    func sameTimelineWithBoottimeNeutralised() {
+        // NEUTRALISATION DÉLIBÉRÉE, et il faut le dire : aucun téléphone ne
+        // règle l'horloge sans déplacer `kern.boottime`. Ce test ne décrit pas
+        // une attaque possible — il retire un garde pour prouver que l'autre
+        // tient, exactement comme on supprime une ligne pour voir qui rougit.
+        //
+        // Pourquoi ça vaut la peine : la détection de redémarrage a été refaite
+        // deux fois en une semaine. Le jour où quelqu'un la touche encore, la
+        // borne du compteur est ce qui reste debout.
+        let clock = Clock(boottimeNeutralise: true)
+        let flags = makeFlags(clock)
+        flags.unlockParentArea(accountId: account)
+
+        clock.advance(3 * 60 * 60)
+        clock.setWallClock(by: -(3 * 60 * 60) + 60)
+        #expect(clock.bootInstant == clock.instant.addingTimeInterval(-5_000 - 60))
+        #expect(!flags.parentIsUnlocked(accountId: account))
+    }
+
+    @Test("UN DRAPEAU DE TRENTE JOURS EXPIRE SUR L'ÉCHÉANCE MURALE")
+    func longFlagExpiresOnTheWallBelt() {
+        // C'EST LUI QUI TIENT `payload.expiresAt > now`, et lui seul : partout
+        // ailleurs le compteur ou le redémarrage ferment d'abord. Ici l'heure
+        // est poussée EN AVANT — un retour de voyage, un téléphone mal réglé —
+        // donc l'échéance tombe alors que le compteur n'a vu qu'un jour.
+        //
+        // Un redémarrage ne referme pas ce drapeau, donc le `kern.boottime`
+        // déplacé par le réglage ne ferme rien non plus. Il ne reste que
+        // l'échéance murale.
+        let clock = Clock()
+        let flags = makeFlags(clock)
+        flags.setActiveChild("enfant-1", accountId: account)
+
+        clock.advance(24 * 60 * 60)
+        clock.setWallClock(by: 31 * 24 * 60 * 60)
+        #expect(flags.activeChildId(accountId: account) == nil)
+    }
+
     // ------------------------------------------------------- les redémarrages
 
     @Test("UN REDÉMARRAGE REFERME LA PORTE")
@@ -347,9 +434,7 @@ struct DeviceFlagsTests {
         // négatif du compteur ferme avant lui. D'où les 600 secondes — avec
         // les 5 000 par défaut, l'attente ferait passer l'échéance murale, et
         // ce serait elle qui fermerait, pas l'instant de démarrage.
-        let clock = Clock()
-        clock.continuous = 600
-        clock.bootInstant = clock.instant.addingTimeInterval(-600)
+        let clock = Clock(continuousAtStart: 600)
         let flags = makeFlags(clock)
         flags.unlockParentArea(accountId: account)
 
