@@ -60,118 +60,160 @@ derive="${OL_DERIVED_DATA:-$(mktemp -d)}"
 journal="${OL_JOURNAL:-$(mktemp -t recette-ios)}"
 
 # ---------------------------------------------------------------------------
-# LE JETON MANAGEMENT, DANS LE TROUSSEAU
+# LE JETON MANAGEMENT, S'IL EST DANS LE TROUSSEAU — ET IL N'EST PLUS EXIGÉ
 #
 # `-w` rend la seule valeur, sans les attributs. Elle est capturée dans une
 # variable et ne passe par aucun fichier, aucun argument, aucun affichage.
+#
+# Son ABSENCE n'arrête plus rien : la CLI Supabase, si elle est connectée,
+# détient déjà le jeton d'Ibrahima dans son propre trousseau, et `lire_les_cles`
+# retombe dessus. Ibrahima n'a donc rien à déposer et rien à taper. L'ordre est
+# volontaire : un élément de trousseau DÉDIÉ dit ce qu'il sert, là où la CLI
+# porte le jeton de tout le reste.
 # ---------------------------------------------------------------------------
 service_du_jeton='overlearn-supabase-token'
-if ! jeton_management="$(security find-generic-password -w -s "$service_du_jeton" 2>/dev/null)"; then
-  cat >&2 <<AIDE
-Le jeton Management n'est pas dans le trousseau (service « $service_du_jeton »).
-
-À déposer UNE FOIS, par Ibrahima, à son clavier — le script ne le demande
-jamais et ne l'écrit nulle part. Créer le jeton sur
-https://supabase.com/dashboard/account/tokens (visible une seule fois), puis :
-
-  security add-generic-password -a "\$USER" -s $service_du_jeton -w
-
-La commande demande la valeur sans l'afficher ; coller le jeton, puis Entrée.
-AIDE
-  exit 1
-fi
-if [ -z "$jeton_management" ]; then
-  echo "Le trousseau porte « $service_du_jeton », mais sa valeur est VIDE. À redéposer." >&2
-  exit 1
+jeton_management=''
+if jeton_management="$(security find-generic-password -w -s "$service_du_jeton" 2>/dev/null)"; then
+  if [ -z "$jeton_management" ]; then
+    echo "Le trousseau porte « $service_du_jeton » avec une valeur VIDE : on l'ignore." >&2
+  fi
+else
+  jeton_management=''
 fi
 
 # ---------------------------------------------------------------------------
-# LE PROJET : CELUI QUE L'APPLICATION APPELLE, et pas un autre
+# LE PROJET : CELUI QU'ON A LE DROIT D'APPELER
 #
-# L'hôte est lu dans la configuration de l'application elle-même
-# (`Overlearn.xcconfig`, écrasé par `Local.xcconfig` qui n'est pas versionné).
-# C'est volontaire, et c'est ce qui rend le troisième clou de
-# `RecetteAutoSignIn` vérifiable : le compte est créé sur le projet que
-# l'application va appeler, donc un désaccord entre les deux ne peut venir que
-# d'une variable posée à la main.
+# DEUX VALEURS, ET IL NE FAUT PAS LES CONFONDRE.
+# `OVERLEARN_SUPABASE_HOST` dit où l'application VA ; il vit dans
+# `Local.xcconfig`, hors du dépôt. `OVERLEARN_RECETTE_PROJECT_REF` dit où l'on a
+# le DROIT d'aller ; elle est VERSIONNÉE, et ce n'est pas un secret —
+# `docs/environnements.md` l'écrit en clair depuis le début.
 #
-# Conséquence, écrite franchement : ce script suit l'application. Si
-# l'application est configurée pour un autre projet, c'est là que le compte sera
-# créé. Ce que ce dépôt ne sait pas faire aujourd'hui, c'est RECONNAÎTRE la
-# Recette — il ne nomme aucun projet Supabase.
+# La première version de ce script déduisait l'attendu de l'effectif et
+# comparait donc une valeur à elle-même. Elle ne gardait rien, et son
+# commentaire affirmait pourtant que « ce dépôt ne nomme aucun projet
+# Supabase ». C'était faux. Relevé par une relecture neuve le 2026-12-08.
+#
+# CE QUE CE REFUS ÉVITE, concrètement : une configuration pointée sur la
+# production, et un script qui y créerait un compte parent AVEC LA CLÉ SECRÈTE.
+# Il tombe avant la moindre lecture de clé, donc avant tout appel.
 # ---------------------------------------------------------------------------
-lire_hote() {
-  local fichier valeur
+lire_cle_xcconfig() {
+  local clef="$1" fichier valeur trouve
   valeur=''
   for fichier in "$racine/apps/ios/Config/Overlearn.xcconfig" \
     "$racine/apps/ios/Config/Local.xcconfig"; do
     [ -f "$fichier" ] || continue
     # La DERNIÈRE affectation gagne, comme dans un xcconfig : `Local.xcconfig`
     # est inclus par la fin d'`Overlearn.xcconfig` et écrase ses valeurs vides.
-    local trouve
-    trouve="$(sed -n 's/^[[:space:]]*OVERLEARN_SUPABASE_HOST[[:space:]]*=[[:space:]]*//p' \
-      "$fichier" | tail -1 | tr -d '[:space:]')"
+    trouve="$(sed -n "s/^[[:space:]]*${clef}[[:space:]]*=[[:space:]]*//p" "$fichier" |
+      tail -1 | tr -d '[:space:]')"
     if [ -n "$trouve" ]; then valeur="$trouve"; fi
   done
   printf '%s' "$valeur"
 }
 
-hote_court="$(lire_hote)"
+hote_court="$(lire_cle_xcconfig OVERLEARN_SUPABASE_HOST)"
 if [ -z "$hote_court" ]; then
   echo "OVERLEARN_SUPABASE_HOST est vide : compléter apps/ios/Config/Local.xcconfig." >&2
   exit 1
 fi
 hote="https://$hote_court"
-# L'identifiant du projet est le premier label de l'hôte Supabase.
 projet="${hote_court%%.*}"
-echo "Projet : $projet (l'hôte que l'application appelle)."
+
+attendu="$(lire_cle_xcconfig OVERLEARN_RECETTE_PROJECT_REF)"
+if [ -z "$attendu" ]; then
+  echo "OVERLEARN_RECETTE_PROJECT_REF est vide dans apps/ios/Config/Overlearn.xcconfig :" >&2
+  echo "sans référence attendue, rien ne dit devant quel projet on se trouve. Refus." >&2
+  exit 1
+fi
+if [ "$projet" != "$attendu" ]; then
+  echo "REFUS : l'application est configurée pour le projet « $projet », et la recette" >&2
+  echo "n'a le droit de s'exécuter que contre « $attendu »" >&2
+  echo "(OVERLEARN_RECETTE_PROJECT_REF, apps/ios/Config/Overlearn.xcconfig)." >&2
+  echo "Aucune clé n'a été lue, aucun compte n'a été créé." >&2
+  exit 1
+fi
+echo "Projet : $projet, qui est bien la référence de recette attendue."
 
 # ---------------------------------------------------------------------------
-# LES EN-TÊTES HORS D'`argv`
+# LES DEUX CLÉS DU PROJET, RECONNUES À LEUR VALEUR ET À RIEN D'AUTRE
 #
-# `curl -H @-` lit les en-têtes sur l'entrée standard. Un corps de requête
-# occupe déjà cette entrée dans les appels POST : les en-têtes passent alors par
-# un descripteur de fichier dédié, via la substitution de processus. Dans les
-# deux cas, ni le jeton ni les clés n'apparaissent dans la ligne de commande.
-# ---------------------------------------------------------------------------
-appel_management() {
-  local chemin="$1"
-  shift
-  curl -sS --fail-with-body \
-    -H @<(printf 'Authorization: Bearer %s\n' "$jeton_management") \
-    "$@" "https://api.supabase.com/v1/projects/$projet$chemin"
-}
-
-# ---------------------------------------------------------------------------
-# LES DEUX CLÉS DU PROJET, RECONNUES À LEUR VALEUR
+# PLUS DE REPLI SUR LE NOM. Le job `fumee` garde `service_role` / `anon` comme
+# second choix pour la génération PRÉCÉDENTE de clés, qui sont des JWT sans
+# préfixe. Ce script ne l'a pas : un nom est écrit par un humain, il peut
+# mentir, et une clé publiable nommée « service_role » passerait pour la clé
+# secrète. Pas de `sb_secret_` ou de `sb_publishable_` → sortie 1, et rien
+# d'autre. (Mesuré le 2026-12-08 : ce projet porte bien les deux clés de la
+# génération courante, donc ce refus ne coûte rien aujourd'hui.)
 #
-# Reprise littérale du job `fumee` : le préfixe `sb_secret_` / `sb_publishable_`
-# pour la génération courante, et seulement à défaut le nom historique, qui
-# n'était pas modifiable.
+# DEUX SOURCES, DANS CET ORDRE, et Ibrahima n'a rien à déposer pour la seconde.
+#   1. le jeton Management du trousseau, s'il y est : l'API Management ;
+#   2. sinon la CLI Supabase, qui détient DÉJÀ son jeton dans son propre
+#      trousseau — `supabase projects api-keys --reveal`. Sa sortie est
+#      capturée dans une variable, jamais affichée, et `--remote` vise la
+#      référence ATTENDUE pour ne pas dépendre du projet lié par hasard.
+#
+# Les deux rendent une forme différente : l'API un tableau, la CLI un objet qui
+# porte `keys`. Le filtre accepte les deux plutôt que de parier sur l'une.
 # ---------------------------------------------------------------------------
 choisir_cle() {
   jq -r --arg genre "$1" '
-    ([.[] | select(.api_key | startswith("sb_" + $genre + "_"))] | first)
-    // ([.[] | select(.name == (if $genre == "secret" then "service_role" else "anon" end))] | first)
+    (if type == "object" then .keys else . end)
+    | [.[] | select(.api_key | startswith("sb_" + $genre + "_"))] | first
     | .api_key // empty'
 }
 
-if ! reponse="$(appel_management '/api-keys?reveal=true')"; then
-  echo "L'API Management a refusé la lecture des clés du projet $projet : $reponse" >&2
-  exit 1
-fi
-cle_secrete="$(printf '%s' "$reponse" | choisir_cle secret)"
-cle_publiable="$(printf '%s' "$reponse" | choisir_cle publishable)"
-unset reponse
+lire_les_cles() {
+  local reponse=''
+  if [ -n "$jeton_management" ]; then
+    if ! reponse="$(curl -sS --fail-with-body \
+      -H @<(printf 'Authorization: Bearer %s\n' "$jeton_management") \
+      "https://api.supabase.com/v1/projects/$attendu/api-keys?reveal=true")"; then
+      echo "L'API Management a refusé la lecture des clés de $attendu : $reponse" >&2
+      return 1
+    fi
+  elif ! reponse="$(supabase projects api-keys --reveal --remote="$attendu" \
+    --output-format json 2>&1)"; then
+    cat >&2 <<AIDE
+Ni jeton dans le trousseau, ni CLI Supabase utilisable.
 
-if [ -z "$cle_secrete" ] || [ -z "$cle_publiable" ]; then
-  echo "L'API Management n'a pas rendu les deux clés du projet $projet. Un manque est une erreur, jamais un saut." >&2
-  exit 1
-fi
-if [ "$cle_secrete" = "$cle_publiable" ]; then
-  echo "Les deux clés lues sont IDENTIQUES : le tri a échoué. Refus de continuer plutôt que d'agir avec la mauvaise." >&2
-  exit 1
-fi
+La CLI a répondu : $reponse
+
+DEUX FAÇONS D'EN SORTIR, au choix :
+
+  1. connecter la CLI, ce qui sert aussi à tout le reste :
+
+       supabase login
+
+  2. ou déposer un jeton Management dans le trousseau, UNE FOIS. Le script ne
+     le demande jamais et ne l'écrit nulle part. Le créer sur
+     https://supabase.com/dashboard/account/tokens (visible une seule fois) :
+
+       security add-generic-password -a "\$USER" -s $service_du_jeton -w
+
+     La commande demande la valeur sans l'afficher ; coller, puis Entrée.
+AIDE
+    return 1
+  fi
+
+  cle_secrete="$(printf '%s' "$reponse" | choisir_cle secret)"
+  cle_publiable="$(printf '%s' "$reponse" | choisir_cle publishable)"
+  unset reponse
+
+  if [ -z "$cle_secrete" ] || [ -z "$cle_publiable" ]; then
+    echo "Le projet $attendu n'a pas rendu ses deux clés « sb_ ». Un manque est une" >&2
+    echo "erreur, jamais un saut : refus de continuer." >&2
+    return 1
+  fi
+  if [ "$cle_secrete" = "$cle_publiable" ]; then
+    echo "Les deux clés lues sont IDENTIQUES : le tri a échoué. Refus d'agir avec la mauvaise." >&2
+    return 1
+  fi
+}
+
+if ! lire_les_cles; then exit 1; fi
 echo "Clés du projet lues (aucune n'est affichée)."
 
 # ---------------------------------------------------------------------------
@@ -239,8 +281,17 @@ nettoyer() {
     fi
     # Le filtre de l'API d'administration cherche large : on compare l'adresse
     # EXACTEMENT avant d'effacer quoi que ce soit.
-    identifiant="$(printf '%s' "$liste" |
-      jq -r --arg a "$adresse" 'first(.users[]? | select(.email == $a) | .id) // empty')"
+    #
+    # `if ! x="$(…)"` ET PAS UNE AFFECTATION NUE. Sous `pipefail`, un `jq` qui
+    # échoue — réponse tronquée, corps qui n'est pas du JSON — rend non nul,
+    # et `set -e` tuerait la fonction ICI, EN SILENCE : le compte survivant ne
+    # serait jamais nommé. C'est très exactement le cas pour lequel ce `trap`
+    # existe, donc le seul endroit du script où l'avaler coûterait tout.
+    if ! identifiant="$(printf '%s' "$liste" |
+      jq -r --arg a "$adresse" 'first(.users[]? | select(.email == $a) | .id) // empty')"; then
+      laisse "la réponse de la recherche par adresse est illisible"
+      exit 1
+    fi
     if [ -z "$identifiant" ]; then
       echo "  aucun compte ne porte « $adresse » : la création n'avait rien laissé."
       exit "$etat"
@@ -373,7 +424,10 @@ if ! (cd "$racine/apps/ios" && xcodebuild build \
   -configuration Debug \
   -derivedDataPath "$derive" \
   >"$journal" 2>&1); then
-  grep -E 'error:|FAILED' "$journal" | tail -20 >&2
+  # `|| true` : `grep` rend 1 quand RIEN ne correspond, et sous `pipefail` le
+  # script mourrait alors avant d'imprimer le chemin du journal — un échec de
+  # compilation perdrait son pointeur, c'est-à-dire la seule chose utile.
+  grep -E 'error:|FAILED' "$journal" | tail -20 >&2 || true
   echo "journal : $journal" >&2
   exit 1
 fi

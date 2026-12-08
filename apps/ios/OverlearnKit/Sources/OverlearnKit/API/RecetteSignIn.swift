@@ -29,27 +29,26 @@
         est réservé par la RFC 2606 et ne reçoit aucun courrier : aucun parent
         n'y a de compte.
 
-     3. **L'hôte.** Le script annonce dans `OL_RECETTE_HOST` le projet sur
-        lequel il vient de créer le compte, et l'application refuse de s'armer
-        si ce n'est pas celui qu'elle est configurée pour appeler.
+     3. **LE PROJET, puis l'hôte.** Deux contrôles, et l'ordre compte.
 
-        CE QUE CE CLOU FAIT, ET CE QU'IL NE FAIT PAS, parce qu'une garantie
-        qu'on décrit mal est pire qu'une garantie absente. Il ferme le
-        DÉSACCORD : un compte préparé sur le projet X et une application
-        compilée pour le projet Y ne se rencontrent pas — sans lui, la
-        connexion échouerait sur Y par un refus incompréhensible, ou
-        réussirait si Y portait par hasard la même adresse. Il NE SAIT PAS
-        reconnaître la Recette : ce dépôt ne nomme aucun projet Supabase
-        (`apps/ios/Config/Local.xcconfig` est ignoré par git), et le script
-        déduit justement le projet de la configuration de l'application. Les
-        deux valeurs viennent donc de la même source, et leur égalité est un
-        contrôle de COHÉRENCE, pas un contrôle d'environnement.
+        D'abord : l'application doit être configurée pour **le projet de
+        recette**, dont la référence est VERSIONNÉE
+        (`OVERLEARN_RECETTE_PROJECT_REF` dans l'`xcconfig`, lue ici par
+        l'`Info.plist`). C'est la valeur ATTENDUE, et elle ne se déduit de rien
+        : sans elle, une compilation DEBUG pointée sur la production
+        laisserait le script y créer un compte parent avec la clé secrète.
 
-        Pour qu'il devienne un vrai contrôle d'environnement, il faudrait que
-        le dépôt nomme l'hôte de la Recette dans l'`xcconfig` versionné — la
-        valeur est publique, elle voyage déjà dans chaque navigateur. C'est une
-        décision d'Ibrahima, pas un détail d'implémentation : elle n'est pas
-        prise ici.
+        Ensuite seulement : l'hôte annoncé par le script dans `OL_RECETTE_HOST`
+        doit être celui que l'application appelle. Ce second contrôle ferme le
+        DÉSACCORD — un compte préparé sur le projet X et une application
+        compilée pour le projet Y ne se rencontrent pas.
+
+        LA PREMIÈRE VERSION N'AVAIT QUE LE SECOND, et son commentaire
+        expliquait doctement que ce dépôt « ne nomme aucun projet Supabase ».
+        C'était faux : `docs/environnements.md` écrit la référence en clair
+        depuis le début, en précisant qu'elle n'est pas un secret. Le garde
+        comparait donc deux valeurs tirées de la même source, et ne gardait
+        rien. Relevé par une relecture neuve le 2026-12-08.
 
      CE QUI N'EST JAMAIS JOURNALISÉ : ni le mot de passe, ni l'adresse, ni
      l'hôte. Le journal dit « armée », ou le motif du refus en un mot, et rien
@@ -63,7 +62,26 @@
             self.email = email
             self.password = password
         }
+
+        /**
+         RIEN NE S'IMPRIME, JAMAIS.
+
+         Sans ces deux conformités, `print(credentials)` ou `"\(credentials)"`
+         rendent la description synthétisée par le compilateur — c'est-à-dire
+         **le mot de passe en clair**, dans la console de Xcode ou dans le
+         journal. Personne ne l'écrirait exprès ; quelqu'un l'écrira un jour
+         pour déboguer autre chose, et le mot de passe sortira sans que la
+         ligne ait l'air de parler de lui.
+
+         Les deux, et pas une seule : `String(describing:)` et l'interpolation
+         prennent `description`, mais `debugPrint` et `po` dans le débogueur
+         prennent `debugDescription`.
+         */
+        public var description: String { "RecetteCredentials(<redacted>)" }
+        public var debugDescription: String { "RecetteCredentials(<redacted>)" }
     }
+
+    extension RecetteCredentials: CustomStringConvertible, CustomDebugStringConvertible {}
 
     public enum RecetteAutoSignIn {
         /// Les trois variables, posées par `scripts/recette-ios.sh` via
@@ -77,6 +95,32 @@
         /// rien, donc aucune personne réelle n'y possède de compte.
         public static let addressPrefix = "ios-recette+"
         public static let addressDomain = "@example.com"
+
+        /// La clé de l'`Info.plist` qui porte la référence ATTENDUE du projet
+        /// de recette, alimentée par `OVERLEARN_RECETTE_PROJECT_REF`. Publique,
+        /// versionnée, et la seule chose qui empêche ce chemin de s'armer
+        /// devant la production.
+        public static let projectRefKey = "OLRecetteProjectRef"
+
+        /// La référence attendue, telle que l'`Info.plist` la porte. Vide si la
+        /// clé manque — et un vide REFUSE, il ne s'ignore pas.
+        public static func expectedProjectRef(_ bundle: Bundle = .main) -> String {
+            (bundle.object(forInfoDictionaryKey: projectRefKey) as? String) ?? ""
+        }
+
+        /**
+         LA RÉFÉRENCE DU PROJET SUR LEQUEL L'APPLICATION EST POINTÉE.
+
+         C'est le premier label de l'hôte Supabase : `https://<ref>.supabase.co`.
+         Rendue `nil` pour une adresse qui n'a pas cette forme — auquel cas on
+         refuse, parce qu'un hôte qu'on ne sait pas lire n'est pas un hôte dont
+         on peut dire qu'il est le bon.
+         */
+        static func projectRef(of url: URL) -> String? {
+            guard let host = url.host(), host.hasSuffix(".supabase.co") else { return nil }
+            let ref = String(host.dropLast(".supabase.co".count))
+            return ref.isEmpty || ref.contains(".") ? nil : ref
+        }
 
         /// Pourquoi le chemin ne s'est pas armé. Rendu plutôt que caché : un
         /// refus muet enverrait Ibrahima chercher une panne de connexion là où
@@ -94,6 +138,10 @@
             case foreignAddress
             /// L'hôte annoncé n'est pas celui que l'application appelle.
             case hostMismatch
+            /// L'application n'est pas pointée sur le projet de RECETTE — ou la
+            /// référence attendue est absente de l'`Info.plist`, ce qui revient
+            /// au même : on ne sait pas devant quel projet on se trouve.
+            case foreignProject
 
             /// Le motif, en un mot, pour le journal. Ne porte aucune valeur.
             public var reason: String {
@@ -102,6 +150,7 @@
                 case .incomplete: return "variables-incompletes"
                 case .foreignAddress: return "adresse-hors-recette"
                 case .hostMismatch: return "hote-different"
+                case .foreignProject: return "projet-hors-recette"
                 }
             }
         }
@@ -116,7 +165,8 @@
          */
         public static func credentials(
             config: OverlearnConfig,
-            environment: [String: String] = ProcessInfo.processInfo.environment
+            environment: [String: String] = ProcessInfo.processInfo.environment,
+            expectedProjectRef: String = RecetteAutoSignIn.expectedProjectRef()
         ) -> Result<RecetteCredentials, Refusal> {
             let email = environment[emailVariable]
             let password = environment[passwordVariable]
@@ -140,7 +190,27 @@
                 return .failure(.foreignAddress)
             }
 
-            // Clou 3 : l'hôte annoncé est celui que l'application appelle.
+            // Clou 3a : L'APPLICATION EST-ELLE POINTÉE SUR LA RECETTE ?
+            //
+            // La référence attendue vient de l'`Info.plist`, donc de
+            // l'`xcconfig` VERSIONNÉ : elle ne se déduit ni de l'hôte configuré
+            // ni de ce que le script annonce. C'est la seule façon pour ce
+            // garde de dire quelque chose — comparer deux valeurs tirées de la
+            // même source ne garde rien, et c'est le défaut qu'une relecture
+            // neuve a relevé le 2026-12-08.
+            //
+            // Une référence attendue absente ou vide REFUSE. L'ignorer
+            // rouvrirait la porte sur toute compilation dont l'`xcconfig` est
+            // incomplet, c'est-à-dire exactement quand on ne sait pas où l'on
+            // est.
+            guard !expectedProjectRef.isEmpty,
+                let configuredRef = projectRef(of: config.supabaseURL),
+                configuredRef.caseInsensitiveCompare(expectedProjectRef) == .orderedSame
+            else {
+                return .failure(.foreignProject)
+            }
+
+            // Clou 3b : l'hôte annoncé est celui que l'application appelle.
             // Comparaison sans la casse : un nom d'hôte ne la distingue pas, et
             // un « HOST » rendu en majuscules par une API ne doit pas faire
             // échouer une recette juste.

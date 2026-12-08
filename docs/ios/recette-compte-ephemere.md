@@ -15,8 +15,11 @@
 > foi en cas de divergence avec les lignes ci-dessous.
 >
 > Les trois questions de la dernière section ont reçu leur réponse : **A** ;
-> **oui, le jeton va au trousseau** ; **`ios.recette@test.overlearn.fr` est à
-> supprimer**, il n'a plus d'emploi.
+> **le jeton n'a finalement rien à déposer** — la CLI Supabase, installée et
+> connectée sur ce Mac, détient déjà celui d'Ibrahima, et le script retombe
+> dessus (le point 1 ci-dessous, qui exigeait un dépôt au trousseau, est donc
+> périmé : l'élément dédié reste accepté, il n'est plus exigé) ;
+> **`ios.recette@test.overlearn.fr` est à supprimer**, il n'a plus d'emploi.
 
 ## Ce qui se passe aujourd'hui
 

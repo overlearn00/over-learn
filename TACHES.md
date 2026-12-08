@@ -23,10 +23,16 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       Ctrl-C ; jeton Management lu dans le **trousseau**, mot de passe et code
       jamais affichés. (3) **`RecetteAutoSignIn`**, en `#if DEBUG` seulement,
       plus la barrière `scripts/check-ios-recette-debug.mjs` dans `pnpm guards`,
-      vue échouer puis passer. **NON JOUÉ** : le script n'a pas tourné de bout
-      en bout — le jeton Management n'est pas encore dans le trousseau
-      d'Ibrahima, donc la seconde recette I2 reste à faire. Le script dit la
-      commande exacte à taper quand il ne le trouve pas.
+      vue échouer puis passer. **Audit du même jour : dix corrections.** La
+      barrière se laissait ouvrir de deux façons reproduites sur l'arbre réel
+      (`#else // Release` non reconnu, `#if DEBUG` écrit dans une chaîne lu
+      comme une vraie directive) ; elle porte maintenant ses propres épreuves,
+      rejouées à chaque exécution. Le clou de l'hôte ne gardait rien, faute de
+      référence ATTENDUE : `OVERLEARN_RECETTE_PROJECT_REF` est désormais
+      versionnée, et le script comme l'application REFUSENT devant un autre
+      projet. Le jeton Management n'est plus nécessaire : la CLI Supabase
+      détient déjà celui d'Ibrahima. **NON JOUÉ** : la seconde recette I2
+      elle-même, que la session d'audit joue.
 
 - [x] 2026-11-07 — **Phase 3 fusionnée dans `main`** : PR #5 (3a), #6 (3b) et
       #7 (3c), CI verte sur `main` après chacune
