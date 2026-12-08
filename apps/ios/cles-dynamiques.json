@@ -57,6 +57,10 @@
       "pourquoi": "Identifiant d'entrée du Trousseau (espace parent ouvert, ADR 0050)."
     },
     {
+      "valeur": "fr.overlearn.clockHighWater",
+      "pourquoi": "Identifiant d'entree du Trousseau (marque haute de l'horloge, par appareil et non par compte)."
+    },
+    {
       "valeur": "fr.overlearn.locale",
       "pourquoi": "Clé UserDefaults de la langue retenue sur l'appareil."
     },
@@ -70,7 +74,7 @@
     },
     {
       "valeur": "kern.boottime",
-      "pourquoi": "Nom sysctl de l'instant de démarrage, lu pour détecter un redémarrage (ADR 0050)."
+      "pourquoi": "Nom sysctl de l'instant de demarrage, lu comme SECOND detecteur de redemarrage (ADR 0050). Il suit l'horloge murale : mesure du 2026-12-08."
     },
     {
       "valeur": "urlKey",

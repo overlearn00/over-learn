@@ -29,16 +29,22 @@
 	    n'y a pas d'app group ici, et rien de ce qui est écrit ne sort du bac à
 	    sable.
 
-	  - Le temps depuis le démarrage du système (`ProcessInfo.systemUptime`),
-	    lu par `DeviceFlags` (I2). Raison 35F9.1 — mesurer un temps écoulé.
-	    C'est exact, et c'est le seul usage : les drapeaux d'appareil de
-	    l'ADR 0050 (mode enfant, fenêtre de trente minutes de l'espace parent)
-	    gardent une RÉFÉRENCE de démarrage à côté de leur date d'écriture, pour
-	    qu'un redémarrage ou une horloge reculée referme le verrou au lieu de
-	    l'ouvrir. La valeur n'est jamais envoyée nulle part, ni croisée avec
-	    quoi que ce soit : elle ne quitte pas le Trousseau de l'appareil, où
-	    elle est écrite avec `WhenUnlockedThisDeviceOnly`. Elle ne sert donc à
-	    aucune empreinte d'appareil, ce que la raison 35F9.1 interdit.
+	  - Le temps depuis le démarrage du système, lu par `DeviceFlags` (I2) par
+	    DEUX appels : `mach_continuous_time()` et le sysctl `kern.boottime`.
+	    Raison 35F9.1 — mesurer un temps écoulé. C'est exact, et c'est le seul
+	    usage : les drapeaux d'appareil de l'ADR 0050 (mode enfant, fenêtre de
+	    trente minutes de l'espace parent) gardent ces deux références à côté
+	    de leur échéance, pour qu'un redémarrage ou une horloge reculée
+	    referme le verrou au lieu de l'ouvrir. La valeur n'est jamais envoyée
+	    nulle part, ni croisée avec quoi que ce soit : elle ne quitte pas le
+	    Trousseau de l'appareil, où elle est écrite avec
+	    `WhenUnlockedThisDeviceOnly`. Elle ne sert donc à aucune empreinte
+	    d'appareil, ce que la raison 35F9.1 interdit.
+
+	    `ProcessInfo.systemUptime` n'est PLUS appelé depuis le 2026-12-08 : il
+	    ne compte que le temps éveillé, donc une nuit de veille ne consommait
+	    pas la fenêtre de trente minutes. La catégorie déclarée reste la même
+	    pour les deux appels qui l'ont remplacé.
 
 	    L'oublier ferait refuser la soumission.
 

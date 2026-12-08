@@ -11,43 +11,66 @@ import Testing
  porte. Elle ne prétend pas vérifier une garantie de sécurité contre un appareil
  débridé — l'ADR dit franchement qu'il n'y en a pas.
 
- Le Trousseau est remplacé par de la mémoire, et l'horloge est injectée : faire
- reculer l'une sans toucher l'autre est précisément la fraude que la parade doit
- arrêter, et on ne peut pas la jouer avec `Date()`.
+ LES GESTES DE L'HORLOGE SONT CEUX D'UN VRAI TÉLÉPHONE, et c'est la correction
+ du 2026-12-08. La version d'avant faisait bouger l'heure murale sans bouger
+ `kern.boottime` : aucun appareil ne peut produire cet état, puisque le noyau
+ recalcule `kern.boottime` à chaque réglage de l'horloge (mesuré sur le Mac
+ d'Ibrahima, −647 s pour un recul de 10 min). Un test qui décrit un état
+ impossible ne garde rien. D'où trois gestes, et trois seulement : le temps qui
+ passe, un redémarrage, un réglage d'horloge.
  */
 @Suite("Drapeaux d'appareil")
 struct DeviceFlagsTests {
     private let account = "compte-1"
 
-    /// Une horloge pilotée : le temps et l'uptime avancent ensemble, sauf quand
-    /// le test les sépare.
+    /// Une horloge pilotée, avec les trois repères que l'appareil porte
+    /// vraiment, et les seuls gestes qu'il permet.
     private final class Clock: @unchecked Sendable {
+        /// L'horloge murale : elle se règle dans les Réglages.
         var instant = Date(timeIntervalSince1970: 1_000_000)
-        var uptime: TimeInterval = 5_000
-        /// L'instant de démarrage du système, tel que `kern.boottime` le rend.
-        /// C'est LUI qui dit qu'il y a eu redémarrage, et non l'uptime : voir
-        /// `reboot()`.
-        var bootInstant = Date(timeIntervalSince1970: 900_000)
+        /// Le compteur continu du noyau (`mach_continuous_time`) : il avance
+        /// pendant le sommeil, ne se règle pas, repart de zéro au démarrage.
+        var continuous: TimeInterval = 5_000
+        /// `kern.boottime`, c'est-à-dire « heure actuelle moins temps écoulé ».
+        var bootInstant = Date(timeIntervalSince1970: 995_000)
 
         var device: DeviceClock {
             DeviceClock(
-                now: { self.instant }, uptime: { self.uptime },
+                now: { self.instant }, continuous: { self.continuous },
                 bootInstant: { self.bootInstant })
         }
 
-        /// Un redémarrage, tel qu'il se passe vraiment : l'uptime repart de
-        /// presque zéro, l'instant de démarrage change, et l'horloge murale,
-        /// elle, continue d'avancer.
+        /// LE TEMPS PASSE — veille comprise. L'heure murale et le compteur
+        /// avancent ensemble ; l'instant de démarrage ne bouge pas.
+        func advance(_ seconds: TimeInterval) {
+            instant = instant.addingTimeInterval(seconds)
+            continuous += seconds
+        }
+
+        /// UN REDÉMARRAGE : le compteur repart de presque zéro, l'heure murale
+        /// continue d'avancer, et l'instant de démarrage devient l'heure
+        /// courante moins ce qu'il reste au compteur.
         func reboot(after seconds: TimeInterval) {
             instant = instant.addingTimeInterval(seconds)
-            bootInstant = instant.addingTimeInterval(-3)
-            uptime = 3
+            continuous = 3
+            bootInstant = instant.addingTimeInterval(-continuous)
+        }
+
+        /// ON RÈGLE L'HORLOGE. Les DEUX repères muraux bougent ensemble, parce
+        /// que le noyau recalcule `kern.boottime` à partir de l'heure réglée.
+        /// Le compteur continu, lui, est hors d'atteinte : c'est tout l'intérêt
+        /// de l'avoir pris.
+        func setWallClock(by seconds: TimeInterval) {
+            instant = instant.addingTimeInterval(seconds)
+            bootInstant = bootInstant.addingTimeInterval(seconds)
         }
     }
 
     private func makeFlags(_ clock: Clock) -> DeviceFlags {
         DeviceFlags(storage: InMemoryDeviceFlagStorage(), clock: clock.device)
     }
+
+    // ------------------------------------------------------------- l'ordinaire
 
     @Test("un drapeau posé se relit")
     func writeThenRead() {
@@ -70,16 +93,23 @@ struct DeviceFlagsTests {
 
     @Test("le verrou parental dure trente minutes, et pas une de plus")
     func parentUnlockExpires() {
+        // C'EST CE TEST QUI TIENT L'ÉCHÉANCE MURALE, et il est le seul : tous
+        // les autres chemins de fermeture — redémarrage, recul d'horloge —
+        // passent par un autre contrôle. Supprimer `payload.expiresAt > now`
+        // ne fait rougir que celui-ci et son jumeau de trente jours.
+        //
+        // LE TEMPS QUI PASSE COMPREND LE SOMMEIL : `advance` fait avancer le
+        // compteur continu comme l'horloge, parce que c'est ce que fait un
+        // téléphone posé sur la table. La version d'avant mesurait sur le temps
+        // ÉVEILLÉ, qu'une nuit ne consomme pas.
         let clock = Clock()
         let flags = makeFlags(clock)
         flags.unlockParentArea(accountId: account)
 
-        clock.instant = clock.instant.addingTimeInterval(29 * 60)
-        clock.uptime += 29 * 60
+        clock.advance(29 * 60)
         #expect(flags.parentIsUnlocked(accountId: account))
 
-        clock.instant = clock.instant.addingTimeInterval(2 * 60)
-        clock.uptime += 2 * 60
+        clock.advance(2 * 60)
         #expect(!flags.parentIsUnlocked(accountId: account))
     }
 
@@ -89,88 +119,204 @@ struct DeviceFlagsTests {
         let flags = makeFlags(clock)
         flags.setActiveChild("enfant-1", accountId: account)
 
-        clock.instant = clock.instant.addingTimeInterval(29 * 24 * 60 * 60)
-        clock.uptime += 29 * 24 * 60 * 60
+        clock.advance(29 * 24 * 60 * 60)
         #expect(flags.activeChildId(accountId: account) == "enfant-1")
         // Deux durées différentes, donc deux entrées : les fusionner aurait
         // fait disparaître cette décision de produit.
+
+        // ET IL FINIT PAR EXPIRER, par la seule échéance murale : le
+        // redémarrage ne le referme pas, et aucun autre contrôle ne l'atteint.
+        clock.advance(2 * 24 * 60 * 60)
+        #expect(flags.activeChildId(accountId: account) == nil)
     }
 
-    @Test("UNE HORLOGE RECULÉE NE PROLONGE RIEN")
-    func clockRewindGainsNothing() {
+    @Test("une veille courte ne referme PAS la porte avant l'heure")
+    func sleepDoesNotCloseEarly() {
         let clock = Clock()
         let flags = makeFlags(clock)
         flags.unlockParentArea(accountId: account)
-        #expect(flags.parentIsUnlocked(accountId: account))
 
-        // L'enfant va dans les Réglages et recule l'horloge de deux heures pour
-        // prolonger les trente minutes. L'uptime, lui, ne recule pas.
-        clock.instant = clock.instant.addingTimeInterval(-2 * 60 * 60)
-        clock.uptime += 10
+        clock.advance(10 * 60)
         #expect(flags.parentIsUnlocked(accountId: account))
+    }
 
-        // ET C'EST LÀ QUE ÇA SE JOUE : la porte se referme à l'heure dite,
-        // mesurée sur l'uptime, pendant que l'horloge prétend qu'il reste une
-        // heure et demie. Le recul n'a rien rapporté.
-        clock.uptime += 31 * 60
+    @Test("RÉGLER L'HORLOGE REFERME L'ESPACE PARENT, dans les deux sens")
+    func settingTheClockClosesTheParentWindow() {
+        // UNE CONSÉQUENCE DE LA MESURE DU 2026-12-08, et il vaut mieux
+        // l'écrire que la découvrir : `kern.boottime` suit l'horloge murale,
+        // donc TOUT réglage de plus de cinq secondes se lit comme un
+        // redémarrage, et referme la fenêtre de trente minutes.
+        //
+        // Le prix est connu et accepté : un parent qui change l'heure pendant
+        // qu'il est dans l'espace parent retape son code. Le gain est qu'aucun
+        // réglage d'horloge, dans aucun sens, ne prolonge quoi que ce soit.
+        let clock = Clock()
+        let flags = makeFlags(clock)
+        flags.unlockParentArea(accountId: account)
+
+        clock.advance(60)
+        clock.setWallClock(by: 31 * 60)
         #expect(!flags.parentIsUnlocked(accountId: account))
     }
 
-    @Test("UN RECUL D'HORLOGE QUI RESTE DANS LA FENÊTRE REFERME AUSSI")
+    @Test("quelques millisecondes d'écart ne sont pas une fraude")
+    func toleranceIsNotAHole() {
+        let clock = Clock()
+        let flags = makeFlags(clock)
+        flags.unlockParentArea(accountId: account)
+        // `Date()` et le compteur ne sont pas lus au même instant : sans
+        // tolérance, la porte se refermerait d'elle-même au premier appel.
+        clock.setWallClock(by: -0.2)
+        #expect(flags.parentIsUnlocked(accountId: account))
+    }
+
+    // ------------------------------------------- les réglages d'horloge
+
+    @Test("UN RECUL D'HORLOGE REFERME TOUT DE SUITE")
+    func clockRewindClosesAtOnce() {
+        // LA MARQUE HAUTE, mise en place après la mesure du 2026-12-08. Avant
+        // elle, un recul d'horloge était rattrapé plus tard, par la borne
+        // d'éveil ; maintenant il se voit À L'INSTANT, parce qu'on ne compare
+        // plus deux horodatages entre eux — on compare l'heure lue à la plus
+        // grande heure déjà vue sur cet appareil.
+        let clock = Clock()
+        let flags = makeFlags(clock)
+        flags.unlockParentArea(accountId: account)
+        clock.advance(5 * 60)
+        #expect(flags.parentIsUnlocked(accountId: account))
+
+        // L'enfant va dans les Réglages et recule l'horloge de deux heures
+        // pour prolonger les trente minutes.
+        clock.setWallClock(by: -2 * 60 * 60)
+        #expect(!flags.parentIsUnlocked(accountId: account))
+    }
+
+    @Test("UN RECUL QUI RESTE DANS LA FENÊTRE REFERME AUSSI")
     func partialRewindCloses() {
-        // LE DÉFAUT RELEVÉ À L'AUDIT DU 2026-12-03, ET CELUI QUI COMPTE. Un
-        // recul qui franchit l'instant de l'écriture se voyait ; un recul qui
-        // reste APRÈS lui ne se voyait pas, et il suffisait :
+        // LE DÉFAUT RELEVÉ À L'AUDIT DU 2026-12-03. Un recul qui franchit
+        // l'instant de l'écriture se voyait ; un recul qui reste APRÈS lui ne
+        // se voyait pas, et il suffisait :
         //
         //   10 h 00, le code est tapé  → échéance 10 h 30
         //   10 h 25, l'horloge revient à 10 h 05
         //   10 h 05 > 10 h 00, donc l'ancien contrôle se taisait, et le verrou
         //   repartait pour vingt-cinq minutes — autant de fois qu'on veut.
-        //
-        // L'échéance du verrou parental ne se mesure donc plus du tout sur
-        // l'horloge murale.
         let clock = Clock()
         let flags = makeFlags(clock)
         flags.unlockParentArea(accountId: account)
 
-        clock.instant = clock.instant.addingTimeInterval(25 * 60)
-        clock.uptime += 25 * 60
+        clock.advance(25 * 60)
         #expect(flags.parentIsUnlocked(accountId: account))
 
-        // L'enfant recule l'horloge de vingt minutes : elle reste APRÈS
-        // l'écriture, et l'uptime continue d'avancer. L'horloge prétend qu'il
-        // ne s'est écoulé que cinq minutes.
-        clock.instant = clock.instant.addingTimeInterval(-20 * 60)
-        clock.uptime += 1
-        #expect(flags.parentIsUnlocked(accountId: account))
-
-        // Six minutes d'uptime plus tard, les trente sont passées et la porte
-        // se referme — alors que l'horloge en est encore à onze minutes.
-        // AVANT LA CORRECTION, elle serait restée ouverte, et le tour pouvait
-        // se répéter indéfiniment.
-        clock.uptime += 6 * 60
-        clock.instant = clock.instant.addingTimeInterval(6 * 60)
+        clock.setWallClock(by: -20 * 60)
         #expect(!flags.parentIsUnlocked(accountId: account))
     }
 
     @Test("UN RECUL D'HORLOGE REFERME AUSSI UN DRAPEAU DE TRENTE JOURS")
-    func partialRewindClosesLongFlag() {
-        // Eux gardent l'horloge murale, parce qu'ils doivent survivre à un
-        // redémarrage. Le recoupement avec l'uptime est ce qui les protège.
+    func longFlagRewindClosesByTheMark() {
+        // LE TROISIÈME CAS DEMANDÉ APRÈS LA MESURE DU 2026-12-08. Eux gardent
+        // l'horloge murale, parce qu'ils doivent survivre à un redémarrage ; ce
+        // qui les protège d'un recul n'est donc pas le compteur, mais la marque
+        // haute. Le recoupement d'avant — temps mural contre temps d'éveil —
+        // n'était plus calculable après un redémarrage, et ce test passait par
+        // ce trou-là.
         let clock = Clock()
         let flags = makeFlags(clock)
         flags.setActiveChild("enfant-1", accountId: account)
 
-        clock.instant = clock.instant.addingTimeInterval(10 * 24 * 60 * 60)
-        clock.uptime += 10 * 24 * 60 * 60
+        // Dix jours d'usage ordinaire, redémarrage compris : chaque lecture
+        // retient la marque.
+        clock.advance(5 * 24 * 60 * 60)
+        #expect(flags.activeChildId(accountId: account) == "enfant-1")
+        clock.reboot(after: 5 * 24 * 60 * 60)
         #expect(flags.activeChildId(accountId: account) == "enfant-1")
 
-        // L'horloge revient de cinq jours ; l'appareil, lui, a bien vécu dix
-        // jours. Le mural est nettement inférieur à l'uptime : c'est la main.
-        clock.instant = clock.instant.addingTimeInterval(-5 * 24 * 60 * 60)
-        clock.uptime += 1
+        // L'horloge recule de cinq jours. Elle reste APRÈS l'écriture, donc
+        // aucun contrôle d'avant ne la voyait.
+        clock.setWallClock(by: -5 * 24 * 60 * 60)
         #expect(flags.activeChildId(accountId: account) == nil)
     }
+
+    @Test("LE BOOTTIME RAMENÉ À SA VALEUR NE ROUVRE RIEN")
+    func forgedBootInstantIsCaughtByTheMark() {
+        // LE SCÉNARIO MESURÉ LE 2026-12-08, et le plus retors des trois.
+        // `kern.boottime` suit l'horloge murale : l'enfant redémarre, attend
+        // que le compteur porte la bonne valeur, puis règle l'horloge jusqu'à
+        // ce que « heure réglée − temps écoulé » retombe sur l'instant de
+        // démarrage enregistré. Les deux repères que le code comparait étaient
+        // alors d'accord, et la porte s'ouvrait sans code.
+        //
+        // Ce qui le ferme n'est ni l'un ni l'autre : c'est qu'il a fallu
+        // RECULER l'horloge pour y arriver, et un recul se voit à la marque.
+        let clock = Clock()
+        let flags = makeFlags(clock)
+        flags.unlockParentArea(accountId: account)
+        let bootInstantALEcriture = clock.bootInstant
+
+        clock.reboot(after: 10)
+        #expect(!flags.parentIsUnlocked(accountId: account))
+
+        // L'enfant remet `kern.boottime` exactement où il était.
+        clock.setWallClock(by: bootInstantALEcriture.timeIntervalSince(clock.bootInstant))
+        #expect(clock.bootInstant == bootInstantALEcriture)
+        #expect(!flags.parentIsUnlocked(accountId: account))
+    }
+
+    @Test("UNE SEMAINE EN ARRIÈRE PUIS DIX HEURES DE SOMMEIL")
+    func weekRewindThenSleep() {
+        // LE DEUXIÈME CAS DEMANDÉ. Avant la marque haute, le recul d'une
+        // semaine ne touchait pas la borne d'éveil, et dix heures de sommeil ne
+        // la consommaient pas non plus : la fenêtre de trente minutes tenait
+        // une semaine.
+        let clock = Clock()
+        let flags = makeFlags(clock)
+        flags.unlockParentArea(accountId: account)
+
+        clock.setWallClock(by: -7 * 24 * 60 * 60)
+        clock.advance(10 * 60 * 60 + 60)
+        #expect(!flags.parentIsUnlocked(accountId: account))
+    }
+
+    @Test("LE COMPTEUR VOIT LE REDÉMARRAGE QUAND LA MARQUE MANQUE")
+    func counterSeesTheRebootWhenTheMarkIsMissing() {
+        // CE QUE LE COMPTEUR CONTINU AJOUTE, et c'est le seul test qui le
+        // montre : partout ailleurs la marque haute ferme avant lui.
+        //
+        // Il compte le jour où la marque ne peut PAS être écrite. Ce cas est
+        // admis franchement dans le code : une écriture de Trousseau refusée
+        // n'est pas traitée comme une panne (voir
+        // `KeychainDeviceFlagStorage.write`). L'appareil n'a plus alors que des
+        // repères MURAUX — et la mesure du 2026-12-08 dit qu'ils se règlent
+        // tous les deux. Le compteur, lui, ne se règle pas.
+        let clock = Clock()
+        let flags = DeviceFlags(storage: TrousseauSansMarque(), clock: clock.device)
+        flags.unlockParentArea(accountId: account)
+        let bootInstantALEcriture = clock.bootInstant
+        let compteurALEcriture = clock.continuous
+
+        // L'enfant redémarre, puis règle AUSSITÔT l'horloge pour remettre
+        // `kern.boottime` où il était. Les deux repères muraux sont alors
+        // d'accord, et sans marque haute plus rien de mural ne proteste.
+        clock.reboot(after: 10)
+        clock.setWallClock(by: bootInstantALEcriture.timeIntervalSince(clock.bootInstant))
+        #expect(clock.bootInstant == bootInstantALEcriture)
+
+        // LE COMPTEUR FERME SEUL : il est reparti de zéro, son écart est
+        // négatif, et aucun réglage d'horloge ne l'atteint.
+        #expect(!flags.parentIsUnlocked(accountId: account))
+
+        // LA LIMITE, ÉCRITE PLUTÔT QUE DÉCOUVERTE : s'il attend que le compteur
+        // repasse par sa valeur d'écriture, l'écart redevient nul et le
+        // compteur ne voit plus rien. C'est `kern.boottime` qui prend le
+        // relais — forgé ici —, donc dans cet appareil sans marque la fraude
+        // passe. C'est exactement ce que la marque haute achète, et le test
+        // « LE BOOTTIME RAMENÉ À SA VALEUR » montre la même fraude refermée.
+        clock.advance(compteurALEcriture - clock.continuous)
+        clock.setWallClock(by: bootInstantALEcriture.timeIntervalSince(clock.bootInstant))
+        #expect(flags.parentIsUnlocked(accountId: account))
+    }
+
+    // ------------------------------------------------------- les redémarrages
 
     @Test("UN REDÉMARRAGE REFERME LA PORTE")
     func rebootCloses() {
@@ -184,28 +330,35 @@ struct DeviceFlagsTests {
 
     @Test("ÉTEINDRE PUIS RALLUMER NE ROUVRE PAS L'ESPACE PARENT")
     func rebootDoesNotReopenLater() {
-        // LE DÉFAUT RELEVÉ À L'AUDIT DU 2026-12-07, et il était plus large que
-        // celui qu'il remplaçait. La détection de redémarrage reposait sur
-        // l'uptime : « fermé tant que l'uptime est INFÉRIEUR à celui de
-        // l'écriture ». Or l'uptime repart de zéro et finit par repasser par
-        // cette valeur — et là, l'écart redevenait nul, donc « pas de
-        // redémarrage », donc ouvert pour trente minutes de plus. Comme ce
-        // chemin ne regardait pas l'horloge, rien ne le plafonnait.
+        // LE DÉFAUT RELEVÉ À L'AUDIT DU 2026-12-07, et la raison pour laquelle
+        // `kern.boottime` RESTE dans la charge après la mesure du 8. Le
+        // compteur continu détecte un redémarrage par son écart négatif — mais
+        // seulement tant qu'il n'a pas rattrapé la valeur d'écriture. Ici
+        // l'enfant attend exactement ce qu'il faut :
         //
-        //   le parent tape le code 600 s après un démarrage ;
+        //   le parent tape le code 5 000 s après un démarrage ;
         //   l'enfant éteint le téléphone (aucun code demandé) et le rallume ;
-        //   il attend 600 s, ouvre l'application : c'était ouvert. Sans code.
+        //   il attend 5 000 s, ouvre l'application : l'écart est nul.
+        //
+        // C'est l'instant de démarrage qui le voit alors, et le forger
+        // demanderait de reculer l'horloge — que la marque haute surveille.
+        //
+        // C'EST LE SEUL TEST QUI TIENT `bootMoved` : partout ailleurs l'écart
+        // négatif du compteur ferme avant lui. D'où les 600 secondes — avec
+        // les 5 000 par défaut, l'attente ferait passer l'échéance murale, et
+        // ce serait elle qui fermerait, pas l'instant de démarrage.
         let clock = Clock()
-        clock.uptime = 600
+        clock.continuous = 600
+        clock.bootInstant = clock.instant.addingTimeInterval(-600)
         let flags = makeFlags(clock)
         flags.unlockParentArea(accountId: account)
 
         clock.reboot(after: 120)
         #expect(!flags.parentIsUnlocked(accountId: account))
 
-        // Le moment exact où le trou s'ouvrait : même uptime qu'à l'écriture.
-        clock.uptime = 600
-        clock.instant = clock.instant.addingTimeInterval(600)
+        // Le moment exact où le trou s'ouvrait : même compteur qu'à l'écriture,
+        // et l'échéance murale encore loin (717 s sur 1 800).
+        clock.advance(600 - clock.continuous)
         #expect(!flags.parentIsUnlocked(accountId: account))
     }
 
@@ -218,34 +371,17 @@ struct DeviceFlagsTests {
         flags.unlockParentArea(accountId: account)
 
         clock.reboot(after: 15 * 24 * 60 * 60)
-        clock.uptime = 10_000
+        clock.advance(10_000)
         #expect(!flags.parentIsUnlocked(accountId: account))
-    }
-
-    @Test("une veille prolongée ne referme PAS la porte avant l'heure")
-    func sleepDoesNotCloseEarly() {
-        // `systemUptime` compte le temps ÉVEILLÉ. Si le redémarrage se
-        // détectait par `now - uptime`, chaque mise en veille creuserait
-        // l'écart et le verrou se refermerait dès que l'écran s'éteint — le
-        // parent retaperait son code toute la journée. `kern.boottime`, lui,
-        // ne bouge pas : l'instant de démarrage est le même, donc la porte
-        // tient, et c'est l'échéance murale qui la fermera.
-        let clock = Clock()
-        let flags = makeFlags(clock)
-        flags.unlockParentArea(accountId: account)
-
-        // Dix minutes passent, dont huit en veille : l'horloge avance de dix
-        // minutes, l'uptime de deux.
-        clock.instant = clock.instant.addingTimeInterval(10 * 60)
-        clock.uptime += 2 * 60
-        #expect(flags.parentIsUnlocked(accountId: account))
     }
 
     @Test("un redémarrage NE referme PAS un drapeau de trente jours")
     func rebootKeepsLongFlag() {
-        // Et c'est voulu : « qui joue » et « un enfant a eu cet appareil »
-        // doivent traverser un redémarrage. Les refermer là rendrait le second
-        // effaçable par un simple redémarrage — l'inverse de ce qu'il garde.
+        // LE QUATRIÈME CAS DEMANDÉ, et le seul des quatre qui était déjà vert :
+        // c'est un garde de non-régression, pas un trou. Il est là parce que
+        // les trois correctifs ci-dessus auraient pu l'emporter — fermer au
+        // redémarrage rendrait `childLock` effaçable par un simple
+        // redémarrage, c'est-à-dire l'inverse de ce qu'il garde.
         let clock = Clock()
         let flags = makeFlags(clock)
         flags.enterChildMode(childId: "enfant-1", accountId: account)
@@ -253,54 +389,10 @@ struct DeviceFlagsTests {
         clock.reboot(after: 3 * 24 * 60 * 60)
         #expect(flags.activeChildId(accountId: account) == "enfant-1")
         #expect(flags.childLockIsEngaged(accountId: account))
-    }
-
-    @Test("L'UPTIME SEUL FERME, horloge immobile")
-    func uptimeAloneExpires() {
-        // Le nom d'avant — « une horloge avancée ne prolonge rien » — ne
-        // décrivait pas ce que le test fait : l'horloge n'y bouge pas. Il
-        // vérifie la borne d'ÉVEIL, et c'est utile, mais il faut le dire.
-        let clock = Clock()
-        let flags = makeFlags(clock)
-        flags.unlockParentArea(accountId: account)
-
-        clock.uptime += 31 * 60
         #expect(!flags.parentIsUnlocked(accountId: account))
     }
 
-    @Test("LE SOMMEIL FERME AUSSI, et c'est la borne murale qui le fait")
-    func sleepClosesThroughTheWallBound() {
-        // LE TROU DE COUVERTURE RELEVÉ LE 8 DÉCEMBRE. Les deux tests de
-        // redémarrage s'arrêtent tous les deux sur `rebooted`, et celui
-        // ci-dessus ne fait bouger que l'uptime : AUCUN ne traversait
-        // `guard payload.expiresAt > now` dans la branche `.sinceBoot`.
-        // Preuve : supprimer cette ligne laissait les 154 tests verts.
-        //
-        // Le cas réel qu'elle couvre est le plus banal de tous : le téléphone
-        // DORT. L'uptime ne compte que le temps éveillé, donc il ne consomme
-        // pas la nuit ; sans la borne murale, l'espace parent ouvert hier soir
-        // serait encore ouvert ce matin, sans code.
-        let clock = Clock()
-        let flags = makeFlags(clock)
-        flags.unlockParentArea(accountId: account)
-
-        // Trente et une minutes passent au mur, dont une seule éveillée. Pas
-        // de redémarrage : `bootInstant` ne bouge pas.
-        clock.instant = clock.instant.addingTimeInterval(31 * 60)
-        clock.uptime += 60
-        #expect(!flags.parentIsUnlocked(accountId: account))
-    }
-
-    @Test("quelques millisecondes d'écart ne sont pas une fraude")
-    func toleranceIsNotAHole() {
-        let clock = Clock()
-        let flags = makeFlags(clock)
-        flags.unlockParentArea(accountId: account)
-        // `Date()` et `systemUptime` ne sont pas lus au même instant : sans
-        // tolérance, la porte se refermerait d'elle-même au premier appel.
-        clock.instant = clock.instant.addingTimeInterval(-0.2)
-        #expect(flags.parentIsUnlocked(accountId: account))
-    }
+    // ----------------------------------------------------------- les transitions
 
     @Test("ENTRER EN MODE ENFANT REFERME L'ESPACE PARENT")
     func enteringChildModeLocksParent() {
@@ -335,10 +427,50 @@ struct DeviceFlagsTests {
         // est revenu devant l'écran (audit de la PR 18, point 4).
     }
 
-    @Test("la déconnexion efface les trois entrées")
-    func signOutClearsEverything() {
+    @Test("UN ADULTE PEUT RATTRAPER UNE HORLOGE FAUSSE")
+    func unlockingResetsTheMark() {
+        // LE PRIX DE LA MARQUE HAUTE, ET SA SORTIE DE SECOURS. Une horloge
+        // franchement fausse — téléphone neuf, pile vide, retour de voyage —
+        // place l'heure sous la marque et referme TOUT, indéfiniment : le
+        // parent retaperait son code en boucle sans jamais entrer.
+        //
+        // Seul `unlockParentArea` peut rabaisser la marque, et seulement parce
+        // que la BASE vient de vérifier le code ou le mot de passe. Un enfant
+        // ne passe pas par là ; s'il a le code, la question ne se pose plus.
         let clock = Clock()
         let flags = makeFlags(clock)
+        flags.setActiveChild("enfant-1", accountId: account)
+
+        clock.setWallClock(by: -30 * 24 * 60 * 60)
+        #expect(flags.activeChildId(accountId: account) == nil)
+
+        flags.unlockParentArea(accountId: account)
+        #expect(flags.parentIsUnlocked(accountId: account))
+    }
+
+    @Test("CHOISIR UN PROFIL NE RABAISSE PAS LA MARQUE")
+    func choosingAProfileDoesNotResetTheMark() {
+        // Le pendant du test précédent, et c'est lui qui tient la règle : un
+        // enfant déclenche `setActiveChild` en touchant un prénom à « qui
+        // joue ? ». Si ce chemin rabaissait la marque, il suffirait de reculer
+        // l'horloge puis de choisir un profil pour tout rouvrir.
+        let clock = Clock()
+        let flags = makeFlags(clock)
+        flags.unlockParentArea(accountId: account)
+        clock.advance(60)
+
+        clock.setWallClock(by: -60 * 60)
+        flags.setActiveChild("enfant-1", accountId: account)
+
+        #expect(!flags.parentIsUnlocked(accountId: account))
+        #expect(flags.activeChildId(accountId: account) == nil)
+    }
+
+    @Test("la déconnexion efface les trois entrées, et GARDE la marque")
+    func signOutClearsEverything() {
+        let storage = InMemoryDeviceFlagStorage()
+        let clock = Clock()
+        let flags = DeviceFlags(storage: storage, clock: clock.device)
         flags.enterChildMode(childId: "enfant-1", accountId: account)
         flags.unlockParentArea(accountId: account)
 
@@ -349,6 +481,12 @@ struct DeviceFlagsTests {
         #expect(!flags.childLockIsEngaged(accountId: account))
         // Un oubli ici laisserait le verrou ouvert pour le compte suivant sur
         // le même appareil : c'est une faille, pas un détail.
+
+        // LA MARQUE HAUTE, ELLE, RESTE. Elle décrit l'APPAREIL et non le
+        // compte : l'effacer à la déconnexion donnerait à n'importe qui le
+        // moyen de la remettre à zéro, et le recul d'horloge redeviendrait
+        // invisible.
+        #expect(storage.read(.clockHighWater) != nil)
     }
 
     @Test("le prénom de l'enfant n'est jamais écrit sur l'appareil")
@@ -377,9 +515,36 @@ struct DeviceFlagsTests {
             JSONSerialization.jsonObject(with: data) as? [String: Any])
         #expect(
             Set(objet.keys) == [
-                "accountId", "value", "expiresAt", "bootReference", "bootInstant", "writtenAt",
+                "accountId", "value", "expiresAt", "continuousReference", "bootInstant",
             ])
         #expect(objet["value"] as? String == "enfant-1")
+    }
+}
+
+/// Un Trousseau qui accepte les drapeaux et REFUSE la marque haute, pour
+/// montrer ce qui garde encore la porte dans ce cas. Le vrai code tolère une
+/// écriture refusée sans crier ailleurs qu'en DEBUG.
+private final class TrousseauSansMarque: DeviceFlagStorage, @unchecked Sendable {
+    private let lock = NSLock()
+    private var items: [DeviceSlot: Data] = [:]
+
+    func read(_ slot: DeviceSlot) -> Data? {
+        lock.lock()
+        defer { lock.unlock() }
+        return items[slot]
+    }
+
+    func write(_ slot: DeviceSlot, _ data: Data) {
+        guard slot != .clockHighWater else { return }
+        lock.lock()
+        items[slot] = data
+        lock.unlock()
+    }
+
+    func remove(_ slot: DeviceSlot) {
+        lock.lock()
+        items.removeValue(forKey: slot)
+        lock.unlock()
     }
 }
 

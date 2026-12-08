@@ -31,7 +31,24 @@ import Security
  sur un enfant ; les poser sur l'appareil les exposerait à quiconque l'ouvre.
  */
 
-/// Une entrée, et ce qu'elle garde.
+/**
+ UNE ENTRÉE DU TROUSSEAU — les trois drapeaux, PLUS la marque haute de
+ l'horloge.
+
+ Deux types et non un seul, et c'est le point : `clearAll()` parcourt
+ `DeviceFlagKind.allCases`, qui ne contient QUE les trois drapeaux. La marque
+ haute survit donc à une déconnexion par construction, et non par vigilance.
+ Elle est par APPAREIL et non par compte : la remettre à zéro en changeant de
+ compte rouvrirait exactement la porte qu'elle ferme (mesure du 2026-12-08).
+ */
+public enum DeviceSlot: String, Sendable, CaseIterable {
+    case activeChild = "fr.overlearn.child"
+    case parentUnlocked = "fr.overlearn.unlocked"
+    case childLock = "fr.overlearn.childLock"
+    case clockHighWater = "fr.overlearn.clockHighWater"
+}
+
+/// Un drapeau, et ce qu'il garde.
 public enum DeviceFlagKind: String, CaseIterable, Sendable {
     /// Qui joue sur CET appareil.
     case activeChild = "fr.overlearn.child"
@@ -39,6 +56,14 @@ public enum DeviceFlagKind: String, CaseIterable, Sendable {
     case parentUnlocked = "fr.overlearn.unlocked"
     /// Un enfant a eu la main sur cet appareil.
     case childLock = "fr.overlearn.childLock"
+
+    var slot: DeviceSlot {
+        switch self {
+        case .activeChild: return .activeChild
+        case .parentUnlocked: return .parentUnlocked
+        case .childLock: return .childLock
+        }
+    }
 
     /// Sa durée de vie, en secondes.
     public var lifetime: TimeInterval {
@@ -49,54 +74,31 @@ public enum DeviceFlagKind: String, CaseIterable, Sendable {
     }
 
     /**
-     SUR QUELLE HORLOGE SON ÉCHÉANCE SE MESURE — et les deux familles ne se
-     vérifient PAS pareil. Fusionner les deux chemins rouvrirait un trou ; ce
-     qui suit dit lequel.
+     UN REDÉMARRAGE REFERME-T-IL CE DRAPEAU ? C'est la SEULE différence entre
+     les deux familles, et c'est une décision de produit, pas un détail
+     d'horlogerie.
 
-     `parentUnlocked` répond à DEUX bornes, et la plus courte gagne : le temps
-     depuis le démarrage **et** l'échéance sur l'horloge murale.
+     `parentUnlocked` : oui. Le téléphone qui s'éteint et se rallume ne doit
+     pas rendre l'espace parent ouvert — éteindre un iPhone ne demande aucun
+     code.
 
-     L'uptime est là parce que l'horloge murale se règle à la main dans les
-     Réglages, et qu'un recul DANS la fenêtre suffisait à la prolonger —
-     10 h 00 le code est tapé, 10 h 25 l'horloge revient à 10 h 05, et le verrou
-     repartait pour vingt-cinq minutes, autant de fois qu'on veut. L'uptime, lui,
-     ne se règle pas.
+     `activeChild` et `childLock` : non, et c'est voulu. Ils durent trente
+     jours et doivent traverser un redémarrage ; refermer `childLock` au
+     redémarrage le rendrait effaçable par un simple redémarrage, c'est-à-dire
+     l'inverse de ce qu'il garde.
 
-     L'échéance murale est là parce que l'uptime seul ne borne RIEN après un
-     redémarrage : il repart de zéro, donc il repasse par la valeur enregistrée,
-     et l'entrée redevenait valide pour trente minutes de plus. Un enfant qui
-     éteint puis rallume le téléphone — ce qui ne demande aucun code — rouvrait
-     l'espace parent (audit du 2026-12-07).
-
-     ATTENTION, LES TRENTE MINUTES D'UPTIME SONT DU TEMPS ÉVEILLÉ : un téléphone
-     posé sur la table en veille ne les consomme pas. C'est l'échéance murale
-     qui ferme ce cas-là, et c'est pourquoi il faut les deux.
-
-     `activeChild` et `childLock` durent TRENTE JOURS : ils doivent survivre à
-     un redémarrage, donc l'uptime seul ne peut pas porter leur échéance (il
-     repart de zéro). Ils gardent l'horloge murale, PLUS un recoupement que
-     l'uptime permet : si le temps mural écoulé est nettement inférieur au temps
-     d'uptime écoulé, l'horloge a reculé, et le drapeau se referme. Après un
-     redémarrage ce recoupement n'est plus calculable, et on retombe sur
-     l'horloge murale seule — acceptable, parce que ces deux drapeaux gardent un
-     USAGE (qui joue, un enfant a eu l'appareil) et non une donnée : les forger
-     ne fait approcher aucune donnée de plus (ADR 0050, « la garantie de
-     sécurité, dite franchement »).
+     Tout le reste — échéance murale, marque haute de l'horloge, borne du
+     compteur continu — s'applique aux trois de la même façon. La version
+     d'avant le 2026-12-08 faisait porter l'échéance elle-même par des horloges
+     différentes selon la famille ; c'est ce qui laissait des trous que
+     personne ne voyait.
      */
-    var expiry: DeviceFlagExpiry {
+    var closesOnReboot: Bool {
         switch self {
-        case .parentUnlocked: return .sinceBoot
-        case .activeChild, .childLock: return .wallClock
+        case .parentUnlocked: return true
+        case .activeChild, .childLock: return false
         }
     }
-}
-
-/// L'horloge sur laquelle l'échéance d'un drapeau se mesure.
-enum DeviceFlagExpiry {
-    /// Le temps depuis le démarrage de l'appareil : inréglable à la main.
-    case sinceBoot
-    /// L'horloge murale, recoupée avec l'uptime quand c'est possible.
-    case wallClock
 }
 
 /// La charge d'une entrée. `value` porte l'identifiant du profil pour
@@ -105,47 +107,63 @@ enum DeviceFlagExpiry {
 struct DeviceFlagPayload: Codable, Sendable, Equatable {
     let accountId: String
     let value: String
-    /// L'échéance sur l'horloge murale. Écrite pour les trois drapeaux, LUE
-    /// pour les deux qui durent trente jours seulement : celle du verrou
-    /// parental se mesure sur l'uptime (`DeviceFlagKind.expiry`).
+    /// L'échéance sur l'horloge murale. C'est la CEINTURE : elle borne les
+    /// trois drapeaux en temps réel, y compris pendant le sommeil. Elle ne
+    /// porte à elle seule aucune garantie, parce qu'elle se règle à la main —
+    /// c'est la marque haute qui s'en occupe.
     let expiresAt: Date
     /**
-     Le temps écoulé depuis le DÉMARRAGE de l'appareil, au moment de l'écriture.
+     LE COMPTEUR CONTINU DU NOYAU au moment de l'écriture
+     (`mach_continuous_time`, en secondes).
 
-     LA SEULE RÉGRESSION FRANCHE DU PORTAGE, ET SA PARADE (ADR 0050). Sur le
-     web, l'expiration est vérifiée par le serveur, sur son horloge. Ici, c'est
-     l'horloge de l'appareil — qu'un enfant peut reculer dans les Réglages pour
-     prolonger les trente minutes.
+     POURQUOI LUI ET NON `ProcessInfo.systemUptime` : `systemUptime` ne compte
+     que le temps ÉVEILLÉ. Un téléphone posé sur la table toute la nuit n'en
+     consomme pas une seconde, donc une fenêtre de trente minutes mesurée
+     dessus survivait à la nuit. Le compteur continu, lui, avance pendant le
+     sommeil, ne se règle pas, et repart de zéro au redémarrage.
 
-     Pour le verrou parental, cette référence ne sert pas de garde-fou : elle
-     porte l'échéance ELLE-MÊME, et l'horloge murale n'a aucune prise. Pour les
-     deux drapeaux de trente jours, qui doivent survivre à un redémarrage, elle
-     sert de recoupement. Le détail, et pourquoi les deux ne peuvent pas se
-     vérifier pareil, est sur `DeviceFlagKind.expiry`.
+     CE QU'IL SERT ICI, ET RIEN DE PLUS : un écart NÉGATIF ne peut vouloir dire
+     qu'une chose — le compteur est reparti, donc la machine a redémarré. C'est
+     un détecteur de redémarrage que les Réglages n'atteignent pas, là où
+     `kern.boottime` se laisse ramener à sa valeur d'avant.
 
-     Un doute sur l'heure ferme la porte, il ne l'ouvre pas.
+     Il ne porte PAS la durée de vie : la raison, mesurée, est écrite dans
+     `DeviceFlags.value`.
      */
-    let bootReference: TimeInterval
+    let continuousReference: TimeInterval
     /**
      L'instant où le système avait démarré, au moment de l'écriture.
 
-     C'EST LUI QUI DÉTECTE UN REDÉMARRAGE, et non l'uptime. L'uptime seul ne
-     pouvait pas : il repart de zéro, donc il finit par repasser par la valeur
-     enregistrée, et le drapeau redevenait alors valide — un téléphone éteint
-     puis rallumé rouvrait l'espace parent sans code (audit du 2026-12-07).
-     Cet instant, lui, change à chaque démarrage et ne revient jamais.
+     IL RESTE, ET IL FAUT DIRE POURQUOI, parce qu'on a failli le retirer. Le
+     compteur continu détecte un redémarrage par son écart négatif — mais
+     seulement tant qu'il n'a pas rattrapé la valeur enregistrée. Un enfant qui
+     redémarre puis attend que le compteur repasse par cette valeur présente un
+     écart POSITIF : son redémarrage devient invisible pour le compteur seul.
+     `kern.boottime`, lui, change à chaque démarrage.
+
+     ET IL NE SUFFIT PAS NON PLUS, c'est la mesure du 2026-12-08 :
+     `kern.boottime` n'est pas une mesure du démarrage, c'est « l'heure
+     actuelle moins le temps écoulé », RECALCULÉE à chaque réglage d'horloge.
+     Reculer l'horloge d'exactement ce qu'il faut le ramène à sa valeur
+     d'avant. Ce qui ferme cette fraude-là n'est donc pas lui, mais la marque
+     haute : l'horloge a dû reculer pour l'y ramener, et un recul se voit.
+
+     Les deux ensemble, et aucun des deux seul.
      */
     let bootInstant: Date
-    /// L'instant de l'écriture, pour recouper l'horloge murale avec l'uptime.
-    let writtenAt: Date
+}
+
+/// La plus grande heure murale jamais vue sur cet appareil.
+private struct ClockHighWater: Codable, Sendable {
+    let seenAt: Date
 }
 
 /// Le stockage réel ou de test. Un protocole pour une seule raison : la suite
 /// s'exécute sans Trousseau, donc sans entitlement ni appareil.
 public protocol DeviceFlagStorage: Sendable {
-    func read(_ kind: DeviceFlagKind) -> Data?
-    func write(_ kind: DeviceFlagKind, _ data: Data)
-    func remove(_ kind: DeviceFlagKind)
+    func read(_ slot: DeviceSlot) -> Data?
+    func write(_ slot: DeviceSlot, _ data: Data)
+    func remove(_ slot: DeviceSlot)
 }
 
 /**
@@ -165,16 +183,16 @@ public struct KeychainDeviceFlagStorage: DeviceFlagStorage {
         self.service = service
     }
 
-    private func query(_ kind: DeviceFlagKind) -> [String: Any] {
+    private func query(_ slot: DeviceSlot) -> [String: Any] {
         [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
-            kSecAttrAccount as String: kind.rawValue,
+            kSecAttrAccount as String: slot.rawValue,
         ]
     }
 
-    public func read(_ kind: DeviceFlagKind) -> Data? {
-        var request = query(kind)
+    public func read(_ slot: DeviceSlot) -> Data? {
+        var request = query(slot)
         request[kSecReturnData as String] = true
         request[kSecMatchLimit as String] = kSecMatchLimitOne
 
@@ -185,102 +203,142 @@ public struct KeychainDeviceFlagStorage: DeviceFlagStorage {
         return item as? Data
     }
 
-    public func write(_ kind: DeviceFlagKind, _ data: Data) {
+    public func write(_ slot: DeviceSlot, _ data: Data) {
         // Remplacer plutôt que mettre à jour : une entrée écrite avec d'autres
         // attributs (une version antérieure de l'application, par exemple)
         // garderait sa classe d'accessibilité si on se contentait d'un update.
-        remove(kind)
-        var request = query(kind)
+        remove(slot)
+        var request = query(slot)
         request[kSecValueData as String] = data
         request[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
         // UNE ÉCRITURE RATÉE EST SANS DANGER : le drapeau manque, donc le code
         // est redemandé. On crie quand même en DEBUG, parce qu'un Trousseau
         // qui refuse d'écrire ferait retaper le code toutes les minutes et que
         // personne ne saurait pourquoi.
-        report(SecItemAdd(request as CFDictionary, nil), "écriture", kind)
+        report(SecItemAdd(request as CFDictionary, nil), "écriture", slot)
     }
 
-    public func remove(_ kind: DeviceFlagKind) {
+    public func remove(_ slot: DeviceSlot) {
         // UNE SUPPRESSION RATÉE, ELLE, EST OUVERTE PAR DÉFAUT. `enterChildMode`
         // referme l'espace parent EN SUPPRIMANT l'entrée : si la suppression
         // échoue en silence, la fenêtre de trente minutes survit au passage en
         // mode enfant, et l'enfant entre sans code. C'est le seul statut dont
         // l'échec compte vraiment.
-        report(SecItemDelete(query(kind) as CFDictionary), "suppression", kind)
+        report(SecItemDelete(query(slot) as CFDictionary), "suppression", slot)
     }
 
     /// `errSecItemNotFound` sur une suppression n'est pas un échec : l'entrée
     /// n'était pas là, ce qui est l'état voulu.
-    private func report(_ status: OSStatus, _ what: String, _ kind: DeviceFlagKind) {
+    private func report(_ status: OSStatus, _ what: String, _ slot: DeviceSlot) {
         guard status != errSecSuccess, status != errSecItemNotFound else { return }
         assertionFailure(
-            "Trousseau : \(what) de \(kind.rawValue) refusée, OSStatus \(status)")
+            "Trousseau : \(what) de \(slot.rawValue) refusée, OSStatus \(status)")
     }
 }
 
 /// Le stockage de la suite : en mémoire, sans Trousseau.
 public final class InMemoryDeviceFlagStorage: DeviceFlagStorage, @unchecked Sendable {
     private let lock = NSLock()
-    private var items: [DeviceFlagKind: Data] = [:]
+    private var items: [DeviceSlot: Data] = [:]
 
     public init() {}
 
-    public func read(_ kind: DeviceFlagKind) -> Data? {
+    public func read(_ slot: DeviceSlot) -> Data? {
         lock.lock()
         defer { lock.unlock() }
-        return items[kind]
+        return items[slot]
     }
 
-    public func write(_ kind: DeviceFlagKind, _ data: Data) {
+    public func write(_ slot: DeviceSlot, _ data: Data) {
         lock.lock()
-        items[kind] = data
+        items[slot] = data
         lock.unlock()
     }
 
-    public func remove(_ kind: DeviceFlagKind) {
+    public func remove(_ slot: DeviceSlot) {
         lock.lock()
-        items.removeValue(forKey: kind)
+        items.removeValue(forKey: slot)
         lock.unlock()
     }
 }
 
-/// L'horloge de l'appareil et sa référence de démarrage. Injectable pour que la
-/// suite puisse faire reculer l'une sans toucher l'autre — c'est exactement la
-/// fraude que la parade de l'ADR 0050 doit arrêter.
+/**
+ LES TROIS HORLOGES DE L'APPAREIL, injectables pour que la suite puisse les
+ séparer — mais seulement comme un vrai téléphone les sépare.
+
+ - `now` : l'horloge murale. Elle se règle à la main, dans les Réglages.
+ - `continuous` : le compteur du noyau. Il avance pendant le sommeil, ne se
+   règle pas, et repart de zéro au démarrage.
+ - `bootInstant` : `kern.boottime`, c'est-à-dire « l'heure actuelle moins le
+   temps écoulé ». IL SUIT DONC L'HORLOGE MURALE : régler l'horloge le déplace
+   d'autant (mesuré le 2026-12-08). Un test qui bouge `now` sans bouger
+   `bootInstant` décrit un état qu'aucun téléphone ne peut produire.
+ */
 public struct DeviceClock: Sendable {
     public let now: @Sendable () -> Date
-    public let uptime: @Sendable () -> TimeInterval
+    /// Le compteur continu du noyau, en secondes.
+    public let continuous: @Sendable () -> TimeInterval
     /// L'instant où le système a démarré, tel que le noyau le dit.
     public let bootInstant: @Sendable () -> Date
 
     public init(
         now: @escaping @Sendable () -> Date = { Date() },
-        uptime: @escaping @Sendable () -> TimeInterval = {
-            ProcessInfo.processInfo.systemUptime
+        continuous: @escaping @Sendable () -> TimeInterval = {
+            systemContinuousSeconds()
         },
         bootInstant: @escaping @Sendable () -> Date = { systemBootInstant() }
     ) {
         self.now = now
-        self.uptime = uptime
+        self.continuous = continuous
         self.bootInstant = bootInstant
     }
 }
 
 /**
- L'INSTANT DE DÉMARRAGE DU SYSTÈME, lu au noyau (`kern.boottime`).
+ LE COMPTEUR CONTINU DU NOYAU, en secondes (`mach_continuous_time`).
 
- POURQUOI PAS `Date() - systemUptime`, qui aurait l'air équivalent :
- `ProcessInfo.systemUptime` compte le temps **éveillé**, et non le temps écoulé.
- Chaque mise en veille creuse l'écart entre les deux, donc cette différence
- dérive de plusieurs minutes par nuit — un verrou qui s'y fierait se refermerait
- chaque fois que l'écran s'éteint, et le parent retaperait son code toute la
- journée. `kern.boottime`, lui, ne bouge pas tant que la machine ne redémarre
- pas.
+ Trois propriétés, et c'est le seul compteur de la plateforme qui les ait
+ toutes :
+   - il AVANCE PENDANT LE SOMMEIL, contrairement à `ProcessInfo.systemUptime`
+     et à `mach_absolute_time`. Une fenêtre de trente minutes mesurée sur
+     l'éveil survivait à une nuit entière ;
+   - il NE SE RÈGLE PAS : les Réglages n'ont aucune prise dessus, à la
+     différence de l'horloge murale et de `kern.boottime` ;
+   - il REPART DE ZÉRO au démarrage, donc un écart négatif est une preuve de
+     redémarrage, sans rien demander à personne.
 
- Déclaré au manifeste de confidentialité :
+ Déclaré au manifeste de confidentialité comme `kern.boottime` :
  `NSPrivacyAccessedAPICategorySystemBootTime`, raison **35F9.1** (mesurer un
  temps écoulé). La valeur ne quitte pas le Trousseau de l'appareil et n'est
  croisée avec rien : elle ne sert à aucune empreinte, ce que 35F9.1 interdit.
+
+ Si la base de temps du noyau est illisible — elle ne devrait jamais l'être —,
+ on rend zéro : l'écart devient fortement négatif, donc « redémarrage », donc
+ la porte se ferme. Un doute referme la porte, il ne l'ouvre pas.
+ */
+public func systemContinuousSeconds() -> TimeInterval {
+    var base = mach_timebase_info_data_t()
+    guard mach_timebase_info(&base) == KERN_SUCCESS, base.denom != 0 else { return 0 }
+    let nanosecondsPerTick = Double(base.numer) / Double(base.denom)
+    return Double(mach_continuous_time()) * nanosecondsPerTick / 1_000_000_000
+}
+
+/**
+ L'INSTANT DE DÉMARRAGE DU SYSTÈME, lu au noyau (`kern.boottime`).
+
+ CE QU'IL EST VRAIMENT, mesuré le 2026-12-08 : « l'heure actuelle moins le
+ temps écoulé », RECALCULÉE à chaque réglage de l'horloge. Reculer l'horloge du
+ Mac de dix minutes a reculé `kern.boottime` d'autant, à la seconde près. Ce
+ n'est donc PAS une mesure du démarrage, et il ne peut pas détecter un
+ redémarrage à lui seul : le document qui disait le contraire a été corrigé.
+
+ Ce qu'il apporte quand même, et pourquoi il reste : il change à chaque
+ démarrage, là où le compteur continu repasse par ses anciennes valeurs.
+ Le forger demande de régler l'horloge, et un réglage se voit à la marque
+ haute. Voir `DeviceFlagPayload.bootInstant`.
+
+ Déclaré au manifeste de confidentialité :
+ `NSPrivacyAccessedAPICategorySystemBootTime`, raison **35F9.1**.
 
  Si l'appel échoue — il ne devrait jamais —, on rend l'époque, qui ne
  correspondra à aucune écriture : un doute referme la porte, il ne l'ouvre pas.
@@ -312,6 +370,21 @@ public struct DeviceFlags: Sendable {
     private let storage: any DeviceFlagStorage
     private let clock: DeviceClock
 
+    /// `Date()` et le compteur ne sont pas lus au même instant : sans
+    /// tolérance, la porte se refermerait d'elle-même au premier appel.
+    private let tolerance: TimeInterval = 1
+
+    /// `kern.boottime` est réajusté de quelques microsecondes quand l'horloge
+    /// se recale sur le réseau. Cinq secondes absorbent cela sans laisser
+    /// passer un redémarrage, qui déplace la valeur de plusieurs minutes.
+    private let bootTolerance: TimeInterval = 5
+
+    /// DE COMBIEN L'HEURE DOIT DÉPASSER LA MARQUE POUR QU'ON LA RÉÉCRIVE.
+    /// Sans marge, chaque affichage écrirait dans le Trousseau. Le prix est
+    /// écrit franchement : un recul de moins d'une minute reste invisible, et
+    /// il ne rapporte qu'une minute.
+    private let highWaterMargin: TimeInterval = 60
+
     public init(
         storage: any DeviceFlagStorage = KeychainDeviceFlagStorage(),
         clock: DeviceClock = DeviceClock()
@@ -320,79 +393,144 @@ public struct DeviceFlags: Sendable {
         self.clock = clock
     }
 
+    // ------------------------------------------------ la marque haute d'horloge
+
+    /**
+     LA PLUS GRANDE HEURE MURALE JAMAIS VUE SUR CET APPAREIL.
+
+     C'est la parade au défaut mesuré le 2026-12-08 : `kern.boottime` suit
+     l'horloge murale, donc les deux repères que le code comparait étaient tous
+     les deux sous la main de l'enfant. La marque, elle, ne compare pas deux
+     horodatages entre eux : elle compare l'heure lue à la plus grande heure
+     déjà vue. Une horloge qui recule devient visible sans rien demander au
+     démarrage.
+
+     PAR APPAREIL, PAS PAR COMPTE : elle vit dans sa propre entrée, hors de
+     `DeviceFlagKind.allCases`, donc `clearAll()` ne l'efface pas. Un enfant
+     qui déconnecterait le compte pour remettre la marque à zéro ne gagne rien.
+
+     DANS LE TROUSSEAU, comme les drapeaux : `UserDefaults` s'édite sans
+     outillage particulier.
+     */
+    private func highWater() -> Date? {
+        guard let data = storage.read(.clockHighWater),
+            let mark = try? JSONDecoder().decode(ClockHighWater.self, from: data)
+        else { return nil }
+        return mark.seenAt
+    }
+
+    /// L'horloge est-elle AVANT la plus grande heure déjà vue ? Alors elle a
+    /// reculé, et aucun drapeau ne vaut plus rien tant qu'elle n'a pas
+    /// rattrapé — ou qu'un adulte n'a pas prouvé qu'il tient le compte.
+    private func clockWentBackwards(_ now: Date) -> Bool {
+        guard let mark = highWater() else { return false }
+        return now < mark.addingTimeInterval(-tolerance)
+    }
+
+    /// L'heure avance : on retient la nouvelle marque, mais seulement si elle
+    /// dépasse l'ancienne de la marge.
+    private func noteClock(_ now: Date) {
+        if let mark = highWater(), now <= mark.addingTimeInterval(highWaterMargin) {
+            return
+        }
+        guard let data = try? JSONEncoder().encode(ClockHighWater(seenAt: now)) else {
+            return
+        }
+        storage.write(.clockHighWater, data)
+    }
+
+    /**
+     REMETTRE LA MARQUE À L'HEURE LUE. Appelé PAR `unlockParentArea`, et par
+     elle seule.
+
+     Pourquoi il en faut une, et pourquoi là : une horloge franchement fausse —
+     un téléphone neuf mal réglé, un retour de voyage, une pile vide — placerait
+     l'heure sous la marque et refermerait tous les drapeaux, indéfiniment. Le
+     parent retaperait son code en boucle sans jamais entrer, et il ne pourrait
+     rien y faire.
+
+     Qui a le droit de la rabaisser : seulement quelqu'un qui vient de prouver
+     qu'il tient le compte — le code parental ou le mot de passe, vérifiés par
+     la BASE (`verify_parent_pin`), pas ici. Un enfant ne peut pas appeler ce
+     chemin sans le code ; s'il l'a, la question ne se pose plus.
+
+     Surtout PAS depuis `setActiveChild` ni `engageChildLock` : un enfant les
+     déclenche en choisissant un prénom à « qui joue ? », et la marque
+     retomberait à chaque partie.
+     */
+    private func resetHighWater(_ now: Date) {
+        guard let data = try? JSONEncoder().encode(ClockHighWater(seenAt: now)) else {
+            return
+        }
+        storage.write(.clockHighWater, data)
+    }
+
     // ---------------------------------------------------------------- lecture
 
     /**
      La valeur d'un drapeau, ou `nil` s'il ne vaut rien.
 
-     Les raisons de rendre `nil`, et chacune ferme la porte :
-       1. l'entrée n'existe pas ;
-       2. elle appartient à un AUTRE compte (ADR 0012) ;
-       3. son échéance est passée — mesurée sur l'horloge que
-          `DeviceFlagKind.expiry` désigne, et les deux familles de drapeaux n'y
-          répondent pas pareil (la raison est écrite là-bas) ;
-       4. l'heure n'est plus celle qu'elle était : redémarrage pour le verrou
-          parental, horloge reculée pour les deux autres.
+     LES QUATRE CONTRÔLES, dans cet ordre, et chacun ferme la porte :
 
-     Une tolérance d'une seconde partout, et pas davantage : `Date()` et
-     `systemUptime` ne sont pas lus au même instant, et un écart de quelques
-     millisecondes n'est pas une fraude.
+       1. l'entrée existe et appartient à CE compte (ADR 0012) ;
+       2. l'horloge n'a pas reculé sous la marque haute — c'est le contrôle qui
+          ferme les fraudes par réglage d'horloge, `kern.boottime` compris ;
+       3. l'échéance murale n'est pas passée — elle PORTE la durée de vie, et
+          elle le peut parce que le contrôle 2 rend l'horloge infalsifiable ;
+       4. la machine n'a pas redémarré, vue par DEUX repères indépendants : un
+          écart négatif du compteur continu, et un instant de démarrage
+          différent.
+
+     Les trois premiers valent pour les trois drapeaux. Seul le quatrième
+     distingue les deux familles, par `DeviceFlagKind.closesOnReboot`.
      */
     public func value(_ kind: DeviceFlagKind, accountId: String) -> String? {
-        guard let data = storage.read(kind),
+        guard let data = storage.read(kind.slot),
             let payload = try? JSONDecoder().decode(DeviceFlagPayload.self, from: data)
         else { return nil }
 
         guard payload.accountId == accountId else { return nil }
 
-        let tolerance: TimeInterval = 1
-        let uptimeElapsed = clock.uptime() - payload.bootReference
         let now = clock.now()
 
-        /*
-          LA MACHINE A-T-ELLE REDÉMARRÉ ? C'est l'instant de démarrage qui le
-          dit, et lui seul. Une tolérance de cinq secondes parce que
-          `kern.boottime` est ajusté de quelques microsecondes quand l'horloge
-          se recale sur le réseau ; cinq secondes absorbent cela sans laisser
-          passer un redémarrage, qui déplace la valeur de plusieurs minutes au
-          minimum.
-        */
-        let bootTolerance: TimeInterval = 5
-        let rebooted =
+        // 2. L'HORLOGE A-T-ELLE RECULÉ ? Avant toute chose, et avant de
+        //    retenir la nouvelle marque.
+        if clockWentBackwards(now) { return nil }
+        noteClock(now)
+
+        // 3. La ceinture murale.
+        guard payload.expiresAt > now else { return nil }
+
+        // 4. Le compteur continu, et le redémarrage.
+        let elapsed = clock.continuous() - payload.continuousReference
+        let counterRestarted = elapsed < -tolerance
+        let bootMoved =
             abs(clock.bootInstant().timeIntervalSince(payload.bootInstant)) > bootTolerance
 
-        switch kind.expiry {
-        case .sinceBoot:
-            // DEUX BORNES, ET LA PLUS COURTE GAGNE.
-            //
-            // L'uptime empêche de PROLONGER la fenêtre : reculer l'horloge dans
-            // les Réglages n'a aucune prise sur lui.
-            //
-            // L'horloge murale la BORNE : sans elle, un redémarrage remettait
-            // l'uptime à zéro, et l'entrée redevenait valide pour trente
-            // minutes de plus dès que l'appareil avait retrouvé le même uptime
-            // qu'à l'écriture. Un téléphone éteint puis rallumé rouvrait
-            // l'espace parent sans code (audit du 2026-12-07).
-            //
-            // Et le redémarrage referme, ce qui est la lettre de l'ADR 0050.
-            if rebooted { return nil }
-            guard payload.expiresAt > now else { return nil }
-            if uptimeElapsed > kind.lifetime { return nil }
-
-        case .wallClock:
-            guard payload.expiresAt > now else { return nil }
-
-            let wallElapsed = now.timeIntervalSince(payload.writtenAt)
-            if rebooted {
-                // Le recoupement n'est plus calculable ; reste le contrôle
-                // grossier : une horloge placée AVANT l'écriture ferme.
-                if wallElapsed + tolerance < 0 { return nil }
-            } else if wallElapsed + tolerance < uptimeElapsed {
-                // L'appareil a vécu plus longtemps que l'horloge ne le dit :
-                // elle a été reculée à la main.
-                return nil
-            }
+        if counterRestarted || bootMoved {
+            // UN REDÉMARRAGE. Les deux repères sont utiles : le compteur le
+            // voit tant qu'il n'a pas rattrapé sa valeur d'écriture, et
+            // `kern.boottime` le voit ensuite. Forger le second demande de
+            // régler l'horloge — et le contrôle 2 a déjà fermé ce chemin-là.
+            if kind.closesOnReboot { return nil }
         }
+
+        // PAS DE BORNE « écart du compteur > durée de vie » ICI, ET C'EST
+        // MESURÉ, pas supposé. Elle avait été écrite, puis retirée le
+        // 2026-12-08 : AUCUNE chronologie possible ne l'atteint.
+        //
+        //   - pour atteindre une durée de vie en écart de compteur sans que
+        //     l'échéance murale soit passée, il faudrait que l'horloge murale
+        //     ait pris du retard sur le temps réel — c'est-à-dire qu'on l'ait
+        //     reculée ;
+        //   - or un recul déplace `kern.boottime` d'autant (mesure du
+        //     2026-12-08), donc il est lu comme un redémarrage, et la marque
+        //     haute l'a déjà vu de son côté.
+        //
+        // La supprimer n'a fait rougir aucun test, et c'est le signe qu'on
+        // connaît : un verrou que rien ne peut atteindre est un verrou que
+        // personne ne peut auditer. La durée de vie est portée par l'échéance
+        // murale, que la marque haute rend infalsifiable.
 
         return payload.value
     }
@@ -420,16 +558,16 @@ public struct DeviceFlags: Sendable {
 
     private func set(_ kind: DeviceFlagKind, _ value: String, accountId: String) {
         let now = clock.now()
+        noteClock(now)
         let payload = DeviceFlagPayload(
             accountId: accountId,
             value: value,
             expiresAt: now.addingTimeInterval(kind.lifetime),
-            bootReference: clock.uptime(),
-            bootInstant: clock.bootInstant(),
-            writtenAt: now
+            continuousReference: clock.continuous(),
+            bootInstant: clock.bootInstant()
         )
         guard let data = try? JSONEncoder().encode(payload) else { return }
-        storage.write(kind, data)
+        storage.write(kind.slot, data)
     }
 
     public func setActiveChild(_ childId: String, accountId: String) {
@@ -441,8 +579,10 @@ public struct DeviceFlags: Sendable {
     }
 
     /// Un adulte vient de prouver qu'il tient le compte : le code ou le mot de
-    /// passe. La fenêtre de trente minutes s'ouvre.
+    /// passe. La fenêtre de trente minutes s'ouvre — et c'est le seul moment où
+    /// la marque haute de l'horloge peut redescendre (voir `resetHighWater`).
     public func unlockParentArea(accountId: String) {
+        resetHighWater(clock.now())
         set(.parentUnlocked, "ok", accountId: accountId)
     }
 
@@ -477,10 +617,17 @@ public struct DeviceFlags: Sendable {
         engageChildLock(accountId: accountId)
     }
 
-    /// La déconnexion, le changement de compte et la suppression du compte
-    /// effacent TOUT. Un oubli ici laisserait le verrou ouvert pour le compte
-    /// suivant sur le même appareil — c'est une faille, pas un détail.
+    /**
+     La déconnexion, le changement de compte et la suppression du compte
+     effacent TOUT. Un oubli ici laisserait le verrou ouvert pour le compte
+     suivant sur le même appareil — c'est une faille, pas un détail.
+
+     LA MARQUE HAUTE DE L'HORLOGE N'EST PAS EFFACÉE, et c'est le but de la
+     boucle sur `DeviceFlagKind.allCases` plutôt que sur `DeviceSlot`. Elle
+     décrit l'APPAREIL, pas le compte : l'effacer à la déconnexion donnerait à
+     n'importe qui le moyen de la remettre à zéro.
+     */
     public func clearAll() {
-        for kind in DeviceFlagKind.allCases { storage.remove(kind) }
+        for kind in DeviceFlagKind.allCases { storage.remove(kind.slot) }
     }
 }
