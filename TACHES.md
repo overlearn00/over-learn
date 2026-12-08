@@ -699,14 +699,36 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       borne murale **rougit** quand on supprime le garde qu'il couvre.
       (2) le comportement de `kern.boottime` quand on règle l'horloge
       **n'est pas mesuré** et rien n'a été corrigé : voir ci-dessous.
-- [ ] **I2 — à mesurer sur un APPAREIL RÉEL : `kern.boottime` et l'horloge.**
-      Deux scénarios de contournement du verrou dépendent d'un seul fait — ce
-      drapeau se déplace-t-il quand on règle l'heure à la main ? La mesure est
-      **impossible au simulateur** : un processus du simulateur lit le noyau de
-      l'**hôte** (`kern.boottime = 1795106336` des deux côtés, à la seconde).
-      Il faut un iPhone réel, ou changer l'horloge du Mac (mot de passe
-      administrateur). Addendum écrit dans l'ADR 0050, correctif non écrit
-      tant que la mesure manque.
+- [x] 2026-12-08 — **`kern.boottime` mesuré, et le constat 2 corrigé.**
+      Ibrahima a reculé l'horloge du Mac de dix minutes et relevé les trois
+      valeurs : le `boottime` a reculé de **647 s** (les 600 du réglage plus
+      les 47 que `date` remet à zéro). Donc **il suit l'horloge murale** : ce
+      n'est pas une mesure du démarrage, mais « l'heure actuelle moins le temps
+      écoulé », recalculée à chaque réglage.
+      **Ce que ça a changé** : la détection de redémarrage comparait deux
+      horodatages muraux, tous deux sous la main de l'enfant. La parade est une
+      **marque haute de l'horloge** (la plus grande heure murale jamais vue sur
+      cet appareil, dans sa propre entrée de Trousseau, par appareil et non par
+      compte), plus `mach_continuous_time()` comme second détecteur de
+      redémarrage — il ne se règle pas. `ProcessInfo.systemUptime` n'est plus
+      appelé : il ne comptait que le temps éveillé.
+      **Rejoué sur le code du 7 décembre avec les gestes qu'un vrai téléphone
+      permet, deux des quatre scénarios étaient réellement ouverts** (boottime
+      ramené à sa valeur ; drapeau de 30 jours reculé de 5 jours après un
+      redémarrage). Le troisième — recul d'une semaine puis sommeil — était
+      déjà fermé : la première preuve le croyait rouge parce qu'elle déplaçait
+      l'heure **sans** déplacer `kern.boottime`, un état qu'aucun téléphone ne
+      produit. Détail dans `docs/ios/etats-d-appareil.md`.
+      **Chaque garde est couvert** : supprimé un par un, chacun fait rougir au
+      moins un test. Une borne « écart du compteur > durée de vie » a été
+      écrite puis retirée — aucune chronologie ne l'atteint.
+- [ ] **I2 — le diagnostic de l'écran d'échec n'a pas encore été lu.**
+      L'application a été recompilée et relancée sur la Recette le 2026-12-08
+      avec l'instrumentation DEBUG qui nomme l'appel et le SQLSTATE : elle est
+      revenue à l'écran **« Se connecter »**, la session ayant été perdue à la
+      réinstallation. Aucun agent ne tape de mot de passe. Il faut qu'Ibrahima
+      se connecte dans le simulateur ; l'écran dira alors lui-même laquelle des
+      trois hypothèses sur le P0002 est la bonne.
 - [ ] **I2 — ce qui attend Ibrahima** : (0) **la capture web du tableau de bord
       parent manque** : la seule capture de `/espace-parent` montre la porte du
       code, donc la planche de parité de cet écran n'est pas une comparaison.

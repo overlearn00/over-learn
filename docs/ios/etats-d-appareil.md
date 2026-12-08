@@ -30,11 +30,12 @@ Un drapeau est **fermé** (lu comme absent) dans quatre cas, et la lecture elle
 seule décide : absent ; écrit pour un **autre compte** ; **échu** ; ou
 **incohérent** avec l'horloge. La tolérance est d'une seconde partout.
 
-L'échéance ne se mesure pas sur la même horloge selon le drapeau, et c'est la
-section « Deux horloges » plus bas qui dit pourquoi : un enfant qui recule
-l'horloge de l'iPhone ne gagne **rien** sur l'espace parent, et **referme** les
-deux drapeaux de trente jours. En cas de doute sur l'heure, on redemande le
-code.
+Les quatre contrôles sont les **mêmes pour les trois drapeaux** depuis le
+2026-12-08, et la section « Trois horloges » plus bas dit pourquoi : un enfant
+qui recule l'horloge de l'iPhone ne gagne **rien**, et **referme** tout ce qui
+est posé. Seule différence : un redémarrage ferme l'espace parent et laisse
+vivre les deux drapeaux de trente jours. En cas de doute sur l'heure, on
+redemande le code.
 
 ## Le tableau des transitions
 
@@ -83,68 +84,140 @@ l'écran, il se voyait en cherchant la ligne qui aurait dû exister ici.
 | 30 minutes d'appareil allumé | — | — | **fermé** | — |
 | 30 jours passés | — | **fermé** | **fermé** | **fermé** |
 
-## Deux horloges, et pourquoi elles ne sont pas la même
+## Trois horloges, et celle qui ne se règle pas
 
-Corrigé le **2026-12-03**, puis **re-corrigé le 2026-12-07** — la première
-version fermait un trou en en ouvrant un plus large. Les deux sont décrits ici,
-parce que le second est le genre d'erreur qu'on refait.
+Corrigé le **2026-12-03**, **re-corrigé le 2026-12-07**, puis **mesuré le
+2026-12-08**. Les trois versions sont décrites ici, parce que les deux
+premières sont le genre d'erreur qu'on refait — et parce que la troisième a
+démoli une phrase que le code affirmait sur lui-même.
 
-### Le verrou parental répond à DEUX bornes, et la plus courte gagne
+### Ce qui a été mesuré le 8 décembre
 
-**L'uptime empêche de prolonger.** L'horloge murale se règle à la main dans les
-Réglages, et il suffisait de la reculer **sans franchir l'instant de
-l'écriture** pour repartir :
+Ibrahima a reculé l'horloge de son Mac de dix minutes, lu `kern.boottime` avant,
+pendant et après, puis remis l'heure (écart résiduel avec `time.apple.com` :
+−0,0001 s).
 
-- 10 h 00 — le code est tapé. Échéance : 10 h 30.
-- 10 h 25 — l'enfant ramène l'horloge à 10 h 05.
-- 10 h 05 est encore **après** 10 h 00, donc le contrôle « l'horloge a-t-elle
-  reculé avant l'écriture ? » se taisait. Le verrou repartait pour vingt-cinq
-  minutes, **autant de fois qu'on voulait**.
+```
+AVANT    { sec = 1795106336 }   Thu Nov 19 17:38:56 2026
+PENDANT  { sec = 1795105689 }   Thu Nov 19 17:28:09 2026
+APRES    { sec = 1795106336 }   Thu Nov 19 17:38:56 2026
+```
 
-**L'échéance murale, elle, borne tout.** La première correction l'avait
-retirée, en croyant l'uptime suffisant. Il ne l'était pas : l'uptime **repart de
-zéro** à chaque démarrage, donc il repasse par la valeur enregistrée à
-l'écriture, et là l'entrée redevenait valide pour trente minutes de plus.
+Le `boottime` a reculé de **647 secondes** : les 600 du réglage, plus les 47
+perdues parce que `date` remet les secondes à zéro. Conclusion :
 
-- le parent tape le code dix minutes après un démarrage ;
-- l'enfant éteint le téléphone — **éteindre ne demande aucun code** — et le
-  rallume ;
-- dix minutes plus tard il ouvre l'application et touche « espace parent » :
-  c'était **ouvert, sans code**. Et le même enchaînement arrive tout seul : un
-  téléphone rangé quinze jours puis rallumé rouvrait l'espace parent.
+> **`kern.boottime` n'est pas une mesure du démarrage. C'est « l'heure actuelle
+> moins le temps écoulé », RECALCULÉE à chaque réglage de l'horloge.**
 
-Les deux bornes sont donc en ET, et c'est la plus courte qui ferme.
+Donc la détection de redémarrage d'avant comparait **deux horodatages muraux**,
+c'est-à-dire deux valeurs que l'enfant règle lui-même dans les Réglages. Il
+redémarre, attend que le temps écoulé porte la bonne valeur, règle l'horloge, et
+`kern.boottime` retombe sur l'ancien : le code conclut « pas de redémarrage ».
 
-### Le redémarrage se détecte par `kern.boottime`, et pas autrement
+### Les trois repères, et ce que chacun vaut
 
-L'instant de démarrage du système est écrit dans la charge et comparé à la
-lecture, à cinq secondes près : différent → fermé. C'est la lettre de l'ADR
-0050, et c'est la seule mesure qui ne revienne jamais sur ses pas.
+| Repère                         | Se règle ?       | Compte le sommeil ? | Au redémarrage |
+| ------------------------------ | ---------------- | ------------------- | -------------- |
+| Horloge murale (`Date()`)      | **oui**          | oui                 | continue       |
+| `kern.boottime`                | **oui** (mesuré) | —                   | change         |
+| `mach_continuous_time()`       | **non**          | oui                 | repart de zéro |
+| ~~`ProcessInfo.systemUptime`~~ | non              | **non**             | repart de zéro |
 
-**Ne pas remplacer par `now - uptime`.** `ProcessInfo.systemUptime` compte le
-temps **éveillé**, pas le temps écoulé : chaque mise en veille creuse l'écart
-entre les deux. Un verrou qui s'y fierait se refermerait à chaque fois que
-l'écran s'éteint, et le parent retaperait son code toute la journée.
+`systemUptime` n'est plus appelé : il ne compte que le temps **éveillé**, donc
+une nuit de veille ne consommait pas la fenêtre de trente minutes. C'est
+`mach_continuous_time` qui l'a remplacé — même catégorie au manifeste de
+confidentialité (`NSPrivacyAccessedAPICategorySystemBootTime`, raison 35F9.1).
 
-Même raison pour l'autre moitié : **les trente minutes d'uptime sont du temps
-éveillé**. Un téléphone posé sur la table en veille ne les consomme pas — ce
-qui, seul, laisserait la fenêtre ouverte bien plus de trente minutes de temps
-réel. C'est l'échéance murale qui ferme ce cas-là. Encore les deux bornes.
+### La parade : la marque haute de l'horloge
 
-### Les deux drapeaux de trente jours gardent l'horloge murale
+La plus grande heure murale jamais vue sur **cet appareil**, dans sa propre
+entrée de Trousseau. À chaque lecture, l'heure lue est comparée à elle : si elle
+lui est antérieure, **l'horloge a reculé**, et aucun drapeau ne vaut plus rien.
 
-Ils doivent survivre à un redémarrage : un uptime qui repart de zéro les
-effacerait tous les soirs. Ce qui les protège est un **recoupement** — si le
-temps écoulé sur l'horloge est nettement inférieur au temps écoulé sur l'uptime,
-l'horloge a été reculée, et le drapeau se referme. Après un redémarrage, ce
-recoupement n'est plus calculable et on retombe sur l'horloge seule. C'est
-acceptable, et l'ADR 0050 le dit déjà : ces deux drapeaux gardent un **usage**,
-pas une donnée — les forger ne fait approcher aucune donnée de plus, la RLS les
-tient.
+Pourquoi elle tient là où les autres cèdent : elle ne compare pas deux
+horodatages **entre eux** — elle compare l'heure lue à une trace. Un recul se
+voit, quel que soit le repère que le recul a servi à forger.
 
-C'est aussi pourquoi un redémarrage **ne referme pas** le marqueur « un enfant a
-eu la main » : le refermer là le rendait effaçable par un simple redémarrage,
-l'inverse de ce qu'il garde.
+Trois précisions, et c'est là qu'on se trompe :
+
+1. **Dans le Trousseau**, comme les drapeaux : un `UserDefaults` s'édite.
+2. **Pas réécrite à chaque lecture** : seulement quand l'heure dépasse la marque
+   d'une minute, sinon chaque affichage écrirait dans le Trousseau. Le prix est
+   dit franchement : un recul de moins d'une minute reste invisible, et il
+   rapporte une minute.
+3. **Par appareil, pas par compte.** Elle vit hors de `DeviceFlagKind.allCases`,
+   donc `clearAll()` ne l'efface pas : sinon il suffirait de se déconnecter pour
+   la remettre à zéro.
+
+**Et une sortie de secours, sans laquelle la parade serait un piège.** Une
+horloge franchement fausse — téléphone neuf, pile vide, retour de voyage —
+placerait l'heure sous la marque et refermerait tout, indéfiniment : le parent
+retaperait son code en boucle sans jamais entrer. Seul `unlockParentArea` peut
+rabaisser la marque, et seulement parce que la **base** vient de vérifier le
+code ou le mot de passe. Choisir un profil, lui, ne la rabaisse pas : un enfant
+déclenche ce chemin-là en touchant un prénom.
+
+### Le redémarrage se détecte par DEUX repères, et il faut les deux
+
+- **L'écart négatif du compteur continu.** Il repart de zéro au redémarrage, et
+  aucun réglage ne l'atteint. Mais il ne voit plus rien dès qu'il a **rattrapé**
+  sa valeur d'écriture : l'enfant n'a qu'à attendre.
+- **`kern.boottime` différent.** Il prend le relais après, parce qu'il change à
+  chaque démarrage. Mais il se forge en réglant l'horloge — ce que la marque
+  haute surveille.
+
+Aucun des deux seul ; les deux ensemble, chacun couvrant le trou de l'autre.
+
+**Conséquence à connaître** : `kern.boottime` suivant l'horloge, tout réglage de
+plus de cinq secondes se lit comme un redémarrage et **referme la fenêtre de
+trente minutes**. Un parent qui change l'heure retape son code. C'est le prix,
+et il est accepté.
+
+### Ce qui porte la durée de vie, et ce qui ne la porte pas
+
+**L'échéance murale**, pour les trois drapeaux, et elle seule. Elle le peut
+parce que la marque haute rend l'horloge infalsifiable — ce qui n'était pas le
+cas avant le 8 décembre, et c'est pourquoi la version d'avant faisait porter
+l'échéance par des horloges différentes selon le drapeau.
+
+Une borne « écart du compteur supérieur à la durée de vie » a été écrite puis
+**retirée** : aucune chronologie possible ne l'atteint. Pour y arriver il
+faudrait que l'horloge murale ait pris du retard sur le temps réel, c'est-à-dire
+qu'on l'ait reculée — et un recul déplace `kern.boottime` (donc redémarrage) et
+se voit à la marque. La supprimer ne faisait rougir aucun test : c'est le signe
+qu'on connaît. Un verrou que rien ne peut atteindre est un verrou que personne
+ne peut auditer.
+
+### Les deux drapeaux de trente jours
+
+Ils doivent survivre à un redémarrage : les refermer là rendrait le marqueur
+« un enfant a eu la main » effaçable par un simple redémarrage, l'inverse de ce
+qu'il garde. C'est la **seule** différence entre les deux familles
+(`DeviceFlagKind.closesOnReboot`) ; tout le reste — marque haute, échéance
+murale — leur est commun.
+
+Le recoupement d'avant — temps mural contre temps d'éveil — n'était plus
+calculable après un redémarrage, et c'est par ce trou qu'un recul de cinq jours
+passait.
+
+### Les deux trous d'avant, et lesquels étaient réels
+
+Rejoués sur le code du 7 décembre, avec les gestes qu'un vrai téléphone permet
+(régler l'horloge déplace **aussi** `kern.boottime`) :
+
+| Scénario                                                   | Code du 7 déc. |
+| ---------------------------------------------------------- | -------------- |
+| Redémarrage puis `kern.boottime` ramené à sa valeur        | **ouvert**     |
+| Drapeau de 30 jours, recul de 5 jours après un redémarrage | **ouvert**     |
+| Horloge reculée d'une semaine puis dix heures de sommeil   | fermé          |
+| Redémarrage ordinaire (non-régression)                     | fermé          |
+
+Le troisième n'était **pas** un trou, contrairement à ce qu'on a d'abord écrit :
+reculer l'horloge déplaçait `kern.boottime`, donc le code lisait un redémarrage
+et fermait. Le premier essai de preuve le croyait rouge parce qu'il déplaçait
+l'heure **sans** déplacer `kern.boottime` — un état qu'aucun téléphone ne peut
+produire. C'est exactement le reproche que la suite de tests avait reçu, refait
+en voulant y répondre.
 
 ## Les cinq points que le tableau tranche
 
