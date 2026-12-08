@@ -81,3 +81,5 @@ Next.js est une couche de présentation : rendu, formulaires, appels. Pas de cal
 - Tests de sécurité en **pgTAP** : ils tentent l'accès interdit et vérifient l'échec.
 - La CI doit **échouer** sur : couleur en dur, texte en dur, propriété physique, table sans RLS, drift des tokens ou du fallback fr, contraste sous AA.
 - Commits en anglais, impératif, portée courte (`feat(tokens): ...`).
+- **Tout passe par une pull request, la documentation comprise.** Aucune poussée directe sur `main`, par personne, depuis aucune session. Un commit de doc poussé sans PR ne rencontre aucune barrière : c'est ainsi que `main` est resté rouge trois commits sans que rien ne le dise, et que `migrate` et `deploy` ont été sautés à chaque fusion (le 2026-12-08).
+- **Rien n'est branché chez un tiers sans l'accord écrit d'Ibrahima**, même quand un ADR dit de le faire : un ADR enregistre une décision, il ne la prend pas. Xcode Cloud, Vercel, App Store Connect, Stripe, un nom de domaine — l'accord d'abord.

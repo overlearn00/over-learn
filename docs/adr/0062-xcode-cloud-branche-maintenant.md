@@ -3,6 +3,12 @@
 **Date :** 2026-12-03 · **Statut :** accepté, **bloqué sur une décision produit**
 **Phase :** après I1, pendant I2
 
+> **RIEN N'EST BRANCHÉ À CE JOUR (2026-12-08).** Le titre de cet ADR dit
+> « maintenant » ; c'était l'intention de la session qui l'a écrit, pas une
+> décision d'Ibrahima. Brancher Xcode Cloud engage un compte Apple et du temps
+> de machine payé : la décision est la sienne, et elle attend son accord écrit.
+> Aucune session ne connecte quoi que ce soit avant.
+
 ## Contexte
 
 [ADR 0054](0054-ci-ios-job-filtre-puis-xcode-cloud.md) a tranché : **aucun job
