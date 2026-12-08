@@ -840,9 +840,14 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       (`testLaFenetreSeRefermeAuRetourAuPremierPlan`) écrit de nouveaux appels
       XCUITest, donc le prochain journal donnera un nombre plus grand. C'est la
       proportion qui compte, pas le nombre.
-- [ ] **I2 — la recette réelle du 2026-12-08, et le compte qui manque.** Quatre
-      points mesurés dans la nuit, à garder parce que personne d'autre ne les
-      sait. Relevés par la session de pilotage (`local_412f0367`) sur l'appareil
+- [x] 2026-12-08 — **I2 — la recette réelle, et le compte qui manque. TRANCHÉ :
+      ni le déclencheur, ni la ligne `parents`.** La cause était le **trousseau**
+      (voir l'entrée « le trousseau refusé » plus bas). Les quatre relevés de la
+      nuit restent ici parce qu'ils sont exacts et que personne d'autre ne les
+      sait — mais l'hypothèse qu'ils posaient en (3 bis) est **fausse** : le
+      compte neuf échouait lui aussi, et pour une raison qui n'était dans aucune
+      des deux branches.
+      Les quatre relevés, tels qu'ils ont été pris. Relevés par la session de pilotage (`local_412f0367`) sur l'appareil
       `C09D4DD3`, et inscrits ici tels qu'elle les a donnés.
       **(1) L'application a bien parlé à la Recette réelle.** Arguments de
       lancement relevés avec `lstart` : `Tue Dec 8 03:12:04 2026`, **aucun
@@ -879,6 +884,58 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       (binaire du 2026-12-08 03:19:21), personne ne l'a vue écrire. La
       commande, le jour où l'écran échouera de nouveau :
       `log show --last 10m --predicate 'subsystem == "fr.overlearn.diagnostic"' --info`
+- [x] 2026-12-08 — **LE TROUSSEAU REFUSÉ : la cause, mesurée, du défaut ouvert
+      depuis le 2026-12-07** (`f2dc6bf`). `securityd` écrivait, à chaque
+      lancement, une ligne et une seule :
+      `Overlearn[24369] copy_matching Error Code=-34018 "Client has neither
+      application-identifier nor keychain-access-groups entitlements"`.
+      La cible n'avait **aucun droit** (`adhoc, linker-signed`,
+      `TeamIdentifier=not set`). Conséquence en chaîne : `supabase-swift` ne
+      pouvait ni écrire ni relire la session ; `client.session` levait ;
+      `accessToken()` rendait `nil` ; `ParentGateway.authorised()` refusait avec
+      la clé générique — **juste après une connexion qui, elle, avait réussi**.
+      Deux comptes, deux lancements, la même ligne (03:26:52 et 04:00:46).
+      Correctif : `apps/ios/Overlearn/Overlearn.entitlements` +
+      `CODE_SIGN_ENTITLEMENTS` dans `project.yml`, `.xcodeproj` régénéré. Après :
+      **0** erreur `-34018`, **0** refus au journal.
+      **À retenir au-delà du correctif** : les trois drapeaux d'appareil de
+      l'ADR 0050 (`activeChild`, `parentUnlocked`, `childLock`) vivent dans le
+      même trousseau. Ils étaient donc morts eux aussi. **Toute recette du
+      verrou parental menée sur une build antérieure ne prouvait rien.**
+      L'instrumentation du 2026-12-08 (point 4 de l'entrée précédente) a enfin
+      écrit, et c'est elle qui a désigné le site du refus.
+- [x] 2026-12-08 — **I2 point 1 — recette réelle contre la Recette, parcours
+      complet** : `docs/recette-i2-ios-2026-12-08.md`, douze captures dans
+      `docs/screens/recette-i2-ios/`. Compte `ios.recette@test.overlearn.fr`,
+      mot de passe saisi par Ibrahima. Consentement, code parental, création et
+      modification d'un enfant (CP → CM1 → CM2), « Qui joue ? », mode enfant,
+      suppression d'enfant avec mauvais puis bon code : **tout passe**.
+      **Le verrou parental de l'ADR 0050 est vérifié de bout en bout pour la
+      première fois sur un vrai backend** : mode enfant → « Espace parent »
+      redemande le code, avec la phrase exacte de l'ADR à l'écran.
+      **Onze constats**, dont trois graves, tous avec leur cause au fichier et
+      à la ligne : le clavier numérique jeté sur les champs secrets, iOS qui
+      propose d'enregistrer le code parental (donc de le remplir
+      automatiquement pour l'enfant), et un parent sans enfant qui ne peut plus
+      ni se déconnecter ni supprimer son compte. **C1, C2 et C8 ont un seul
+      fichier pour cause** : `TokenField`, dans `apps/ios/Overlearn/Components.swift`.
+- [ ] **I2 — finir la suppression du compte jetable.** Les quatre garde-fous du
+      client passent ; la base refuse avec **OL004 (« connexion de moins de 300
+      secondes »)**, ce qui est le bon comportement. Reprendre demande de
+      toucher « Me reconnecter maintenant » puis **de taper le mot de passe** :
+      aucun agent ne le fait (`apps/ios/Config/Local.xcconfig`). **Reste donc à
+      vérifier, en trente secondes, par Ibrahima** : que `delete_account`
+      efface bien tout en cascade. Le compte `ios.recette@test.overlearn.fr`
+      existe toujours sur la Recette, avec un enfant « QA » créé pour sortir du
+      piège du constat C3.
+- [ ] **Décisions d'Aïda issues de la recette I2** (rien ne bouge sans elle) :
+      (a) il manque une **troisième teinte de piste** pour l'anneau Maths —
+      `subject.c.track-bg` pointe aujourd'hui sur une **surface**
+      (`tokens.json:571`), d'où l'anneau plein indigo sur une matière « Pas
+      encore commencé » ; la charte v2 n'a pas cette teinte, et on n'invente
+      pas de couleur. (b) « Pour confirmer, saisissez **SUPPRIMER** » demande
+      d'écrire un mot en capitales, contre les règles dys — le texte est dans
+      `ui_strings`, donc la barrière CI `lisibilite-dys` ne le voit pas.
 - [x] 2026-12-08 — **`ParentAreaUITests` : 13 tests, 0 échec**, vérifié dans le
       bundle de résultats (`Test-Overlearn-2026.12.08_3-37-32.xcresult`) et non
       sur la seule sortie console. La classe ENTIÈRE a tourné, et c'était le
