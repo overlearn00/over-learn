@@ -726,16 +726,18 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       au-dessus de la marque », et l'avoir retirée parce qu'aucun test ne
       rougissait était le renversement exact de la leçon de la veille.
 - [ ] **iOS — 416 avertissements de concurrence dans la suite d'interface, à
-      trancher hors I2** (relevé le 2026-12-08, comptés sur le journal de
-      `xcodebuild test`). 414 sur 416 sont de la même famille : les méthodes
+      trancher hors I2** (demandé par la session d'audit de I2
+      (`local_76edf70c`) le 2026-12-08, comptes **recomptés ici** sur le
+      journal de `xcodebuild test` avant d'être écrits — aucun chiffre n'est
+      recopié). 414 sur 416 sont de la même famille : les méthodes
       XCUITest sont isolées au `MainActor`, les classes de test ne le sont pas.
       Les sept plus nombreux : 102 `tap()`, 52 `exists`, 40 `subscript(_:)`,
       32 `waitForExistence(timeout:)`, 28 `staticTexts`, 20 `launchArguments`,
       18 `element(boundBy:)`, 10 `secureTextFields`. Les deux restants ne sont
       pas de la concurrence (`AppIntents.framework` absent).
-      **Attention à la raison invoquée, elle est fausse** : il ne s'agit PAS
-      d'avertissements « du mode Swift 5 qui deviendront des erreurs en
-      Swift 6 ». La cible est **déjà** compilée en `-swift-version 6` avec
+      **La raison donnée avec la demande était fausse, vérification faite** :
+      il ne s'agit PAS d'avertissements « du mode Swift 5 qui deviendront des
+      erreurs en Swift 6 ». La cible est **déjà** compilée en `-swift-version 6` avec
       `SWIFT_STRICT_CONCURRENCY: complete` (`project.yml:41-44`), et elle
       compile. Ce qui les transformerait en erreurs est
       `SWIFT_TREAT_WARNINGS_AS_ERRORS` passé à `true` (il est à `false`), ou un
