@@ -312,3 +312,8 @@ Deux changements :
 La leçon généralise celle de la section précédente : dans un workflow où un job
 peut être sauté volontairement, **aucun job en aval ne doit laisser `success()`
 décider à sa place**.
+
+Reste l'autre moitié du problème : rien n'était rouge pendant ces quatre
+fusions, et les 143 parcours Playwright ne pouvaient pas le voir — ils jouent le
+web et la base du même commit. C'est l'objet de l'ADR 0060, qui ajoute un test
+de fumée après le déploiement.

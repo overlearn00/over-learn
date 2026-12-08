@@ -29,6 +29,7 @@
     "content-schema:build": "pnpm --filter @over-learn/content-schema run build",
     "db:schema-drift": "node scripts/check-content-schema-drift.mjs",
     "e2e:webhook": "pnpm --filter @over-learn/web exec playwright test --config playwright.webhook.config.ts",
+    "fumee": "pnpm --filter @over-learn/web exec playwright test --config playwright.fumee.config.ts",
     "lighthouse": "pnpm --filter @over-learn/web run e2e:lighthouse"
   },
   "devDependencies": {

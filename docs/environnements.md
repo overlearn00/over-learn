@@ -306,6 +306,34 @@ lisibles, même par leur auteur.
 | `VERCEL_ORG_ID`         | Vercel → Team Settings → General → _Team ID_.                                                                                                                                                    |
 | `VERCEL_PROJECT_ID`     | Vercel → projet `over-learn` → Settings → General → _Project ID_.                                                                                                                                |
 
+#### Trois secrets de plus, pour le test de fumée
+
+Le job `fumee` de `Recette` joue deux parcours sur le site **réellement en
+ligne**, après le déploiement : supprimer un profil enfant, et enregistrer une
+préférence de lecture. Ce sont les deux gestes que les lots 1 à 3 ont déplacés
+en Postgres, et les deux qui sont restés cassés quatre fusions durant sans que
+rien ne devienne rouge (ADR 0060).
+
+| Secret                  | Quelle valeur                                                                           |
+| ----------------------- | --------------------------------------------------------------------------------------- |
+| `FUMEE_PARENT_EMAIL`    | L'adresse de la famille de test **jetable**, celle de `docs/brief-recette-manuelle.md`. |
+| `FUMEE_PARENT_PASSWORD` | Son mot de passe.                                                                       |
+| `FUMEE_PARENT_PIN`      | Son code parental (4 à 6 chiffres).                                                     |
+
+Jamais un compte réel, et jamais le compte d'Ibrahima : le test crée un enfant,
+écrit dessus, puis le supprime. Il ne touche aucune donnée qu'il n'a pas écrite
+lui-même, et le profil qu'il crée porte `[QA]` dans son prénom.
+
+**Le compte doit avoir une place libre** dans sa limite de profils enfants,
+sinon le bouton « Ajouter un enfant » n'existe pas et le job échoue en le
+disant.
+
+Tant que les trois ne sont pas posés, `fumee` **échoue** à chaque fusion, en
+nommant ceux qui manquent. Ce n'est pas une négligence : un job qui se dérobe en
+silence est exactement ce qui a laissé passer le défaut du 2026-12-02. Un échec
+de `fumee` ne défait rien — la base est migrée et l'application est en ligne ;
+c'est une alarme, pas une barrière.
+
 Une fois les six posés : onglet **Actions** → workflow **Recette** → _Run
 workflow_. Il doit passer les trois jobs de CI, afficher « Migrations à
 appliquer » (vide si tout est déjà en place), puis déployer.

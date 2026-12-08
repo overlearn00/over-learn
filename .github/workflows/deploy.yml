@@ -321,3 +321,95 @@ jobs:
           done
           echo "::error::Déploiement toujours « $state » après dix minutes."
           exit 1
+
+  # ---------------------------------------------------------------------------
+  # TEST DE FUMÉE — les deux gestes, sur le site RÉELLEMENT en ligne.
+  #
+  # Ce job existe parce que la CI ne pouvait pas voir le défaut du 2026-12-02.
+  # Ses 143 parcours jouent le web et la base DU MÊME commit sur une base
+  # jetable : ils prouvent que le code est cohérent avec lui-même. Ici, la base
+  # vient d'être migrée et l'application vient d'être déployée — deux versions
+  # qui doivent se parler. C'est cette frontière, et elle seule, qu'on vérifie.
+  #
+  # Deux gestes, choisis parce que les lots 1 à 3 les ont déplacés en Postgres
+  # et que ce sont exactement les deux qui étaient cassés en ligne : supprimer
+  # un profil enfant (`delete_child`), enregistrer une préférence de lecture
+  # (`set_reading_preferences`). Le second ne dit RIEN à l'écran quand il
+  # échoue — l'enregistrement part sans attendre la réponse.
+  #
+  # Il tourne APRÈS `deploy`, jamais avant : vérifier l'ancienne version ne dit
+  # rien de la nouvelle. Et son `if` est écrit en entier, pour la raison même
+  # que ce fichier vient de corriger.
+  #
+  # TROIS SECRETS, à créer par Ibrahima (docs/environnements.md) :
+  # `FUMEE_PARENT_EMAIL`, `FUMEE_PARENT_PASSWORD`, `FUMEE_PARENT_PIN` — ceux de
+  # la famille de test JETABLE, jamais d'un compte réel. Le test crée l'enfant
+  # qu'il supprime : il ne touche aucune donnée qu'il n'a pas écrite.
+  #
+  # UN ÉCHEC ICI NE DÉFAIT RIEN. La base est migrée, l'application est en
+  # ligne : le job est une ALARME, pas une barrière. Il dit « la base et
+  # l'application ne se parlent plus », et c'est tout ce qu'on lui demande.
+  # ---------------------------------------------------------------------------
+  fumee:
+    needs: deploy
+    if: ${{ !cancelled() && needs.deploy.result == 'success' }}
+    runs-on: ubuntu-latest
+    # Un parcours, pas une suite. Au-delà du quart d'heure, c'est le site qui ne
+    # répond pas.
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      # Les secrets manquants sont une ERREUR, pas un saut.
+      #
+      # C'est la leçon du défaut que cette PR corrige : un job qui se dérobe en
+      # silence finit par ne plus jamais tourner, et rien n'est rouge pour le
+      # dire. Tant que les trois secrets ne sont pas posés, cette alarme sonne.
+      - name: Les trois secrets sont-ils posés ?
+        env:
+          EMAIL: ${{ secrets.FUMEE_PARENT_EMAIL }}
+          MOT_DE_PASSE: ${{ secrets.FUMEE_PARENT_PASSWORD }}
+          CODE: ${{ secrets.FUMEE_PARENT_PIN }}
+        run: |
+          set -uo pipefail
+          manquants=''
+          [ -n "$EMAIL" ] || manquants="$manquants FUMEE_PARENT_EMAIL"
+          [ -n "$MOT_DE_PASSE" ] || manquants="$manquants FUMEE_PARENT_PASSWORD"
+          [ -n "$CODE" ] || manquants="$manquants FUMEE_PARENT_PIN"
+          if [ -n "$manquants" ]; then
+            echo "::error::Secrets absents :$manquants. Ce sont les identifiants de la famille de test jetable (docs/environnements.md). Sans eux, les deux parcours cassés en ligne ne sont vérifiés par personne."
+            exit 1
+          fi
+          echo 'Les trois secrets sont posés.'
+
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 12.16.1
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Navigateur de test
+        run: pnpm --filter @over-learn/web exec playwright install --with-deps chromium
+
+      # Aucune clé Supabase ici, ni publique ni secrète : le test ne voit que ce
+      # qu'un parent voit, par l'interface du site en ligne.
+      - name: Les deux gestes, sur le site en ligne
+        env:
+          FUMEE_BASE_URL: https://over-learn.vercel.app
+          FUMEE_PARENT_EMAIL: ${{ secrets.FUMEE_PARENT_EMAIL }}
+          FUMEE_PARENT_PASSWORD: ${{ secrets.FUMEE_PARENT_PASSWORD }}
+          FUMEE_PARENT_PIN: ${{ secrets.FUMEE_PARENT_PIN }}
+        run: pnpm fumee
+
+      - name: Rapport Playwright (en cas d'échec)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rapport-fumee
+          path: apps/web/playwright-report
+          retention-days: 3
