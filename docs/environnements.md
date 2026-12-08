@@ -328,6 +328,32 @@ lui-même, et le profil qu'il crée porte `[QA]` dans son prénom.
 sinon le bouton « Ajouter un enfant » n'existe pas et le job échoue en le
 disant.
 
+##### Les poser : `scripts/fumee-setup.sh`, une seule fois
+
+```bash
+bash scripts/fumee-setup.sh
+```
+
+Le script demande le mot de passe du compte et le code parental, les lit sans
+les afficher, puis enchaîne : connexion à la Recette avec la **clé publiable**,
+consentement aux versions courantes des textes juridiques
+(`current_legal_version` puis `record_consent`), pose du code
+(`reset_parent_pin`, qui n'exige pas l'ancien quand la connexion a moins de cinq
+minutes), les trois `gh secret set`, et la relance de la dernière exécution de
+`Recette`. Il finit en disant si `fumee` est vert.
+
+Ce qu'il ne fait jamais : créer un compte, choisir un mot de passe, écrire une
+valeur sensible sur le disque ou dans l'historique, en passer une en argument de
+commande (`ps` les montre), toucher à la clé `service_role` ou ouvrir l'éditeur
+SQL. **Aucun agent ne connaît ces deux valeurs** : seul Ibrahima les tape.
+
+Si le compte n'existe pas, ou si son mot de passe est inconnu, le script
+s'arrête et dit quoi faire dans le tableau de bord Supabase — en cochant
+« Auto Confirm User », puisque `example.com` ne reçoit aucun courriel. Il faut
+aussi une **clé publiable de la Recette** dans l'environnement : celle
+d'`apps/web/.env.local` vise la base locale, et le script l'écarte en le disant
+plutôt que de produire un faux « mot de passe refusé ».
+
 Tant que les trois ne sont pas posés, `fumee` **échoue** à chaque fusion, en
 nommant ceux qui manquent. Ce n'est pas une négligence : un job qui se dérobe en
 silence est exactement ce qui a laissé passer le défaut du 2026-12-02. Un échec
