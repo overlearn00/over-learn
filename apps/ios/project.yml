@@ -72,6 +72,9 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(OVERLEARN_BUNDLE_ID)
+        # Sans droits, securityd refuse le trousseau (-34018) et la session
+        # Supabase ne survit pas a la connexion. Voir le fichier lui-meme.
+        CODE_SIGN_ENTITLEMENTS: Overlearn/Overlearn.entitlements
         INFOPLIST_FILE: Overlearn/Info.plist
         GENERATE_INFOPLIST_FILE: false
         # L'application est un lecteur et un cahier d'exercices : le portrait

@@ -44,6 +44,7 @@
 		0404D7821E19F875F1627B48 /* ParentFlowView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ParentFlowView.swift; sourceTree = "<group>"; };
 		3194AEFB552B6BD51E2A814F /* OverlearnApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OverlearnApp.swift; sourceTree = "<group>"; };
 		341ABDCBC35FBDF6B4D24124 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
+		35955920166770EAC1A5BF33 /* Overlearn.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Overlearn.entitlements; sourceTree = "<group>"; };
 		497DDF80A1D23BA25844D3AE /* Overlearn.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Overlearn.xcconfig; sourceTree = "<group>"; };
 		51C5CD5A93EFA65B056D6B43 /* OverlearnKit */ = {isa = PBXFileReference; lastKnownFileType = folder; name = OverlearnKit; path = OverlearnKit; sourceTree = SOURCE_ROOT; };
 		5B473FDF98716670206FC725 /* ChildrenViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChildrenViews.swift; sourceTree = "<group>"; };
@@ -106,6 +107,7 @@
 				D328B0F9EFDD024237544A7B /* Assets.xcassets */,
 				949ADF69CD80F6BE01210EB7 /* Components.swift */,
 				9976129127FA5FD25C09BDCD /* Info.plist */,
+				35955920166770EAC1A5BF33 /* Overlearn.entitlements */,
 				3194AEFB552B6BD51E2A814F /* OverlearnApp.swift */,
 				BBAD280AC59432ED97109A4B /* PrivacyInfo.xcprivacy */,
 				341ABDCBC35FBDF6B4D24124 /* RootView.swift */,
@@ -304,6 +306,7 @@
 			baseConfigurationReference = 497DDF80A1D23BA25844D3AE /* Overlearn.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = "";
+				CODE_SIGN_ENTITLEMENTS = Overlearn/Overlearn.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -427,6 +430,7 @@
 			baseConfigurationReference = 497DDF80A1D23BA25844D3AE /* Overlearn.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = "";
+				CODE_SIGN_ENTITLEMENTS = Overlearn/Overlearn.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
