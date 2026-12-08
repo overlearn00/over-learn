@@ -71,6 +71,17 @@ public struct OverlearnRequestFailure: Error, Sendable, Equatable {
         }
         #if DEBUG
             self.diagnostic = "\(appel) → \(nature)"
+            // L'ÉCRAN NE SUFFIT PAS. `diagnostic` ne s'affiche que si la vue
+            // qui a échoué le montre, et seulement pendant qu'on la regarde.
+            // Le journal, lui, se relit après coup — c'est ce qui manquait la
+            // nuit du 7 au 8 décembre.
+            OverlearnLog.failure(
+                call: appel,
+                code: (error as? PostgrestError)?.code,
+                message: (error as? PostgrestError)?.message
+                    ?? String(describing: type(of: error)),
+                hint: (error as? PostgrestError)?.hint,
+                details: (error as? PostgrestError)?.details)
         #else
             self.diagnostic = nil
         #endif
@@ -157,6 +168,14 @@ public final class SupabaseParentGateway: ParentGateway {
             // Pas de session : ce n'est pas une panne, c'est une déconnexion.
             // La clé est celle que la base emploierait (`insufficient_privilege`
             // -> générique), et l'écran racine ramènera à la connexion.
+            //
+            // CE CHEMIN NE REMPLIT PAS `diagnostic` : l'écran d'échec reste
+            // donc muet, et c'est l'un des deux candidats de la panne de la
+            // Recette. D'où la trace.
+            #if DEBUG
+                OverlearnLog.refusal(
+                    call: "authorised()", reason: "aucun jeton d'accès (session absente)")
+            #endif
             throw OverlearnRequestFailure(errorKey: OverlearnErrorKeys.generic)
         }
         return client.setAuth(token)
@@ -382,6 +401,10 @@ public final class SupabaseParentGateway: ParentGateway {
         // La fonction ne rend que 'ok' ; tout autre retour est une anomalie, et
         // se taire serait dire au parent que son code a changé alors que non.
         guard status == "ok" else {
+            #if DEBUG
+                OverlearnLog.refusal(
+                    call: "resetPin", reason: "reset_parent_pin a rendu « \(status) »")
+            #endif
             throw OverlearnRequestFailure(errorKey: OverlearnErrorKeys.generic)
         }
     }
@@ -401,6 +424,10 @@ public final class SupabaseParentGateway: ParentGateway {
 
     public func createChild(firstName: String, levelCode: String) async throws -> String {
         guard let parentId = await tokens.currentUserId() else {
+            #if DEBUG
+                OverlearnLog.refusal(
+                    call: #function, reason: "aucun identifiant d'utilisateur dans le jeton")
+            #endif
             throw OverlearnRequestFailure(errorKey: OverlearnErrorKeys.generic)
         }
         let client = try await authorised()
@@ -474,6 +501,10 @@ public final class SupabaseParentGateway: ParentGateway {
 
     public func updateProfile(displayName: String?, locale: String) async throws {
         guard let parentId = await tokens.currentUserId() else {
+            #if DEBUG
+                OverlearnLog.refusal(
+                    call: #function, reason: "aucun identifiant d'utilisateur dans le jeton")
+            #endif
             throw OverlearnRequestFailure(errorKey: OverlearnErrorKeys.generic)
         }
         let client = try await authorised()

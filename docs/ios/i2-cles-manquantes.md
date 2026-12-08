@@ -94,3 +94,56 @@ saisie, et c'est son texte qui compte.
 n'est pas un déploiement qui corrige un texte. La règle « rien qui exige un
 déploiement pour corriger un texte » vaut pour les corrections d'Aïda, et elles
 passent toujours par l'admin.
+
+---
+
+## Une SEPTIÈME clé manque, trouvée le 2026-12-08 devant la Recette
+
+**Ce n'est pas une clé absente de la base : c'est un écran écrit sans titre.** La
+nuance décide du remède, donc elle est mesurée avant d'être écrite.
+
+### L'écran, identifié et non deviné
+
+Ibrahima s'est connecté à la Recette le 2026-12-08 à 03:12. L'authentification
+a réussi ; l'écran SUIVANT a montré « Quelque chose n'a pas fonctionné »
+(`error.generic`) surmontant un bouton « Continuer » **flottant sur une page
+vide**.
+
+C'est `RouteFailureView` (`apps/ios/Overlearn/Parent/ParentFlowView.swift`), et
+l'identification tient à une mesure : `common.continue` n'est appelé qu'à **un
+seul endroit de toute l'application**, le bouton « réessayer » de cette vue.
+
+### Pourquoi la page est vide
+
+| Ce qu'on pouvait croire                   | Ce que le code dit                      |
+| ----------------------------------------- | --------------------------------------- |
+| une clé `ui_strings` manque à l'exécution | non : aucune clé de titre n'est appelée |
+| l'écran a échoué à charger son titre      | non : il n'y a rien à charger           |
+| l'écran a été écrit **sans titre**        | **oui**                                 |
+
+`RouteFailureView` est un `VStack` de trois éléments : le message d'erreur, le
+bouton, et le diagnostic DEBUG. Pas de `PageScaffold`, donc **aucun titre**.
+Les treize autres écrans du parcours parent passent tous par
+`PageScaffold(titleKey:)`. Cette vue et `LoadingView` sont les deux exceptions,
+et pour `LoadingView` c'est voulu — on ne titre pas une attente.
+
+### Ce qui manque, et ce qui n'a PAS été fait
+
+| Clé proposée          | Écran                                   | Texte                 |
+| --------------------- | --------------------------------------- | --------------------- |
+| `route.failure.title` | L'écran d'échec d'aiguillage, son titre | **à écrire par Aïda** |
+
+**Le nom de la clé est une proposition, pas une décision** : il suit la
+convention des clés existantes (`licences.title`, `staff.onWeb.title`), mais
+nommer une clé engage l'admin et c'est à arbitrer.
+
+**Rien n'a été branché, et c'est un écart assumé par rapport à la règle écrite
+plus haut** (« livrer l'écran avec la clé branchée »). Raison : une clé absente
+rend une **chaîne vide en Release**. Brancher `route.failure.title` aujourd'hui
+laisserait donc l'écran exactement aussi vide qu'il l'est, tout en donnant
+l'impression que le défaut est traité. Le brief d'Ibrahima dit qu'un build
+Release ne doit **jamais** montrer un titre vide : brancher avant que le texte
+existe irait contre ce qu'on vient de constater de nos yeux.
+
+Ordre à tenir, donc : **Aïda écrit le texte, puis on branche la clé.** Pas
+l'inverse.

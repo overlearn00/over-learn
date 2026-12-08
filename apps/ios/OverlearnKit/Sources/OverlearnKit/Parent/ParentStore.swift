@@ -106,6 +106,16 @@ public final class ParentStore {
             route = .failed(failure.errorKey)
             lastDiagnostic = failure.diagnostic
         } catch {
+            // LE TROU NOIR : une erreur qui n'est pas des nôtres donne
+            // `error.generic` ET `lastDiagnostic` nul, donc un écran qui ne
+            // dit rien, pas même en DEBUG. C'est le second candidat de la
+            // panne du 7 décembre, et sans cette trace il reste indiscernable
+            // du premier (la session absente).
+            #if DEBUG
+                OverlearnLog.failure(
+                    call: "loadRoute", code: nil,
+                    message: "erreur non enveloppée : \(String(describing: type(of: error)))")
+            #endif
             route = .failed(OverlearnErrorKeys.generic)
             lastDiagnostic = nil
         }
@@ -607,6 +617,12 @@ public final class ParentStore {
             errorKey = failure.errorKey
             return false
         } catch {
+            // Même trou noir que dans `loadRoute`, sur les gestes cette fois.
+            #if DEBUG
+                OverlearnLog.failure(
+                    call: "run", code: nil,
+                    message: "erreur non enveloppée : \(String(describing: type(of: error)))")
+            #endif
             errorKey = OverlearnErrorKeys.generic
             return false
         }

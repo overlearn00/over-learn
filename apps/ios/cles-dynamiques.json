@@ -61,6 +61,10 @@
       "pourquoi": "Identifiant d'entree du Trousseau (marque haute de l'horloge, par appareil et non par compte)."
     },
     {
+      "valeur": "fr.overlearn.diagnostic",
+      "pourquoi": "Sous-systeme os_log du journal de diagnostic (DiagnosticLog.swift, DEBUG uniquement), pas un texte d'interface. C'est ce qu'on passe a log show --predicate 'subsystem == ...' pour relire pourquoi un appel a echoue."
+    },
+    {
       "valeur": "fr.overlearn.locale",
       "pourquoi": "Clé UserDefaults de la langue retenue sur l'appareil."
     },
