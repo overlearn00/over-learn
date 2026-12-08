@@ -48,7 +48,8 @@ Lire `docs/brief-phase-0.md` pour le périmètre en cours, `TACHES.md` pour l'é
 - Les clients ne lisent que le contenu `published`.
 - Toute fonction `SECURITY DEFINER` : `set search_path = ''` + noms qualifiés (`public.x`).
 - La clé `service_role` **ne quitte jamais le serveur**. Aucune variable sensible sans préfixe `NEXT_PUBLIC_` lue côté client.
-- **Aucun agent ne stocke ni ne lit un identifiant, même temporairement** : ni mot de passe, ni code, ni jeton, dans aucun fichier, même en dehors du dépôt. Un mot de passe est choisi et tapé par Ibrahima, et aucun agent ne le connaît.
+  Un runner de CI est du côté serveur : il peut la lire par l'API Management, à la demande, masquée, et seulement dans les deux étapes qui en ont besoin — jamais par `GITHUB_ENV` (ADR 0065). Un navigateur, un appareil, le téléphone d'un parent, la machine d'Aïda : jamais.
+- **Aucun agent ne stocke ni ne lit un identifiant, même temporairement** : ni mot de passe, ni code, ni jeton, dans aucun fichier, même en dehors du dépôt. Un mot de passe est choisi et tapé par Ibrahima, et aucun agent ne le connaît. Cette règle porte sur les **identifiants d'un compte** : la clé de projet qu'un runner lit à la demande ci-dessus n'en est pas un, et le mot de passe d'un compte éphémère, tiré puis effacé dans la même exécution, n'est connu de personne (ADR 0065).
 - **Aucun analytics, aucune publicité, aucun traceur.**
 - Données enfant collectées : **prénom + niveau scolaire, rien d'autre**.
 - Consentement parental horodaté + version des CGU acceptée, stockés.

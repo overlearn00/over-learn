@@ -521,11 +521,18 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       `new RegExp(name)`, et `[QA]` y est une classe de caractères — vérifié en
       node, `new RegExp(prenom).test(prenom)` rend `false`. Le test de fumée a
       donc sa propre entrée en mode enfant, qui cherche une chaîne
-- [ ] **Poser les trois secrets du test de fumée** :
-      `FUMEE_PARENT_EMAIL`, `FUMEE_PARENT_PASSWORD`, `FUMEE_PARENT_PIN`, ceux de
-      la famille de test jetable, avec une place libre dans sa limite de profils
-      (`docs/environnements.md`). Tant qu'ils manquent, `fumee` échoue à chaque
-      fusion en les nommant — voulu, et sans effet sur la mise en ligne
+- [x] 2026-12-08 — **Les trois secrets du test de fumée n'existent plus**, et
+      il n'y a plus rien à poser. Décision d'Ibrahima : on ne lui demande plus
+      un mot de passe ni un code de test. La règle « aucun agent ne voit, ne
+      tape ni ne stocke un identifiant » est désormais tenue en **supprimant
+      l'objet à protéger** : le job crée le compte, s'en sert, puis l'efface, à
+      chaque exécution (ADR 0065). Mot de passe `openssl rand -hex 24`, code de
+      six chiffres tirés de `/dev/urandom`, les deux masqués ; clé secrète lue à
+      la demande par l'API Management avec le jeton que `migrate` possède déjà,
+      jamais écrite dans `GITHUB_ENV` ; nettoyage en `always()`, en cascade par
+      `parents.id references auth.users (id) on delete cascade`.
+      `scripts/fumee-setup.sh`, écrit une heure plus tôt pour qu'Ibrahima pose
+      ces secrets lui-même, est supprimé : il demandait encore une frappe
 - [ ] **Le test de fumée n'a jamais tourné pour de vrai** : les trois
       garde-fous de la configuration sont vérifiés (adresse absente, adresse
       refusée, test découvert sur l'adresse autorisée), et `lint`, `typecheck`,
