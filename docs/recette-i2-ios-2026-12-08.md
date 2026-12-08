@@ -65,6 +65,8 @@ correction : **0** erreur `-34018`, **0** refus au journal de diagnostic.
 | 9 | Suppression d'enfant, mauvais code `1111` → « Code incorrect. » | ✅ garde-fou serveur | `07` |
 | 10 | Suppression d'enfant, bon code | ⚠️ réussie **au deuxième essai** | — |
 | 11 | Suppression du compte jetable | ⛔ **non menée à terme** — voir § 3 | `09`, `10`, `11` |
+| 12 | Relance de l'app, session survivante | ✅ le correctif trousseau tient | — |
+| 13 | « Me reconnecter maintenant » | ⛔ **sans effet visible** — voir C0 | — |
 
 **Le point 8 est le résultat important de cette recette.** C'est la première
 fois que le verrou parental de l'ADR 0050 est vérifié de bout en bout sur un
@@ -79,9 +81,41 @@ mot SUPPRIMER tapé + code parental) puis une **quatrième** confirmation systè
 
 ---
 
-## 2. Les onze constats
+## 2. Les douze constats
 
 ### Grave
+
+**C0 — « Me reconnecter maintenant » ferme la session sans que l'écran bouge.**
+Le bouton est la seule sortie offerte au parent quand la base exige une
+connexion fraîche (C6). Touché : **rien ne change à l'écran**. Ni message, ni
+écran de connexion, ni retour. L'espace parent reste affiché comme si de rien
+n'était.
+
+La session, elle, **est bel et bien fermée** : relancer l'app ouvre sur
+« Se connecter ». L'app était donc **déconnectée côté serveur et connectée côté
+écran** — et toute action suivante échouerait sans que le parent comprenne.
+
+*Cause exacte*, `ParentStore.swift:577` :
+
+```swift
+public func signOutForFreshLogin() async {
+    try? await auth.signOut()
+    flags.clearAll()
+}
+```
+
+L'appel va **directement à la passerelle**, en contournant `AccountSession`.
+Or c'est `AccountSession.signOut()` (`AccountSession.swift:64`) qui pose
+`state = .signedOut`, et c'est cet état que l'app observe pour afficher l'écran
+de connexion. Le `try?` avale en plus l'échec éventuel.
+
+Conséquence pratique : **le parcours de suppression de compte n'a aucune
+sortie praticable**. La base refuse (OL004), le message est hors de vue (C6),
+et le seul bouton qui pourrait débloquer ne montre rien (C0). Relancer l'app
+est la seule issue — et personne n'a appris ce geste.
+
+Les deux boutons concernés sont `SettingsViews.swift:290` et
+`PinGateView.swift:189`.
 
 **C1 — Le clavier numérique n'arrive jamais sur les champs de code.**
 Les quatre champs de code parental (création, déverrouillage, suppression
@@ -189,6 +223,12 @@ par le cycle mode enfant → code redemandé qui a suivi.
 secondes exigée**. Reprendre demande de toucher « Me reconnecter maintenant »
 puis de **saisir le mot de passe**.
 
+Deuxième essai, après relance de l'app : le bouton « Me reconnecter
+maintenant » **a bien fermé la session, sans rien montrer** (C0). L'app a été
+relancée, et elle ouvre désormais sur « Se connecter ». **L'écran de saisie
+attend donc Ibrahima**, avec `ios.recette@test.overlearn.fr`. Le code parental
+reste 4916.
+
 Je m'arrête là. Règle écrite d'Ibrahima, dans `apps/ios/Config/Local.xcconfig` :
 
 > « Aucun agent ne tape de mot de passe : la connexion réelle s'arrête à l'écran
@@ -209,9 +249,17 @@ avec un enfant « QA » de niveau CP créé pour sortir du piège décrit en C3.
 C1, C2 et C8 ont **un seul fichier** pour cause : `TokenField`, dans
 `apps/ios/Overlearn/Components.swift`. Trois défauts visibles à l'écran, une
 quarantaine de lignes. C6 et probablement C7 ont une seule cause : la bannière
-d'état est en haut d'une page longue. C5 est une ligne manquante.
+d'état est en haut d'une page longue. C5 et C0 sont, chacun, **une ligne
+manquante** — un `noticeKey = nil`, un `state = .signedOut`.
 
 Autrement dit : beaucoup de ce qui se voit se corrige à peu d'endroits.
+
+Un dernier point, moins visible et plus important : **C0, C6 et C7 se
+renforcent l'un l'autre.** Pris séparément, chacun est une gêne. Ensemble, ils
+ferment le parcours que la règle 5.1.1(v) de l'App Store exige d'offrir — la
+base refuse, le refus est hors de vue, et le bouton de secours ne montre rien.
+Aucun des trois tests existants ne pouvait l'attraper : chacun vérifie une
+pièce, et le défaut n'est que dans leur assemblage.
 
 ---
 

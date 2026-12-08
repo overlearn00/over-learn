@@ -913,12 +913,29 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       **Le verrou parental de l'ADR 0050 est vérifié de bout en bout pour la
       première fois sur un vrai backend** : mode enfant → « Espace parent »
       redemande le code, avec la phrase exacte de l'ADR à l'écran.
-      **Onze constats**, dont trois graves, tous avec leur cause au fichier et
-      à la ligne : le clavier numérique jeté sur les champs secrets, iOS qui
+      **Douze constats**, dont quatre graves, tous avec leur cause au fichier
+      et à la ligne : le clavier numérique jeté sur les champs secrets, iOS qui
       propose d'enregistrer le code parental (donc de le remplir
       automatiquement pour l'enfant), et un parent sans enfant qui ne peut plus
       ni se déconnecter ni supprimer son compte. **C1, C2 et C8 ont un seul
       fichier pour cause** : `TokenField`, dans `apps/ios/Overlearn/Components.swift`.
+- [ ] **I2 — C0 : « Me reconnecter maintenant » ferme la session sans que
+      l'écran bouge.** Mesuré le 2026-12-08 à 4:51. Le bouton est touché, rien
+      ne change à l'écran ; mais la session EST fermée — relancer l'app ouvre
+      sur « Se connecter ». L'app était donc **déconnectée côté serveur et
+      connectée côté écran**.
+      *Cause* : `ParentStore.signOutForFreshLogin()` (`ParentStore.swift:577`)
+      appelle `auth.signOut()` **directement sur la passerelle**, en
+      contournant `AccountSession`. Or c'est `AccountSession.signOut()`
+      (`AccountSession.swift:64`) qui pose `state = .signedOut`, et c'est cet
+      état que l'app observe. Le `try?` avale en plus l'échec éventuel.
+      Deux sites : `SettingsViews.swift:290` et `PinGateView.swift:189`.
+      **Ce qui rend ce constat grave, c'est l'assemblage** : la base refuse
+      (OL004), le refus s'affiche hors de vue (C6), et le seul bouton de
+      secours ne montre rien (C0). Le parcours de suppression de compte n'a
+      donc **aucune sortie praticable** — ce que la règle 5.1.1(v) de l'App
+      Store exige d'offrir. Aucun test existant ne pouvait l'attraper : chacun
+      vérifie une pièce, le défaut n'est que dans leur rencontre.
 - [ ] **I2 — finir la suppression du compte jetable.** Les quatre garde-fous du
       client passent ; la base refuse avec **OL004 (« connexion de moins de 300
       secondes »)**, ce qui est le bon comportement. Reprendre demande de
