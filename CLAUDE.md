@@ -48,7 +48,7 @@ Lire `docs/brief-phase-0.md` pour le périmètre en cours, `TACHES.md` pour l'é
 - Les clients ne lisent que le contenu `published`.
 - Toute fonction `SECURITY DEFINER` : `set search_path = ''` + noms qualifiés (`public.x`).
 - La clé `service_role` **ne quitte jamais le serveur**. Aucune variable sensible sans préfixe `NEXT_PUBLIC_` lue côté client.
-  Un runner de CI est du côté serveur : il peut la lire par l'API Management, à la demande, masquée, et seulement dans l'étape qui en a besoin (ADR 0065). Un navigateur, un appareil, le téléphone d'un parent, la machine d'Aïda : jamais.
+  Un runner de CI est du côté serveur : il peut la lire par l'API Management, à la demande, masquée, et seulement dans les deux étapes qui en ont besoin — jamais par `GITHUB_ENV` (ADR 0065). Un navigateur, un appareil, le téléphone d'un parent, la machine d'Aïda : jamais.
 - **Aucun analytics, aucune publicité, aucun traceur.**
 - Données enfant collectées : **prénom + niveau scolaire, rien d'autre**.
 - Consentement parental horodaté + version des CGU acceptée, stockés.

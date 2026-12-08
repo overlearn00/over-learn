@@ -25,16 +25,27 @@ journée du 8 décembre a produit deux réponses à ce mur, toutes deux mauvaise
    stocké chez GitHub, et une personne à déranger chaque fois qu'il faut le
    changer.
 
-Décision d'Ibrahima, le 8 décembre : **on ne lui demande plus un mot de passe
-ni un code de test.**
+Décision d'Ibrahima, le 8 décembre, citée telle quelle — c'est elle qui
+autorise la lecture de la clé secrète par le runner, et aucun agent ne se l'est
+accordée :
+
+> « he must not be asked for test passwords or PINs anymore. Keep the rule that
+> no agent sees, types or stores a credential, by removing the stored
+> credentials entirely […] fetch the Recette service key from the Management API
+> with the existing `SUPABASE_ACCESS_TOKEN` (masked with `::add-mask::`), create
+> an ephemeral auto-confirmed user with a random password generated in the
+> runner »
 
 ## Décision
 
 **Le compte de fumée n'existe pas entre deux exécutions.** Le job le crée, s'en
 sert, puis l'efface — même quand le test échoue.
 
-Il n'y a donc **aucun secret `FUMEE_*`**, aucun identifiant de recette stocké
-où que ce soit, et rien à taper. La règle n'est plus tenue par la discipline de
+Il n'y a donc **aucun secret `FUMEE_*`**, plus aucun identifiant de recette
+**web** stocké où que ce soit, et rien à taper. Les recettes **iOS** ont encore
+leur compte durable : c'est l'objet de
+[la proposition](../ios/recette-compte-ephemere.md), et le mot de passe de
+`ios.recette@test.overlearn.fr` reste à faire tourner. La règle n'est plus tenue par la discipline de
 celui qui garde le secret : elle est tenue parce que **l'objet à protéger n'a
 plus de durée de vie**.
 
@@ -71,6 +82,18 @@ l'annule :
 3. **`::add-mask::` avant tout usage**, posé dès l'extraction : GitHub remplace
    alors la valeur partout dans le journal, y compris dans un message d'erreur
    que nous n'avons pas écrit.
+4. **Aucune trace Playwright sur ce parcours** (`trace: 'off'` dans
+   `playwright.fumee.config.ts`). Une trace enregistre les corps de requêtes —
+   donc le jeton du compte — et les valeurs saisies, et la pièce jointe part
+   AVANT le nettoyage, pour trois jours, téléchargeable. C'est la relecture de
+   cette PR qui l'a trouvé.
+
+**La clé est reconnue à sa VALEUR, pas à son étiquette.** Le nom d'une clé est
+choisi par un humain : une clé publiable nommée « secret » passerait un filtre
+sur le nom. On trie donc sur le préfixe, `sb_secret_` ou `sb_publishable_`, et
+l'on ne retombe sur le nom historique que pour la génération précédente, dont
+les clés sont des JWT sans préfixe et dont les noms n'étaient pas modifiables.
+Si les deux clés lues sont identiques, le job refuse de continuer.
 
 Le mot de passe du compte est **hexadécimal** : rien à échapper, ni pour le
 shell, ni pour JSON. Le code fait **six** chiffres et non quatre, parce qu'un
@@ -85,9 +108,23 @@ un compte derrière lui à chaque fusion. `parents.id` référence
 parent, ses enfants et tout ce qui pend dessous — y compris le profil `[QA]` si
 le test est mort avant de le supprimer lui-même.
 
+**Deux chemins, parce qu'un seul laissait un trou.** Si l'identifiant est
+connu, on efface par identifiant. S'il manque — création réussie côté serveur et
+perdue côté client, ou job annulé entre les deux appels —, on cherche le compte
+**par son adresse**, qui sort vers `GITHUB_OUTPUT` _avant_ la création. Sans
+cela, un compte parent vivant, dont personne ne détient le mot de passe,
+resterait dans la Recette sans que rien ne le balaye. C'est la relecture de
+cette PR qui l'a trouvé.
+
 Si la suppression échoue, l'étape écrit en clair **qu'un compte est resté et
-lequel**, et sort en erreur. Un nettoyage qui se dérobe en silence serait la
-même faute que le job qui se sautait en silence.
+lequel**, et sort en erreur — et l'identifiant est écrit dans le journal dès la
+création, pour qu'il soit sous la main. Un nettoyage qui se dérobe en silence
+serait la même faute que le job qui se sautait en silence.
+
+Chaque appel capture le corps de la réponse d'erreur et le rapporte. Sous
+`set -Eeuo pipefail`, un `curl` en échec dans une substitution tue l'étape avant
+le message prévu : le refus de la base — un OL005, par exemple — se perdrait
+alors dans un code de sortie. D'où la forme `if ! x="$(…)"` partout.
 
 ## Conséquences
 

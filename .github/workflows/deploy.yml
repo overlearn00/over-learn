@@ -408,18 +408,33 @@ jobs:
         run: |
           set -Eeuo pipefail
 
+          # --- Les deux clés du projet, reconnues à leur VALEUR.
+          #
+          # Pas à leur étiquette : le nom d'une clé est choisi par un humain et
+          # peut donc mentir — une clé publiable nommée « secret » passerait un
+          # filtre sur le nom. Une clé de la nouvelle génération se reconnaît à
+          # son préfixe, `sb_secret_` ou `sb_publishable_`. La génération
+          # précédente ne porte pas de préfixe (ce sont des JWT) : là seulement,
+          # on retombe sur le nom historique, qui n'était pas modifiable.
+          choisir_cle() {
+            jq -r --arg genre "$1" '
+              ([.[] | select(.api_key | startswith("sb_" + $genre + "_"))] | first)
+              // ([.[] | select(.name == (if $genre == "secret" then "service_role" else "anon" end))] | first)
+              | .api_key // empty'
+          }
+
           lire_les_cles() {
             local reponse
-            reponse="$(curl -sS --fail-with-body \
+            if ! reponse="$(curl -sS --fail-with-body \
               -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
-              "https://api.supabase.com/v1/projects/$PROJET/api-keys?reveal=true")"
+              "https://api.supabase.com/v1/projects/$PROJET/api-keys?reveal=true")"; then
+              # La réponse d'erreur ne porte aucune clé, mais elle dit pourquoi.
+              echo "::error::L'API Management a refusé la lecture des clés du projet $PROJET : $reponse"
+              return 1
+            fi
 
-            # Les noms migrent de `service_role`/`anon` vers `secret`/`publishable`.
-            # On accepte les deux générations, sans jamais afficher la réponse.
-            cle_secrete="$(printf '%s' "$reponse" |
-              jq -r '[.[] | select(.name == "secret" or .name == "service_role")][0].api_key // empty')"
-            cle_publiable="$(printf '%s' "$reponse" |
-              jq -r '[.[] | select(.name == "publishable" or .name == "anon")][0].api_key // empty')"
+            cle_secrete="$(printf '%s' "$reponse" | choisir_cle secret)"
+            cle_publiable="$(printf '%s' "$reponse" | choisir_cle publishable)"
             unset reponse
 
             # Le masque AVANT tout usage : une fois posé, GitHub remplace la
@@ -435,10 +450,16 @@ jobs:
 
           lire_les_cles
           if [ -z "$cle_secrete" ] || [ -z "$cle_publiable" ]; then
-            echo "::error::L'API Management n'a pas rendu les deux clés du projet $PROJET. Vérifier que SUPABASE_ACCESS_TOKEN est valide et porte ce projet. Un manque est une erreur, jamais un saut."
+            echo "::error::L'API Management n'a pas rendu les deux clés du projet $PROJET. Un manque est une erreur, jamais un saut."
+            exit 1
+          fi
+          if [ "$cle_secrete" = "$cle_publiable" ]; then
+            echo "::error::Les deux clés lues sont IDENTIQUES : le tri a échoué. Refus de continuer plutôt que d'agir avec la mauvaise."
             exit 1
           fi
 
+          # --- Les valeurs tirées au hasard.
+          #
           # Un mot de passe en hexadécimal : aucun caractère à échapper, ni pour
           # le shell, ni pour JSON. Un code de SIX chiffres, parce qu'un masque
           # sur quatre chiffres effacerait aussi des durées et des compteurs
@@ -451,53 +472,84 @@ jobs:
           # Une adresse par exécution ET par tentative : deux exécutions qui se
           # croisent ne se marchent pas dessus.
           adresse="fumee+${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}@example.com"
+
+          # L'ADRESSE PART AVANT LA CRÉATION, ET C'EST LE POINT.
+          #
+          # Si la création réussit côté serveur mais échoue côté client — délai
+          # dépassé, 502 après l'écriture, corps sans identifiant —, le compte
+          # existe et nous n'avons pas son identifiant. Le nettoyage saurait
+          # tout de même quoi chercher : il retombe sur l'adresse. Sans cette
+          # ligne, un compte parent vivant, dont personne ne détient le mot de
+          # passe, resterait dans la Recette sans que rien ne le balaye.
+          echo "adresse=$adresse" >> "$GITHUB_OUTPUT"
           echo "Compte éphémère : $adresse"
 
           # --- Création, confirmée d'office : « example.com » ne reçoit rien.
-          corps="$(jq -cn --arg a "$adresse" --arg m "$mot_de_passe" \
-            '{email: $a, password: $m, email_confirm: true}')"
-          utilisateur="$(printf '%s' "$corps" | curl -sS --fail-with-body -X POST \
+          #
+          # Le mot de passe arrive à jq par un TUBE (`-Rs`), pas par `--arg` :
+          # un argument est visible dans `ps`.
+          corps="$(printf '%s' "$mot_de_passe" |
+            jq -Rsc --arg a "$adresse" '{email: $a, password: ., email_confirm: true}')"
+          if ! utilisateur="$(printf '%s' "$corps" | curl -sS --fail-with-body -X POST \
             -H "apikey: $cle_secrete" -H "Authorization: Bearer $cle_secrete" \
             -H 'Content-Type: application/json' --data @- \
-            "$HOTE/auth/v1/admin/users")"
+            "$HOTE/auth/v1/admin/users")"; then
+            echo "::error::La création du compte éphémère a échoué : $utilisateur"
+            exit 1
+          fi
           identifiant="$(printf '%s' "$utilisateur" | jq -r '.id // empty')"
           if [ -z "$identifiant" ]; then
-            echo "::error::La création du compte éphémère n'a rendu aucun identifiant."
+            echo "::error::La création a répondu sans identifiant. Un compte a peut-être été créé : le nettoyage cherchera $adresse."
             exit 1
           fi
 
-          # L'IDENTIFIANT PART TOUT DE SUITE, avant le consentement et le code :
-          # si la suite échoue, le nettoyage doit tout de même pouvoir effacer
-          # le compte. Ce n'est pas un secret, c'est un UUID.
+          # L'identifiant aussi, tout de suite, et ÉCRIT DANS LE JOURNAL : ce
+          # n'est pas un secret, c'est un UUID, et c'est ce qu'il faut sous la
+          # main si le nettoyage échoue.
           echo "utilisateur=$identifiant" >> "$GITHUB_OUTPUT"
-          echo "  créé."
+          echo "  créé : $identifiant"
 
           # --- Connexion, avec la clé PUBLIABLE : à partir d'ici, le script n'a
           # que les droits d'un parent devant son navigateur.
-          corps="$(jq -cn --arg a "$adresse" --arg m "$mot_de_passe" '{email: $a, password: $m}')"
-          jeton="$(printf '%s' "$corps" | curl -sS --fail-with-body -X POST \
+          corps="$(printf '%s' "$mot_de_passe" | jq -Rsc --arg a "$adresse" '{email: $a, password: .}')"
+          if ! reponse="$(printf '%s' "$corps" | curl -sS --fail-with-body -X POST \
             -H "apikey: $cle_publiable" -H 'Content-Type: application/json' --data @- \
-            "$HOTE/auth/v1/token?grant_type=password" | jq -r '.access_token // empty')"
-          [ -n "$jeton" ] || { echo "::error::La connexion du compte éphémère a échoué."; exit 1; }
+            "$HOTE/auth/v1/token?grant_type=password")"; then
+            echo "::error::La connexion du compte éphémère a échoué : $reponse"
+            exit 1
+          fi
+          jeton="$(printf '%s' "$reponse" | jq -r '.access_token // empty')"
+          if [ -z "$jeton" ]; then
+            echo '::error::La connexion a réussi sans rendre de jeton.'
+            exit 1
+          fi
           echo "::add-mask::$jeton"
 
+          # Un appel de parent. Le corps JSON arrive sur l'entrée standard, et
+          # un échec dit POURQUOI : sans cela, un refus de la base (OL005, par
+          # exemple) se perdrait dans un code de sortie de curl.
           parent() {
-            # $1 = fonction ; le corps JSON arrive sur l'entrée standard.
-            curl -sS --fail-with-body -X POST \
+            local fonction="$1" sortie
+            if ! sortie="$(curl -sS --fail-with-body -X POST \
               -H "apikey: $cle_publiable" -H "Authorization: Bearer $jeton" \
               -H 'Content-Type: application/json' --data @- \
-              "$HOTE/rest/v1/rpc/$1"
+              "$HOTE/rest/v1/rpc/$fonction")"; then
+              echo "::error::$fonction a refusé : $sortie" >&2
+              return 1
+            fi
+            printf '%s' "$sortie"
           }
 
           # --- Consentement, aux versions COURANTES : `record_consent` refuse
           # toute autre (OL005), donc on les lit plutôt que de les écrire.
           version() {
-            printf '{"p_type":"%s"}' "$1" | parent current_legal_version | jq -r 'if . == null then "" else . end'
+            printf '{"p_type":"%s"}' "$1" | parent current_legal_version |
+              jq -r 'if . == null then "" else . end'
           }
           cgu="$(version terms)"
           confidentialite="$(version privacy)"
           if [ -z "$cgu" ] || [ -z "$confidentialite" ]; then
-            echo "::error::Aucun texte juridique publié dans la Recette : le consentement ne peut pas être recueilli."
+            echo '::error::Aucun texte juridique publié dans la Recette : le consentement ne peut pas être recueilli.'
             exit 1
           fi
           jq -cn --arg t "$cgu" --arg p "$confidentialite" \
@@ -507,8 +559,8 @@ jobs:
           # --- Code parental. `reset_parent_pin` et non `set_parent_pin` : il
           # n'exige pas d'ancien code tant que la connexion par mot de passe a
           # moins de cinq minutes, ce qui est le cas ici.
-          jq -cn --arg c "$code" '{p_new_pin: $c}' | parent reset_parent_pin >/dev/null
-          echo "  code parental posé."
+          printf '%s' "$code" | jq -Rsc '{p_new_pin: .}' | parent reset_parent_pin >/dev/null
+          echo '  code parental posé.'
 
           # Seules ces trois valeurs passent à l'étape suivante. Pas la clé.
           {
@@ -524,6 +576,11 @@ jobs:
           FUMEE_BASE_URL: https://over-learn.vercel.app
         run: pnpm fumee
 
+      # La trace Playwright est ÉTEINTE pour ce parcours
+      # (`playwright.fumee.config.ts`) : elle enregistrerait les corps de
+      # requêtes, donc le jeton du compte, et le code tapé dans son champ — dans
+      # une pièce jointe téléchargeable, déposée AVANT le nettoyage. Le rapport
+      # HTML reste, et il ne porte rien de tout cela.
       - name: Rapport Playwright (en cas d'échec)
         if: failure()
         uses: actions/upload-artifact@v4
@@ -541,6 +598,11 @@ jobs:
       # tout ce qui pend dessous — y compris le profil `[QA]` si le test est
       # mort avant de le supprimer lui-même.
       #
+      # DEUX CHEMINS, parce qu'un seul laissait un trou. Si l'identifiant est
+      # connu, on efface par identifiant. S'il manque — création réussie côté
+      # serveur et perdue côté client, ou annulation du job entre les deux —, on
+      # cherche le compte PAR SON ADRESSE, qui est sortie avant la création.
+      #
       # La clé est relue ici : elle n'a jamais traversé `GITHUB_ENV`.
       # -----------------------------------------------------------------------
       - name: Effacer le compte éphémère
@@ -549,31 +611,58 @@ jobs:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           PROJET: ${{ secrets.SUPABASE_PROJECT_REF }}
           UTILISATEUR: ${{ steps.compte.outputs.utilisateur }}
+          ADRESSE: ${{ steps.compte.outputs.adresse }}
         run: |
           set -Eeuo pipefail
 
-          if [ -z "$UTILISATEUR" ]; then
-            echo 'Aucun compte créé : rien à effacer.'
+          if [ -z "$UTILISATEUR" ] && [ -z "$ADRESSE" ]; then
+            echo 'Aucun compte entamé : rien à effacer.'
             exit 0
           fi
 
-          reponse="$(curl -sS --fail-with-body \
-            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
-            "https://api.supabase.com/v1/projects/$PROJET/api-keys?reveal=true")"
-          cle_secrete="$(printf '%s' "$reponse" |
-            jq -r '[.[] | select(.name == "secret" or .name == "service_role")][0].api_key // empty')"
-          unset reponse
-          # `if` et non `&&` : voir l'étape de création. Ici le piège serait
-          # pire, car le script mourrait juste avant le message qui dit qu'un
-          # compte est resté derrière.
-          if [ -n "$cle_secrete" ]; then echo "::add-mask::$cle_secrete"; fi
-
-          if [ -z "$cle_secrete" ]; then
-            echo "::error::Clé secrète illisible : le compte éphémère $UTILISATEUR N'A PAS ÉTÉ EFFACÉ. À supprimer à la main dans Authentication → Users."
+          reste="${UTILISATEUR:-$ADRESSE}"
+          laisse() {
+            echo "::error::Le compte éphémère « $reste » N'A PAS ÉTÉ EFFACÉ : $1. À supprimer à la main : tableau de bord Supabase → Authentication → Users."
             exit 1
+          }
+
+          if ! reponse="$(curl -sS --fail-with-body \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+            "https://api.supabase.com/v1/projects/$PROJET/api-keys?reveal=true")"; then
+            laisse "l'API Management a refusé la lecture des clés ($reponse)"
+          fi
+          cle_secrete="$(printf '%s' "$reponse" | jq -r '
+            ([.[] | select(.api_key | startswith("sb_secret_"))] | first)
+            // ([.[] | select(.name == "service_role")] | first)
+            | .api_key // empty')"
+          unset reponse
+          if [ -n "$cle_secrete" ]; then echo "::add-mask::$cle_secrete"; fi
+          if [ -z "$cle_secrete" ]; then laisse 'clé secrète illisible'; fi
+
+          # L'identifiant manque : on le retrouve par l'adresse. Le filtre de
+          # l'API d'administration cherche large, donc on compare l'adresse
+          # exactement avant d'effacer quoi que ce soit.
+          identifiant="$UTILISATEUR"
+          if [ -z "$identifiant" ]; then
+            echo "Identifiant inconnu : recherche de « $ADRESSE »…"
+            if ! liste="$(curl -sS --fail-with-body -G \
+              -H "apikey: $cle_secrete" -H "Authorization: Bearer $cle_secrete" \
+              --data-urlencode "filter=$ADRESSE" \
+              "$HOTE/auth/v1/admin/users")"; then
+              laisse "la recherche par adresse a échoué ($liste)"
+            fi
+            identifiant="$(printf '%s' "$liste" |
+              jq -r --arg a "$ADRESSE" 'first(.users[]? | select(.email == $a) | .id) // empty')"
+            if [ -z "$identifiant" ]; then
+              echo "Aucun compte ne porte « $ADRESSE » : la création n'avait rien laissé. Rien à effacer."
+              exit 0
+            fi
+            echo "  trouvé : $identifiant"
           fi
 
-          curl -sS --fail-with-body -X DELETE \
+          if ! sortie="$(curl -sS --fail-with-body -X DELETE \
             -H "apikey: $cle_secrete" -H "Authorization: Bearer $cle_secrete" \
-            "$HOTE/auth/v1/admin/users/$UTILISATEUR" >/dev/null
-          echo "Compte éphémère $UTILISATEUR effacé, en cascade."
+            "$HOTE/auth/v1/admin/users/$identifiant")"; then
+            laisse "la suppression a échoué ($sortie)"
+          fi
+          echo "Compte éphémère $identifiant effacé, en cascade."

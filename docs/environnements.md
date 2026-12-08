@@ -335,10 +335,16 @@ AVANT, test APRÈS. La clé secrète ne vit que dans le shell de l'étape qui
 prépare le compte et dans celui du nettoyage — jamais dans l'environnement de
 `pnpm fumee`, ni d'aucune dépendance qu'il charge.
 
-Le nettoyage est en `always()`. `parents.id` référence
+Le nettoyage est en `always()`, et il a **deux chemins** : par identifiant, ou
+— si la création a réussi côté serveur et échoué côté client — par l'adresse,
+qui est connue avant la création. `parents.id` référence
 `auth.users (id) on delete cascade`, donc effacer l'utilisateur efface le
 parent, ses enfants et tout ce qui pend dessous. S'il échoue malgré tout, il
 écrit en clair qu'un compte est resté, et lequel.
+
+La trace Playwright est **éteinte** sur ce parcours : elle enregistrerait le
+jeton du compte et le code tapé, dans une pièce jointe déposée avant le
+nettoyage.
 
 Un échec de `fumee` ne défait rien — la base est migrée et l'application est en
 ligne ; c'est une alarme, pas une barrière.
