@@ -82,3 +82,44 @@ venir, et c'est exactement ce que le nouveau fichier couvre.
 
 **Mais la décision est à Ibrahima**, parce que B est défendable et que la règle
 est la sienne. Les deux remèdes sont prêts ; rien n'est appliqué.
+
+---
+
+## Clos le 2026-12-08 : A suffit, B n'a plus d'objet, aucun mot de passe à demander
+
+Pendant quelques heures, deux sessions ont lu deux listes de migrations qui ne
+se ressemblaient pas, et chacune avait raison : **elles ne lisaient pas le même
+dépôt.**
+
+| D'où on regarde                | Ce que `migration list` montre                                             |
+| ------------------------------ | -------------------------------------------------------------------------- |
+| dépôt principal, sur `main`    | `{"local":"","remote":"20261207200000"}` — local **vide**, distant présent |
+| ce worktree, sur la branche I2 | les deux côtés, local et distant                                           |
+
+Vérifié ici avant d'être écrit : `git ls-tree origin/main supabase/migrations/`
+ne contient **ni** `20261207200000_ui_strings_i2_parent_app.sql` **ni**
+`20261208000000_ui_strings_i2_parent_app_replayable.sql`. Les deux fichiers
+n'existent que sur `claude/ios-i2-espace-parent-993707`. Vu de `main`, la
+migration semble donc appliquée au distant sans fichier local — ce qui ressemble
+trait pour trait à un historique à réparer, et n'en est pas un.
+
+**Conséquence, et c'est le point à retenir :**
+
+- `20261207200000` est **déjà dans l'historique distant**. Elle ne rejouera
+  jamais sur la Recette, quoi qu'on fasse.
+- `20261208000000`, avec son `on conflict … do nothing`, **n'écrira rien** sur
+  la Recette : les six lignes y sont. Elle y entre pour l'historique, et c'est
+  exactement ce pour quoi elle a été écrite.
+- Donc **le remède A est appliqué et complet**. Il n'y a aucune divergence
+  d'historique à corriger.
+
+**Ne relancez pas `supabase migration repair` en voyant la liste depuis `main`.**
+C'est la fausse réparation évidente, et elle coûterait cher : elle demande le
+mot de passe de la base — qu'aucun agent ne tape — pour réaccorder un historique
+qui est déjà d'accord avec lui-même. La demande qui avait été faite à Ibrahima
+en ce sens a été **retirée** le 2026-12-08, après contestation par la session
+d'audit, qui avait raison.
+
+La seule façon de faire disparaître l'asymétrie du tableau est de **fusionner la
+branche** : les deux fichiers arrivent alors sur `main`, et les deux colonnes
+s'alignent d'elles-mêmes.
