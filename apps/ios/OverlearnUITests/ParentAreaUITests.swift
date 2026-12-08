@@ -246,6 +246,57 @@ final class ParentAreaUITests: XCTestCase {
             "l'espace parent s'est ouvert sans code après le bouton mode enfant")
     }
 
+    /**
+     LA FENÊTRE SE REFERME SOUS L'ÉCRAN OUVERT, et le retour au premier plan le
+     fait voir.
+
+     Le défaut : `openParentArea()` lisait le drapeau UNE FOIS, puis la vue
+     restait sur l'espace parent jusqu'à la relance de l'application. Un
+     téléphone posé écran allumé sur l'espace parent y restait une heure, un
+     jour — tout le travail sur la validité du drapeau ne servait à rien si la
+     vue ne le relisait jamais.
+
+     COMMENT LE TEST VOIT TRENTE MINUTES PASSER : `-OLClockFactor 120`
+     accélère la montre de l'application cent vingt fois, donc la fenêtre
+     s'épuise en quinze secondes de temps réel. Aucune durée n'est raccourcie
+     et aucun garde n'est desserré — c'est l'horloge qui court, pas le verrou
+     qui cède (voir `TestBackend.clock`).
+
+     Le geste « poser le téléphone puis le reprendre » est celui d'un parent :
+     verrouiller l'écran, ranger l'application. Les deux passent par
+     l'arrière-plan.
+     */
+    func testLaFenetreSeRefermeAuRetourAuPremierPlan() {
+        let app = XCUIApplication()
+        app.launchArguments += ["-AppleLanguages", "(fr)", "-AppleLocale", "fr_FR"]
+        app.launchArguments += ["-OLFakeBackend", "1"]
+        // Cent vingt fois plus vite : trente minutes en quinze secondes.
+        app.launchArguments += ["-OLClockFactor", "120"]
+        app.launch()
+
+        _ = waitFor(app, "ecran-qui-joue")
+        waitFor(app, "bouton-espace-parent").tap()
+        _ = waitFor(app, "ecran-verrou")
+        typePin(app, rightPin)
+        waitFor(app, "bouton-valider-code").tap()
+        _ = waitFor(app, "ecran-espace-parent")
+
+        // Le parent pose le téléphone. Vingt secondes de montre : la fenêtre
+        // de trente minutes est passée, et la marge est large des deux côtés —
+        // il en faudrait quinze pour l'épuiser, et l'entrée ci-dessus en a
+        // consommé bien moins.
+        XCUIDevice.shared.press(.home)
+        Thread.sleep(forTimeInterval: 20)
+        app.activate()
+
+        // L'ESPACE PARENT NE DOIT PLUS ÊTRE LÀ. Avant le correctif, il
+        // revenait tel quel, sans que rien ne relise le drapeau.
+        _ = waitFor(app, "ecran-verrou")
+        XCTAssertFalse(
+            element(app, "ecran-espace-parent").waitForExistence(timeout: 2),
+            "l'espace parent est revenu au premier plan alors que la fenêtre était passée")
+    }
+
     func testEntrerEnModeEnfantRefermeLEspaceParent() {
         let app = launch()
         _ = waitFor(app, "ecran-qui-joue")

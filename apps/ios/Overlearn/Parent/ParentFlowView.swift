@@ -34,6 +34,7 @@ struct ParentFlowView: View {
     let store: ParentStore
 
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.scenePhase) private var scenePhase
     @State private var surface: Surface = .picker
 
     /// Où l'on est, et — pour la porte du code — où l'on va ensuite.
@@ -86,6 +87,33 @@ struct ParentFlowView: View {
         .task(id: store.account?.locale) {
             guard let locale = store.account?.accountLocale else { return }
             await translations.use(locale)
+        }
+        /*
+          LE DRAPEAU EST RELU AU RETOUR AU PREMIER PLAN, ET PAS SEULEMENT À
+          L'ENTRÉE.
+
+          `openParentArea()` le lisait une fois, puis `surface` restait à
+          `.parentArea` jusqu'à la relance de l'application. Un espace parent
+          laissé à l'écran restait donc ouvert BIEN AU-DELÀ des trente
+          minutes — et tout le travail sur la validité du drapeau (quatre
+          contrôles, deux horloges, une marque haute) ne servait à rien si la
+          vue ne le relisait jamais.
+
+          Le téléphone verrouillé, l'application mise de côté, l'écran éteint :
+          tous passent par `.background` puis `.active`. C'est le moment où le
+          téléphone a pu changer de mains, donc c'est le moment de redemander.
+
+          CE QUE CELA NE COUVRE PAS, écrit plutôt que découvert : une
+          application qui reste au premier plan SANS INTERRUPTION pendant plus
+          de trente minutes — verrouillage automatique désactivé — garde sa
+          fenêtre ouverte jusqu'au prochain passage en arrière-plan. Fermer ce
+          cas demande une minuterie, qui est une autre décision.
+        */
+        .onChange(of: scenePhase) { _, nouvelle in
+            guard nouvelle == .active, surface == .parentArea,
+                !store.parentIsUnlocked
+            else { return }
+            surface = .pinGate(next: .parentArea)
         }
     }
 
@@ -190,10 +218,12 @@ struct RouteFailureView: View {
  un écran d'aiguillage serait pire que muette.
 
  Elle le dit donc, et propose la seule sortie qu'elle possède : se déconnecter.
- `ui_strings` n'a pas encore de phrase pour cette situation, qui n'existait pas
- côté web ; les deux clés manquantes sont listées dans la pull request et dans
- `docs/ios/i2-cles-manquantes.md`. L'écran les demande déjà, donc le jour où
- Aïda ajoute les deux lignes, il parle — sans recompilation.
+
+ `staff.onWeb.title` et `staff.onWeb.body` n'existaient pas quand cet écran a
+ été écrit — la situation n'existait pas côté web. **Elles existent depuis la
+ migration du 2026-12-07** et sont dans les deux exemplaires du repli : cet
+ écran parle. Le commentaire d'avant disait encore qu'elles manquaient, sur la
+ branche qui les a semées.
  */
 struct StaffOnWebView: View {
     let session: AccountSession

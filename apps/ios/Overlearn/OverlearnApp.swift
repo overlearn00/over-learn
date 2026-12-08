@@ -79,7 +79,8 @@ final class Composition {
                 // Trousseau remplacé par de la mémoire : une suite ne doit pas
                 // laisser de traces sur le poste, et deux exécutions
                 // successives doivent partir du même état.
-                self.flags = DeviceFlags(storage: InMemoryDeviceFlagStorage())
+                self.flags = DeviceFlags(
+                    storage: InMemoryDeviceFlagStorage(), clock: TestBackend.clock)
                 state = .ready(
                     AccountSession(gateway: auth),
                     TranslationStore(gateway: TestBackend.strings)

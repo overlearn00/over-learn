@@ -574,6 +574,24 @@ public final class ParentStore {
     /// Un appel, son drapeau de travail, et la traduction de son refus en clé.
     @discardableResult
     private func run(_ body: () async throws -> Void) async -> Bool {
+        /*
+          UN SECOND APPUI PENDANT QU'UN APPEL EST EN VOL REND `false` SANS
+          POSER DE CLÉ, ET C'EST VOULU. L'audit du 2026-12-08 demandait d'y
+          poser une clé de refus ; vérification faite, ce serait un défaut.
+
+            - TOUS les boutons qui mènent ici sont déjà `.disabled(isWorking)`
+              — quinze endroits, de `PinGateView` à `SettingsViews`. Le chemin
+              n'est atteignable que par deux appuis séparés de moins d'un
+              rendu, et dans cette course le PREMIER appel est en vol : il
+              posera son propre message, succès ou refus.
+            - « Attendez une seconde » par-dessus ce message serait du bruit,
+              et il faudrait l'inventer : aucune clé de ce genre n'existe dans
+              `ui_strings`. La règle du projet est de ne pas inventer un texte,
+              et la barrière des clés refuserait la construction.
+
+          Le silence ici n'est donc pas un oubli : c'est la seule réponse qui
+          ne recouvre pas celle de l'appel en cours.
+        */
         guard !isWorking else { return false }
         isWorking = true
         errorKey = nil

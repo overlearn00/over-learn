@@ -725,26 +725,93 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       chronologie « trois heures de sommeil, puis l'horloge replacée juste
       au-dessus de la marque », et l'avoir retirée parce qu'aucun test ne
       rougissait était le renversement exact de la leçon de la veille.
-- [ ] **iOS — 416 avertissements de concurrence dans la suite d'interface, à
-      trancher hors I2** (demandé par la session d'audit de I2
-      (`local_76edf70c`) le 2026-12-08, comptes **recomptés ici** sur le
-      journal de `xcodebuild test` avant d'être écrits — aucun chiffre n'est
-      recopié). 414 sur 416 sont de la même famille : les méthodes
-      XCUITest sont isolées au `MainActor`, les classes de test ne le sont pas.
-      Les sept plus nombreux : 102 `tap()`, 52 `exists`, 40 `subscript(_:)`,
-      32 `waitForExistence(timeout:)`, 28 `staticTexts`, 20 `launchArguments`,
-      18 `element(boundBy:)`, 10 `secureTextFields`. Les deux restants ne sont
-      pas de la concurrence (`AppIntents.framework` absent).
-      **La raison donnée avec la demande était fausse, vérification faite** :
-      il ne s'agit PAS d'avertissements « du mode Swift 5 qui deviendront des
-      erreurs en Swift 6 ». La cible est **déjà** compilée en `-swift-version 6` avec
-      `SWIFT_STRICT_CONCURRENCY: complete` (`project.yml:41-44`), et elle
-      compile. Ce qui les transformerait en erreurs est
-      `SWIFT_TREAT_WARNINGS_AS_ERRORS` passé à `true` (il est à `false`), ou un
-      futur compilateur qui durcit ce groupe de diagnostics.
-      Le remède est mécanique — `@MainActor` sur les classes de test — mais il
-      touche **toute** la suite, I1 comprise : ce n'est pas de la dette de I2.
-      Rien n'a été touché. À traiter probablement avec le job CI iOS manquant.
+- [x] 2026-12-08 — **I2 — points 6, 7, 9 et 10 du rapport de relecture**
+      (ordre imposé par la session de pilotage `local_412f0367`, qui a demandé
+      7, puis 6, puis 9 et 10, puis 8 comme décision).
+      **(7) le drapeau est relu au retour au premier plan.** `openParentArea()`
+      le lisait une fois et `surface` restait à `.parentArea` jusqu'à la
+      relance : un espace parent laissé à l'écran restait donc ouvert bien
+      au-delà des trente minutes, et tout le travail sur la validité du drapeau
+      ne servait à rien. `.onChange(of: scenePhase)` renvoie à la porte du
+      code. **Le cas résiduel est écrit, pas découvert** : une application qui
+      reste au premier plan SANS interruption plus de trente minutes garde sa
+      fenêtre ; le fermer demande une minuterie, donc une autre décision.
+      Un XCUITest le prouve (`-OLClockFactor 120`, `press(.home)`, 20 s,
+      `activate()`, attente de `ecran-verrou`).
+      **(6)** deux coquilles `Refereme` -> `Referme`, et le commentaire de
+      `StaffOnWebView` qui affirmait encore que `staff.onWeb.*` manquaient —
+      sur la branche même qui les a semées.
+      **(9) un UPDATE à zéro ligne ne passe plus pour un succès.** PostgREST
+      rend **204 sans erreur** quand la RLS a caché la ligne : `updateChild` et
+      `updateProfile` relisent donc la leur (`returning: .representation` +
+      `.select("id").single()`), ce qui transforme ce silence en **PGRST116**.
+      Conséquence vérifiée et non supposée : `ErrorKeys.database` ne traitait
+      **pas** ce code, il retombait sur `error.generic` (« réessayez », devant
+      un refus qui ne peut pas réussir). La correspondance est ajoutée avec son
+      test, qui rougit sans elle. Le câblage `.select().single()` lui-même
+      **n'est pas testé** : il n'y a aucun double HTTP dans la suite.
+      **(10b) les compteurs de badges demandent le nombre au serveur.** Les
+      deux lisaient toutes les lignes pour appeler `.count` dessus, sans aucune
+      garde contre le plafond silencieux de **1000 lignes** de PostgREST — le
+      mille-et-unième badge aurait disparu du total sans lever d'erreur.
+      `select(..., head: true, count: .exact)` puis `PostgrestResponse.count` :
+      c'est Postgres qui compte, sous la même RLS que la lecture. Si
+      `Content-Range` manque, on lève au lieu de rendre 0, parce que 0 est une
+      réponse crédible. `BadgeCode` et `EarnedBadge` sont supprimés.
+      **(10a) NON corrigé, délibérément** : les 15 sites d'appel sont déjà
+      `.disabled(store.isWorking)` et aucune clé `error.busy` n'existe dans
+      `ui_strings` — la poser afficherait la clé brute à l'écran. Le
+      raisonnement est écrit dans `run(_:)` plutôt qu'une clé inventée. Il faut
+      qu'Aïda écrive le texte en base avant d'ajouter le message.
+- [ ] **I2 — point 8 : `childLock` n'a presque aucun effet, et c'est une
+      décision, pas un correctif.** État mesuré : il n'est lu qu'à **un**
+      endroit (`ParentStore.pinGateReasonKey:84`, pour choisir le texte de la
+      porte) et **rien** ne repasse en mode enfant une fois le code tapé. Deux
+      voies : (a) lui donner un effet — sortir de l'espace parent repasse en
+      mode enfant tant que le marqueur est posé — ou (b) écrire dans l'ADR 0050
+      qu'il ne sert qu'à choisir une phrase. (a) change un comportement
+      produit, (b) ne change que de la documentation. Proposé à la session de
+      pilotage le 2026-12-08, en suggérant (b) dans I2 et (a) comme tâche à
+      part. **En attente de sa réponse ; rien n'a été touché.**
+- [ ] **iOS — 414 avertissements de concurrence noient la suite d'interface. Hygiène, pas échéance.**
+      `xcodebuild test` sort **416 avertissements**, dont **414 de la même
+      famille** : les méthodes XCUITest sont isolées au `MainActor`, les
+      classes de test ne le sont pas. Les plus nombreux : 102 ×
+      `call to main actor-isolated instance method 'tap()' in a synchronous nonisolated context`,
+      52 × `exists`, 40 × `subscript(_:)`, 32 × `waitForExistence(timeout:)`,
+      28 × `staticTexts`, 20 × `launchArguments`, 18 × `element(boundBy:)`,
+      10 × `secureTextFields`.
+      **Ce n'est PAS une migration en attente.** La cible compile déjà en mode
+      langage Swift 6 avec vérification complète : `project.yml:41,44`
+      (`SWIFT_VERSION: '6.0'`, `SWIFT_STRICT_CONCURRENCY: complete`),
+      `Package.swift:52,57` (`.swiftLanguageMode(.v6)`), et
+      `Config/Overlearn.xcconfig` ne surcharge ni l'un ni l'autre. Ces appels
+      restent des avertissements du groupe `[#ActorIsolatedCall]` — **199
+      occurrences du groupe, zéro erreur de concurrence** dans le journal.
+      Deux choses seulement les promouvraient en erreurs :
+      `SWIFT_TREAT_WARNINGS_AS_ERRORS`, posé explicitement à `false`
+      (`project.yml:45`), ou une chaîne d'outils future qui durcirait le
+      groupe.
+      **Pourquoi le faire quand même** : 414 avertissements répétés à chaque
+      build rendent invisible le 415ᵉ, celui qui compterait. Le remède est
+      mécanique — `@MainActor` sur les classes de test — et il touche toute la
+      suite, I1 comprise, donc il ne relève pas de I2. Bon moment : en même
+      temps que le job CI iOS qui manque toujours (ADR 0054).
+      _Relevé par la session d'audit I2 le 8 décembre 2026. La première
+      version de cette note annonçait une échéance Swift 6 : c'était faux, la
+      migration avait déjà eu lieu._
+      **Recompté une seconde fois, sur un autre journal que celui de l'audit**
+      (son journal : build de `c27fa7f` ; le mien : `xcodebuild test` du
+      2026-12-08 01:16, même machine, même iPhone 17 Pro). **Les onze chiffres
+      concordent** : 416 avertissements, 414 « main actor-isolated », 2 qui ne
+      sont pas de la concurrence (`AppIntents.framework` absent), 199
+      `[#ActorIsolatedCall]`, 0 erreur, et les huit familles dans le même
+      ordre. Les quatre références de ligne ont été relues dans les fichiers,
+      pas recopiées. Aucune divergence à arbitrer.
+      **Ces comptes vieilliront** : le XCUITest ajouté pour le point 7
+      (`testLaFenetreSeRefermeAuRetourAuPremierPlan`) écrit de nouveaux appels
+      XCUITest, donc le prochain journal donnera un nombre plus grand. C'est la
+      proportion qui compte, pas le nombre.
 - [ ] **I2 — le diagnostic de l'écran d'échec n'a pas encore été lu.**
       L'application a été recompilée et relancée sur la Recette le 2026-12-08
       avec l'instrumentation DEBUG qui nomme l'appel et le SQLSTATE : elle est

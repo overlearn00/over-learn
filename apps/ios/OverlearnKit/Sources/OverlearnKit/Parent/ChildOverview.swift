@@ -180,17 +180,8 @@ public enum OverlearnTimestamp {
     }
 }
 
-/// Une ligne de `badges`, réduite à son code : on les compte, on ne les
-/// dessine pas. L'illustration d'un badge appartient à I5, avec l'avatar.
-struct BadgeCode: Decodable, Sendable {
-    let code: String
-}
-
-/// Une ligne de `student_badges`, idem.
-struct EarnedBadge: Decodable, Sendable {
-    let badgeCode: String
-
-    enum CodingKeys: String, CodingKey {
-        case badgeCode = "badge_code"
-    }
-}
+// `BadgeCode` et `EarnedBadge` vivaient ici pour décoder des lignes qu'on ne
+// faisait que compter. Les deux compteurs demandent maintenant le nombre au
+// serveur (`ParentGateway.rowCount`) : plus de lignes à décoder, donc plus de
+// type à tenir. L'illustration d'un badge appartient à I5, avec l'avatar, et
+// aura ses propres types quand elle arrivera.

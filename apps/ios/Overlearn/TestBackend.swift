@@ -53,6 +53,47 @@
             UserDefaults.standard.bool(forKey: "OLFakeOnboarding")
         }
 
+        /**
+         UNE HORLOGE ACCÉLÉRÉE, pour que la suite puisse VOIR la fenêtre de
+         trente minutes se refermer.
+
+         Posée par `-OLClockFactor 120` : le temps virtuel avance cent vingt
+         fois plus vite, donc les trente minutes passent en quinze secondes de
+         montre. Sans elle, le seul test possible du retour au premier plan
+         serait un test qui ne peut pas échouer.
+
+         CE QU'ELLE NE FAIT PAS, et c'est le point : elle ne raccourcit AUCUNE
+         durée et ne touche à aucun garde. `DeviceFlagKind.lifetime` vaut
+         toujours trente minutes, et les quatre contrôles de `DeviceFlags`
+         s'exécutent tels quels — on accélère la montre, on ne desserre pas le
+         verrou. Un interrupteur qui raccourcirait la fenêtre serait une porte
+         dérobée dans le type qui garde la porte.
+
+         Les trois repères restent COHÉRENTS entre eux, comme sur un vrai
+         appareil : l'heure murale et le compteur avancent du même pas, donc
+         `heure − compteur` ne bouge pas, donc l'instant de démarrage est
+         constant et aucun faux redémarrage n'est détecté.
+
+         Sans l'argument, l'horloge réelle — donc la suite ordinaire ne change
+         pas de comportement.
+         */
+        static var clock: DeviceClock {
+            let factor = UserDefaults.standard.double(forKey: "OLClockFactor")
+            guard factor > 1 else { return DeviceClock() }
+
+            let departMural = Date()
+            let departCompteur = systemContinuousSeconds()
+            let demarrage = departMural.addingTimeInterval(-departCompteur)
+            let ecoule: @Sendable () -> TimeInterval = {
+                Date().timeIntervalSince(departMural) * factor
+            }
+            return DeviceClock(
+                now: { departMural.addingTimeInterval(ecoule()) },
+                continuous: { departCompteur + ecoule() },
+                bootInstant: { demarrage }
+            )
+        }
+
         static let auth = FakeAuthGateway()
         static let parent = FakeParentGateway()
         /// Les textes : aucun réseau, donc le repli embarqué prend la main —

@@ -1,6 +1,19 @@
-# Les six clés `ui_strings` que I2 demande et qui n'existent pas
+# Les six clés `ui_strings` que I2 demandait — semées depuis
 
-**Phase :** I2 · **Écrit le :** 2026-12-03 · **Pour :** Aïda (admin → textes)
+**Phase :** I2 · **Écrit le :** 2026-12-03 · **Mis à jour le :** 2026-12-08 ·
+**Pour :** Aïda (admin → textes)
+
+> **ÉTAT : les six clés EXISTENT.** Elles ont été semées par la migration du
+> 2026-12-07 et tirées dans les deux exemplaires du repli français ; les six
+> écrans parlent. Ce qui reste à Aïda n'est plus de les créer mais de les
+> **reformuler** dans l'admin si les textes proposés ci-dessous ne lui vont
+> pas, et d'ajouter les icônes à `licences.intro`, qui ne parle que des
+> polices.
+>
+> Le reste du document est conservé tel quel : il dit pourquoi ces textes-là, et
+> c'est ce qu'il faut relire avant de les changer. Mais **rien ici ne manque
+> plus** — un document périmé coûte plus cher qu'un document absent, parce
+> qu'on le croit.
 
 La règle du projet est « aucun texte d'interface dans le code ». Le brief de I2
 ajoute : si une clé manque, **ne pas l'inventer et ne pas écrire le SQL** — la

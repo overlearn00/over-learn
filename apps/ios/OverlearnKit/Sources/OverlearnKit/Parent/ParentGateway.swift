@@ -275,32 +275,62 @@ public final class SupabaseParentGateway: ParentGateway {
         try await rpcValue("child_streak", ["p_child_id": id])
     }
 
+    /**
+     COMPTER EST LE TRAVAIL DU SERVEUR, PAS CELUI DE L'APPLICATION.
+
+     Les deux compteurs de badges lisaient TOUTES les lignes, puis appelaient
+     `.count` sur le tableau décodé. Cela marche tant que la table est petite,
+     et cesse de marcher SANS RIEN DIRE dès qu'elle grandit : PostgREST borne
+     une réponse sans en-tête `Range` à **mille lignes** et rend ces mille
+     lignes avec un 200. Le mille-et-unième badge n'aurait pas levé d'erreur —
+     il aurait simplement disparu du total, sur un écran qui affiche « x / y ».
+
+     `head: true, count: .exact` demande donc le NOMBRE et non les lignes : le
+     corps revient vide, le total arrive dans `Content-Range`, et c'est Postgres
+     qui compte — un `count(*)` sous la même RLS que la lecture, donc exactement
+     le même périmètre de visibilité qu'avant. Au passage, on ne transporte plus
+     des lignes pour les jeter.
+
+     SI L'EN-TÊTE MANQUE, ON NE REND PAS ZÉRO. Zéro est une réponse crédible
+     (« aucun badge gagné ») : la rendre ici inventerait un résultat au lieu de
+     signaler une réponse qu'on ne sait pas lire. On lève, comme pour un
+     décodage raté.
+     */
+    private func rowCount(_ query: PostgrestBuilder, appel: String) async throws -> Int {
+        do {
+            let response: PostgrestResponse<Void> = try await query.execute()
+            guard let count = response.count else {
+                #if DEBUG
+                    let detail: String? = "\(appel) → en-tête Content-Range absent"
+                #else
+                    let detail: String? = nil
+                #endif
+                throw OverlearnRequestFailure(
+                    errorKey: OverlearnErrorKeys.generic, diagnostic: detail)
+            }
+            return count
+        } catch let failure as OverlearnRequestFailure {
+            throw failure
+        } catch {
+            throw OverlearnRequestFailure(postgrest: error, appel: appel)
+        }
+    }
+
     public func publishedBadgeCount() async throws -> Int {
         let client = try await authorised()
-        do {
-            // On compte des lignes et on n'en lit qu'une colonne : le nombre de
-            // badges du produit se compte en dizaines, pas en milliers.
-            let response: PostgrestResponse<[BadgeCode]> =
-                try await client.from("badges").select("code").execute()
-            return response.value.count
-        } catch {
-            throw OverlearnRequestFailure(postgrest: error)
-        }
+        return try await rowCount(
+            client.from("badges").select("code", head: true, count: .exact),
+            appel: #function)
     }
 
     public func earnedBadgeCount(childId: String) async throws -> Int {
         let client = try await authorised()
-        do {
-            let response: PostgrestResponse<[EarnedBadge]> =
-                try await client
+        return try await rowCount(
+            client
                 .from("student_badges")
-                .select("badge_code")
-                .eq("child_id", value: childId)
-                .execute()
-            return response.value.count
-        } catch {
-            throw OverlearnRequestFailure(postgrest: error)
-        }
+                .select("badge_code", head: true, count: .exact)
+                .eq("child_id", value: childId),
+            appel: #function)
     }
 
     public func lastActivity(childId: String) async throws -> Date? {
@@ -401,11 +431,27 @@ public final class SupabaseParentGateway: ParentGateway {
             // Aucune clause sur `parent_id` : c'est `children_owner_update` qui
             // la porte, et l'écrire ici laisserait croire que c'est elle qui
             // protège.
-            _ =
+            //
+            // ON RELIT LA LIGNE ÉCRITE, ET C'EST TOUT L'INTÉRÊT. PostgREST
+            // répond **204 No Content** à un UPDATE qui ne touche AUCUNE
+            // ligne : pas d'erreur, pas de corps. Sans `select`, l'appel
+            // réussissait donc quand la politique avait caché la ligne, et
+            // l'application affichait « Profil enregistré. » pour un refus.
+            // Une écriture qui ne lit pas son propre verdict est un mensonge
+            // en attente.
+            //
+            // `single()` transforme « zéro ligne » en `PGRST116`, qu'on traduit
+            // par « cet élément n'est pas à vous » (`ErrorKeys.database`).
+            let _: PostgrestResponse<IdRow> =
                 try await client
                 .from("children")
-                .update(ChildUpdate(first_name: firstName, level_code: levelCode))
+                .update(
+                    ChildUpdate(first_name: firstName, level_code: levelCode),
+                    returning: .representation
+                )
                 .eq("id", value: id)
+                .select("id")
+                .single()
                 .execute()
         } catch {
             throw OverlearnRequestFailure(postgrest: error)
@@ -434,14 +480,22 @@ public final class SupabaseParentGateway: ParentGateway {
         do {
             // Les deux SEULES colonnes qu'un parent peut écrire : le privilège
             // UPDATE de `parents` est restreint à celles-là en base.
-            _ =
+            //
+            // Et on relit la ligne, pour la même raison que `updateChild` :
+            // un UPDATE qui ne touche aucune ligne répond 204 sans erreur, et
+            // « Enregistré. » s'afficherait sur un refus de `parents_update_self`.
+            let _: PostgrestResponse<IdRow> =
                 try await client
                 .from("parents")
                 .update(
                     ProfileUpdate(
                         display_name: (displayName?.isEmpty == false) ? displayName : nil,
-                        locale: locale))
+                        locale: locale),
+                    returning: .representation
+                )
                 .eq("id", value: parentId)
+                .select("id")
+                .single()
                 .execute()
         } catch {
             throw OverlearnRequestFailure(postgrest: error)

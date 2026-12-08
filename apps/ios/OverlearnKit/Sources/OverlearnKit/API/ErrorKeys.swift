@@ -66,6 +66,18 @@ public enum OverlearnErrorKeys {
         // veut dire « cet élément n'est pas à vous », et c'est ce qu'il faut
         // dire.
         if code == "42501" { return "error.forbidden" }
+        // PGRST116 : « aucune ligne » là où une seule était demandée. Ce n'est
+        // pas un SQLSTATE mais un code de PostgREST, et c'est la réponse d'une
+        // écriture qui a demandé à relire sa propre ligne et ne l'a pas
+        // retrouvée. Une politique RLS l'a donc cachée, ou la ligne n'existe
+        // plus : des deux côtés, « cet élément n'est pas à vous » est la
+        // phrase juste, et surtout la seule qui ne mente pas.
+        //
+        // Le refus par POLITIQUE ne ressemble pas au refus par PRIVILÈGE :
+        // 42501 arrive quand le rôle n'a pas le droit sur la table, PGRST116
+        // quand il l'a mais que la ligne lui est invisible. Deux chemins, une
+        // seule chose à dire au parent.
+        if code == "PGRST116" { return "error.forbidden" }
         if code == "23514" || code == "22P02" { return generic }
         // 23001 : restrict_violation. Le seul cas du produit est le garde-fou
         // du dernier administrateur.
