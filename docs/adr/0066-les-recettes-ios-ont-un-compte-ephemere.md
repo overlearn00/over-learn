@@ -126,6 +126,36 @@ attrape ce qu'elle prétend attraper est une intention, pas un garde.
 un jour pour déboguer autre chose sortirait le mot de passe en clair, dans une
 ligne qui n'a pas l'air de parler de lui.
 
+## La sortie d'un outil n'est pas une donnée propre
+
+Mesuré le 2026-12-09 avec la CLI Supabase 3.0.0, après que la première recette
+s'est arrêtée sur `jq: parse error: Invalid numeric literal` :
+
+- sur la **sortie standard** seule, `--output-format json` rend du JSON pur,
+  sur une ligne ;
+- l'avis de mise à jour (« A new version of Supabase CLI is available », deux
+  lignes) part sur la **sortie d'erreur** ;
+- `--log-level none` **ne l'éteint pas**. Il n'est donc pas la ceinture
+  espérée, et il risquerait d'étouffer le message qui sert au diagnostic : il
+  n'est pas employé.
+
+Deux fautes, pas une. La première : un `2>&1` qui versait l'avis dans la
+variable qu'on allait analyser. La sortie d'erreur sert au diagnostic **quand
+la commande échoue** ; elle va maintenant dans un journal, lu seulement dans ce
+cas. La seconde, plus durable : analyser directement ce qu'un outil tiers écrit.
+Le texte capturé passe par un filtre qui cherche le premier bloc **JSON
+valide**, en partant de chaque ligne qui commence par `{` ou `[`. Ni `head -1`
+ni `tail -1` : les deux parient sur la place du bruit, et une version suivante
+de la CLI peut l'écrire ailleurs.
+
+Cinq formes sont rejouées à chaque exécution, sur des clés factices dont une
+publiable nommée `service_role` — JSON seul, JSON puis avis, avis puis JSON,
+avis des deux côtés, JSON indenté entre deux avis. Les trois pannes probables
+ont été jouées pour voir les épreuves tomber : `tail -1` (3 épreuves),
+`head -1` (3) et un tri par le nom au lieu de la valeur (5). Même leçon qu'au
+point 2 de l'audit de la barrière : **ce qui n'est pas rejoué à chaque
+exécution se remet à mentir.**
+
 ## Conséquences
 
 - Ibrahima ne tape plus rien pour une recette iOS, et aucun compte ne subsiste

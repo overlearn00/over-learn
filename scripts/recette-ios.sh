@@ -165,21 +165,120 @@ choisir_cle() {
     | .api_key // empty'
 }
 
+# ---------------------------------------------------------------------------
+# N'EXTRAIRE QUE LE JSON, SANS PARIER SUR LE BRUIT AUTOUR
+#
+# MESURÉ le 2026-12-09 avec la CLI 3.0.0, qui n'est pas la dernière :
+#
+#   - sur la SORTIE STANDARD seule, `--output-format json` rend du JSON pur,
+#     sur une ligne, valide pour `jq` ;
+#   - l'avis de mise à jour (« A new version of Supabase CLI is available »,
+#     deux lignes) part sur la SORTIE D'ERREUR ;
+#   - `--log-level none` NE L'ÉTEINT PAS : fusionnées, les deux sorties font
+#     trois lignes et `jq` meurt dessus. Ce drapeau n'est donc pas la ceinture
+#     espérée, et il risquerait d'étouffer le message d'erreur qui sert au
+#     diagnostic : il n'est pas employé.
+#
+# D'où deux corrections plutôt qu'une. 1) La sortie d'erreur ne tombe plus dans
+# la variable qu'on analyse : elle va dans un journal, lu SEULEMENT si la
+# commande échoue. 2) Le texte capturé passe quand même par ce filtre, parce
+# qu'on ne parie ni sur le nombre de lignes de bruit, ni sur leur place : une
+# version suivante de la CLI peut écrire ailleurs. Le filtre cherche le premier
+# bloc qui soit du JSON valide, en partant de chaque ligne qui commence par
+# « { » ou « [ » et en raccourcissant la fin jusqu'à ce que `jq` accepte. Ni
+# `head -1` ni `tail -1` : les deux parient sur la place du bruit.
+# ---------------------------------------------------------------------------
+extraire_json() {
+  local texte="$1" lignes debut fin bloc premier
+  lignes="$(printf '%s\n' "$texte" | wc -l | tr -d '[:space:]')"
+  for ((debut = 1; debut <= lignes; debut++)); do
+    premier="$(printf '%s\n' "$texte" | sed -n "${debut}p" |
+      sed 's/^[[:space:]]*//' | cut -c1)"
+    [ "$premier" = '{' ] || [ "$premier" = '[' ] || continue
+    for ((fin = lignes; fin >= debut; fin--)); do
+      bloc="$(printf '%s\n' "$texte" | sed -n "${debut},${fin}p")"
+      if printf '%s' "$bloc" | jq empty >/dev/null 2>&1; then
+        printf '%s' "$bloc"
+        return 0
+      fi
+    done
+  done
+  return 1
+}
+
+# ---------------------------------------------------------------------------
+# LES ÉPREUVES DE L'EXTRACTION, REJOUÉES À CHAQUE EXÉCUTION
+#
+# Même leçon que la barrière « connexion automatique de recette » : ce qui n'est
+# pas rejoué se remet à mentir. Cinq formes, sur des clés FACTICES, dont une où
+# la clé publiable s'appelle « service_role » — le tri par valeur doit tenir.
+# Si une épreuve tombe, le script refuse de lire une vraie clé.
+# ---------------------------------------------------------------------------
+faux_publiable='sb_publishable_FAUSSE_VALEUR_D_EPREUVE'
+faux_secret='sb_secret_FAUSSE_VALEUR_D_EPREUVE'
+epreuves_en_defaut=0
+
+une_epreuve_extraction() {
+  local nom="$1" texte="$2" extrait publiable secret
+  if ! extrait="$(extraire_json "$texte")"; then
+    echo "Épreuve d'extraction « $nom » : aucun bloc JSON trouvé." >&2
+    epreuves_en_defaut=$((epreuves_en_defaut + 1))
+    return 0
+  fi
+  # `if ! x="$(…)"`, ici comme partout : `jq` sort 5 sur un texte illisible, et
+  # sous `set -Eeuo pipefail` cela tuerait le script AVANT que l'épreuve puisse
+  # dire laquelle est tombée.
+  if ! publiable="$(printf '%s' "$extrait" | choisir_cle publishable)" ||
+    ! secret="$(printf '%s' "$extrait" | choisir_cle secret)"; then
+    echo "Épreuve d'extraction « $nom » : le bloc extrait n'est pas du JSON lisible." >&2
+    epreuves_en_defaut=$((epreuves_en_defaut + 1))
+    return 0
+  fi
+  if [ "$publiable" != "$faux_publiable" ] || [ "$secret" != "$faux_secret" ]; then
+    echo "Épreuve d'extraction « $nom » : la paire factice attendue n'est pas ressortie." >&2
+    epreuves_en_defaut=$((epreuves_en_defaut + 1))
+  fi
+}
+
+epreuves_extraction() {
+  local avis_1 avis_2 compact indente
+  avis_1='A new version of Supabase CLI is available: v3.5.0 (currently installed v3.0.0)'
+  avis_2='We recommend updating regularly for new features and bug fixes: https://exemple.invalid'
+  compact="$(jq -cn --arg p "$faux_publiable" --arg s "$faux_secret" \
+    '{keys: [{name: "service_role", api_key: $p}, {name: "anon", api_key: $s}]}')"
+  indente="$(printf '%s' "$compact" | jq .)"
+
+  une_epreuve_extraction 'JSON seul' "$compact"
+  une_epreuve_extraction 'JSON puis avis' "$compact"$'\n'"$avis_1"$'\n'"$avis_2"
+  une_epreuve_extraction 'avis puis JSON' "$avis_1"$'\n'"$avis_2"$'\n'"$compact"
+  une_epreuve_extraction 'avis des deux côtés' "$avis_1"$'\n'"$compact"$'\n'"$avis_2"
+  une_epreuve_extraction 'JSON indenté entre deux avis' "$avis_1"$'\n'"$indente"$'\n'"$avis_2"
+
+  if [ "$epreuves_en_defaut" -ne 0 ]; then
+    echo "$epreuves_en_defaut épreuve(s) d'extraction en défaut : le filtre ne sait plus" >&2
+    echo "prouver qu'il marche. Refus de lire une vraie clé avec lui." >&2
+    return 1
+  fi
+  echo "Lecture des clés : 5 épreuves d'extraction rejouées, toutes passées."
+}
+
 lire_les_cles() {
-  local reponse=''
+  local brut='' reponse='' journal_cli=''
   if [ -n "$jeton_management" ]; then
-    if ! reponse="$(curl -sS --fail-with-body \
+    if ! brut="$(curl -sS --fail-with-body \
       -H @<(printf 'Authorization: Bearer %s\n' "$jeton_management") \
       "https://api.supabase.com/v1/projects/$attendu/api-keys?reveal=true")"; then
-      echo "L'API Management a refusé la lecture des clés de $attendu : $reponse" >&2
+      echo "L'API Management a refusé la lecture des clés de $attendu : $brut" >&2
       return 1
     fi
-  elif ! reponse="$(supabase projects api-keys --reveal --remote="$attendu" \
-    --output-format json 2>&1)"; then
-    cat >&2 <<AIDE
+  else
+    journal_cli="$(mktemp "${TMPDIR:-/tmp}/recette-cli-journal.XXXXXX")"
+    if ! brut="$(supabase projects api-keys --reveal --remote="$attendu" \
+      --output-format json 2>"$journal_cli")"; then
+      cat >&2 <<AIDE
 Ni jeton dans le trousseau, ni CLI Supabase utilisable.
 
-La CLI a répondu : $reponse
+La CLI a répondu : $(cat "$journal_cli")
 
 DEUX FAÇONS D'EN SORTIR, au choix :
 
@@ -195,8 +294,18 @@ DEUX FAÇONS D'EN SORTIR, au choix :
 
      La commande demande la valeur sans l'afficher ; coller, puis Entrée.
 AIDE
+      rm -f "$journal_cli"
+      return 1
+    fi
+    rm -f "$journal_cli"
+  fi
+
+  if ! reponse="$(extraire_json "$brut")"; then
+    unset brut
+    echo "La réponse reçue ne porte aucun bloc JSON valide : refus de deviner." >&2
     return 1
   fi
+  unset brut
 
   cle_secrete="$(printf '%s' "$reponse" | choisir_cle secret)"
   cle_publiable="$(printf '%s' "$reponse" | choisir_cle publishable)"
@@ -213,6 +322,7 @@ AIDE
   fi
 }
 
+if ! epreuves_extraction; then exit 1; fi
 if ! lire_les_cles; then exit 1; fi
 echo "Clés du projet lues (aucune n'est affichée)."
 
