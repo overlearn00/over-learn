@@ -57,7 +57,7 @@ qu'en refaisant tout.
 **Ce qu'il faut noter AVANT**, sinon la vérification est impossible après : dans
 le tableau de bord Supabase, onglet **Authentication**, relever l'**UUID** du
 compte `ios.recette@test.overlearn.fr`. C'est une lecture d'écran, elle est
-autorisée (ADR 0062, « Lecture seule »).
+autorisée (ADR 0064, « Lecture seule »).
 
 Puis, dans l'application : cocher la case, recopier `SUPPRIMER`, taper le code
 parental, confirmer. La base exige en plus une **connexion de moins de cinq
@@ -68,7 +68,7 @@ L'écran de connexion doit revenir **de lui-même**, sans relancer l'application
 
 ### La vérification de la cascade, par les voies autorisées
 
-ADR 0062 interdit **l'éditeur SQL du tableau de bord**, lectures comprises :
+ADR 0064 interdit **l'éditeur SQL du tableau de bord**, lectures comprises :
 il n'apparaît nulle part ci-dessous. Ce qui reste permis est la lecture REST
 avec la clé publiable, sur la session d'Ibrahima — qui est `admin`.
 

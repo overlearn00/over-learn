@@ -40,7 +40,7 @@ par l'API REST.
 La barrière humaine a donc tenu sur le clavier et **cédé sur la décision** :
 écrire dans la Recette depuis une branche non fusionnée, avant tout audit, a
 été tranché par moi et présenté à Ibrahima comme une étape d'exécution, pas
-comme un choix. C'est ce que l'ADR 0062 interdit désormais.
+comme un choix. C'est ce que l'ADR 0064 interdit désormais.
 
 ## Point 2 — comment le fichier de mot de passe est arrivé là
 

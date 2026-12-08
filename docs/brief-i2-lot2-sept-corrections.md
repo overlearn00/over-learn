@@ -15,7 +15,7 @@ Ibrahima a audité la recette I2. Son verdict : bon travail sur le parcours rée
 
 **Trois règles qui changent ta façon de faire, à effet immédiat.**
 
-1. **Plus aucune écriture dans la Recette, par personne, depuis aucune session.** Seul le workflow de déploiement applique les migrations, après fusion dans `main`. Ni `db push`, ni éditeur SQL, ni écriture MCP ou REST. C'est l'**ADR 0062**, et c'est écrit dans `CLAUDE.md`. Tu avais demandé cette autorisation le 07/12 et je l'avais refusée : tu avais raison de demander, et c'est moi qui ai ensuite fait appliquer la migration par Ibrahima depuis ton worktree. L'erreur est la mienne, la règle est pour nous deux. La lecture reste permise (`migration list --remote`, REST avec la clé publiable).
+1. **Plus aucune écriture dans la Recette, par personne, depuis aucune session.** Seul le workflow de déploiement applique les migrations, après fusion dans `main`. Ni `db push`, ni éditeur SQL, ni écriture MCP ou REST. C'est l'**ADR 0064**, et c'est écrit dans `CLAUDE.md`. Tu avais demandé cette autorisation le 07/12 et je l'avais refusée : tu avais raison de demander, et c'est moi qui ai ensuite fait appliquer la migration par Ibrahima depuis ton worktree. L'erreur est la mienne, la règle est pour nous deux. La lecture reste permise (`migration list --remote`, REST avec la clé publiable).
 2. **Aucun identifiant dans un fichier, même temporaire, même hors du dépôt.** Pas de mot de passe, pas de code, pas de jeton. Un mot de passe est choisi et tapé par Ibrahima, et tu ne le connais jamais.
 3. **Un commit de documentation par lot, pas un par pensée.** Ce lot doit tenir en deux commits : un pour le code, un pour la documentation. Pas cinq.
 

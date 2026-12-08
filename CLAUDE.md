@@ -79,7 +79,7 @@ Next.js est une couche de présentation : rendu, formulaires, appels. Pas de cal
 
 - pnpm + Turborepo, TypeScript **strict**.
 - Une migration = un fichier horodaté dans `supabase/migrations/`, jamais modifié après coup.
-- **Seul le workflow de déploiement écrit dans la base de Recette, après fusion dans `main`** (ADR 0062). Aucun `db push`, aucun éditeur SQL, aucune écriture MCP ou REST sur le projet distant, depuis aucune session.
+- **Seul le workflow de déploiement écrit dans la base de Recette, après fusion dans `main`** (ADR 0064). Aucun `db push`, aucun éditeur SQL, aucune écriture MCP ou REST sur le projet distant, depuis aucune session.
 - Tests de sécurité en **pgTAP** : ils tentent l'accès interdit et vérifient l'échec.
 - La CI doit **échouer** sur : couleur en dur, texte en dur, propriété physique, table sans RLS, drift des tokens ou du fallback fr, contraste sous AA.
 - Commits en anglais, impératif, portée courte (`feat(tokens): ...`).

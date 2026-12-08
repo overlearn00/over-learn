@@ -1,4 +1,4 @@
-# ADR 0062 — Seul le déploiement écrit dans la Recette
+# ADR 0064 — Seul le déploiement écrit dans la Recette
 
 Date : 2026-12-08 · Statut : accepté · Décidé par Ibrahima
 
