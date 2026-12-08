@@ -837,18 +837,44 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       (`testLaFenetreSeRefermeAuRetourAuPremierPlan`) écrit de nouveaux appels
       XCUITest, donc le prochain journal donnera un nombre plus grand. C'est la
       proportion qui compte, pas le nombre.
-- [ ] **I2 — le diagnostic de l'écran d'échec n'a pas encore été lu.**
-      L'application a été recompilée et relancée sur la Recette le 2026-12-08
-      avec l'instrumentation DEBUG qui nomme l'appel et le SQLSTATE : elle est
-      revenue à l'écran **« Se connecter »**, la session ayant été perdue à la
-      réinstallation. Aucun agent ne tape de mot de passe. Il faut qu'Ibrahima
-      se connecte dans le simulateur ; l'écran dira alors lui-même laquelle des
-      trois hypothèses sur le P0002 est la bonne.
+- [ ] **I2 — la recette réelle du 2026-12-08, et le compte qui manque.** Quatre
+      points mesurés dans la nuit, à garder parce que personne d'autre ne les
+      sait. Relevés par la session de pilotage (`local_412f0367`) sur l'appareil
+      `C09D4DD3`, et inscrits ici tels qu'elle les a donnés.
+      **(1) L'application a bien parlé à la Recette réelle.** Arguments de
+      lancement relevés avec `lstart` : `Tue Dec 8 03:12:04 2026`, **aucun
+      argument**, donc pas de `-OLFakeBackend`. C'est la **première preuve
+      mesurée** de ce point, après trois rapports qui l'affirmaient sans
+      l'établir.
+      **(2) Une connexion a RÉUSSI à 03:13**, et elle a mené à
+      `RouteFailureView` : `error.generic` surmontant un bouton « Continuer »
+      **sans titre**. Le parcours parent est donc atteint, et c'est là qu'il
+      échoue — pas à l'authentification.
+      **(3) À 03:25, `ios.recette@example.com` a été REFUSÉ** par GoTrue
+      (`invalid_credentials`). **On ne sait pas quel compte a marché à 03:13.**
+      → **Question ouverte, et c'est le point bloquant : quel compte parent
+      existe sur la Recette, et avec quel mot de passe ?** Elle est chez
+      Ibrahima : aucun agent ne tape de mot de passe.
+      **(4) L'instrumentation n'a produit aucune ligne**, et c'était attendu :
+      elle couvre `ParentGateway` et `ParentStore`, donc l'APRÈS-connexion, et
+      la connexion de 03:25 a échoué avant de les atteindre. Elle reste donc
+      **non prouvée à l'exécution** — elle compile, elle est installée
+      (binaire du 2026-12-08 03:19:21), personne ne l'a vue écrire. La
+      commande, le jour où l'écran échouera de nouveau :
+      `log show --last 10m --predicate 'subsystem == "fr.overlearn.diagnostic"' --info`
 - [ ] **I2 — ce qui attend Ibrahima** : (0) **la capture web du tableau de bord
       parent manque** : la seule capture de `/espace-parent` montre la porte du
       code, donc la planche de parité de cet écran n'est pas une comparaison.
       Il faut une capture prise par quelqu'un qui a le code — aucun agent ne
-      tape de mot de passe. (1) **six clés `ui_strings` manquantes**
+      tape de mot de passe. (1bis) **une SEPTIÈME clé, elle vraiment absente :
+      `route.failure.title`**, le titre de l'écran d'échec d'aiguillage. Ce
+      n'est pas une clé qui manque à l'exécution : `RouteFailureView` a été
+      écrit **sans aucun titre**, là où les treize autres écrans du parcours
+      parent passent par `PageScaffold(titleKey:)`. Le nom de la clé est une
+      **proposition**, le texte est à Aïda, et **rien n'a été branché** —
+      brancher une clé absente rend une chaîne vide en Release, donc l'écran
+      resterait aussi vide en ayant l'air traité
+      (`docs/ios/i2-cles-manquantes.md`). (1) **six clés `ui_strings` manquantes**
       (`licences.title`, `licences.intro`, `licences.menu`,
       `billing.ios.readOnly`, `staff.onWeb.title`, `staff.onWeb.body`) — textes
       français **semés par la migration du 7 décembre et tirés dans le repli**
