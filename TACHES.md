@@ -737,7 +737,10 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       reste au premier plan SANS interruption plus de trente minutes garde sa
       fenêtre ; le fermer demande une minuterie, donc une autre décision.
       Un XCUITest le prouve (`-OLClockFactor 120`, `press(.home)`, 20 s,
-      `activate()`, attente de `ecran-verrou`).
+      `activate()`, attente de `ecran-verrou`) — **et il a tourné le
+      2026-12-08 à 03:43 : vert en 37,817 s**. Il était resté écrit mais JAMAIS
+      EXÉCUTÉ pendant cinq heures, déclaré tel quel à chaque rapport ; ce n'est
+      plus le cas.
       **(6)** deux coquilles `Refereme` -> `Referme`, et le commentaire de
       `StaffOnWebView` qui affirmait encore que `staff.onWeb.*` manquaient —
       sur la branche même qui les a semées.
@@ -851,10 +854,24 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       **sans titre**. Le parcours parent est donc atteint, et c'est là qu'il
       échoue — pas à l'authentification.
       **(3) À 03:25, `ios.recette@example.com` a été REFUSÉ** par GoTrue
-      (`invalid_credentials`). **On ne sait pas quel compte a marché à 03:13.**
-      → **Question ouverte, et c'est le point bloquant : quel compte parent
-      existe sur la Recette, et avec quel mot de passe ?** Elle est chez
-      Ibrahima : aucun agent ne tape de mot de passe.
+      (`invalid_credentials`) — **et on sait maintenant pourquoi : ce compte
+      n'a JAMAIS existé.** Le tableau de bord de la Recette, ouvert avec
+      Ibrahima vers 04:00, montre dix comptes et **aucune adresse ne commence
+      par « ios »**. On a cherché une heure à se connecter à une adresse
+      inventée.
+      Le compte qui a réussi à 03:13 est le **compte personnel d'Ibrahima** —
+      il existe bien en base. Son adresse n'est pas recopiée ici : c'est une
+      donnée personnelle, et `TACHES.md` part sur GitHub. Ibrahima et la
+      session de pilotage savent laquelle.
+      → **La question « quel compte existe » est CLOSE.** Elle est remplacée
+      par celle que la mesure a dégagée : **pourquoi un compte authentifié
+      tombe-t-il sur l'écran d'échec ?** Le défaut est donc **après
+      l'authentification**, et non dedans.
+      **(3 bis) Le compte `ios.recette@test.overlearn.fr` a été CRÉÉ** sur la
+      Recette dans la nuit du 2026-12-08, et sa connexion est en cours de test.
+      Il tranchera entre les deux hypothèses : un compte neuf qui échoue aussi
+      accuse le déclencheur `on_auth_user_created` ; un compte neuf qui passe
+      accuse la ligne `parents` du compte d'Ibrahima, manquante ou abîmée.
       **(4) L'instrumentation n'a produit aucune ligne**, et c'était attendu :
       elle couvre `ParentGateway` et `ParentStore`, donc l'APRÈS-connexion, et
       la connexion de 03:25 a échoué avant de les atteindre. Elle reste donc
@@ -862,6 +879,54 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       (binaire du 2026-12-08 03:19:21), personne ne l'a vue écrire. La
       commande, le jour où l'écran échouera de nouveau :
       `log show --last 10m --predicate 'subsystem == "fr.overlearn.diagnostic"' --info`
+- [x] 2026-12-08 — **`ParentAreaUITests` : 13 tests, 0 échec**, vérifié dans le
+      bundle de résultats (`Test-Overlearn-2026.12.08_3-37-32.xcresult`) et non
+      sur la seule sortie console. La classe ENTIÈRE a tourné, et c'était le
+      bon arbitrage : les douze voisins n'avaient pas tourné depuis `a575dc1`,
+      alors qu'ils portent le `scenePhase` du point 7 et les écritures qui
+      relisent leur ligne au point 9. Un test isolé vert n'aurait rien dit
+      d'eux.
+- [ ] **UI — l'anneau de la TROISIÈME matière ment en clair et disparaît en
+      sombre. Il manque une couleur à la charte : décision d'Aïda, pas
+      correctif.** Trouvé le 2026-12-08 en REGARDANT les captures du parcours,
+      alors qu'on y cherchait des titres manquants.
+      **Le symptôme, sur la carte de Lina** : « **Pas encore commencé** » sous
+      un anneau **plein et sombre**, pendant que son français — **9 bonnes
+      réponses sur 12** — n'est rempli qu'aux trois quarts. La matière où elle
+      n'a rien fait a l'air plus avancée que celle où elle a fait l'essentiel.
+      Un parent qui passe trois secondes sur l'écran lit l'inverse de la
+      vérité.
+      **La cause, une seule ligne**, lue dans `tokens.json` et dans le fichier
+      généré, pas supposée :
+
+      ```
+      subject.a.track-bg  →  {semantic.color.track.bg}         ← un ton de PISTE
+      subject.b.track-bg  →  {semantic.color.track.bg-alt}     ← un ton de PISTE
+      subject.c.track-bg  →  {semantic.color.surface.inverse}  ← un ton de SURFACE
+      ```
+
+      La troisième est la seule à peindre son anneau de FOND avec une couleur
+      de surface. `surface.inverse` vaut l'indigo en clair et l'indigo profond
+      en sombre : dessiné en anneau, il remplit le cercle d'un côté et se
+      confond avec la carte de l'autre. **En clair il ment, en sombre il
+      disparaît — une seule cause, deux symptômes.**
+      **La vue est juste.** `SubjectRing` trace le fond, puis la progression
+      seulement si `ratio > 0`, avec le commentaire qui explique pourquoi (un
+      trait de longueur nulle à bout arrondi dessinerait un point qui se lit
+      comme un début). C'est la CORRESPONDANCE du token qui est fausse.
+      **Pourquoi ce n'est pas corrigé, et pourquoi la réparation évidente est
+      fausse** : remplacer par `track.bg` ferait cesser le mensonge mais
+      donnerait **le même fond à deux matières** — on ne distinguerait plus
+      l'anglais du français. Il faut un **troisième ton de piste** tenant l'AA
+      en clair ET en sombre, et il n'existe pas dans la charte v2. `CLAUDE.md`
+      est explicite : « Ne pas inventer de couleur : une couleur qui manque se
+      décide avec Aïda. »
+      **Pourquoi aucune barrière ne pouvait l'attraper** : la barrière de
+      contraste vérifie des couples `fg`/`bg` du corpus de tokens. Ici les
+      contrastes sont bons — c'est le SENS qui est faux. Un anneau vide lu
+      comme un anneau plein n'est pas un défaut de contraste, et aucun contrôle
+      automatique du dépôt ne le voit. Il fallait des yeux sur une image.
+
 - [ ] **I2 — ce qui attend Ibrahima** : (0) **la capture web du tableau de bord
       parent manque** : la seule capture de `/espace-parent` montre la porte du
       code, donc la planche de parité de cet écran n'est pas une comparaison.
