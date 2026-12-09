@@ -9,6 +9,28 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
 
 ## En cours
 
+- [x] **I6 iOS — passe qualité** (fait le 2026-12-09) (branche `feat/i6-qualite`,
+      PR #68, brief recopié dans `docs/brief-i6-ios.md`). Les quatre écarts de
+      parité trouvés par l'audit sont fermés, et les six écarts assumés sont
+      écrits dans `docs/ios/parite.md` § 6 bis : un écart non écrit est un
+      oubli, c'est pour ça que ce document existe.
+      **Les barrières de la charte lisent désormais le Swift** : couleur en dur,
+      taille de police, règle dys (ni justification, ni italique, ni capitales)
+      et propriété physique. Elles tenaient jusque-là par discipline seule.
+      **Le parcours d'accessibilité a trouvé deux vrais défauts de mise en page**
+      en taille XXL, corrigés, avec le test qui les retient. Les tests vérifient
+      que chaque bouton porte un libellé lu, qu'aucun n'est sous 44 points, et
+      que les crans du confort se disent en mots.
+      **Une revue humaine n'est pas une barrière** : la règle sur les tailles
+      ignorait les nombres d'espacement au motif qu'ils étaient « rares et déjà
+      couverts par la revue ». Comptés plutôt que supposés : cinq nombres dans
+      tout le Swift applicatif, **tous égaux à zéro** — un zéro n'énonce aucune
+      valeur de charte. La règle exige maintenant un token dès qu'un nombre non
+      nul sert de marge, de rayon, d'écart ou d'épaisseur, et elle a été mise en
+      échec six fois avant d'être crue.
+      `PrivacyInfo.xcprivacy` relu contre ce que l'app fait, et
+      `docs/ios/depot-app-store.md` ouvert. Aucune migration.
+
 - [x] **A4 Android — l'onglet Cours** (fait le 2026-12-09) (branche
       `claude/android-a3b-lecteur`, PR #66, brief recopié dans
       `docs/brief-a4-android.md`). Bibliothèque, filtres, et un seul lecteur
