@@ -126,6 +126,17 @@
       "pourquoi": "Les reglages sont construits dans le code avec des litteraux, verifies par la passe de forme."
     },
     {
+      "identifiant": "legendKey",
+      "produitPar": "parametre du composant AnswerCards (apps/ios/Overlearn/Child/ChildComponents.swift)",
+      "pourquoi": "Meme passe-plat que titleKey : la consigne du groupe de reponses (« Choisis une reponse ») est fournie par l'ecran qui pose la question, et c'est CET appel que la barriere verifie. Le composant ne connait jamais sa cle, et il s'en sert deux fois — le texte visible et l'etiquette d'accessibilite du groupe — pour qu'un lecteur d'ecran annonce la meme chose que l'oeil lit.",
+      "verifieEn": "apps/ios/Overlearn/Child/PracticeView.swift"
+    },
+    {
+      "identifiant": "infoKey",
+      "produitPar": "ChildStore.infoKey",
+      "pourquoi": "Un message NEUTRE et passe, jamais un refus : le store ne lui affecte que le litteral 'practice.skipped' (une question retiree pendant la serie), verifie par la passe de forme la ou il est ecrit. Il est tenu a part d'errorKey pour que cette information ne porte ni le ton ni la couleur d'une erreur — ce n'est ni une panne ni une faute de l'enfant."
+    },
+    {
       "identifiant": "pinGateReasonKey",
       "produitPar": "ParentStore.pinGateReasonKey",
       "pourquoi": "Deux litteraux possibles, ecrits dans le store."

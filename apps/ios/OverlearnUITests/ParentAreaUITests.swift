@@ -314,7 +314,7 @@ final class ParentAreaUITests: XCTestCase {
         element(app, "bouton-mode-enfant").tap()
         _ = waitFor(app, "ecran-qui-joue")
         waitFor(app, "profil-11111111-1111-1111-1111-111111111111").tap()
-        _ = waitFor(app, "ecran-mode-enfant")
+        _ = waitFor(app, "ecran-accueil-enfant")
 
         // SORTIR DU MODE ENFANT REDEMANDE LE CODE, bien que le parent l'ait
         // tapé il y a quelques secondes. Sans cette règle, l'enfant reviendrait

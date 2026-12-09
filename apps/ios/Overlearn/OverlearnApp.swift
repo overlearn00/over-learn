@@ -32,6 +32,7 @@ struct OverlearnApp: App {
                 RootView(
                     session: session, translations: translations,
                     makeParentStore: composition.makeParentStore,
+                    makeChildStore: composition.makeChildStore,
                     afterRestore: composition.afterRestore
                 )
                 .environment(composition.theme)
@@ -61,6 +62,10 @@ final class Composition {
     /// l'identifiant du compte — connu seulement après la connexion.
     private let auth: (any AuthGateway)?
     private let parent: (any ParentGateway)?
+    /// La passerelle de l'entraînement (phase I3). Séparée de celle du parent
+    /// pour que les écrans d'un enfant n'aient pas l'objet qui sait demander
+    /// l'état du compte, la liste des profils ou l'état du code parental.
+    private let child: (any ChildGateway)?
     private let flags: DeviceFlags
     /**
      CE QUI SE PASSE APRÈS LA RELECTURE DU TROUSSEAU, et presque toujours rien.
@@ -91,6 +96,7 @@ final class Composition {
                 let parent = TestBackend.parent
                 self.auth = auth
                 self.parent = parent
+                self.child = TestBackend.child
                 // Trousseau remplacé par de la mémoire : une suite ne doit pas
                 // laisser de traces sur le poste, et deux exécutions
                 // successives doivent partir du même état.
@@ -112,6 +118,7 @@ final class Composition {
             let auth = SupabaseAuthGateway(config: config)
             self.auth = auth
             self.parent = SupabaseParentGateway(config: config, tokens: auth)
+            self.child = SupabaseChildGateway(config: config, tokens: auth)
             self.flags = DeviceFlags()
             #if DEBUG
                 self.afterRestore = RecetteAutoSignIn.step(config: config)
@@ -125,12 +132,33 @@ final class Composition {
         } catch {
             self.auth = nil
             self.parent = nil
+            self.child = nil
             self.flags = DeviceFlags()
             // Sans configuration, il n'y a pas d'hôte à comparer, donc aucune
             // recette possible : l'écran affiché est celui du réglage manquant.
             self.afterRestore = { _ in }
             state = .misconfigured(String(describing: error))
         }
+    }
+
+    /**
+     LE MODÈLE DU MODE ENFANT, fabriqué À CHAQUE ENTRÉE en mode enfant.
+
+     Un par entrée, et non un par compte : rien de ce qu'il tient ne doit
+     survivre à une sortie. C'est la règle `force-dynamic` des pages famille du
+     web, portée telle quelle — l'exercice du jour d'hier ne traîne pas sur
+     l'accueil de ce matin, et une question dépubliée dans la journée ne
+     réapparaît pas.
+
+     LA LANGUE EST CELLE DU COMPTE, et elle est déjà appliquée quand un profil
+     est choisi : `ParentFlowView` la pose dès que `account_state()` répond, et
+     le choix du profil vient après. Elle sert ici à choisir la langue du
+     CONTENU d'un exercice (consigne, réponses, explication), qui est un JSONB
+     par langue en base — le tout ou rien du web, jamais un mélange.
+     */
+    func makeChildStore(for child: ChildProfile, locale: OverlearnLocale) -> ChildStore? {
+        guard let gateway = self.child else { return nil }
+        return ChildStore(gateway: gateway, child: child, locale: locale)
     }
 
     /// Le modèle de l'espace parent, fabriqué une fois par compte connecté :

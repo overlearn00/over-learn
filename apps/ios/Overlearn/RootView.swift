@@ -20,6 +20,11 @@ struct RootView: View {
     /// connexion : l'identifiant du compte entre dans la charge des drapeaux
     /// d'appareil (ADR 0012).
     let makeParentStore: (OverlearnUser) -> ParentStore?
+    /// Le modèle du mode enfant, fabriqué à chaque entrée en mode enfant :
+    /// `ParentFlowView` l'appelle quand un profil est choisi, et le jette à la
+    /// sortie. La composition décide si une vraie passerelle ou une fausse
+    /// répond.
+    let makeChildStore: (ChildProfile, OverlearnLocale) -> ChildStore?
     /**
      CE QUI SE PASSE APRÈS LA RELECTURE DU TROUSSEAU.
 
@@ -46,7 +51,8 @@ struct RootView: View {
             case .signedIn(let user):
                 if let store, store.accountId == user.id {
                     ParentFlowView(
-                        user: user, session: session, translations: translations, store: store)
+                        user: user, session: session, translations: translations,
+                        store: store, makeChildStore: makeChildStore)
                 } else {
                     LoadingView(translator: translations.translator, scheme: scheme)
                 }

@@ -155,6 +155,17 @@ public final class ParentStore {
 
     public var activeChildId: String? { flags.activeChildId(accountId: accountId) }
 
+    /**
+     LE PROFIL QUI JOUE, tel que la base vient de le rendre.
+
+     Posé par `selectChild(id:)`, et par lui seul : c'est la lecture
+     `child_for_device(id)` qui prouve l'appartenance du profil au compte, et
+     c'est donc elle qui a le droit de nommer l'enfant à l'écran. Effacé quand
+     le profil disparaît ou quand le compte change — sans cela, le mode enfant
+     d'un compte servirait le prénom d'un autre sur le même appareil.
+     */
+    public private(set) var activeChild: ChildProfile?
+
     // --------------------------------------------------------------- lectures
 
     /**
@@ -506,7 +517,10 @@ public final class ParentStore {
 
         // Le profil supprimé était peut-être celui qui jouait : le drapeau doit
         // suivre, sinon le mode enfant désignerait un profil qui n'existe plus.
-        if activeChildId == id { flags.clearActiveChild() }
+        if activeChildId == id {
+            flags.clearActiveChild()
+            activeChild = nil
+        }
         await loadChildren()
         await loadRoute()
         succeed("children.deleted", surLEcranSuivant: true)
@@ -525,10 +539,24 @@ public final class ParentStore {
         var profile: ChildProfile?
         let called = await run { profile = try await self.gateway.child(id: id) }
         guard called else { return false }
-        guard profile != nil else {
+        guard let profile else {
             errorKey = "error.forbidden"
             return false
         }
+
+        /*
+          LE PROFIL LU EST GARDÉ, et c'est le même objet que le mode enfant
+          emploiera (phase I3).
+
+          Pourquoi ne pas le retrouver dans `children` : cette liste est celle
+          de « qui joue ? », et elle n'est pas forcément chargée au moment où un
+          écran entre en mode enfant. Surtout, celui-ci vient d'être RELU par
+          `child_for_device(id)` — c'est la lecture qui prouve l'appartenance,
+          et c'est donc elle qui doit fournir le prénom et le niveau affichés à
+          l'enfant. Un prénom repris d'une liste plus ancienne serait un prénom
+          que la base n'a pas confirmé à l'instant.
+        */
+        activeChild = profile
 
         // Entrer en mode enfant REFERME l'espace parent (ADR 0050).
         flags.enterChildMode(childId: id, accountId: accountId)
@@ -746,6 +774,7 @@ public final class ParentStore {
     public func signOut(_ session: AccountSession) async {
         beginGesture()
         flags.clearAll()
+        activeChild = nil
         await session.signOut()
         // Le refus de GoTrue vit sur la session ; les écrans de l'espace
         // parent lisent `store.errorKey`. Sans ce report, une déconnexion

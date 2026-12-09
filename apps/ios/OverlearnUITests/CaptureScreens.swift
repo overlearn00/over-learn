@@ -208,6 +208,26 @@ final class CaptureScreens: XCTestCase {
 
         scrollTo(app, element(app, "bouton-supprimer-compte"))
         shoot("supprimer-le-compte")
+
+        /*
+          LE FORMULAIRE EST REMPLI AVANT D'OUVRIR LA BOÎTE, et il faut le dire :
+          depuis le défaut D2 (« on vérifie d'abord, on fait confirmer ensuite »),
+          le bouton n'ouvre plus rien tant que la case n'est pas cochée, le mot
+          pas recopié à la casse près et le code pas bien formé. Cette capture
+          tapait le bouton sur un formulaire vide et attendait une boîte qui ne
+          pouvait pas venir : elle échouait depuis ce correctif.
+
+          Le mot attendu est le TEXTE de `settings.delete.keyword`, pas une
+          constante de test : si Aïda le change en base, c'est ce que l'écran
+          affiche qui change, et la capture suivra.
+        */
+        element(app, "case-definitif").tap()
+        typeInto(app, element(app, "champ-mot-de-confirmation"), "SUPPRIMER")
+        scrollTo(app, element(app, "champ-code-suppression-compte"))
+        typeInto(app, element(app, "champ-code-suppression-compte"), "1234")
+        scrollTo(app, element(app, "bouton-supprimer-compte"))
+        shoot("supprimer-le-compte-formulaire-rempli")
+
         element(app, "bouton-supprimer-compte").tap()
         _ = waitFor(app, "confirmer-suppression-compte", 10)
         shoot("confirmation-de-suppression")
@@ -456,7 +476,82 @@ final class CaptureScreens: XCTestCase {
         element(app, "bouton-mode-enfant").tap()
         _ = waitFor(app, "ecran-qui-joue")
         waitFor(app, "profil-11111111-1111-1111-1111-111111111111").tap()
-        _ = waitFor(app, "ecran-mode-enfant")
-        shoot("mode-enfant")
+        _ = waitFor(app, "ecran-accueil-enfant")
+        shoot("accueil-enfant")
+    }
+
+    // ------------------------------------------------- la série de l'enfant (I3)
+
+    /**
+     LA SÉRIE, DU PREMIER ÉCRAN À L'ÉCRAN DE FIN.
+
+     Six captures, et chacune montre un état que la revue ne peut pas déduire
+     d'une autre : la question seule, un essai raté avec les essais restants et
+     SANS explication, le retour sur la réponse où le verdict, la bonne réponse
+     et l'explication arrivent ensemble, puis la fin avec ses chiffres.
+
+     Elle tourne sur le FAUX CLIENT (`-OLFakeBackend 1`), qui imite ce que la
+     base répondrait : trois questions, deux essais par question, réponses
+     justes `b`, `a`, `c`. Les textes des réponses sont ceux du montage, donc la
+     capture ne bouge pas d'un passage à l'autre.
+     */
+    func testCapturesDeLaSerie() throws {
+        let app = launch()
+        _ = waitFor(app, "ecran-qui-joue")
+        waitFor(app, "profil-11111111-1111-1111-1111-111111111111").tap()
+        _ = waitFor(app, "ecran-accueil-enfant")
+
+        scrollTo(app, element(app, "bouton-commencer"))
+        shoot("accueil-enfant-exercice-du-jour")
+        element(app, "bouton-commencer").tap()
+
+        // 1 — la question, avant tout geste.
+        _ = waitFor(app, "ecran-serie")
+        _ = waitFor(app, "consigne", 20)
+        shoot("serie-question")
+
+        // 2 — un essai raté : le message, les essais restants, et PAS
+        // l'explication. C'est ce que la capture doit prouver.
+        element(app, "reponse-a").tap()
+        element(app, "bouton-valider-reponse").tap()
+        _ = waitFor(app, "essais-restants", 15)
+        shoot("serie-essai-rate")
+
+        // 3 — la bonne réponse : verdict, bonne réponse et explication, ensemble.
+        element(app, "reponse-b").tap()
+        element(app, "bouton-valider-reponse").tap()
+        _ = waitFor(app, "verdict", 15)
+        shoot("serie-retour-sur-la-reponse")
+
+        // 4 — la deuxième question, pour montrer le compteur qui avance.
+        element(app, "bouton-suivant").tap()
+        _ = waitFor(app, "consigne", 15)
+        shoot("serie-question-suivante")
+
+        // 5 — on finit les deux questions restantes, bonnes réponses « a » puis
+        // « c », pour atteindre l'écran de fin par le chemin ordinaire.
+        element(app, "reponse-a").tap()
+        element(app, "bouton-valider-reponse").tap()
+        _ = waitFor(app, "verdict", 15)
+        element(app, "bouton-suivant").tap()
+
+        _ = waitFor(app, "consigne", 15)
+        element(app, "reponse-c").tap()
+        element(app, "bouton-valider-reponse").tap()
+        _ = waitFor(app, "verdict", 15)
+        shoot("serie-derniere-reponse")
+        element(app, "bouton-suivant").tap()
+
+        // 6 — la fin, avec les chiffres rendus par la base.
+        _ = waitFor(app, "felicitations", 20)
+        scrollTo(app, element(app, "bouton-retour-accueil"))
+        shoot("serie-fin")
+
+        // Et le retour : l'accueil montre « déjà fait aujourd'hui », parce que
+        // la série a été close.
+        element(app, "bouton-retour-accueil").tap()
+        _ = waitFor(app, "ecran-accueil-enfant", 20)
+        _ = waitFor(app, "pastille-deja-fait", 20)
+        shoot("accueil-enfant-deja-fait")
     }
 }
