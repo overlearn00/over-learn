@@ -9,6 +9,20 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
 
 ## En cours
 
+- [x] **I5 iOS — progression, badges et avatar** (fait le 2026-12-09) (branche
+      `feat/i5-progression`, PR #65, brief recopié dans `docs/brief-i5-ios.md`).
+      Progression (`child_metrics`, « À revoir »), badges, éditeur et rendu de
+      l'avatar, message du jour, et le pont que I4 avait laissé : **« Passer aux
+      questions » depuis la fin d'un texte**. Aucune migration ; les chiffres,
+      les badges et la série viennent de la base, rien n'est recalculé en Swift.
+      Deux apports au-delà du brief : une **barrière de CI « avatar-vocabulaire »**
+      (`scripts/check-avatar-shapes.mjs`) qui compare les formes dessinées par le
+      web et par iOS — une pièce publiée par Aïda pouvait s'afficher sur le web et
+      laisser un trou sur iOS, sans erreur et sans test qui tombe ; et les icônes
+      **lues** dans le paquet lucide puis rendues en PDF vectoriel
+      (`scripts/ios-icones.mjs`), donc impossibles à faire diverger du web, licence
+      ISC embarquée avec elles. 30 captures, 33 tests locaux.
+
 - [x] **A3b Android — lecteur d'exercice** (fait le 2026-12-09) (branche
       `claude/android-a3b-lecteur`, PR #63, brief recopié dans
       `docs/brief-a3b-android.md`). La série se lit par
