@@ -82,6 +82,18 @@ public object ErrorKeys {
         // veut dire « cet élément n'est pas à vous », et c'est ce qu'il faut
         // dire.
         if (code == "42501") return "error.forbidden"
+        // PGRST116 : « aucune ligne » là où une seule était demandée. Ce n'est
+        // pas un SQLSTATE mais un code de PostgREST, et c'est la réponse d'une
+        // écriture qui a demandé à relire sa propre ligne et ne l'a pas
+        // retrouvée. Une politique RLS l'a donc cachée, ou la ligne n'existe
+        // plus : des deux côtés, « cet élément n'est pas à vous » est la phrase
+        // juste, et surtout la seule qui ne mente pas.
+        //
+        // Sans cette ligne, le cas tombait dans le repli générique
+        // (« Quelque chose n'a pas fonctionné »), ce qui aurait fait passer un
+        // refus de la RLS pour une panne — iOS le traduit ainsi depuis son
+        // lot D, et c'est le même serveur.
+        if (code == "PGRST116") return "error.forbidden"
         if (code == "23514" || code == "22P02") return GENERIC
         // 23001 : restrict_violation. Le seul cas du produit est le garde-fou
         // du dernier administrateur.

@@ -1,0 +1,78 @@
+package fr.overlearn.app.ui.parent
+
+/**
+ * LES NOMS PAR LESQUELS LES TESTS TROUVENT LES ÉLÉMENTS.
+ *
+ * Jamais par leur texte : une phrase vient de `ui_strings`, et Aïda a le droit
+ * de la changer depuis l'administration sans prévenir personne. Un test qui
+ * cherche « Se connecter » casse ce jour-là, et le défaut sera cherché dans le
+ * code pendant une heure.
+ *
+ * Ces étiquettes sont exposées à UiAutomator en DEBUG seulement
+ * (`testTagsAsResourceId` dans `MainActivity`), ce qui permet au script de
+ * recette de taper dans l'application comme un parent, sans coordonnées.
+ */
+public object EtiquettesParent {
+    // Consentement
+    public const val CONSENTEMENT: String = "parent.consentement"
+    public const val CONSENTEMENT_CGU: String = "parent.consentement.cgu"
+    public const val CONSENTEMENT_CONFIDENTIALITE: String = "parent.consentement.confidentialite"
+    public const val CONSENTEMENT_ENVOYER: String = "parent.consentement.envoyer"
+
+    // Code parental
+    public const val CODE_CHOISIR: String = "parent.code.choisir"
+    public const val CODE_NOUVEAU: String = "parent.code.nouveau"
+    public const val CODE_CONFIRMATION: String = "parent.code.confirmation"
+    public const val CODE_ACTUEL: String = "parent.code.actuel"
+    public const val CODE_ENVOYER: String = "parent.code.envoyer"
+
+    // Verrou
+    public const val VERROU: String = "parent.verrou"
+    public const val VERROU_CHAMP: String = "parent.verrou.champ"
+    public const val VERROU_ENVOYER: String = "parent.verrou.envoyer"
+    public const val VERROU_OUBLIE: String = "parent.verrou.oublie"
+    public const val VERROU_RECONNEXION: String = "parent.verrou.reconnexion"
+
+    // Enfants
+    public const val ENFANT_FORMULAIRE: String = "parent.enfant.formulaire"
+    public const val ENFANT_PRENOM: String = "parent.enfant.prenom"
+    public const val ENFANT_ENVOYER: String = "parent.enfant.envoyer"
+    public const val ENFANTS_AJOUTER: String = "parent.enfants.ajouter"
+    public const val QUI_JOUE: String = "parent.quiJoue"
+    public const val ESPACE_PARENT: String = "parent.espace"
+    public const val ESPACE_OUVRIR: String = "parent.espace.ouvrir"
+    public fun niveau(code: String): String = "parent.niveau.$code"
+    public fun enfant(id: String): String = "parent.enfant.$id"
+    public fun modifierLEnfant(id: String): String = "parent.enfant.modifier.$id"
+    public fun supprimerLEnfant(id: String): String = "parent.enfant.supprimer.$id"
+
+    // Réglages et abonnement
+    public const val REGLAGES: String = "parent.reglages"
+    public const val REGLAGES_OUVRIR: String = "parent.reglages.ouvrir"
+    public const val REGLAGES_NOM: String = "parent.reglages.nom"
+    public const val REGLAGES_ENREGISTRER: String = "parent.reglages.enregistrer"
+    public const val REGLAGES_ADRESSE: String = "parent.reglages.adresse"
+    public const val REGLAGES_CODE: String = "parent.reglages.code"
+    public const val THEME_TITRE: String = "parent.theme.titre"
+    public const val DECONNEXION: String = "parent.deconnexion"
+    public fun theme(mode: fr.overlearn.app.donnees.ModeDeTheme): String =
+        "parent.theme.${mode.cle}"
+    public const val ABONNEMENT: String = "parent.abonnement"
+    public const val ABONNEMENT_STATUT: String = "parent.abonnement.statut"
+
+    // Suppression du compte
+    public const val SUPPRESSION_OUVRIR: String = "parent.suppression.ouvrir"
+    public const val SUPPRESSION: String = "parent.suppression"
+    public const val SUPPRESSION_COMPRIS: String = "parent.suppression.compris"
+    public const val SUPPRESSION_MOT: String = "parent.suppression.mot"
+    public const val SUPPRESSION_CODE: String = "parent.suppression.code"
+    public const val SUPPRESSION_ANNULER: String = "parent.suppression.annuler"
+    public const val SUPPRESSION_ENVOYER: String = "parent.suppression.envoyer"
+    public const val SUPPRESSION_CONFIRMER: String = "parent.suppression.confirmer"
+
+    // Messages
+    public const val ERREUR: String = "parent.erreur"
+    public const val SUCCES: String = "parent.succes"
+    public const val EQUIPE_SANS_FACTEUR: String = "parent.equipe"
+    public const val CHARGEMENT: String = "parent.chargement"
+}

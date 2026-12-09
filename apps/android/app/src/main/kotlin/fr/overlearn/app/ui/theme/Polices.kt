@@ -1,41 +1,109 @@
+// LE SEUL CONSENTEMENT À UNE API EXPÉRIMENTALE DE TOUT LE CLIENT, ET IL EST ICI.
+//
+// `Font(resId, weight, style, variationSettings)` — la surcharge qui accepte les
+// axes d'une police variable — est marquée `@ExperimentalTextApi`. Sans elle,
+// Android charge Fraunces à SES défauts, c'est-à-dire `wght = 900` et
+// `opsz = 9` : du très gras dessiné pour du 9 points, en guise de titre. Le
+// choix est donc entre une API que Google peut renommer et une charte fausse à
+// l'écran ; le renommage se répare en une ligne, dans ce fichier.
+//
+// Ce que cela coûte : une montée de Compose peut casser la compilation de ces
+// deux fonctions. Rien d'autre du client n'en dépend.
+@file:OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
+
 package fr.overlearn.app.ui.theme
 
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.sp
+import fr.overlearn.app.R
 import fr.overlearn.designtokens.OverLearnFontFamily
+import fr.overlearn.designtokens.OverLearnTypography
 
 /**
- * LES POLICES — ET CE QUI MANQUE ENCORE, DIT ICI PLUTÔT QUE CACHÉ.
+ * LES POLICES DE LA CHARTE, EMBARQUÉES, JAMAIS APPELÉES SUR UN RÉSEAU.
  *
- * La charte veut Fraunces pour les titres et Lexend pour tout le reste, les
- * deux AUTO-HÉBERGÉES : jamais un appel à un CDN (CLAUDE.md). Le dépôt ne
- * contient à ce jour que des `.woff2`, parce que c'est ce que le web consomme.
- * CoreText, sur iOS, lit le WOFF2 ; le chargeur de polices d'Android ne lit que
- * TTF et OTF. Les fichiers du dépôt sont donc INUTILISABLES tels quels ici.
+ * Fraunces pour les titres et les moments clés uniquement, Lexend pour tout le
+ * reste (CLAUDE.md). Les deux fichiers de `res/font/` sont rendus par
+ * `scripts/polices-android.py` à partir des WOFF2 que le web utilise déjà :
+ * même fonte, même version, même licence. Aucun appel à `fonts.gstatic.com`,
+ * jamais — c'est l'adresse IP d'un enfant qui serait partie sinon.
  *
- * Convertir demande `woff2_decompress` ou `fontTools` — un WOFF2 n'est pas
- * seulement compressé en Brotli, il transforme aussi la table `glyf`, donc
- * décompresser ne suffit pas. Aucun des deux outils n'est sur ce poste, et
- * télécharger les `.ttf` d'origine depuis Google Fonts n'est pas une décision
- * de Claude (même remarque que `FontRegistry.swift` côté iOS).
+ * CE SONT DES POLICES VARIABLES, ET C'EST UN PIÈGE SI ON L'IGNORE.
  *
- * En attendant, et c'est une DETTE ÉCRITE, pas un choix : la famille système.
- * Le reste de la typographie de la charte est, lui, bien appliqué — tailles,
- * interlignes, graisses, hiérarchie (voir `Theme.kt`). Quand les `.ttf`
- * entreront dans `app/src/main/res/font/`, ce fichier est le SEUL à changer.
+ * Fraunces a deux axes, et ses valeurs par DÉFAUT sont `wght = 900` et
+ * `opsz = 9`. Autrement dit : qui se contente de `Font(R.font.overlearn_fraunces)`
+ * obtient du noir très gras dessiné pour du corps de 9 points, en guise de
+ * titre. Les deux axes sont donc écrits ici, explicitement, à chaque fois.
  *
- * Ce qui est ainsi perdu, pour être honnête sur le coût : Lexend est dessinée
- * pour la lecture et c'est ce qui a motivé son choix pour des enfants dys ;
- * la famille système d'Android (Roboto) est une police correcte, mais ce n'est
- * pas le même service rendu.
+ * `opsz` suit la TAILLE du style qui demande la police, comme le fait le
+ * navigateur avec `font-optical-sizing: auto` (le web est notre référence
+ * visuelle). D'où une famille par taille de titre, construite à la demande :
+ * c'est ce que `Theme.kt` appelle. Sans cela, un titre de 32 sp et un titre de
+ * carte de 20 sp partageraient le même dessin, et l'un des deux serait faux.
+ *
+ * Ce que le sous-ensemble embarqué ne couvre pas : les latines étendues
+ * (ş, ł, ă…). Elles sortent du jeu `latin`, dont `scripts/polices-android.py`
+ * vérifie qu'il couvre les 1116 textes de `ui_strings`. Un prénom d'enfant qui
+ * en porte une est rendu par Android avec le glyphe de la police système, pour
+ * ce caractère-là : lisible, d'un dessin un peu différent, jamais un carré
+ * vide. Les fichiers `-latin-ext` du dépôt ne contiennent que les caractères
+ * étendus, sans l'ASCII, et deux polices VARIABLES ne se fusionnent pas.
+ */
+private fun fraunces(graisse: FontWeight, tailleOptique: TextUnit): Font = Font(
+    R.font.overlearn_fraunces,
+    weight = graisse,
+    variationSettings = FontVariation.Settings(
+        FontVariation.weight(graisse.weight),
+        FontVariation.opticalSizing(tailleOptique),
+    ),
+)
+
+private fun lexend(graisse: FontWeight): Font = Font(
+    R.font.overlearn_lexend,
+    weight = graisse,
+    variationSettings = FontVariation.Settings(FontVariation.weight(graisse.weight)),
+)
+
+/**
+ * Lexend : une seule famille pour toute l'interface, avec les trois graisses de
+ * la charte. Lexend n'a pas d'axe optique — rien à faire suivre.
+ */
+public val FamilleLexend: FontFamily = FontFamily(
+    lexend(OverLearnTypography.weightRegular),
+    lexend(OverLearnTypography.weightHeading),
+    lexend(OverLearnTypography.weightBold),
+)
+
+/**
+ * Fraunces à une taille donnée. Appelée par `Theme.kt` pour chaque style de
+ * titre, afin que l'axe optique corresponde à ce qui est réellement affiché.
+ */
+public fun familleFraunces(taille: TextUnit): FontFamily = FontFamily(
+    fraunces(OverLearnTypography.weightRegular, taille),
+    fraunces(OverLearnTypography.weightHeading, taille),
+    fraunces(OverLearnTypography.weightBold, taille),
+)
+
+/**
+ * La famille par défaut d'un token, quand la taille n'entre pas en jeu.
+ *
+ * Fraunces y prend la taille de son usage le plus courant, le titre d'écran :
+ * un appel qui connaît sa taille passe plutôt par `familleFraunces`.
  */
 public fun familleDe(token: OverLearnFontFamily): FontFamily = when (token) {
-    // Les deux familles de la charte : à remplacer par `FontFamily(Font(R.font…))`
-    // dès que les fichiers TTF existent.
-    OverLearnFontFamily.LEXEND -> FontFamily.SansSerif
-    OverLearnFontFamily.FRAUNCES -> FontFamily.Serif
+    OverLearnFontFamily.LEXEND -> FamilleLexend
+    OverLearnFontFamily.FRAUNCES -> familleFraunces(OverLearnTypography.textTitle.sp)
     // Celle-ci est bien la bonne : le token DIT « monospace du système ».
     OverLearnFontFamily.SYSTEMMONOSPACED -> FontFamily.Monospace
-    // Polices de lecture, proposées plus tard dans les réglages de confort.
-    OverLearnFontFamily.ATKINSON -> FontFamily.SansSerif
-    OverLearnFontFamily.OPENDYSLEXIC -> FontFamily.SansSerif
+    // DETTE ÉCRITE : les deux polices de confort de lecture (ADR 0034) sont
+    // dans le dépôt en WOFF2 et se convertiraient de la même façon. Elles ne
+    // servent qu'aux réglages de lecture, qui n'existent pas encore sur
+    // Android — les embarquer aujourd'hui, ce serait 230 Kio d'APK pour un
+    // écran qui n'est pas écrit. À faire avec cet écran.
+    OverLearnFontFamily.ATKINSON -> FamilleLexend
+    OverLearnFontFamily.OPENDYSLEXIC -> FamilleLexend
 }

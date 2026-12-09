@@ -9,6 +9,28 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
 
 ## En cours
 
+- [x] **A2 Android — espace parent** (fait le 2026-12-09) (branche `claude/android-a2-espace-parent`,
+      brief recopié dans `docs/brief-a2-android.md`). Mise en route
+      (consentement horodaté avec la version acceptée, code parental), profils
+      enfants avec la limite **tenue par SQL**, « Qui joue ? », verrou parental,
+      réglages du compte, abonnement **en lecture seule**, et **suppression du
+      compte depuis l'application** avec sa cascade vérifiée côté serveur.
+      **Les polices Fraunces et Lexend sont livrées** : rendues en TTF depuis
+      les WOFF2 du dépôt par `scripts/polices-android.py`, aucun téléchargement,
+      axes variables pilotés (Fraunces a pour défauts `wght 900` et `opsz 9`,
+      qui donnaient du très gras dessiné pour du 9 points).
+      **Quatre défauts trouvés sur l'appareil, pas en relisant** : l'action
+      passait sous le bas de l'écran dès que la liste des niveaux était longue ;
+      une session dont le compte avait été supprimé ailleurs laissait
+      l'application sur une impasse sans sortie ; un changement de thème (donc
+      une rotation) renvoyait le parent au début de sa navigation ; et les
+      étiquettes de test d'une boîte de dialogue n'étaient pas exportées, la
+      boîte vivant dans une autre fenêtre. Les quatre sont corrigés et tenus par
+      des tests ou par la recette.
+      **Dette pour A7** : l'écran « À propos » doit porter les licences OFL des
+      deux polices ; et il manque une clé `common.retry` dans `ui_strings` —
+      l'écran d'impasse n'offre donc que « Se déconnecter », pas « Réessayer ».
+
 - [x] 2026-12-09 — **A1 Android livré : le projet Gradle, le thème, l'i18n, la
       session et la CI** (branche `claude/android-a1-fondations`).
       `apps/android` avec ses deux modules (`:core` Kotlin pur, `:app` Compose),

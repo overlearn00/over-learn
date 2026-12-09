@@ -5,6 +5,8 @@ import fr.overlearn.app.config.Environnement
 import fr.overlearn.app.donnees.Authentification
 import fr.overlearn.app.donnees.CoffreKeystore
 import fr.overlearn.app.donnees.CoffreSecurise
+import fr.overlearn.app.donnees.PasserelleParent
+import fr.overlearn.app.donnees.PasserelleParentSupabase
 import fr.overlearn.app.donnees.Reglages
 import fr.overlearn.app.donnees.SessionDansLeCoffre
 import fr.overlearn.app.donnees.creerClientSupabase
@@ -19,7 +21,7 @@ import io.github.jan.supabase.SupabaseClient
  *
  * Hilt coûte un traitement d'annotations à chaque compilation, une couche de
  * code généré à lire quand une injection échoue, et une dépendance de plus à
- * suivre. Cette application a QUATRE objets de longue vie. Les voici. Quand il
+ * suivre. Cette application a CINQ objets de longue vie. Les voici. Quand il
  * en faudra quarante, la question se reposera.
  *
  * `environnement.estConfigure` est faux quand `local.properties` n'a pas été
@@ -46,6 +48,15 @@ public class AppContainer(contexte: Context) {
     public val authentification: Authentification? = client?.let { Authentification(it) }
 
     public val passerelleDeTextes: PasserelleDeTextes? = client?.let { PasserelleSupabase(it) }
+
+    /**
+     * La passerelle de l'espace parent. Elle parle avec le jeton DU PARENT —
+     * c'est `supabase-kt` qui le pose, en le rafraîchissant — alors que la
+     * passerelle des textes ci-dessus parle avec la clé publiable, parce que
+     * `ui_strings` se lit sans session. Les confondre rendrait un espace parent
+     * vide : sans session, `auth.uid()` est nul et la RLS ne rend rien.
+     */
+    public val passerelleParent: PasserelleParent? = client?.let { PasserelleParentSupabase(it) }
 
     public val cacheDeTextes: CacheDeTextes = CacheDeTextes(contexte)
 

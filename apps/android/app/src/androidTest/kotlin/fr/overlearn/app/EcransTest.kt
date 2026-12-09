@@ -16,8 +16,10 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.performTextInput
 import fr.overlearn.app.donnees.ModeDeTheme
 import fr.overlearn.app.i18n.LocalTextes
-import fr.overlearn.app.ui.accueil.AccueilEcran
-import fr.overlearn.app.ui.accueil.EtiquettesAccueil
+import fr.overlearn.app.ui.parent.EtatDuFormulaire
+import fr.overlearn.app.ui.parent.EtiquettesParent
+import fr.overlearn.app.ui.parent.ReglagesEcran
+import fr.overlearn.core.parent.EtatDuCompte
 import fr.overlearn.app.ui.connexion.ConnexionEcran
 import fr.overlearn.app.ui.connexion.EtatConnexion
 import fr.overlearn.app.ui.connexion.EtiquettesConnexion
@@ -30,7 +32,7 @@ import org.junit.Rule
 import org.junit.Test
 
 /**
- * LES ÉCRANS D'A1, SUR UN VRAI APPAREIL.
+ * LES ÉCRANS DE CONNEXION ET DE RÉGLAGES, SUR UN VRAI APPAREIL.
  *
  * JUnit 4 et non 5, et ce n'est pas une incohérence avec `:core` : le lanceur
  * d'AndroidX est un lanceur JUnit 4 (ADR 0073). Deux modules, deux outils.
@@ -64,6 +66,15 @@ class EcransTest {
         "theme.light",
         "theme.dark",
         "theme.hint",
+        "settings.title",
+        "settings.profile.title",
+        "settings.language.title",
+        "settings.section.security",
+        "settings.section.danger",
+        "settings.delete.title",
+        "pin.change.title",
+        "common.displayName",
+        "common.save",
     )
 
     private fun traducteur() = Translator(
@@ -134,15 +145,21 @@ class EcransTest {
     fun le_choix_de_theme_est_un_groupe_de_boutons_radio_et_il_remonte() {
         var choisi: ModeDeTheme? = null
         poser {
-            AccueilEcran(
+            ReglagesEcran(
+                compte = EtatDuCompte(nomAffiche = "Famille Diallo"),
                 adresse = "parent@exemple.fr",
+                langues = emptyList(),
                 theme = ModeDeTheme.AUTOMATIQUE,
+                formulaire = EtatDuFormulaire(),
+                onEnregistrer = { _, _ -> },
                 onTheme = { choisi = it },
+                onChangerLeCode = {},
+                onSupprimerLeCompte = {},
                 onDeconnexion = {},
             )
         }
 
-        regle.onNodeWithTag(EtiquettesAccueil.theme(ModeDeTheme.SOMBRE)).performClick()
+        regle.onNodeWithTag(EtiquettesParent.theme(ModeDeTheme.SOMBRE)).performClick()
 
         assertEquals(ModeDeTheme.SOMBRE, choisi)
     }
@@ -151,15 +168,21 @@ class EcransTest {
     fun la_deconnexion_est_offerte_et_cliquable() {
         var demandee = false
         poser {
-            AccueilEcran(
+            ReglagesEcran(
+                compte = EtatDuCompte(nomAffiche = "Famille Diallo"),
                 adresse = "parent@exemple.fr",
+                langues = emptyList(),
                 theme = ModeDeTheme.CLAIR,
+                formulaire = EtatDuFormulaire(),
+                onEnregistrer = { _, _ -> },
                 onTheme = {},
+                onChangerLeCode = {},
+                onSupprimerLeCompte = {},
                 onDeconnexion = { demandee = true },
             )
         }
 
-        regle.onNodeWithTag(EtiquettesAccueil.DECONNEXION).assertHasClickAction().performClick()
+        regle.onNodeWithTag(EtiquettesParent.DECONNEXION).assertHasClickAction().performClick()
 
         assertTrue(demandee)
     }
@@ -176,10 +199,16 @@ class EcransTest {
     @Test
     fun aucun_element_interactif_n_est_muet() {
         poser {
-            AccueilEcran(
+            ReglagesEcran(
+                compte = EtatDuCompte(nomAffiche = "Famille Diallo"),
                 adresse = "parent@exemple.fr",
+                langues = emptyList(),
                 theme = ModeDeTheme.CLAIR,
+                formulaire = EtatDuFormulaire(),
+                onEnregistrer = { _, _ -> },
                 onTheme = {},
+                onChangerLeCode = {},
+                onSupprimerLeCompte = {},
                 onDeconnexion = {},
             )
         }
@@ -206,19 +235,25 @@ class EcransTest {
         regle.setContent {
             ThemeOverLearn(mode = mode) {
                 CompositionLocalProvider(LocalTextes provides traducteur()) {
-                    AccueilEcran(
+                    ReglagesEcran(
+                        compte = EtatDuCompte(nomAffiche = "Famille Diallo"),
                         adresse = "parent@exemple.fr",
+                        langues = emptyList(),
                         theme = mode,
+                        formulaire = EtatDuFormulaire(),
+                        onEnregistrer = { _, _ -> },
                         onTheme = { mode = it },
+                        onChangerLeCode = {},
+                        onSupprimerLeCompte = {},
                         onDeconnexion = {},
                     )
                 }
             }
         }
 
-        regle.onNodeWithTag(EtiquettesAccueil.theme(ModeDeTheme.SOMBRE)).performClick()
+        regle.onNodeWithTag(EtiquettesParent.theme(ModeDeTheme.SOMBRE)).performClick()
         regle.waitForIdle()
 
-        regle.onNodeWithTag(EtiquettesAccueil.ADRESSE).assertIsDisplayed()
+        regle.onNodeWithTag(EtiquettesParent.REGLAGES_ADRESSE).assertIsDisplayed()
     }
 }
