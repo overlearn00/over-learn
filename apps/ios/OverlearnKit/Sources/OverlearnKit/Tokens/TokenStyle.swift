@@ -47,7 +47,33 @@ extension Font {
     }
 }
 
+extension OverLearnTextSize {
+    /**
+     LA MÊME TAILLE DE TOKEN, AU CONFORT DE LECTURE DE L'ENFANT.
+
+     Le facteur vient de `children.reading_preferences`, borné par
+     `set_reading_preferences` (ADR 0059) : ce n'est donc pas une taille écrite
+     en dur, c'est un token multiplié par un réglage de la base. `relativeTo:`
+     est conservé, pour que Dynamic Type continue d'agir par-dessus — un enfant
+     qui a grossi le texte du système ET agrandi sa lecture obtient les deux.
+     */
+    public func scaled(by factor: Double) -> OverLearnTextSize {
+        OverLearnTextSize(points: points * CGFloat(factor), relativeTo: relativeTo)
+    }
+}
+
 extension View {
+    /**
+     L'ESPACEMENT DES LETTRES du confort de lecture.
+
+     La valeur enregistrée est en `em`, comme le CSS du web (`letter-spacing`) :
+     en points, cela vaut `valeur × taille`. La conversion est écrite ici, à côté
+     de celle de l'interligne, et pas dans un écran.
+     */
+    public func overlearnTracking(_ letter: Double, size: OverLearnTextSize) -> some View {
+        tracking(CGFloat(letter) * size.points)
+    }
+
     /**
      L'interligne d'un token, en points.
 

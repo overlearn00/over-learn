@@ -528,6 +528,59 @@ public final class ParentStore {
     }
 
     /**
+     LE MODE ENFANT DOIT-IL REPRENDRE AU LANCEMENT ?
+
+     LE DÉFAUT QUE CECI FERME, trouvé d'abord sur Android (amendement du
+     2026-12-09 à l'ADR 0072) et vérifié identique ici : la SURFACE affichée
+     vivait en mémoire. Une application tuée par le système pour récupérer de la
+     mémoire — ce qu'iOS fait sans prévenir dès qu'elle passe en arrière-plan —
+     redémarrait sur « Qui joue ? ». L'enfant était donc sorti du mode enfant
+     SANS AVOIR TAPÉ LE CODE : le geste de sortie n'était plus quatre chiffres,
+     c'était « bouton d'accueil, puis un peu de patience ».
+
+     Ce qui était déjà juste, et qu'il ne faut pas défaire : les trois drapeaux
+     vivent dans le TROUSSEAU, donc ils survivent. Entrer en mode enfant referme
+     l'espace parent et pose le marqueur (`enterChildMode`), et seul un code
+     valide le retire (`verifyPin`). L'enfant ne pouvait donc pas atteindre les
+     données du parent — mais il voyait la liste des profils, et pouvait jouer
+     sous le prénom de son frère ou de sa sœur.
+
+     La condition est le MARQUEUR, pas le profil actif : le profil actif survit
+     à une sortie par le code (c'est lui qui permet de revenir en arrière depuis
+     la porte), alors que le marqueur, lui, tombe dès qu'un adulte a prouvé
+     qu'il tient le compte. Les deux ensemble disent « un enfant jouait, et
+     personne n'a prouvé le contraire depuis ».
+     */
+    public var childModeShouldResume: Bool {
+        flags.childLockIsEngaged(accountId: accountId) && activeChildId != nil
+    }
+
+    /**
+     Reprendre le mode enfant après une relance, en RELISANT le profil.
+
+     Le trousseau ne garde que l'IDENTIFIANT du profil — ni prénom, ni niveau,
+     comme le cookie du web (`lib/session.ts`, « Le cookie ne contient QUE
+     l'identifiant »). Le prénom affiché à l'enfant vient donc de
+     `child_for_device(id)`, c'est-à-dire de la lecture qui prouve
+     l'appartenance. Un prénom gardé sur l'appareil serait une donnée
+     personnelle déposée là, lisible par qui ouvre le téléphone.
+
+     QUAND LA RELECTURE ÉCHOUE, ON VA À « QUI JOUE ? », JAMAIS À L'ESPACE
+     PARENT. Un profil supprimé ailleurs, ou un réseau absent, ne doit pas
+     ouvrir ce que le code protège.
+     */
+    public func resumeChildMode() async -> Bool {
+        guard childModeShouldResume, let id = activeChildId else { return false }
+        let resumed = await selectChild(id: id)
+        // Un profil que la base REFUSE ne reviendra pas : le drapeau est
+        // effacé, sinon chaque lancement retenterait la même lecture perdue.
+        // Un réseau absent, lui, laisse le drapeau — l'enfant reprendra sa
+        // partie quand la connexion reviendra.
+        if !resumed, errorKey == "error.forbidden" { flags.clearActiveChild() }
+        return resumed
+    }
+
+    /**
      « Qui joue ? » : le profil choisi, puis l'entrée en mode enfant.
 
      L'appartenance du profil est vérifiée PAR LA BASE (`child_for_device` rend

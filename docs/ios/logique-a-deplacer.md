@@ -582,3 +582,51 @@ typographie, qui sont l'affaire de l'affichage) et le **retour sur la réponse**
 répond même catalogue dépublié, et **Android s'en sert encore**. Le lot A3
 d'Android, côté lecteur, doit appeler `practice_session_view` — c'est ce qui lui
 évite d'écrire la troisième copie.
+
+---
+
+## PR H (proposée par I4) — l'illustration et la fiche d'une ressource
+
+**Trouvée le 2026-12-09, en portant le lecteur sur iOS. Non écrite : signalée,
+comme le brief le demande.**
+
+### Ce que le web tire en TypeScript
+
+`apps/web/lib/resources.ts` lit les tables `texts` et `lessons` **directement**,
+et pose lui-même deux choses que la base devrait poser :
+
+1. **la fenêtre de publication** — `.eq('status', 'published')` et
+   `.or('publish_at.is.null,publish_at.lte.now')`, recopiés dans chaque lecture
+   (`getResourceBySlug`, et les listes). Le commentaire du fichier l'assume :
+   « la RLS reste la barrière ; ce filtre dit la règle de produit » ;
+2. **la jointure `media(path, alt)`**, qui ne rend l'image que si sa fiche est
+   publiée, puis une adresse signée (`signedMediaUrl`).
+
+`child_library`, elle, ne rend **ni le chemin de l'image ni son texte de
+remplacement** : la bibliothèque et le lecteur d'iOS n'ont donc aucun moyen
+d'afficher l'illustration sans refaire ces deux filtres en Swift.
+
+### Pourquoi iOS ne l'a pas écrite
+
+Écrire la fenêtre de publication en Swift, c'est la **troisième copie** d'une
+règle de produit — exactement ce que PR G a retiré de la série. Et une
+illustration affichée selon un filtre recopié est pire qu'une illustration
+absente : elle peut montrer à un enfant une image dont la fiche n'est pas
+publiée.
+
+### Ce qui est proposé
+
+- étendre `child_library` (ou ajouter `resource_detail(p_resource_type,
+p_resource_id, p_lang)`) pour rendre, en plus de ce qu'elle rend déjà, le
+  **chemin de l'image** et son **texte de remplacement**, la jointure `media`
+  étant faite **en base**, avec la publication de la fiche ;
+- une migration horodatée, des tests pgTAP qui tentent l'accès interdit (une
+  ressource en brouillon, une image non publiée sur une ressource publiée, une
+  ressource d'un autre niveau), et le **web qui bascule dessus** dans la même PR
+  pour que ses deux copies disparaissent ;
+- iOS affiche alors l'illustration, avec son texte de remplacement — une
+  illustration sans description n'existe pas pour un enfant qui utilise un
+  lecteur d'écran.
+
+Taille : petite à moyenne. Sans elle, l'illustration manque sur iOS, et c'est
+écrit comme tel dans le rapport d'I4.

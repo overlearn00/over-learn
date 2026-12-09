@@ -33,6 +33,7 @@ struct OverlearnApp: App {
                     session: session, translations: translations,
                     makeParentStore: composition.makeParentStore,
                     makeChildStore: composition.makeChildStore,
+                    makeReadingStore: composition.makeReadingStore,
                     afterRestore: composition.afterRestore
                 )
                 .environment(composition.theme)
@@ -159,6 +160,18 @@ final class Composition {
     func makeChildStore(for child: ChildProfile, locale: OverlearnLocale) -> ChildStore? {
         guard let gateway = self.child else { return nil }
         return ChildStore(gateway: gateway, child: child, locale: locale)
+    }
+
+    /**
+     Le modèle de lecture, sur LA MÊME passerelle que l'entraînement.
+
+     Une seule passerelle enfant pour les deux surfaces : c'est la même session,
+     le même jeton relu avant chaque requête, et la même barrière de conception —
+     un écran d'enfant n'a pas l'objet qui sait demander l'état du compte.
+     */
+    func makeReadingStore(for child: ChildProfile, locale: OverlearnLocale) -> ReadingStore? {
+        guard let gateway = self.child else { return nil }
+        return ReadingStore(gateway: gateway, child: child, locale: locale)
     }
 
     /// Le modèle de l'espace parent, fabriqué une fois par compte connecté :

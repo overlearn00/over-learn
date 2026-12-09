@@ -626,4 +626,72 @@ final class CaptureScreens: XCTestCase {
         _ = waitFor(app, "pastille-deja-fait", 20)
         shoot("accueil-enfant-deja-fait")
     }
+
+    // ------------------------------------------------- l'onglet « Cours » (I4)
+
+    /**
+     LA LECTURE, DE LA BIBLIOTHÈQUE À LA DERNIÈRE PAGE.
+
+     Cinq captures, et chacune montre un état qu'aucune autre ne laisse deviner :
+     la bibliothèque avec son avancement, un filtre APPLIQUÉ (la revue de la
+     phase D du web avait trouvé qu'on ne le voyait pas), une leçon avec son
+     étiquette de section, une page de texte, la même en plus grand et en police
+     dys, puis la dernière page avec sa sortie.
+
+     Elle tourne sur le FAUX CLIENT, qui imite ce que `child_library` et
+     `resource_pages` répondraient : un texte de trois pages, une leçon de deux
+     sections, et l'avancement RENDU par la base — jamais recompté dans l'écran.
+     */
+    func testCapturesDeLaLecture() throws {
+        let app = launch()
+        _ = waitFor(app, "ecran-qui-joue")
+        waitFor(app, "profil-11111111-1111-1111-1111-111111111111").tap()
+        _ = waitFor(app, "ecran-accueil-enfant")
+
+        scrollTo(app, element(app, "bouton-cours"))
+        element(app, "bouton-cours").tap()
+
+        // 1 — la bibliothèque : un texte et une leçon, avec leur avancement.
+        _ = waitFor(app, "ecran-cours")
+        _ = waitFor(app, "ressource-au-marche", 20)
+        shoot("cours-bibliotheque")
+
+        // 2 — un filtre appliqué, et qui SE VOIT : seules les leçons restent.
+        element(app, "filtre-type-lesson").tap()
+        _ = waitFor(app, "ressource-les-dizaines", 15)
+        shoot("cours-filtre-lecons")
+
+        // 3 — une leçon ouverte : l'étiquette de section vient de la base.
+        element(app, "ressource-les-dizaines").tap()
+        _ = waitFor(app, "ecran-lecture", 20)
+        _ = waitFor(app, "panneau-texte", 15)
+        shoot("lecture-lecon")
+
+        // Retour, puis le texte thématique.
+        element(app, "bouton-retour-cours").tap()
+        _ = waitFor(app, "ecran-cours", 15)
+        element(app, "filtre-type-tout").tap()
+        _ = waitFor(app, "ressource-au-marche", 15)
+        element(app, "ressource-au-marche").tap()
+        _ = waitFor(app, "ecran-lecture", 20)
+        _ = waitFor(app, "panneau-texte", 15)
+        shoot("lecture-texte")
+
+        // 4 — le confort : deux crans plus grand, et la police dys.
+        element(app, "bouton-texte-plus-grand").tap()
+        element(app, "bouton-texte-plus-grand").tap()
+        element(app, "bouton-police-dys").tap()
+        _ = waitFor(app, "panneau-texte", 15)
+        shoot("lecture-confort")
+
+        // 5 — la dernière page, et sa sortie. Le texte du montage a TROIS pages
+        // et s'ouvre à la première : il faut deux gestes, pas un.
+        for _ in 1...2 {
+            scrollTo(app, element(app, "bouton-page-suivante"))
+            element(app, "bouton-page-suivante").tap()
+            _ = waitFor(app, "panneau-texte", 15)
+        }
+        scrollTo(app, element(app, "bouton-fin-lecture"))
+        shoot("lecture-derniere-page")
+    }
 }
