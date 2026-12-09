@@ -580,8 +580,52 @@ capturer_du_lot() {
 capturer_les_deux() {
   capturer "$lot-$1-clair"
   nuit yes
+  attendre_la_fin_du_chargement
   capturer "$lot-$1-sombre"
   nuit no
+  attendre_la_fin_du_chargement
+  comparer_les_jumelles "$lot-$1"
+}
+
+# UNE CAPTURE BEAUCOUP PLUS LÉGÈRE QUE SA JUMELLE EST UNE CAPTURE PRISE TROP
+# TÔT.
+#
+# C'est le réflexe qui a démasqué la progression sombre : 22 ko contre 136.
+# Un écran vide ou une roue sur fond uni se compresse bien mieux qu'un écran
+# plein. La recette le dit maintenant toute seule, au lieu de laisser un
+# fichier se faire passer pour une preuve.
+comparer_les_jumelles() {
+  local clair sombre petite grande
+  clair="$captures/$1-clair.png"
+  sombre="$captures/$1-sombre.png"
+  [ -f "$clair" ] && [ -f "$sombre" ] || return 0
+  petite=$(stat -f %z "$clair"); grande=$(stat -f %z "$sombre")
+  if [ "$grande" -lt "$petite" ]; then
+    local echange="$petite"; petite="$grande"; grande="$echange"
+  fi
+  if [ "$grande" -gt 0 ] && [ $(( petite * 100 / grande )) -lt 40 ]; then
+    echo "  ATTENTION : « $1 » — une capture pèse moins de la moitié de sa jumelle" >&2
+    echo "  ($petite octets contre $grande). Ouvre-la : elle montre sans doute un écran" >&2
+    echo "  en cours de chargement, pas l'écran annoncé." >&2
+  fi
+}
+
+# CHANGER DE THÈME RECRÉE L'ACTIVITÉ, ET L'ÉCRAN RELIT LA BASE.
+#
+# Deux secondes d'attente ne suffisent donc pas : la capture sombre attrapait
+# une ROUE DE CHARGEMENT sur fond vide. Elle a passé la recette, le commit et
+# la revue — c'est l'audit du lot A5 qui l'a ouverte, le 2026-12-09, parce
+# qu'elle pesait 22 ko quand sa jumelle claire en pesait 136. On attend donc
+# que la roue ait disparu, et on le dit quand elle s'attarde.
+attendre_la_fin_du_chargement() {
+  local essai
+  for essai in 1 2 3 4 5 6 7 8 9 10 11 12; do
+    if ! vidage | grep -q 'resource-id="enfant.chargement"'; then
+      return 0
+    fi
+    sleep 1
+  done
+  echo '  (l'"'"'écran charge encore : la capture risque de montrer la roue.)' >&2
 }
 
 # LE PREMIER NIVEAU SCOLAIRE AFFICHÉ, LU À L'ÉCRAN.
