@@ -31,8 +31,38 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       par matière jouées jusqu'à l'écran de fin, captures claires et sombres
       dans `docs/screens/android/a3b/`. 85 tests `:core`, 50 tests Compose.
 
-- [ ] **Correctif PR G — l'ordre des questions ne se tire plus au sort**
-      (branche `fix/pr-g-ordre-des-questions`, PR #64). **En attente d'audit.**
+- [ ] **I4 iOS — lecture** (branche `feat/i4-lecture`, brief recopié dans
+      `docs/brief-i4-lecture.md`). **En attente d'audit.**
+      Onglet « Cours » (`child_library`, filtres rendus à la base), lecteur
+      paginé pour les **deux** types de ressource dans le même écran
+      (`resource_pages`), reprise sur `last_page`, avancement noté une fois par
+      page et par visite (`record_reading_progress`, échec avalé comme sur le
+      web), confort de lecture complet — taille, interligne, espacement,
+      vitesse, police — enregistré sur le profil (`set_reading_preferences`,
+      bornes en base), appui sur un mot, « Écouter » avec `AVSpeechSynthesizer`
+      (voix du système, **rien ne sort de l'appareil**) et mot surligné depuis
+      le `NSRange` que le synthétiseur annonce.
+      **Une porte fermée au passage, la même qu'Android** : le mode enfant
+      vivait en mémoire dans `ParentFlowView`, donc une application tuée par
+      iOS ramenait l'enfant à « Qui joue ? » **sans code**. Il reprend
+      maintenant au lancement, sur le marqueur du Trousseau, avec le profil
+      **relu** auprès de la base (ADR 0076).
+      **Une logique trouvée et NON écrite en Swift** : l'illustration d'une
+      ressource demanderait de recopier la fenêtre de publication que le web
+      pose en TypeScript. Proposée en SQL (« PR H » dans
+      `docs/ios/logique-a-deplacer.md`), et l'illustration manque donc sur iOS.
+      **272 tests `swift test`** (245 avant le lot), un XCUITest de captures
+      nouveau.
+      **Recette jouée sur la base de Recette** le 2026-12-09, deux comptes
+      éphémères effacés en cascade (`docs/recette-i4-ios-2026-12-09.md`). Elle a
+      trouvé un défaut que le montage d'écran ne pouvait pas montrer : les
+      paragraphes d'un texte (`\n\n`) se touchaient, faute d'une coupure de
+      ligne dans la rangée qui passe à la ligne. Corrigé dans le lot. **Ni la
+      voix ni le surlignage ne sont prouvés** : une session pilotée n'entend
+      pas le simulateur.
+
+- [x] 2026-12-09 — **Correctif PR G : l'ordre des questions ne se tire plus
+      au sort** (branche `fix/pr-g-ordre-des-questions`, PR #64, fusionnée).
       `practice_session_view` départageait par `id`, c'est-à-dire par un
       `gen_random_uuid()` : des questions écrites dans la même transaction —
       ce que fait `content_import` pour tout un lot — étaient servies dans

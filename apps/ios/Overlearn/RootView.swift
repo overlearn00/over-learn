@@ -25,6 +25,7 @@ struct RootView: View {
     /// sortie. La composition décide si une vraie passerelle ou une fausse
     /// répond.
     let makeChildStore: (ChildProfile, OverlearnLocale) -> ChildStore?
+    let makeReadingStore: (ChildProfile, OverlearnLocale) -> ReadingStore?
     /**
      CE QUI SE PASSE APRÈS LA RELECTURE DU TROUSSEAU.
 
@@ -52,7 +53,8 @@ struct RootView: View {
                 if let store, store.accountId == user.id {
                     ParentFlowView(
                         user: user, session: session, translations: translations,
-                        store: store, makeChildStore: makeChildStore)
+                        store: store, makeChildStore: makeChildStore,
+                        makeReadingStore: makeReadingStore)
                 } else {
                     LoadingView(translator: translations.translator, scheme: scheme)
                 }

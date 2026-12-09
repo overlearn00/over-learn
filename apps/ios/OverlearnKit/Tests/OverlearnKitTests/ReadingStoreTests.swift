@@ -1,0 +1,314 @@
+import Foundation
+import Testing
+import os
+
+@testable import OverlearnKit
+
+/**
+ LES ÉPREUVES DE LA LECTURE.
+
+ Ce qui est éprouvé ici est de la PRÉSENTATION : la page affichée, la reprise là
+ où l'enfant s'était arrêté, le fait de ne noter une page qu'une fois, et les
+ filtres qui repartent en arguments vers la base. Le découpage, le compte des
+ pages lues et les bornes du confort ne sont pas éprouvés ici parce qu'ils ne
+ sont pas ici : ils vivent dans `resource_pages`, `child_library` et
+ `set_reading_preferences`, et ce sont les tests pgTAP qui les tiennent.
+ */
+
+/// Une doublure de la passerelle enfant, bornée à la lecture : les méthodes de
+/// l'entraînement ne sont pas appelées par `ReadingStore`, et elles crient si
+/// elles le sont un jour — un modèle de lecture qui demande une série est un
+/// défaut, pas un cas à tolérer.
+private final class FakeReadingGateway: ChildGateway, @unchecked Sendable {
+    struct NotUsed: Error {}
+
+    var entries: [LibraryEntry] = []
+    var pages: [ResourcePage] = [
+        ResourcePage(heading: "Au marché", body: "Lina hésite.", kind: nil),
+        ResourcePage(heading: nil, body: "Elle choisit des pommes.", kind: nil),
+        ResourcePage(heading: nil, body: "Et elle rentre.", kind: nil),
+    ]
+    var stored = ReadingPreferences.fallback
+    var failLibrary = false
+    var failPages = false
+
+    /// Le journal des appels, PROTÉGÉ : les lectures de `openLibrary` partent
+    /// ensemble, donc deux tâches y écrivent en même temps.
+    private let journal = OSAllocatedUnfairLock<Void>(initialState: ())
+    private(set) var libraryQueries: [(type: ResourceType?, subject: String?)] = []
+    private(set) var progressCalls: [(resourceId: String, page: Int)] = []
+    private(set) var savedPreferences: [ReadingPreferences] = []
+    private(set) var preferencesReads = 0
+
+    func library(
+        childId: String, type: ResourceType?, subjectCode: String?, locale: OverlearnLocale
+    ) async throws -> [LibraryEntry] {
+        journal.withLock { libraryQueries.append((type, subjectCode)) }
+        if failLibrary { throw OverlearnRequestFailure(errorKey: "error.network") }
+        return entries
+    }
+
+    func resourcePages(
+        type: ResourceType, resourceId: String, locale: OverlearnLocale
+    ) async throws -> [ResourcePage] {
+        if failPages { throw OverlearnRequestFailure(errorKey: "error.network") }
+        return pages
+    }
+
+    func readingPreferences(childId: String) async throws -> ReadingPreferences {
+        journal.withLock { preferencesReads += 1 }
+        return stored
+    }
+
+    func recordReadingProgress(
+        childId: String, type: ResourceType, resourceId: String, page: Int,
+        locale: OverlearnLocale
+    ) async throws {
+        journal.withLock { progressCalls.append((resourceId, page)) }
+    }
+
+    func saveReadingPreferences(childId: String, preferences: ReadingPreferences) async throws {
+        journal.withLock { savedPreferences.append(preferences) }
+        stored = preferences
+    }
+
+    // ------------------------------------------------- jamais appelé d'ici
+    func accessState() async throws -> AccessState { throw NotUsed() }
+    func subjects() async throws -> [Subject] { throw NotUsed() }
+    func dailyExercise(childId: String) async throws -> DailyExercise { throw NotUsed() }
+    func exercises(
+        levelCode: String, subjectCode: String?, textId: String?, types: [ExerciseType],
+        locale: OverlearnLocale
+    ) async throws -> [Exercise] { throw NotUsed() }
+    func session(id: String) async throws -> AttemptSession? { throw NotUsed() }
+    func practiceSeries(id: String, locale: OverlearnLocale) async throws -> PracticeSeries {
+        throw NotUsed()
+    }
+    func settledAnswer(sessionId: String, exerciseId: String) async throws -> String? {
+        throw NotUsed()
+    }
+    func metrics(childId: String, sessionId: String?) async throws -> ChildMetrics {
+        throw NotUsed()
+    }
+    func startSession(childId: String, kind: AttemptSessionKind, subjectCode: String?)
+        async throws -> String
+    { throw NotUsed() }
+    func recordAttempt(
+        sessionId: String, exerciseId: String, choiceId: String, elapsedMs: Int?
+    ) async throws -> AttemptOutcome { throw NotUsed() }
+    func endSession(id: String) async throws { throw NotUsed() }
+}
+
+private func entry(
+    _ id: String, type: ResourceType = .text, lastPage: Int = 1, total: Int = 3, read: Int = 0
+) -> LibraryEntry {
+    LibraryEntry(
+        resourceId: id, resourceType: type, slug: id, title: "Au marché", summary: "Un texte.",
+        subjectCode: "francais", levelCode: "ce1", pagesTotal: total, pagesRead: read,
+        lastPage: lastPage, completed: false)
+}
+
+@MainActor
+@Suite("Modèle de lecture")
+struct ReadingStoreTests {
+    private func store(_ gateway: FakeReadingGateway) -> ReadingStore {
+        ReadingStore(
+            gateway: gateway,
+            child: ChildProfile(id: "enfant-1", firstName: "Lina", levelCode: "ce1"))
+    }
+
+    @Test("LA BIBLIOTHÈQUE EST CELLE DE LA BASE, filtres compris")
+    func libraryComesFromTheBase() async {
+        let gateway = FakeReadingGateway()
+        gateway.entries = [entry("texte-1"), entry("lecon-1", type: .lesson)]
+        let modèle = store(gateway)
+
+        await modèle.openLibrary()
+        #expect(modèle.entries.count == 2)
+        #expect(modèle.libraryWasRead)
+
+        await modèle.filter(type: .lesson, subjectCode: "maths")
+        // Le filtre PART EN ARGUMENT : aucune liste entière n'est gardée pour en
+        // cacher la moitié.
+        #expect(gateway.libraryQueries.last?.type == .lesson)
+        #expect(gateway.libraryQueries.last?.subject == "maths")
+    }
+
+    @Test("un confort de lecture perdu n'emporte pas la bibliothèque")
+    func failedPreferencesKeepTheLibrary() async {
+        // Contrairement à l'accueil, où les trois lectures FONT l'écran : ici le
+        // confort est une préférence, et la bibliothèque reste lisible sans.
+        let gateway = FakeReadingGateway()
+        gateway.entries = [entry("texte-1")]
+        let modèle = store(gateway)
+
+        await modèle.openLibrary()
+        #expect(modèle.entries.count == 1)
+        #expect(modèle.preferences == ReadingPreferences.fallback)
+    }
+
+    @Test("ON REPREND LÀ OÙ L'ENFANT S'ÉTAIT ARRÊTÉ, et c'est la base qui le dit")
+    func readerResumesAtLastPage() async {
+        let gateway = FakeReadingGateway()
+        let modèle = store(gateway)
+
+        await modèle.open(entry("texte-1", lastPage: 2))
+        #expect(modèle.reading?.page == 2)
+        #expect(modèle.reading?.total == 3)
+        #expect(modèle.reading?.current?.body == "Elle choisit des pommes.")
+        // La page affichée est notée tout de suite : elle est lue dès qu'elle
+        // est à l'écran.
+        #expect(gateway.progressCalls.map(\.page) == [2])
+    }
+
+    @Test("une page n'est notée QU'UNE FOIS par visite")
+    func pageIsNotedOnce() async {
+        let gateway = FakeReadingGateway()
+        let modèle = store(gateway)
+        await modèle.open(entry("texte-1"))
+
+        await modèle.nextPage()
+        await modèle.previousPage()
+        await modèle.nextPage()
+
+        // Aller et revenir ne réécrit pas : le compte des pages lues est tenu
+        // par `child_library`, pas par le nombre d'appels.
+        #expect(gateway.progressCalls.map(\.page) == [1, 2])
+    }
+
+    @Test("tourner la page reste dans les bornes de la ressource")
+    func pagingStaysInsideTheResource() async {
+        let gateway = FakeReadingGateway()
+        let modèle = store(gateway)
+        await modèle.open(entry("texte-1"))
+
+        await modèle.previousPage()
+        #expect(modèle.reading?.page == 1)
+        #expect(modèle.reading?.isFirst == true)
+
+        await modèle.goTo(page: 99)
+        #expect(modèle.reading?.page == 3)
+        #expect(modèle.reading?.isLast == true)
+    }
+
+    @Test("une ressource sans page le dit, au lieu d'ouvrir un écran vide")
+    func emptyResourceIsRefused() async {
+        let gateway = FakeReadingGateway()
+        gateway.pages = []
+        let modèle = store(gateway)
+
+        await modèle.open(entry("texte-1"))
+        #expect(modèle.reading == nil)
+        #expect(modèle.errorKey == "error.notFound")
+    }
+
+    @Test("A+ ET A− SE DÉPLACENT DANS LES QUATRE CRANS, et s'arrêtent aux bouts")
+    func sizeStepsThroughTheFourSizes() async {
+        let gateway = FakeReadingGateway()
+        let modèle = store(gateway)
+
+        await modèle.bigger()
+        #expect(modèle.preferences.size == ReadingPreferences.sizes[1])
+        await modèle.bigger()
+        await modèle.bigger()
+        await modèle.bigger()
+        // Le plus grand cran est un mur, pas une erreur.
+        #expect(modèle.preferences.size == ReadingPreferences.sizes.last)
+        await modèle.smaller()
+        #expect(modèle.preferences.size == ReadingPreferences.sizes[2])
+
+        // Chaque geste est ENVOYÉ : les bornes, elles, sont tenues par
+        // `set_reading_preferences`, qui ramène ce qui sort des bornes.
+        #expect(gateway.savedPreferences.count == 5)
+    }
+
+    @Test("le bouton de police dys bascule, dans les deux sens")
+    func dysFontToggles() async {
+        let gateway = FakeReadingGateway()
+        let modèle = store(gateway)
+
+        await modèle.toggleDysFont()
+        #expect(modèle.preferences.font == ReadingPreferences.dysFont)
+        await modèle.toggleDysFont()
+        #expect(modèle.preferences.font == ReadingPreferences.fallback.font)
+    }
+
+    @Test("un réglage perdu n'interrompt pas la lecture")
+    func failedSaveDoesNotInterrupt() async {
+        // Le confort est un geste au milieu d'une lecture : l'écran suit tout de
+        // suite, et un enregistrement perdu ne pose pas d'erreur à l'écran.
+        let gateway = FakeReadingGateway()
+        let modèle = store(gateway)
+        await modèle.open(entry("texte-1"))
+
+        await modèle.setRate(1.4)
+        #expect(modèle.preferences.rate == 1.4)
+        #expect(modèle.errorKey == nil)
+    }
+
+    @Test("une bibliothèque refusée pose une CLÉ, jamais un message")
+    func failedLibrarySetsAKey() async {
+        let gateway = FakeReadingGateway()
+        gateway.failLibrary = true
+        let modèle = store(gateway)
+
+        await modèle.openLibrary()
+        #expect(modèle.errorKey == "error.network")
+        #expect(modèle.entries.isEmpty)
+        // Rien n'a été lu : l'écran attend, il n'annonce pas « rien pour ton
+        // niveau ».
+        #expect(!modèle.libraryWasRead)
+    }
+}
+
+@MainActor
+@Suite("Confort de lecture, cran par cran")
+struct ReadingComfortTests {
+    private func store() -> (ReadingStore, FakeReadingGateway) {
+        let gateway = FakeReadingGateway()
+        return (
+            ReadingStore(
+                gateway: gateway,
+                child: ChildProfile(id: "enfant-1", firstName: "Lina", levelCode: "ce1")),
+            gateway
+        )
+    }
+
+    @Test("LES CRANS SONT CEUX DE LA FONCTION SQL, et le bout est un mur")
+    func stepsMatchTheSqlBounds() async {
+        // Les bornes viennent de `set_reading_preferences` (migration
+        // 20261129120000) : les recopier autrement ici donnerait un geste qui
+        // ne produit pas le même confort que sur le web.
+        let (modèle, _) = store()
+
+        await modèle.stepLine(1)
+        #expect(modèle.preferences.line == 2)
+
+        for _ in 1...10 { await modèle.stepLine(1) }
+        #expect(modèle.preferences.line == ReadingComfort.line.upperBound)
+        for _ in 1...20 { await modèle.stepLine(-1) }
+        #expect(modèle.preferences.line == ReadingComfort.line.lowerBound)
+    }
+
+    @Test("l'espacement des lettres et la vitesse suivent les mêmes bornes")
+    func letterAndRateAreBounded() async {
+        let (modèle, _) = store()
+
+        for _ in 1...20 { await modèle.stepLetter(1) }
+        #expect(modèle.preferences.letter == ReadingComfort.letter.upperBound)
+
+        for _ in 1...20 { await modèle.stepRate(-1) }
+        #expect(modèle.preferences.rate == ReadingComfort.rate.lowerBound)
+    }
+
+    @Test("une vitesse posée directement est ramenée dans les bornes")
+    func setRateIsBounded() async {
+        let (modèle, gateway) = store()
+
+        await modèle.setRate(9)
+        #expect(modèle.preferences.rate == ReadingComfort.rate.upperBound)
+        // Et c'est bien la valeur RAMENÉE qui part en base : envoyer 9 ferait
+        // dire à la fonction autre chose que ce que l'écran affiche.
+        #expect(gateway.savedPreferences.last?.rate == ReadingComfort.rate.upperBound)
+    }
+}

@@ -1,0 +1,331 @@
+import Foundation
+import Observation
+
+/**
+ LA LECTURE, OBSERVABLE — et elle ne conclut rien non plus.
+
+ Un objet par entrée dans l'onglet « Cours », jeté en sortant : la même règle
+ que `ChildStore` (le `force-dynamic` du web porté tel quel), pour que la
+ bibliothèque d'hier ne traîne pas sur l'écran de ce matin, et qu'une leçon
+ dépubliée dans la journée ne reste pas ouvrable.
+
+ CE QU'IL NE FAIT PAS :
+   - il ne découpe aucun texte en pages (`resource_pages` le fait, et le numéro
+     de page est enregistré : les trois clients doivent découper pareil) ;
+   - il ne compte pas les pages lues (`child_library` les compte, à partir de
+     la ressource) ;
+   - il ne borne pas les réglages de confort (`set_reading_preferences` le
+     fait, ADR 0059) ;
+   - il ne décide d'aucun droit d'accès : l'écran lit celui que `ChildStore` a
+     déjà demandé, et ne montre jamais de prix à un enfant ;
+   - il ne trie ni ne filtre la bibliothèque sur l'appareil : le type et la
+     matière partent en arguments.
+
+ CE QU'IL FAIT, et qui est de la présentation : la page affichée, le repli sur
+ les défauts quand rien n'est enregistré, et le fait de ne noter une page qu'UNE
+ FOIS par visite.
+ */
+@Observable
+@MainActor
+public final class ReadingStore {
+    /// L'enfant qui lit. Il vient de `child_for_device()`, comme pour
+    /// l'entraînement : l'appareil dit QUI, la base dit si elle le rend.
+    public let child: ChildProfile
+
+    // -------------------------------------------------------- la bibliothèque
+    public private(set) var entries: [LibraryEntry] = []
+    /// `nil` veut dire « tout » : textes ET leçons, la liste que la base
+    /// compose.
+    public private(set) var typeFilter: ResourceType?
+    /// `nil` veut dire « toutes les matières ».
+    public private(set) var subjectFilter: String?
+    /// La bibliothèque a-t-elle été lue au moins une fois ? Tant que non,
+    /// l'écran attend au lieu d'annoncer « rien pour ton niveau ».
+    public private(set) var libraryWasRead = false
+
+    // -------------------------------------------------------------- le lecteur
+    /// La ressource ouverte, ou `nil` : la bibliothèque n'en a pas besoin.
+    public private(set) var reading: OpenResource?
+    /// Le confort de lecture de cet enfant, tel que la base le garde.
+    public private(set) var preferences: ReadingPreferences = .fallback
+
+    /// La clé du dernier refus, jamais son message.
+    public private(set) var errorKey: String?
+    public private(set) var isWorking = false
+    /// Combien de messages ont été posés, pour que l'écran remonte jusqu'à la
+    /// bannière (constats C6 et C7).
+    public private(set) var messageTick = 0
+
+    #if DEBUG
+        public private(set) var lastDiagnostic: String?
+    #endif
+
+    private let gateway: any ChildGateway
+    private let locale: OverlearnLocale
+
+    public init(
+        gateway: any ChildGateway,
+        child: ChildProfile,
+        locale: OverlearnLocale = .default
+    ) {
+        self.gateway = gateway
+        self.child = child
+        self.locale = locale
+    }
+
+    /**
+     UNE RESSOURCE OUVERTE : ses pages, et celle qu'on lit.
+
+     Les pages arrivent déjà découpées et déjà traduites. `page` est un numéro
+     d'AFFICHAGE, de 1 à `total` — le même numéro que celui enregistré, pour que
+     « page 2 sur 3 » désigne le même passage sur les trois clients.
+     */
+    public struct OpenResource: Sendable, Equatable {
+        public let entry: LibraryEntry
+        public let pages: [ResourcePage]
+        public var page: Int
+        /// Les pages déjà notées PENDANT CETTE VISITE : on ne réécrit pas la
+        /// même page à chaque aller-retour. La base, elle, garde le compte.
+        var noted: Set<Int>
+
+        public var total: Int { max(pages.count, 1) }
+        public var current: ResourcePage? { pages.indices.contains(page - 1) ? pages[page - 1] : nil }
+        public var isFirst: Bool { page <= 1 }
+        public var isLast: Bool { page >= total }
+    }
+
+    // -------------------------------------------------------- la bibliothèque
+
+    /**
+     OUVRIR L'ONGLET « COURS » : la liste, et le confort de lecture.
+
+     Les deux lectures partent ensemble, et un échec de l'une n'emporte pas
+     l'autre — contrairement à l'accueil, où les trois lectures FONT l'écran.
+     Ici, un confort de lecture perdu laisse les défauts, et la bibliothèque
+     reste lisible : c'est une préférence, pas le contenu.
+     */
+    public func openLibrary() async {
+        async let saved = readPreferences()
+        await loadLibrary()
+        preferences = await saved
+    }
+
+    public func loadLibrary() async {
+        await run {
+            self.entries = try await self.gateway.library(
+                childId: self.child.id, type: self.typeFilter,
+                subjectCode: self.subjectFilter, locale: self.locale)
+            self.libraryWasRead = true
+        }
+    }
+
+    /// Changer de filtre RELIT la bibliothèque : la base refiltre, l'appareil
+    /// ne garde pas une liste entière pour en cacher une partie.
+    public func filter(type: ResourceType?, subjectCode: String?) async {
+        typeFilter = type
+        subjectFilter = subjectCode
+        await loadLibrary()
+    }
+
+    // -------------------------------------------------------------- le lecteur
+
+    /**
+     OUVRIR UNE RESSOURCE, LÀ OÙ L'ENFANT S'ÉTAIT ARRÊTÉ.
+
+     La page de reprise est `last_page`, et elle vient de la base : c'est le web
+     qui fait de même (`resourceHref(type, slug, entry.lastPage)`). Un numéro
+     gardé sur l'appareil ne suivrait pas l'enfant d'un écran à l'autre, et
+     c'est précisément ce que la famille attend d'un compte.
+
+     Le dernier geste est de NOTER la page affichée : elle est lue dès qu'elle
+     est à l'écran.
+     */
+    public func open(_ entry: LibraryEntry) async {
+        let opened = await run {
+            let pages = try await self.gateway.resourcePages(
+                type: entry.resourceType, resourceId: entry.resourceId, locale: self.locale)
+            // Une ressource sans page n'est pas lisible : on le dit, au lieu
+            // d'ouvrir un écran vide avec « Page 1 sur 1 ».
+            guard !pages.isEmpty else {
+                throw OverlearnRequestFailure(errorKey: "error.notFound")
+            }
+            let start = min(max(entry.lastPage, 1), pages.count)
+            self.reading = OpenResource(entry: entry, pages: pages, page: start, noted: [])
+        }
+        if opened { await notePage() }
+    }
+
+    public func closeReader() {
+        reading = nil
+    }
+
+    /// Tourner la page. Le numéro est RAMENÉ dans les bornes de la ressource :
+    /// c'est un geste d'affichage, et la base refuserait de toute façon une
+    /// page hors de la ressource.
+    public func goTo(page: Int) async {
+        guard var opened = reading else { return }
+        let wanted = min(max(page, 1), opened.total)
+        guard wanted != opened.page else { return }
+        opened.page = wanted
+        reading = opened
+        await notePage()
+    }
+
+    public func nextPage() async {
+        guard let opened = reading else { return }
+        await goTo(page: opened.page + 1)
+    }
+
+    public func previousPage() async {
+        guard let opened = reading else { return }
+        await goTo(page: opened.page - 1)
+    }
+
+    /**
+     NOTER LA PAGE AFFICHÉE — une fois par page et par visite.
+
+     L'ÉCHEC EST AVALÉ, et c'est le même raisonnement que sur le web : noter une
+     page est un effet de bord de la lecture, pas le but de l'enfant. Une barre
+     d'avancement qui ne bouge pas est un petit défaut ; une page de lecture qui
+     affiche une erreur au milieu d'un texte est une interruption. L'échec reste
+     visible en DEBUG, et la base garde le compte qu'elle a.
+     */
+    private func notePage() async {
+        guard var opened = reading, !opened.noted.contains(opened.page) else { return }
+        opened.noted.insert(opened.page)
+        reading = opened
+        do {
+            try await gateway.recordReadingProgress(
+                childId: child.id, type: opened.entry.resourceType,
+                resourceId: opened.entry.resourceId, page: opened.page, locale: locale)
+        } catch {
+            #if DEBUG
+                OverlearnLog.failure(
+                    call: "record_reading_progress", code: nil,
+                    message: "avancement de lecture non enregistré")
+            #endif
+        }
+    }
+
+    // ------------------------------------------------------------- le confort
+
+    /**
+     RÉGLER LE CONFORT : l'écran suit tout de suite, la base enregistre ensuite.
+
+     L'affichage n'attend pas le réseau — un enfant qui agrandit le texte doit
+     le voir grandir. Et comme pour l'avancement, un enregistrement perdu ne
+     pose pas d'erreur au milieu d'une lecture : le réglage vaut pour cette
+     séance, et la base le reprendra au prochain geste.
+
+     LES BORNES NE SONT PAS TENUES ICI. `set_reading_preferences` ramène un
+     nombre hors bornes et refuse une police hors liste ; les crans proposés par
+     l'écran sont une COMMODITÉ, pas une règle.
+     */
+    public func apply(_ next: ReadingPreferences) async {
+        preferences = next
+        do {
+            try await gateway.saveReadingPreferences(childId: child.id, preferences: next)
+        } catch {
+            #if DEBUG
+                OverlearnLog.failure(
+                    call: "set_reading_preferences", code: nil,
+                    message: "confort de lecture non enregistré")
+            #endif
+        }
+    }
+
+    /// Un cran plus grand, ou le plus grand. Les quatre crans sont ceux du web
+    /// (`READING_SIZES`) : le même geste donne la même taille sur les deux.
+    public func bigger() async {
+        await apply(preferences.with(size: ReadingPreferences.sizes.first { $0 > preferences.size }
+            ?? ReadingPreferences.sizes.last ?? preferences.size))
+    }
+
+    public func smaller() async {
+        await apply(
+            preferences.with(
+                size: ReadingPreferences.sizes.last { $0 < preferences.size }
+                    ?? ReadingPreferences.sizes.first ?? preferences.size))
+    }
+
+    /// Le bouton « Police dys » : il BASCULE, et il dit laquelle il propose.
+    /// Un bouton qui n'annonce pas son effet se touche une fois, puis plus
+    /// jamais.
+    public func toggleDysFont() async {
+        let next: ReadingFont =
+            preferences.font == ReadingPreferences.dysFont
+            ? ReadingPreferences.fallback.font : ReadingPreferences.dysFont
+        await apply(preferences.with(font: next))
+    }
+
+    /**
+     LES TROIS AUTRES RÉGLAGES : interligne, espacement des lettres, vitesse.
+
+     Un pas à la fois, dans les bornes que la base tient de toute façon
+     (`ReadingComfort`). Des boutons et non un curseur : un curseur se manque au
+     doigt, et la charte dys demande des cibles de 44 points — quatre valeurs
+     atteignables valent mieux qu'un rail de deux millimètres.
+     */
+    public func stepLine(_ direction: Double) async {
+        await apply(preferences.with(line: nudge(preferences.line, by: direction * ReadingComfort.lineStep, in: ReadingComfort.line)))
+    }
+
+    public func stepLetter(_ direction: Double) async {
+        await apply(preferences.with(letter: nudge(preferences.letter, by: direction * ReadingComfort.letterStep, in: ReadingComfort.letter)))
+    }
+
+    public func stepRate(_ direction: Double) async {
+        await apply(preferences.with(rate: nudge(preferences.rate, by: direction * ReadingComfort.rateStep, in: ReadingComfort.rate)))
+    }
+
+    public func setRate(_ rate: Double) async {
+        await apply(preferences.with(rate: nudge(rate, by: 0, in: ReadingComfort.rate)))
+    }
+
+    /// Un cran, arrêté aux bouts. Le bout est un MUR, pas une erreur : un
+    /// enfant qui appuie encore ne doit pas voir un message.
+    private func nudge(_ value: Double, by step: Double, in bounds: ClosedRange<Double>) -> Double {
+        min(max(value + step, bounds.lowerBound), bounds.upperBound)
+    }
+
+    private func readPreferences() async -> ReadingPreferences {
+        do {
+            return try await gateway.readingPreferences(childId: child.id)
+        } catch {
+            #if DEBUG
+                OverlearnLog.failure(
+                    call: "children.reading_preferences", code: nil,
+                    message: "confort de lecture non lu : on part des défauts")
+            #endif
+            return .fallback
+        }
+    }
+
+    // Même forme que `ChildStore.run`, et pour les mêmes raisons.
+    @discardableResult
+    private func run(_ body: () async throws -> Void) async -> Bool {
+        guard !isWorking else { return false }
+        isWorking = true
+        defer { isWorking = false }
+        do {
+            try await body()
+            errorKey = nil
+            return true
+        } catch let failure as OverlearnRequestFailure {
+            errorKey = failure.errorKey
+            messageTick += 1
+            #if DEBUG
+                lastDiagnostic = failure.diagnostic
+            #endif
+            return false
+        } catch let failure as OverlearnAuthFailure {
+            errorKey = failure.errorKey
+            messageTick += 1
+            return false
+        } catch {
+            errorKey = OverlearnErrorKeys.generic
+            messageTick += 1
+            return false
+        }
+    }
+}
