@@ -818,6 +818,47 @@ contrôlés**. Deux exceptions, écrites avec leur raison : `Tokens.swift` (gén
 c'est la palette elle-même) et un test qui fabriquait un nom d'hôte en
 capitales, réécrit en toutes lettres.
 
+## 6 ter. I8 — l'illustration à l'écran, le 2026-12-09
+
+Le lot H (`bacc763`) a fait descendre dans Postgres la jointure qui décide
+quelle illustration une ressource montre. I8 l'affiche, sur iOS seulement.
+
+**Ce que l'écran de lecture fait maintenant**, et ce que le web fait aussi :
+
+| Fait                  | Web                                                | iOS                                                    |
+| --------------------- | -------------------------------------------------- | ------------------------------------------------------ |
+| La fiche et les pages | `resource_detail`, un appel                        | `resource_detail`, un appel                            |
+| L'adresse de l'image  | signée par le serveur, avec la session du visiteur | signée sur l'appareil, avec le jeton du parent         |
+| Durée de l'adresse    | une heure                                          | une heure, la même valeur                              |
+| Pas d'illustration    | rien ne s'affiche                                  | rien ne s'affiche, et rien n'est demandé au stockage   |
+| Échec du chargement   | l'image manque, le texte reste                     | l'image manque, le texte reste, aucun message d'erreur |
+| La description        | `alt` de la balise                                 | `accessibilityLabel` ; sans elle, l'image est MASQUÉE  |
+
+**Deux choix qui méritent d'être su**, parce qu'ils ne se devinent pas à la
+lecture du code :
+
+1. **L'adresse signée ne sort pas de la passerelle.** `illustrationBytes(path:)`
+   signe, lit, et rend des octets. Une adresse qui remonterait dans l'état d'un
+   écran serait gardée plus longtemps qu'elle n'est valable, afficheable dans un
+   journal, et écrite dans une sauvegarde d'état. Les octets, eux, n'ouvrent
+   rien. Rien ne touche le disque : la session HTTP de l'application est
+   éphémère et sans cache d'URL.
+2. **Un échec d'image ne pose aucune clé d'erreur.** `errorKey` fait paraître un
+   bandeau en travers de l'écran ; pour une image qui manque alors que le texte
+   est là, un enfant y lirait qu'il a cassé quelque chose. L'échec se rend donc
+   exactement comme une absence — ce qui est, mot pour mot, ce que le lot H a
+   rendu possible en base.
+
+**Les captures** : `docs/screens/ios/i8/`, claires et sombres, un texte **avec**
+illustration et une leçon **sans**. La marche XCUITest exige l'illustration dans
+le premier cas et son absence dans le second : une capture d'un écran vide
+passerait sinon pour une preuve.
+
+**Ce qui reste à faire ailleurs** : Android affichera l'illustration dans un lot
+à lui, après A5 et A6. La base, elle, n'a plus rien à livrer pour cela.
+
+---
+
 ## 7. Les décisions prises par la phase I0
 
 | ADR                                                                   | Décision                                                |
