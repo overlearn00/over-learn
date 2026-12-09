@@ -419,9 +419,26 @@ final class CaptureScreens: XCTestCase {
 
         element(app, "lien-modifier-11111111-1111-1111-1111-111111111111").tap()
         _ = waitFor(app, "ecran-modifier-enfant")
+        // UNE SEULE CAPTURE, PARCE QU'IL N'Y A QU'UN ÉCRAN.
+        //
+        // Il y en avait deux : « modifier-un-enfant », puis un `scrollTo` vers
+        // le bouton de suppression et « supprimer-un-profil ». Les deux
+        // fichiers étaient IDENTIQUES À L'OCTET PRÈS, dans les deux thèmes.
+        //
+        // La cause n'est pas une marche qui échoue : la « Zone sensible » et son
+        // bouton ne sont pas un écran à part, c'est la moitié basse de
+        // `ecran-modifier-enfant`. Sur l'appareil de référence, tout tient dans
+        // un écran — `scrollTo` rend donc la main immédiatement (sa cible est
+        // déjà atteignable) et la seconde prise rephotographie la première. Le
+        // second nom promettait un écran qui n'existe pas.
+        //
+        // La capture qui reste montre les deux moitiés : le formulaire, puis la
+        // zone sensible entière avec son avertissement, son champ de code et son
+        // bouton. Rien n'est perdu — c'est la preuve qui est redevenue une.
         shoot("modifier-un-enfant")
-        scrollTo(app, element(app, "bouton-supprimer-profil"))
-        shoot("supprimer-un-profil")
+        XCTAssertTrue(
+            element(app, "bouton-supprimer-profil").exists,
+            "la zone sensible doit être sur cette capture, pas sur une autre")
     }
 
     func testCapturesDesReglages() throws {
