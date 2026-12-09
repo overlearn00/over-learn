@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  OPTIONS D'EXPORT D'UNE ARCHIVE VERS APP STORE CONNECT.
+
+  Ce fichier décrit CE QU'ON VEUT de l'export ; il ne contient ni certificat,
+  ni profil, ni identifiant. Le Team ID reste hors du dépôt
+  (apps/ios/Config/Local.xcconfig) et se passe sur la ligne de commande, ou se
+  choisit dans la fenêtre d'Xcode.
+
+  Chaque clé, et pourquoi elle est là :
+-->
+<plist version="1.0">
+<dict>
+	<!-- La destination. « app-store-connect » couvre TestFlight et la vente :
+	     c'est le même paquet, c'est la fiche qui décide ensuite. -->
+	<key>method</key>
+	<string>app-store-connect</string>
+
+	<!-- Xcode demande les certificats et profils manquants au compte connecté.
+	     Mis à <false/>, il faudrait les fabriquer à la main et les ranger
+	     quelque part — exactement ce que le projet refuse de faire. -->
+	<key>signingStyle</key>
+	<string>automatic</string>
+
+	<!-- Les symboles de plantage. Sans eux, un rapport de plantage montre des
+	     adresses mémoire ; avec eux, le nom de la fonction. Aucune donnée
+	     d'enfant n'y figure : ce sont des noms de code. -->
+	<key>uploadSymbols</key>
+	<true/>
+
+	<!-- PAS de téléversement automatique depuis la ligne de commande. L'envoi
+	     passe par Xcode, à son clavier (ADR 0054) : un script qui téléverse
+	     aurait besoin d'une clé App Store Connect, qui n'existe pas ici. -->
+	<key>destination</key>
+	<string>export</string>
+
+	<!-- L'app n'est pas « thinned » pour un appareil : l'App Store le fait
+	     lui-même, et un export générique s'envoie tel quel. -->
+	<key>thinning</key>
+	<string>&lt;none&gt;</string>
+
+	<!-- Bitcode : retiré par Apple depuis Xcode 14, et refusé à l'envoi s'il
+	     est demandé. La clé est écrite pour que personne ne la rajoute. -->
+	<key>uploadBitcode</key>
+	<false/>
+</dict>
+</plist>

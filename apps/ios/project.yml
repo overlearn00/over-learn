@@ -72,6 +72,11 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(OVERLEARN_BUNDLE_ID)
+        # La version lue sur la fiche App Store, et le numéro que Connect exige
+        # croissant. Les deux sont définis dans Config/Overlearn.xcconfig, et
+        # `scripts/ios-archive.sh` écrase le second sur la ligne de commande.
+        MARKETING_VERSION: $(OVERLEARN_MARKETING_VERSION)
+        CURRENT_PROJECT_VERSION: $(OVERLEARN_BUILD)
         # Sans droits, securityd refuse le trousseau (-34018) et la session
         # Supabase ne survit pas a la connexion. Voir le fichier lui-meme.
         CODE_SIGN_ENTITLEMENTS: Overlearn/Overlearn.entitlements

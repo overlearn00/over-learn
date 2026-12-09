@@ -1,38 +1,79 @@
-# Ce que le dépôt sur l'App Store demandera (préparé en I6)
+# Déposer Over'Learn sur l'App Store
 
-Ce fichier rassemble tout ce qui peut être préparé **sans toucher à App Store
-Connect**, et il nomme ce qui ne peut pas l'être. Il est écrit en I6 pour que I7
-soit une saisie et une signature, pas une enquête.
+Ce fichier contient deux choses : les **décisions qui ne sont pas les miennes**
+(§ 0), et le **mode d'emploi** du dépôt, écrit pour être suivi sans moi (§ 6).
+Entre les deux, ce qui a été préparé et vérifié sans compte Apple.
 
-**Rien ici n'a été branché chez Apple.** Aucun compte ouvert, aucune fiche
-créée, aucun certificat demandé : l'ADR 0054 réserve le clavier d'App Store
-Connect à Ibrahima, et le CLAUDE.md du projet réserve tout branchement chez un
-tiers à son accord écrit. Un ADR enregistre une décision, il ne la prend pas.
+**Rien n'a été branché chez Apple.** Aucun compte ouvert, aucune fiche créée,
+aucun certificat demandé, aucun identifiant saisi : l'ADR 0054 réserve le
+clavier d'App Store Connect à Ibrahima, et le CLAUDE.md du projet réserve tout
+branchement chez un tiers à son accord écrit. Un ADR enregistre une décision, il
+ne la prend pas.
 
-## 0. Ce qui n'attend que toi — six lignes
+## 0. Cinq décisions, et ce qui arrive si elles ne sont pas prises
 
-Rien ci-dessous ne peut être fait par un agent. Tout le reste de ce fichier
-n'est qu'explication.
+Aucune ne peut être prise par un agent. Elles sont dans l'ordre où elles
+bloquent : la première bloque l'envoi, la dernière bloque la vente.
 
-1. **Ouvrir le compte Apple Developer** et remplir `DEVELOPMENT_TEAM` dans
-   `apps/ios/Config/Local.xcconfig` (fichier non suivi par git).
-2. **Valider les textes légaux** (CGU, confidentialité) et donner leur **URL
-   publique** : la fiche App Store l'exige, et le texte parle de données de
-   mineurs.
-3. **Créer le compte parent de la revue d'Apple** : son mot de passe, un profil
-   enfant à un niveau où du contenu est publié, et un accès ouvert (sinon le
-   relecteur voit le mur d'abonnement). Le mot de passe est tapé par toi seul.
-4. **Trancher la classification d'âge** : ma recommandation est
-   « Éducation, 4+, hors catégorie Kids », parce que « Kids » impose une tranche
-   d'âge qui exclurait les lycéens (§ 3).
-5. **Demander l'icône à Aïda**, et lui demander **à quels niveaux du contenu est
-   publié** : la fiche ne peut pas annoncer « du CP à la Terminale » si deux
-   niveaux seulement sont servis.
-6. **Écrire le texte de la fiche** : nom (30 caractères), sous-titre (30),
-   description, mots-clés. Ce n'est pas de l'interface, donc rien à lire en
-   base.
+### 1. Les textes légaux, validés, et leur adresse publique
 
-Une septième ligne, pour Aïda seule et sans rapport avec Apple : la clé
+CGU et politique de confidentialité, relues et publiées à une URL qui répond.
+
+**Si elle n'est pas prise** : la fiche App Store ne peut pas être enregistrée —
+l'URL de confidentialité est un champ obligatoire. Et le texte parle de données
+de mineurs : c'est le genre de page qu'un relecteur ouvre vraiment.
+
+### 2. Le compte de démonstration pour la revue d'Apple
+
+Apple exige un compte qui marche, avec du contenu visible. Il porte une vraie
+adresse et un vrai mot de passe, donc **c'est toi qui le crées et qui le
+renseignes dans la fiche** — aucun agent n'en connaît ni n'en écrit un
+(ADR 0054, et la règle du projet : aucun identifiant dans aucun fichier).
+
+Il lui faut : un profil enfant **à un niveau où du contenu est publié**, et un
+accès ouvert, sinon le relecteur tombe sur le mur d'abonnement au lieu de l'app.
+
+**Si elle n'est pas prise** : rejet quasi certain, avec le motif « nous n'avons
+pas pu évaluer l'application ». C'est une semaine perdue par aller-retour.
+
+### 3. Du contenu publié aux niveaux que l'application propose
+
+**C'est le risque numéro un de ce dépôt.** L'application laisse choisir un
+niveau du CP à la Terminale ; aujourd'hui **seule la Quatrième a du contenu
+publié**. Un relecteur d'Apple qui crée un enfant en CP voit une application
+vide.
+
+Deux façons de la prendre, et les deux conviennent :
+
+- publier du contenu aux niveaux annoncés ; ou
+- **n'annoncer que les niveaux servis** — restreindre la liste des niveaux
+  proposés, ce qui est une ligne de données, pas de code.
+
+**Si elle n'est pas prise** : rejet au titre 2.1 (« Performance : app
+complète »), le motif de rejet le plus courant pour une première soumission.
+
+### 4. La classification par âge et la catégorie
+
+Ma recommandation : **Éducation, 4+, hors catégorie « Kids »**. La catégorie
+« Kids » impose de choisir une tranche (5 et moins / 6-8 / 9-11), ce qui
+exclurait les lycéens que l'application vise aussi, et elle interdit tout lien
+sortant non filtré.
+
+**Si elle n'est pas prise** : la fiche ne part pas ; le questionnaire d'âge est
+obligatoire. Pris à la légère, il est aussi difficile à corriger après coup —
+une classification trop basse engage sur ce que l'app peut contenir plus tard.
+
+### 5. Un projet Supabase de production
+
+Tout vit encore sur **Recette**, y compris la clé publiable embarquée dans
+l'application (`apps/ios/Config/Local.xcconfig`). Une application distribuée qui
+parle à la base de recette met de vraies familles dans une base de test.
+
+**Si elle n'est pas prise** : techniquement l'envoi passe et l'app fonctionne —
+c'est précisément ce qui la rend dangereuse. Les données des premières familles
+atterrissent là où les tests écrivent et effacent.
+
+Une sixième ligne, pour Aïda seule et sans rapport avec Apple : la clé
 `error.offline` manque dans `ui_strings` (§ 5).
 
 ## 1. Ce que l'application dit d'elle-même, vérifié dans le code
@@ -41,12 +82,39 @@ Une septième ligne, pour Aïda seule et sans rapport avec Apple : la clé
 | ------------------- | ------------------------------------------------ | ---------------------------------------------------------------- |
 | Identifiant         | `fr.overlearn.famille`                           | `apps/ios/Config/Overlearn.xcconfig:71`                          |
 | Nom affiché         | `Over'learn`                                     | `apps/ios/Overlearn/Info.plist`                                  |
-| Version             | `0.1.0` (build `1`)                              | `apps/ios/Overlearn/Info.plist`                                  |
+| Version             | `0.1.0`                                          | `OVERLEARN_MARKETING_VERSION`, décidée à la main                 |
+| Numéro de build     | **calculé** (`375` au 2026-12-09)                | `git rev-list --count HEAD`, posé par `scripts/ios-archive.sh`   |
 | Cible               | iOS / iPadOS 17                                  | `apps/ios/project.yml` (ADR 0046)                                |
 | Appareils           | iPhone **et** iPad                               | `TARGETED_DEVICE_FAMILY: '1,2'` (ADR 0047)                       |
 | Chiffrement         | exempt (`ITSAppUsesNonExemptEncryption = false`) | `Info.plist`                                                     |
 | Équipe de signature | **vide**                                         | `Overlearn.xcconfig:67` — c'est Ibrahima qui la remplit          |
 | Icône d'application | **absente**                                      | `ASSETCATALOG_COMPILER_APPICON_NAME: ''` — dessin d'Aïda attendu |
+| Options d'export    | `app-store-connect`, signature automatique       | `apps/ios/ExportOptions.plist`                                   |
+| Capacités           | **une seule** : accès au Trousseau               | `apps/ios/Overlearn/Overlearn.entitlements`                      |
+
+**D'où vient le numéro de build, et pourquoi pas un nombre tapé.** App Store
+Connect exige `CFBundleVersion` strictement croissant pour une même version
+commerciale ; un nombre écrit à la main s'oublie exactement une fois, au
+deuxième envoi, après les dix minutes de téléversement. Il vient donc du nombre
+de commits (`git rev-list --count HEAD`), que `scripts/ios-archive.sh` passe à
+`xcodebuild`. Il croît à chaque commit, il est le même pour tout le monde, et il
+nomme exactement le code envoyé. La version **commerciale**, elle, se décide :
+elle est écrite dans `apps/ios/Config/Overlearn.xcconfig`.
+
+**Les capacités, et pourquoi il n'y en a qu'une.** Le fichier de droits ne
+demande que `keychain-access-groups`, sans quoi `securityd` refuse le Trousseau
+(-34018) et la session ne survit pas à la connexion. Pas de notifications, pas
+d'iCloud, pas d'achat intégré, pas de groupe d'applications : chaque capacité
+déclarée doit exister chez Apple au moment de la signature, et une capacité
+inutile est une signature qui échoue sans raison lisible.
+
+**Les clés d'`Info.plist`, et celles qui n'y sont pas.** Aucune clé
+`NS…UsageDescription` n'est présente, et c'est volontaire : l'application
+n'accède ni au micro, ni à la caméra, ni aux photos, ni à la localisation, ni
+aux contacts (relevé refait en I7, zéro appel dans chaque famille). **Une clé
+déclarée sans usage réel est un motif de rejet**, au même titre qu'une clé
+manquante. La lecture à voix haute emploie `AVSpeechSynthesizer`, qui parle et
+n'écoute pas : elle ne demande aucune autorisation.
 
 Le nom affiché écrit `Over'learn`, avec un « l » minuscule : c'est l'orthographe
 du corpus en base (`schools.page.title`, `signup.closed.body`…), pas une faute.
@@ -194,3 +262,157 @@ dans `Config/Local.xcconfig`, qui n'est pas suivi par git.
   (`docs/ios/parite.md`, ligne 454). Écart assumé, écrit là-bas.
 - **`children_for_device` ne rend pas l'avatar** : les cartes de l'espace parent
   montrent un rond coloré (PR J, `docs/ios/logique-a-deplacer.md`).
+
+## 6. Le mode d'emploi, dans l'ordre
+
+Écrit pour être suivi un soir de fatigue, par quelqu'un qui ne l'a jamais fait.
+Chaque étape dit **ce qu'on voit à l'écran quand elle a réussi** : si ce n'est
+pas ce qui s'affiche, ne pas continuer — l'étape suivante échouerait plus loin,
+avec un message qui ne parlerait plus de la vraie cause.
+
+Compter une demi-heure sans l'attente du téléversement, et prévoir que la
+première archive signée demande deux ou trois minutes de plus pendant qu'Xcode
+fabrique les certificats.
+
+### Étape 1 — Brancher le compte dans Xcode
+
+Xcode → menu **Xcode** → **Settings…** → onglet **Accounts** → le **+** en bas
+à gauche → **Apple ID** → l'identifiant et le mot de passe, tapés par toi.
+
+> **Réussi quand** : la colonne de gauche montre ton Apple ID, et la droite une
+> ligne d'équipe avec un rôle (« Account Holder » si le compte est à toi).
+
+Relever le **Team ID** : même fenêtre, la ligne d'équipe, colonne de droite —
+dix caractères, chiffres et majuscules.
+
+### Étape 2 — Écrire le Team ID dans le projet
+
+Créer (ou ouvrir) `apps/ios/Config/Local.xcconfig`, qui n'est **pas** suivi par
+git, et y mettre la ligne :
+
+```
+DEVELOPMENT_TEAM = XXXXXXXXXX
+```
+
+> **Réussi quand** : `bash scripts/ios-archive.sh` affiche
+> « → Team ID trouvé : archive signée » au lieu de « aucun Team ID ».
+
+### Étape 3 — Créer l'identifiant d'application
+
+appstoreconnect.apple.com → **Certificates, Identifiers & Profiles** →
+**Identifiers** → **+** → **App IDs** → **App** → description libre
+(« Over'Learn famille »), **Bundle ID : Explicit** →
+`fr.overlearn.famille` → **ne cocher aucune capacité** (l'accès au Trousseau
+n'en est pas une) → **Continue** → **Register**.
+
+> **Réussi quand** : la liste des Identifiers contient `fr.overlearn.famille`.
+
+L'identifiant **ne se change pas** après le premier téléversement. Le vérifier
+avant de valider vaut mieux qu'un second compte plus tard.
+
+### Étape 4 — Créer la fiche
+
+App Store Connect → **Apps** → **+** → **New App** :
+
+| Champ            | Quoi mettre                                               |
+| ---------------- | --------------------------------------------------------- |
+| Platforms        | iOS                                                       |
+| Name             | le nom public (30 caractères — voir § 1 sur `Over'learn`) |
+| Primary Language | Français (France)                                         |
+| Bundle ID        | `fr.overlearn.famille`, choisi dans la liste              |
+| SKU              | un code à toi, jamais montré (`overlearn-famille-ios`)    |
+| User Access      | Full Access                                               |
+
+> **Réussi quand** : la page de l'app s'ouvre sur « 1.0 Prepare for Submission »,
+> avec un bandeau jaune qui liste ce qui manque. Ce bandeau est normal : la
+> fiche se remplit après l'envoi du binaire.
+
+### Étape 5 — Archiver
+
+Depuis la racine du dépôt :
+
+```bash
+bash scripts/ios-archive.sh
+```
+
+> **Réussi quand** : la dernière ligne utile est `** ARCHIVE SUCCEEDED **`, puis
+> le chemin de l'archive, nommée `Overlearn-<version>-<build>.xcarchive`.
+
+Si ça échoue sur la signature, la cause est presque toujours l'étape 1 ou 3 :
+Xcode ne fabrique un profil que pour un identifiant qui existe déjà chez Apple.
+
+### Étape 6 — Envoyer
+
+Xcode → menu **Window** → **Organizer** → onglet **Archives** → sélectionner
+l'archive → **Distribute App** → **App Store Connect** → **Upload** →
+laisser les trois cases cochées (symboles, gestion de version, Bitcode absent de
+toute façon) → **Next** → **Automatically manage signing** → **Upload**.
+
+> **Réussi quand** : la fenêtre affiche « Upload Successful ». Puis, dix à
+> trente minutes plus tard, un courriel d'Apple ou la ligne du build qui passe
+> de « Processing » à une version prête dans **TestFlight**.
+
+Un build refusé à ce moment l'est pour une raison écrite dans le courriel. Les
+deux plus probables ici : **icône d'application manquante** (décision 5 du § 0,
+Apple exige un 1024 × 1024), et **numéro de build déjà utilisé** — ce second cas
+n'arrive pas si l'archive passe par le script, qui le calcule.
+
+### Étape 7 — Répondre aux questions de conformité à l'export
+
+À la première soumission, App Store Connect demande si l'application emploie du
+chiffrement.
+
+- « Does your app use encryption? » → **Oui**, l'app parle en HTTPS.
+- « Does your app qualify for any of the exemptions? » → **Oui** : seul le
+  chiffrement standard d'Apple (HTTPS/TLS) est employé, et aucun chiffrement
+  propre n'est implémenté.
+
+C'est exactement ce que dit déjà l'`Info.plist` avec
+`ITSAppUsesNonExemptEncryption = false`, posé en I1. Les deux doivent rester
+d'accord : si la réponse devait changer, c'est la clé qu'il faudrait changer
+d'abord.
+
+> **Réussi quand** : la question ne revient plus à chaque build.
+
+### Étape 8 — Le groupe TestFlight interne
+
+TestFlight → **Internal Testing** → **+** à côté de « Groups » → nom du groupe
+(« Famille », « Aïda et moi ») → cocher **Enable automatic distribution** →
+ajouter les testeurs par leur adresse (ce sont des utilisateurs App Store
+Connect, donc **invités par toi**) → sélectionner le build.
+
+> **Réussi quand** : chaque testeur reçoit un courriel « You're invited to test »
+> et voit l'application dans TestFlight sur son appareil.
+
+Un test **interne** ne passe par aucune revue d'Apple : c'est la voie rapide
+pour faire essayer l'application à Aïda. Un test **externe**, lui, demande une
+revue, plus légère que celle de la vente mais réelle.
+
+### Étape 9 — Remplir la fiche, et seulement alors soumettre
+
+Captures (§ 7), description, mots-clés, URL de confidentialité (décision 1),
+compte de démonstration (décision 2), classification d'âge (décision 4),
+étiquettes de confidentialité (§ 2, à recopier mot pour mot).
+
+> **Réussi quand** : le bouton **Add for Review** devient actif. Tant qu'il est
+> gris, le bandeau jaune dit exactement ce qui manque.
+
+## 7. Les captures de la fiche
+
+Apple exige au moins une capture par taille d'écran que l'application prend en
+charge. Over'Learn tourne sur iPhone **et** iPad (`TARGETED_DEVICE_FAMILY: 1,2`,
+ADR 0047), donc **les deux jeux sont obligatoires** — l'oublier bloque la
+soumission au dernier moment.
+
+| Appareil de référence | Taille exigée | Simulateur à employer |
+| --------------------- | ------------- | --------------------- |
+| iPhone 6,9 pouces     | 1320 × 2868   | iPhone 17 Pro Max     |
+| iPad 13 pouces        | 2064 × 2752   | iPad Pro 13-inch (M5) |
+
+Les captures sont prises par `scripts/ios-captures.sh`, qui lance le parcours
+sur le faux client (aucune donnée d'enfant réelle) en clair **et** en sombre.
+Celles d'I7 sont dans `docs/screens/ios/i7-store/`.
+
+Apple accepte un fond et un cadre ajoutés, mais pas une capture qui montre autre
+chose que l'application. Les nôtres sont brutes : c'est ce qui se voit à
+l'écran.
