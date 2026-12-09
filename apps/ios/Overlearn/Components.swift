@@ -342,7 +342,11 @@ struct StatusMessage: View {
         if let key, !key.isEmpty {
             let (background, foreground) = colours
             VStack(alignment: .leading, spacing: OverLearnSpace.stackXs) {
-                Text(translator(key))
+                // LA CLÉ PEUT ÊTRE UNE CLÉ ATTENDUE (I9) : cet écran ne sait
+                // pas laquelle il affiche, donc il demande toujours avec le
+                // repli que la table nomme. Pour une clé ordinaire, `fallback`
+                // rend la clé elle-même et rien ne change.
+                Text(translator(key, orElse: OverlearnErrorKeys.fallback(for: key)))
                     .font(.overlearnBody(OverLearnTypography.textBodySmall))
                     .foregroundStyle(OverLearnTheme.color(foreground, scheme))
                     .overlearnLeading(
@@ -354,13 +358,15 @@ struct StatusMessage: View {
 
                 if let retry {
                     Button(action: retry) {
-                        // LA CLÉ EST ATTENDUE DE LA BASE, et son repli est une
-                        // SORTIE (« Retour ») et non une promesse : tant
-                        // qu'Aïda n'a pas écrit « Réessayer », le bouton ne
-                        // prétend pas le dire. Rien n'est inventé en dur.
+                        // LA CLÉ EST ATTENDUE DE LA BASE. Son repli dit ce
+                        // que le bouton FAIT (« Réessayer ») : voir
+                        // `OverlearnErrorKeys.awaited` pour l'emprunt et sa
+                        // date de péremption. Rien n'est inventé en dur.
                         Text(
                             translator(
-                                OverlearnErrorKeys.retry, orElse: "common.back"))
+                                OverlearnErrorKeys.retry,
+                                orElse: OverlearnErrorKeys.fallback(
+                                    for: OverlearnErrorKeys.retry)))
                     }
                     .buttonStyle(SecondaryButtonStyle(scheme: scheme))
                     .accessibilityIdentifier("bouton-reessayer")

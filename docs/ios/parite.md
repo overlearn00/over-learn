@@ -862,7 +862,7 @@ passerait sinon pour une preuve.
 ## 6 quater. I9 — ce que l'enfant lit quand le réseau manque, le 2026-12-09
 
 Sixième écart du relevé de parité : une panne de réseau était traitée comme un
-refus du serveur, et l'enfant lisait « L'opération n'a pas abouti. Réessayez. »
+refus du serveur, et l'enfant lisait « Quelque chose n'a pas fonctionné. Réessayez. »
 — un texte qui invite à refaire ce qui vient d'échouer, sans dire que le
 problème est ailleurs et sans donner de geste à faire.
 
@@ -944,10 +944,25 @@ le texte change **sans redéploiement**.
 
 La barrière « clés iOS » connaît maintenant cette notion
 (`clesAttendues` dans `apps/ios/cles-dynamiques.json`) et elle la surveille par
-trois contrôles : le repli déclaré doit exister dans le fichier français ; une
-entrée sans raison échoue ; et une clé attendue **qui est arrivée** en base
-échoue aussi, pour que la déclaration ne survive pas à son besoin. Les trois
-ont été éprouvés en les faisant échouer exprès.
+cinq contrôles : le repli déclaré doit exister dans le fichier français ; une
+entrée sans raison échoue ; une clé attendue **qui est arrivée** en base échoue
+aussi, pour que la déclaration ne survive pas à son besoin ; et la table Swift
+que l'application lit (`OverlearnErrorKeys.awaited`) doit dire exactement la
+même chose que la déclaration, dans les deux sens. Les cinq ont été éprouvés en
+les faisant échouer exprès.
+
+**Ce que la première capture a trouvé, et que les épreuves n'avaient pas vu.**
+`StatusMessage` affichait `errorKey` par le traducteur ordinaire : `error.offline`
+sortait donc BRUTE à l'écran en DEBUG, et serait sortie VIDE en Release — le
+défaut exact que cette barrière existe pour empêcher, contourné par notre propre
+déclaration. Les écrans passent maintenant par `OverlearnErrorKeys.fallback(for:)`,
+et deux épreuves tiennent la règle pour toute la table, pas pour deux clés
+écrites à la main.
+
+La même capture a montré deux autres mensonges : un bouton « Retour » qui
+rechargeait (le repli du bouton dit maintenant ce que le bouton fait,
+`site.sample.again`), et un « Chargement… » qui restait sous le message de
+panne, alors que plus rien n'était attendu.
 
 ### La capture, et ce qu'elle ne prouve pas
 

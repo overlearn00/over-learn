@@ -142,7 +142,13 @@ struct CoursesView: View {
     }
 
     @ViewBuilder private var list: some View {
-        if !reading.libraryWasRead {
+        if !reading.libraryWasRead && reading.errorKey != nil {
+            // RIEN ICI : l'appel a échoué, le message et son bouton sont
+            // au-dessus. Laisser « Chargement… » sous un écran qui n'attend
+            // plus rien serait un second mensonge (I9) — la première capture
+            // du lot le montrait sous le message de panne.
+            EmptyView()
+        } else if !reading.libraryWasRead {
             // Tant que rien n'a été lu, on ATTEND : annoncer « rien pour ton
             // niveau » avant la réponse serait un mensonge le temps d'un réseau
             // lent.

@@ -25,7 +25,7 @@ struct ErrorKeysTests {
      (`.select("id").single()`), un refus de la RLS n'arrive plus en 42501 mais
      en PGRST116 — « aucune ligne » là où une seule était demandée. Sans la
      ligne de correspondance, ce code retombait sur `error.generic` :
-     « L'opération n'a pas abouti. Réessayez. », qui invite à refaire ce qui ne
+     « Quelque chose n'a pas fonctionné. Réessayez. », qui invite à refaire ce
      peut pas marcher. Supprimez-la dans `OverlearnErrorKeys.database` et ce
      test rougit.
      */
@@ -149,18 +149,35 @@ struct OfflineDistinctionTests {
      elle la pose, c'est le sien. Dans les deux cas, ce n'est jamais la clé
      brute, et jamais le vide.
      */
-    @Test("les clés attendues du lot I9 ont un repli qui existe")
+    @Test("chaque clé attendue a un repli qui EXISTE dans le corpus")
     func expectedKeysHaveFallback() {
-        #expect(BundledFallback.french[OverlearnErrorKeys.generic] != nil)
-        #expect(BundledFallback.french["common.back"] != nil)
+        // La table entière, et non deux clés écrites à la main : une entrée
+        // ajoutée demain sans repli ferait échouer cette épreuve, pas un
+        // écran chez un enfant.
+        for (clé, repli) in OverlearnErrorKeys.awaited {
+            #expect(BundledFallback.french[repli] != nil, "repli absent pour \(clé) : \(repli)")
+        }
+        #expect(OverlearnErrorKeys.awaited.count == 2)
+    }
 
+    @Test("une clé attendue ne sort JAMAIS brute ni vide à l'écran")
+    func expectedKeysNeverShowRaw() {
+        // Écrite pour tenir des DEUX côtés de l'événement : tant qu'Aïda n'a
+        // pas posé la clé, le texte servi est celui du repli ; le jour où elle
+        // la pose, c'est le sien. Dans les deux cas, jamais la clé, jamais le
+        // vide — c'est exactement ce que la première capture du lot montrait,
+        // avant que `StatusMessage` ne passe par la table.
         let traducteur = Translator(strings: BundledFallback.french, locale: .fr)
-        let horsLigne = traducteur(OverlearnErrorKeys.offline, orElse: OverlearnErrorKeys.generic)
-        #expect(!horsLigne.isEmpty)
-        #expect(horsLigne != OverlearnErrorKeys.offline)
+        for clé in OverlearnErrorKeys.awaited.keys {
+            let texte = traducteur(clé, orElse: OverlearnErrorKeys.fallback(for: clé))
+            #expect(!texte.isEmpty, "texte vide pour \(clé)")
+            #expect(texte != clé, "clé brute à l'écran pour \(clé)")
+        }
+    }
 
-        let réessayer = traducteur(OverlearnErrorKeys.retry, orElse: "common.back")
-        #expect(!réessayer.isEmpty)
-        #expect(réessayer != OverlearnErrorKeys.retry)
+    @Test("le repli d'une clé ORDINAIRE est elle-même : les écrans n'ont rien à savoir")
+    func fallbackOfAnOrdinaryKey() {
+        #expect(OverlearnErrorKeys.fallback(for: "error.forbidden") == "error.forbidden")
+        #expect(OverlearnErrorKeys.fallback(for: OverlearnErrorKeys.offline) == "error.generic")
     }
 }

@@ -287,7 +287,7 @@ for (const entree of declaration.pasDesCles ?? []) {
 // Le contenu est écrit par Aïda depuis l'administration : aucun déploiement
 // n'ajoute une ligne à `ui_strings`. Un écran peut donc être prêt à dire
 // quelque chose de plus juste que ce que la base sait encore dire — c'est le
-// cas d'`error.offline`, qui remplacera « L'opération n'a pas abouti » par une
+// cas d'`error.offline`, qui remplacera « Quelque chose n'a pas fonctionné »
 // phrase qui ne fait pas porter une panne de réseau à un enfant.
 //
 // Une clé attendue n'affaiblit PAS la garantie de cette barrière, et c'est la
@@ -300,6 +300,28 @@ for (const entree of declaration.pasDesCles ?? []) {
 // pourrir : une clé attendue qui est ARRIVÉE en base doit être retirée d'ici,
 // sinon la déclaration survit à son besoin et couvre une clé que plus personne
 // ne surveille.
+// LA TABLE SWIFT ET CETTE DÉCLARATION DISENT LA MÊME CHOSE, ou la barrière
+// échoue. `OverlearnErrorKeys.awaited` est ce que l'application LIT à
+// l'exécution pour choisir le repli ; ce fichier est ce que la barrière
+// surveille. Deux listes qui peuvent diverger n'en font aucune.
+const sourceAwaited = readFileSync(
+  path.join(racine, 'apps/ios/OverlearnKit/Sources/OverlearnKit/API/ErrorKeys.swift'),
+  'utf8',
+);
+const blocAwaited = sourceAwaited.match(/awaited:\s*\[String:\s*String\]\s*=\s*\[([\s\S]*?)\]/);
+const tableSwift = new Map(
+  blocAwaited
+    ? [...blocAwaited[1].matchAll(/"([^"]+)"\s*:\s*"([^"]+)"/g)].map(([, cle, vers]) => [cle, vers])
+    : [],
+);
+if (!blocAwaited) {
+  fautes.push(
+    `ErrorKeys.swift : la table « awaited » est introuvable. Elle a été renommée ou ` +
+      `réécrite autrement : la barrière ne peut plus vérifier que le code et ` +
+      `cles-dynamiques.json disent la même chose.`,
+  );
+}
+
 const clesAttendues = new Map();
 for (const entree of declaration.clesAttendues ?? []) {
   if (!entree.cle || !entree.repli || !entree.pourquoi) {
@@ -326,7 +348,23 @@ for (const entree of declaration.clesAttendues ?? []) {
     );
     continue;
   }
+  if (blocAwaited && tableSwift.get(entree.cle) !== entree.repli) {
+    fautes.push(
+      `cles-dynamiques.json : « ${entree.cle} » se replie ici sur « ${entree.repli} », ` +
+        `mais OverlearnErrorKeys.awaited dit « ${tableSwift.get(entree.cle) ?? 'rien'} ». ` +
+        `C'est la table Swift que l'application lit : les deux doivent dire la même chose.`,
+    );
+  }
   clesAttendues.set(entree.cle, entree.repli);
+}
+for (const [cle, vers] of tableSwift) {
+  if (!clesAttendues.has(cle)) {
+    fautes.push(
+      `ErrorKeys.swift : « ${cle} » → « ${vers} » est dans la table awaited mais n'est ` +
+        `déclarée nulle part dans cles-dynamiques.json. Une clé repliée en silence ne ` +
+        `serait surveillée par personne.`,
+    );
+  }
 }
 
 // 2. LE CODE. Les clés citées en clair doivent exister ; les clés fabriquées

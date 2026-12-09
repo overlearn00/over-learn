@@ -79,11 +79,11 @@ struct ExpectedKeyTests {
     @Test("tant que la clé manque, c'est le texte du repli qui s'affiche")
     func fallsBackWhileMissing() {
         let traducteur = Translator(
-            strings: ["error.generic": "L'opération n'a pas abouti."], locale: .fr,
+            strings: ["error.generic": "Quelque chose n'a pas fonctionné. Réessayez."], locale: .fr,
             bundled: [:])
         #expect(
             traducteur("error.offline", orElse: "error.generic")
-                == "L'opération n'a pas abouti.")
+                == "Quelque chose n'a pas fonctionné. Réessayez.")
     }
 
     @Test("le jour où Aïda la pose, c'est elle qui parle — sans redéploiement")
@@ -91,7 +91,7 @@ struct ExpectedKeyTests {
         let traducteur = Translator(
             strings: [
                 "error.offline": "Pas de connexion pour l'instant.",
-                "error.generic": "L'opération n'a pas abouti.",
+                "error.generic": "Quelque chose n'a pas fonctionné. Réessayez.",
             ], locale: .fr, bundled: [:])
         #expect(
             traducteur("error.offline", orElse: "error.generic")
