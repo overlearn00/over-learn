@@ -88,6 +88,14 @@ public final class ReadingStore {
     public struct OpenResource: Sendable, Equatable {
         public let entry: LibraryEntry
         public let pages: [ResourcePage]
+        /// Ce que la base dit de l'illustration : un chemin et une description,
+        /// ou `nil` — le cas normal, qui n'est pas une erreur.
+        public let illustration: ResourceIllustration?
+        /// Où en est son chargement. Séparé de `illustration` parce que « la
+        /// base en annonce une » et « l'appareil l'a obtenue » sont deux faits
+        /// différents, et que l'écran doit pouvoir dire le second sans mentir
+        /// sur le premier.
+        public var picture: IllustrationState = .none
         public var page: Int
         /// Les pages déjà notées PENDANT CETTE VISITE : on ne réécrit pas la
         /// même page à chaque aller-retour. La base, elle, garde le compte.
@@ -97,6 +105,38 @@ public final class ReadingStore {
         public var current: ResourcePage? { pages.indices.contains(page - 1) ? pages[page - 1] : nil }
         public var isFirst: Bool { page <= 1 }
         public var isLast: Bool { page >= total }
+    }
+
+    /**
+     LES TROIS ÉTATS D'UNE ILLUSTRATION, ET AUCUN QUI MENTE.
+
+     `none` : la base n'en annonce pas, ou sa fiche n'est pas publiée. C'est le
+     cas le plus fréquent, et l'écran ne montre rien — sans réserver de place,
+     sans cadre vide, sans « image indisponible ».
+
+     `loading` : l'adresse est demandée, les octets arrivent. Le TEXTE EST DÉJÀ
+     LISIBLE pendant ce temps : l'image ne retient pas la lecture.
+
+     `shown` : les octets sont là, en mémoire seulement.
+
+     `failed` : le réseau a lâché, ou la signature a été refusée. L'écran
+     retombe alors sur le même rendu que `none`, et c'est tout le sens du lot H
+     — le texte reste lisible, l'image disparaît. Un échec d'image n'est pas une
+     erreur de l'écran et ne pose donc aucune clé de message : un enfant à qui
+     l'on dirait « une erreur est survenue » croirait avoir cassé quelque chose.
+     */
+    public enum IllustrationState: Sendable, Equatable {
+        case none
+        case loading
+        case shown(Data)
+        case failed
+
+        /// Vrai quand il y a quelque chose à dessiner. Les trois autres cas se
+        /// rendent de la même façon : rien.
+        public var bytes: Data? {
+            if case .shown(let data) = self { return data }
+            return nil
+        }
     }
 
     // -------------------------------------------------------- la bibliothèque
@@ -147,19 +187,64 @@ public final class ReadingStore {
      */
     public func open(_ entry: LibraryEntry) async {
         let opened = await run {
-            let pages = try await self.gateway.resourcePages(
-                type: entry.resourceType, resourceId: entry.resourceId, locale: self.locale)
+            /*
+              UN SEUL APPEL POUR UN ÉCRAN (lot H).
+
+              `resource_detail` rend les pages ET l'illustration. Les demander
+              séparément aurait fait deux allers-retours pour un écran, et
+              surtout deux occasions de désaccord : les pages d'une version et
+              l'image d'une autre, si Aïda publie entre les deux appels.
+            */
+            let detail = try await self.gateway.resourceDetail(
+                type: entry.resourceType, slug: entry.slug, locale: self.locale)
             // Une ressource sans page n'est pas lisible : on le dit, au lieu
-            // d'ouvrir un écran vide avec « Page 1 sur 1 ».
-            guard !pages.isEmpty else {
+            // d'ouvrir un écran vide avec « Page 1 sur 1 ». Une ressource
+            // introuvable (`nil`) tombe dans le même cas.
+            guard let detail, !detail.pages.isEmpty else {
                 throw OverlearnRequestFailure(errorKey: "error.notFound")
             }
-            let start = min(max(entry.lastPage, 1), pages.count)
-            self.reading = OpenResource(entry: entry, pages: pages, page: start, noted: [])
+            let start = min(max(entry.lastPage, 1), detail.pages.count)
+            self.reading = OpenResource(
+                entry: entry,
+                pages: detail.pages,
+                illustration: detail.illustration,
+                picture: detail.illustration == nil ? .none : .loading,
+                page: start,
+                noted: [])
         }
         if opened {
             await notePage()
             await countQuestions(for: entry)
+            await loadIllustration()
+        }
+    }
+
+    /**
+     CHARGER L'ILLUSTRATION — APRÈS que le texte est à l'écran, et hors de `run`.
+
+     Hors de `run` pour deux raisons, et chacune se voit à l'usage : `run`
+     refuse un second appel pendant qu'un premier travaille
+     (`guard !isWorking`), donc une image chargée dedans bloquerait le tourner
+     de page ; et `run` pose `errorKey`, c'est-à-dire un message d'erreur en
+     travers de l'écran — pour une image qui manque, alors que le texte est là.
+
+     L'échec est donc silencieux, et c'est voulu : il se rend exactement comme
+     une absence d'illustration.
+     */
+    public func loadIllustration() async {
+        guard let illustration = reading?.illustration else { return }
+        do {
+            let bytes = try await gateway.illustrationBytes(path: illustration.path)
+            // L'écran a pu changer de ressource pendant le chargement : on ne
+            // colle pas l'image d'un texte sur un autre.
+            guard reading?.illustration == illustration else { return }
+            reading?.picture = .shown(bytes)
+        } catch {
+            guard reading?.illustration == illustration else { return }
+            reading?.picture = .failed
+            #if DEBUG
+                lastDiagnostic = "illustration non chargée : \(illustration.path)"
+            #endif
         }
     }
 

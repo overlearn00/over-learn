@@ -1,6 +1,10 @@
 #if DEBUG
     import Foundation
     import OverlearnKit
+    // SwiftUI pour les couleurs des tokens, UIKit pour dessiner l'illustration
+    // du montage : les deux ne servent qu'à cela, et qu'en DEBUG.
+    import SwiftUI
+    import UIKit
 
     /**
      LE MONTAGE DE LA SUITE DE PARCOURS — DEBUG SEULEMENT (ADR 0061).
@@ -825,10 +829,67 @@
             }
         }
 
-        func resourcePages(
-            type: ResourceType, resourceId: String, locale: OverlearnLocale
+        /**
+         LA FICHE DU MONTAGE : pages et illustration, comme `resource_detail`.
+
+         LE TEXTE EN A UNE, LA LEÇON N'EN A PAS, et c'est délibéré : les deux cas
+         que l'écran doit savoir rendre sont alors visibles dans la Recette, donc
+         capturables, sans dépendre de ce qu'Aïda a publié ce jour-là.
+         */
+        func resourceDetail(
+            type: ResourceType, slug: String, locale: OverlearnLocale
+        ) async throws -> ResourceDetail? {
+            let illustration: ResourceIllustration? =
+                slug == "au-marche"
+                ? ResourceIllustration(
+                    path: "montage/au-marche.png",
+                    alt: "Lina devant l'étal des fruits, sa liste à la main")
+                : nil
+            return ResourceDetail(
+                pages: try await pages(slug: slug, locale: locale),
+                illustration: illustration)
+        }
+
+        /**
+         LES OCTETS DE L'ILLUSTRATION DU MONTAGE, DESSINÉS ICI.
+
+         Aucune image n'est embarquée dans le dépôt pour cela : une illustration
+         de montage dessinée au moment où on la demande ne pèse rien, ne
+         vieillit pas, et ne risque pas d'être prise pour un dessin d'Aïda. Les
+         couleurs viennent des tokens — le montage n'en invente pas plus que le
+         reste de l'application.
+
+         Un chemin inconnu échoue, et c'est l'état « échec du chargement » que
+         l'écran doit savoir rendre : il se voit en Recette en ouvrant une
+         ressource dont le chemin ne mène à rien.
+         */
+        func illustrationBytes(path: String) async throws -> Data {
+            guard path == "montage/au-marche.png" else {
+                throw OverlearnRequestFailure(errorKey: OverlearnErrorKeys.generic)
+            }
+            let size = CGSize(
+                width: OverLearnComponent.childMeasure,
+                height: OverLearnComponent.childMeasure / 2)
+            let renderer = UIGraphicsImageRenderer(size: size)
+            let image = renderer.image { context in
+                UIColor(OverLearnTheme.Light.surfaceBrandSubtle).setFill()
+                context.fill(CGRect(origin: .zero, size: size))
+                UIColor(OverLearnTheme.Light.surfaceAccentSubtle).setFill()
+                context.cgContext.fillEllipse(
+                    in: CGRect(
+                        x: size.width / 4, y: size.height / 4,
+                        width: size.width / 2, height: size.height / 2))
+            }
+            guard let data = image.pngData() else {
+                throw OverlearnRequestFailure(errorKey: OverlearnErrorKeys.generic)
+            }
+            return data
+        }
+
+        private func pages(
+            slug: String, locale: OverlearnLocale
         ) async throws -> [ResourcePage] {
-            if resourceId == "res-lecon-1" {
+            if slug == "les-dizaines" {
                 return [
                     ResourcePage(
                         heading: "Dix, c'est un paquet",
