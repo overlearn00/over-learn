@@ -9,6 +9,33 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
 
 ## En cours
 
+- [x] **I7 iOS — tout ce que le dépôt App Store demande et qui ne passe pas par
+      Apple** (fait le 2026-12-09) (branche `feat/i7-depot`, PR #72, brief
+      recopié dans `docs/brief-i7-ios.md`). **Rien n'a été branché chez Apple** :
+      aucun compte, aucune fiche, aucun certificat, aucun identifiant saisi
+      (ADR 0054, et la règle du projet sur les tiers). Le lot ne dépose pas : il
+      fait du dépôt une demi-heure de travail au lieu d'une soirée de
+      découverte. Règle de numéro de build, options d'export sans identifiant ni
+      téléversement automatique, archive non signée réussie, clés d'usage
+      vérifiées **dans les deux sens** (aucune exigée par le code, aucune
+      déclarée), captures aux deux tailles obligatoires, mode d'emploi en neuf
+      étapes et **cinq décisions chiffrées qui reviennent à Ibrahima**
+      (`docs/ios/depot-app-store.md`).
+      **L'iPad a été regardé, pas seulement compté** : la mise en page tient,
+      environ 50 caractères par ligne, sous les 65 de la charte, parce que le
+      gabarit plafonne et centre la colonne. Réserve écrite : sur 13 pouces le
+      tiers inférieur est vide quand le contenu est court — à trancher avec Aïda.
+      **Un faux vert trouvé et expliqué** : `ready_for_review` emporte la tête
+      que la PR avait quand l'événement part. Pousser puis cliquer « prête »
+      dans la même seconde laisse le commit de tête avec une seule exécution
+      **sautée**, et la PR s'affiche verte parce qu'un job sauté compte comme
+      neutre. La règle est écrite dans `.github/workflows/ci.yml` : passer en
+      « prête » d'abord, pousser ensuite, et vérifier que l'exécution porte la
+      tête (`gh run list --json headSha`). Le filet existait un cran plus loin —
+      le déploiement relance la CI quand l'arbre fusionné n'est pas celui qui a
+      été vérifié — donc le trou coûtait un `main` rouge, pas une livraison non
+      vérifiée.
+
 - [x] **I6 iOS — passe qualité** (fait le 2026-12-09) (branche `feat/i6-qualite`,
       PR #68, brief recopié dans `docs/brief-i6-ios.md`). Les quatre écarts de
       parité trouvés par l'audit sont fermés, et les six écarts assumés sont
