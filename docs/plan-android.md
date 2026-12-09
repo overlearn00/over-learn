@@ -110,15 +110,26 @@ sous `docs/screens/android/`, essai sur un appareil ancien, et le formulaire **D
 safety** rempli à partir de ce que l'application collecte vraiment : prénom et niveau
 scolaire, rien d'autre.
 
-### A7 — Play Console et fiche (bloqué par Ibrahima)
+### A7 — Play Console et fiche
 
-Compte développeur Google Play, signature, test fermé, fiche, questionnaire de classification,
-Data safety, politique Familles si l'application est listée pour les enfants.
+Signature, fiche, questionnaire de classification, Data safety, politique Familles si
+l'application est listée pour les enfants.
 
-**Le piège, à planifier maintenant** : un compte développeur personnel créé depuis 2023
-doit passer **un test fermé de douze testeurs pendant quatorze jours** avant toute mise en
-production. Ce n'est pas une formalité qu'on règle la veille : il faut douze personnes
-réelles, et deux semaines de calendrier. Les familles pilotes sont la bonne liste.
+**Le compte existe déjà** (Ibrahima, 2026-12-09) : un compte Google Play
+**professionnel**, pas personnel. Rien à acheter, rien à attendre.
+
+**Et le piège des douze testeurs tombe probablement avec lui.** La règle — douze testeurs
+inscrits sans interruption pendant quatorze jours avant d'accéder à la production — vise
+les comptes **personnels** créés après le 13 novembre 2023. La page d'aide de Google ne
+parle pas des comptes d'organisation, et les sources secondaires les tiennent pour
+exemptés. **Mais Google ne l'écrit nulle part noir sur blanc** : l'exemption est une
+déduction de la portée de sa règle, pas une phrase de sa documentation. Donc, en A7, le
+premier geste est de **lire la Play Console elle-même** — elle dit si un test fermé est
+exigé pour ce compte — et de ne planifier les quatorze jours que si elle le demande. Les
+familles pilotes restent la bonne liste si c'est le cas.
+
+**Aucun agent ne se connecte à la Play Console.** La signature, les clés d'envoi et la
+fiche se font au clavier d'Ibrahima, comme pour Apple (ADR 0054).
 
 ### A8 — abonnement (bloqué par les prix)
 
