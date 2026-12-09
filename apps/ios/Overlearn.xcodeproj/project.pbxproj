@@ -24,6 +24,7 @@
 		7340BD5E2F3553B4E011F068 /* ResourceCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 497EAED33F06F82A22BD1DB7 /* ResourceCard.swift */; };
 		7C77AE3D851C2E9ABDD0312B /* CoursesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8422049B85E4BDDD8D9D2852 /* CoursesView.swift */; };
 		7E5585E6968B97D4A3B6CF25 /* TestBackend.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC5A4F6BFA7F736A147D04AA /* TestBackend.swift */; };
+		88CB619A294674D9669DFF08 /* AccessibiliteUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 829C3686CFD23F46E571DAB9 /* AccessibiliteUITests.swift */; };
 		8E2A7DC5BEB4DE16AAACCCA4 /* OnboardingViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3B1C1FA5EAEF21A028B20C9 /* OnboardingViews.swift */; };
 		8E7E138268F514B0A19FFB5E /* Components.swift in Sources */ = {isa = PBXBuildFile; fileRef = 949ADF69CD80F6BE01210EB7 /* Components.swift */; };
 		9430BB7D976F5D9167A2921E /* ChildHelpView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 08BB1798427355E81F1DD231 /* ChildHelpView.swift */; };
@@ -78,6 +79,7 @@
 		5EAA718E7642A83753FEF3FD /* ChildCards.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChildCards.swift; sourceTree = "<group>"; };
 		645B45CE22669CBA2B90A809 /* Overlearn.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Overlearn.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		6694A875B85B1751704BF75D /* SettingsViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsViews.swift; sourceTree = "<group>"; };
+		829C3686CFD23F46E571DAB9 /* AccessibiliteUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccessibiliteUITests.swift; sourceTree = "<group>"; };
 		83934AD7696A380D5212A6C0 /* PracticeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PracticeView.swift; sourceTree = "<group>"; };
 		8422049B85E4BDDD8D9D2852 /* CoursesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoursesView.swift; sourceTree = "<group>"; };
 		8C5F46FBE60DE9265ED08D1F /* PracticeChooserView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PracticeChooserView.swift; sourceTree = "<group>"; };
@@ -210,6 +212,7 @@
 		CD7FEFC6B230E9B6C0924E65 /* OverlearnUITests */ = {
 			isa = PBXGroup;
 			children = (
+				829C3686CFD23F46E571DAB9 /* AccessibiliteUITests.swift */,
 				BC92EAEC19BC59C2A4EE9E1A /* CaptureScreens.swift */,
 				94B4170B4A51F73593884C7D /* ParentAreaUITests.swift */,
 				E7D2C60F9467B6996D9CF5A3 /* SignInUITests.swift */,
@@ -356,6 +359,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				88CB619A294674D9669DFF08 /* AccessibiliteUITests.swift in Sources */,
 				E3E30EB4C86330E3B46E85E6 /* CaptureScreens.swift in Sources */,
 				C534FE67E447EE36EEA45995 /* ParentAreaUITests.swift in Sources */,
 				D452147B0BA3D73E12842C55 /* SignInUITests.swift in Sources */,

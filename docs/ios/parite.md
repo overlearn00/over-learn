@@ -701,13 +701,34 @@ réparé est une décision écrite, avec sa raison — jamais un oubli silencieu
 
 ### Écarts assumés, qui restent
 
-1. **Pas de barre d'onglets ni de lien d'évitement.** Le web a quatre onglets
-   (`nav.tab.home/exercises/courses/progress`, `nav.tabs.label`) et un
-   `common.skipToContent`. iOS navigue depuis l'accueil, où chaque destination a
-   son bouton. C'est une différence de **chrome**, pas d'accès : aucun écran du
-   web n'est inatteignable sur iOS. Le lien d'évitement, lui, n'a pas de sens
-   ici — VoiceOver saute d'élément en élément, et il n'y a pas d'en-tête à
-   traverser.
+1. **Pas de barre d'onglets — et ce n'est pas qu'une question de décor.**
+   Relu franchement le 2026-12-09, au lieu d'être rangé sous « différence de
+   chrome ».
+
+   Les faits : l'accueil de l'enfant porte huit boutons, et **chaque
+   destination du web y est à un seul appui** (cours, progression, avatar,
+   réglages, aide, badges, entraînement, sortie du mode enfant). Mais entre
+   deux destinations **sœurs**, le web demande un appui et iOS en demande
+   deux : de « Cours » à « Progression », il faut repasser par l'accueil.
+   L'accès est entier, le **chemin** est plus long.
+
+   Ce qui ne bloque pas : les cinq clés existent déjà en base
+   (`nav.tab.home`, `nav.tab.exercises`, `nav.tab.courses`,
+   `nav.tab.progress`, `nav.tabs.label`). Écrire la barre d'onglets ne
+   demanderait donc **ni migration ni texte nouveau** — seulement du code.
+   Dire « ça attend » serait donc une commodité, pas une décision.
+
+   Ce qui se décide, et par qui : une barre d'onglets permanente montre
+   « Progression » et « Exercices » à un enfant **pendant qu'il lit**, et la
+   charte v2 tient au contraire à un seul accent et à un seul geste suivant par
+   écran. Faut-il un hub calme (l'accueil) ou une barre toujours là ? C'est une
+   question de **design pour un enfant**, pas de portage : elle appartient à
+   Aïda. La poser est le travail d'I6 ; y répondre ne l'est pas.
+
+   Le **lien d'évitement** (`common.skipToContent`), lui, n'a pas d'équivalent :
+   VoiceOver saute d'élément en élément et il n'y a pas d'en-tête à traverser.
+   Celui-là est bien une décision, et définitive.
+
 2. **`children_for_device` ne rend pas l'avatar**, donc les cartes de l'espace
    parent montrent un rond tokenisé là où le web dessine l'avatar. Le corriger
    demande une migration (PR J, `logique-a-deplacer.md`), et une migration est
@@ -716,18 +737,76 @@ réparé est une décision écrite, avec sa raison — jamais un oubli silencieu
    écrite deux fois (point dur n° 1 ci-dessus). Rien de neuf en I6 : la dette
    est connue, bornée par la barrière de vocabulaire, et elle coûte une tâche
    entière.
-4. **Les noms de clés du confort de lecture diffèrent** : le web parle de
-   `reading.size.*`, iOS réemploie ces mêmes clés pour les boutons « − » et
-   « + » de l'interligne et de l'espacement des lettres. Les textes sont justes
-   (« Plus petit », « Plus grand »), mais une clé nommée `size` qui sert à
-   l'interligne se relira mal dans deux ans. À renommer quand la base pourra
-   recevoir trois clés neuves ; aucun effet visible aujourd'hui.
+4. **Le confort de lecture n'a pas les mêmes commandes des deux côtés**, et
+   l'écart est plus gros qu'un nom de clé. Relevé en lisant le composant du web
+   le 2026-12-09 :
+
+   |                                 | Web                                                                                                           | iOS                                                         |
+   | ------------------------------- | ------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+   | Taille du texte                 | une LISTE de quatre choix nommés — Petit, Moyen, Grand, Très grand (`reading.size.small/medium/large/xlarge`) | deux boutons « A− » « A+ », sans indication du cran courant |
+   | Interligne, espacement, vitesse | trois curseurs (`range`)                                                                                      | les mêmes « A− » « A+ »                                     |
+
+   Conséquence pour l'enfant : **sur iOS, il ne sait pas où il en est.** Le web
+   affiche « Grand » ; iOS affiche deux boutons et un texte qui change. Les
+   quatre clés nommées existent en base et ne sont employées par personne côté
+   iOS.
+
+   Ce n'est pas un défaut de portage à corriger les yeux fermés : la barre du
+   lecteur emploie « A− / A+ » à dessein, parce qu'un enfant qui lit règle sa
+   taille sans quitter sa page, et deux commandes différentes pour le même
+   réglage seraient pires que l'écart actuel. Le choix — afficher le cran en
+   toutes lettres à côté des boutons, ou passer l'écran de réglages à une liste
+   nommée comme le web — appartient à Aïda. Rien ne le bloque techniquement.
+
+   S'y ajoute le nom des clés : iOS réemploie `reading.size.smaller` / `.bigger`
+   (« A− », « A+ ») pour l'interligne, l'espacement ET la vitesse. Les libellés
+   d'accessibilité, eux, sont justes et dits en mots — un test le tient
+   désormais (`AccessibiliteUITests`).
+
 5. **`record_avatar_reply` n'est appelée par personne**, ni sur le web ni sur
    iOS : vérifié en I5. Son absence côté iOS n'est donc **pas** un écart de
    parité, et l'écrire serait livrer une fonction que personne n'emploie.
 6. **Pas de message propre quand le réseau manque.** Une panne tombe sur
    `error.generic`. La clé n'existe pas en base, et seule la base peut la créer
    (`error.offline` proposée) : voir `depot-app-store.md`, § 5.
+
+### Le parcours d'accessibilité du 2026-12-09, et ce qu'il a trouvé
+
+Parcouru sur iPhone 17 Pro (iOS 27), en taille de texte **« accessibilité
+XXL »** puis en taille normale, écran par écran. Deux défauts, tous deux
+invisibles en lecture de code — c'est précisément pourquoi le parcours existe.
+
+1. **Les pastilles de badge se chevauchaient.** En XXL, « Dix sur dix » et
+   « Gagné » se superposaient dans la capsule : un `HStack` ne s'enroule pas, il
+   comprime puis tronque. Corrigé : aux tailles d'accessibilité, les trois
+   morceaux s'empilent (`AnyLayout`, qui échange la disposition sans recréer les
+   vues, donc sans perdre l'élément d'accessibilité combiné), et la capsule
+   devient le rectangle arrondi des cartes — une capsule haute de trois lignes
+   n'est plus une pastille.
+2. **« Atkinson Hyperlegible » sortait de sa carte.** `WrappingRow` mesurait ses
+   éléments sans borne (`.unspecified`), donc une étiquette longue répondait
+   plus large que l'écran et se faisait rogner au bord. Corrigé en deux temps :
+   on demande d'abord la taille idéale, et **on ne borne que l'élément qui
+   dépasse à lui seul la rangée**. Mesure bornée pour tous, la première version
+   faisait s'étaler « A− » et « A+ » sur toute la largeur, parce qu'un bouton de
+   la charte porte `frame(maxWidth: .infinity)` — régression vue à l'écran, puis
+   corrigée.
+
+Ce qui tient, vérifié à l'œil en XXL : l'accueil, la section « Reprendre », les
+réglages de l'enfant (titres, crans, pastilles de police, phrase d'exemple), les
+huit boutons de l'accueil et l'écran « Qui joue ? ». Rien n'est coupé, rien ne
+se chevauche, tout s'enroule.
+
+Ce qui **se vérifie désormais à chaque exécution** :
+`OverlearnUITests/AccessibiliteUITests` parcourt les écrans de l'enfant et
+exige, pour chaque bouton atteignable, un libellé non vide (c'est ce que
+VoiceOver prononce), 44 points de haut au moins, et aucune étiquette tout en
+capitales. Il exige aussi que les crans du confort soient annoncés **en mots**,
+et non par le « A− » écrit dessus.
+
+Ce qui **ne se vérifie pas automatiquement**, et qu'il faut dire : l'ordre de
+lecture au balayage, la justesse d'une formulation à l'oreille, et le
+comportement du rotor. Ces trois-là se regardent, et ils l'ont été ce jour-là.
 
 ### Barrières ajoutées par I6
 

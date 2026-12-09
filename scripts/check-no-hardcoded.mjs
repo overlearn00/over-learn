@@ -320,11 +320,21 @@ const RULES = [
   {
     id: 'couleur-en-dur-swift',
     extensions: ['.swift'],
-    // `Color(.displayP3…)`, `Color(red:…)`, `UIColor(red:…)` et `#rrggbb` dans
-    // une chaîne. `Color("nom")` n'est pas visé : c'est un jeu de couleurs du
-    // catalogue, et il n'y en a pas dans ce projet.
+    // Trois portes, et il a fallu les trois : une couleur FABRIQUÉE
+    // (`Color(red:…)`, `Color(.sRGB…)`, `Color(hue:…)`, `UIColor(red:…)`), une
+    // couleur NOMMÉE du système (`Color.white`, `.foregroundStyle(.red)`) et un
+    // `#rrggbb` dans une chaîne. La première version de cette règle ne voyait
+    // que la première porte : `.foregroundStyle(Color.white)` passait, alors
+    // que « jamais de blanc pur » est une règle de la charte (lisibilité dys).
+    // `Color("nom")` n'est pas visé : c'est un jeu du catalogue, et il n'y en a
+    // pas dans ce projet.
     pattern:
-      /Color\(\s*(?:red|white)\s*:|Color\(\s*\.(?:sRGB|displayP3)|UIColor\(\s*(?:red|white)\s*:|#[0-9a-fA-F]{6}\b/,
+      /Color\(\s*(?:red|white|hue)\s*:|Color\(\s*\.(?:sRGB|displayP3)|UIColor\(\s*(?:red|white|hue)\s*:|Color\.(?:red|orange|yellow|green|mint|teal|cyan|blue|indigo|purple|pink|brown|white|black|gray|primary|secondary|accentColor)\b|(?:foregroundStyle|foregroundColor|fill|background|tint|stroke|shadow)\(\s*\.(?:red|orange|yellow|green|mint|teal|cyan|blue|indigo|purple|pink|brown|white|black|gray|primary|secondary|accentColor)\b|#[0-9a-fA-F]{6}\b/,
+    // Le fichier qui CONTRÔLE les tokens doit pouvoir nommer une couleur : son
+    // travail est d'affirmer que le fond de page n'est pas du blanc pur, et
+    // cette affirmation s'écrit `!= Color.white`. C'est le seul endroit où
+    // nommer une couleur est le propos, et non une négligence.
+    allowedFiles: ['apps/ios/OverlearnKit/Tests/OverlearnKitTests/TokensTests.swift'],
     message:
       'couleur écrite en dur dans du Swift — lire un token sémantique (OverLearnTheme.color)',
   },
@@ -342,8 +352,16 @@ const RULES = [
   {
     id: 'lisibilite-dys-swift',
     extensions: ['.swift'],
+    // `.uppercased(with: locale)` et `.localizedUppercase` comptent autant que
+    // `.uppercased()` : la charte écarte les capitales, pas une écriture
+    // particulière des capitales.
     pattern:
-      /\.italic\(\)|\.fontWeight\(\s*\.black\s*\)|\.textCase\(\s*\.uppercase\s*\)|\.uppercased\(\)|TextAlignment\.justified|\.multilineTextAlignment\(\s*\.justified/,
+      /\.italic\b|\.fontWeight\(\s*\.black\s*\)|\.textCase\(\s*\.upper|\.uppercased\(|\.localizedUppercase\b|\.justified\b/,
+    // Le test qui CONTRÔLE cette règle doit pouvoir mettre une étiquette en
+    // capitales pour la comparer à elle-même : c'est ainsi qu'il repère un
+    // libellé tout en majuscules. Interdire le contrôle au nom de la règle
+    // contrôlée reviendrait à supprimer le contrôle.
+    allowedFiles: ['apps/ios/OverlearnUITests/AccessibiliteUITests.swift'],
     message:
       'règle dys de la charte : ni texte justifié, ni italique, ni capitales (charte v2, « à éviter »)',
   },

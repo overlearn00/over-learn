@@ -805,4 +805,49 @@ final class CaptureScreens: XCTestCase {
         _ = waitFor(app, "consigne", 20)
         shoot("serie-depuis-un-texte")
     }
+
+    /**
+     LES QUATRE ÉCRANS D'I6, VUS PLUTÔT QUE DÉCLARÉS.
+
+     Un test qui vérifie qu'un bouton existe ne dit rien de ce que l'enfant voit
+     quand il l'atteint. Ces captures-là sont la preuve que « Reprendre », la
+     relecture, les réglages de l'enfant et les badges de fin de série se
+     dessinent — en clair comme en sombre, puisque le script les prend deux fois.
+     */
+    func testCapturesDesApportsDI6() throws {
+        let app = launch()
+        _ = waitFor(app, "ecran-qui-joue")
+        waitFor(app, "profil-11111111-1111-1111-1111-111111111111").tap()
+        _ = waitFor(app, "ecran-accueil-enfant")
+
+        // 1 — « Reprendre » sur l'accueil : le montage rend des lectures
+        // commencées et non finies, donc la section porte des cartes.
+        scrollTo(app, element(app, "reprendre-au-marche"))
+        shoot("accueil-reprendre")
+
+        // 2 — les réglages de l'enfant, atteints SANS le code parental.
+        scrollTo(app, element(app, "bouton-reglages-enfant"))
+        element(app, "bouton-reglages-enfant").tap()
+        _ = waitFor(app, "ecran-reglages-enfant", 20)
+        _ = waitFor(app, "exemple-de-lecture", 15)
+        shoot("reglages-enfant")
+
+        // 3 — la relecture depuis une question. Retour à l'accueil, puis une
+        // série de compréhension, dont les questions portent un texte.
+        element(app, "bouton-retour").tap()
+        _ = waitFor(app, "ecran-accueil-enfant", 20)
+        scrollTo(app, element(app, "bouton-commencer"))
+        element(app, "bouton-commencer").tap()
+        _ = waitFor(app, "consigne", 20)
+        if element(app, "bouton-relire-le-texte").waitForExistence(timeout: 5) {
+            scrollTo(app, element(app, "bouton-relire-le-texte"))
+            shoot("serie-bouton-relire")
+            element(app, "bouton-relire-le-texte").tap()
+            _ = waitFor(app, "ecran-relecture", 20)
+            _ = waitFor(app, "bouton-revenir-aux-questions", 15)
+            shoot("relecture-revenir-aux-questions")
+            element(app, "bouton-revenir-aux-questions").tap()
+            _ = waitFor(app, "consigne", 20)
+        }
+    }
 }

@@ -9,6 +9,32 @@ créée, aucun certificat demandé : l'ADR 0054 réserve le clavier d'App Store
 Connect à Ibrahima, et le CLAUDE.md du projet réserve tout branchement chez un
 tiers à son accord écrit. Un ADR enregistre une décision, il ne la prend pas.
 
+## 0. Ce qui n'attend que toi — six lignes
+
+Rien ci-dessous ne peut être fait par un agent. Tout le reste de ce fichier
+n'est qu'explication.
+
+1. **Ouvrir le compte Apple Developer** et remplir `DEVELOPMENT_TEAM` dans
+   `apps/ios/Config/Local.xcconfig` (fichier non suivi par git).
+2. **Valider les textes légaux** (CGU, confidentialité) et donner leur **URL
+   publique** : la fiche App Store l'exige, et le texte parle de données de
+   mineurs.
+3. **Créer le compte parent de la revue d'Apple** : son mot de passe, un profil
+   enfant à un niveau où du contenu est publié, et un accès ouvert (sinon le
+   relecteur voit le mur d'abonnement). Le mot de passe est tapé par toi seul.
+4. **Trancher la classification d'âge** : ma recommandation est
+   « Éducation, 4+, hors catégorie Kids », parce que « Kids » impose une tranche
+   d'âge qui exclurait les lycéens (§ 3).
+5. **Demander l'icône à Aïda**, et lui demander **à quels niveaux du contenu est
+   publié** : la fiche ne peut pas annoncer « du CP à la Terminale » si deux
+   niveaux seulement sont servis.
+6. **Écrire le texte de la fiche** : nom (30 caractères), sous-titre (30),
+   description, mots-clés. Ce n'est pas de l'interface, donc rien à lire en
+   base.
+
+Une septième ligne, pour Aïda seule et sans rapport avec Apple : la clé
+`error.offline` manque dans `ui_strings` (§ 5).
+
 ## 1. Ce que l'application dit d'elle-même, vérifié dans le code
 
 | Élément             | Valeur                                           | Où elle vit                                                      |
@@ -101,9 +127,10 @@ code, la fenêtre ouverte dure trente minutes, et un redémarrage la referme.
 C'est ce qu'Apple attend d'une application qui montre des réglages de compte à
 côté d'un enfant.
 
-## 4. Ce que personne d'autre qu'Ibrahima ou Aïda ne peut décider
+## 4. Le détail des six lignes du § 0
 
-Ces points bloquent la soumission, et **aucun agent ne peut les lever**.
+Chacune bloque la soumission, et **aucun agent ne peut la lever**. Ce qui suit
+explique pourquoi, pour celui qui veut la raison avant d'agir.
 
 ### a. Les textes légaux, validés
 
