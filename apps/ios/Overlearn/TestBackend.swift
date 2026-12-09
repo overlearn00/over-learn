@@ -631,8 +631,12 @@
                 ]
             }
             return [
+                // PAS DE TITRE SUR LA PREMIÈRE PAGE, et c'est voulu : un texte
+                // thématique s'ouvre sur sa prose, et le titre de la ressource
+                // est déjà au-dessus. Le montage portait « Au marché » deux
+                // fois, et la capture donnait à croire à un défaut.
                 ResourcePage(
-                    heading: "Au marché",
+                    heading: nil,
                     body:
                         "Lina pousse la porte du marché. Elle a trente euros dans sa poche, "
                         + "et une liste dans l'autre.",
