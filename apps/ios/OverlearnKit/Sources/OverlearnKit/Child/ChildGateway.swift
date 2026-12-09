@@ -82,6 +82,18 @@ public protocol ChildGateway: Sendable {
      un déclencheur après chaque tentative.
      */
     func badges(childId: String, locale: OverlearnLocale) async throws -> [ChildBadge]
+    /**
+     LES BADGES TOMBÉS PENDANT UNE SÉRIE — et seulement ceux-là.
+
+     Le filtre est posé par la REQUÊTE (`awarded_at >= started_at`), jamais par
+     l'appareil : trier la liste entière ici reviendrait à décider en Swift ce
+     qui est « d'aujourd'hui », et l'heure de l'appareil n'est pas l'heure
+     applicative de la famille. C'est la lecture exacte du web
+     (`gte('awarded_at', session.started_at)`).
+     */
+    func badgesEarned(
+        childId: String, since: Date, locale: OverlearnLocale
+    ) async throws -> [ChildBadge]
     /// Les questions qui ont résisté, choisies par `child_to_review`. L'écran
     /// ne sait même pas quelle est la règle.
     func toReview(childId: String, limit: Int) async throws -> [ReviewItem]
@@ -118,6 +130,23 @@ public protocol ChildGateway: Sendable {
      */
     func library(
         childId: String, type: ResourceType?, subjectCode: String?, locale: OverlearnLocale
+    ) async throws -> [LibraryEntry]
+    /**
+     LES LECTURES COMMENCÉES, celles qu'on propose de reprendre.
+
+     `resume_reading` ne rend que ce qui est commencé et non fini, borné par
+     `app_setting_int('resume_reading_count', 3)` — le nombre est un réglage de
+     la base, pas une constante de l'application. Elle écarte aussi une
+     ressource dépubliée depuis : proposer de reprendre une lecture devenue
+     invisible mènerait à une page introuvable.
+
+     Le NIVEAU n'est pas rendu par la fonction, et il est passé par l'appelant :
+     c'est celui de l'enfant qui lit, le même que partout ailleurs
+     (`children.level_code`). Il ne sert qu'à compter les questions d'un texte,
+     et il n'est donc l'objet d'aucune décision ici.
+     */
+    func resumeReading(
+        childId: String, levelCode: String, locale: OverlearnLocale
     ) async throws -> [LibraryEntry]
     /**
      LES PAGES D'UNE RESSOURCE, DÉCOUPÉES PAR LA BASE.
@@ -405,6 +434,27 @@ public final class SupabaseChildGateway: ChildGateway {
      déclarée pour la base : une vue `child_badges` rendrait la liste déjà
      rangée aux trois clients (`docs/ios/logique-a-deplacer.md`).
      */
+    public func badgesEarned(
+        childId: String, since: Date, locale: OverlearnLocale
+    ) async throws -> [ChildBadge] {
+        let client = try await authorised()
+        do {
+            let horodatage = ISO8601DateFormatter()
+            horodatage.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+            let réponse: PostgrestResponse<[EarnedWithBadgeRow]> =
+                try await client
+                .from("student_badges")
+                .select("badge_code,awarded_at,badges(label,icon_name)")
+                .eq("child_id", value: childId)
+                .gte("awarded_at", value: horodatage.string(from: since))
+                .order("awarded_at")
+                .execute()
+            return réponse.value.map { $0.badge(locale) }
+        } catch {
+            throw OverlearnRequestFailure(postgrest: error)
+        }
+    }
+
     public func badges(childId: String, locale: OverlearnLocale) async throws -> [ChildBadge] {
         let client = try await authorised()
         do {
@@ -722,6 +772,18 @@ public final class SupabaseChildGateway: ChildGateway {
         // Une entrée qu'on ne sait pas montrer disparaît de la liste ; elle ne
         // fabrique pas une ligne vide (voir `LibraryRow.localised`).
         return rows.compactMap { $0.localised(locale) }
+    }
+
+    private struct ResumeParams: Encodable, Sendable {
+        let p_child_id: String
+    }
+
+    public func resumeReading(
+        childId: String, levelCode: String, locale: OverlearnLocale
+    ) async throws -> [LibraryEntry] {
+        let rows: [ResumeRow] = try await rpcValue(
+            "resume_reading", ResumeParams(p_child_id: childId))
+        return rows.compactMap { $0.localised(locale, levelCode: levelCode) }
     }
 
     private struct PagesParams: Encodable, Sendable {

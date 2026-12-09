@@ -259,6 +259,12 @@ private final class FakeRewardsGateway: ChildGateway, @unchecked Sendable {
     func library(
         childId: String, type: ResourceType?, subjectCode: String?, locale: OverlearnLocale
     ) async throws -> [LibraryEntry] { throw NotUsed() }
+    func badgesEarned(
+        childId: String, since: Date, locale: OverlearnLocale
+    ) async throws -> [ChildBadge] { throw NotUsed() }
+    func resumeReading(
+        childId: String, levelCode: String, locale: OverlearnLocale
+    ) async throws -> [LibraryEntry] { throw NotUsed() }
     func resourcePages(
         type: ResourceType, resourceId: String, locale: OverlearnLocale
     ) async throws -> [ResourcePage] { throw NotUsed() }

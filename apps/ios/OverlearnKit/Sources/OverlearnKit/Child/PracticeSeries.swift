@@ -272,11 +272,26 @@ public struct PracticeSummary: Sendable, Equatable {
     /// suivante la ferme d'abord — un écran de fin qui laisse la série ouverte
     /// compterait encore le temps passé.
     public let sessionEnded: Bool
+    /**
+     LES BADGES TOMBÉS PENDANT CETTE SÉRIE, et pas les autres.
 
-    public init(metrics: ChildMetrics, isPlacement: Bool, sessionEnded: Bool) {
+     Vide veut dire « aucun aujourd'hui », et l'écran n'affiche alors rien —
+     comme le web. Le filtre est fait par la requête, sur `started_at` : cet
+     écran ne décide pas ce qui est récent.
+
+     Une lecture ratée laisse la liste vide : l'enfant voit sa page de fin et
+     ses chiffres, sans un refus pour une décoration.
+     */
+    public let badges: [ChildBadge]
+
+    public init(
+        metrics: ChildMetrics, isPlacement: Bool, sessionEnded: Bool,
+        badges: [ChildBadge] = []
+    ) {
         self.metrics = metrics
         self.isPlacement = isPlacement
         self.sessionEnded = sessionEnded
+        self.badges = badges
     }
 }
 

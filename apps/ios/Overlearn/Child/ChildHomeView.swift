@@ -43,6 +43,21 @@ struct ChildModeView: View {
     /// porter son état.
     @State private var reading: ReadingStore?
     /**
+     LE DÉTOUR PAR LE TEXTE, PENDANT UNE SÉRIE — et pourquoi il a son propre
+     modèle.
+
+     « Relire le texte » ouvre un lecteur DEVANT la série. S'il partageait
+     l'état de l'onglet « Cours », un texte introuvable (dépublié depuis que la
+     question existe) laisserait la bibliothèque ouverte par-dessus la série :
+     l'enfant perdrait sa question pour une raison qui ne le regarde pas.
+     Séparé, l'échec reste ce qu'il est — un refus que CET écran annonce, avec
+     le retour aux questions à côté.
+     */
+    @State private var rereading: ReadingStore?
+    /// Les réglages de l'enfant (thème et confort de lecture). Comme l'aide,
+    /// c'est un état de VUE : l'écran ne conclut rien, il règle.
+    @State private var settings: ReadingStore??
+    /**
      LES TROIS SURFACES DES RÉCOMPENSES, et pourquoi elles sont ici.
 
      Progression, badges, avatar : elles ne lisent rien que l'accueil n'ait
@@ -90,8 +105,60 @@ struct ChildModeView: View {
                         self.surface = nil
                     }
                 }
+            } else if let settings {
+                ChildSettingsView(
+                    reading: settings, translations: translations,
+                    close: { self.settings = nil })
+            } else if let rereading {
+                RereadView(
+                    reading: rereading, translations: translations,
+                    subjectName: { subjectName($0) },
+                    back: { self.rereading = nil })
+            } else if let reading, let opened = reading.reading {
+                /*
+                  LE LECTEUR PASSE DEVANT LA SÉRIE, et c'est voulu.
+
+                  Il s'ouvre depuis deux endroits : l'onglet « Cours », et le
+                  bouton « Relire le texte » d'une question. Dans le second cas
+                  la série n'est pas close — elle attend dans `ChildStore` — et
+                  le lecteur se pose DEVANT elle. Refermer le lecteur, par le
+                  « Retour » du haut ou par « Revenir aux questions », rend la
+                  question telle qu'elle était.
+                */
+                ReadingView(
+                    reading: reading, opened: opened, translations: translations,
+                    subjectName: subjectName(opened.entry.subjectCode),
+                    startQuestions: {
+                        /*
+                          LE PONT ENTRE LA LECTURE ET L'ENTRAÎNEMENT.
+
+                          La série est rattachée au TEXTE (`p_text_id`) : c'est
+                          ce qui fait que les questions posées sont celles de ce
+                          texte, et que l'enfant peut le relire pendant la
+                          série. Le lecteur se referme d'abord — sinon la série
+                          s'ouvrirait derrière lui, et le retour tomberait sur
+                          une page de texte au milieu d'un exercice.
+                        */
+                        let entry = opened.entry
+                        reading.closeReader()
+                        self.reading = nil
+                        Task {
+                            await store.startSeries(
+                                kind: .practice, subjectCode: entry.subjectCode,
+                                textId: entry.resourceId)
+                        }
+                    },
+                    // Depuis l'onglet « Cours », on ne revient à aucune
+                    // question : il n'y en a pas d'ouverte.
+                    backToQuestions: nil)
             } else if store.stage != nil {
-                PracticeView(store: store, translations: translations)
+                PracticeView(
+                    store: store, translations: translations,
+                    reread: { slug in
+                        guard let readingStore = makeReadingStore() else { return }
+                        rereading = readingStore
+                        Task { await readingStore.openText(slug: slug) }
+                    })
             } else if store.showsChooser {
                 PracticeChooserView(store: store, translations: translations)
             } else if let reading {
@@ -103,45 +170,29 @@ struct ChildModeView: View {
                   une leçon dépubliée dans la journée ne doit pas rester
                   ouvrable parce qu'un écran la gardait en mémoire.
                 */
-                if let opened = reading.reading {
-                    ReadingView(
-                        reading: reading, opened: opened, translations: translations,
-                        subjectName: subjectName(opened.entry.subjectCode),
-                        startQuestions: {
-                            /*
-                              LE PONT ENTRE LA LECTURE ET L'ENTRAÎNEMENT.
-
-                              La série est rattachée au TEXTE (`p_text_id`) :
-                              c'est ce qui fait que les questions posées sont
-                              celles de ce texte, et que l'enfant peut le
-                              relire pendant la série. Le lecteur se referme
-                              d'abord — sinon la série s'ouvrirait derrière lui,
-                              et le retour tomberait sur une page de texte au
-                              milieu d'un exercice.
-                            */
-                            let entry = opened.entry
-                            reading.closeReader()
-                            self.reading = nil
-                            Task {
-                                await store.startSeries(
-                                    kind: .practice, subjectCode: entry.subjectCode,
-                                    textId: entry.resourceId)
-                            }
-                        })
-                } else {
-                    CoursesView(
-                        reading: reading, child: store, translations: translations,
-                        close: { self.reading = nil })
-                }
+                CoursesView(
+                    reading: reading, child: store, translations: translations,
+                    close: { self.reading = nil })
             } else {
                 ChildHomeView(
                     store: store, rewards: rewards, translations: translations,
                     exitChildMode: exitChildMode,
                     openHelp: { showsHelp = true },
                     openCourses: { reading = makeReadingStore() },
+                    openResume: { entry in
+                        // Reprendre OUVRE LE LECTEUR directement, sans passer
+                        // par la bibliothèque : la page de reprise est celle
+                        // que la base a enregistrée (`last_page`), et c'est
+                        // `open(_:)` qui la relit — l'accueil ne la transporte
+                        // pas.
+                        guard let store = makeReadingStore() else { return }
+                        reading = store
+                        Task { await store.open(entry) }
+                    },
                     openProgress: { surface = .progress },
                     openBadges: { surface = .badges },
-                    openAvatar: { surface = .avatar })
+                    openAvatar: { surface = .avatar },
+                    openSettings: { settings = .some(makeReadingStore()) })
             }
         }
         .onChange(of: store.childIsGone) { _, parti in
@@ -207,9 +258,15 @@ struct ChildHomeView: View {
     /// iOS n'en a pas encore, et l'entrée est donc un bouton de l'accueil
     /// (parité d'ACCÈS, pas de chrome : voir `docs/ios/parite.md`).
     let openCourses: () -> Void
+    /// Reprendre une lecture commencée. L'entrée vient de `resume_reading` :
+    /// l'écran ne choisit pas laquelle, il montre celles que la base rend.
+    let openResume: (LibraryEntry) -> Void
     let openProgress: () -> Void
     let openBadges: () -> Void
     let openAvatar: () -> Void
+    /// Les réglages : thème et confort de lecture, sans code parental. C'est
+    /// l'écran `/enfant/reglages` du web.
+    let openSettings: () -> Void
 
     @Environment(\.colorScheme) private var scheme
 
@@ -265,6 +322,40 @@ struct ChildHomeView: View {
               Au contour, comme l'aide et la sortie : l'accent corail de cet
               écran appartient à la série du jour, et lui seul fait avancer.
             */
+            /*
+              « REPRENDRE » — les lectures commencées et non finies.
+
+              C'est la section que le web pose sous l'exercice du jour, et elle
+              vient de `resume_reading` : ni la liste, ni son ordre, ni son
+              nombre ne sont décidés ici. Vide, elle le DIT au lieu de
+              disparaître — une section qui s'efface laisse croire qu'on a rêvé
+              la lecture d'hier.
+            */
+            VStack(alignment: .leading, spacing: OverLearnSpace.stackSm) {
+                SectionTitle(
+                    key: "child.home.resume", translator: translator, scheme: scheme)
+
+                if store.resume.isEmpty {
+                    Text(translator("child.home.resume.empty"))
+                        .font(.overlearnBody(OverLearnTypography.textBodySmall))
+                        .foregroundStyle(OverLearnTheme.color(.textSecondary, scheme))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityIdentifier("reprendre-vide")
+                } else {
+                    ForEach(store.resume) { entry in
+                        Button {
+                            openResume(entry)
+                        } label: {
+                            ResourceCard(
+                                entry: entry, subjectName: store.subjectName(entry.subjectCode),
+                                translator: translator, scheme: scheme)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("reprendre-\(entry.slug)")
+                    }
+                }
+            }
+
             Button(action: openCourses) {
                 Text(translator("courses.title"))
             }
@@ -282,6 +373,12 @@ struct ChildHomeView: View {
             }
             .buttonStyle(SecondaryButtonStyle(scheme: scheme))
             .accessibilityIdentifier("bouton-avatar")
+
+            Button(action: openSettings) {
+                Text(translator("child.settings.menu"))
+            }
+            .buttonStyle(SecondaryButtonStyle(scheme: scheme))
+            .accessibilityIdentifier("bouton-reglages-enfant")
 
             Button(action: openHelp) {
                 Text(translator("help.menu"))

@@ -28,6 +28,19 @@ import SwiftUI
 struct PracticeView: View {
     let store: ChildStore
     let translations: TranslationStore
+    /**
+     RELIRE LE TEXTE D'UNE QUESTION, sans quitter la série.
+
+     Le web pose le même lien (`practice.reread`) partout où une question de
+     compréhension porte un texte : sur la question elle-même et sur le retour
+     qui la règle. Il est nécessaire — l'exercice du jour peut poser la question
+     d'un texte que l'enfant n'a pas ouvert, et répondre sans l'avoir lu n'est
+     pas un exercice, c'est une devinette.
+
+     La série ne bouge pas pendant ce temps : elle vit dans `ChildStore`, et le
+     lecteur se pose DEVANT elle.
+     */
+    let reread: (String) -> Void
 
     @Environment(\.colorScheme) private var scheme
     /// LE CHOIX COCHÉ, et rien d'autre. Il est remis à zéro à chaque nouvelle
@@ -148,6 +161,8 @@ struct PracticeView: View {
                 .buttonStyle(AccentButtonStyle(scheme: scheme))
                 .disabled(store.isWorking)
                 .accessibilityIdentifier("bouton-valider-reponse")
+
+                rereadButton(exercise)
             }
         }
 
@@ -225,11 +240,38 @@ struct PracticeView: View {
                 .buttonStyle(AccentButtonStyle(scheme: scheme))
                 .disabled(store.isWorking)
                 .accessibilityIdentifier("bouton-suivant")
+
+                rereadButton(feedback.exercise)
             }
         }
         // Pas d'identifiant sur le panneau : il écraserait celui du verdict, de
         // la bonne réponse, de l'explication et du bouton (voir le commentaire
         // de `ChildHomeView.dailyCard`). Le panneau se reconnaît à son verdict.
+    }
+
+    /**
+     « RELIRE LE TEXTE » — seulement quand il y a un texte à relire.
+
+     Le `slug` vient de la question (`exercises.texts(slug)`), donc de la base :
+     l'écran ne devine pas quel texte va avec quelle question. Sans `slug`, pas
+     de bouton — une question de reformulation n'a pas de texte, et un bouton
+     qui n'ouvrirait rien est pire qu'un bouton absent.
+
+     AU CONTOUR, jamais en corail : l'accent de cet écran appartient au bouton
+     qui fait avancer (valider, puis continuer). Relire est un détour, utile,
+     mais ce n'est pas ce qu'on attend de l'enfant.
+     */
+    @ViewBuilder private func rereadButton(_ exercise: Exercise) -> some View {
+        if let slug = exercise.textSlug, !slug.isEmpty {
+            Button {
+                reread(slug)
+            } label: {
+                Text(translator("practice.reread"))
+            }
+            .buttonStyle(SecondaryButtonStyle(scheme: scheme))
+            .disabled(store.isWorking)
+            .accessibilityIdentifier("bouton-relire-le-texte")
+        }
     }
 
     // ------------------------------------------------------- la fin de série
@@ -291,11 +333,23 @@ struct PracticeView: View {
             }
         }
 
-        // LES BADGES GAGNÉS PENDANT LA SÉRIE ne sont pas ici : leurs icônes sont
-        // des formes dessinées (même famille de problème que l'avatar), et c'est
-        // la phase I5. La base les attribue quand même — un trigger sur
-        // `attempts` —, donc rien n'est perdu : ils s'affichent sur l'écran des
-        // badges quand celui-ci arrive.
+        /*
+          LES BADGES TOMBÉS PENDANT CETTE SÉRIE (I6).
+
+          Ils ne sont montrés que s'il y en a : une section « Badges gagnés »
+          vide sur une série ordinaire dirait à l'enfant qu'il lui en manque.
+          La liste vient de la base, bornée par l'heure de début de la série —
+          un badge gagné hier n'est pas une récompense de maintenant.
+        */
+        if !summary.badges.isEmpty {
+            SectionTitle(
+                key: "practice.done.badges", translator: translator, scheme: scheme)
+            ForEach(summary.badges) { badge in
+                BadgeChip(badge: badge, translator: translator)
+                    .accessibilityIdentifier("badge-de-la-serie-\(badge.code)")
+            }
+        }
+
         //
         // « FAIRE UNE AUTRE SÉRIE » n'est pas ici non plus, et c'est le lot
         // suivant : le bouton du web mène à l'écran de choix de matière, qui

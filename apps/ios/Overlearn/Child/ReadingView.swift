@@ -33,6 +33,15 @@ struct ReadingView: View {
      geste, et le second finirait par ne plus être d'accord avec le premier.
      */
     let startQuestions: () -> Void
+    /**
+     ON VIENT D'UNE SÉRIE, et l'action principale RAMÈNE à la question.
+
+     `nil` veut dire « on lit pour lire » : le lecteur propose alors d'ouvrir
+     les questions du texte. Non `nil`, il ne les ouvre PAS — une seconde série
+     laisserait la première en cours et compterait le travail deux fois. C'est
+     mot pour mot ce que fait le web (`back ? … : exercises.length > 0 ? …`).
+     */
+    let backToQuestions: (() -> Void)?
 
     @Environment(\.colorScheme) private var scheme
     /// Le sens de lecture, lu ICI parce qu'une mise en page personnalisée ne
@@ -304,116 +313,13 @@ struct ReadingView: View {
      TOUT EST ENREGISTRÉ SUR LE PROFIL : l'enfant retrouve son confort sur
      l'ordinateur familial, et son frère garde le sien.
      */
+    /// Le panneau de confort, replié : il vit dans `ComfortPanel`, partagé avec
+    /// l'écran de réglages de l'enfant. Deux rendus du même réglage finiraient
+    /// par proposer deux crans différents.
     @ViewBuilder private var comfort: some View {
-        DisclosureGroup(isExpanded: $showsComfort) {
-            VStack(alignment: .leading, spacing: OverLearnSpace.stackSm) {
-                stepper(
-                    labelKey: "reading.line.height", identifier: "interligne",
-                    canLower: preferences.line > ReadingComfort.line.lowerBound,
-                    canRaise: preferences.line < ReadingComfort.line.upperBound
-                ) { direction in
-                    await reading.stepLine(direction)
-                }
-                stepper(
-                    labelKey: "reading.letter.spacing", identifier: "espacement",
-                    canLower: preferences.letter > ReadingComfort.letter.lowerBound,
-                    canRaise: preferences.letter < ReadingComfort.letter.upperBound
-                ) { direction in
-                    await reading.stepLetter(direction)
-                }
-                stepper(
-                    labelKey: "speech.rate", identifier: "vitesse",
-                    canLower: preferences.rate > ReadingComfort.rate.lowerBound,
-                    canRaise: preferences.rate < ReadingComfort.rate.upperBound
-                ) { direction in
-                    await reading.stepRate(direction)
-                }
-
-                // La police au long, et non le seul bouton « dys » de la barre :
-                // les trois sont proposées, et aucune n'est présentée comme un
-                // remède (ADR 0034).
-                Text(translator("reading.font"))
-                    .font(.overlearnBody(OverLearnTypography.textBodySmall))
-                    .foregroundStyle(OverLearnTheme.color(.textSecondary, scheme))
-                WrappingRow(spacing: OverLearnSpace.inlineSm, direction: direction) {
-                    ForEach(ReadingFont.allCases, id: \.rawValue) { font in
-                        Button {
-                            Task { await reading.apply(preferences.with(font: font)) }
-                        } label: {
-                            Text(translator(font.labelKey))
-                                .font(.overlearnBody(OverLearnTypography.textBodySmall))
-                                .padding(.vertical, OverLearnComponent.chipPaddingBlock)
-                                .padding(.horizontal, OverLearnComponent.chipPaddingInline)
-                                .frame(minHeight: OverLearnSize.touchTarget)
-                        }
-                        .buttonStyle(.plain)
-                        .foregroundStyle(
-                            OverLearnTheme.color(
-                                preferences.font == font
-                                    ? OverLearnComponent.chipFg : .textSecondary, scheme)
-                        )
-                        .background(police(font))
-                        .accessibilityAddTraits(
-                            preferences.font == font ? [.isButton, .isSelected] : .isButton)
-                        .accessibilityIdentifier("police-\(font.rawValue)")
-                    }
-                }
-            }
-            .padding(.top, OverLearnSpace.stackSm)
-        } label: {
-            Text(translator("reading.settings"))
-                .font(.overlearnBody(OverLearnTypography.textBodySmall))
-                .foregroundStyle(OverLearnTheme.color(.textPrimary, scheme))
-                .frame(minHeight: OverLearnSize.touchTarget)
-        }
-        .accessibilityIdentifier("confort-de-lecture")
-    }
-
-    @ViewBuilder private func police(_ font: ReadingFont) -> some View {
-        if preferences.font == font {
-            RoundedRectangle(cornerRadius: OverLearnComponent.chipRadius)
-                .fill(OverLearnTheme.color(OverLearnComponent.chipBg, scheme))
-        }
-    }
-
-    /**
-     UN RÉGLAGE, DEUX BOUTONS, ET SON NOM À CÔTÉ.
-
-     Pas de curseur : un curseur se manque au doigt, et la charte dys demande
-     des cibles de 44 points. Le bouton qui ne peut plus rien faire est
-     DÉSACTIVÉ plutôt que silencieux — un bouton qui ne répond pas se touche
-     trois fois.
-     */
-    @ViewBuilder private func stepper(
-        labelKey: String, identifier: String, canLower: Bool, canRaise: Bool,
-        _ action: @escaping (Double) async -> Void
-    ) -> some View {
-        VStack(alignment: .leading, spacing: OverLearnSpace.stackXs) {
-            Text(translator(labelKey))
-                .font(.overlearnBody(OverLearnTypography.textBodySmall))
-                .foregroundStyle(OverLearnTheme.color(.textSecondary, scheme))
-            WrappingRow(spacing: OverLearnSpace.inlineSm, direction: direction) {
-                Button {
-                    Task { await action(-1) }
-                } label: {
-                    Text(translator("reading.size.smaller"))
-                }
-                .buttonStyle(SecondaryButtonStyle(scheme: scheme))
-                .disabled(!canLower)
-                .accessibilityLabel(translator("reading.size.smaller.label"))
-                .accessibilityIdentifier("bouton-\(identifier)-moins")
-
-                Button {
-                    Task { await action(1) }
-                } label: {
-                    Text(translator("reading.size.bigger"))
-                }
-                .buttonStyle(SecondaryButtonStyle(scheme: scheme))
-                .disabled(!canRaise)
-                .accessibilityLabel(translator("reading.size.bigger.label"))
-                .accessibilityIdentifier("bouton-\(identifier)-plus")
-            }
-        }
+        ComfortPanel(
+            reading: reading, translations: translations, collapsible: true,
+            isExpanded: $showsComfort)
     }
 
     @ViewBuilder private var hint: some View {
@@ -457,7 +363,27 @@ struct ReadingView: View {
      supposition sur le type de ressource.
      */
     @ViewBuilder private var action: some View {
-        if opened.isLast {
+        if let backToQuestions {
+            // VENU D'UNE SÉRIE : le retour aux questions est offert À CHAQUE
+            // PAGE, et pas seulement à la fin. L'enfant relit le passage qui
+            // lui manquait, puis revient répondre — lui faire d'abord tourner
+            // les pages jusqu'au bout serait le punir d'avoir relu.
+            Button(action: backToQuestions) {
+                Text(translator("reading.back.to.questions"))
+            }
+            .buttonStyle(AccentButtonStyle(scheme: scheme))
+            .accessibilityIdentifier("bouton-revenir-aux-questions")
+            if !opened.isLast {
+                Button {
+                    Task { await reading.nextPage() }
+                } label: {
+                    Text(translator("reading.page.next"))
+                }
+                .buttonStyle(SecondaryButtonStyle(scheme: scheme))
+                .disabled(reading.isWorking)
+                .accessibilityIdentifier("bouton-page-suivante")
+            }
+        } else if opened.isLast {
             ChildProse(text: translator("reading.finished"), scheme: scheme)
             if reading.questionCount > 0 {
                 Button(action: startQuestions) {
@@ -487,6 +413,53 @@ struct ReadingView: View {
             .buttonStyle(AccentButtonStyle(scheme: scheme))
             .disabled(reading.isWorking)
             .accessibilityIdentifier("bouton-page-suivante")
+        }
+    }
+}
+
+/**
+ LE DÉTOUR PAR LE TEXTE, PENDANT UNE SÉRIE.
+
+ Un enfant qui répond à une question de compréhension peut vouloir relire le
+ texte. Le web lui donne un lien (`practice.reread`) vers le lecteur, avec
+ l'adresse de retour ; iOS pose cet écran DEVANT la série, qui ne bouge pas.
+
+ CE QUI EST PROPRE À CET ÉCRAN, et qui justifie qu'il existe : le texte peut
+ ne pas s'ouvrir. Il a pu être dépublié depuis que la question a été écrite, ou
+ sortir du niveau de l'enfant. L'écran le DIT, avec le retour aux questions à
+ côté — au lieu de laisser l'enfant devant une bibliothèque qu'il n'a pas
+ demandée, ou devant rien.
+ */
+struct RereadView: View {
+    let reading: ReadingStore
+    let translations: TranslationStore
+    let subjectName: (String) -> String
+    let back: () -> Void
+
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        if let opened = reading.reading {
+            ReadingView(
+                reading: reading, opened: opened, translations: translations,
+                subjectName: subjectName(opened.entry.subjectCode),
+                // Le pont vers une NOUVELLE série n'existe pas ici : il y en a
+                // déjà une en cours.
+                startQuestions: {},
+                backToQuestions: back)
+        } else {
+            ChildScaffold(identifier: "ecran-relecture", messageTick: reading.messageTick) {
+                StatusMessage(
+                    key: reading.errorKey, tone: .error,
+                    translator: translations.translator, scheme: scheme,
+                    identifier: "message-erreur")
+
+                Button(action: back) {
+                    Text(translations.translator("reading.back.to.questions"))
+                }
+                .buttonStyle(AccentButtonStyle(scheme: scheme))
+                .accessibilityIdentifier("bouton-revenir-aux-questions")
+            }
         }
     }
 }

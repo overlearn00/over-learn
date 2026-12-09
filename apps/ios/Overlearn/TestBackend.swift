@@ -785,6 +785,35 @@
             }
         }
 
+        func badgesEarned(
+            childId: String, since: Date, locale: OverlearnLocale
+        ) async throws -> [ChildBadge] {
+            // UN SEUL BADGE, ET IL VIENT DE TOMBER : c'est ce que la base
+            // rendrait après une série réussie, et c'est ce que la capture de
+            // fin de série doit montrer.
+            return [
+                ChildBadge(
+                    code: "dix-sur-dix", label: "Dix sur dix",
+                    description: "", iconName: "target", isEarned: true,
+                    awardedAt: Date())
+            ]
+        }
+
+        func resumeReading(
+            childId: String, levelCode: String, locale: OverlearnLocale
+        ) async throws -> [LibraryEntry] {
+            // CE QUE `resume_reading` REND : commencé, pas fini, le plus récent
+            // d'abord. L'imitation applique la même règle que la fonction, et
+            // elle n'en invente pas une autre — une carte « Reprendre » sur une
+            // lecture terminée serait un défaut que personne ne verrait ici.
+            return lock.withLock {
+                bibliotheque
+                    .filter { !$0.completed && $0.pagesRead > 0 }
+                    .prefix(3)
+                    .map { $0 }
+            }
+        }
+
         func resourcePages(
             type: ResourceType, resourceId: String, locale: OverlearnLocale
         ) async throws -> [ResourcePage] {

@@ -217,18 +217,41 @@ private final class FakeChildGateway: ChildGateway, @unchecked Sendable {
         try check()
         return outcomeValue
     }
+    /// Les badges tombés pendant la série, et la date demandée.
+    var earnedValue: [ChildBadge] = []
+    var earnedSince: [Date] = []
+    var failEarned = false
+
+    func badgesEarned(
+        childId: String, since: Date, locale: OverlearnLocale
+    ) async throws -> [ChildBadge] {
+        earnedSince.append(since)
+        if failEarned { throw OverlearnRequestFailure(errorKey: "error.network") }
+        return earnedValue
+    }
     // ------------------------------------------------- la lecture (phase I4)
     // `ChildStore` ne lit pas de ressource : c'est `ReadingStore` qui le fait,
     // et il a sa propre doublure. Ces méthodes existent ici parce que la
     // passerelle est UNE, et elles crient si l'entraînement les appelle.
     var libraryValue: [LibraryEntry] = []
     var pagesValue: [ResourcePage] = []
+    /// Ce que `resume_reading` rend, et le niveau avec lequel on l'a appelée —
+    /// l'accueil doit passer celui de l'enfant, pas un autre.
+    var resumeValue: [LibraryEntry] = []
+    var resumeLevels: [String] = []
 
     func library(
         childId: String, type: ResourceType?, subjectCode: String?, locale: OverlearnLocale
     ) async throws -> [LibraryEntry] {
         try check()
         return libraryValue
+    }
+    func resumeReading(
+        childId: String, levelCode: String, locale: OverlearnLocale
+    ) async throws -> [LibraryEntry] {
+        try check()
+        resumeLevels.append(levelCode)
+        return resumeValue
     }
     func resourcePages(
         type: ResourceType, resourceId: String, locale: OverlearnLocale
@@ -323,6 +346,35 @@ struct ChildStoreTests {
         await store.loadHome()
         #expect(store.errorKey == "error.OL002")
         #expect(store.daily == nil)
+    }
+
+    @Test("« Reprendre » vient de la base, avec le niveau de l'enfant")
+    func homeReadsResume() async {
+        let gateway = FakeChildGateway()
+        gateway.resumeValue = [
+            LibraryEntry(
+                resourceId: "res-1", resourceType: .text, slug: "la-foret",
+                title: "La forêt", summary: "", subjectCode: "francais", levelCode: "cm1",
+                pagesTotal: 4, pagesRead: 2, lastPage: 2, completed: false)
+        ]
+        let store = store(gateway)
+        await store.loadHome()
+        #expect(store.resume.count == 1)
+        #expect(store.resume.first?.lastPage == 2)
+        // LE NIVEAU PASSÉ EST CELUI DE L'ENFANT, et pas un niveau deviné :
+        // c'est lui qui servira à compter les questions du texte.
+        #expect(gateway.resumeLevels == ["cm1"])
+    }
+
+    @Test("aucune lecture en cours n'est un ÉTAT, pas une erreur")
+    func homeResumeEmpty() async {
+        let gateway = FakeChildGateway()
+        gateway.resumeValue = []
+        let store = store(gateway)
+        await store.loadHome()
+        #expect(store.resume.isEmpty)
+        // L'écran dira « Tu n'as pas de lecture en cours » : rien n'a échoué.
+        #expect(store.errorKey == nil)
     }
 
     // ---------------------------------------------------------- ouvrir une série
@@ -615,6 +667,88 @@ struct ChildStoreTests {
         #expect(summary.metrics.isPerfect)
         #expect(summary.isPlacement == false)
         #expect(gateway.metricsCalls == 1)
+    }
+
+    @Test("les badges de la fin sont demandés DEPUIS le début de la série")
+    func finishedAsksBadgesSinceStart() async {
+        let début = Date(timeIntervalSince1970: 1_765_000_000)
+        let gateway = FakeChildGateway()
+        gateway.sessionValue = AttemptSession(
+            id: "serie-1", childId: "enfant-1", kind: .practice, subjectCode: "francais",
+            levelCode: "cm1", startedAt: début)
+        gateway.stateValue = state(
+            2,
+            [
+                FakeItem(exerciseId: "ex-1", correct: true),
+                FakeItem(exerciseId: "ex-2", correct: true),
+            ])
+        gateway.earnedValue = [
+            ChildBadge(
+                code: "dix-sur-dix", label: "Dix sur dix", description: "",
+                iconName: "target", isEarned: true, awardedAt: début.addingTimeInterval(60))
+        ]
+        let store = store(gateway)
+        await store.openSeries(id: "serie-1")
+
+        guard case .finished(let summary) = store.stage else {
+            Issue.record("attendu la fin, obtenu \(String(describing: store.stage))")
+            return
+        }
+        #expect(summary.badges.map(\.code) == ["dix-sur-dix"])
+        // LA BORNE EST CELLE DE LA BASE : l'heure de l'appareil n'entre pas.
+        #expect(gateway.earnedSince == [début])
+    }
+
+    @Test("une série sans date de début ne demande AUCUN badge")
+    func finishedWithoutStartAsksNothing() async {
+        let gateway = FakeChildGateway()
+        gateway.sessionValue = AttemptSession(
+            id: "serie-1", childId: "enfant-1", kind: .practice, subjectCode: "francais",
+            levelCode: "cm1")
+        gateway.stateValue = state(
+            2,
+            [
+                FakeItem(exerciseId: "ex-1", correct: true),
+                FakeItem(exerciseId: "ex-2", correct: true),
+            ])
+        let store = store(gateway)
+        await store.openSeries(id: "serie-1")
+
+        guard case .finished(let summary) = store.stage else {
+            Issue.record("attendu la fin")
+            return
+        }
+        // Sans borne, montrer les badges de la semaine comme s'ils venaient
+        // d'être gagnés serait un mensonge : on ne demande rien.
+        #expect(summary.badges.isEmpty)
+        #expect(gateway.earnedSince.isEmpty)
+    }
+
+    @Test("un refus sur les badges ne couvre pas la page de fin")
+    func finishedBadgesFailureIsSilent() async {
+        let gateway = FakeChildGateway()
+        gateway.sessionValue = AttemptSession(
+            id: "serie-1", childId: "enfant-1", kind: .practice, subjectCode: "francais",
+            levelCode: "cm1", startedAt: Date(timeIntervalSince1970: 1_765_000_000))
+        gateway.stateValue = state(
+            2,
+            [
+                FakeItem(exerciseId: "ex-1", correct: true),
+                FakeItem(exerciseId: "ex-2", correct: true),
+            ])
+        gateway.failEarned = true
+        let store = store(gateway)
+        await store.openSeries(id: "serie-1")
+
+        guard case .finished(let summary) = store.stage else {
+            Issue.record("attendu la fin")
+            return
+        }
+        #expect(summary.badges.isEmpty)
+        // L'enfant a travaillé : ses chiffres restent, et aucun message rouge
+        // ne vient pour une pastille manquante.
+        #expect(summary.metrics.solved == 2)
+        #expect(store.errorKey == nil)
     }
 
     @Test("« Terminer » au milieu d'une série mène AU MÊME écran de fin")

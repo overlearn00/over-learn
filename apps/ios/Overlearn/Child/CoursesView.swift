@@ -150,7 +150,9 @@ struct CoursesView: View {
                 Button {
                     Task { await reading.open(entry) }
                 } label: {
-                    card(entry)
+                    ResourceCard(
+                        entry: entry, subjectName: subjectName(entry.subjectCode),
+                        translator: translations.translator, scheme: scheme)
                 }
                 .buttonStyle(.plain)
                 .disabled(reading.isWorking)
@@ -159,60 +161,6 @@ struct CoursesView: View {
         }
     }
 
-    @ViewBuilder private func card(_ entry: LibraryEntry) -> some View {
-        OutlineCard(scheme: scheme) {
-            VStack(alignment: .leading, spacing: OverLearnSpace.stackSm) {
-                Text(entry.title)
-                    .font(.overlearnTitle(OverLearnTypography.textCardTitle))
-                    .foregroundStyle(OverLearnTheme.color(.textPrimary, scheme))
-                    .multilineTextAlignment(.leading)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-
-                // « Français · Texte thématique » : la phrase vient de
-                // `ui_strings`, pas d'une concaténation écrite ici.
-                Text(
-                    translator(
-                        "resource.meta",
-                        [
-                            "subject": .text(subjectName(entry.subjectCode)),
-                            "type": .text(translator(entry.resourceType.labelKey)),
-                        ])
-                )
-                .font(.overlearnBody(OverLearnTypography.textBodySmall))
-                .foregroundStyle(OverLearnTheme.color(.textSecondary, scheme))
-
-                if !entry.summary.isEmpty {
-                    ChildProse(
-                        text: entry.summary, scheme: scheme,
-                        size: OverLearnTypography.textBodySmall, color: .textSecondary)
-                }
-
-                /*
-                  L'AVANCEMENT SE DIT EN MOTS, ET PAS SEULEMENT EN FORME.
-
-                  La barre est décorative (`ProgressTrack` est masquée aux
-                  lecteurs d'écran) : la phrase au-dessous porte l'information,
-                  et c'est la base qui donne les deux chiffres.
-                */
-                ProgressTrack(
-                    progress: Double(entry.pagesRead) / Double(max(entry.pagesTotal, 1)),
-                    scheme: scheme)
-                Text(progressLabel(entry))
-                    .font(.overlearnBody(OverLearnTypography.textBodySmall))
-                    .foregroundStyle(OverLearnTheme.color(.textSecondary, scheme))
-            }
-        }
-    }
-
-    /// La phrase d'avancement, telle que `ui_strings` la décline — « Terminé »,
-    /// « Pas encore commencé », ou « n pages lues sur m » au pluriel juste.
-    private func progressLabel(_ entry: LibraryEntry) -> String {
-        if entry.completed { return translator("courses.completed") }
-        if entry.pagesRead == 0 { return translator("courses.progress.none") }
-        return translator(
-            "courses.progress",
-            ["read": .number(Double(entry.pagesRead)), "total": .number(Double(entry.pagesTotal))])
-    }
 
     private func subjectName(_ code: String) -> String {
         child.subjects.first { $0.code == code }?.name(locale) ?? ""

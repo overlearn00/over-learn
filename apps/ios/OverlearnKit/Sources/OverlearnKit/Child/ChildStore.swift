@@ -45,6 +45,10 @@ public final class ChildStore {
     public private(set) var daily: DailyExercise?
     public private(set) var subjects: [Subject] = []
     public private(set) var access: AccessState?
+    /// Les lectures commencées qu'on propose de reprendre. Vide veut dire
+    /// « rien en cours » : l'écran le DIT (`child.home.resume.empty`), il ne
+    /// cache pas la section — le web ne la cache pas non plus.
+    public private(set) var resume: [LibraryEntry] = []
 
     // ------------------------------------------------------- le choix de matière
     /// L'écran de choix est-il demandé ? Il est posé AVANT la lecture, pour que
@@ -123,10 +127,13 @@ public final class ChildStore {
             async let access = self.gateway.accessState()
             async let subjects = self.gateway.subjects()
             async let daily = self.gateway.dailyExercise(childId: self.child.id)
-            let (a, s, d) = try await (access, subjects, daily)
+            async let resume = self.gateway.resumeReading(
+                childId: self.child.id, levelCode: self.child.levelCode, locale: self.locale)
+            let (a, s, d, r) = try await (access, subjects, daily, resume)
             self.access = a
             self.subjects = s
             self.daily = d
+            self.resume = r
         }
     }
 
@@ -443,11 +450,31 @@ public final class ChildStore {
             metrics = try await self.gateway.metrics(
                 childId: self.child.id, sessionId: series.session.id)
         }
+        /*
+          LES BADGES DE LA SÉRIE, ET LE SILENCE S'ILS MANQUENT.
+
+          La date de début vient de la base (`attempt_sessions.started_at`), et
+          c'est elle qui borne la demande. Sans date — une série d'avant ce
+          décodage, ou une lecture partielle — on ne demande rien plutôt que de
+          montrer les badges de toute la semaine comme s'ils venaient d'être
+          gagnés.
+
+          Un échec ne pose AUCUNE clé : `try?` est délibéré. La page de fin
+          appartient au travail de l'enfant ; un refus sur une pastille n'a pas
+          à la couvrir d'un message rouge.
+        */
+        var badges: [ChildBadge] = []
+        if let startedAt = series.session.startedAt {
+            badges =
+                (try? await gateway.badgesEarned(
+                    childId: child.id, since: startedAt, locale: locale)) ?? []
+        }
         stage = .finished(
             PracticeSummary(
                 metrics: metrics,
                 isPlacement: series.session.kind == .placement,
-                sessionEnded: forceEnded || series.session.hasEnded))
+                sessionEnded: forceEnded || series.session.hasEnded,
+                badges: badges))
         questionShownAt = nil
     }
 
