@@ -39,6 +39,22 @@
 -- La pagination n'est pas recopiée : `resource_detail` appelle
 -- `public.resource_pages`, qui reste l'unique endroit où un texte est découpé.
 --
+-- CE QUE LE FILTRE SUR `media` PROTÈGE EXACTEMENT, puisque le lecteur suivant
+-- se posera la question.
+--
+-- On ne peut pas PUBLIER un texte dont l'illustration est en brouillon : le flux
+-- de publication le refuse (`content_publish_blocker`, « l'image d'illustration
+-- n'est pas publiée », OL031). Dans ce sens-là, l'état est impossible.
+--
+-- Mais il est ATTEIGNABLE dans l'autre : le garde-fou ne contrôle qu'au moment
+-- de publier (`if new.status = 'published'`), et rien n'empêche de DÉPUBLIER une
+-- image que des textes publiés portent déjà. C'est un vrai geste d'Aïda — une
+-- image fausse, mal créditée ou inadaptée se retire sans dépublier les textes
+-- avec elle. Le filtre n'est donc pas une défense en profondeur : il est la
+-- règle active qui rend ce geste possible sans trou à l'écran. Le test
+-- `H1_resource_detail.sql` construit l'état par ce chemin, et vérifie son semis
+-- avant de s'appuyer dessus.
+--
 -- CE QUE LA BASE NE FAIT PAS, ET C'EST VOULU : signer l'adresse de l'image.
 -- Une adresse signée est une opération du stockage, valable quelques minutes,
 -- demandée avec la session de celui qui regarde. La base rend le CHEMIN et le
