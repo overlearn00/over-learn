@@ -56,6 +56,12 @@ private final class FakeReadingGateway: ChildGateway, @unchecked Sendable {
         return entries
     }
 
+    func badgesEarned(
+        childId: String, since: Date, locale: OverlearnLocale
+    ) async throws -> [ChildBadge] { throw NotUsed() }
+    func resumeReading(
+        childId: String, levelCode: String, locale: OverlearnLocale
+    ) async throws -> [LibraryEntry] { throw NotUsed() }
     func resourcePages(
         type: ResourceType, resourceId: String, locale: OverlearnLocale
     ) async throws -> [ResourcePage] {
@@ -159,6 +165,45 @@ struct ReadingStoreTests {
         // cacher la moitié.
         #expect(gateway.libraryQueries.last?.type == .lesson)
         #expect(gateway.libraryQueries.last?.subject == "maths")
+    }
+
+    @Test("relire un texte depuis une question l'ouvre par son SLUG")
+    func rereadOpensBySlug() async {
+        let gateway = FakeReadingGateway()
+        gateway.entries = [entry("texte-1"), entry("texte-2", lastPage: 2, read: 1)]
+        let modèle = store(gateway)
+
+        await modèle.openText(slug: "texte-2")
+        #expect(modèle.reading?.entry.resourceId == "texte-2")
+        // La page de reprise reste celle de la BASE : relire ne remet pas
+        // l'enfant au début d'un texte qu'il avait entamé.
+        #expect(modèle.reading?.page == 2)
+        #expect(modèle.errorKey == nil)
+        // La lecture demandée est celle des TEXTES : une leçon ne porte pas de
+        // question, elle n'a rien à faire dans cette recherche.
+        #expect(gateway.libraryQueries.last?.type == .text)
+    }
+
+    @Test("un texte dépublié depuis la question pose une clé, pas un lecteur vide")
+    func rereadMissingText() async {
+        let gateway = FakeReadingGateway()
+        gateway.entries = [entry("texte-1")]
+        let modèle = store(gateway)
+
+        await modèle.openText(slug: "texte-parti")
+        #expect(modèle.reading == nil)
+        #expect(modèle.errorKey == "error.notFound")
+    }
+
+    @Test("un refus de la bibliothèque n'ouvre pas de lecteur")
+    func rereadRefused() async {
+        let gateway = FakeReadingGateway()
+        gateway.failLibrary = true
+        let modèle = store(gateway)
+
+        await modèle.openText(slug: "texte-1")
+        #expect(modèle.reading == nil)
+        #expect(modèle.errorKey == "error.network")
     }
 
     /**

@@ -163,6 +163,34 @@ public final class ReadingStore {
         }
     }
 
+    /**
+     RELIRE LE TEXTE D'UNE QUESTION, DEPUIS LA SÉRIE.
+
+     Le web le fait avec une adresse (`/enfant/lire/texte/<slug>?retour=…`) et
+     un écran qui relit le texte par son `slug`. iOS n'a pas d'adresses : il
+     retrouve l'entrée DANS LA BIBLIOTHÈQUE DE L'ENFANT, c'est-à-dire dans la
+     liste que `child_library` compose déjà — niveau, statut publié et fenêtre
+     de publication compris. Refaire ici une lecture par `slug` obligerait à
+     réécrire ces trois filtres en Swift, et c'est exactement ce que
+     `docs/ios/parite.md` interdit.
+
+     Un texte introuvable (dépublié depuis que la question a été posée, ou d'un
+     autre niveau) laisse l'écran de série en place et pose une clé : mieux vaut
+     « ce texte n'est plus disponible » qu'un lecteur vide.
+     */
+    public func openText(slug: String) async {
+        var found: LibraryEntry?
+        let ok = await run {
+            let entries = try await self.gateway.library(
+                childId: self.child.id, type: .text, subjectCode: nil, locale: self.locale)
+            guard let entry = entries.first(where: { $0.slug == slug }) else {
+                throw OverlearnRequestFailure(errorKey: "error.notFound")
+            }
+            found = entry
+        }
+        if ok, let found { await open(found) }
+    }
+
     public func closeReader() {
         reading = nil
         questionCount = 0
@@ -325,6 +353,13 @@ public final class ReadingStore {
     /// enfant qui appuie encore ne doit pas voir un message.
     private func nudge(_ value: Double, by step: Double, in bounds: ClosedRange<Double>) -> Double {
         min(max(value + step, bounds.lowerBound), bounds.upperBound)
+    }
+
+    /// Lire le confort SEUL, sans bibliothèque ni ressource : c'est ce dont
+    /// l'écran de réglages a besoin. Un échec laisse les défauts et ne pose
+    /// aucun refus — `readPreferences` dit pourquoi.
+    public func loadPreferences() async {
+        preferences = await readPreferences()
     }
 
     private func readPreferences() async -> ReadingPreferences {

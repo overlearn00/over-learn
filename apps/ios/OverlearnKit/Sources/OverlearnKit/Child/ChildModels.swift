@@ -265,6 +265,10 @@ public struct AttemptSession: Decodable, Sendable, Equatable, Identifiable {
     public let subjectCode: String?
     public let levelCode: String?
     public let textId: String?
+    /// Quand la série a commencé, sur l'heure APPLICATIVE de la famille. Elle
+    /// sert à demander les badges tombés PENDANT la série : un badge gagné la
+    /// semaine dernière n'est pas une récompense d'aujourd'hui.
+    public let startedAt: Date?
     public let endedAt: Date?
 
     enum CodingKeys: String, CodingKey {
@@ -274,6 +278,7 @@ public struct AttemptSession: Decodable, Sendable, Equatable, Identifiable {
         case subjectCode = "subject_code"
         case levelCode = "level_code"
         case textId = "text_id"
+        case startedAt = "started_at"
         case endedAt = "ended_at"
     }
 
@@ -284,6 +289,7 @@ public struct AttemptSession: Decodable, Sendable, Equatable, Identifiable {
         subjectCode: String? = nil,
         levelCode: String? = nil,
         textId: String? = nil,
+        startedAt: Date? = nil,
         endedAt: Date? = nil
     ) {
         self.id = id
@@ -292,6 +298,7 @@ public struct AttemptSession: Decodable, Sendable, Equatable, Identifiable {
         self.subjectCode = subjectCode
         self.levelCode = levelCode
         self.textId = textId
+        self.startedAt = startedAt
         self.endedAt = endedAt
     }
 
@@ -307,6 +314,8 @@ public struct AttemptSession: Decodable, Sendable, Equatable, Identifiable {
         // seconde : même lecture que `AttemptSessionStart` (ADR du décodage).
         let ended = try container.decodeIfPresent(String.self, forKey: .endedAt)
         endedAt = ended.flatMap(OverlearnTimestamp.date(from:))
+        let started = try container.decodeIfPresent(String.self, forKey: .startedAt)
+        startedAt = started.flatMap(OverlearnTimestamp.date(from:))
     }
 
     public var hasEnded: Bool { endedAt != nil }

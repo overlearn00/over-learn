@@ -330,3 +330,58 @@ public struct AvatarMessage: Decodable, Sendable, Equatable {
     public static let neutralKey = "avatar.message.neutral"
     public static let neutral = AvatarMessage(key: AvatarMessage.neutralKey)
 }
+
+/**
+ UNE LIGNE DE `student_badges` AVEC SON BADGE, pour la fin d'une série.
+
+ La jointure rend le libellé et l'icône en une lecture : l'écran de fin n'a pas
+ à relire le catalogue pour nommer trois badges. C'est la même sélection que le
+ web (`badge_code, awarded_at, badges(label, icon_name)`).
+
+ La description n'est pas demandée : la fin de série montre une pastille, pas
+ une fiche. Une colonne qu'on n'affiche pas est une colonne qu'on ne transporte
+ pas.
+ */
+struct EarnedWithBadgeRow: Decodable, Sendable {
+    let badgeCode: String
+    let awardedAt: Date?
+    let badges: JoinedBadge?
+
+    struct JoinedBadge: Decodable, Sendable {
+        let label: LocalisedText?
+        let iconName: String?
+
+        enum CodingKeys: String, CodingKey {
+            case label
+            case iconName = "icon_name"
+        }
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case badgeCode = "badge_code"
+        case awardedAt = "awarded_at"
+        case badges
+    }
+
+    init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        badgeCode = try container.decode(String.self, forKey: .badgeCode)
+        badges = try container.decodeIfPresent(JoinedBadge.self, forKey: .badges)
+        // Même lecture d'horodatage que partout : Postgres rend la fraction de
+        // seconde ou non, selon la colonne et la fonction.
+        let texte = try container.decodeIfPresent(String.self, forKey: .awardedAt)
+        awardedAt = texte.flatMap(OverlearnTimestamp.date(from:))
+    }
+
+    /// Le badge dans la langue d'affichage. Un libellé manquant laisse le CODE :
+    /// une pastille vide ne dirait pas à l'enfant ce qu'il vient de gagner.
+    func badge(_ locale: OverlearnLocale) -> ChildBadge {
+        ChildBadge(
+            code: badgeCode,
+            label: localised(badges?.label, locale, fallback: badgeCode),
+            description: "",
+            iconName: badges?.iconName ?? "",
+            isEarned: true,
+            awardedAt: awardedAt)
+    }
+}

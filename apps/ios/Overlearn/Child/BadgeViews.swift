@@ -76,9 +76,50 @@ struct BadgeChip: View {
     let translator: Translator
 
     @Environment(\.colorScheme) private var scheme
+    /**
+     LA TAILLE DE TEXTE DU SYSTÈME, parce qu'une pastille ne peut pas rester une
+     ligne à toutes les tailles.
+
+     Relevé au parcours d'I6, sur un iPhone réglé en « accessibilité XXL » : le
+     nom du badge et son état se chevauchaient dans la capsule, et « Dix sur
+     dix » mangeait « Gagné ». Un `HStack` ne s'enroule pas — il comprime, puis
+     il tronque. Aux tailles d'accessibilité, les trois morceaux s'empilent donc
+     au lieu de se serrer : c'est exactement ce que fait le web, dont les
+     pastilles passent en bloc sous `prefers-reduced-*` et aux grands zooms.
+
+     `AnyLayout` échange la disposition SANS recréer les vues, donc sans perdre
+     l'élément d'accessibilité combiné ni l'animation.
+     */
+    @Environment(\.dynamicTypeSize) private var tailleDeTexte
+
+    @ViewBuilder private var fond: some View {
+        let teinte = OverLearnTheme.color(
+            badge.isEarned ? .surfaceCelebrate : OverLearnComponent.panelBg, scheme)
+        if tailleDeTexte.isAccessibilitySize {
+            RoundedRectangle(cornerRadius: OverLearnComponent.cardRadius, style: .continuous)
+                .fill(teinte)
+        } else {
+            Capsule().fill(teinte)
+        }
+    }
+
+    @ViewBuilder private var contour: some View {
+        let teinte = OverLearnTheme.color(OverLearnComponent.cardBorder, scheme)
+        let trait = badge.isEarned ? 0 : OverLearnShape.borderHairline
+        if tailleDeTexte.isAccessibilitySize {
+            RoundedRectangle(cornerRadius: OverLearnComponent.cardRadius, style: .continuous)
+                .strokeBorder(teinte, lineWidth: trait)
+        } else {
+            Capsule().strokeBorder(teinte, lineWidth: trait)
+        }
+    }
 
     var body: some View {
-        HStack(spacing: OverLearnSpace.stackXs) {
+        let disposition =
+            tailleDeTexte.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: OverLearnSpace.stackXs))
+            : AnyLayout(HStackLayout(spacing: OverLearnSpace.stackXs))
+        return disposition {
             BadgeIcon(
                 name: badge.iconName,
                 tint: badge.isEarned ? .textOnCelebrate : .textSecondary,
@@ -99,18 +140,11 @@ struct BadgeChip: View {
         }
         .padding(.vertical, OverLearnComponent.chipPaddingBlock)
         .padding(.horizontal, OverLearnComponent.chipPaddingInline)
-        .background(
-            Capsule()
-                .fill(
-                    OverLearnTheme.color(
-                        badge.isEarned ? .surfaceCelebrate : OverLearnComponent.panelBg, scheme))
-        )
-        .overlay(
-            Capsule()
-                .strokeBorder(
-                    OverLearnTheme.color(OverLearnComponent.cardBorder, scheme),
-                    lineWidth: badge.isEarned ? 0 : OverLearnShape.borderHairline)
-        )
+        // LA FORME SUIT LA DISPOSITION : une capsule haute de trois lignes
+        // n'est plus une pastille, c'est un œuf. Empilée, elle devient le
+        // rectangle arrondi des cartes — le même rayon, donc le même langage.
+        .background(fond)
+        .overlay(contour)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier(
             badge.isEarned ? "badge-gagne-\(badge.code)" : "badge-a-gagner-\(badge.code)")

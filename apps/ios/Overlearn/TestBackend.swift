@@ -242,13 +242,19 @@
             childId.hasPrefix("1") ? 3 : 0
         }
 
-        func schoolLevels() async throws -> [SchoolLevel] {
-            [
-                SchoolLevel(code: "cm1", label: ["fr": "CM1"]),
-                SchoolLevel(code: "cm2", label: ["fr": "CM2"]),
-                SchoolLevel(code: "6e", label: ["fr": "Sixième"]),
-            ]
+        /// Les niveaux que l'imitation connaît, avec leur étiquette telle que
+        /// la base la rendrait.
+        private static let niveaux: [SchoolLevel] = [
+            SchoolLevel(code: "cm1", label: ["fr": "CM1"]),
+            SchoolLevel(code: "cm2", label: ["fr": "CM2"]),
+            SchoolLevel(code: "6e", label: ["fr": "Sixième"]),
+        ]
+
+        private static func etiquetteDeNiveau(_ code: String) -> LocalisedText {
+            niveaux.first { $0.code == code }?.label ?? ["fr": code]
         }
+
+        func schoolLevels() async throws -> [SchoolLevel] { Self.niveaux }
 
         func languages() async throws -> [AppLanguage] {
             [
@@ -315,7 +321,12 @@
                 profiles.append(
                     ChildProfile(
                         id: id, firstName: firstName, levelCode: levelCode,
-                        levelLabel: ["fr": levelCode.uppercased()]))
+                        // L'ÉTIQUETTE VIENT DE LA LISTE DES NIVEAUX, comme en
+                        // base : fabriquer « CM1 » en mettant « cm1 » en
+                        // capitales donnerait « 6E » pour « 6e », et la charte
+                        // dys écarte les capitales. Un niveau inconnu garde son
+                        // code plutôt que d'inventer un libellé.
+                        levelLabel: Self.etiquetteDeNiveau(levelCode)))
             }
             return id
         }
@@ -782,6 +793,35 @@
                     (type == nil || entry.resourceType == type)
                         && (subjectCode == nil || entry.subjectCode == subjectCode)
                 }
+            }
+        }
+
+        func badgesEarned(
+            childId: String, since: Date, locale: OverlearnLocale
+        ) async throws -> [ChildBadge] {
+            // UN SEUL BADGE, ET IL VIENT DE TOMBER : c'est ce que la base
+            // rendrait après une série réussie, et c'est ce que la capture de
+            // fin de série doit montrer.
+            return [
+                ChildBadge(
+                    code: "dix-sur-dix", label: "Dix sur dix",
+                    description: "", iconName: "target", isEarned: true,
+                    awardedAt: Date())
+            ]
+        }
+
+        func resumeReading(
+            childId: String, levelCode: String, locale: OverlearnLocale
+        ) async throws -> [LibraryEntry] {
+            // CE QUE `resume_reading` REND : commencé, pas fini, le plus récent
+            // d'abord. L'imitation applique la même règle que la fonction, et
+            // elle n'en invente pas une autre — une carte « Reprendre » sur une
+            // lecture terminée serait un défaut que personne ne verrait ici.
+            return lock.withLock {
+                bibliotheque
+                    .filter { !$0.completed && $0.pagesRead > 0 }
+                    .prefix(3)
+                    .map { $0 }
             }
         }
 

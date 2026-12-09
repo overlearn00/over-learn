@@ -344,3 +344,59 @@ struct ReadingPreferencesRow: Decodable, Sendable {
                 ?? ReadingPreferences.fallback.font)
     }
 }
+
+/**
+ UNE LIGNE DE `resume_reading`.
+
+ La fonction rend moins de colonnes que `child_library` : ni résumé, ni
+ niveau, ni drapeau « terminé ». Ce n'est pas un oubli de la base — elle ne
+ rend QUE des lectures commencées et non finies, donc « terminé » y vaut faux
+ par construction, et le résumé ne sert pas sur une carte qu'on reprend.
+
+ L'entrée est convertie en `LibraryEntry` plutôt que de vivre dans un type à
+ elle : le lecteur s'ouvre sur une entrée de bibliothèque, et deux types pour
+ la même chose feraient deux chemins d'ouverture à tenir.
+ */
+struct ResumeRow: Decodable, Sendable {
+    let resourceId: String
+    let resourceType: String
+    let slug: String
+    let title: [String: String]?
+    let subjectCode: String
+    let pagesTotal: Int
+    let lastPage: Int
+    let pagesRead: Int
+
+    enum CodingKeys: String, CodingKey {
+        case resourceId = "resource_id"
+        case resourceType = "resource_type"
+        case slug
+        case title
+        case subjectCode = "subject_code"
+        case pagesTotal = "pages_total"
+        case lastPage = "last_page"
+        case pagesRead = "pages_read"
+    }
+
+    /// L'entrée dans une langue, ou `nil` quand elle n'est pas montrable — même
+    /// règle que `LibraryRow` : un type inconnu ou un titre vide disparaît au
+    /// lieu d'ouvrir un écran que cette version ne sait pas lire.
+    func localised(_ locale: OverlearnLocale, levelCode: String) -> LibraryEntry? {
+        guard let type = ResourceType(rawValue: resourceType) else { return nil }
+        let shownTitle = applyTypography(pickTranslation(title, locale), locale)
+        guard !shownTitle.isEmpty else { return nil }
+
+        return LibraryEntry(
+            resourceId: resourceId,
+            resourceType: type,
+            slug: slug,
+            title: shownTitle,
+            summary: "",
+            subjectCode: subjectCode,
+            levelCode: levelCode,
+            pagesTotal: pagesTotal,
+            pagesRead: pagesRead,
+            lastPage: lastPage,
+            completed: false)
+    }
+}

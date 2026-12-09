@@ -57,6 +57,12 @@ const ALLOWED_PATHS = [
   // fichier de tokens LUI-MÊME — c'est-à-dire la source légitime de toutes les
   // couleurs — et échouerait sur six cents `Color(0x…)`.
   'apps/android/app/src/main/kotlin/fr/overlearn/app/tokens/Tokens.kt',
+  // Le même fichier, côté Swift : `Tokens.swift` est GÉNÉRÉ depuis
+  // `packages/design-tokens/tokens.json` (`pnpm tokens`). C'est la source
+  // légitime de toutes les couleurs de l'application — la juger reviendrait à
+  // interdire la palette elle-même. `check-ios-keys.mjs` l'écarte déjà pour la
+  // même raison.
+  'apps/ios/OverlearnKit/Sources/OverlearnKit/Tokens/Tokens.swift',
 ];
 
 /** Le seul fichier où now() est légitime dans un calcul : la définition d'app_now. */
@@ -295,6 +301,116 @@ const RULES = [
       /absolutePadding|Alignment\.Absolute|AbsoluteAlignment|absoluteOffset|\bpaddingFrom\b.*(?:Left|Right)/,
     message:
       'propriété physique (gauche/droite absolue) — employer la version logique (start / end), sinon la mise en page casse en RTL (arabe)',
+  },
+  // ---------------------------------------------------------------------------
+  // LES MÊMES RÈGLES, EN SWIFT (I6).
+  //
+  // Le commentaire ci-dessus disait « aucun `.swift` ne l'est encore » : c'est
+  // réparé ici. iOS est le client le plus avancé, et il était le seul sans
+  // barrière de charte — les tokens tenaient tout seuls, par discipline.
+  //
+  // Les motifs sont ceux de SwiftUI : `Color(red:…)` et `Color(.sRGB…)` pour
+  // une couleur fabriquée, `.italic()` et `.textCase(.uppercase)` pour la
+  // lisibilité, `.leading`/`.trailing` étant déjà LOGIQUES en SwiftUI, ce sont
+  // `.leftMirrored`, `UIRectEdge.left` et consorts qui cassent en RTL.
+  //
+  // CE QU'ELLES NE VOIENT PAS : un texte d'interface en dur. Il est tenu par
+  // `check-ios-keys.mjs`, qui part des SITES D'APPEL du traducteur — une
+  // barrière de motif, elle, se déclencherait sur les clés de `ui_strings`.
+  {
+    id: 'couleur-en-dur-swift',
+    extensions: ['.swift'],
+    // Trois portes, et il a fallu les trois : une couleur FABRIQUÉE
+    // (`Color(red:…)`, `Color(.sRGB…)`, `Color(hue:…)`, `UIColor(red:…)`), une
+    // couleur NOMMÉE du système (`Color.white`, `.foregroundStyle(.red)`) et un
+    // `#rrggbb` dans une chaîne. La première version de cette règle ne voyait
+    // que la première porte : `.foregroundStyle(Color.white)` passait, alors
+    // que « jamais de blanc pur » est une règle de la charte (lisibilité dys).
+    // `Color("nom")` n'est pas visé : c'est un jeu du catalogue, et il n'y en a
+    // pas dans ce projet.
+    pattern:
+      /Color\(\s*(?:red|white|hue)\s*:|Color\(\s*\.(?:sRGB|displayP3)|UIColor\(\s*(?:red|white|hue)\s*:|Color\.(?:red|orange|yellow|green|mint|teal|cyan|blue|indigo|purple|pink|brown|white|black|gray|primary|secondary|accentColor)\b|(?:foregroundStyle|foregroundColor|fill|background|tint|stroke|shadow)\(\s*\.(?:red|orange|yellow|green|mint|teal|cyan|blue|indigo|purple|pink|brown|white|black|gray|primary|secondary|accentColor)\b|#[0-9a-fA-F]{6}\b/,
+    // Le fichier qui CONTRÔLE les tokens doit pouvoir nommer une couleur : son
+    // travail est d'affirmer que le fond de page n'est pas du blanc pur, et
+    // cette affirmation s'écrit `!= Color.white`. C'est le seul endroit où
+    // nommer une couleur est le propos, et non une négligence.
+    allowedFiles: ['apps/ios/OverlearnKit/Tests/OverlearnKitTests/TokensTests.swift'],
+    message:
+      'couleur écrite en dur dans du Swift — lire un token sémantique (OverLearnTheme.color)',
+  },
+  {
+    id: 'taille-en-dur-swift',
+    extensions: ['.swift'],
+    // `.font(.system(size: 17))` et les polices nommées à la main.
+    pattern: /\.system\(\s*size:\s*\d|Font\.custom\(|\.font\(\s*\.custom\(/,
+    message:
+      'taille ou police écrite en dur — lire un token de typographie (Font.overlearn…), qui porte aussi Dynamic Type',
+  },
+  {
+    id: 'espacement-en-dur-swift',
+    extensions: ['.swift'],
+    /*
+      LES NOMBRES DE DISPOSITION, ET CE QUE CETTE RÈGLE NE VISE PAS.
+
+      Une marge, un rayon, un interstice et une épaisseur de trait sont des
+      décisions de charte : ils vivent dans `OverLearnSpace` et
+      `OverLearnComponent`, pas dans un écran. La règle les réclame dès qu'un
+      NOMBRE est écrit à leur place.
+
+      Trois exclusions, toutes mesurées sur le dépôt plutôt que supposées :
+
+      1. `0` passe. Il n'exprime aucune valeur de charte mais une intention de
+         gabarit — « que cette vue ne prenne pas de place », « que les lignes se
+         touchent et que la seule gouttière soit l'interligne de la typographie ».
+         Les cinq `0` du code applicatif sont de ce genre : une ancre de
+         défilement invisible, le blanc d'un saut de paragraphe, la rangée de
+         mots du lecteur, et deux colonnes de texte qui s'appuient sur leur
+         propre interligne.
+      2. Le nombre doit être un LITTÉRAL, pas un morceau de nom. Sans cela
+         `OverLearnSpace.stack2xs` — le token lui-même — serait signalé onze
+         fois, et la barrière serait abandonnée en une semaine.
+      3. `trait(2)` et les coordonnées de `AvatarArt.swift` ne sont pas des
+         marges : c'est la géométrie de l'avatar sur sa grille de 100 points
+         (ADR 0051), partagée au point près avec le web et Android. Les écrire
+         en tokens les éloignerait de `packages/avatar/shapes.json`, qui est
+         leur source commune.
+
+      Ce qu'elle NE VOIT PAS, dit ici pour que personne ne s'y fie : un nombre
+      passé par une variable (`let marge = 12`), un `offset(x:y:)`, et tout
+      calcul. Une barrière honnête sur ses limites vaut mieux qu'une barrière
+      large qu'on finira par contourner.
+    */
+    pattern:
+      /\.padding\(\s*(?:\.[a-zA-Z]+\s*,\s*)?(?:[1-9]\d*|0?\.\d*[1-9])|\.cornerRadius\(\s*(?:[1-9]\d*|0?\.\d*[1-9])|(?<![A-Za-z0-9_])(?:width|height|minWidth|maxWidth|minHeight|maxHeight|idealWidth|idealHeight|spacing|lineWidth|lineSpacing|cornerRadius)\s*:\s*(?:[1-9]\d*|0?\.\d*[1-9])(?![A-Za-z0-9_])/,
+    allowedFiles: ['apps/ios/Overlearn/Child/AvatarArt.swift'],
+    message:
+      'espacement, rayon ou épaisseur écrit en dur — lire un token (OverLearnSpace…, OverLearnComponent…) ; `0` est permis, il ne dit aucune valeur de charte',
+  },
+  {
+    id: 'lisibilite-dys-swift',
+    extensions: ['.swift'],
+    // `.uppercased(with: locale)` et `.localizedUppercase` comptent autant que
+    // `.uppercased()` : la charte écarte les capitales, pas une écriture
+    // particulière des capitales.
+    pattern:
+      /\.italic\b|\.fontWeight\(\s*\.black\s*\)|\.textCase\(\s*\.upper|\.uppercased\(|\.localizedUppercase\b|\.justified\b/,
+    // Le test qui CONTRÔLE cette règle doit pouvoir mettre une étiquette en
+    // capitales pour la comparer à elle-même : c'est ainsi qu'il repère un
+    // libellé tout en majuscules. Interdire le contrôle au nom de la règle
+    // contrôlée reviendrait à supprimer le contrôle.
+    allowedFiles: ['apps/ios/OverlearnUITests/AccessibiliteUITests.swift'],
+    message:
+      'règle dys de la charte : ni texte justifié, ni italique, ni capitales (charte v2, « à éviter »)',
+  },
+  {
+    id: 'propriete-physique-swift',
+    extensions: ['.swift'],
+    // `.leading` et `.trailing` suivent la direction d'écriture : ils sont
+    // BONS. Ce sont les variantes absolues qui cassent en arabe.
+    pattern:
+      /Edge\.Set\(\s*\.(?:left|right)|\.padding\(\s*\.(?:left|right)\b|UIRectEdge\.(?:left|right)|\.leftMirrored|\.rightMirrored/,
+    message:
+      'propriété physique (gauche/droite) — employer la version logique (leading / trailing), sinon la mise en page casse en RTL (arabe)',
   },
   {
     id: 'cle-secrete-exposee',

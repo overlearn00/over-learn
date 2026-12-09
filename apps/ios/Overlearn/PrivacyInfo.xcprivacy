@@ -56,7 +56,38 @@
 	`verify_parent_pin`), et aucun drapeau d'appareil ne contient de prénom
 	d'enfant — seulement un identifiant.
 
-	À revérifier en phase I6, manifeste final.
+	RELU EN I6, LE 2026-12-09, ET CORRIGÉ. Les deux API à raison requise sont
+	toujours exactes (UserDefaults et temps de démarrage), et les trois autres
+	catégories restent absentes : aucun appel d'horodatage de fichier, d'espace
+	disque ni de clavier actif dans tout `apps/ios`. Le Trousseau garde la
+	session et les drapeaux d'appareil, jamais `UserDefaults` — vérifié dans
+	`AuthGateway` et `DeviceFlags`.
+
+	CE QUI MANQUAIT, ET QUI EST AJOUTÉ ICI. Le manifeste ne déclarait que
+	l'adresse du parent et le prénom de l'enfant. Or la base garde aussi, liés
+	au compte :
+
+	  - le NIVEAU SCOLAIRE de l'enfant (`children.level_code`) ;
+	  - son TRAVAIL : les réponses aux questions (`attempts`), l'avancement de
+	    lecture (`reading_progress`), les badges obtenus (`student_badges`) ;
+	  - ses RÉGLAGES : l'avatar choisi et le confort de lecture.
+
+	Au sens d'Apple, garder une donnée sur un serveur au-delà de la requête,
+	c'est la collecter. Ces trois familles sont donc déclarées en « autres
+	données », à l'usage « fonctionnement de l'application », liées au compte et
+	sans suivi. L'identifiant de compte est déclaré de même : il est fabriqué
+	par nous, mais il est lié et il voyage.
+
+	Ce ne sont PAS des données d'usage au sens publicitaire : il n'y a ni
+	analytics, ni mesure d'audience, ni interaction produit enregistrée pour
+	elle-même. Un exercice réglé est le travail de l'enfant, pas une statistique
+	de navigation — c'est la raison pour laquelle « Product Interaction » reste
+	absent, et c'est un choix qu'il faut tenir devant la revue.
+
+	LES ÉTIQUETTES DE LA FICHE APP STORE doivent dire la même chose, mot pour
+	mot. Le brouillon est dans `docs/ios/depot-app-store.md` ; la saisie et la
+	décision finale appartiennent à Ibrahima (ADR 0054 : aucun agent ne touche à
+	App Store Connect).
 -->
 <plist version="1.0">
 <dict>
@@ -81,6 +112,30 @@
 		<dict>
 			<key>NSPrivacyCollectedDataType</key>
 			<string>NSPrivacyCollectedDataTypeName</string>
+			<key>NSPrivacyCollectedDataTypeLinked</key>
+			<true/>
+			<key>NSPrivacyCollectedDataTypeTracking</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypePurposes</key>
+			<array>
+				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+			</array>
+		</dict>
+		<dict>
+			<key>NSPrivacyCollectedDataType</key>
+			<string>NSPrivacyCollectedDataTypeUserID</string>
+			<key>NSPrivacyCollectedDataTypeLinked</key>
+			<true/>
+			<key>NSPrivacyCollectedDataTypeTracking</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypePurposes</key>
+			<array>
+				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+			</array>
+		</dict>
+		<dict>
+			<key>NSPrivacyCollectedDataType</key>
+			<string>NSPrivacyCollectedDataTypeOtherDataTypes</string>
 			<key>NSPrivacyCollectedDataTypeLinked</key>
 			<true/>
 			<key>NSPrivacyCollectedDataTypeTracking</key>

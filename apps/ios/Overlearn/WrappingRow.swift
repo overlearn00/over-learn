@@ -76,6 +76,33 @@ struct WrappingRow: Layout {
         return CGSize(width: width, height: height + gaps)
     }
 
+    /**
+     LA TAILLE D'UN ÉLÉMENT, BORNÉE PAR LA LARGEUR DE LA RANGÉE.
+
+     Mesurer avec `.unspecified` demande à l'élément sa taille idéale, sans
+     limite : une pastille dont le texte est long répond alors plus large que
+     l'écran, et elle est rognée au bord — relevé au parcours d'I6 en
+     « accessibilité XXL », où « Atkinson Hyperlegible » sortait de sa carte.
+
+     En proposant la largeur de la rangée, le même texte s'enroule DANS la
+     pastille au lieu de déborder. Une étiquette qui passe à la ligne reste
+     lisible ; une étiquette coupée ne l'est plus, et la charte dys refuse de
+     faire deviner un mot à un enfant.
+     */
+    private func taille(_ subview: LayoutSubview, dans largeur: CGFloat) -> CGSize {
+        // EN DEUX TEMPS, ET C'EST NÉCESSAIRE. Proposer la largeur à TOUS les
+        // éléments les ferait grandir : un bouton de la charte porte
+        // `frame(maxWidth: .infinity)`, donc il prend tout ce qu'on lui
+        // propose, et « A− » « A+ » cessaient de tenir côte à côte.
+        //
+        // On demande donc d'abord la taille idéale ; on ne borne que
+        // l'élément qui, à lui seul, dépasse la rangée. Les autres gardent
+        // exactement la mise en page d'avant.
+        let ideale = subview.sizeThatFits(.unspecified)
+        guard ideale.width > largeur else { return ideale }
+        return subview.sizeThatFits(ProposedViewSize(width: largeur, height: nil))
+    }
+
     func placeSubviews(
         in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()
     ) {
@@ -85,7 +112,7 @@ struct WrappingRow: Layout {
         for line in lines {
             var x = bounds.minX
             for index in line.indices {
-                let size = subviews[index].sizeThatFits(.unspecified)
+                let size = taille(subviews[index], dans: bounds.width)
                 // Le sens de lecture décide du bord de départ : à gauche en
                 // français, à droite en arabe. Aucune vue ne l'écrit.
                 let originX =
@@ -111,7 +138,7 @@ struct WrappingRow: Layout {
         var x: CGFloat = 0
 
         for index in subviews.indices {
-            let size = subviews[index].sizeThatFits(.unspecified)
+            let size = taille(subviews[index], dans: width)
 
             // UNE FIN DE PARAGRAPHE FERME LA LIGNE, quelle que soit la place
             // qui reste : sans cela, les deux paragraphes se suivent sur la
