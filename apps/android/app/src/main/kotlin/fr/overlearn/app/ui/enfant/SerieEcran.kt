@@ -1,5 +1,7 @@
 package fr.overlearn.app.ui.enfant
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -8,6 +10,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -22,6 +25,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import fr.overlearn.app.i18n.texte
@@ -32,6 +36,7 @@ import fr.overlearn.app.ui.composants.LienSecondaire
 import fr.overlearn.app.ui.theme.LocalPalette
 import fr.overlearn.core.enfant.QuestionDExercice
 import fr.overlearn.designtokens.OverLearnComponent
+import fr.overlearn.designtokens.OverLearnShape
 import fr.overlearn.designtokens.OverLearnSize
 import fr.overlearn.designtokens.OverLearnSpace
 
@@ -162,7 +167,11 @@ private fun QuestionPosee(
             )
             LinearProgressIndicator(
                 progress = { serie.avancement },
+                // Le compteur de série suit la même règle : l'accent de cet
+                // écran est le bouton « Valider ».
                 modifier = Modifier.fillMaxWidth(),
+                color = LocalPalette.current.pisteRemplissage,
+                trackColor = LocalPalette.current.pisteFond,
             )
         }
 
@@ -218,24 +227,54 @@ private fun Reponses(
     actif: Boolean,
     onChoix: (String) -> Unit,
 ) {
+    val palette = LocalPalette.current
     Text(text = texte("practice.choose.answer"), style = MaterialTheme.typography.bodyMedium)
-    Column(Modifier.fillMaxWidth().selectableGroup()) {
+    Column(
+        modifier = Modifier.fillMaxWidth().selectableGroup(),
+        // L'ESPACE ENTRE DEUX RÉPONSES N'EST PAS DU CONFORT, C'EST LA CIBLE.
+        // Sans lui, deux réponses se touchent dès qu'un libellé passe à la
+        // ligne, et le doigt d'un enfant — sept à dix millimètres — valide
+        // celle d'à côté. Relevé en recette A5 le 2026-12-09, mesuré à 0 dp.
+        verticalArrangement = Arrangement.spacedBy(OverLearnSpace.stackXs),
+    ) {
         question.choix.forEach { choix ->
+            val coche = choixCoche == choix.id
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = OverLearnSize.touchTarget)
+                    .clip(RoundedCornerShape(OverLearnComponent.cardRadius))
+                    .background(if (coche) palette.chipBg else palette.surfaceCard)
+                    .border(
+                        width = if (coche) {
+                            OverLearnShape.borderControl
+                        } else {
+                            OverLearnShape.borderHairline
+                        },
+                        color = if (coche) palette.borderStrong else palette.borderSubtle,
+                        shape = RoundedCornerShape(OverLearnComponent.cardRadius),
+                    )
                     .selectable(
-                        selected = choixCoche == choix.id,
+                        selected = coche,
                         enabled = actif,
                         role = Role.RadioButton,
                         onClick = { onChoix(choix.id) },
+                    )
+                    .padding(
+                        horizontal = OverLearnSpace.stackSm,
+                        vertical = OverLearnSpace.stackXs,
                     )
                     .testTag(EtiquettesEnfant.choix(choix.id)),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(OverLearnSpace.stackXs),
             ) {
-                RadioButton(selected = choixCoche == choix.id, onClick = null, enabled = actif)
+                // LA PASTILLE RESTE UN RadioButton DE LA PLATEFORME, là où iOS
+                // dessine sa propre marque : c'est le contrôle qu'un lecteur
+                // d'écran Android annonce sans qu'on ait à le lui apprendre, et
+                // que l'enfant reconnaît du reste du téléphone. L'écart avec
+                // iOS est voulu, et il ne change ni ce qui est choisi ni ce qui
+                // part à la base.
+                RadioButton(selected = coche, onClick = null, enabled = actif)
                 Text(text = choix.libelle, style = MaterialTheme.typography.bodyLarge)
             }
         }

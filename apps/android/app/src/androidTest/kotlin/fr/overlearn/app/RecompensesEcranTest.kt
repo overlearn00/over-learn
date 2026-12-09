@@ -371,6 +371,7 @@ class RecompensesEcranTest {
                 ),
                 onEntrainement = {},
                 onCommencerLaSerie = {},
+                onReprendre = {},
                 onCours = { coursDemandes = true },
                 onProgres = {},
                 onBadges = {},

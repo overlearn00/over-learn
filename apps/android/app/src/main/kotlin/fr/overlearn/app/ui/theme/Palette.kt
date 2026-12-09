@@ -42,6 +42,17 @@ public class PaletteOverLearn(
     // quatre nuances de cheveux et cinq tenues que le web et iOS — et elles
     // viennent du même `tokens.json`, donc du même contrôle de contraste.
     public val surfaceCelebrate: Color,
+    /**
+     * LA BARRE D'AVANCEMENT N'EST PAS L'ACCENT DE L'ÉCRAN.
+     *
+     * Le corail habille le bouton qui fait avancer, et lui seul (CLAUDE.md).
+     * Une barre d'avancement corail mettait deux aplats d'accent sur le même
+     * écran — relevé à l'audit d'A5 sur l'écran de progression. Le web et iOS
+     * emploient déjà `track.bg` / `track.fill` : ce ne sont pas des couleurs
+     * nouvelles, ce sont les tokens qu'Android n'avait pas branchés.
+     */
+    public val pisteFond: Color,
+    public val pisteRemplissage: Color,
     /** La pastille choisie : l'aplat discret de la marque, jamais le corail. */
     public val chipBg: Color,
     public val chipFg: Color,
@@ -74,6 +85,8 @@ internal val paletteClaire = PaletteOverLearn(
     feedbackSuccessFg = OverLearnTheme.Light.feedbackSuccessFg,
     feedbackSuccessBg = OverLearnTheme.Light.feedbackSuccessBg,
     surfaceCelebrate = OverLearnTheme.Light.surfaceCelebrate,
+    pisteFond = OverLearnTheme.Light.trackBg,
+    pisteRemplissage = OverLearnTheme.Light.trackFill,
     chipBg = OverLearnTheme.Light.surfaceBrandSubtle,
     chipFg = OverLearnTheme.Light.textBrand,
     textOnCelebrate = OverLearnTheme.Light.textOnCelebrate,
@@ -147,6 +160,8 @@ internal val paletteSombre = PaletteOverLearn(
     feedbackSuccessFg = OverLearnTheme.Dark.feedbackSuccessFg,
     feedbackSuccessBg = OverLearnTheme.Dark.feedbackSuccessBg,
     surfaceCelebrate = OverLearnTheme.Dark.surfaceCelebrate,
+    pisteFond = OverLearnTheme.Dark.trackBg,
+    pisteRemplissage = OverLearnTheme.Dark.trackFill,
     chipBg = OverLearnTheme.Dark.surfaceBrandSubtle,
     chipFg = OverLearnTheme.Dark.textBrand,
     textOnCelebrate = OverLearnTheme.Dark.textOnCelebrate,

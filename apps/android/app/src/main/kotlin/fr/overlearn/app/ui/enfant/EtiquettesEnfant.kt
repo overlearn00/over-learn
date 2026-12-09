@@ -56,7 +56,14 @@ public object EtiquettesEnfant {
     public const val COURS: String = "cours"
     public const val COURS_FERMER: String = "cours.fermer"
     public const val COURS_VIDE: String = "cours.vide"
-    public const val COURS_REPRENDRE: String = "cours.reprendre"
+    /**
+     * LA BANDE « REPRENDRE » EST SUR L'ACCUEIL, comme sur le web et sur iOS.
+     * Elle vivait dans l'onglet « Cours », juste au-dessus de la bibliothèque
+     * qui contient déjà les mêmes ressources : l'enfant voyait deux fois la
+     * même carte (relevé en recette A5).
+     */
+    public const val ACCUEIL_REPRENDRE: String = "enfant.reprendre"
+    public const val ACCUEIL_REPRENDRE_VIDE: String = "enfant.reprendre.vide"
     public const val COURS_AVANCEMENT: String = "cours.avancement"
     public const val COURS_FILTRE_TOUT: String = "cours.filtre.tout"
     public const val COURS_FILTRE_TEXTES: String = "cours.filtre.textes"

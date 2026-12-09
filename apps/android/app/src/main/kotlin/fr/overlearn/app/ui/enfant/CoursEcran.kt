@@ -18,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import fr.overlearn.app.i18n.texte
+import fr.overlearn.app.ui.theme.LocalPalette
 import fr.overlearn.app.ui.composants.CadreDEcran
 import fr.overlearn.app.ui.composants.Encart
 import fr.overlearn.app.ui.composants.LienSecondaire
@@ -74,22 +75,18 @@ public fun CoursEcran(
         }
 
         /*
-          « REPRENDRE » PASSE AVANT LA LISTE, et c'est ce que `resume_reading`
-          est : la base dit ce que l'enfant a commencé et n'a pas fini. Un
-          enfant qui revient cherche son texte d'hier, pas la liste entière.
-          La bande n'apparaît que s'il y a quelque chose à reprendre.
-        */
-        if (etat.aReprendre.isNotEmpty()) {
-            Text(
-                text = texte("child.home.resume"),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.testTag(EtiquettesEnfant.COURS_REPRENDRE),
-            )
-            etat.aReprendre.forEach { entree ->
-                CarteDeRessource(entree, nomDeMatiere, onOuvrir)
-            }
-        }
+          « REPRENDRE » N'EST PAS ICI : ELLE EST SUR L'ACCUEIL.
 
+          La bande montrait les lectures commencées JUSTE AU-DESSUS de la
+          bibliothèque, qui contient les mêmes ressources : l'enfant voyait
+          deux fois la même carte, à deux endroits de l'écran, et rien ne
+          disait laquelle il venait d'ouvrir. Relevé en recette A5.
+
+          Le web (`apps/web/app/enfant/page.tsx`) et iOS (`ChildHomeView`) la
+          posent tous deux sur l'accueil, sous l'exercice du jour, et la clé
+          de son titre le disait depuis le début : `child.home.resume`.
+
+        */
         when {
             !etat.bibliothequeLue -> CircularProgressIndicator(
                 modifier = Modifier.testTag(EtiquettesEnfant.CHARGEMENT),
@@ -206,7 +203,7 @@ private fun PastilleDeFiltre(
  * (`docs/ios/logique-a-deplacer.md`). La carte s'affiche donc sans image.
  */
 @Composable
-private fun CarteDeRessource(
+internal fun CarteDeRessource(
     entree: EntreeDeBibliotheque,
     nomDeMatiere: (String?) -> String,
     onOuvrir: (EntreeDeBibliotheque) -> Unit,
@@ -267,7 +264,11 @@ private fun Avancement(entree: EntreeDeBibliotheque) {
             progress = {
                 (entree.pagesLues.toFloat() / entree.pagesEnTout.toFloat()).coerceIn(0f, 1f)
             },
+            // Même règle que l'écran de progression : la piste a ses propres
+            // tokens, et le corail reste au bouton qui fait avancer.
             modifier = Modifier.fillMaxWidth(),
+            color = LocalPalette.current.pisteRemplissage,
+            trackColor = LocalPalette.current.pisteFond,
         )
     }
 }

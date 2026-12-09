@@ -6,10 +6,12 @@ import androidx.lifecycle.viewModelScope
 import fr.overlearn.app.donnees.PasserelleEnfant
 import fr.overlearn.app.donnees.RefusDuServeur
 import fr.overlearn.core.enfant.ChoixDEntrainement
+import fr.overlearn.core.enfant.EntreeDeBibliotheque
 import fr.overlearn.core.enfant.ExerciceDuJour
 import fr.overlearn.core.enfant.Matiere
 import fr.overlearn.core.enfant.OffreDeMatiere
 import fr.overlearn.core.enfant.TypeDExercice
+import fr.overlearn.core.i18n.OverlearnLocale
 import fr.overlearn.core.parent.EtatDAcces
 import fr.overlearn.core.parent.ProfilEnfant
 import kotlinx.coroutines.CancellationException
@@ -38,6 +40,13 @@ public data class EtatModeEnfant(
     val choixOuvert: Boolean = false,
     val choix: ChoixDEntrainement? = null,
     val langue: String = "fr",
+    /**
+     * LES LECTURES COMMENCÉES ET NON FINIES, rendues par `resume_reading`.
+     *
+     * Ni la liste, ni son ordre, ni son nombre ne sont décidés ici : le nombre
+     * est un réglage de la base (`resume_reading_count`).
+     */
+    val aReprendre: List<EntreeDeBibliotheque> = emptyList(),
 ) {
     /** Le droit d'accès est-il FERMÉ ? « Pas encore lu » n'est pas « fermé ». */
     public val accesFerme: Boolean get() = acces?.accesOuvert == false
@@ -63,6 +72,14 @@ public data class EtatModeEnfant(
  * la journée ne réapparaît pas, et l'exercice du jour d'hier ne traîne pas sur
  * l'accueil de ce matin.
  */
+/** Les quatre lectures de l'accueil, tenues ensemble le temps d'un `update`. */
+private class LAccueilLu(
+    val acces: EtatDAcces,
+    val matieres: List<Matiere>,
+    val duJour: ExerciceDuJour?,
+    val aReprendre: List<EntreeDeBibliotheque>,
+)
+
 public class EnfantViewModel(
     private val passerelle: PasserelleEnfant,
     private val enfant: ProfilEnfant,
@@ -92,18 +109,48 @@ public class EnfantViewModel(
         viewModelScope.launch {
             _etat.update { it.copy(chargement = true, cleDErreur = null) }
             try {
-                val (acces, matieres, duJour) = coroutineScope {
+                val quatreLectures = coroutineScope {
                     val acces = async { passerelle.etatDAcces() }
                     val matieres = async { passerelle.matieres() }
                     val duJour = async { passerelle.exerciceDuJour(enfant.id) }
-                    Triple(acces.await(), matieres.await(), duJour.await())
+                    /*
+                      LA QUATRIÈME LECTURE N'EST PAS DU MÊME ORDRE : elle
+                      ÉCHOUE SANS BRUIT.
+
+                      Les trois premières sont tout ou rien — sans elles il n'y
+                      a pas d'accueil. « Reprendre » est une section de côté :
+                      un enfant qui n'a rien commencé en a une vide, et un refus
+                      de la base ne doit pas faire disparaître sa carte du jour.
+                      Le `try` est DANS le `async` : une exception qui remonte
+                      jusqu'au `coroutineScope` annule ses frères, et on
+                      perdrait l'accueil entier pour une bande (leçon d'A5).
+                    */
+                    val reprises = async {
+                        try {
+                            passerelle.reprendreLaLecture(
+                                enfant.id,
+                                OverlearnLocale.resolve(langue),
+                            )
+                        } catch (annulation: CancellationException) {
+                            throw annulation
+                        } catch (refus: RefusDuServeur) {
+                            emptyList()
+                        }
+                    }
+                    LAccueilLu(
+                        acces = acces.await(),
+                        matieres = matieres.await(),
+                        duJour = duJour.await(),
+                        aReprendre = reprises.await(),
+                    )
                 }
                 _etat.update {
                     it.copy(
                         chargement = false,
-                        acces = acces,
-                        matieres = matieres,
-                        exerciceDuJour = duJour,
+                        acces = quatreLectures.acces,
+                        matieres = quatreLectures.matieres,
+                        exerciceDuJour = quatreLectures.duJour,
+                        aReprendre = quatreLectures.aReprendre,
                     )
                 }
             } catch (annulation: CancellationException) {

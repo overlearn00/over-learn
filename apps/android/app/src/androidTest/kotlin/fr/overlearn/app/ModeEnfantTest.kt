@@ -4,28 +4,33 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.printToString
 import fr.overlearn.app.donnees.ModeDeTheme
 import fr.overlearn.app.i18n.LocalTextes
 import fr.overlearn.app.ui.enfant.AccueilEnfantEcran
 import fr.overlearn.app.ui.enfant.AideEcran
 import fr.overlearn.app.ui.enfant.ChoixDeMatiereEcran
-import fr.overlearn.app.ui.enfant.EtatModeEnfant
 import fr.overlearn.app.ui.enfant.EtatDesRecompenses
+import fr.overlearn.app.ui.enfant.EtatModeEnfant
 import fr.overlearn.app.ui.enfant.EtiquettesEnfant
 import fr.overlearn.app.ui.theme.ThemeOverLearn
 import fr.overlearn.core.enfant.ChoixDEntrainement
+import fr.overlearn.core.enfant.EntreeDeBibliotheque
 import fr.overlearn.core.enfant.ExerciceDuJour
 import fr.overlearn.core.enfant.Matiere
 import fr.overlearn.core.enfant.OffreDeMatiere
+import fr.overlearn.core.enfant.TypeDeRessource
 import fr.overlearn.core.i18n.OverlearnLocale
 import fr.overlearn.core.i18n.Translator
 import fr.overlearn.core.parent.EtatDAcces
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -92,6 +97,95 @@ class ModeEnfantTest {
         regle.onNodeWithTag("parent.verrou").assertDoesNotExist()
     }
 
+    /**
+     * LA MÊME RESSOURCE, UNE SEULE FOIS PAR ÉCRAN.
+     *
+     * « Reprendre » vivait dans l'onglet « Cours », au-dessus de la
+     * bibliothèque qui contient les mêmes ressources : l'enfant voyait deux
+     * fois la même carte (recette A5). Elle est maintenant sur l'accueil,
+     * comme sur le web et sur iOS, et l'onglet « Cours » ne montre plus que
+     * la bibliothèque.
+     */
+    @Test
+    fun une_lecture_commencee_s_affiche_une_seule_fois_sur_l_accueil() {
+        var repriseDemandee: String? = null
+        poser {
+            AccueilEnfantEcran(
+                prenom = "Lina",
+                niveau = "4e",
+                etat = EtatModeEnfant(
+                    chargement = false,
+                    aReprendre = listOf(ressourceCommencee()),
+                ),
+                onEntrainement = {},
+                onCommencerLaSerie = {},
+                onReprendre = { repriseDemandee = it },
+                onCours = {},
+                recompenses = EtatDesRecompenses(),
+                onProgres = {},
+                onBadges = {},
+                onAvatar = {},
+                onAide = {},
+                onSortir = {},
+            )
+        }
+
+        assertEquals(
+            "La ressource commencée doit apparaître UNE fois sur l'accueil.",
+            1,
+            regle.onAllNodesWithTag(EtiquettesEnfant.ressource("text:r1"))
+                .fetchSemanticsNodes().size,
+        )
+        regle.onNodeWithTag(EtiquettesEnfant.ACCUEIL_REPRENDRE).assertIsDisplayed()
+        regle.onNodeWithTag(EtiquettesEnfant.ressource("text:r1"))
+            .performScrollTo()
+            .performClick()
+        assertEquals("text:r1", repriseDemandee)
+    }
+
+    /**
+     * RIEN DE COMMENCÉ SE DIT, au lieu de faire disparaître la section : une
+     * section qui s'efface laisse croire qu'on a rêvé la lecture d'hier.
+     */
+    @Test
+    fun l_accueil_dit_qu_il_n_y_a_rien_a_reprendre() {
+        poser {
+            AccueilEnfantEcran(
+                prenom = "Lina",
+                niveau = "4e",
+                etat = EtatModeEnfant(chargement = false),
+                onEntrainement = {},
+                onCommencerLaSerie = {},
+                onReprendre = {},
+                onCours = {},
+                recompenses = EtatDesRecompenses(),
+                onProgres = {},
+                onBadges = {},
+                onAvatar = {},
+                onAide = {},
+                onSortir = {},
+            )
+        }
+
+        regle.onNodeWithTag(EtiquettesEnfant.ACCUEIL_REPRENDRE_VIDE)
+            .performScrollTo()
+            .assertIsDisplayed()
+    }
+
+    private fun ressourceCommencee() = EntreeDeBibliotheque(
+        idDeLaRessource = "r1",
+        type = TypeDeRessource.TEXTE,
+        slug = "courses-budget-demo",
+        titre = "Les courses de la semaine",
+        resume = "",
+        codeDeMatiere = "francais",
+        codeDeNiveau = "4e",
+        pagesEnTout = 3,
+        pagesLues = 1,
+        dernierePage = 2,
+        terminee = false,
+    )
+
     @Test
     fun l_aide_est_atteignable_depuis_l_accueil_meme_en_erreur() {
         var aideDemandee = false
@@ -103,6 +197,7 @@ class ModeEnfantTest {
                 etat = EtatModeEnfant(chargement = false, cleDErreur = "error.generic"),
                 onEntrainement = {},
                 onCommencerLaSerie = {},
+                onReprendre = {},
                 onCours = {},
                 recompenses = EtatDesRecompenses(),
                 onProgres = {},
@@ -134,6 +229,7 @@ class ModeEnfantTest {
                     matieres = listOf(francais),
                 ),
                 onEntrainement = {}, onCommencerLaSerie = {}, onCours = {},
+                onReprendre = {},
                 recompenses = EtatDesRecompenses(), onProgres = {}, onBadges = {},
                 onAvatar = {},
                 onAide = {}, onSortir = {},
@@ -153,6 +249,7 @@ class ModeEnfantTest {
                     exerciceDuJour = ExerciceDuJour(disponible = false),
                 ),
                 onEntrainement = {}, onCommencerLaSerie = {}, onCours = {},
+                onReprendre = {},
                 recompenses = EtatDesRecompenses(), onProgres = {}, onBadges = {},
                 onAvatar = {},
                 onAide = {}, onSortir = {},
@@ -179,6 +276,7 @@ class ModeEnfantTest {
                     matieres = listOf(francais),
                 ),
                 onEntrainement = {}, onCommencerLaSerie = { demandee = it },
+                onReprendre = {},
                 onCours = {},
                 recompenses = EtatDesRecompenses(),
                 onProgres = {},
@@ -324,6 +422,7 @@ class ModeEnfantTest {
                     matieres = listOf(francais, anglais),
                 ),
                 onEntrainement = {}, onCommencerLaSerie = {}, onCours = {},
+                onReprendre = {},
                 recompenses = EtatDesRecompenses(), onProgres = {}, onBadges = {},
                 onAvatar = {},
                 onAide = {}, onSortir = {},

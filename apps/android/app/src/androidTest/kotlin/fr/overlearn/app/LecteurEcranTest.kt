@@ -368,7 +368,7 @@ class LecteurEcranTest {
         }
         assertEquals(
             0,
-            regle.onAllNodesWithTag(EtiquettesEnfant.COURS_REPRENDRE).fetchSemanticsNodes().size,
+            regle.onAllNodesWithTag(EtiquettesEnfant.ACCUEIL_REPRENDRE).fetchSemanticsNodes().size,
         )
     }
 
@@ -383,7 +383,6 @@ class LecteurEcranTest {
                 onPlusPetit = {},
                 onInterligne = {},
                 onLettres = {},
-                onVitesse = {},
                 onPoliceDys = {},
                 onFermer = {},
             )
@@ -400,7 +399,6 @@ class LecteurEcranTest {
                 onPlusPetit = {},
                 onInterligne = {},
                 onLettres = {},
-                onVitesse = {},
                 onPoliceDys = {},
                 onFermer = {},
             )
@@ -419,7 +417,6 @@ class LecteurEcranTest {
                 onPlusPetit = {},
                 onInterligne = { pas = it },
                 onLettres = {},
-                onVitesse = {},
                 onPoliceDys = {},
                 onFermer = {},
             )

@@ -278,6 +278,12 @@ public fun ModeEnfantComplet(
             onAvatar = { avatarOuvert = true },
             onAide = { aideOuverte = true },
             onSortir = { porteDuCode = true },
+            // REPRENDRE OUVRE LE LECTEUR, pas la bibliothèque : la surface des
+            // cours s'ouvre AVEC l'identifiant, et `LectureComplete` retrouve
+            // la ressource dans ce que la base vient de rendre, à la page
+            // qu'elle a gardée. Le retour ramène ensuite à la bibliothèque,
+            // comme pour toute ressource ouverte.
+            onReprendre = { id -> coursOuverts = true; idDeLaRessource = id },
         )
     }
 }
@@ -340,7 +346,6 @@ private fun LectureComplete(
             onPlusPetit = modele::plusPetit,
             onInterligne = modele::interligne,
             onLettres = modele::lettres,
-            onVitesse = modele::vitesse,
             onPoliceDys = modele::basculerLaPoliceDys,
             onFermer = modele::fermerLesReglages,
         )
@@ -555,6 +560,7 @@ private fun AccueilAvecSesRecompenses(
     onAvatar: () -> Unit,
     onAide: () -> Unit,
     onSortir: () -> Unit,
+    onReprendre: (String) -> Unit,
 ) {
     val modele: RecompensesViewModel = viewModel(
         factory = RecompensesViewModel.fabrique(passerelle, idDeLEnfant, locale),
@@ -574,6 +580,7 @@ private fun AccueilAvecSesRecompenses(
         onEntrainement = onEntrainement,
         onCommencerLaSerie = onCommencerLaSerie,
         onCours = onCours,
+        onReprendre = onReprendre,
         onProgres = onProgres,
         onBadges = onBadges,
         onAvatar = onAvatar,

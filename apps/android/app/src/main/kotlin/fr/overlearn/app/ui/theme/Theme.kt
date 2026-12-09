@@ -1,5 +1,6 @@
 package fr.overlearn.app.ui.theme
 
+import android.app.Activity
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
@@ -8,9 +9,12 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.foundation.shape.RoundedCornerShape
 import fr.overlearn.app.donnees.ModeDeTheme
 import fr.overlearn.designtokens.OverLearnShape
@@ -215,6 +219,36 @@ public fun ThemeOverLearn(
         ModeDeTheme.CLAIR -> false
         ModeDeTheme.SOMBRE -> true
     }
+    /*
+      LES ICÔNES DU SYSTÈME SUIVENT LE THÈME DE L'APPLICATION, PAS CELUI DU
+      TÉLÉPHONE.
+
+      `enableEdgeToEdge()` choisit la couleur de l'heure et des icônes d'après
+      le mode nuit DU SYSTÈME. Or le thème se règle DANS l'application : un
+      parent qui met Over'Learn en sombre sur un téléphone clair se retrouvait
+      avec des icônes sombres sur notre fond sombre — illisibles. Relevé en
+      recette A5 le 2026-12-09, capture `a5-dette-barre-detat-sombre.png`.
+
+      `isAppearanceLightStatusBars` veut dire « barre CLAIRE, donc icônes
+      SOMBRES » : c'est l'inverse de `sombre`.
+
+      En `SideEffect` : c'est une écriture dans le système, pas un état de la
+      composition, et elle doit repartir à chaque recomposition qui change le
+      thème. Rien n'est fait hors d'une activité — les tests de composants et
+      les aperçus d'Android Studio n'en ont pas.
+    */
+    val vue = LocalView.current
+    if (!vue.isInEditMode) {
+        val fenetre = (vue.context as? Activity)?.window
+        if (fenetre != null) {
+            SideEffect {
+                val controleur = WindowInsetsControllerCompat(fenetre, vue)
+                controleur.isAppearanceLightStatusBars = !sombre
+                controleur.isAppearanceLightNavigationBars = !sombre
+            }
+        }
+    }
+
     CompositionLocalProvider(LocalPalette provides if (sombre) paletteSombre else paletteClaire) {
         MaterialTheme(
             colorScheme = if (sombre) schemaSombre else schemaClair,
