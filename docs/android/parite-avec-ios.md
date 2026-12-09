@@ -16,22 +16,22 @@ Les trente écarts sont classés ci-dessous. Aucun n'est laissé sans verdict :
 
 ## 1. Défauts corrigés dans ce lot
 
-| écart | ce qu'il faisait | corrigé par |
-| --- | --- | --- |
-| les réponses de QCM se touchaient | deux cibles collées dès qu'un libellé passe à la ligne ; mesuré à 0 dp | des cartes espacées, comme `AnswerCards` sur iOS |
-| la barre d'état suivait le téléphone | icônes sombres sur fond sombre quand le thème de l'app différait du système | `isAppearanceLightStatusBars` suit le thème de l'app |
-| « Reprendre » était dans l'onglet « Cours » | la même ressource s'affichait deux fois sur un écran | la bande est sur l'accueil, comme `ChildHomeView` et le web |
-| les barres d'avancement étaient corail | deux accents sur le même écran | les tokens `track.bg` / `track.fill`, ceux du web et d'iOS |
+| écart                                       | ce qu'il faisait                                                            | corrigé par                                                 |
+| ------------------------------------------- | --------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| les réponses de QCM se touchaient           | deux cibles collées dès qu'un libellé passe à la ligne ; mesuré à 0 dp      | des cartes espacées, comme `AnswerCards` sur iOS            |
+| la barre d'état suivait le téléphone        | icônes sombres sur fond sombre quand le thème de l'app différait du système | `isAppearanceLightStatusBars` suit le thème de l'app        |
+| « Reprendre » était dans l'onglet « Cours » | la même ressource s'affichait deux fois sur un écran                        | la bande est sur l'accueil, comme `ChildHomeView` et le web |
+| les barres d'avancement étaient corail      | deux accents sur le même écran                                              | les tokens `track.bg` / `track.fill`, ceux du web et d'iOS  |
 
 ## 2. Décisions écrites — l'écart est voulu
 
-| écart | décision |
-| --- | --- |
-| iOS dessine sa propre marque de réponse ; Android garde un `RadioButton` | le contrôle de la plateforme est annoncé par TalkBack sans qu'on le lui apprenne, et l'enfant le reconnaît du reste de son téléphone. Rien de ce qui part à la base ne change. |
-| `speech.listen`, `speech.stop`, `speech.unavailable`, et le réglage `speech.rate` | **Android n'a pas de voix** : aucun `TextToSpeech` dans le module, et toucher un mot ne mène nulle part. Le réglage de vitesse est donc MASQUÉ sur Android — régler la vitesse d'une voix qui ne parle pas fait croire à une application cassée. Le réglage reste en base et sert au web. Voir § 3. |
-| `common.continue`, `common.passwordHint`, `onboarding.pin.submit`, `pin.change.submit`, `settings.password.submit` | même geste, autre mot : Android réemploie `common.save` et `common.next` là où iOS a une clé par écran. Aucune phrase ne manque à l'écran. |
-| `error.OL002`, `error.OL004` | ces codes ne remontent pas aux écrans Android : le chemin qui les produit sur iOS (reprise d'un achat) n'existe pas encore ici. Ils reviendront avec l'abonnement. |
-| `nav.childMode`, `avatar.menu`, `badges.menu` | des entrées de menu d'iOS ; Android mène aux mêmes écrans par des cartes nommées autrement (`child.menu.progress`, `courses.title`). |
+| écart                                                                                                              | décision                                                                                                                                                                                                                                                                                            |
+| ------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| iOS dessine sa propre marque de réponse ; Android garde un `RadioButton`                                           | le contrôle de la plateforme est annoncé par TalkBack sans qu'on le lui apprenne, et l'enfant le reconnaît du reste de son téléphone. Rien de ce qui part à la base ne change.                                                                                                                      |
+| `speech.listen`, `speech.stop`, `speech.unavailable`, et le réglage `speech.rate`                                  | **Android n'a pas de voix** : aucun `TextToSpeech` dans le module, et toucher un mot ne mène nulle part. Le réglage de vitesse est donc MASQUÉ sur Android — régler la vitesse d'une voix qui ne parle pas fait croire à une application cassée. Le réglage reste en base et sert au web. Voir § 3. |
+| `common.continue`, `common.passwordHint`, `onboarding.pin.submit`, `pin.change.submit`, `settings.password.submit` | même geste, autre mot : Android réemploie `common.save` et `common.next` là où iOS a une clé par écran. Aucune phrase ne manque à l'écran.                                                                                                                                                          |
+| `error.OL002`, `error.OL004`                                                                                       | ces codes ne remontent pas aux écrans Android : le chemin qui les produit sur iOS (reprise d'un achat) n'existe pas encore ici. Ils reviendront avec l'abonnement.                                                                                                                                  |
+| `nav.childMode`, `avatar.menu`, `badges.menu`                                                                      | des entrées de menu d'iOS ; Android mène aux mêmes écrans par des cartes nommées autrement (`child.menu.progress`, `courses.title`).                                                                                                                                                                |
 
 ## 3. Manques réels — à combler, hors du périmètre d'A6
 

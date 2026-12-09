@@ -996,6 +996,8 @@ if ! centre_de 'enfant.accueil' >/dev/null; then
 fi
 echo '  accueil de l'"'"'élève ouvert.'
 capturer_du_lot a3a 'accueil-enfant'
+# A6 : « Reprendre » est passée ici, et la barre d'état suit le thème.
+capturer_du_lot a6 'accueil-enfant'
 
 echo 'Aide…'
 taper_sur 'enfant.aide.ouvrir'
@@ -1035,6 +1037,8 @@ parcours_de_serie() {
     return 1
   fi
   capturer_du_lot a3b 'serie-question'
+  # A6 : les réponses sont des cartes espacées — avant, elles se touchaient.
+  capturer_du_lot a6 'serie-question'
 
   local choix
   choix="$(premier_choix)"
@@ -1302,6 +1306,8 @@ else
     exit 1
   fi
   capturer_du_lot a4 'confort'
+# A6 : le réglage de vitesse a disparu — Android n'a pas de voix.
+capturer_du_lot a6 'confort'
   for _ in 1 2 3 4 5 6; do taper_sur 'lecture.confort.taille.plus' >/dev/null 2>&1 || true; done
   if ! centre_de 'lecture.confort.police' >/dev/null; then
     capturer "$lot-echec-confort-bloque"
@@ -1490,6 +1496,8 @@ else
 fi
 
 capturer_du_lot a5 'progres'
+# A6 : la barre d'avancement n'est plus corail.
+capturer_du_lot a6 'progres'
 
 # ------------------------------------------------------------- les badges
 #
