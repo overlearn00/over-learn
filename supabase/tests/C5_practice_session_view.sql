@@ -31,8 +31,8 @@ insert into public.children (id, parent_id, first_name, level_code) values
   ('00000000-0000-4000-8000-0000000c5c01', '00000000-0000-4000-8000-0000000c5a01', 'Lina', 'ce2'),
   ('00000000-0000-4000-8000-0000000c5c02', '00000000-0000-4000-8000-0000000c5a02', 'Noé', 'ce2');
 
-insert into public.texts (id, slug, subject_code, level_code, theme, title, body, status) values
-  ('00000000-0000-4000-8000-0000000c5d01', 'c5-texte', 'francais', 'ce2', 'quotidien',
+insert into public.texts (id, slug, subject_code, level_code, theme_slug, title, body, status) values
+  ('00000000-0000-4000-8000-0000000c5d01', 'c5-texte', 'francais', 'ce2', 'vie-quotidienne',
    '{"fr":"Le marché"}', '{"fr":"Lina va au marché."}', 'published');
 
 -- Cinq exercices : deux reformulations publiées, un brouillon, un
