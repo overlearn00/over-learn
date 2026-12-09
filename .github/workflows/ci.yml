@@ -15,6 +15,33 @@ on:
   # jamais d'exécution : ses jobs sautent tant qu'elle est un brouillon, et le
   # clic « Ready for review » ne déclencherait rien du tout. La CI ne tournerait
   # jamais, et personne ne s'en apercevrait avant la fusion.
+  #
+  # LE CAS QUI MANQUAIT, MESURÉ LE 2026-12-09 SUR LA PR #72, ET IL EST SOURNOIS.
+  #
+  # `ready_for_review` porte la tête que la pull request avait AU MOMENT DE
+  # L'ÉVÉNEMENT. Pousser un commit puis cliquer « prête » dans la même foulée
+  # produit donc deux exécutions nées à la même seconde :
+  #
+  #   - celle de la poussée (`synchronize`), sur le NOUVEAU commit, qui SAUTE
+  #     parce que la pull request est encore un brouillon ;
+  #   - celle du passage en prêt (`ready_for_review`), qui travaille vraiment —
+  #     mais sur le commit PRÉCÉDENT.
+  #
+  # Résultat : le commit de tête n'a qu'une exécution sautée, et la pull request
+  # s'affiche quand même « CLEAN », parce qu'un job sauté compte comme neutre et
+  # non comme manquant. Un vert qui ne prouve rien, et qui autoriserait une
+  # fusion sans aucun contrôle.
+  #
+  # LA RÈGLE, ET ELLE EST DE PROCÉDURE, PAS DE CONFIGURATION : passer la pull
+  # request en prêt D'ABORD, pousser ENSUITE. Et, dans tous les cas, vérifier
+  # que l'exécution porte bien la tête :
+  #
+  #   gh run list --branch <branche> --json databaseId,headSha,conclusion
+  #
+  # Une exécution dont le `headSha` n'est pas celui de `git rev-parse HEAD` n'a
+  # rien contrôlé de ce qu'on s'apprête à fusionner. Pour en déclencher une
+  # vraie sur la tête : fermer puis rouvrir la pull request (`reopened` est dans
+  # la liste ci-dessous, et c'est l'autre raison pour laquelle il y est).
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
   workflow_call:

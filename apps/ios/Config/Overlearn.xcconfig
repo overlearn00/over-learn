@@ -70,4 +70,27 @@ DEVELOPMENT_TEAM =
 // après le premier téléversement sur App Store Connect.
 OVERLEARN_BUNDLE_ID = fr.overlearn.famille
 
+// ---------------------------------------------------------------------------
+// VERSION COMMERCIALE ET NUMÉRO DE BUILD
+//
+// Deux nombres, deux rôles, et on les confond souvent :
+//   - MARKETING_VERSION (CFBundleShortVersionString) est ce que la famille lit
+//     sur la fiche App Store : « 0.1.0 ». Il se décide, il ne se calcule pas.
+//   - CURRENT_PROJECT_VERSION (CFBundleVersion) est ce qu'App Store Connect
+//     exige STRICTEMENT CROISSANT pour une même version commerciale. Deux
+//     envois avec le même numéro : le second est refusé à l'envoi, après les
+//     dix minutes de téléversement.
+//
+// D'OÙ VIENT LE NUMÉRO DE BUILD. De `git rev-list --count HEAD`, calculé par
+// `scripts/ios-archive.sh` et passé à `xcodebuild` sur la ligne de commande.
+// Ni tapé, ni oublié, ni remis à zéro : il croît à chaque commit de `main`,
+// il est le même pour tout le monde, et il nomme exactement le code envoyé.
+//
+// La valeur ci-dessous n'est donc qu'un REPLI, pour que Xcode ouvre le projet
+// et que les compilations de simulateur aient un nombre. Une archive faite à
+// la main dans Xcode porterait ce repli — c'est pourquoi le mode d'emploi
+// (`docs/ios/depot-app-store.md`) fait passer l'archive par le script.
+OVERLEARN_MARKETING_VERSION = 0.1.0
+OVERLEARN_BUILD = 1
+
 #include? "Local.xcconfig"

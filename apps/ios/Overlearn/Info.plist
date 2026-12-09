@@ -16,10 +16,13 @@
 	<string>$(PRODUCT_NAME)</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
+	<!-- Les deux nombres viennent de l'xcconfig, et le numéro de build est
+	     recalculé par scripts/ios-archive.sh à chaque archive. Écrits ici en
+	     clair, ils seraient oubliés au deuxième envoi. -->
 	<key>CFBundleShortVersionString</key>
-	<string>0.1.0</string>
+	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
-	<string>1</string>
+	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<!-- L'adresse du projet Supabase et la clé publiable, injectées par

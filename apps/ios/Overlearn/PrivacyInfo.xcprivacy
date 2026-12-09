@@ -84,6 +84,22 @@
 	de navigation — c'est la raison pour laquelle « Product Interaction » reste
 	absent, et c'est un choix qu'il faut tenir devant la revue.
 
+	RELU UNE DERNIÈRE FOIS EN I7, LE 2026-12-09, ET INCHANGÉ. Le relevé a été
+	refait sur tout `apps/ios` après I5 et I6, famille d'API par famille d'API :
+	horodatage de fichier, espace disque, clavier actif, micro, caméra, photos,
+	localisation, contacts, calendrier, reconnaissance vocale — zéro appel dans
+	chacune. Restent les deux déjà déclarées : `UserDefaults` (19 points
+	d'appel) et le temps de démarrage (21). Aucun serveur tiers : les seules
+	adresses du code sont celles de Supabase et des arguments de lancement de
+	test.
+
+	LA LECTURE À VOIX HAUTE NE CHANGE RIEN, et c'est la question qu'on se pose
+	en la voyant. `SpeechReader` emploie `AVSpeechSynthesizer`, qui PARLE : il
+	n'écoute pas, ne demande aucune autorisation, et ne relève d'aucune
+	catégorie à raison requise. Rien n'est enregistré, rien n'est envoyé, et
+	aucune clé d'usage (`NS…UsageDescription`) n'est donc nécessaire — en
+	déclarer une sans usage réel serait un motif de rejet à part entière.
+
 	LES ÉTIQUETTES DE LA FICHE APP STORE doivent dire la même chose, mot pour
 	mot. Le brouillon est dans `docs/ios/depot-app-store.md` ; la saisie et la
 	décision finale appartiennent à Ibrahima (ADR 0054 : aucun agent ne touche à

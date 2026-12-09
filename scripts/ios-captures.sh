@@ -20,6 +20,10 @@ sortie="${1:-$racine/docs/screens/ios/i2}"
 appareil="${OL_SIMULATEUR:-iPhone 17 Pro}"
 derive="${OL_DERIVED_DATA:-$(mktemp -d)}"
 journal="${OL_JOURNAL:-$(mktemp -t captures)}"
+# UNE SEULE ÉPREUVE, quand on ne veut qu'un jeu de captures : `OL_CAPTURE_TEST`
+# porte le nom de la méthode (`testCapturesDeLaFiche`). Sans elle, les quinze
+# parcours tournent, ce qui prend une douzaine de minutes PAR THÈME.
+epreuve="${OL_CAPTURE_TEST:+/$OL_CAPTURE_TEST}"
 
 # L'APPAREIL EST NOMMÉ PAR SON UDID, et démarré AVANT xcodebuild. Un simulateur
 # que xcodebuild a démarré lui-même, il l'éteint en partant — et le conteneur du
@@ -54,7 +58,7 @@ for theme in light dark; do
     -scheme Overlearn \
     -destination "id=$udid" \
     -derivedDataPath "$derive" \
-    -only-testing:OverlearnUITests/CaptureScreens \
+    -only-testing:"OverlearnUITests/CaptureScreens$epreuve" \
     CODE_SIGNING_ALLOWED=NO \
     >"$journal" 2>&1 \
     || { grep -E "error:|failed|Executed" "$journal" | tail -20; echo "journal : $journal"; exit 1; }
