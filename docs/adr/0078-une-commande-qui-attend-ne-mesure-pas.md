@@ -68,7 +68,8 @@ soirée même où cet ADR s'écrivait.
   quatre sessions d'un autre projet ayant compilé entre-temps. La phrase aurait
   pu décider quelqu'un à lancer un émulateur avec une marge inexistante.
 - « Aucun appareil démarré » : vrai à la seconde du relevé, faux une minute
-  plus tard, un autre lot ayant démarré un émulateur sans fenêtre.
+  plus tard, un autre **projet** partageant la machine ayant démarré un
+  émulateur sans fenêtre.
 
 Et le propriétaire d'un processus se lit, il ne se déduit pas. Un émulateur
 apparu pendant qu'on travaille n'appartient pas forcément à une session qu'on
