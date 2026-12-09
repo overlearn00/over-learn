@@ -416,3 +416,43 @@ Celles d'I7 sont dans `docs/screens/ios/i7-store/`.
 Apple accepte un fond et un cadre ajoutés, mais pas une capture qui montre autre
 chose que l'application. Les nôtres sont brutes : c'est ce qui se voit à
 l'écran.
+
+## 8. Les clés d'usage, contrôlées dans les deux sens
+
+Une clé `NS…UsageDescription` **déclarée sans usage réel** fait rejeter
+l'application ; une clé **manquante** aussi — et dans ce second cas l'app ne se
+contente pas d'être rejetée, elle plante à l'appel. Le contrôle ne vaut donc que
+fait dans les deux sens.
+
+**Sens 1 — chaque clé déclarée a-t-elle un appel ?** `Info.plist` ne déclare
+**aucune** clé d'usage. Rien à justifier, donc rien qui puisse être de trop.
+
+**Sens 2 — chaque API qui exige une clé est-elle appelée ?** Dix-huit familles
+passées au peigne sur tout `apps/ios` :
+
+| Clé exigée par…                            | Appels trouvés |
+| ------------------------------------------ | -------------- |
+| Caméra, photothèque (lecture et ajout)     | 0              |
+| Micro                                      | 0              |
+| Localisation                               | 0              |
+| Contacts, calendriers, rappels             | 0              |
+| Mouvement, santé                           | 0              |
+| Bluetooth, réseau local, NFC               | 0              |
+| Face ID / Touch ID (`LocalAuthentication`) | 0              |
+| Siri, bibliothèque musicale                | 0              |
+| Reconnaissance vocale                      | 0              |
+| Suivi publicitaire (ATT)                   | 0              |
+
+Deux correspondances ont été levées à la main, et elles méritent d'être dites
+parce qu'un relevé automatique sans vérification les aurait comptées :
+`Issue.record()` dans une dépendance récupérée (`.build/checkouts`, pas notre
+code) n'est pas un enregistrement audio, et « Bonjour » dans
+`ChildHomeView.swift` est la salutation d'un enfant, pas le protocole d'Apple.
+
+**Conclusion : zéro exigée, zéro déclarée.** Les deux colonnes se répondent.
+
+Le seul cas limite est la **lecture à voix haute**. `SpeechReader` emploie
+`AVSpeechSynthesizer` : il PARLE. Ni micro, ni autorisation, ni clé — la
+confusion avec `SFSpeechRecognizer`, qui écoute et qui exige
+`NSSpeechRecognitionUsageDescription`, est fréquente, et c'est pourquoi elle est
+écrite ici plutôt que redécouverte au dépôt.

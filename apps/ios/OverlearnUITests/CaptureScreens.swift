@@ -881,4 +881,74 @@ final class CaptureScreens: XCTestCase {
         element(app, "bouton-revenir-aux-questions").tap()
         _ = waitFor(app, "consigne", 20)
     }
+
+    // ------------------------------------------- les captures de la fiche (I7)
+
+    /**
+     LES CINQ ÉCRANS DE LA FICHE APP STORE.
+
+     Pas un parcours de recette : une vitrine. Un parent qui lit la fiche doit
+     comprendre en cinq images ce que son enfant fera — on choisit donc un
+     écran par promesse, et on les prend sur l'appareil que la fiche exige
+     (iPhone 6,9 pouces et iPad 13 pouces, `OL_SIMULATEUR`).
+
+     Elles tournent sur le FAUX CLIENT : aucune donnée d'un enfant réel ne peut
+     se retrouver sur une page publique, et le contenu montré est le même à
+     chaque prise, donc une capture se refait à l'identique.
+     */
+    func testCapturesDeLaFiche() throws {
+        let app = launch()
+        _ = waitFor(app, "ecran-qui-joue")
+
+        // 1 — « qui joue ? » : la première chose qu'on voit, et elle dit déjà
+        // qu'un compte porte plusieurs enfants.
+        shoot("fiche-1-qui-joue")
+
+        waitFor(app, "profil-11111111-1111-1111-1111-111111111111").tap()
+        _ = waitFor(app, "ecran-accueil-enfant", 20)
+
+        // 2 — l'accueil de l'enfant : l'exercice du jour, la série en cours.
+        scrollTo(app, element(app, "bouton-commencer"))
+        shoot("fiche-2-accueil-enfant")
+
+        // 3 — une question, avec son choix de réponses.
+        element(app, "bouton-commencer").tap()
+        _ = waitFor(app, "ecran-serie", 20)
+        _ = waitFor(app, "consigne", 20)
+        shoot("fiche-3-une-question")
+
+        // 4 — LE RETOUR SUR LA RÉPONSE, qui est le cœur du produit : une
+        // réponse juste ne se contente pas d'un vert, elle s'explique.
+        element(app, "reponse-b").tap()
+        element(app, "bouton-valider-reponse").tap()
+        _ = waitFor(app, "verdict", 15)
+        shoot("fiche-4-l-explication")
+
+        // 5 — la lecture, l'autre moitié de l'application : un texte paginé,
+        // avec ses réglages de confort.
+        // On finit la série plutôt que de l'abandonner : il n'y a pas de sortie
+        // au milieu, et c'est voulu — un enfant qui a commencé va au bout.
+        element(app, "bouton-suivant").tap()
+        _ = waitFor(app, "consigne", 15)
+        element(app, "reponse-a").tap()
+        element(app, "bouton-valider-reponse").tap()
+        _ = waitFor(app, "verdict", 15)
+        element(app, "bouton-suivant").tap()
+        _ = waitFor(app, "consigne", 15)
+        element(app, "reponse-c").tap()
+        element(app, "bouton-valider-reponse").tap()
+        _ = waitFor(app, "verdict", 15)
+        element(app, "bouton-suivant").tap()
+        _ = waitFor(app, "felicitations", 20)
+        scrollTo(app, element(app, "bouton-retour-accueil"))
+        element(app, "bouton-retour-accueil").tap()
+        _ = waitFor(app, "ecran-accueil-enfant", 20)
+        scrollTo(app, element(app, "bouton-cours"))
+        element(app, "bouton-cours").tap()
+        _ = waitFor(app, "ecran-cours", 20)
+        element(app, "ressource-au-marche").tap()
+        _ = waitFor(app, "ecran-lecture", 20)
+        _ = waitFor(app, "panneau-texte", 15)
+        shoot("fiche-5-la-lecture")
+    }
 }
