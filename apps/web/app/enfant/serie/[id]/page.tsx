@@ -6,7 +6,7 @@ import { BadgeIcon } from '@/components/badge-icon';
 import { Avatar } from '@/components/avatar';
 import { ChildShell } from '@/components/child-shell';
 import { Card, FormStatus, Submit } from '@/components/ui';
-import { listExercises, type Exercise } from '@/lib/content';
+import { getPracticeSessionView, type Exercise, type PracticeItem } from '@/lib/content';
 import { getPage } from '@/lib/i18n';
 import { getAvatarState, getChildMetrics, RESOURCE_SEGMENT } from '@/lib/resources';
 import { childEntryPath, mustEnterChildMode, requireOnboardedParent } from '@/lib/session';
@@ -16,8 +16,15 @@ import { DEFAULT_LOCALE } from '@over-learn/i18n';
  * LE LECTEUR D'EXERCICE.
  *
  * Où en est-on ? La page ne garde aucun état : elle le redemande à la base à
- * chaque affichage, par `attempt_session_state`. Un état gardé dans le
+ * chaque affichage, par `practice_session_view`. Un état gardé dans le
  * navigateur serait perdu au rechargement, et surtout modifiable.
+ *
+ * ET ELLE NE CONCLUT PLUS RIEN. Cette page tirait trois conclusions en
+ * TypeScript — quelles questions la série pose selon son `kind`, laquelle est
+ * réglée, laquelle est en cours — et iOS tirait les mêmes de son côté. Elles
+ * vivent maintenant dans `practice_session_view`, une fois pour les trois
+ * clients : le jour où le plafond d'essais change, il change pour tout le
+ * monde. Ce qui reste ici est de la présentation.
  *
  * Quand montre-t-on l'explication ? Dès que la question est RÉGLÉE : bonne
  * réponse, ou essais épuisés. Pas avant. L'afficher après un premier essai
@@ -31,23 +38,6 @@ import { DEFAULT_LOCALE } from '@over-learn/i18n';
  * sur une question déjà réglée dans CETTE série.
  */
 export const dynamic = 'force-dynamic';
-
-interface ItemState {
-  exercise_id: string;
-  item_index: number;
-  /** Les RÉPONSES, pas les lignes : un saut n'est pas un essai. */
-  tries: number;
-  correct: boolean;
-  /** La question a été écartée : elle est réglée, on ne la repose pas. */
-  skipped: boolean;
-}
-
-interface SessionState {
-  ended: boolean;
-  max_tries: number;
-  show_timer: boolean;
-  items: ItemState[];
-}
 
 export default async function SessionPage({
   params,
@@ -64,54 +54,25 @@ export default async function SessionPage({
 
   if (await mustEnterChildMode(userId)) redirect(childEntryPath(`/enfant/serie/${id}`));
 
-  // La RLS ne rend que les séries des enfants de ce compte : une série devinée
-  // ne rend rien, et on tombe sur la page introuvable.
-  const { data: session } = await client
-    .from('attempt_sessions')
-    .select('id, child_id, subject_code, level_code, text_id, kind, started_at, ended_at')
-    .eq('id', id)
-    .maybeSingle();
+  /*
+    UN SEUL APPEL, ET AUCUNE CONCLUSION ICI.
 
-  if (!session) notFound();
+    La fonction porte la porte d'accès (la série d'une autre famille est refusée
+    comme une série inexistante), le filtre de type, la fenêtre de publication,
+    l'état de chaque question et la désignation de celle qui est en cours. Un
+    refus arrive donc en `null`, et on tombe sur la page introuvable sans dire
+    laquelle des deux c'était.
+  */
+  const view = await getPracticeSessionView(client, locale, id);
 
-  const { data: rawState, error: stateError } = await client.rpc('attempt_session_state', {
-    p_session_id: id,
-  });
+  if (!view) notFound();
 
-  if (stateError || !rawState) notFound();
-
-  const sessionState = rawState as unknown as SessionState;
-  const byExercise = new Map(sessionState.items.map((item) => [item.exercise_id, item]));
-
-  // Une série rattachée à un texte ne pose QUE les questions de ce texte : sans
-  // ce filtre, l'enfant verrait arriver une question sur un texte qu'il n'a pas
-  // sous les yeux.
-  const exercises = await listExercises(client, locale, {
-    levelCode: session.level_code ?? '',
-    ...(session.subject_code ? { subjectCode: session.subject_code } : {}),
-    ...(session.text_id ? { textId: session.text_id } : {}),
-    /*
-      Une série de POSITIONNEMENT ne pose que des exercices de ce type, toutes
-      matières confondues. Sans ce filtre, le test de positionnement servirait
-      les mêmes questions que l'entraînement — et ne positionnerait rien.
-    */
-    types:
-      session.kind === 'placement'
-        ? ['positioning']
-        : session.text_id
-          ? ['comprehension']
-          : ['reformulation', 'comprehension'],
-  });
-
-  const isSettled = (exercise: Exercise): boolean => {
-    const item = byExercise.get(exercise.id);
-    if (!item) return false;
-    // Sautée vaut réglée : on l'a écartée, on ne la repose pas.
-    return item.correct || item.skipped || item.tries >= sessionState.max_tries;
-  };
-
-  const current = exercises.find((exercise) => !isSettled(exercise));
-  const settledCount = exercises.filter(isSettled).length;
+  const { session } = view;
+  const byExercise = new Map(view.items.map((item) => [item.exercise.id, item]));
+  // La question en cours est DÉSIGNÉE par la base, elle n'est plus cherchée
+  // ici. Le reste de l'écran la lit comme avant.
+  const current = view.current?.exercise;
+  const settledCount = view.settledCount;
 
   /**
    * « RELIRE LE TEXTE » — l'adresse du texte source de la question.
@@ -138,12 +99,13 @@ export default async function SessionPage({
   // l'état recalculé désigne déjà la suivante. On affiche donc le retour sur
   // CELLE qu'on vient de quitter, sinon l'explication disparaîtrait au moment
   // précis où elle doit être lue.
-  const answered = f && x ? exercises.find((exercise) => exercise.id === x) : undefined;
+  const answered: PracticeItem | undefined = f && x ? byExercise.get(x) : undefined;
   const triesLeft = Number(left ?? '0');
-  const settledFeedback = answered && isSettled(answered) ? answered : undefined;
+  // « Réglée » est une réponse de la base, plus un calcul de cette page.
+  const settledFeedback = answered?.settled ? answered.exercise : undefined;
 
   if (settledFeedback) {
-    const wasCorrect = byExercise.get(settledFeedback.id)?.correct === true;
+    const wasCorrect = answered?.correct === true;
     const [avatar, { data: correctChoiceId }] = await Promise.all([
       getAvatarState(client, session.child_id),
       // La base ne répond que sur une question réglée : tant qu'un essai reste,
@@ -360,13 +322,13 @@ export default async function SessionPage({
         <p className="ol-page-count">
           {t('practice.question.counter', {
             current: String(settledCount + 1),
-            total: String(exercises.length),
+            total: String(view.items.length),
           })}
         </p>
         <div aria-hidden="true" className="ol-progress">
           <div
             className="ol-progress__fill"
-            style={{ inlineSize: `${Math.round((settledCount / exercises.length) * 100)}%` }}
+            style={{ inlineSize: `${Math.round((settledCount / view.items.length) * 100)}%` }}
           />
         </div>
 

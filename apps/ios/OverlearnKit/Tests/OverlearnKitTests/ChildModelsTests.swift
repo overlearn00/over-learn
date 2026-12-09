@@ -132,22 +132,70 @@ struct ChildModelsTests {
 
     // --------------------------------------------------------- l'état de série
 
-    @Test("attempt_session_state : essais, réussite et saut par question")
-    func sessionState() throws {
-        let state = try decode(
-            """
-            {"ended": false, "max_tries": 2, "show_timer": false,
-             "items": [{"exercise_id": "ex-1", "item_index": 0, "tries": 2,
-                        "correct": false, "skipped": false},
-                       {"exercise_id": "ex-2", "item_index": 0, "tries": 0,
-                        "correct": null, "skipped": true}]}
-            """, as: AttemptSessionState.self)
-        #expect(state.maxTries == 2)
-        #expect(state.item(for: "ex-1")?.tries == 2)
+    /// Le `jsonb` de `practice_session_view`, dans la forme que la base rend :
+    /// la question à plat comme une ligne d'`exercises`, et son état à côté.
+    private static let vueDeSerie = """
+        {"session": {"id": "s-1", "child_id": "c-1", "kind": "practice",
+                     "subject_code": "francais", "level_code": "cm1",
+                     "text_id": null, "ended_at": null},
+         "ended": false, "max_tries": 2, "show_timer": false,
+         "settled_count": 1, "total": 2,
+         "current_exercise_id": "ex-2",
+         "items": [{"id": "ex-1", "position": 1, "type": "reformulation",
+                    "subject_code": "francais", "text_id": null,
+                    "texts": {"slug": "lina-au-marche"},
+                    "content": {"fr": {"prompt": "Reformule.",
+                                       "explanation": "Parce que a.",
+                                       "choices": [{"id": "a", "label": "Bonne"}]}},
+                    "tries": 2, "correct": false, "skipped": false, "settled": true},
+                   {"id": "ex-2", "position": 2, "type": "comprehension",
+                    "subject_code": "francais", "text_id": null, "texts": null,
+                    "content": {"fr": {"prompt": "Pourquoi ?",
+                                       "explanation": "Parce que b.",
+                                       "choices": [{"id": "b", "label": "Bonne"}]}},
+                    "tries": 0, "correct": null, "skipped": null, "settled": false}]}
+        """
+
+    @Test("practice_session_view : l'état de chaque question, et celle qui est en cours")
+    func practiceView() throws {
+        let serie = try decode(Self.vueDeSerie, as: PracticeViewRow.self).localised(.fr)
+
+        #expect(serie.maxTries == 2)
+        #expect(serie.total == 2)
+        #expect(serie.settledCount == 1)
+        #expect(serie.item(id: "ex-1")?.tries == 2)
+        #expect(serie.item(id: "ex-1")?.settled == true)
         // `bool_or` rend `null` sur un groupe vide : le faux est la bonne
         // lecture, et une erreur de décodage ferait perdre toute la série.
-        #expect(state.item(for: "ex-2")?.correct == false)
-        #expect(state.item(for: "ex-2")?.skipped == true)
+        #expect(serie.item(id: "ex-2")?.correct == false)
+        #expect(serie.item(id: "ex-2")?.skipped == false)
+        // La question en cours est celle que la BASE désigne, pas la première
+        // non réglée recalculée ici : c'est tout l'objet du lot.
+        #expect(serie.current?.exercise.id == "ex-2")
+        #expect(serie.items.first?.exercise.textSlug == "lina-au-marche")
+    }
+
+    @Test("une série close ne désigne aucune question en cours")
+    func practiceViewClosed() throws {
+        let clos = Self.vueDeSerie
+            .replacingOccurrences(of: "\"ended_at\": null", with: "\"ended_at\": \"2026-12-09T10:00:00Z\"")
+            .replacingOccurrences(of: "\"current_exercise_id\": \"ex-2\"", with: "\"current_exercise_id\": null")
+        let serie = try decode(clos, as: PracticeViewRow.self).localised(.fr)
+        #expect(serie.current == nil)
+        #expect(serie.isOver)
+    }
+
+    @Test("« réglée » n'a aucun repli écrit en Swift")
+    func settledHasNoLocalDefault() {
+        // C'est la conclusion que ce lot a déplacée en SQL. Un repli ici
+        // recréerait la règle côté client — celle qu'on vient d'enlever.
+        let sansRegle = Data(
+            Self.vueDeSerie
+                .replacingOccurrences(of: ", \"settled\": true", with: "")
+                .utf8)
+        #expect(throws: (any Error).self) {
+            try JSONDecoder().decode(PracticeViewRow.self, from: sansRegle)
+        }
     }
 
     @Test("le plafond d'essais n'a aucun repli écrit en Swift")
@@ -155,11 +203,10 @@ struct ChildModelsTests {
         // `app_setting_int('attempts_max_tries_per_item', 2)` porte son propre
         // défaut : un second défaut ici divergerait le jour où Aïda change le
         // premier. Une réponse sans ce champ est donc illisible, et le dit.
-        let sansPlafond = Data("""
-            {"ended": false, "show_timer": false, "items": []}
-            """.utf8)
+        let sansPlafond = Data(
+            Self.vueDeSerie.replacingOccurrences(of: "\"max_tries\": 2, ", with: "").utf8)
         #expect(throws: (any Error).self) {
-            try JSONDecoder().decode(AttemptSessionState.self, from: sansPlafond)
+            try JSONDecoder().decode(PracticeViewRow.self, from: sansPlafond)
         }
     }
 

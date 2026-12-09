@@ -312,102 +312,17 @@ public struct AttemptSession: Decodable, Sendable, Equatable, Identifiable {
     public var hasEnded: Bool { endedAt != nil }
 }
 
-/// Ce que `attempt_session_state` compte pour UNE question : des RÉPONSES, pas
-/// des lignes. Un saut n'est pas un essai (migration `20261111141600`).
-public struct AttemptItemState: Decodable, Sendable, Equatable {
-    public let exerciseId: String
-    public let itemIndex: Int
-    public let tries: Int
-    public let correct: Bool
-    public let skipped: Bool
+/*
+  CE QUI A ÉTÉ RETIRÉ ICI : `AttemptItemState` et `AttemptSessionState`, les
+  deux décodeurs d'`attempt_session_state`.
 
-    enum CodingKeys: String, CodingKey {
-        case exerciseId = "exercise_id"
-        case itemIndex = "item_index"
-        case tries
-        case correct
-        case skipped
-    }
-
-    public init(
-        exerciseId: String, itemIndex: Int = 0, tries: Int = 0, correct: Bool = false,
-        skipped: Bool = false
-    ) {
-        self.exerciseId = exerciseId
-        self.itemIndex = itemIndex
-        self.tries = tries
-        self.correct = correct
-        self.skipped = skipped
-    }
-
-    public init(from decoder: any Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        exerciseId = try container.decode(String.self, forKey: .exerciseId)
-        itemIndex = try container.decodeIfPresent(Int.self, forKey: .itemIndex) ?? 0
-        tries = try container.decodeIfPresent(Int.self, forKey: .tries) ?? 0
-        // `bool_or` rend `null` sur un groupe vide : le faux est la bonne
-        // lecture, et une erreur de décodage ferait perdre toute la série.
-        correct = try container.decodeIfPresent(Bool.self, forKey: .correct) ?? false
-        skipped = try container.decodeIfPresent(Bool.self, forKey: .skipped) ?? false
-    }
-}
-
-/**
- `attempt_session_state(p_session_id)` — OÙ EN EST-ON, selon la base.
-
- Le client ne garde JAMAIS cet état : il le redemande après chaque réponse.
- C'est la règle écrite dans `docs/ios/parite.md` (§ « le lecteur d'exercice »),
- et elle n'est pas un détail d'implémentation — un état gardé en mémoire est
- modifiable, et perdu au redémarrage au milieu d'une série.
-
- `maxTries` vient d'`app_settings` (`attempts_max_tries_per_item`) : c'est un
- réglage d'Aïda, jamais une constante du client.
- */
-public struct AttemptSessionState: Decodable, Sendable, Equatable {
-    public let ended: Bool
-    public let maxTries: Int
-    public let showTimer: Bool
-    public let items: [AttemptItemState]
-
-    enum CodingKeys: String, CodingKey {
-        case ended
-        case maxTries = "max_tries"
-        case showTimer = "show_timer"
-        case items
-    }
-
-    public init(
-        ended: Bool = false, maxTries: Int = 2, showTimer: Bool = false,
-        items: [AttemptItemState] = []
-    ) {
-        self.ended = ended
-        self.maxTries = maxTries
-        self.showTimer = showTimer
-        self.items = items
-    }
-
-    public init(from decoder: any Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        ended = try container.decodeIfPresent(Bool.self, forKey: .ended) ?? false
-        /*
-          LE PLAFOND N'A PAS DE VALEUR DE REPLI INVENTÉE, ET C'EST VOULU.
-
-          `app_setting_int('attempts_max_tries_per_item', 2)` répond toujours :
-          la fonction porte elle-même son défaut. Un repli écrit ici serait un
-          SECOND réglage, qui divergerait le jour où Aïda change le premier. On
-          décode donc sans valeur de secours, et une réponse sans ce champ est
-          une réponse qu'on ne sait pas lire — ce que le décodeur dira.
-        */
-        maxTries = try container.decode(Int.self, forKey: .maxTries)
-        showTimer = try container.decodeIfPresent(Bool.self, forKey: .showTimer) ?? false
-        items = try container.decodeIfPresent([AttemptItemState].self, forKey: .items) ?? []
-    }
-
-    /// L'état d'une question, ou `nil` si rien n'a encore été tenté dessus.
-    public func item(for exerciseId: String) -> AttemptItemState? {
-        items.first { $0.exerciseId == exerciseId }
-    }
-}
+  Plus aucun écran ne les lit : la série se lit par `practice_session_view`
+  (migration `20261209120000`), qui rend l'état ET la conclusion. La fonction
+  SQL `attempt_session_state` reste en base — elle ne lit aucun contenu, donc
+  elle répond même catalogue dépublié, et Android s'en sert encore — mais un
+  décodeur gardé « au cas où » sur iOS serait un second chemin pour lire l'état
+  d'une série, et deux chemins finissent par ne plus dire la même chose.
+*/
 
 /// Ce que `record_attempt` écrit dans son `jsonb` de retour.
 public struct AttemptOutcome: Decodable, Sendable, Equatable {

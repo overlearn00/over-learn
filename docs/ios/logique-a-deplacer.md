@@ -527,7 +527,7 @@ conclue**. Tant qu'elle n'existe pas, chaque client la réécrit — le web l'a
 testé, sans vue ni réseau, en-tête à l'appui), et Android l'écrirait une
 troisième fois.
 
-### PR G — « La série se lit par une fonction » — à faire **avant Android**
+### PR G — « La série se lit par une fonction » — ✅ FAITE le 09/12/2026
 
 - `practice_session_view(p_session_id)` rend, en un `jsonb` : la série
   (`kind`, `subject_code`, `text_id`, `ended_at`), `max_tries`, la **liste
@@ -549,3 +549,36 @@ Pourquoi « avant Android » et non « avant I4 » : iOS et le web donnent
 aujourd'hui la même réponse, et deux tests le tiennent de chaque côté. La
 troisième copie est celle qui divergera, parce que personne ne relira les deux
 autres en l'écrivant.
+
+#### Ce que PR G a livré (09/12/2026)
+
+`practice_session_view(p_session_id)` existe (migration `20261209120000`) et rend
+la série en un `jsonb` : la ligne, le plafond, la **liste ordonnée** des
+questions publiées avec `settled` pour chacune, et l'`exercise_id` de celle qui
+est **en cours**. Chaque question y arrive dans la forme d'une ligne
+d'`exercises`, jointure `texts` comprise, pour que les décodeurs qui existent la
+lisent sans couche de traduction de plus.
+
+Les deux clients sont dessus :
+
+- `app/enfant/serie/[id]/page.tsx` : trois appels et trois conclusions →
+  **un appel**, aucune conclusion. `getPracticeSessionView` (dans
+  `lib/content.ts`) décode et traduit, rien d'autre ;
+- iOS : `PracticeSeries.swift` est devenu le **décodeur** que son en-tête
+  annonçait. `practiceTypes(kind:hasText:)` et `isSettled(_:)` ont disparu,
+  `AttemptItemState` et `AttemptSessionState` avec elles. `ChildStore.openSeries`
+  fait **une** lecture.
+
+Ce que le lot a corrigé en passant : la relecture après une réponse relisait
+l'état mais **gardait les questions** de la première lecture. Une question
+dépubliée en cours de série restait donc affichée jusqu'à ce que
+`record_attempt` la saute. La vue rend la liste à jour, et l'écran la suit.
+
+Ce qui reste volontairement hors de la fonction : la **langue** (traduction et
+typographie, qui sont l'affaire de l'affichage) et le **retour sur la réponse**
+(`PracticeFeedback`), qui est un état de vue, pas une donnée.
+
+`attempt_session_state` reste en base : elle ne lit aucun contenu, donc elle
+répond même catalogue dépublié, et **Android s'en sert encore**. Le lot A3
+d'Android, côté lecteur, doit appeler `practice_session_view` — c'est ce qui lui
+évite d'écrire la troisième copie.

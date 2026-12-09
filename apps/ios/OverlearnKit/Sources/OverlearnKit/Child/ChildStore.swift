@@ -25,9 +25,10 @@ import Observation
      celle du CHRONOMÈTRE d'une question, et ce qu'elle produit part en base
      comme un indice de confort pour le parent, borné là-bas.
 
- CE QU'IL FAIT ET QUI RESTE À DÉPLACER : la dérivation de la série vit dans
- `PracticeSeries`, un seul endroit, pur et testé. L'en-tête de ce fichier-là dit
- pourquoi, ce que ça coûte, et ce que la base devrait exposer.
+ CE QUI A ÉTÉ DÉPLACÉ : la dérivation de la série — quelles questions, laquelle
+ est réglée, laquelle est en cours — vivait dans `PracticeSeries` et dans le
+ rendu du web. Elle est en SQL depuis la migration `20261209120000`
+ (`practice_session_view`), et `PracticeSeries` n'est plus qu'un décodeur.
 
  LES REFUS SONT DES CLÉS. `errorKey` et `infoKey` portent des clés
  `ui_strings` ; aucun message n'est construit ici.
@@ -248,8 +249,12 @@ public final class ChildStore {
     /**
      LIRE LA SÉRIE, ET LA RELIRE APRÈS CHAQUE RÉPONSE.
 
-     Trois lectures : la ligne de la série, son état, ses questions. L'état
-     n'est JAMAIS gardé entre deux réponses — c'est la règle de
+     UNE SEULE LECTURE depuis le lot « la série se lit par une fonction » :
+     `practice_session_view` rend la ligne de la série, ses questions publiées,
+     leur état et celle qui est en cours. C'étaient trois lectures et trois
+     conclusions tirées ici ; les conclusions sont parties en SQL.
+
+     L'état n'est JAMAIS gardé entre deux réponses — c'est la règle de
      `docs/ios/parite.md`, et la tentation inverse est nommée là-bas : « sur
      iOS, la tentation sera de garder la série en mémoire : c'est exactement ce
      qu'il ne faut pas faire ».
@@ -258,24 +263,21 @@ public final class ChildStore {
         stage = .loading
         series = nil
         let read = await run {
-            guard let session = try await self.gateway.session(id: id) else {
-                // La RLS ne rend que les séries des enfants de ce compte : une
-                // série devinée ne rend rien, et c'est « introuvable », comme le
-                // `notFound()` du web.
-                throw OverlearnRequestFailure(errorKey: "error.notFound")
-            }
-            async let state = self.gateway.sessionState(id: id)
-            async let exercises = self.gateway.exercises(
-                levelCode: session.levelCode ?? "",
-                subjectCode: session.subjectCode,
-                textId: session.textId,
-                types: practiceTypes(kind: session.kind, hasText: session.textId != nil),
-                locale: self.locale)
-            self.series = PracticeSeries(
-                session: session, state: try await state, exercises: try await exercises)
+            self.series = try await self.gateway.practiceSeries(id: id, locale: self.locale)
         }
         guard read, let series else {
-            stage = .failed(errorKey ?? OverlearnErrorKeys.generic)
+            /*
+              UNE SÉRIE REFUSÉE EST UNE SÉRIE INTROUVABLE, PAS UN PROFIL PERDU.
+
+              La fonction refuse par `OL010` la série d'une autre famille comme
+              une série inexistante — c'est voulu, on ne distingue pas les deux.
+              Mais `childIsGone` lit ce même code pour renvoyer à « qui joue ? » :
+              sans cette traduction, une série devinée aurait fait sortir
+              l'enfant de son profil. L'écran dit donc « introuvable », comme le
+              `notFound()` du web.
+            */
+            let key = errorKey == "error.OL010" ? "error.notFound" : errorKey
+            stage = .failed(key ?? OverlearnErrorKeys.generic)
             return
         }
         await showNext(in: series)
@@ -314,9 +316,9 @@ public final class ChildStore {
         }
         guard called, let outcome else { return }
 
-        // L'état est RELU : c'est lui qui dit si la question est réglée, et non
-        // l'arithmétique du retour.
-        guard let refreshed = await reloadState(for: series) else { return }
+        // LA SÉRIE EST RELUE : c'est la base qui dit si la question est réglée,
+        // et non l'arithmétique du retour.
+        guard let refreshed = await reloadSeries(for: series) else { return }
         self.series = refreshed
 
         if outcome.wasSkipped {
@@ -325,12 +327,12 @@ public final class ChildStore {
             return
         }
 
-        guard let answered = refreshed.exercise(id: exerciseId) else {
+        guard let answered = refreshed.item(id: exerciseId) else {
             await showNext(in: refreshed)
             return
         }
 
-        if refreshed.isSettled(answered) {
+        if answered.settled {
             // LA BONNE RÉPONSE EST DITE, et au même moment que l'explication.
             // Elle vient de `settled_exercise_answer`, qui ne répond que sur une
             // question déjà réglée : un essai restant, et la base rend `null`.
@@ -339,15 +341,15 @@ public final class ChildStore {
                 correctChoiceId = try await self.gateway.settledAnswer(
                     sessionId: refreshed.session.id, exerciseId: exerciseId)
             }
-            let label = answered.choices.first { $0.id == correctChoiceId }?.label
+            let label = answered.exercise.choices.first { $0.id == correctChoiceId }?.label
             stage = .feedback(
                 PracticeFeedback(
-                    exercise: answered,
+                    exercise: answered.exercise,
                     wasCorrect: outcome.isCorrect,
                     correctLabel: label,
                     hasNext: refreshed.current != nil))
         } else {
-            stage = .question(answered, triesLeft: outcome.triesLeft)
+            stage = .question(answered.exercise, triesLeft: outcome.triesLeft)
             questionShownAt = clock()
         }
     }
@@ -356,7 +358,7 @@ public final class ChildStore {
     /// il a pu changer ailleurs pendant la lecture de l'explication.
     public func continueAfterFeedback() async {
         guard let series else { return }
-        guard let refreshed = await reloadState(for: series) else { return }
+        guard let refreshed = await reloadSeries(for: series) else { return }
         self.series = refreshed
         await showNext(in: refreshed)
     }
@@ -414,7 +416,7 @@ public final class ChildStore {
     /// La suite : une question, ou la fin de série avec ses chiffres.
     private func showNext(in series: PracticeSeries) async {
         if let next = series.current, !series.session.hasEnded {
-            stage = .question(next, triesLeft: nil)
+            stage = .question(next.exercise, triesLeft: nil)
             questionShownAt = clock()
             return
         }
@@ -447,20 +449,27 @@ public final class ChildStore {
         questionShownAt = nil
     }
 
-    /// L'état relu, la série reconstruite autour. `nil` quand la lecture a
-    /// échoué : la clé est déjà posée, et l'écran garde ce qu'il montrait.
-    private func reloadState(for series: PracticeSeries) async -> PracticeSeries? {
-        var state: AttemptSessionState?
-        var session: AttemptSession?
+    /**
+     LA SÉRIE RELUE, EN ENTIER.
+
+     Les questions aussi, et pas seulement l'état : une question dépubliée
+     pendant la série sort de la liste rendue par la fonction, et l'écran doit
+     la voir sortir. Avant, les questions étaient gardées de la première
+     lecture et seul l'état était relu — l'enfant pouvait rester devant une
+     question qu'Aïda venait de retirer, jusqu'à ce que `record_attempt` la
+     saute pour lui.
+
+     `nil` quand la lecture a échoué : la clé est déjà posée, et l'écran garde
+     ce qu'il montrait.
+     */
+    private func reloadSeries(for series: PracticeSeries) async -> PracticeSeries? {
+        var fresh: PracticeSeries?
         let read = await run {
-            async let fresh = self.gateway.sessionState(id: series.session.id)
-            async let line = self.gateway.session(id: series.session.id)
-            state = try await fresh
-            session = try await line
+            fresh = try await self.gateway.practiceSeries(
+                id: series.session.id, locale: self.locale)
         }
-        guard read, let state else { return nil }
-        return PracticeSeries(
-            session: session ?? series.session, state: state, exercises: series.exercises)
+        guard read else { return nil }
+        return fresh
     }
 
     /**

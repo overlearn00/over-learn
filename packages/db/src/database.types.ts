@@ -868,6 +868,9 @@ isOneToOne: false
 "parent_pin_state":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"practice_session_view":
+{ Args: { "p_session_id": string }; Returns: Json
+                           },
 "publish_legal_document":
 { Args: { "p_id": string }; Returns: string
                            },

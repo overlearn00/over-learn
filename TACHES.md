@@ -1226,16 +1226,34 @@ application-identifier nor keychain-access-groups entitlements"`.
       supprimé** laissait l'application dans l'espace parent d'un compte
       inexistant. Trois tests le tiennent, dont « UNE DÉCONNEXION REFUSÉE SE
       DIT, au lieu de disparaître dans un try? ».
-- [ ] **PR G — la dérivation d'une série doit descendre en SQL.** Quelles
-      questions une série pose selon son `kind`, laquelle est réglée (correcte,
-      sautée, ou essais épuisés) et laquelle est en cours : ces trois règles
-      sont aujourd'hui écrites DEUX fois, dans le rendu de la page web et dans
-      `PracticeSeries.swift`. Kotlin en ferait une troisième. Les données sont
-      déjà là, dans `attempt_session_state` ; c'est la conclusion qui manque.
-      Périmètre, forme de retour proposée et tests pgTAP attendus :
-      `docs/ios/logique-a-deplacer.md`, section « PR G ». Lot suivant décidé par
-      la session de pilotage le 2026-12-09, AVANT I4, parce qu'A3 (Android) en
-      dépend. _Relevé par la session I3 pendant le lot A._
+- [x] **PR G — la dérivation d'une série est descendue en SQL** (fait le
+      2026-12-09) (branche `feat/pr-g-serie-en-sql`). Quelles questions une
+      série pose selon son `kind`, laquelle est réglée (correcte, sautée, ou
+      essais épuisés) et laquelle est en cours : ces trois règles étaient
+      écrites DEUX fois, dans le rendu de la page web et dans
+      `PracticeSeries.swift`, et Kotlin en aurait fait une troisième. Elles sont
+      maintenant dans `practice_session_view` (migration `20261209120000`), avec
+      **14 épreuves pgTAP** qui les tentent par la porte publique : la série
+      d'une autre famille, une série inventée, un brouillon, une question
+      dépubliée en cours de série, et le plafond d'`app_settings` changé sous
+      les pieds du client. Les deux clients sont dessus et ne déduisent plus
+      rien : le web fait **un** appel au lieu de trois,
+      `PracticeSeries.swift` est devenu un décodeur, et `practiceTypes`,
+      `isSettled`, `AttemptSessionState` et `AttemptItemState` ont disparu.
+      **Un défaut corrigé en passant** : la relecture après une réponse relisait
+      l'état mais gardait les questions de la première lecture, donc une
+      question dépubliée en cours de série restait affichée jusqu'à ce que
+      `record_attempt` la saute. **La migration n'est pas appliquée par cette
+      session** : le workflow de déploiement l'applique après fusion (ADR 0064).
+      Détail dans `docs/ios/logique-a-deplacer.md`, section « PR G ».
+
+- [ ] **A3 Android, partie lecteur : appeler `practice_session_view`.** La
+      fonction existe depuis PR G et rend la liste ordonnée, l'état de chaque
+      question et celle qui est en cours. Kotlin n'a donc **aucune** de ces
+      trois règles à écrire : un décodeur, et c'est tout. `attempt_session_state`
+      reste en base pour ce qu'Android en fait aujourd'hui, mais le lecteur
+      d'exercice ne doit pas être construit dessus. _Relevé par la session iOS
+      en livrant PR G, le 2026-12-09._
 
 - [ ] **I2 — LA SESSION QUI S'EFFACE TROIS MINUTES APRÈS AVOIR ÉTÉ ÉCRITE.**
       Troisième tentative de suppression de compte, le 2026-12-08 à 5:18, après

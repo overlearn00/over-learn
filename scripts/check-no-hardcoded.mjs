@@ -93,6 +93,14 @@ const NOW_ALLOWED_FILES = [
   //      pas (même raisonnement que l'ADR 0005).
   // Les dates POSÉES sur une tentative, elles, viennent toutes d'app_now.
   'supabase/migrations/20261106170200_attempts.sql',
+  // La série lue par une fonction (PR G). UN SEUL now(), et c'est la porte de
+  // publication des questions — même règle que publish_at_visibility et que le
+  // point 1 de `attempts.sql` ci-dessus : une publication est GLOBALE, et un
+  // compte de test décalé ne doit pas se faire poser une question non encore
+  // publiée. Prendre app_now ici rendrait cette fonction `security definer`
+  // plus permissive que la RLS qu'elle contourne. Aucun autre temps n'entre
+  // dans ce fichier : la série, elle, est horodatée par app_now ailleurs.
+  'supabase/migrations/20261209120000_practice_session_view.sql',
   // Abonnement (phase 2c) : `record_attempt` est redéfinie ici pour y ajouter
   // le contrôle du droit d'accès, et reprend donc la porte de publication de
   // l'exercice — même raison qu'au-dessus, une publication est globale. Le

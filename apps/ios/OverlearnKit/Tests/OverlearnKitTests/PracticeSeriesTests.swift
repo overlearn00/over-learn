@@ -4,19 +4,21 @@ import Testing
 @testable import OverlearnKit
 
 /**
- LA DÉRIVATION DE LA SÉRIE, SEULE ET SANS RÉSEAU.
+ CE QUI RESTE DE LA SÉRIE CÔTÉ CLIENT, ET CE QUI N'Y EST PLUS.
 
- `PracticeSeries` est la deuxième implémentation d'une logique qui vit déjà dans
- le rendu de `apps/web/app/enfant/serie/[id]/page.tsx`, faute d'une fonction SQL
- qui conclue (l'en-tête du fichier dit pourquoi, et le rapport de phase nomme le
- besoin). Tant qu'elle est ici, elle est tenue par cette suite : chaque test
- fixe la MÊME conclusion que le web pour les mêmes données.
+ Cette suite vérifiait une DÉRIVATION : ce qui règle une question, laquelle est
+ en cours, quels types une série pose. Ces trois conclusions sont parties en SQL
+ (`practice_session_view`, migration `20261209120000`) et sont désormais tenues
+ par les épreuves pgTAP de `supabase/tests/C5_practice_session_view.sql` — qui
+ les tentent par la porte publique, avec le rôle d'un parent, et qui peuvent
+ changer le plafond d'`app_settings` pour montrer que la conclusion suit.
 
- Ce qu'elle vérifie n'est donc pas « l'écran avance » mais « l'écran conclut
- comme la base et comme le web » : ce qui règle une question, laquelle est en
- cours, et ce qu'une série vide ou close répond.
+ Ce qui reste ici est de la PRÉSENTATION, et c'est tout ce qu'un client doit
+ faire : retrouver la question que la base a désignée, compter ce qu'il affiche,
+ et ne pas diviser par zéro. Si une épreuve de cette suite recommence un jour à
+ décider ce qui est réglé, c'est que la logique est revenue dans le client.
  */
-@Suite("Dérivation de la série")
+@Suite("La série, vue par l'écran")
 struct PracticeSeriesTests {
     private func exercise(_ id: String, type: ExerciseType = .reformulation) -> Exercise {
         Exercise(
@@ -25,206 +27,105 @@ struct PracticeSeriesTests {
             choices: [ExerciseChoice(id: "a", label: "A"), ExerciseChoice(id: "b", label: "B")])
     }
 
-    private func session(
-        kind: AttemptSessionKind = .practice, textId: String? = nil, endedAt: Date? = nil
-    ) -> AttemptSession {
-        AttemptSession(
-            id: "serie-1", childId: "enfant-1", kind: kind, subjectCode: "francais",
-            levelCode: "cm1", textId: textId, endedAt: endedAt)
+    private func item(_ id: String, settled: Bool = false) -> PracticeItem {
+        PracticeItem(
+            exercise: exercise(id), tries: settled ? 2 : 0, correct: false, skipped: false,
+            settled: settled)
     }
 
     private func series(
-        _ ids: [String], state: AttemptSessionState, kind: AttemptSessionKind = .practice,
-        endedAt: Date? = nil
+        _ items: [PracticeItem], current: String?, endedAt: Date? = nil
     ) -> PracticeSeries {
         PracticeSeries(
-            session: session(kind: kind, endedAt: endedAt), state: state,
-            exercises: ids.map { exercise($0) })
+            session: AttemptSession(
+                id: "serie-1", childId: "enfant-1", kind: .practice, subjectCode: "francais",
+                levelCode: "cm1", endedAt: endedAt),
+            maxTries: 2,
+            items: items,
+            settledCount: items.filter(\.settled).count,
+            currentExerciseId: current)
     }
 
-    // ------------------------------------------------- quelles questions, et pourquoi
+    // ------------------------------------------- la question en cours est DONNÉE
 
-    @Test("un test de positionnement ne pose QUE des questions de positionnement")
-    func placementTypes() {
-        // Sans ce filtre, le test servirait les questions d'entraînement et ne
-        // positionnerait rien : c'est la règle du web, à la ligne.
-        #expect(practiceTypes(kind: .placement, hasText: false) == [.positioning])
-        // Même avec un texte : le genre de la série l'emporte.
-        #expect(practiceTypes(kind: .placement, hasText: true) == [.positioning])
+    @Test("la question en cours est celle que la base désigne, pas la première non réglée")
+    func currentComesFromTheBase() {
+        /*
+          LE TEST QUI DIT QUE LA RÈGLE A BIEN DÉMÉNAGÉ.
+
+          Ici, la première question n'est pas réglée — et pourtant la base
+          désigne la deuxième. L'écran suit la base. Avant ce lot, il aurait
+          « corrigé » la réponse du serveur en reprenant la première, et c'est
+          exactement la divergence qu'on vient de supprimer : le jour où la
+          fonction SQL choisira autrement (un ordre, une reprise, une révision),
+          aucun client n'aura à être modifié.
+        */
+        let s = series([item("ex-1"), item("ex-2")], current: "ex-2")
+        #expect(s.current?.exercise.id == "ex-2")
     }
 
-    @Test("une série rattachée à un texte ne pose que de la compréhension")
-    func textTypes() {
-        #expect(practiceTypes(kind: .practice, hasText: true) == [.comprehension])
-    }
-
-    @Test("un entraînement ordinaire pose reformulation ET compréhension")
-    func practiceTypesDefault() {
-        #expect(practiceTypes(kind: .practice, hasText: false) == [.reformulation, .comprehension])
-    }
-
-    @Test("le positionnement n'est JAMAIS posé par un entraînement")
-    func positioningNeverLeaks() {
-        // Un exercice de positionnement dans une série d'entraînement
-        // compterait des points sur des questions qui servent à jauger.
-        #expect(practiceTypes(kind: .practice, hasText: false).contains(.positioning) == false)
-        #expect(practiceTypes(kind: .practice, hasText: true).contains(.positioning) == false)
-    }
-
-    // ------------------------------------------------------- ce qui règle une question
-
-    @Test("une question trouvée est réglée")
-    func settledWhenCorrect() {
-        let s = series(
-            ["ex-1", "ex-2"],
-            state: AttemptSessionState(
-                maxTries: 2,
-                items: [AttemptItemState(exerciseId: "ex-1", tries: 1, correct: true)]))
-        #expect(s.isSettled(exercise("ex-1")))
-        #expect(s.current?.id == "ex-2")
-    }
-
-    @Test("une question écartée est réglée, sans avoir été répondue")
-    func settledWhenSkipped() {
-        // Sauter vaut régler : la question a été retirée pendant la série, on
-        // ne la repose pas, et elle n'entre dans aucun chiffre.
-        let s = series(
-            ["ex-1", "ex-2"],
-            state: AttemptSessionState(
-                maxTries: 2,
-                items: [AttemptItemState(exerciseId: "ex-1", tries: 0, skipped: true)]))
-        #expect(s.isSettled(exercise("ex-1")))
-        #expect(s.settledCount == 1)
-    }
-
-    @Test("une question est réglée quand les essais sont épuisés, et pas avant")
-    func settledWhenTriesExhausted() {
-        let plafond = 2
-        let unEssai = series(
-            ["ex-1"],
-            state: AttemptSessionState(
-                maxTries: plafond, items: [AttemptItemState(exerciseId: "ex-1", tries: 1)]))
-        #expect(unEssai.isSettled(exercise("ex-1")) == false)
-        #expect(unEssai.current?.id == "ex-1")
-
-        let deuxEssais = series(
-            ["ex-1"],
-            state: AttemptSessionState(
-                maxTries: plafond, items: [AttemptItemState(exerciseId: "ex-1", tries: 2)]))
-        #expect(deuxEssais.isSettled(exercise("ex-1")))
-        #expect(deuxEssais.current == nil)
-    }
-
-    @Test("le plafond vient de la base : le même état conclut autrement si Aïda le change")
-    func maxTriesComesFromTheBase() {
-        let items = [AttemptItemState(exerciseId: "ex-1", tries: 2)]
-        let plafondDeux = series(
-            ["ex-1"], state: AttemptSessionState(maxTries: 2, items: items))
-        let plafondTrois = series(
-            ["ex-1"], state: AttemptSessionState(maxTries: 3, items: items))
-        // Deux essais faits : réglé sous un plafond de 2, encore ouvert sous 3.
-        // C'est la preuve qu'aucun nombre n'est écrit dans cette dérivation.
-        #expect(plafondDeux.isSettled(exercise("ex-1")))
-        #expect(plafondTrois.isSettled(exercise("ex-1")) == false)
-    }
-
-    @Test("une question jamais tentée n'est pas réglée")
-    func untouchedIsNotSettled() {
-        let s = series(["ex-1"], state: AttemptSessionState(maxTries: 2, items: []))
-        #expect(s.isSettled(exercise("ex-1")) == false)
-        #expect(s.current?.id == "ex-1")
-    }
-
-    // ------------------------------------------------------------ laquelle est en cours
-
-    @Test("la question en cours est la PREMIÈRE non réglée, dans l'ordre de la base")
-    func currentIsFirstUnsettled() {
-        // ex-1 trouvée, ex-2 encore ouverte, ex-3 déjà écartée : c'est ex-2 —
-        // et surtout pas ex-3, que l'ordre d'arrivée mettrait en dernier.
-        let s = series(
-            ["ex-1", "ex-2", "ex-3"],
-            state: AttemptSessionState(
-                maxTries: 2,
-                items: [
-                    AttemptItemState(exerciseId: "ex-1", tries: 1, correct: true),
-                    AttemptItemState(exerciseId: "ex-3", skipped: true),
-                ]))
-        #expect(s.current?.id == "ex-2")
-        #expect(s.settledCount == 2)
-        #expect(s.total == 3)
-        #expect(s.isOver == false)
-    }
-
-    @Test("tout réglé : plus de question en cours, la série est finie")
-    func seriesOverWhenAllSettled() {
-        let s = series(
-            ["ex-1", "ex-2"],
-            state: AttemptSessionState(
-                maxTries: 2,
-                items: [
-                    AttemptItemState(exerciseId: "ex-1", correct: true),
-                    AttemptItemState(exerciseId: "ex-2", tries: 2),
-                ]))
+    @Test("une question en cours inconnue de la liste ne fait rien apparaître")
+    func unknownCurrentIsIgnored() {
+        // Une question dépubliée entre deux lectures : la base peut nommer un
+        // identifiant que la liste ne porte plus. L'écran passe à la fin de
+        // série plutôt que d'afficher une question qu'il n'a pas.
+        let s = series([item("ex-1", settled: true)], current: "ex-9")
         #expect(s.current == nil)
+        #expect(s.isOver)
+    }
+
+    @Test("aucune question en cours : la série est finie")
+    func noCurrentMeansOver() {
+        let s = series([item("ex-1", settled: true)], current: nil)
         #expect(s.isOver)
         #expect(s.progress == 1)
     }
 
-    @Test("une série close en base est finie, même s'il restait des questions")
+    @Test("une série close est finie, même s'il restait une question à poser")
     func closedSessionIsOver() {
         // « Terminer » au milieu d'une série mène au même écran de fin : la
-        // ligne porte une date, et c'est elle qui tranche, pas le compte des
-        // questions restantes.
+        // ligne porte une date, et c'est elle qui tranche.
         let s = series(
-            ["ex-1", "ex-2"], state: AttemptSessionState(maxTries: 2, items: []),
+            [item("ex-1"), item("ex-2")], current: "ex-1",
             endedAt: Date(timeIntervalSince1970: 1_000))
-        #expect(s.current?.id == "ex-1")
         #expect(s.isOver)
+    }
+
+    // ------------------------------------------------------ ce que l'écran compte
+
+    @Test("l'avancement compte les questions affichées")
+    func progressCountsWhatIsShown() {
+        let s = series(
+            [item("ex-1", settled: true), item("ex-2", settled: true), item("ex-3")],
+            current: "ex-3")
+        #expect(s.total == 3)
+        #expect(s.settledCount == 2)
+        #expect(s.progress > 0.66 && s.progress < 0.67)
     }
 
     @Test("une série sans question ne divise pas par zéro")
     func emptySeries() {
-        let s = series([], state: AttemptSessionState(maxTries: 2, items: []))
+        let s = series([], current: nil)
         #expect(s.total == 0)
         #expect(s.progress == 0)
         #expect(s.current == nil)
         #expect(s.isOver)
     }
 
-    @Test("un état qui parle d'une question absente de la série ne la fait pas apparaître")
-    func foreignItemIsIgnored() {
-        // `attempt_session_state` rend les lignes de la série ; une question
-        // dépubliée depuis peut y figurer sans être dans la liste lue. Elle ne
-        // doit ni s'ajouter au total ni compter comme réglée.
-        let s = series(
-            ["ex-1"],
-            state: AttemptSessionState(
-                maxTries: 2,
-                items: [
-                    AttemptItemState(exerciseId: "ex-1", correct: true),
-                    AttemptItemState(exerciseId: "ex-parti", correct: true),
-                ]))
-        #expect(s.total == 1)
-        #expect(s.settledCount == 1)
+    @Test("une question se retrouve par son identifiant, pour le retour sur la réponse")
+    func itemById() {
+        // C'est ainsi que l'écran retrouve CELLE qu'on vient de quitter :
+        // l'état relu désigne déjà la suivante.
+        let s = series([item("ex-1", settled: true), item("ex-2")], current: "ex-2")
+        #expect(s.item(id: "ex-1")?.settled == true)
+        #expect(s.item(id: "absente") == nil)
     }
 
-    @Test("la barre d'avancement suit l'état de la base")
-    func progressFollowsState() {
-        let s = series(
-            ["ex-1", "ex-2", "ex-3", "ex-4"],
-            state: AttemptSessionState(
-                maxTries: 2,
-                items: [
-                    AttemptItemState(exerciseId: "ex-1", correct: true),
-                    AttemptItemState(exerciseId: "ex-2", tries: 2),
-                ]))
-        #expect(s.progress == 0.5)
-    }
-
-    @Test("une question est retrouvée par son identifiant, pour le retour sur la réponse")
-    func lookupById() {
-        let s = series(["ex-1", "ex-2"], state: AttemptSessionState(maxTries: 2, items: []))
-        #expect(s.exercise(id: "ex-2")?.prompt == "Consigne ex-2")
-        #expect(s.exercise(id: "ex-absent") == nil)
+    @Test("le plafond est porté par la série, jamais écrit dans l'écran")
+    func maxTriesIsCarried() {
+        // L'écran l'affiche (« il te reste 1 essai »), il ne le décide pas :
+        // c'est `app_settings`, par la fonction SQL.
+        let s = series([item("ex-1")], current: "ex-1")
+        #expect(s.maxTries == 2)
     }
 }

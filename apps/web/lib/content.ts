@@ -281,3 +281,114 @@ export async function getExercise(
 
   return data ? localizeExercise(data, locale) : null;
 }
+
+/**
+ * UNE SÉRIE, VUE PAR LA BASE.
+ *
+ * Avant, cet écran posait trois questions à la base — la série, son état, la
+ * liste des exercices — puis en TIRAIT les conclusions : quelles questions la
+ * série pose selon son `kind`, laquelle est réglée, laquelle est en cours. iOS
+ * tirait les mêmes conclusions de son côté, et Android allait les tirer une
+ * troisième fois.
+ *
+ * `practice_session_view` les tire une fois pour tous. Ce qui suit n'est plus
+ * qu'un décodeur : il traduit et pose la typographie — les deux seules choses
+ * qui soient vraiment l'affaire du client.
+ */
+interface RawPracticeItem {
+  id: string;
+  position: number;
+  type: ExerciseType;
+  subject_code: string;
+  text_id: string | null;
+  texts: { slug: string } | null;
+  content: unknown;
+  tries: number;
+  correct: boolean;
+  skipped: boolean;
+  settled: boolean;
+}
+
+interface RawPracticeView {
+  session: {
+    id: string;
+    child_id: string;
+    kind: string;
+    subject_code: string | null;
+    level_code: string | null;
+    text_id: string | null;
+    started_at: string;
+    ended_at: string | null;
+  };
+  ended: boolean;
+  max_tries: number;
+  show_timer: boolean;
+  items: RawPracticeItem[];
+  settled_count: number;
+  total: number;
+  current_exercise_id: string | null;
+}
+
+export interface PracticeItem {
+  exercise: Exercise;
+  /** Les RÉPONSES, pas les lignes : un saut n'est pas un essai. */
+  tries: number;
+  correct: boolean;
+  skipped: boolean;
+  /** Bonne réponse, OU question sautée, OU essais épuisés. Conclu par la base. */
+  settled: boolean;
+}
+
+export interface PracticeSessionView {
+  session: RawPracticeView['session'];
+  ended: boolean;
+  maxTries: number;
+  showTimer: boolean;
+  items: PracticeItem[];
+  settledCount: number;
+  total: number;
+  /** La question en cours, désignée par la base. `null` sur une série close. */
+  current: PracticeItem | null;
+}
+
+export async function getPracticeSessionView(
+  client: SupabaseClient,
+  locale: Locale,
+  sessionId: string,
+): Promise<PracticeSessionView | null> {
+  // La fonction refuse la série d'une autre famille comme une série inexistante
+  // (OL010) : un refus arrive donc ici en erreur, et l'écran tombe sur la page
+  // introuvable sans jamais dire laquelle des deux c'était.
+  const { data, error } = await client.rpc('practice_session_view', {
+    p_session_id: sessionId,
+  });
+
+  if (error || !data) return null;
+
+  const raw = data as unknown as RawPracticeView;
+
+  const items = raw.items
+    .map((item): PracticeItem | null => {
+      // La vue rend la question dans la forme de la table : le décodeur qui
+      // sert aux autres lectures sert aussi ici.
+      const exercise = localizeExercise(item, locale);
+
+      // Une question sans contenu dans aucune langue n'est pas affichable : elle
+      // sort de la série plutôt que d'y faire un trou muet.
+      return exercise ? { exercise, ...item } : null;
+    })
+    .filter((item): item is PracticeItem => item !== null);
+
+  return {
+    session: raw.session,
+    ended: raw.ended,
+    maxTries: raw.max_tries,
+    showTimer: raw.show_timer,
+    items,
+    settledCount: raw.settled_count,
+    total: raw.total,
+    // Une recherche d'identifiant, PAS une déduction : c'est la base qui a
+    // désigné la question en cours.
+    current: items.find((item) => item.exercise.id === raw.current_exercise_id) ?? null,
+  };
+}

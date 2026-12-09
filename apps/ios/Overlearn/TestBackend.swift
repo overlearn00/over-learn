@@ -473,14 +473,41 @@
             }
         }
 
-        func sessionState(id: String) async throws -> AttemptSessionState {
+        /**
+         LA SÉRIE, COMME `practice_session_view` LA RENDRAIT.
+
+         Le filtre de type, l'état de chaque question et la désignation de celle
+         qui est en cours sont tenus ICI, du côté « serveur » de l'imitation —
+         là où la vraie fonction les tient. L'app, elle, ne conclut plus rien :
+         si cette imitation concluait autrement, les captures montreraient un
+         écran que la base ne produit pas.
+        */
+        func practiceSeries(id: String, locale: OverlearnLocale) async throws -> PracticeSeries {
             lock.withLock {
-                AttemptSessionState(
-                    ended: ended, maxTries: Self.maxTries, showTimer: false,
-                    items: reponses.map { (cle, valeur) in
-                        AttemptItemState(
-                            exerciseId: cle, tries: valeur.tries, correct: valeur.correct)
-                    })
+                let types: [ExerciseType] =
+                    kind == .placement ? [.positioning] : [.reformulation, .comprehension]
+                let items = questions
+                    .filter { types.contains($0.type) }
+                    .filter { subject == nil || $0.subjectCode == subject }
+                    .map { question -> PracticeItem in
+                        let etat = reponses[question.id] ?? (tries: 0, correct: false)
+                        return PracticeItem(
+                            exercise: question,
+                            tries: etat.tries,
+                            correct: etat.correct,
+                            skipped: false,
+                            settled: etat.correct || etat.tries >= Self.maxTries)
+                    }
+                let current = ended ? nil : items.first { !$0.settled }?.exercise.id
+                return PracticeSeries(
+                    session: AttemptSession(
+                        id: id, childId: "11111111-1111-1111-1111-111111111111", kind: kind,
+                        subjectCode: subject, levelCode: "cm1",
+                        endedAt: ended ? Date(timeIntervalSince1970: 1_800_000_000) : nil),
+                    maxTries: Self.maxTries,
+                    items: items,
+                    settledCount: items.filter(\.settled).count,
+                    currentExerciseId: current)
             }
         }
 
