@@ -9,13 +9,7 @@ import { FormStatus } from '@/components/ui';
 import { getActiveSubjects } from '@/lib/content';
 import { subjectTone } from '@/lib/subject-tone';
 import { getPage } from '@/lib/i18n';
-import {
-  getAvatarState,
-  getChildMetrics,
-  getChildStreak,
-  getLastActivity,
-  listChildBadges,
-} from '@/lib/resources';
+import { getChildMetrics, getChildStreak, getLastActivity, listChildBadges } from '@/lib/resources';
 import { listChildren, requireUnlockedParent } from '@/lib/session';
 import { pageMetadata } from '@/lib/metadata';
 import { formatDate } from '@over-learn/i18n';
@@ -62,21 +56,25 @@ export default async function ParentAreaPage({
 
   // Une lecture par enfant et par source, en parallèle : une famille a peu
   // d'enfants, et chaque source est déjà une fonction en base.
+  //
+  // L'AVATAR N'EN FAIT PLUS PARTIE (lot J) : `children_for_device` le rend avec
+  // le profil, choix et table des formes compris. Cette page appelait
+  // `getAvatarState` par enfant, qui lit le catalogue entier d'`avatar_items`
+  // ET le message du jour — un message que la carte du parent n'affiche pas.
+  // Trois lectures par enfant pour une image, remplacées par zéro.
   const overviews = await Promise.all(
     children.map(async (child) => {
-      const [metrics, streak, badges, lastActivity, avatar] = await Promise.all([
+      const [metrics, streak, badges, lastActivity] = await Promise.all([
         getChildMetrics(client, child.id),
         getChildStreak(client, child.id),
         listChildBadges(client, locale, child.id),
         getLastActivity(client, child.id),
-        getAvatarState(client, child.id),
       ]);
       return {
         child,
         metrics,
         streak,
         lastActivity,
-        avatar,
         recentBadges: badges.filter((badge) => badge.earned).slice(0, 3),
       };
     }),
@@ -120,11 +118,19 @@ export default async function ParentAreaPage({
         />
       ) : (
         <ul className="ol-child-cards">
-          {overviews.map(({ child, metrics, streak, lastActivity, avatar, recentBadges }) => (
+          {overviews.map(({ child, metrics, streak, lastActivity, recentBadges }) => (
             <li key={child.id}>
               <article className="ol-child-card">
                 <header className="ol-child-card__head">
-                  <Avatar choice={avatar.choice} shapes={avatar.shapes} size="small" />
+                  {/* Le couple vient de `children_for_device` : `choice` est le
+                      choix de l'enfant, `shapes` la table des formes des
+                      pièces publiées qu'il porte. Sans avatar, les deux sont
+                      vides et le composant dessine son défaut. */}
+                  <Avatar
+                    choice={child.avatar ?? {}}
+                    shapes={child.avatar_shapes ?? {}}
+                    size="small"
+                  />
                   <div>
                     <h2 className="ol-card-title">{child.first_name}</h2>
                     <p className="ol-card-meta">

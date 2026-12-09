@@ -1,6 +1,7 @@
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import type { SupabaseClient } from '@over-learn/db';
+import type { AvatarChoice } from '@/components/avatar';
 import { getServerClient } from '@/lib/supabase';
 import {
   ACTIVE_CHILD_COOKIE,
@@ -232,6 +233,16 @@ export interface ChildProfile {
   first_name: string;
   level_code: string;
   level_label: string;
+  /**
+   * L'avatar, tel que la base le rend (lot J) : le CHOIX et la TABLE DES
+   * FORMES, c'est-à-dire exactement les deux paramètres de `<Avatar />`.
+   *
+   * `null` quand l'enfant n'a pas encore composé d'avatar — le cas le plus
+   * fréquent au premier lancement. La carte affiche alors l'avatar par défaut,
+   * sans rien calculer.
+   */
+  avatar: AvatarChoice | null;
+  avatar_shapes: Record<string, string> | null;
 }
 
 /** Ce que `children_for_device()` et `child_for_device()` rendent, par profil. */
@@ -241,6 +252,15 @@ export interface DeviceChild {
   level_code: string;
   level_label: Record<string, string> | null;
   reading_preferences: unknown;
+  /** Catégorie -> clé de pièce (`children.avatar`), ou `null`. */
+  avatar: Record<string, string> | null;
+  /**
+   * Clé de pièce -> clé de forme, pour les pièces PORTÉES et PUBLIÉES, ou
+   * `null`. La restriction au publié est faite en base : une pièce qu'Aïda a
+   * retirée n'a plus de forme, donc ne se dessine plus — et c'est la base qui
+   * en décide, pas un filtre recopié dans chaque client.
+   */
+  avatar_shapes: Record<string, string> | null;
 }
 
 /**
@@ -257,6 +277,10 @@ export function toChildProfile(row: DeviceChild, locale: string): ChildProfile {
     first_name: row.first_name,
     level_code: row.level_code,
     level_label: row.level_label?.[locale] ?? row.level_label?.fr ?? row.level_code,
+    // Rendus tels quels : ce sont des CLÉS, pas du texte à traduire ni une
+    // couleur à résoudre. Le dessin est l'affaire du composant.
+    avatar: (row.avatar ?? null) as AvatarChoice | null,
+    avatar_shapes: row.avatar_shapes ?? null,
   };
 }
 
