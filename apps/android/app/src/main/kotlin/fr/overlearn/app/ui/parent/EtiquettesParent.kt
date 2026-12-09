@@ -55,6 +55,14 @@ public object EtiquettesParent {
     public const val REGLAGES_CODE: String = "parent.reglages.code"
     public const val THEME_TITRE: String = "parent.theme.titre"
     public const val DECONNEXION: String = "parent.deconnexion"
+
+    // Les licences des polices embarquées (OFL), affichées dans l'application.
+    public const val LICENCES_OUVRIR: String = "parent.licences.ouvrir"
+    public const val LICENCES: String = "parent.licences"
+
+    /** Un texte de licence, par le nom de sa famille, normalisé pour UiAutomator. */
+    public fun licence(famille: String): String =
+        "parent.licence." + famille.lowercase().replace(" ", "")
     public fun theme(mode: fr.overlearn.app.donnees.ModeDeTheme): String =
         "parent.theme.${mode.cle}"
     public const val ABONNEMENT: String = "parent.abonnement"

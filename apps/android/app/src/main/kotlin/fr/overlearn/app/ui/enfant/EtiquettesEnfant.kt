@@ -50,4 +50,61 @@ public object EtiquettesEnfant {
     public const val SERIE_POSITIONNEMENT_SANS_EFFET: String = "serie.positionnementSansEffet"
     public const val SERIE_RETOUR_ACCUEIL: String = "serie.retourAccueil"
     public fun choix(id: String): String = "serie.choix.$id"
+
+    // ----------------------------------------- l'onglet « Cours » (A4)
+
+    public const val COURS: String = "cours"
+    public const val COURS_FERMER: String = "cours.fermer"
+    public const val COURS_VIDE: String = "cours.vide"
+    public const val COURS_REPRENDRE: String = "cours.reprendre"
+    public const val COURS_AVANCEMENT: String = "cours.avancement"
+    public const val COURS_FILTRE_TOUT: String = "cours.filtre.tout"
+    public const val COURS_FILTRE_TEXTES: String = "cours.filtre.textes"
+    public const val COURS_FILTRE_LECONS: String = "cours.filtre.lecons"
+    public const val COURS_MATIERE_TOUT: String = "cours.matiere.tout"
+    public fun coursMatiere(code: String): String = "cours.matiere.$code"
+
+    /**
+     * UNE RESSOURCE PAR SON IDENTIFIANT COMPOSÉ (`text:<uuid>`), parce qu'un
+     * texte et une leçon peuvent porter le même UUID : ce sont deux tables.
+     */
+    public fun ressource(id: String): String = "cours.ressource.$id"
+
+    // ---------------------------------------------------- le lecteur (A4)
+
+    public const val LECTURE: String = "lecture"
+    public const val LECTURE_FERMER: String = "lecture.fermer"
+    public const val LECTURE_COMPTEUR: String = "lecture.compteur"
+    public const val LECTURE_SECTION: String = "lecture.section"
+    public const val LECTURE_TEXTE: String = "lecture.texte"
+    public const val LECTURE_SUIVANTE: String = "lecture.suivante"
+    public const val LECTURE_PRECEDENTE: String = "lecture.precedente"
+    public const val LECTURE_REGLAGES: String = "lecture.reglages"
+    public const val LECTURE_FIN: String = "lecture.fin"
+
+    /**
+     * LA COUPURE DE PARAGRAPHE PORTE UNE ÉTIQUETTE, et c'est volontaire : le
+     * défaut relevé en recette iOS (« longtemps.Au rayon ») ne se voit pas dans
+     * un test qui ne lit que du texte. Un test instrumenté compte ces
+     * séparateurs, donc une régression se voit sans relire une capture.
+     */
+    public const val LECTURE_COUPURE: String = "lecture.coupure"
+
+    /** Un mot touchable, par son RANG parmi les mots (les blancs n'en ont pas). */
+    public fun mot(rang: Int): String = "lecture.mot.$rang"
+
+    public const val REGLAGES: String = "lecture.confort"
+    public const val REGLAGES_FERMER: String = "lecture.confort.fermer"
+    public const val REGLAGE_TAILLE_MOINS: String = "lecture.confort.taille.moins"
+    public const val REGLAGE_TAILLE_PLUS: String = "lecture.confort.taille.plus"
+    public const val REGLAGE_INTERLIGNE_MOINS: String = "lecture.confort.interligne.moins"
+    public const val REGLAGE_INTERLIGNE_PLUS: String = "lecture.confort.interligne.plus"
+    public const val REGLAGE_LETTRES_MOINS: String = "lecture.confort.lettres.moins"
+    public const val REGLAGE_LETTRES_PLUS: String = "lecture.confort.lettres.plus"
+    public const val REGLAGE_VITESSE_MOINS: String = "lecture.confort.vitesse.moins"
+    public const val REGLAGE_VITESSE_PLUS: String = "lecture.confort.vitesse.plus"
+    public const val REGLAGE_POLICE: String = "lecture.confort.police"
+    public const val REGLAGE_POLICE_DYS: String = "lecture.confort.police.dys"
+
+    public const val COURS_OUVRIR: String = "enfant.cours.ouvrir"
 }

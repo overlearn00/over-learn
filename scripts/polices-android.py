@@ -49,10 +49,41 @@ SOURCE = RACINE / "apps/web/app/fonts"
 CIBLE = RACINE / "apps/android/app/src/main/res/font"
 
 # Le nom d'un fichier de `res/` ne tolère que [a-z0-9_].
+#
+# LES DEUX POLICES DE CONFORT ONT REJOINT LA LISTE AVEC L'ÉCRAN QUI LES EMPLOIE
+# (lot A4, 2026-12-09). Elles étaient une dette écrite dans `Polices.kt` :
+# embarquer 230 Kio pour un écran qui n'existait pas aurait alourdi l'APK sans
+# rien donner à personne. Atkinson Hyperlegible et OpenDyslexic ne sont pas
+# VARIABLES : elles arrivent en deux fichiers, régulier et gras, et chaque
+# graisse est un fichier `res/font` distinct.
 POLICES = {
     "fraunces-400-700-latin": "overlearn_fraunces.ttf",
     "lexend-400-700-latin": "overlearn_lexend.ttf",
+    "atkinson-hyperlegible-400-latin": "overlearn_atkinson.ttf",
+    "atkinson-hyperlegible-700-latin": "overlearn_atkinson_bold.ttf",
+    "opendyslexic-400-latin": "overlearn_opendyslexic.ttf",
+    "opendyslexic-700-latin": "overlearn_opendyslexic_bold.ttf",
 }
+
+# LE CORPUS N'EST PAS LE MÊME POUR TOUTES. Fraunces et Lexend écrivent
+# l'INTERFACE : un carré vide dans un bouton serait un défaut d'application.
+# Atkinson et OpenDyslexic n'écrivent que le CORPS D'UN TEXTE de lecture, et
+# l'enfant peut en changer d'un geste ; Android, pour un caractère absent, prend
+# le glyphe dans la police système plutôt que d'afficher un carré. On vérifie
+# donc qu'elles couvrent le français courant, et non chaque signe que l'interface
+# peut écrire.
+POLICES_D_INTERFACE = {"fraunces-400-700-latin", "lexend-400-700-latin"}
+
+# De quoi écrire du français : lettres, accents, ponctuation, chiffres, et les
+# signes typographiques que `Typography.kt` pose sur ces pages.
+FRANCAIS_COURANT = (
+    "abcdefghijklmnopqrstuvwxyz"
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+    "0123456789"
+    "àâäçéèêëîïôöùûüÿœæÀÂÄÇÉÈÊËÎÏÔÖÙÛÜŸŒÆ"
+    " .,;:!?'\"()[]-–—…«»‘’“”%€/+="
+    "\u202f\u00a0"
+)
 
 
 def points_du_corpus() -> set[int]:
@@ -68,21 +99,40 @@ def points_du_corpus() -> set[int]:
 def main() -> None:
     CIBLE.mkdir(parents=True, exist_ok=True)
     attendus = points_du_corpus()
+    francais = {ord(c) for c in FRANCAIS_COURANT} - {0x09, 0x0A, 0x0D}
     for nom, fichier in POLICES.items():
         police = TTFont(SOURCE / f"{nom}.woff2")
         police.flavor = None  # c'est ce seul réglage qui fait écrire un TTF
         destination = CIBLE / fichier
         police.save(destination)
 
-        manquants = sorted(attendus - set(police.getBestCmap()))
+        interface = nom in POLICES_D_INTERFACE
+        exiges = attendus if interface else francais
+        manquants = sorted(exiges - set(police.getBestCmap()))
         if manquants:
             details = " ".join(f"U+{c:04X}({chr(c)})" for c in manquants[:20])
-            sys.exit(f"{nom} ne couvre pas le corpus : {len(manquants)} manquants — {details}")
+            if interface:
+                # L'INTERFACE NE SE DISCUTE PAS : un carré vide dans un bouton
+                # est un défaut d'application, et personne ne peut en changer.
+                sys.exit(f"{nom} ne couvre pas le corpus : {len(manquants)} manquants — {details}")
+            # UNE POLICE DE LECTURE QUI A DES TROUS RESTE PROPOSABLE, et le
+            # trou est ÉCRIT ici plutôt que découvert à l'écran. Atkinson
+            # Hyperlegible n'a ni Ÿ ni espace fine insécable (U+202F) : Android
+            # prend alors le glyphe dans la police système, caractère par
+            # caractère, et le mot reste lisible. Refuser la police entière pour
+            # deux signes priverait un enfant dys d'un réglage qui l'aide
+            # beaucoup plus que ces deux signes ne le gênent.
+            print(f"  ATTENTION — {nom} : {len(manquants)} signe(s) absent(s), "
+                  f"rendus par la police système — {details}")
 
-        axes = {a.axisTag: (a.minValue, a.defaultValue, a.maxValue) for a in police["fvar"].axes}
+        axes = (
+            {a.axisTag: (a.minValue, a.defaultValue, a.maxValue) for a in police["fvar"].axes}
+            if "fvar" in police
+            else "graisse fixe"
+        )
         print(f"{fichier} : {destination.stat().st_size // 1024} Kio, "
               f"{len(police.getBestCmap())} caractères, axes {axes}")
-    print("Corpus couvert en entier par les deux familles.")
+    print("Corpus de l'interface couvert ; polices de lecture : français courant couvert.")
 
 
 if __name__ == "__main__":

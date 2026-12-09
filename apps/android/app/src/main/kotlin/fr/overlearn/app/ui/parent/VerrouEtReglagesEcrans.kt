@@ -26,6 +26,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.material3.Card
+import androidx.compose.ui.platform.LocalContext
 import fr.overlearn.app.donnees.ModeDeTheme
 import fr.overlearn.app.i18n.texte
 import fr.overlearn.app.ui.composants.BoutonPrincipal
@@ -34,10 +36,15 @@ import fr.overlearn.app.ui.composants.ChampDeTexte
 import fr.overlearn.app.ui.composants.ContenuDeBoite
 import fr.overlearn.app.ui.composants.Encart
 import fr.overlearn.app.ui.composants.LienSecondaire
+import fr.overlearn.app.ui.theme.LICENCES_DE_POLICES
+import fr.overlearn.app.ui.theme.familleDe
+import fr.overlearn.app.ui.theme.texteDeLaLicence
+import fr.overlearn.designtokens.OverLearnFontFamily
 import fr.overlearn.core.parent.EtatDAcces
 import fr.overlearn.core.parent.EtatDuCodeParental
 import fr.overlearn.core.parent.EtatDuCompte
 import fr.overlearn.core.parent.LangueDeLApplication
+import fr.overlearn.designtokens.OverLearnComponent
 import fr.overlearn.designtokens.OverLearnSize
 import fr.overlearn.designtokens.OverLearnSpace
 
@@ -170,6 +177,8 @@ public fun ReglagesEcran(
     onTheme: (ModeDeTheme) -> Unit,
     onChangerLeCode: () -> Unit,
     onSupprimerLeCompte: () -> Unit,
+    /** Ouvrir les licences des polices embarquées : l'OFL l'exige. */
+    onLicences: () -> Unit,
     onDeconnexion: () -> Unit,
 ) {
     var nom by remember(compte.nomAffiche) { mutableStateOf(compte.nomAffiche.orEmpty()) }
@@ -278,11 +287,72 @@ public fun ReglagesEcran(
             etiquetteDeTest = EtiquettesParent.SUPPRESSION_OUVRIR,
         )
 
+        /*
+          LES LICENCES SONT DANS L'ESPACE PARENT, ET PAS DANS LE MODE ENFANT :
+          c'est une mention légale, elle s'adresse à l'adulte. Elle est hors de
+          la section « danger » — afficher une licence ne supprime rien.
+        */
+        Text(text = texte("licences.menu"), style = MaterialTheme.typography.titleMedium)
+        LienSecondaire(
+            libelle = texte("licences.title"),
+            onClick = onLicences,
+            etiquetteDeTest = EtiquettesParent.LICENCES_OUVRIR,
+        )
+
         LienSecondaire(
             libelle = texte("common.signOut"),
             onClick = onDeconnexion,
             etiquetteDeTest = EtiquettesParent.DECONNEXION,
         )
+    }
+}
+
+/**
+ * LES LICENCES DES POLICES, LISIBLES DANS L'APPLICATION.
+ *
+ * L'OFL demande que le texte accompagne la fonte « in each copy » : l'APK est
+ * une copie, les quatre textes sont donc dans `res/raw` et cet écran les
+ * montre. Un lien vers un site n'aurait pas suffi — il ne voyage pas avec le
+ * paquet, et une page qui disparaît emporterait la licence.
+ *
+ * LE TEXTE DE LICENCE N'EST PAS TRADUIT : sa version opposable est celle de
+ * l'auteur. Le titre, l'intro et le nom de la famille, eux, viennent de
+ * `ui_strings` comme tout le reste.
+ *
+ * Il est rendu en MONOSPACE parce qu'il est écrit pour l'être : l'OFL aligne
+ * ses paragraphes à la colonne, et une police proportionnelle en casse la
+ * mise en page. C'est le même choix qu'iOS (`OverLearnTypography.fontMono`).
+ */
+@Composable
+public fun LicencesEcran() {
+    val contexte = LocalContext.current
+    CadreDEcran(
+        titre = texte("licences.title"),
+        intro = texte("licences.intro"),
+        etiquette = EtiquettesParent.LICENCES,
+    ) {
+        LICENCES_DE_POLICES.forEach { licence ->
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(OverLearnComponent.cardPadding),
+                    verticalArrangement = Arrangement.spacedBy(OverLearnSpace.stackSm),
+                ) {
+                    Text(
+                        text = licence.famille,
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Text(
+                        text = texteDeLaLicence(contexte, licence),
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontFamily = familleDe(OverLearnFontFamily.SYSTEMMONOSPACED),
+                        ),
+                        modifier = Modifier.testTag(EtiquettesParent.licence(licence.famille)),
+                    )
+                }
+            }
+        }
     }
 }
 

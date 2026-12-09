@@ -1,12 +1,20 @@
 package fr.overlearn.app.donnees
 
 import fr.overlearn.core.enfant.ChiffresDeLEnfant
+import fr.overlearn.core.enfant.ConfortDeLecture
+import fr.overlearn.core.enfant.EntreeDeBibliotheque
 import fr.overlearn.core.enfant.ExerciceDuJour
 import fr.overlearn.core.enfant.LigneDExercice
+import fr.overlearn.core.enfant.LigneDeBibliotheque
+import fr.overlearn.core.enfant.LigneDeConfort
+import fr.overlearn.core.enfant.LigneDePage
+import fr.overlearn.core.enfant.LigneDeProfilDeLecture
 import fr.overlearn.core.enfant.Matiere
+import fr.overlearn.core.enfant.PageDeRessource
 import fr.overlearn.core.enfant.ResultatDeTentative
 import fr.overlearn.core.enfant.SerieDEntrainement
 import fr.overlearn.core.enfant.TypeDExercice
+import fr.overlearn.core.enfant.TypeDeRessource
 import fr.overlearn.core.enfant.VueDeSerie
 import fr.overlearn.core.i18n.OverlearnLocale
 import fr.overlearn.core.parent.EtatDAcces
@@ -76,6 +84,53 @@ public interface PasserelleEnfant {
     /** Clore la série. La date de fin est posée par la base, sur l'heure
      *  applicative. */
     public suspend fun cloreLaSerie(idDeLaSerie: String)
+
+    // ----------------------------------------------------------- la lecture
+
+    /**
+     * La bibliothèque de l'enfant : la liste, filtrée PAR LA BASE, avec
+     * l'avancement déjà joint.
+     */
+    public suspend fun bibliotheque(
+        idDeLEnfant: String,
+        type: TypeDeRessource?,
+        codeDeMatiere: String?,
+        locale: OverlearnLocale,
+    ): List<EntreeDeBibliotheque>
+
+    /** Les lectures à reprendre, dans l'ordre que la base décide. */
+    public suspend fun reprendreLaLecture(
+        idDeLEnfant: String,
+        locale: OverlearnLocale,
+    ): List<EntreeDeBibliotheque>
+
+    /** Les pages d'une ressource, DÉCOUPÉES PAR LA BASE. */
+    public suspend fun pages(
+        type: TypeDeRessource,
+        idDeLaRessource: String,
+        locale: OverlearnLocale,
+    ): List<PageDeRessource>
+
+    /** Le confort de lecture enregistré sur le profil de l'enfant. */
+    public suspend fun confortDeLecture(idDeLEnfant: String): ConfortDeLecture
+
+    /**
+     * Enregistrer le confort demandé, et rendre CE QUE LA BASE A RETENU — ou
+     * `null` quand elle n'a touché aucune ligne.
+     */
+    public suspend fun enregistrerLeConfort(
+        idDeLEnfant: String,
+        confort: ConfortDeLecture,
+    ): ConfortDeLecture?
+
+    /** Noter la page atteinte. */
+    public suspend fun noterLaPage(
+        idDeLEnfant: String,
+        type: TypeDeRessource,
+        idDeLaRessource: String,
+        page: Int,
+        locale: OverlearnLocale,
+    )
 }
 
 public class PasserelleEnfantSupabase(
@@ -282,6 +337,154 @@ public class PasserelleEnfantSupabase(
                     mapOf(
                         "p_session_id" to JsonPrimitive(idDeLaSerie),
                         "p_result" to JsonObject(emptyMap()),
+                    ),
+                ),
+            )
+        }
+    }
+
+    // ------------------------------------------------------------- la lecture
+
+    /**
+     * LES FILTRES PARTENT EN ARGUMENTS, ET LA BASE FILTRE.
+     *
+     * `child_library` compose la liste des deux tables, la trie et joint
+     * l'avancement. Filtrer après coup sur l'appareil reviendrait à transporter
+     * la bibliothèque entière pour en jeter la moitié, et à trier deux fois —
+     * une fois bien, une fois autrement.
+     */
+    override suspend fun bibliotheque(
+        idDeLEnfant: String,
+        type: TypeDeRessource?,
+        codeDeMatiere: String?,
+        locale: OverlearnLocale,
+    ): List<EntreeDeBibliotheque> = appel("child_library") {
+        client.postgrest.rpc(
+            "child_library",
+            JsonObject(
+                mapOf(
+                    "p_child_id" to JsonPrimitive(idDeLEnfant),
+                    "p_subject_code" to (codeDeMatiere?.let(::JsonPrimitive) ?: JsonNull),
+                    "p_resource_type" to (type?.code?.let(::JsonPrimitive) ?: JsonNull),
+                    "p_lang" to JsonPrimitive(locale.code),
+                ),
+            ),
+        ).decodeList<LigneDeBibliotheque>().mapNotNull { it.localisee(locale) }
+    }
+
+    /**
+     * `resume_reading` rend MOINS de colonnes que `child_library` : ni résumé,
+     * ni niveau, ni « terminé ». Les champs absents prennent donc leur défaut à
+     * la lecture — ils ne sont pas devinés : la bande « Reprendre » n'affiche
+     * que le titre et l'avancement, et le reste vient de la bibliothèque quand
+     * l'enfant y revient.
+     */
+    override suspend fun reprendreLaLecture(
+        idDeLEnfant: String,
+        locale: OverlearnLocale,
+    ): List<EntreeDeBibliotheque> = appel("resume_reading") {
+        client.postgrest.rpc(
+            "resume_reading",
+            JsonObject(mapOf("p_child_id" to JsonPrimitive(idDeLEnfant))),
+        ).decodeList<LigneDeBibliotheque>().mapNotNull { it.localisee(locale) }
+    }
+
+    /**
+     * LE DÉCOUPAGE EN PAGES EST CELUI DE LA BASE, et le numéro de page aussi :
+     * c'est la condition pour que « page 2 sur 3 » désigne le même passage sur
+     * le web, sur iOS et ici. Aucun texte n'est coupé dans ce fichier.
+     */
+    override suspend fun pages(
+        type: TypeDeRessource,
+        idDeLaRessource: String,
+        locale: OverlearnLocale,
+    ): List<PageDeRessource> = appel("resource_pages") {
+        client.postgrest.rpc(
+            "resource_pages",
+            JsonObject(
+                mapOf(
+                    "p_resource_type" to JsonPrimitive(type.code),
+                    "p_resource_id" to JsonPrimitive(idDeLaRessource),
+                    "p_lang" to JsonPrimitive(locale.code),
+                ),
+            ),
+        ).decodeList<LigneDePage>().map { it.localisee(locale) }
+    }
+
+    /**
+     * UNE COLONNE, ET RIEN D'AUTRE : cet écran n'a pas besoin du prénom ni du
+     * niveau, et ne doit donc pas les rapporter. La RLS vérifie la filiation ;
+     * une ligne absente laisse le confort par défaut, parce qu'un enfant qui
+     * n'a jamais rien réglé doit quand même pouvoir lire.
+     */
+    override suspend fun confortDeLecture(idDeLEnfant: String): ConfortDeLecture =
+        appel("children.reading_preferences") {
+            client.from("children").select(Columns.list("reading_preferences")) {
+                filter { eq("id", idDeLEnfant) }
+                limit(1)
+            }.decodeList<LigneDeProfilDeLecture>()
+                .firstOrNull()?.confort?.confort() ?: ConfortDeLecture.DEFAUT
+        }
+
+    /**
+     * ON ENVOIE LA VALEUR DEMANDÉE, ET ON AFFICHE CELLE QUI REVIENT.
+     *
+     * `set_reading_preferences` ramène un nombre hors bornes et refuse une
+     * police hors liste (ADR 0059), puis rend la ligne telle qu'elle est
+     * désormais stockée. Lire ce retour, c'est la seule façon de montrer à
+     * l'enfant ce qui a VRAIMENT été retenu sans réécrire les bornes ici — ce
+     * serait la troisième écriture de la même règle, après le web et iOS.
+     *
+     * LE THÈME N'EST PAS TRANSMIS, comme sur iOS : un argument absent laisse sa
+     * clé où elle est, et l'apparence ne doit pas changer au milieu d'une
+     * lecture.
+     *
+     * Un `null` n'est pas une erreur : la fonction rend `null` quand elle n'a
+     * touché aucune ligne — enfant d'un autre compte, identifiant inventé —
+     * sans dire lequel des deux, et le client n'a alors rien à afficher de
+     * nouveau.
+     */
+    override suspend fun enregistrerLeConfort(
+        idDeLEnfant: String,
+        confort: ConfortDeLecture,
+    ): ConfortDeLecture? = appel("set_reading_preferences") {
+        client.postgrest.rpc(
+            "set_reading_preferences",
+            JsonObject(
+                mapOf(
+                    "p_child_id" to JsonPrimitive(idDeLEnfant),
+                    "p_size" to JsonPrimitive(confort.taille),
+                    "p_line" to JsonPrimitive(confort.interligne),
+                    "p_letter" to JsonPrimitive(confort.lettres),
+                    "p_rate" to JsonPrimitive(confort.vitesse),
+                    "p_font" to JsonPrimitive(confort.police.code),
+                ),
+            ),
+        ).decodeAs<LigneDeConfort?>()?.confort()
+    }
+
+    /**
+     * NOTER LA PAGE ATTEINTE. Tout le travail est en base : elle vérifie la
+     * filiation, borne la page sur la ressource et tient le compte des pages
+     * vues. Le client ne compte rien.
+     */
+    override suspend fun noterLaPage(
+        idDeLEnfant: String,
+        type: TypeDeRessource,
+        idDeLaRessource: String,
+        page: Int,
+        locale: OverlearnLocale,
+    ) {
+        appel("record_reading_progress") {
+            client.postgrest.rpc(
+                "record_reading_progress",
+                JsonObject(
+                    mapOf(
+                        "p_child_id" to JsonPrimitive(idDeLEnfant),
+                        "p_resource_type" to JsonPrimitive(type.code),
+                        "p_resource_id" to JsonPrimitive(idDeLaRessource),
+                        "p_page" to JsonPrimitive(maxOf(1, page)),
+                        "p_lang" to JsonPrimitive(locale.code),
                     ),
                 ),
             )

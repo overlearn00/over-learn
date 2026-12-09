@@ -176,10 +176,56 @@ class EnfantTest {
         for (surface in listOf(SurfaceEnfant.CHOIX_DE_MATIERE, SurfaceEnfant.AIDE)) {
             assertEquals(EffetDuRetour.REVENIR_A_L_ACCUEIL, EffetDuRetour.depuis(surface))
         }
-        // Et aucune surface ne produit autre chose que ces deux effets.
+
+        // LA LECTURE EST LA SEULE SURFACE QUI A UN PARENT AUTRE QUE L'ACCUEIL :
+        // depuis une ressource ouverte, le retour ramène à la BIBLIOTHÈQUE. Un
+        // enfant qui ferme un texte en ouvre souvent un autre ; le renvoyer à
+        // l'accueil lui ferait refaire deux gestes.
+        assertEquals(EffetDuRetour.REVENIR_AUX_COURS, EffetDuRetour.depuis(SurfaceEnfant.LECTURE))
+        assertEquals(EffetDuRetour.REVENIR_A_L_ACCUEIL, EffetDuRetour.depuis(SurfaceEnfant.COURS))
+
+        // ET L'ARRIÈRE-PLAN RESTE LE PRIVILÈGE DE L'ACCUEIL. C'est la forme
+        // utile de la règle : partout ailleurs, le retour mène à un écran du
+        // mode enfant, donc aucune surface ne fait sortir.
+        for (surface in SurfaceEnfant.entries) {
+            val effet = EffetDuRetour.depuis(surface)
+            if (surface == SurfaceEnfant.ACCUEIL) {
+                assertEquals(EffetDuRetour.METTRE_EN_ARRIERE_PLAN, effet)
+            } else {
+                assertTrue(
+                    effet == EffetDuRetour.REVENIR_A_L_ACCUEIL ||
+                        effet == EffetDuRetour.REVENIR_AUX_COURS,
+                    "La surface $surface sort du mode enfant au retour arrière.",
+                )
+            }
+        }
+    }
+
+    @Test
+    fun la_lecture_passe_devant_la_bibliotheque_et_l_aide_devant_tout() {
+        // La liste reste ouverte DERRIÈRE la ressource : le retour y ramène.
         assertEquals(
-            setOf(EffetDuRetour.METTRE_EN_ARRIERE_PLAN, EffetDuRetour.REVENIR_A_L_ACCUEIL),
-            SurfaceEnfant.entries.map { EffetDuRetour.depuis(it) }.toSet(),
+            SurfaceEnfant.LECTURE,
+            SurfaceEnfant.depuis(
+                aideOuverte = false,
+                choixOuvert = false,
+                coursOuverts = true,
+                lectureOuverte = true,
+            ),
+        )
+        assertEquals(
+            SurfaceEnfant.COURS,
+            SurfaceEnfant.depuis(aideOuverte = false, choixOuvert = false, coursOuverts = true),
+        )
+        // Un enfant qui a besoin du 119 ne doit pas avoir à finir sa page.
+        assertEquals(
+            SurfaceEnfant.AIDE,
+            SurfaceEnfant.depuis(
+                aideOuverte = true,
+                choixOuvert = false,
+                coursOuverts = true,
+                lectureOuverte = true,
+            ),
         )
     }
 }
