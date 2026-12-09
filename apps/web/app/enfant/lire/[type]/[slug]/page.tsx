@@ -15,12 +15,7 @@ import { readPreferences } from '@/lib/reading';
 import { internalPath } from '@/lib/safe-next';
 import { signedMediaUrl } from '@/lib/media';
 import { getAppSettingBool } from '@/lib/reference';
-import {
-  getAvatarState,
-  getResourceBySlug,
-  getResourcePages,
-  resourceTypeOfSegment,
-} from '@/lib/resources';
+import { getAvatarState, getResourceBySlug, resourceTypeOfSegment } from '@/lib/resources';
 import {
   childEntryPath,
   getActiveChild,
@@ -68,8 +63,11 @@ export default async function ReadResourcePage({
   const resource = await getResourceBySlug(client, locale, type, slug);
   if (!resource) notFound();
 
-  const [pages, subjects, avatar, definitionsEnabled] = await Promise.all([
-    getResourcePages(client, locale, type, resource.id),
+  // Les pages viennent AVEC la fiche depuis le lot H : un seul appel pour un
+  // écran, et la jointure `media` n'est plus faite ici.
+  const pages = resource.pages;
+
+  const [subjects, avatar, definitionsEnabled] = await Promise.all([
     getActiveSubjects(client, locale),
     getAvatarState(client, child.id),
     getAppSettingBool(client, 'reading_word_definitions_enabled', false),

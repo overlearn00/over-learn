@@ -68,6 +68,12 @@ const ALLOWED_PATHS = [
 /** Le seul fichier où now() est légitime dans un calcul : la définition d'app_now. */
 const NOW_ALLOWED_FILES = [
   'supabase/migrations/20261106090400_app_time.sql',
+  // Fiche d'une ressource (lot H) : la fenêtre de publication y est posée pour
+  // la même raison que dans publish_at_visibility, et c'est la MÊME règle, pas
+  // une nouvelle. Une publication est GLOBALE : si elle suivait app_now, un
+  // compte de test décalé lirait un texte qu'Aïda n'a pas encore publié — et
+  // verrait son illustration. Le raisonnement est écrit dans le fichier.
+  'supabase/migrations/20261209170000_resource_detail.sql',
   // Redéfinition d'app_now (contrôle de l'appelant) : même exception, et elle
   // doit rester explicite — chaque nouvelle définition se déclare ici.
   'supabase/migrations/20261106120100_app_now_caller_check.sql',

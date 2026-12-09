@@ -913,6 +913,9 @@ isOneToOne: false
 "reset_test_family":
 { Args: { "p_parent_id": string }; Returns: Json
                            },
+"resource_detail":
+{ Args: { "p_lang"?: string,"p_resource_type": string,"p_slug": string }; Returns: Json
+                           },
 "resource_pages":
 { Args: { "p_lang"?: string,"p_resource_id": string,"p_resource_type": string }; Returns: Json
                            },
