@@ -7,6 +7,7 @@ import fr.overlearn.app.donnees.PasserelleEnfant
 import fr.overlearn.app.donnees.RefusDuServeur
 import fr.overlearn.core.enfant.ConfortDeLecture
 import fr.overlearn.core.enfant.EntreeDeBibliotheque
+import fr.overlearn.core.enfant.IllustrationDeRessource
 import fr.overlearn.core.enfant.PageDeRessource
 import fr.overlearn.core.enfant.TypeDeRessource
 import fr.overlearn.core.i18n.OverlearnLocale
@@ -30,6 +31,17 @@ public data class RessourceOuverte(
     val pages: List<PageDeRessource>,
     val page: Int,
     /**
+     * Ce que la base DIT de l'illustration : un chemin et une description, ou
+     * `null` — le cas normal, qui n'est pas une erreur.
+     */
+    val illustration: IllustrationDeRessource? = null,
+    /**
+     * Où en est son chargement. SÉPARÉ de [illustration] parce que « la base en
+     * annonce une » et « l'appareil l'a obtenue » sont deux faits différents, et
+     * que l'écran doit pouvoir dire le second sans mentir sur le premier.
+     */
+    val image: EtatDIllustration = EtatDIllustration.Aucune,
+    /**
      * Les pages déjà notées PENDANT CETTE VISITE. On ne réécrit pas la même
      * page à chaque aller-retour ; la base, elle, garde le compte.
      */
@@ -39,6 +51,45 @@ public data class RessourceOuverte(
     val courante: PageDeRessource? get() = pages.getOrNull(page - 1)
     val premiere: Boolean get() = page <= 1
     val derniere: Boolean get() = page >= total
+}
+
+/**
+ * LES QUATRE ÉTATS D'UNE ILLUSTRATION, ET AUCUN QUI MENTE.
+ *
+ * [Aucune] : la base n'en annonce pas, ou la FICHE de l'image n'est pas
+ * publiée. C'est le cas le plus fréquent, et l'écran ne montre rien — sans
+ * réserver de place, sans cadre vide, sans « image indisponible ».
+ *
+ * [Chargement] : l'adresse est demandée, les octets arrivent. LE TEXTE EST
+ * DÉJÀ LISIBLE pendant ce temps : l'image ne retient pas la lecture.
+ *
+ * [Affichee] : les octets sont là, EN MÉMOIRE SEULEMENT.
+ *
+ * [Echec] : le réseau a lâché, ou la signature a été refusée. L'écran retombe
+ * alors sur le même rendu qu'[Aucune], et c'est tout le sens du lot H — le
+ * texte reste lisible, l'image disparaît. Un échec d'image n'est PAS une
+ * erreur d'écran et ne pose donc aucune clé de message : un enfant à qui l'on
+ * dirait « quelque chose n'a pas fonctionné » croirait avoir cassé le texte
+ * qui est pourtant là devant lui. C'est la décision prise sur iOS
+ * (`ReadingStore.IllustrationState`), et les deux clients se comportent pareil.
+ */
+public sealed interface EtatDIllustration {
+    public data object Aucune : EtatDIllustration
+    public data object Chargement : EtatDIllustration
+
+    /**
+     * LES OCTETS, PAS UNE ADRESSE NI UN FICHIER. Une classe ordinaire et non
+     * une `data class` : l'égalité d'un `ByteArray` est celle de la référence,
+     * et c'est exactement ce qu'il faut ici — l'écran redessine quand les
+     * octets CHANGENT, pas quand deux images se trouvent identiques.
+     */
+    public class Affichee(public val octets: ByteArray) : EtatDIllustration
+
+    public data object Echec : EtatDIllustration
+
+    /** Les octets à dessiner, s'il y en a. Les trois autres cas rendent `null`. */
+    public val octetsOuRien: ByteArray?
+        get() = (this as? Affichee)?.octets
 }
 
 /**
@@ -134,19 +185,82 @@ public class LectureViewModel(
     public fun ouvrirLaRessource(entree: EntreeDeBibliotheque) {
         viewModelScope.launch {
             val ouverte = appel {
-                val pages = passerelle.pages(entree.type, entree.idDeLaRessource, locale)
+                /*
+                  UN SEUL APPEL POUR UN ÉCRAN (lot H).
+
+                  `resource_detail` rend les pages ET l'illustration. Les
+                  demander séparément aurait fait deux allers-retours pour un
+                  écran, et surtout deux occasions de désaccord : les pages
+                  d'une version et l'image d'une autre, si Aïda publie entre
+                  les deux appels.
+                */
+                val fiche = passerelle.fiche(entree.type, entree.slug, locale)
                 // Une ressource sans page n'est pas lisible : on le dit, au
-                // lieu d'ouvrir un écran vide avec « Page 1 sur 1 ».
-                if (pages.isEmpty()) {
+                // lieu d'ouvrir un écran vide avec « Page 1 sur 1 ». Une
+                // ressource introuvable (`null`) tombe dans le même cas.
+                if (fiche == null || fiche.pages.isEmpty()) {
                     _etat.update { it.copy(cleDErreur = "error.notFound") }
                     return@appel
                 }
-                val depart = entree.dernierePage.coerceIn(1, pages.size)
+                val depart = entree.dernierePage.coerceIn(1, fiche.pages.size)
                 _etat.update {
-                    it.copy(ouverte = RessourceOuverte(entree, pages, depart))
+                    it.copy(
+                        ouverte = RessourceOuverte(
+                            entree = entree,
+                            pages = fiche.pages,
+                            page = depart,
+                            illustration = fiche.illustration,
+                            // « La base en annonce une » suffit pour entrer en
+                            // chargement ; sans annonce, l'état reste Aucune et
+                            // l'écran ne réserve rien.
+                            image = if (fiche.illustration == null) {
+                                EtatDIllustration.Aucune
+                            } else {
+                                EtatDIllustration.Chargement
+                            },
+                        ),
+                    )
                 }
             }
-            if (ouverte) noterLaPage()
+            if (ouverte) {
+                noterLaPage()
+                chargerLIllustration()
+            }
+        }
+    }
+
+    /**
+     * CHARGER L'ILLUSTRATION — APRÈS que le texte est à l'écran, et HORS d'[appel].
+     *
+     * Hors d'[appel] pour deux raisons, et chacune se voit à l'usage : [appel]
+     * pose `enCoursDAppel`, donc une image chargée dedans ferait clignoter
+     * l'écran et bloquerait le tourner de page ; et [appel] pose `cleDErreur`,
+     * c'est-à-dire un bandeau d'erreur en travers d'un écran dont le TEXTE est
+     * déjà lisible.
+     *
+     * L'ÉCHEC EST DONC SILENCIEUX, et c'est voulu : il se rend exactement comme
+     * une absence d'illustration.
+     */
+    public suspend fun chargerLIllustration() {
+        val annoncee = _etat.value.ouverte?.illustration ?: return
+        try {
+            val octets = passerelle.octetsDIllustration(annoncee.chemin)
+            poserLImage(annoncee, EtatDIllustration.Affichee(octets))
+        } catch (annulation: CancellationException) {
+            throw annulation
+        } catch (ignore: RefusDuServeur) {
+            poserLImage(annoncee, EtatDIllustration.Echec)
+        }
+    }
+
+    /**
+     * L'ÉCRAN A PU CHANGER DE RESSOURCE PENDANT LE CHARGEMENT : on ne colle pas
+     * l'image d'un texte sur un autre. Le chemin annoncé sert de laissez-passer.
+     */
+    private fun poserLImage(annoncee: IllustrationDeRessource, image: EtatDIllustration) {
+        _etat.update { etat ->
+            val ouverte = etat.ouverte
+            if (ouverte?.illustration != annoncee) etat else etat.copy(ouverte = ouverte.copy(image = image))
         }
     }
 

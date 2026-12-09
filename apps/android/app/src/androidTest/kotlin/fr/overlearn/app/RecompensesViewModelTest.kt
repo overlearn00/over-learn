@@ -13,7 +13,7 @@ import fr.overlearn.core.enfant.ExerciceDuJour
 import fr.overlearn.core.enfant.Matiere
 import fr.overlearn.core.parent.EtatDAcces
 import fr.overlearn.core.enfant.MessageDAvatar
-import fr.overlearn.core.enfant.PageDeRessource
+import fr.overlearn.core.enfant.FicheDeRessource
 import fr.overlearn.core.enfant.PieceDAvatar
 import fr.overlearn.core.enfant.QuestionARevoir
 import fr.overlearn.core.enfant.ResultatDeTentative
@@ -145,11 +145,14 @@ class RecompensesViewModelTest {
             locale: OverlearnLocale,
         ): List<EntreeDeBibliotheque> = jamais("reprendreLaLecture")
 
-        override suspend fun pages(
+        override suspend fun fiche(
             type: TypeDeRessource,
-            idDeLaRessource: String,
+            slug: String,
             locale: OverlearnLocale,
-        ): List<PageDeRessource> = jamais("pages")
+        ): FicheDeRessource? = jamais("fiche")
+
+        override suspend fun octetsDIllustration(chemin: String): ByteArray =
+            jamais("octetsDIllustration")
 
         override suspend fun confortDeLecture(idDeLEnfant: String): ConfortDeLecture =
             jamais("confortDeLecture")
