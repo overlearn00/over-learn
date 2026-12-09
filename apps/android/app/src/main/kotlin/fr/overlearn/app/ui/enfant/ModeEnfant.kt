@@ -86,6 +86,30 @@ public fun ModeEnfantComplet(
         mutableStateOf(DemarrageDeSerie("practice", null))
     }
 
+    /*
+      L'IDENTIFIANT DE LA SÉRIE EN COURS — ET POURQUOI IL VIT ICI.
+
+      Une recréation de l'activité — le passage en thème sombre, une rotation,
+      le retour après que le système a tué l'application — recompose l'écran de
+      série à neuf, alors que le modèle, lui, survit. Si l'écran rouvrait une
+      série à chaque fois, l'enfant qui tourne son téléphone au milieu d'une
+      série en ouvrirait une DEUXIÈME en base, perdrait ses réponses et
+      recommencerait à la question 1. On retient donc l'identifiant, et on
+      REPREND la série : la base redit où en est l'enfant.
+
+      Il est remis à zéro EXACTEMENT là où un geste demande une série neuve —
+      la carte du jour, une matière choisie — et nulle part ailleurs. Le
+      déduire de la composition ne suffisait pas : deux séries demandées avec
+      les mêmes paramètres ne se distinguent pas, et la seconde rouvrait la
+      première, déjà terminée. Vu le 2026-12-09 sur l'émulateur.
+    */
+    var idDeLaSerie by rememberSaveable { mutableStateOf<String?>(null) }
+    val demanderUneSerie: (String, String?) -> Unit = { genre, matiere ->
+        demarrage = DemarrageDeSerie(genre, matiere)
+        idDeLaSerie = null
+        serieOuverte = true
+    }
+
     val surface = SurfaceEnfant.depuis(aideOuverte, etat.choixOuvert, serieOuverte)
     val activite = LocalContext.current as? Activity
 
@@ -106,6 +130,7 @@ public fun ModeEnfantComplet(
 
     val fermerLaSerie: () -> Unit = {
         serieOuverte = false
+        idDeLaSerie = null
         modele.fermerLeChoix()
         // L'accueil est RELU : l'exercice du jour vient peut-être d'être fait.
         modele.chargerLAccueil()
@@ -118,7 +143,10 @@ public fun ModeEnfantComplet(
                 // Quitter une série la REFERME : une série laissée ouverte
                 // compte encore le temps passé. Le retour ne fait pas sortir du
                 // mode enfant pour autant (ADR 0072) : il ramène à l'accueil.
-                if (surface == SurfaceEnfant.SERIE) serieOuverte = false
+                if (surface == SurfaceEnfant.SERIE) {
+                    serieOuverte = false
+                    idDeLaSerie = null
+                }
                 modele.fermerLeChoix()
             }
             // `moveTaskToBack(true)` et non `finish()` : voir l'en-tête.
@@ -134,16 +162,15 @@ public fun ModeEnfantComplet(
             idDeLEnfant = enfant.id,
             locale = OverlearnLocale.resolve(langue),
             demarrage = demarrage,
+            idDeLaSerie = idDeLaSerie,
+            onSerieOuverte = { id -> idDeLaSerie = id },
             onRetourAccueil = fermerLaSerie,
         )
 
         SurfaceEnfant.CHOIX_DE_MATIERE -> ChoixDeMatiereEcran(
             etat = etat,
             onFermer = modele::fermerLeChoix,
-            onCommencer = { genre, matiere ->
-                demarrage = DemarrageDeSerie(genre, matiere)
-                serieOuverte = true
-            },
+            onCommencer = demanderUneSerie,
         )
 
         SurfaceEnfant.ACCUEIL -> AccueilEnfantEcran(
@@ -151,10 +178,7 @@ public fun ModeEnfantComplet(
             niveau = enfant.niveau(langue),
             etat = etat,
             onEntrainement = modele::ouvrirLeChoix,
-            onCommencerLaSerie = { matiere ->
-                demarrage = DemarrageDeSerie("practice", matiere)
-                serieOuverte = true
-            },
+            onCommencerLaSerie = { matiere -> demanderUneSerie("practice", matiere) },
             onAide = { aideOuverte = true },
             onSortir = { porteDuCode = true },
         )
@@ -213,6 +237,11 @@ private val SAUVEGARDE_DU_DEMARRAGE: Saver<DemarrageDeSerie, Any> = listSaver(
  * elle. `ouvrir` ne part qu'UNE FOIS par démarrage — sans cela, une recomposition
  * ouvrirait une deuxième série en base, et l'enfant en aurait deux ouvertes
  * pour un seul geste.
+ *
+ * UNE SÉRIE SE REPREND, ELLE NE SE REFAIT PAS : `idDeLaSerie` vaut `null`
+ * quand l'enfant vient de demander une série, et porte son identifiant une
+ * fois la base l'ayant ouverte. Le premier cas ouvre, le second reprend. La
+ * décision de l'oublier appartient au mode enfant, pas à cet écran.
  */
 @Composable
 private fun SerieComplete(
@@ -220,6 +249,8 @@ private fun SerieComplete(
     idDeLEnfant: String,
     locale: OverlearnLocale,
     demarrage: DemarrageDeSerie,
+    idDeLaSerie: String?,
+    onSerieOuverte: (String) -> Unit,
     onRetourAccueil: () -> Unit,
 ) {
     val modele: SerieViewModel = viewModel(
@@ -227,7 +258,16 @@ private fun SerieComplete(
     )
     val etat by modele.etat.collectAsStateWithLifecycle()
 
-    LaunchedEffect(demarrage) { modele.ouvrir(demarrage.genre, demarrage.codeDeMatiere) }
+    val idEnCours = etat.serie?.session?.id
+    LaunchedEffect(idEnCours) { if (idEnCours != null) onSerieOuverte(idEnCours) }
+
+    LaunchedEffect(demarrage) {
+        if (idDeLaSerie == null) {
+            modele.ouvrir(demarrage.genre, demarrage.codeDeMatiere)
+        } else {
+            modele.reprendre(idDeLaSerie)
+        }
+    }
 
     SerieEcran(
         etat = etat,

@@ -380,6 +380,38 @@ centre_de() {
 hauteur_ecran="$(adb shell wm size | sed -n 's/.*: *[0-9]*x\([0-9]*\).*/\1/p' | tr -d '\r')"
 : "${hauteur_ecran:=2400}"
 
+# LE CLAVIER CACHE LA MOITIÉ DE L'ÉCRAN, ET LES GESTES AVEC.
+#
+# Un `input swipe` qui part d'une ordonnée située sous le clavier ouvert est
+# reçu par le clavier, pas par la liste : la colonne ne défile pas d'un pixel,
+# et les éléments plus bas restent ABSENTS du vidage — Compose ne publie pas
+# ce qui n'est pas composé. On a cru, le 2026-12-09, que l'application ne
+# proposait que quatre niveaux scolaires ; elle les propose tous, mais les
+# suivants étaient derrière le clavier.
+#
+# ESC (111) ne referme pas toujours le clavier sur cet AVD. On vérifie donc
+# auprès du service, et on insiste avec RETOUR (4) tant qu'il est montré.
+fermer_le_clavier() {
+  local essai
+  for essai in 1 2 3; do
+    if ! adb shell dumpsys input_method 2>/dev/null | grep -q 'mInputShown=true'; then
+      return 0
+    fi
+    adb shell input keyevent 4 >/dev/null 2>&1 || true
+    sleep 1
+  done
+}
+
+# Le geste part des deux tiers de l'écran et monte jusqu'au tiers : au-dessus
+# du clavier même ouvert, et dans la zone qui défile quelle que soit la taille
+# de l'appareil.
+defiler_vers_le_bas() {
+  local depart arrivee
+  depart=$(( hauteur_ecran * 2 / 3 ))
+  arrivee=$(( hauteur_ecran / 3 ))
+  adb shell input swipe 540 "$depart" 540 "$arrivee" 300 >/dev/null
+}
+
 taper_sur() {
   local position y essai
   # Compose ne publie pas toujours les nœuds restés hors de l'écran : un
@@ -389,11 +421,15 @@ taper_sur() {
   # chercher en faisant défiler n'est pas un incident, et l'écrire ferait lire
   # un échec là où il n'y en a pas.
   if ! position="$(centre_de "$1" 2>/dev/null)"; then
-    for essai in 1 2 3 4 5; do
-      adb shell input swipe 540 1600 540 900 300 >/dev/null
+    fermer_le_clavier
+    for essai in 1 2 3 4 5 6 7 8; do
+      defiler_vers_le_bas
       sleep 1
-      if position="$(centre_de "$1")"; then break; fi
+      if position="$(centre_de "$1" 2>/dev/null)"; then break; fi
     done
+    if [ -z "${position:-}" ]; then
+      centre_de "$1" >/dev/null || true
+    fi
   fi
   if [ -z "${position:-}" ]; then return 1; fi
   y="${position##* }"
@@ -403,7 +439,7 @@ taper_sur() {
   # message, aucun effet. Vu le 2026-12-09 sur « Ajouter un premier enfant ».
   for essai in 1 2 3 4 5; do
     if [ "$y" -lt "$hauteur_ecran" ]; then break; fi
-    adb shell input swipe 540 1600 540 900 300 >/dev/null
+    defiler_vers_le_bas
     sleep 1
     if ! position="$(centre_de "$1")"; then return 1; fi
     y="${position##* }"
@@ -484,6 +520,7 @@ premier_niveau() {
 # oblige à relancer dix minutes pour le savoir.
 tous_les_niveaux() {
   local vidage
+  fermer_le_clavier
   vidage="$(command adb -s "$appareil" exec-out uiautomator dump /dev/tty 2>/dev/null || true)"
   printf '%s' "$vidage" | tr '>' '\n' |
     sed -n 's/.*resource-id="\(parent\.niveau\.[a-z0-9]*\)".*/\1/p'
@@ -806,11 +843,29 @@ parcours_de_serie() {
     return 1
   fi
   echo '  question réglée : verdict et explication.'
-  capturer_du_lot a3b 'serie-retour'
+  # LE RETOUR SE CAPTURE EN CLAIR SEULEMENT, ET CE N'EST PAS UN OUBLI.
+  # Changer de thème recrée l'activité, et la série REPREND là où la base dit
+  # qu'elle en est : sur la question suivante, pas sur le verdict qu'on vient
+  # de lire. Une capture « sombre » du retour montrerait donc autre chose que
+  # son nom. On prend donc le thème sombre juste après, sous le nom de ce qu'il
+  # montre vraiment : la reprise.
+  if [ "$lot" = a3b ]; then
+    capturer "$lot-serie-retour-clair"
+    nuit yes
+    capturer "$lot-serie-reprise-sombre"
+    nuit no
+  fi
 
-  # ARRÊTER EN COURS DE ROUTE MÈNE AU MÊME ÉCRAN DE FIN.
-  taper_sur 'serie.suivant'
-  sleep 2
+  # LA QUESTION SUIVANTE, PUIS LA FIN. Les captures en thème sombre recréent
+  # l'activité : l'écran revient alors sur la question en cours, et le bouton
+  # « Question suivante » n'est plus là — c'est la reprise qui a joué, et c'est
+  # le comportement voulu.
+  if centre_de 'serie.suivant' >/dev/null 2>&1; then
+    taper_sur 'serie.suivant'
+    sleep 2
+  elif centre_de 'serie.consigne' >/dev/null 2>&1; then
+    echo '  la série a repris sur la question en cours.'
+  fi
   if centre_de 'serie.terminer' >/dev/null 2>&1; then
     taper_sur 'serie.terminer'
     sleep 2
@@ -874,10 +929,16 @@ capturer_du_lot a3b 'choix-de-matiere'
 offre="$(premiere_offre)"
 if [ -n "$offre" ]; then
   taper_sur "$offre" || true
-  if centre_de 'serie' >/dev/null 2>&1; then
+  if centre_de 'serie.consigne' >/dev/null 2>&1; then
     echo "  série ouverte depuis « $offre »."
     parcours_de_serie || exit 1
     serie_vue=oui
+  elif centre_de 'erreur' >/dev/null 2>&1; then
+    # LA MATIÈRE EST PROPOSÉE MAIS N'OUVRE RIEN : le dire, et revenir par le
+    # chemin que l'enfant a sous les yeux plutôt que par un retour arrière.
+    echo "  « $offre » est proposée mais n'ouvre aucune question."
+    capturer_du_lot a3b 'serie-sans-question'
+    taper_sur 'serie.retourAccueil'
   else
     echo "  « $offre » n'est pas jouable (aucune question publiée à ce niveau)."
   fi

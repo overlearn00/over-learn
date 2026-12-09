@@ -10,7 +10,7 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
 ## En cours
 
 - [x] **A3b Android — lecteur d'exercice** (fait le 2026-12-09) (branche
-      `claude/android-a3b-lecteur`, brief recopié dans
+      `claude/android-a3b-lecteur`, PR #63, brief recopié dans
       `docs/brief-a3b-android.md`). La série se lit par
       `practice_session_view` : Kotlin ne choisit pas les types de questions,
       ne conclut pas qu'une question est réglée et ne cherche pas la question
@@ -21,12 +21,16 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       réponse lue par `settled_exercise_answer` (un `null` est un cas normal),
       le saut porté par la base (`p_skip_if_unpublished`), et la fin de série
       avec les chiffres de `child_metrics`.
-      **Non prouvé sur l'appareil** : le lecteur lui-même. En Recette, les
-      seules questions publiées sont au niveau **4e**, et l'application ne
-      propose que CP, CE1, CE2 et CM1 (`school_levels.is_active`) — aucun
-      enfant ne peut donc ouvrir une série. La recette le dit à chaque
-      exécution au lieu de passer sous silence. Couvert par 16 tests `:core` et
-      13 tests Compose.
+      **Une série se reprend, elle ne se refait pas** : une recréation de
+      l'activité (thème sombre, rotation, mort du processus) rouvrait une
+      DEUXIÈME série en base et renvoyait l'enfant à la question 1. Le mode
+      enfant retient l'identifiant de la série et appelle `reprendre` ; il ne
+      l'oublie qu'au moment où un geste demande une série neuve.
+      Recette complète sur l'émulateur avec un enfant **en Quatrième**, seul
+      niveau qui a des questions publiées en Recette : série du jour et série
+      par matière jouées jusqu'à l'écran de fin, captures claires et sombres
+      dans `docs/screens/android/a3b/`. 85 tests `:core`, 50 tests Compose.
+
 - [ ] **Correctif PR G — l'ordre des questions ne se tire plus au sort**
       (branche `fix/pr-g-ordre-des-questions`, PR #64). **En attente d'audit.**
       `practice_session_view` départageait par `id`, c'est-à-dire par un
