@@ -1,0 +1,16 @@
+# Copier en `local.properties` (non versionné) et remplir.
+#
+# `sdk.dir` est écrit par Android Studio au premier ouvrage du projet ; il
+# porte un chemin de machine, d'où le fait que ce fichier ne soit pas versionné.
+sdk.dir=/Users/VOTRE-NOM/Library/Android/sdk
+
+# Le JDK du DÉMON Gradle. Sur un poste avec Android Studio, le JBR fourni est le
+# bon choix : AGP ne connaît ni le JDK 26 d'un Homebrew récent ni le JDK 19
+# d'Oracle. La version de COMPILATION, elle, est versionnée (`jvmToolchain(17)`).
+org.gradle.java.home=/Applications/Android Studio.app/Contents/jbr/Contents/Home
+
+# L'ENVIRONNEMENT. Ni l'un ni l'autre n'est un secret — la clé publiable est
+# déjà dans le navigateur de chaque visiteur du site. La clé `service_role`,
+# elle, N'A RIEN À FAIRE ICI, ni dans aucun fichier d'un appareil.
+overlearn.supabaseUrl=https://VOTRE-PROJET.supabase.co
+overlearn.supabasePublishableKey=VOTRE-CLE-PUBLIABLE

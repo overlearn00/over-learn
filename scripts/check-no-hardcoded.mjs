@@ -30,6 +30,14 @@ const IGNORED_DIRS = new Set([
   '.build',
   '.swiftpm',
   'DerivedData',
+  // Sorties de Gradle. `build/` porte les rapports HTML de JUnit, qui ont leur
+  // propre feuille de style — avec des couleurs en dur, des `px` et des
+  // `padding-left`. Les juger reviendrait à faire échouer la barrière sur le
+  // style d'un outil, et seulement chez qui vient de lancer les tests : la CI,
+  // elle, part d'une copie neuve et ne les verrait jamais. Aucun fichier
+  // versionné ne vit sous `build/` ni sous `.gradle/`.
+  'build',
+  '.gradle',
 ]);
 
 /** tokens.json EST la source des couleurs : c'est le seul endroit où un hex est légitime. */
@@ -43,6 +51,12 @@ const ALLOWED_PATHS = [
   // celles de la MAQUETTE d'Aïda (390 px), et les exprimer en tokens du produit
   // laisserait croire que ce cadre fait partie du produit.
   'apps/web/e2e-screens/screens-design-v1.spec.ts',
+  // Un LIEN SYMBOLIQUE vers `packages/design-tokens/generated/Tokens.kt`
+  // (ADR 0067). Le dossier `generated/` est déjà écarté par IGNORED_DIRS, mais
+  // le parcours suit les liens : sans cette ligne, la barrière jugerait le
+  // fichier de tokens LUI-MÊME — c'est-à-dire la source légitime de toutes les
+  // couleurs — et échouerait sur six cents `Color(0x…)`.
+  'apps/android/app/src/main/kotlin/fr/overlearn/app/tokens/Tokens.kt',
 ];
 
 /** Le seul fichier où now() est légitime dans un calcul : la définition d'app_now. */
@@ -217,6 +231,57 @@ const RULES = [
       /text-align\s*:\s*justify|font-style\s*:\s*italic|fontStyle\s*:\s*'italic'|text-transform\s*:\s*uppercase|textTransform\s*:\s*'uppercase'/,
     message:
       'règle dys de la charte : ni texte justifié, ni italique, ni capitales (charte v2, « à éviter »)',
+  },
+  // ---------------------------------------------------------------------------
+  // LES MÊMES RÈGLES, EN KOTLIN (ADR 0073).
+  //
+  // Les quatre règles ci-dessus ne déclaraient que `.ts`, `.tsx`, `.css` et
+  // `.sql` : aucun fichier `.kt` n'était lu, et aucun `.swift` ne l'est encore.
+  // Le trou a été relevé en écrivant l'ADR 0073 — une barrière qui ne regarde
+  // pas le code d'un client ne protège pas ce client.
+  //
+  // Les motifs ne sont PAS les mêmes qu'en CSS, et c'est tout le sujet :
+  // Compose n'écrit pas `#2e3457` mais `Color(0xFF2E3457)`, pas `16px` mais
+  // `16.dp`. Une règle recopiée du CSS ne verrait rien.
+  //
+  // CE QUE CES RÈGLES NE VOIENT PAS, dit franchement : un texte d'interface
+  // écrit en dur dans un `Text("Bonjour")`. Un motif qui attraperait toute
+  // chaîne littérale se déclencherait aussi sur les clés de `ui_strings`, les
+  // étiquettes de test et les noms de route, qui sont tous légitimes. Ce
+  // contrôle-là est tenu par les tests Compose, qui lisent l'écran par
+  // étiquette et par clé.
+  {
+    id: 'couleur-en-dur-kotlin',
+    extensions: ['.kt'],
+    pattern: /Color\(0x|Color\(\s*(?:red|green|blue)\s*=|#[0-9a-fA-F]{6}\b/,
+    message:
+      'couleur écrite en dur dans du Kotlin — lire un token sémantique (OverLearnTheme / LocalPalette)',
+  },
+  {
+    id: 'taille-en-dur-kotlin',
+    extensions: ['.kt'],
+    pattern: /\b\d+(?:\.\d+)?\.(?:dp|sp)\b/,
+    message:
+      "taille écrite en dur (x.dp / x.sp) — lire un token d'espacement, de taille ou de typographie",
+  },
+  {
+    id: 'lisibilite-dys-kotlin',
+    extensions: ['.kt'],
+    pattern: /FontStyle\.Italic|TextAlign\.Justify|textTransform|\.uppercase\(\)|\.toUpperCase\(/,
+    message:
+      'règle dys de la charte : ni texte justifié, ni italique, ni capitales (charte v2, « à éviter »)',
+  },
+  {
+    id: 'propriete-physique-kotlin',
+    extensions: ['.kt'],
+    // `Alignment.Start` et `Alignment.End` sont LOGIQUES et donc bons : ils
+    // suivent la direction d'écriture. Ce sont leurs variantes « absolute »
+    // qui cassent en RTL, parce qu'elles disent la gauche et la droite de
+    // l'écran quoi qu'il arrive.
+    pattern:
+      /absolutePadding|Alignment\.Absolute|AbsoluteAlignment|absoluteOffset|\bpaddingFrom\b.*(?:Left|Right)/,
+    message:
+      'propriété physique (gauche/droite absolue) — employer la version logique (start / end), sinon la mise en page casse en RTL (arabe)',
   },
   {
     id: 'cle-secrete-exposee',
