@@ -149,17 +149,39 @@ public protocol ChildGateway: Sendable {
         childId: String, levelCode: String, locale: OverlearnLocale
     ) async throws -> [LibraryEntry]
     /**
-     LES PAGES D'UNE RESSOURCE, DÉCOUPÉES PAR LA BASE.
+     LA FICHE D'UNE RESSOURCE : SES PAGES ET SON ILLUSTRATION, EN UN APPEL.
 
      Le découpage n'est pas de la mise en page égarée au mauvais endroit : le
      numéro de page est ENREGISTRÉ avec l'avancement, et les trois clients
      doivent découper à l'identique — sinon « page 2 sur 3 » ne désigne pas le
      même passage d'un appareil à l'autre, et l'enfant qui reprend ne retrouve
      pas où il en était.
+
+     L'illustration arrive par la MÊME réponse (lot H). Il n'y a donc pas de
+     seconde porte vers les pages : `resource_pages` existe toujours en base,
+     `resource_detail` s'en sert, et un client qui redemanderait les pages seules
+     se priverait du filtre qui n'ouvre que les images dont la fiche est publiée.
+
+     `nil` quand la ressource n'est pas lisible : dépubliée depuis, d'un autre
+     niveau, ou jamais publiée. Ce n'est pas une erreur à afficher comme une
+     panne.
      */
-    func resourcePages(
-        type: ResourceType, resourceId: String, locale: OverlearnLocale
-    ) async throws -> [ResourcePage]
+    func resourceDetail(
+        type: ResourceType, slug: String, locale: OverlearnLocale
+    ) async throws -> ResourceDetail?
+    /**
+     LES OCTETS D'UNE ILLUSTRATION — et pourquoi l'adresse ne sort pas d'ici.
+
+     La base rend un CHEMIN ; l'adresse signée est demandée ici, employée tout
+     de suite, et jamais rendue à l'appelant. Une adresse signée vit une heure :
+     la laisser remonter dans un état d'écran, c'est accepter qu'elle soit
+     gardée plus longtemps qu'elle n'est valable, affichée dans un journal, ou
+     écrite dans une sauvegarde d'état. Les octets, eux, ne donnent accès à rien.
+
+     Rien n'est écrit sur le disque : `OverlearnHTTP.session` est éphémère et
+     sans cache d'URL, ce qui vaut pour cette image comme pour le reste.
+     */
+    func illustrationBytes(path: String) async throws -> Data
     /// Le confort de lecture enregistré pour cet enfant. La RLS vérifie la
     /// filiation : la ligne d'un enfant d'un autre compte n'est pas rendue.
     func readingPreferences(childId: String) async throws -> ReadingPreferences
@@ -221,6 +243,12 @@ public protocol ChildGateway: Sendable {
 public final class SupabaseChildGateway: ChildGateway {
     private let client: PostgrestClient
     private let tokens: any AuthGateway
+    /// Le stockage n'a pas de client dédié dans cette trousse : deux requêtes
+    /// suffisent (signer, puis lire), et elles ont besoin de l'adresse du projet
+    /// et de la clé publiable — d'où ces deux champs, que PostgREST portait
+    /// déjà pour son compte.
+    private let storageURL: URL
+    private let publishableKey: String
 
     public init(config: OverlearnConfig, tokens: any AuthGateway) {
         self.client = PostgrestClient(
@@ -230,6 +258,8 @@ public final class SupabaseChildGateway: ChildGateway {
             fetch: OverlearnHTTP.fetch
         )
         self.tokens = tokens
+        self.storageURL = config.supabaseURL.appendingPathComponent("storage/v1")
+        self.publishableKey = config.publishableKey
     }
 
     private func authorised() async throws -> PostgrestClient {
@@ -786,21 +816,98 @@ public final class SupabaseChildGateway: ChildGateway {
         return rows.compactMap { $0.localised(locale, levelCode: levelCode) }
     }
 
-    private struct PagesParams: Encodable, Sendable {
+    private struct DetailParams: Encodable, Sendable {
         let p_resource_type: String
-        let p_resource_id: String
+        let p_slug: String
         let p_lang: String
     }
 
-    public func resourcePages(
-        type: ResourceType, resourceId: String, locale: OverlearnLocale
-    ) async throws -> [ResourcePage] {
-        let rows: [ResourcePageRow] = try await rpcValue(
-            "resource_pages",
-            PagesParams(
-                p_resource_type: type.rawValue, p_resource_id: resourceId,
-                p_lang: locale.rawValue))
-        return rows.map { $0.localised(locale) }
+    public func resourceDetail(
+        type: ResourceType, slug: String, locale: OverlearnLocale
+    ) async throws -> ResourceDetail? {
+        /*
+          L'ADRESSE DE LA RESSOURCE, PAS SON IDENTIFIANT.
+
+          `resource_detail` prend le `slug`, comme le web : c'est ce que porte
+          une entrée de bibliothèque, et c'est ce qu'un lien de « relire le
+          texte » désigne. La fonction refait elle-même la fenêtre de
+          publication, donc un slug gardé par l'appareil depuis hier ne rend
+          rien si Aïda a dépublié entre-temps.
+        */
+        let row: ResourceDetailRow? = try await rpcValue(
+            "resource_detail",
+            DetailParams(
+                p_resource_type: type.rawValue, p_slug: slug, p_lang: locale.rawValue),
+            as: ResourceDetailRow?.self)
+        return row?.localised(locale)
+    }
+
+    /// Le seau des images, et la durée de vie d'une adresse signée : les deux
+    /// mêmes valeurs que le web (`apps/web/lib/media.ts`). Une heure suffit pour
+    /// lire un texte, et c'est trop court pour qu'une adresse circule hors du
+    /// produit.
+    private static let mediaBucket = "media"
+    private static let signedURLSeconds = 3600
+
+    public func illustrationBytes(path: String) async throws -> Data {
+        guard let token = await tokens.accessToken() else {
+            throw OverlearnRequestFailure(errorKey: OverlearnErrorKeys.generic)
+        }
+
+        /*
+          SIGNER, PUIS LIRE. Deux requêtes, et la première est celle qui compte.
+
+          La signature est demandée AVEC LE JETON DU PARENT : la politique du
+          seau n'ouvre que les fichiers dont la fiche est publiée, et la
+          signature ne contourne pas cette politique. Un chemin deviné ne rend
+          donc rien, et c'est pour cela que l'adresse peut ensuite être employée
+          sans en-tête.
+        */
+        let encoded =
+            path.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? path
+        var sign = URLRequest(
+            url: storageURL
+                .appendingPathComponent("object/sign")
+                .appendingPathComponent(Self.mediaBucket)
+                .appendingPathComponent(encoded))
+        sign.httpMethod = "POST"
+        sign.setValue(publishableKey, forHTTPHeaderField: "apikey")
+        sign.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        sign.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        sign.httpBody = try JSONEncoder().encode(
+            SignRequest(expiresIn: Self.signedURLSeconds))
+
+        let (signed, signResponse) = try await OverlearnHTTP.session.data(for: sign)
+        guard
+            let http = signResponse as? HTTPURLResponse, (200..<300).contains(http.statusCode),
+            let relative = try? JSONDecoder().decode(SignedURL.self, from: signed).signedURL,
+            // L'adresse rendue est relative au stockage (« /object/sign/… ») :
+            // la recoller à la main plutôt que d'en deviner la forme.
+            let full = URL(string: storageURL.absoluteString + relative)
+        else {
+            #if DEBUG
+                OverlearnLog.refusal(
+                    call: "illustrationBytes", reason: "signature refusée par le stockage")
+            #endif
+            throw OverlearnRequestFailure(errorKey: OverlearnErrorKeys.generic)
+        }
+
+        let (bytes, readResponse) = try await OverlearnHTTP.session.data(from: full)
+        guard
+            let http = readResponse as? HTTPURLResponse, (200..<300).contains(http.statusCode),
+            !bytes.isEmpty
+        else {
+            throw OverlearnRequestFailure(errorKey: OverlearnErrorKeys.generic)
+        }
+        return bytes
+    }
+
+    private struct SignRequest: Encodable, Sendable {
+        let expiresIn: Int
+    }
+
+    private struct SignedURL: Decodable, Sendable {
+        let signedURL: String?
     }
 
     public func readingPreferences(childId: String) async throws -> ReadingPreferences {

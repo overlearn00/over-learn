@@ -400,3 +400,83 @@ struct ResumeRow: Decodable, Sendable {
             completed: false)
     }
 }
+
+// ============================================================= l'illustration
+
+/**
+ L'ILLUSTRATION D'UNE RESSOURCE : UN CHEMIN ET UNE DESCRIPTION.
+
+ Pas une adresse. La base rend le chemin du fichier dans le stockage et son
+ texte de remplacement (lot H, `resource_detail`), et c'est le client qui
+ demande l'adresse signée, avec la session de celui qui regarde. Une adresse
+ signée vit une heure : la garder plus longtemps que sa validité, ou l'écrire
+ sur le disque, ferait d'une protection un faux-semblant.
+
+ LA DESCRIPTION VOYAGE AVEC LE CHEMIN, et ce n'est pas un ornement : c'est ce
+ qu'un enfant qui emploie VoiceOver entend à la place de l'image. Elle peut être
+ vide — une fiche mal remplie, une langue manquante —, et dans ce cas l'écran
+ MASQUE l'image au lecteur d'écran plutôt que de lui lire un nom de fichier.
+ */
+public struct ResourceIllustration: Sendable, Equatable {
+    public let path: String
+    public let alt: String
+
+    public init(path: String, alt: String) {
+        self.path = path
+        self.alt = alt
+    }
+
+    /// Montrable à un lecteur d'écran seulement si quelqu'un a écrit ce qu'on y
+    /// voit. Sinon l'image est décorative malgré elle, et se masque.
+    public var isDescribed: Bool { !alt.isEmpty }
+}
+
+/**
+ LA FICHE D'UNE RESSOURCE, PAGES COMPRISES : UN SEUL APPEL.
+
+ `resource_detail` rend la fiche et les pages ensemble (lot H). L'écran de
+ lecture n'a donc plus à demander les pages d'un côté et l'illustration de
+ l'autre — et surtout, le filtre qui n'ouvre que les images dont la fiche est
+ publiée est posé une fois, en base, pour les trois clients.
+ */
+public struct ResourceDetail: Sendable, Equatable {
+    public let pages: [ResourcePage]
+    /// `nil` est LE CAS NORMAL : pas d'illustration, ou une illustration dont la
+    /// fiche n'est pas publiée. Ce n'est pas une erreur, et l'écran ne doit rien
+    /// en dire.
+    public let illustration: ResourceIllustration?
+
+    public init(pages: [ResourcePage], illustration: ResourceIllustration?) {
+        self.pages = pages
+        self.illustration = illustration
+    }
+}
+
+/// La fiche telle que `resource_detail` la rend.
+struct ResourceDetailRow: Decodable, Sendable {
+    let mediaPath: String?
+    let mediaAlt: [String: String]?
+    let pages: [ResourcePageRow]?
+
+    enum CodingKeys: String, CodingKey {
+        case mediaPath = "media_path"
+        case mediaAlt = "media_alt"
+        case pages
+    }
+
+    /**
+     La fiche prête à afficher.
+
+     UNE ILLUSTRATION SANS CHEMIN N'EXISTE PAS : c'est le chemin qui décide, et
+     une description seule ne fabrique pas une image. L'inverse est permis — un
+     chemin sans description donne une image que le lecteur d'écran ignorera.
+     */
+    func localised(_ locale: OverlearnLocale) -> ResourceDetail {
+        let illustration = mediaPath.map {
+            ResourceIllustration(path: $0, alt: pickTranslation(mediaAlt, locale))
+        }
+        return ResourceDetail(
+            pages: (pages ?? []).map { $0.localised(locale) },
+            illustration: illustration)
+    }
+}

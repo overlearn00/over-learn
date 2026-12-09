@@ -253,11 +253,15 @@ private final class FakeChildGateway: ChildGateway, @unchecked Sendable {
         resumeLevels.append(levelCode)
         return resumeValue
     }
-    func resourcePages(
-        type: ResourceType, resourceId: String, locale: OverlearnLocale
-    ) async throws -> [ResourcePage] {
+    func resourceDetail(
+        type: ResourceType, slug: String, locale: OverlearnLocale
+    ) async throws -> ResourceDetail? {
         try check()
-        return pagesValue
+        return ResourceDetail(pages: pagesValue, illustration: nil)
+    }
+    func illustrationBytes(path: String) async throws -> Data {
+        try check()
+        return Data()
     }
     func readingPreferences(childId: String) async throws -> ReadingPreferences {
         try check()

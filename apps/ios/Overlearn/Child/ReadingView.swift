@@ -130,11 +130,70 @@ struct ReadingView: View {
             .titleStyle(OverLearnTypography.textTitle, scheme)
             .accessibilityAddTraits(.isHeader)
 
+        illustration
+
         if let heading = opened.current?.heading, !heading.isEmpty {
             Text(heading)
                 .font(.overlearnTitle(OverLearnTypography.textCardTitle))
                 .foregroundStyle(OverLearnTheme.color(.textPrimary, scheme))
                 .accessibilityAddTraits(.isHeader)
+        }
+    }
+
+    // ---------------------------------------------------------- l'illustration
+
+    /**
+     L'ILLUSTRATION, QUAND LA BASE EN REND UNE — ET RIEN DANS LES TROIS AUTRES CAS.
+
+     PLACÉE SOUS LE TITRE, comme sur le web : elle annonce le texte, elle ne
+     l'interrompt pas. En pleine largeur du lecteur, hauteur libre : aucune
+     hauteur n'est écrite ici, c'est la proportion de l'image qui décide. Une
+     hauteur fixe recadrerait un dessin dont on ne sait rien, et le rayon est
+     celui des cartes (`cardRadius`), pour que l'image appartienne à la page.
+
+     CE QUI EST DIT À VOICEOVER. La description vient de la base et voyage avec
+     le chemin : c'est elle qui devient `accessibilityLabel`. Quand elle manque,
+     l'image est MASQUÉE au lecteur d'écran plutôt que nommée par son fichier —
+     « h1/image-publiee.jpg » n'apprend rien à un enfant, et le faire lire
+     serait pire que le silence.
+
+     L'ATTENTE NE DIT RIEN NON PLUS. Pendant le chargement, une zone neutre
+     tient la place sans texte et sans promesse ; elle est masquée au lecteur
+     d'écran, parce qu'annoncer « image en cours de chargement » à un enfant qui
+     écoute un texte le détourne de sa lecture pour un détail qu'il ne contrôle
+     pas. Et si le chargement échoue, l'écran retombe sur le rendu de
+     « pas d'illustration » : le texte reste lisible, l'image disparaît.
+     */
+    @ViewBuilder private var illustration: some View {
+        switch opened.picture {
+        case .shown(let bytes):
+            if let image = UIImage(data: bytes) {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(maxWidth: .infinity)
+                    .clipShape(RoundedRectangle(cornerRadius: OverLearnComponent.cardRadius))
+                    .accessibilityIdentifier("illustration-ressource")
+                    .modifier(
+                        IllustrationDescription(
+                            alt: opened.illustration?.isDescribed == true
+                                ? opened.illustration?.alt : nil))
+            }
+        case .loading:
+            // UN TOURNIQUET, PAS UN CADRE RÉSERVÉ.
+            //
+            // Réserver la place de l'image demanderait de connaître sa
+            // proportion avant de l'avoir reçue — donc d'inventer un rapport
+            // dans le code, ce qu'aucun token ne dit et qu'aucune charte n'a
+            // décidé. Le web ne la réserve pas davantage (`height: auto`) :
+            // l'image arrive et la page se recompose. Le tourniquet occupe donc
+            // une ligne, et disparaît.
+            ProgressView()
+                .tint(OverLearnTheme.color(.textSecondary, scheme))
+                .accessibilityHidden(true)
+                .accessibilityIdentifier("illustration-attente")
+        case .none, .failed:
+            EmptyView()
         }
     }
 
@@ -460,6 +519,33 @@ struct RereadView: View {
                 .buttonStyle(AccentButtonStyle(scheme: scheme))
                 .accessibilityIdentifier("bouton-revenir-aux-questions")
             }
+        }
+    }
+}
+
+/**
+ CE QUE VOICEOVER DIT D'UNE ILLUSTRATION — OU SON SILENCE.
+
+ Avec une description, l'image est une image : elle porte le trait `.isImage` et
+ la description écrite par Aïda, dans la langue d'affichage.
+
+ Sans description, elle est MASQUÉE. C'est le choix important de ce modificateur,
+ et il va contre l'instinct : laisser l'image visible au lecteur d'écran ferait
+ lire son nom de fichier par VoiceOver, ou un « image » seul qui interrompt la
+ lecture sans rien apprendre. Une illustration qu'on ne sait pas décrire est
+ décorative malgré elle, et une image décorative se tait.
+ */
+private struct IllustrationDescription: ViewModifier {
+    let alt: String?
+
+    func body(content: Content) -> some View {
+        if let alt, !alt.isEmpty {
+            content
+                .accessibilityElement()
+                .accessibilityAddTraits(.isImage)
+                .accessibilityLabel(alt)
+        } else {
+            content.accessibilityHidden(true)
         }
     }
 }

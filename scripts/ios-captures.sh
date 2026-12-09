@@ -17,6 +17,13 @@ set -euo pipefail
 
 racine="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 sortie="${1:-$racine/docs/screens/ios/i2}"
+# UN CHEMIN RELATIF EST RÉSOLU TOUT DE SUITE, pas après le `cd` plus bas.
+# Le script entre dans `apps/ios` pour appeler xcodebuild, et la copie finale
+# cherchait alors « docs/screens/… » SOUS `apps/ios` : « Not a directory », après
+# plusieurs minutes de simulateur. L'erreur arrivait à la fin, donc le plus tard
+# possible.
+mkdir -p "$sortie"
+sortie="$(cd "$sortie" && pwd)"
 appareil="${OL_SIMULATEUR:-iPhone 17 Pro}"
 derive="${OL_DERIVED_DATA:-$(mktemp -d)}"
 journal="${OL_JOURNAL:-$(mktemp -t captures)}"

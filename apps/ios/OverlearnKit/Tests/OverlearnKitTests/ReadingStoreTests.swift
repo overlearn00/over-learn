@@ -31,6 +31,16 @@ private final class FakeReadingGateway: ChildGateway, @unchecked Sendable {
     var stored = ReadingPreferences.fallback
     var failLibrary = false
     var failPages = false
+    /// L'illustration que la base annonce. `nil` par défaut : le cas le plus
+    /// fréquent est une ressource sans image, et un défaut de test doit être le
+    /// cas ordinaire.
+    var illustration: ResourceIllustration?
+    /// La ressource est introuvable (dépubliée, autre niveau) : `resource_detail`
+    /// rend alors `null`, et ce n'est pas une panne.
+    var missingResource = false
+    /// Les octets de l'image ne viennent pas : réseau coupé, ou signature
+    /// refusée par le stockage.
+    var failIllustration = false
     /// Les questions rattachées au texte, pour « Passer aux questions ». Vide
     /// par défaut : un texte sans question ne doit pas faire paraître le
     /// bouton.
@@ -44,6 +54,7 @@ private final class FakeReadingGateway: ChildGateway, @unchecked Sendable {
     private(set) var progressCalls: [(resourceId: String, page: Int)] = []
     private(set) var savedPreferences: [ReadingPreferences] = []
     private(set) var preferencesReads = 0
+    private(set) var illustrationReads = 0
     /// Ce qui a été demandé à `exercises` : le modèle ne doit chercher des
     /// questions QUE pour un texte, et seulement celles de CE texte.
     private(set) var questionQueries: [(textId: String?, types: [ExerciseType])] = []
@@ -62,11 +73,18 @@ private final class FakeReadingGateway: ChildGateway, @unchecked Sendable {
     func resumeReading(
         childId: String, levelCode: String, locale: OverlearnLocale
     ) async throws -> [LibraryEntry] { throw NotUsed() }
-    func resourcePages(
-        type: ResourceType, resourceId: String, locale: OverlearnLocale
-    ) async throws -> [ResourcePage] {
+    func resourceDetail(
+        type: ResourceType, slug: String, locale: OverlearnLocale
+    ) async throws -> ResourceDetail? {
         if failPages { throw OverlearnRequestFailure(errorKey: "error.network") }
-        return pages
+        if missingResource { return nil }
+        return ResourceDetail(pages: pages, illustration: illustration)
+    }
+
+    func illustrationBytes(path: String) async throws -> Data {
+        journal.withLock { illustrationReads += 1 }
+        if failIllustration { throw OverlearnRequestFailure(errorKey: "error.network") }
+        return Data("png".utf8)
     }
 
     func readingPreferences(childId: String) async throws -> ReadingPreferences {
@@ -391,6 +409,104 @@ struct ReadingStoreTests {
         // niveau ».
         #expect(!modèle.libraryWasRead)
     }
+
+    // ---------------------------------------------------------- l'illustration
+
+    @Test("PAS D'ILLUSTRATION : rien n'est demandé au stockage, et rien ne s'affiche")
+    func noIllustrationAsksNothing() async {
+        let gateway = FakeReadingGateway()
+        gateway.entries = [entry("texte-1")]
+        let modèle = store(gateway)
+
+        await modèle.open(entry("texte-1"))
+
+        #expect(modèle.reading?.illustration == nil)
+        #expect(modèle.reading?.picture == ReadingStore.IllustrationState.none)
+        // AUCUN APPEL AU STOCKAGE : demander une adresse signée pour une image
+        // qui n'existe pas serait un aller-retour de plus à chaque ouverture.
+        #expect(gateway.illustrationReads == 0)
+        #expect(modèle.errorKey == nil)
+    }
+
+    @Test("une illustration annoncée est chargée, et ses octets restent en mémoire")
+    func illustrationIsLoaded() async {
+        let gateway = FakeReadingGateway()
+        gateway.entries = [entry("texte-1")]
+        gateway.illustration = ResourceIllustration(
+            path: "marche/etal.jpg", alt: "L'étal des fruits")
+        let modèle = store(gateway)
+
+        await modèle.open(entry("texte-1"))
+
+        #expect(gateway.illustrationReads == 1)
+        #expect(modèle.reading?.picture.bytes == Data("png".utf8))
+        // LA DESCRIPTION SUIT LES OCTETS : c'est elle que VoiceOver lira, et
+        // elle vient de la base, pas du nom du fichier.
+        #expect(modèle.reading?.illustration?.alt == "L'étal des fruits")
+        #expect(modèle.reading?.illustration?.isDescribed == true)
+    }
+
+    @Test("UN ÉCHEC D'IMAGE N'EMPÊCHE PAS DE LIRE, et ne pose aucun message")
+    func failedIllustrationLeavesTheTextReadable() async {
+        let gateway = FakeReadingGateway()
+        gateway.entries = [entry("texte-1")]
+        gateway.illustration = ResourceIllustration(path: "marche/etal.jpg", alt: "L'étal")
+        gateway.failIllustration = true
+        let modèle = store(gateway)
+
+        await modèle.open(entry("texte-1"))
+
+        #expect(modèle.reading?.picture == ReadingStore.IllustrationState.failed)
+        #expect(modèle.reading?.picture.bytes == nil)
+        // LES PAGES SONT LÀ. C'est tout le sens du lot H : le texte reste
+        // lisible, l'image disparaît.
+        #expect(modèle.reading?.pages.count == 3)
+        #expect(modèle.reading?.total == 3)
+        /*
+          ET AUCUNE CLÉ D'ERREUR.
+
+          `errorKey` fait paraître un bandeau en travers de l'écran. Pour une
+          image qui manque, alors que le texte est là, un enfant y lirait qu'il
+          a cassé quelque chose. L'échec se rend donc comme une absence.
+        */
+        #expect(modèle.errorKey == nil)
+    }
+
+    @Test("une ressource introuvable pose une clé, et n'ouvre pas de lecteur")
+    func missingResourceIsNotAReader() async {
+        let gateway = FakeReadingGateway()
+        gateway.entries = [entry("texte-1")]
+        gateway.missingResource = true
+        let modèle = store(gateway)
+
+        await modèle.open(entry("texte-1"))
+
+        #expect(modèle.reading == nil)
+        #expect(modèle.errorKey == "error.notFound")
+        // Et le stockage n'est pas sollicité pour une ressource qu'on n'ouvre
+        // pas.
+        #expect(gateway.illustrationReads == 0)
+    }
+
+    @Test("l'image d'un texte ne se collera pas sur un autre")
+    func lateIllustrationDoesNotLandOnAnotherText() async {
+        let gateway = FakeReadingGateway()
+        gateway.entries = [entry("texte-1"), entry("texte-2")]
+        gateway.illustration = ResourceIllustration(path: "a.jpg", alt: "A")
+        let modèle = store(gateway)
+
+        await modèle.open(entry("texte-1"))
+        // L'enfant change de ressource : la seconde annonce une AUTRE image.
+        gateway.illustration = ResourceIllustration(path: "b.jpg", alt: "B")
+        await modèle.open(entry("texte-2"))
+
+        // Un chargement lancé pour « a.jpg » et arrivé après ce changement est
+        // écarté : on compare l'illustration attendue, pas seulement l'ordre
+        // des appels.
+        #expect(modèle.reading?.illustration?.path == "b.jpg")
+        #expect(modèle.reading?.picture.bytes != nil)
+    }
+
 }
 
 @MainActor

@@ -143,6 +143,79 @@ struct ReadingModelsTests {
             """, as: ReadingPreferencesRow.self)
         #expect(row.preferences == ReadingPreferences.fallback)
     }
+
+    // ---------------------------------------------------------- l'illustration
+
+    @Test("LA FICHE RENDUE PAR LA BASE : pages et illustration en une réponse")
+    func detailRowDecodes() throws {
+        let row = try decode(
+            """
+            {"resource_type":"text","resource_id":"t-1","slug":"au-marche",
+             "title":{"fr":"Au marché"},"subject_code":"francais","level_code":"ce1",
+             "media_path":"marche/etal.jpg",
+             "media_alt":{"fr":"Lina devant l'étal des fruits","en":"Lina at the fruit stall"},
+             "pages":[{"heading":null,"body":"Lina hésite.","kind":null}]}
+            """, as: ResourceDetailRow.self)
+
+        let detail = row.localised(.fr)
+        let illustration = try #require(detail.illustration)
+        #expect(illustration.path == "marche/etal.jpg")
+        #expect(illustration.alt == "Lina devant l'étal des fruits")
+        #expect(illustration.isDescribed)
+        #expect(detail.pages.count == 1)
+    }
+
+    @Test("PAS D'ILLUSTRATION : un null est le cas normal, pas une erreur")
+    func detailRowWithoutIllustration() throws {
+        let row = try decode(
+            """
+            {"media_path":null,"media_alt":null,
+             "pages":[{"heading":null,"body":"Un corps.","kind":null}]}
+            """, as: ResourceDetailRow.self)
+
+        let detail = row.localised(.fr)
+        #expect(detail.illustration == nil)
+        // LA LECTURE N'EST PAS ENTAMÉE : c'est tout l'enjeu du lot H.
+        #expect(detail.pages.count == 1)
+    }
+
+    @Test("UN CHEMIN SANS DESCRIPTION donne une image que le lecteur d'écran ignorera")
+    func detailRowWithoutAlt() throws {
+        let row = try decode(
+            """
+            {"media_path":"marche/etal.jpg","media_alt":null,"pages":[]}
+            """, as: ResourceDetailRow.self)
+
+        let illustration = try #require(row.localised(.fr).illustration)
+        #expect(illustration.alt.isEmpty)
+        // `isDescribed` est faux, et c'est ce qui FAIT MASQUER l'image à
+        // VoiceOver : mieux vaut le silence qu'un nom de fichier lu à voix haute.
+        #expect(!illustration.isDescribed)
+    }
+
+    @Test("une description seule ne fabrique pas une image")
+    func altWithoutPathIsNotAnIllustration() throws {
+        let row = try decode(
+            """
+            {"media_alt":{"fr":"Une description orpheline"},"pages":[]}
+            """, as: ResourceDetailRow.self)
+
+        #expect(row.localised(.fr).illustration == nil)
+    }
+
+    @Test("la description suit la langue demandée, puis le repli français")
+    func altFallsBackToFrench() throws {
+        let row = try decode(
+            """
+            {"media_path":"marche/etal.jpg",
+             "media_alt":{"fr":"L'étal des fruits"},"pages":[]}
+            """, as: ResourceDetailRow.self)
+
+        // Demandée en anglais, rendue en français : une image décrite dans une
+        // seule langue reste décrite, elle ne devient pas muette.
+        let illustration = try #require(row.localised(.en).illustration)
+        #expect(illustration.alt == "L'étal des fruits")
+    }
 }
 
 /**

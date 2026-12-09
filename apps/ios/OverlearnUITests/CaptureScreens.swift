@@ -695,6 +695,59 @@ final class CaptureScreens: XCTestCase {
         shoot("lecture-derniere-page")
     }
 
+    // ----------------------------------- l'illustration de lecture (I8)
+
+    /**
+     L'ILLUSTRATION À L'ÉCRAN, ET SON ABSENCE — LES DEUX, DANS LE MÊME PARCOURS.
+
+     Deux captures, et c'est leur PAIRE qui prouve quelque chose : une image
+     seule ne dirait pas si l'écran sait se passer d'elle, et un écran sans
+     image ne dirait pas si l'illustration arrive. Le montage donne une
+     illustration au texte « Au marché » et aucune à la leçon « Les dizaines »,
+     exactement pour que les deux cas soient atteignables sans dépendre de ce
+     qu'Aïda a publié ce jour-là.
+
+     La marche VÉRIFIE aussi, en plus de montrer : elle exige l'illustration sur
+     le texte, et son absence sur la leçon. Une capture qui montrerait un écran
+     vide passerait sans cela pour une preuve.
+     */
+    func testCapturesDeLIllustration() throws {
+        let app = launch()
+        _ = waitFor(app, "ecran-qui-joue")
+        waitFor(app, "profil-11111111-1111-1111-1111-111111111111").tap()
+        _ = waitFor(app, "ecran-accueil-enfant")
+
+        scrollTo(app, element(app, "bouton-cours"))
+        element(app, "bouton-cours").tap()
+        _ = waitFor(app, "ecran-cours")
+
+        // 1 — UN TEXTE AVEC SON ILLUSTRATION, sous le titre.
+        _ = waitFor(app, "ressource-au-marche", 20)
+        element(app, "ressource-au-marche").tap()
+        _ = waitFor(app, "ecran-lecture", 20)
+        // L'image est chargée APRÈS que le texte est à l'écran : on l'attend,
+        // et c'est justement la preuve que la lecture ne l'attendait pas.
+        XCTAssertTrue(
+            waitFor(app, "illustration-ressource", 20).exists,
+            "l'illustration du texte n'apparaît pas : la capture ne prouverait rien")
+        shoot("i8-1-lecture-avec-illustration")
+
+        // 2 — UNE RESSOURCE SANS ILLUSTRATION, et rien ne la remplace.
+        element(app, "bouton-retour-cours").tap()
+        _ = waitFor(app, "ecran-cours", 15)
+        _ = waitFor(app, "ressource-les-dizaines", 15)
+        element(app, "ressource-les-dizaines").tap()
+        _ = waitFor(app, "ecran-lecture", 20)
+        _ = waitFor(app, "panneau-texte", 15)
+        XCTAssertFalse(
+            app.images["illustration-ressource"].exists,
+            "une ressource sans illustration ne doit rien afficher à sa place")
+        XCTAssertFalse(
+            app.otherElements["illustration-attente"].exists,
+            "aucun tourniquet ne doit rester pour une image qui n'existe pas")
+        shoot("i8-2-lecture-sans-illustration")
+    }
+
     // ----------------------- progression, badges et avatar (I5)
 
     /**
