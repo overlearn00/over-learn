@@ -194,9 +194,30 @@
             TestBackend.startsEmpty
             ? []
             : [
+                // LINA A COMPOSÉ SON AVATAR, NOÉ NON — et les deux cas doivent
+                // paraître sur la même capture (lot K). Un montage où tous les
+                // enfants auraient un avatar ne prouverait pas que le repli
+                // tient, et un montage où aucun n'en aurait ne prouverait rien
+                // du tout.
+                //
+                // LA TABLE DES FORMES NE PORTE QUE LES PIÈCES PORTÉES, comme
+                // `children_for_device()` la rend : elle est agrégée sur les
+                // pièces de CET enfant, publiées. Lui donner tout le catalogue
+                // serait une forme que la base ne rend jamais, et c'est
+                // précisément le genre d'écart qu'un test ne verrait pas.
                 ChildProfile(
                     id: "11111111-1111-1111-1111-111111111111", firstName: "Lina",
-                    levelCode: "cm1", levelLabel: ["fr": "CM1", "en": "Year 5"]),
+                    levelCode: "cm1", levelLabel: ["fr": "CM1", "en": "Year 5"],
+                    avatar: AvatarChoice(
+                        skin: "teint-3", hair: "cheveux-longs", outfit: "tenue-streetwear",
+                        accessory: "lunettes", background: "fond-cercles"),
+                    avatarShapes: [
+                        "teint-3": "skin-3",
+                        "cheveux-longs": "hair-long-t2",
+                        "tenue-streetwear": "outfit-streetwear",
+                        "lunettes": "acc-lunettes",
+                        "fond-cercles": "bg-cercles",
+                    ]),
                 ChildProfile(
                     id: "22222222-2222-2222-2222-222222222222", firstName: "Noé",
                     levelCode: "6e", levelLabel: ["fr": "Sixième", "en": "Year 7"]),
@@ -369,9 +390,17 @@
         func updateChild(id: String, firstName: String, levelCode: String) async throws {
             lock.withLock {
                 if let index = profiles.firstIndex(where: { $0.id == id }) {
+                    // L'AVATAR SURVIT AU RENOMMAGE. `update_child` ne touche
+                    // pas `children.avatar` : le recopier ici n'est pas une
+                    // précaution, c'est la fidélité au SQL. Sans cela, la
+                    // marche de capture qui renomme un enfant verrait son
+                    // avatar disparaître, et le défaut passerait pour un
+                    // défaut de l'écran.
                     profiles[index] = ChildProfile(
                         id: id, firstName: firstName, levelCode: levelCode,
-                        levelLabel: profiles[index].levelLabel)
+                        levelLabel: profiles[index].levelLabel,
+                        avatar: profiles[index].avatar,
+                        avatarShapes: profiles[index].avatarShapes)
                 }
             }
         }

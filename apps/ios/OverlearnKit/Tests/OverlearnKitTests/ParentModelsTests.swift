@@ -107,6 +107,170 @@ struct ParentModelsTests {
         // fonction, et l'application n'a pas à le recopier.
     }
 
+    // ------------------------------------------------------------------ l'avatar
+    //
+    // LES CORPS QUI SUIVENT SONT RECOPIÉS DE
+    // `20261209190000_children_for_device_avatar.sql`, et non de la phrase du
+    // brief qui les décrit. La distinction a coûté un lot sur ce dépôt : des
+    // tests qui encodaient la forme SUPPOSÉE passaient au vert, et seule la
+    // recette a vu que SQL rendait autre chose. Ce que la migration écrit, donc,
+    // littéralement :
+    //
+    //   'avatar',        nullif(c.avatar, '{}'::jsonb)        -- {catégorie: clé de pièce}
+    //   'avatar_shapes', jsonb_object_agg(ai.key, ai.shape_key) -- {clé de pièce: clé de forme}
+    //
+    // Deux dictionnaires de chaînes, aux clés DIFFÉRENTES : les catégories d'un
+    // côté (`skin`, `hair`…), les clés de pièces de l'autre (`teint-4`…). Un
+    // modèle qui les confondrait décoderait sans broncher et dessinerait un
+    // avatar vide.
+
+    @Test("children_for_device() rend le couple avatar / avatar_shapes")
+    func avatarCouple() throws {
+        let json = """
+            [{"id":"c-1","avatar":{"skin":"teint-4","hair":"cheveux-longs-brun",
+                                   "outfit":"tenue-boheme"},
+              "level_code":"cm1","first_name":"Lina",
+              "level_label":{"fr":"CM1"},
+              "avatar_shapes":{"teint-4":"skin-4","cheveux-longs-brun":"hair-long-t2",
+                               "tenue-boheme":"outfit-boheme"},
+              "reading_preferences":{}}]
+            """
+        let children = try decoder.decode([ChildProfile].self, from: Data(json.utf8))
+        let lina = try #require(children.first)
+
+        // LE CHOIX est indexé par CATÉGORIE.
+        #expect(lina.avatar?.skin == "teint-4")
+        #expect(lina.avatar?.hair == "cheveux-longs-brun")
+        #expect(lina.avatar?.outfit == "tenue-boheme")
+        // Les deux catégories qu'elle ne porte pas sont absentes du JSON, donc
+        // `nil` — et non une chaîne vide, qui se chercherait dans la table.
+        #expect(lina.avatar?.accessory == nil)
+        #expect(lina.avatar?.background == nil)
+
+        // LA TABLE DES FORMES est indexée par CLÉ DE PIÈCE, et c'est ce que le
+        // dessinateur enchaîne : catégorie -> clé de pièce -> clé de forme.
+        #expect(lina.avatarShapes?["teint-4"] == "skin-4")
+        #expect(lina.avatarShapes?.count == 3)
+
+        // LE CHAÎNAGE COMPLET, celui qu'`AvatarPortrait.forme(_:)` fait : la
+        // clé de forme obtenue doit se lire par le vocabulaire du paquet. C'est
+        // le seul endroit où les trois couches se touchent, et c'est là que le
+        // lot cassé s'était cassé.
+        let formeDeLaCoiffure = lina.avatarShapes?[lina.avatar?.hair ?? ""]
+        #expect(AvatarShape.hair(formeDeLaCoiffure) == AvatarHair(form: .long, shade: 2))
+        let formeDuTeint = lina.avatarShapes?[lina.avatar?.skin ?? ""]
+        #expect(AvatarShape.skinShade(formeDuTeint) == 4)
+    }
+
+    @Test("un enfant sans avatar rend null sur les deux champs")
+    func avatarAbsent() throws {
+        // `nullif(c.avatar, '{}')` : la colonne est `not null` et vaut `{}` au
+        // départ, donc la base rend `null` — jamais `{}`. C'est l'état du
+        // premier lancement de tout le monde, et ce n'est pas une erreur.
+        let json = """
+            [{"id":"c-2","avatar":null,"level_code":"6e","first_name":"Noé",
+              "level_label":{"fr":"Sixième"},"avatar_shapes":null,
+              "reading_preferences":{}}]
+            """
+        let children = try decoder.decode([ChildProfile].self, from: Data(json.utf8))
+        let noe = try #require(children.first)
+        #expect(noe.avatar == nil)
+        #expect(noe.avatarShapes == nil)
+        // Le reste de la carte doit rester entier : un avatar absent n'enlève
+        // pas le prénom ni le niveau.
+        #expect(noe.firstName == "Noé")
+        #expect(noe.levelName(.fr) == "Sixième")
+    }
+
+    @Test("un avatar dont aucune pièce n'est plus publiée garde son choix")
+    func avatarSansFormePubliee() throws {
+        // LE CAS QU'AÏDA PEUT CRÉER À TOUT MOMENT, et que
+        // `20261108090400_avatar_charte_v2.sql` a créé pour de vrai : une pièce
+        // repassée en brouillon après qu'un enfant l'a choisie. L'agrégat
+        // `jsonb_object_agg` ne trouve rien et rend `null` ; `avatar`, lui,
+        // garde la clé — l'effacer serait décider à la place de l'enfant.
+        let json = """
+            {"id":"c-3","avatar":{"skin":"teint-retire"},"level_code":"ce2",
+             "first_name":"Jade","level_label":{"fr":"CE2"},"avatar_shapes":null,
+             "reading_preferences":{}}
+            """
+        let jade = try #require(
+            try decoder.decode(ChildProfile?.self, from: Data(json.utf8)))
+        #expect(jade.avatar?.skin == "teint-retire")
+        #expect(jade.avatarShapes == nil)
+        // La carte dessine donc un PORTRAIT, pas un rond : l'enfant a bien
+        // composé quelque chose. Le portrait retombe sur ses défauts, parce que
+        // la pièce retirée ne se résout plus.
+        #expect(jade.avatarShapes?["teint-retire"] == nil)
+        #expect(AvatarShape.skinShade(jade.avatarShapes?["teint-retire"]) == nil)
+    }
+
+    @Test("une table des formes vide se lit comme une table absente")
+    func avatarAvecTableVide() throws {
+        // La base ne rend pas `{}` aujourd'hui — l'agrégat rend `null`. Mais
+        // `{}` reste décodable, et un client qui planterait dessus dépendrait
+        // d'un détail d'implémentation de `jsonb_object_agg`.
+        let json = """
+            {"id":"c-4","avatar":{"hair":"cheveux-tresses"},"level_code":"cp",
+             "first_name":"Sam","level_label":{"fr":"CP"},"avatar_shapes":{},
+             "reading_preferences":{}}
+            """
+        let sam = try #require(
+            try decoder.decode(ChildProfile?.self, from: Data(json.utf8)))
+        #expect(sam.avatarShapes == [:])
+        #expect(sam.avatarShapes?.isEmpty == true)
+        #expect(sam.avatar?.hair == "cheveux-tresses")
+        #expect(sam.avatarShapes?["cheveux-tresses"] == nil)
+    }
+
+    @Test("une pièce inconnue laisse un trou, elle ne casse pas la carte")
+    func pieceInconnueNeCassePas() throws {
+        // DEUX INCONNUES DIFFÉRENTES, et les deux doivent se taire :
+        //   1. une clé de pièce que la table ne porte pas (pièce dépubliée) ;
+        //   2. une clé de forme que l'application ne sait pas dessiner (Aïda a
+        //      publié une pièce dont la géométrie n'existe pas encore en natif
+        //      — ce qui est possible, `shape_key` étant une donnée de la base).
+        let json = """
+            {"id":"c-5","avatar":{"skin":"teint-4","hair":"coiffure-inedite",
+                                  "accessory":"acc-inventee"},
+             "level_code":"5e","first_name":"Awa","level_label":{"fr":"Cinquième"},
+             "avatar_shapes":{"teint-4":"skin-4","acc-inventee":"acc-sombrero"},
+             "reading_preferences":{}}
+            """
+        let awa = try #require(
+            try decoder.decode(ChildProfile?.self, from: Data(json.utf8)))
+
+        // 1. La coiffure n'est pas dans la table : rien à dessiner.
+        #expect(awa.avatarShapes?["coiffure-inedite"] == nil)
+        #expect(AvatarShape.hair(awa.avatarShapes?["coiffure-inedite"]) == nil)
+
+        // 2. L'accessoire EST dans la table, mais sa forme est hors vocabulaire :
+        //    rien à dessiner non plus, et surtout pas une erreur.
+        #expect(awa.avatarShapes?["acc-inventee"] == "acc-sombrero")
+        #expect(AvatarShape.accessory("acc-sombrero") == nil)
+
+        // 3. Ce qui est connu se dessine quand même. C'est tout l'intérêt :
+        //    une pièce mal saisie coûte une pièce, pas l'écran.
+        #expect(AvatarShape.skinShade(awa.avatarShapes?["teint-4"]) == 4)
+    }
+
+    @Test("une base d'avant le lot J se décode sans les deux champs")
+    func avatarChampsAbsents() throws {
+        // CE CAS ARRIVE POUR DE VRAI, et dans ce sens-là : l'application part
+        // sur l'App Store avant que la migration ne soit appliquée en
+        // production, ou un appareil garde en cache une réponse d'avant. Les
+        // deux clés manquent alors complètement — ce n'est pas `null`, c'est
+        // l'absence. Un modèle qui lèverait ici viderait l'espace parent.
+        let json = """
+            [{"id":"c-1","level_code":"cm1","first_name":"Lina",
+              "level_label":{"fr":"CM1"},"reading_preferences":{}}]
+            """
+        let children = try decoder.decode([ChildProfile].self, from: Data(json.utf8))
+        #expect(children.count == 1)
+        #expect(children[0].avatar == nil)
+        #expect(children[0].avatarShapes == nil)
+    }
+
     @Test("parent_pin_state() décode le verrou et l'âge de la connexion")
     func pinState() throws {
         let json = """

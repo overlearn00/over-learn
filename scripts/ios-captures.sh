@@ -51,7 +51,8 @@ mkdir -p "$sortie"
 conteneur_initial="$(xcrun simctl get_app_container "$udid" \
   fr.overlearn.famille.uitests.xctrunner data 2>/dev/null || true)"
 if [ -n "$conteneur_initial" ] && [ -d "$conteneur_initial/Documents/captures" ]; then
-  rm -f "$conteneur_initial/Documents/captures/"*.png
+  rm -f "$conteneur_initial/Documents/captures/"*.png \
+        "$conteneur_initial/Documents/captures/"*.txt
 fi
 
 cd "$racine/apps/ios"
@@ -74,6 +75,15 @@ for theme in light dark; do
   conteneur="$(xcrun simctl get_app_container "$udid" \
     fr.overlearn.famille.uitests.xctrunner data)"
   cp "$conteneur/Documents/captures/"*.png "$sortie/"
+  # LES RELEVÉS AUSSI, et pas seulement les images.
+  #
+  # `CaptureScreens.note(...)` écrit des relevés texte à côté des captures, pour
+  # ce qu'une image ne peut pas montrer : le clavier qu'iOS expose sans le
+  # dessiner, et depuis le lot K le compte de couleurs qui distingue un avatar
+  # dessiné d'un rond. Ils restaient dans le conteneur du simulateur, donc
+  # illisibles pour une revue — la preuve existait et personne ne pouvait la
+  # lire. `|| true` : toutes les épreuves n'en écrivent pas.
+  cp "$conteneur/Documents/captures/"*.txt "$sortie/" 2>/dev/null || true
 done
 
 echo "→ $(ls -1 "$sortie"/*.png | wc -l | tr -d ' ') fichiers dans $sortie"

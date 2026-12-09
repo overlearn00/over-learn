@@ -572,13 +572,21 @@ unlock_badge_code`) · `children.avatar` · `listChildBadges()` pour savoir ce
   barrière de CI (`scripts/check-avatar-shapes.mjs`, « avatar-vocabulaire »)
   compare désormais les deux vocabulaires pour qu'une pièce ne vive pas sur un
   seul client.
-- **Pas livré en I5, et la raison** : les cartes d'enfant de l'espace parent et
-  de « Qui joue ? » gardent leur **rond tokenisé**. Le dessin existe maintenant,
-  mais la donnée manque : `children_for_device` ne rend pas `children.avatar`.
-  Lire l'avatar enfant par enfant depuis le client ajouterait une requête par
-  carte à un écran qui en fait déjà quatre, et écrire la migration ici
-  sortirait du lot (ADR 0064). Proposé comme « PR J » dans
+- **Pas livré en I5, livré en J puis K** : les cartes d'enfant de l'espace parent
+  et de « Qui joue ? » gardaient un **rond tokenisé**, parce que le dessin
+  existait mais que la donnée manquait — `children_for_device` ne rendait pas
+  `children.avatar`. Lire l'avatar enfant par enfant depuis le client aurait
+  ajouté une requête par carte à un écran qui en fait déjà quatre, et écrire la
+  migration en I5 sortait du lot (ADR 0064) : d'où la « PR J » proposée dans
   `docs/ios/logique-a-deplacer.md`.
+
+  C'est fait. Le lot J
+  (`20261209190000_children_for_device_avatar.sql`) ajoute aux deux fonctions le
+  couple `avatar` / `avatar_shapes`, et le lot K le dessine sur les deux écrans
+  (`ChildCardAvatar`, `apps/ios/Overlearn/Parent/ChildCards.swift`). **Aucun
+  appel de plus** : les deux champs arrivent avec la carte. Le rond reste, avec
+  un autre sens — c'est l'état d'un enfant qui n'a rien composé, et non la place
+  d'un dessin à venir.
 
 ### `/enfant/aide` — la carte d'aide
 
@@ -729,15 +737,11 @@ réparé est une décision écrite, avec sa raison — jamais un oubli silencieu
    VoiceOver saute d'élément en élément et il n'y a pas d'en-tête à traverser.
    Celui-là est bien une décision, et définitive.
 
-2. **`children_for_device` ne rend pas l'avatar**, donc les cartes de l'espace
-   parent montrent un rond tokenisé là où le web dessine l'avatar. Le corriger
-   demande une migration (PR J, `logique-a-deplacer.md`), et une migration est
-   hors lot (ADR 0064).
-3. **`packages/avatar/shapes.json` n'existe toujours pas** : la géométrie est
+2. **`packages/avatar/shapes.json` n'existe toujours pas** : la géométrie est
    écrite deux fois (point dur n° 1 ci-dessus). Rien de neuf en I6 : la dette
    est connue, bornée par la barrière de vocabulaire, et elle coûte une tâche
    entière.
-4. **Le confort de lecture n'a pas les mêmes commandes des deux côtés**, et
+3. **Le confort de lecture n'a pas les mêmes commandes des deux côtés**, et
    l'écart est plus gros qu'un nom de clé. Relevé en lisant le composant du web
    le 2026-12-09 :
 
@@ -763,12 +767,55 @@ réparé est une décision écrite, avec sa raison — jamais un oubli silencieu
    d'accessibilité, eux, sont justes et dits en mots — un test le tient
    désormais (`AccessibiliteUITests`).
 
-5. **`record_avatar_reply` n'est appelée par personne**, ni sur le web ni sur
+4. **`record_avatar_reply` n'est appelée par personne**, ni sur le web ni sur
    iOS : vérifié en I5. Son absence côté iOS n'est donc **pas** un écart de
    parité, et l'écrire serait livrer une fonction que personne n'emploie.
-6. **Pas de message propre quand le réseau manque.** Une panne tombe sur
+5. **Pas de message propre quand le réseau manque.** Une panne tombe sur
    `error.generic`. La clé n'existe pas en base, et seule la base peut la créer
    (`error.offline` proposée) : voir `depot-app-store.md`, § 5.
+
+### Écarts refermés, et par quoi
+
+Cette section existe pour une raison précise : **les numéros de la liste
+ci-dessus bougent quand un écart se referme**, et des fichiers qui ne se
+modifient pas les citent. La migration du lot J pointe par exemple sur « § Écarts
+assumés, qui restent, point 2 » — et une migration ne se réécrit jamais après
+coup. Un lecteur qui suit ce renvoi doit donc trouver ici ce que ce point
+disait, et ce qui l'a refermé.
+
+- **L'ancien point 2 — « `children_for_device` ne rend pas l'avatar », donc les
+  cartes de l'espace parent et de « Qui joue ? » montrent un rond là où le web
+  dessine l'avatar.** Refermé le **2026-12-09**, en deux lots, parce que la
+  cause était en base et que le dessin était déjà écrit :
+
+  1. **Lot J** — `20261209190000_children_for_device_avatar.sql` ajoute à
+     `children_for_device()` et `child_for_device(uuid)` les deux champs que les
+     trois clients dessinent : `avatar` (le choix stocké, `null` si l'enfant n'a
+     rien composé) et `avatar_shapes` (la table `clé de pièce -> clé de forme`,
+     restreinte aux pièces **portées et publiées**, `null` si aucune).
+  2. **Lot K** — iOS les dessine. `ChildCardAvatar`
+     (`apps/ios/Overlearn/Parent/ChildCards.swift`) remplace
+     `ChildAvatarPlaceholder` dans `ChildOverviewCard` et `ChildPickerCard`,
+     c'est-à-dire sur les deux seuls écrans qui montraient le rond. Les deux
+     champs arrivent avec la carte : **aucun appel de plus**, et c'était le
+     critère.
+
+  Ce qui reste du rond : l'état d'un enfant qui n'a **rien composé**, au premier
+  lancement. `null` n'est pas une erreur, et le repli garde la place exacte du
+  portrait (`OverLearnSize.avatarSmall` / `avatarLarge`) pour qu'une carte ne
+  change pas de hauteur selon l'avatar.
+
+  **Un écart nouveau, et assumé celui-là** : le web ne dessine PAS l'avatar sur
+  `/qui-joue` — c'est une liste de boutons `Submit`
+  (`apps/web/app/qui-joue/page.tsx`). iOS passe donc **devant** le web sur cet
+  écran. C'est délibéré : « Qui joue ? » s'adresse à un enfant qui cherche son
+  prénom, et son avatar est ce qu'il reconnaît le plus vite. Le web pourra
+  suivre ; en attendant, l'écart est dans ce sens-là et il est écrit.
+
+  **Ce que Android n'a pas encore** : le même dessin sur ses cartes. La donnée
+  est là pour lui aussi (les deux clients lisent la même fonction), et son
+  décodeur ignore les clés inconnues — rien n'est cassé, l'avatar manque
+  simplement. C'est un lot à lui, hors de K.
 
 ### Le parcours d'accessibilité du 2026-12-09, et ce qu'il a trouvé
 

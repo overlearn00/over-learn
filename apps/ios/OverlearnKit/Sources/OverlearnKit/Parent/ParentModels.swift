@@ -115,6 +115,30 @@ public struct AccountState: Decodable, Sendable, Equatable {
  d'Ibrahima, celui d'Aïda — se voyait installer en mode enfant sur le profil
  d'un inconnu (audit de la PR 18, point 3, puis ADR 0055). Recopier le filtre
  ici serait la quatrième recopie, donc la quatrième occasion de l'oublier.
+
+ L'AVATAR ARRIVE AVEC LE PROFIL, EN DEUX CHAMPS, et c'est tout le lot J
+ (`20261209190000_children_for_device_avatar.sql`). Le dessin demande deux
+ choses, pas une : le CHOIX de l'enfant (`{catégorie: clé de pièce}`) et la
+ TABLE DES FORMES des pièces qu'il porte (`clé de pièce -> clé de forme`),
+ restreinte au publié par la fonction elle-même. Les deux viennent dans la MÊME
+ réponse : une carte ne fait donc aucun second appel, et c'était le critère du
+ lot — relire `avatar_items` depuis l'écran serait refaire en Swift ce que la
+ base a déjà joint.
+
+ LES DEUX SONT OPTIONNELS, ET LEUR NULLITÉ VEUT DIRE DEUX CHOSES DIFFÉRENTES :
+
+ - `avatar` à `nil` : l'enfant n'a rien composé. C'est le cas du premier
+   lancement, et la carte doit montrer son rond — pas un trou.
+ - `avatarShapes` à `nil` alors que `avatar` existe : aucune pièce portée n'est
+   publiée aujourd'hui. Aïda peut repasser une pièce en brouillon après qu'un
+   enfant l'a choisie, et la migration `20261108090400_avatar_charte_v2.sql` l'a
+   fait elle-même. Le choix est conservé en base — l'effacer serait décider à la
+   place de l'enfant — mais plus rien ne se dessine : le dessinateur reçoit une
+   table vide et retombe sur ses défauts, exactement comme le web.
+
+ Aucun défaut n'est écrit ici (`[:]` à la place de `nil`, par exemple) : la
+ différence entre « rien choisi » et « plus rien de publié » est une information
+ de la base, et un modèle qui l'aplatirait l'aurait perdue pour tout le monde.
  */
 public struct ChildProfile: Decodable, Sendable, Equatable, Identifiable {
     public let id: String
@@ -124,20 +148,32 @@ public struct ChildProfile: Decodable, Sendable, Equatable, Identifiable {
     /// langue d'affichage n'est pas celle du compte, donc c'est au client de
     /// choisir sa traduction.
     public let levelLabel: LocalisedText?
+    /// Le choix de l'enfant, tel qu'il est stocké. `nil` quand il n'a rien
+    /// composé — la base rend `null` et non `{}` pour que les deux champs se
+    /// lisent de la même façon.
+    public let avatar: AvatarChoice?
+    /// Clé de pièce -> clé de forme, pour les pièces PORTÉES et PUBLIÉES
+    /// seulement. `nil` quand il n'y a rien à dessiner.
+    public let avatarShapes: [String: String]?
 
     enum CodingKeys: String, CodingKey {
         case id
         case firstName = "first_name"
         case levelCode = "level_code"
         case levelLabel = "level_label"
+        case avatar
+        case avatarShapes = "avatar_shapes"
     }
 
     public init(
-        id: String, firstName: String, levelCode: String, levelLabel: LocalisedText? = nil
+        id: String, firstName: String, levelCode: String, levelLabel: LocalisedText? = nil,
+        avatar: AvatarChoice? = nil, avatarShapes: [String: String]? = nil
     ) {
         self.id = id
         self.firstName = firstName
         self.levelCode = levelCode
+        self.avatar = avatar
+        self.avatarShapes = avatarShapes
         self.levelLabel = levelLabel
     }
 

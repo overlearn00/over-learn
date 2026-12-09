@@ -8,23 +8,76 @@ import SwiftUI
  carte par enfant : qui c'est, est-ce qu'il travaille, est-ce que ça avance. Ce
  fichier porte les trois pièces communes aux deux écrans, et rien d'autre.
 
- CE QUI N'EST PAS L'AVATAR, ET QUI NE PRÉTEND PAS L'ÊTRE. L'ADR 0051 décide que
- la géométrie de l'avatar est REDESSINÉE en natif, à partir d'une description
- partagée (`packages/avatar/shapes.json`), et place ce travail en I5 — il n'y a
- aucun SVG à convertir, les formes vivent aujourd'hui dans du JSX. En attendant,
- la carte porte un ROND TOKENISÉ ASSUMÉ : pas une image inventée, pas un emoji,
- pas une initiale qui ferait croire à un portrait. Les deux couleurs employées
- sont celles de l'avatar lui-même (`avatar.bg`, `avatar.outline`), donc rien de
- nouveau n'est décidé ici. Un avatar à moitié ressemblant serait pire qu'un rond
- assumé : l'enfant reconnaîtrait un dessin qui n'est pas le sien.
+ L'AVATAR EST LÀ, ET IL VIENT AVEC LA CARTE (lot K). Il a longtemps manqué, et
+ la raison était en base : `children_for_device()` ne rendait pas
+ `children.avatar`, donc la carte portait un rond tokenisé assumé. Le lot J a
+ ajouté les DEUX champs que les trois clients dessinent — le choix de l'enfant
+ et la table des formes de ses pièces publiées — dans la MÊME réponse. La carte
+ n'a donc aucun appel de plus à faire : relire `avatar_items` ici serait refaire
+ en Swift la jointure que la base vient de descendre, et ce serait un second
+ appel par carte.
+
+ LE ROND N'A PAS DISPARU, IL A CHANGÉ DE SENS. Il ne tient plus la place d'un
+ dessin à venir : c'est l'état d'un enfant qui n'a RIEN COMPOSÉ, et c'est le cas
+ au premier lancement de tout le monde. `null` n'est pas une erreur, et un
+ enfant sans avatar ne doit pas voir un trou. Les deux couleurs du rond sont
+ celles de l'avatar lui-même (`avatar.bg`, `avatar.outline`) : il se lit comme
+ un avatar vide, pas comme une pièce manquante.
+
+ LES DEUX TAILLES VIENNENT DES TOKENS, et par le même chemin que l'avatar de
+ l'enfant : `AvatarSize.small` vaut `OverLearnSize.avatarSmall`, `.large` vaut
+ `OverLearnSize.avatarLarge`. Aucun nombre n'est écrit ici, et le rond de repli
+ prend exactement la place qu'aurait prise le portrait — une carte ne change pas
+ de hauteur selon qu'un enfant a composé son avatar ou non.
+
+ L'AVATAR NE S'ANNONCE PAS, ET C'EST DÉJÀ LA RÈGLE DU PRODUIT. Les deux
+ branches sont `accessibilityHidden(true)` : le portrait l'est dans
+ `AvatarPortrait` lui-même (`AvatarArt.swift`), le rond l'est ici. Le prénom est
+ écrit juste à côté et il est lu ; une image qui se décrirait « avatar de Lina,
+ cheveux longs, casquette » ferait entendre trois choix de style avant chaque
+ prénom, sur un écran dont le travail est de faire choisir un prénom. La règle
+ est la même que pour les icônes de navigation, et un test la tient
+ (`AccessibiliteUITests`).
 
  UN SEUL ACCENT PAR ÉCRAN, et aucune de ces pièces ne le porte. Le corail reste
  sur le bouton qui fait avancer : « passer en mode enfant » dans l'espace
  parent. Sur « Qui joue ? », ce qui fait avancer est le choix d'un prénom, et il
  y en a plusieurs — les peindre en corail en ferait trois accents, donc aucun.
+ L'avatar, lui, porte les couleurs que l'ENFANT a choisies : elles viennent des
+ tokens `avatar.*`, et le corail n'en fait pas partie.
  */
 
-/// Le rond qui tient la place de l'avatar jusqu'à I5.
+/**
+ L'AVATAR D'UN ENFANT SUR UNE CARTE : son portrait, ou le rond.
+
+ Le choix entre les deux est une LECTURE, pas une règle : `avatar` à `nil`
+ signifie « cet enfant n'a rien composé », et c'est la base qui le dit. Rien
+ n'est deviné ici, et aucun défaut n'est inventé — un portrait dessiné à partir
+ de pièces supposées serait un dessin qui n'est pas le sien.
+
+ `avatarShapes` à `nil` alors que `avatar` existe est un cas RÉEL et distinct :
+ Aïda peut repasser en brouillon une pièce que des enfants portent déjà, et la
+ migration `20261108090400_avatar_charte_v2.sql` l'a fait. Le choix est gardé en
+ base, mais plus rien n'est publié : le dessinateur reçoit une table vide et
+ retombe sur ses défauts (teint 1, pas de coiffure), comme sur le web. C'est un
+ portrait appauvri, pas un rond — parce que l'enfant A composé quelque chose, et
+ que la carte ne doit pas effacer ce fait.
+ */
+struct ChildCardAvatar: View {
+    let child: ChildProfile
+    let size: AvatarSize
+    let scheme: ColorScheme
+
+    var body: some View {
+        if let choice = child.avatar {
+            AvatarPortrait(choice: choice, shapes: child.avatarShapes ?? [:], size: size)
+        } else {
+            ChildAvatarPlaceholder(size: size.side, scheme: scheme)
+        }
+    }
+}
+
+/// Le rond d'un enfant qui n'a pas encore composé son avatar.
 struct ChildAvatarPlaceholder: View {
     let size: CGFloat
     let scheme: ColorScheme
@@ -43,6 +96,75 @@ struct ChildAvatarPlaceholder: View {
             // dire deux fois la même chose à VoiceOver, pour un dessin qui ne
             // porte aucune information.
             .accessibilityHidden(true)
+    }
+}
+
+/**
+ LA SONDE QUI REND LA CAPTURE VÉRIFIABLE — DEBUG ET FAUX CLIENT SEULEMENT.
+
+ LE PROBLÈME, et il est réel : l'avatar est `accessibilityHidden(true)`, donc
+ XCUITest ne le voit pas. Une marche de capture ne pouvait donc rien exiger de
+ lui, et c'est exactement ainsi qu'une capture montrant une roue de chargement
+ sur fond vide a été livrée et revue sur ce dépôt. « La capture est verte »
+ voulait dire « le fichier a été écrit », pas « l'écran montrait quelque
+ chose ».
+
+ CE QU'ELLE EST : un calque TRANSPARENT de la taille exacte de l'avatar, posé
+ par-dessus, qui porte un identifiant et rien d'autre. Il donne deux choses à la
+ suite de capture :
+
+   1. QUELLE BRANCHE a été prise — `sonde-avatar-<id>` ou `sonde-rond-<id>`. Un
+      profil arrivé sans ses champs tomberait sur le rond, et l'assertion
+      échouerait au lieu de laisser passer une carte appauvrie.
+   2. OÙ REGARDER sur l'image. C'est le point : la suite recadre la capture sur
+      ce rectangle et COMPTE LES COULEURS. Un portrait en peint plusieurs (teint,
+      cheveux, tenue, contour) ; le rond en peint deux. Un écran qui n'a pas fini
+      de charger n'en peint qu'une. La preuve porte donc sur les PIXELS, pas sur
+      la présence d'un fichier.
+
+ CE QU'ELLE N'EST PAS : elle n'existe pas dans l'application signée. `#if DEBUG`
+ enveloppe sa seule implémentation utile, et `SWIFT_ACTIVE_COMPILATION_CONDITIONS`
+ est vide en Release (`project.yml` le pose explicitement) ; en plus de cela,
+ elle ne s'allume que sous `-OLFakeBackend 1`. Un parent n'a donc jamais un
+ élément d'accessibilité de plus sur ses cartes, et VoiceOver n'annonce rien de
+ nouveau — ce qui est tout l'enjeu de la décision écrite plus haut. Même
+ raisonnement, et même garantie, que le montage de `TestBackend`.
+
+ POURQUOI ELLE EST POSÉE PAR L'APPELANT, ET NON DANS `ChildCardAvatar`.
+ `ChildPickerCard` enveloppe toute sa carte dans un `Button`, et SwiftUI FUSIONNE
+ les descendants d'un bouton en un seul élément d'accessibilité : une sonde posée
+ à l'intérieur existe à l'écran et reste introuvable par XCUITest. Elle se pose
+ donc par-dessus le bouton, alignée sur son bord de début et décalée du même
+ token de marge que l'avatar (`inset`) — un nombre lu dans les tokens, jamais
+ écrit. Dans l'espace parent la carte est un `children: .contain`, ses
+ descendants survivent, et la sonde se pose directement sur l'avatar sans
+ décalage.
+ */
+extension View {
+    @ViewBuilder fileprivate func sondeDAvatar(
+        _ child: ChildProfile, _ size: AvatarSize, inset: CGFloat = 0
+    ) -> some View {
+        #if DEBUG
+            if TestBackend.isRequested {
+                let nom = child.avatar == nil ? "sonde-rond" : "sonde-avatar"
+                overlay(alignment: .leading) {
+                    Color.clear
+                        .frame(width: size.side, height: size.side)
+                        .accessibilityElement()
+                        .accessibilityIdentifier("\(nom)-\(child.id)")
+                        // Le décalage est POSÉ APRÈS l'élément : le rectangle
+                        // que XCUITest lit est celui de l'avatar, pas celui de
+                        // l'avatar plus sa marge. La suite recadre la capture
+                        // dessus, donc l'écart se verrait sur le compte de
+                        // couleurs.
+                        .padding(.leading, inset)
+                }
+            } else {
+                self
+            }
+        #else
+            self
+        #endif
     }
 }
 
@@ -159,7 +281,8 @@ struct ChildOverviewCard: View {
         TokenCard(scheme: scheme) {
             VStack(alignment: .leading, spacing: OverLearnSpace.stackSm) {
                 HStack(spacing: OverLearnSpace.stackSm) {
-                    ChildAvatarPlaceholder(size: OverLearnSize.avatarSmall, scheme: scheme)
+                    ChildCardAvatar(child: child, size: .small, scheme: scheme)
+                        .sondeDAvatar(child, .small)
                     VStack(alignment: .leading, spacing: OverLearnSpace.stack2xs) {
                         Text(child.firstName)
                             .font(.overlearnTitle(OverLearnTypography.textCardTitle))
@@ -285,7 +408,7 @@ struct ChildPickerCard: View {
     var body: some View {
         Button(action: choose) {
             HStack(spacing: OverLearnSpace.stackSm) {
-                ChildAvatarPlaceholder(size: OverLearnSize.avatarLarge, scheme: scheme)
+                ChildCardAvatar(child: child, size: .large, scheme: scheme)
                 VStack(alignment: .leading, spacing: OverLearnSpace.stack2xs) {
                     Text(child.firstName)
                         .font(.overlearnTitle(OverLearnTypography.textCardTitle))
@@ -321,6 +444,7 @@ struct ChildPickerCard: View {
         .buttonStyle(.plain)
         .disabled(isWorking)
         .accessibilityIdentifier("profil-\(child.id)")
+        .sondeDAvatar(child, .large, inset: OverLearnComponent.cardPaddingInline)
     }
 }
 
