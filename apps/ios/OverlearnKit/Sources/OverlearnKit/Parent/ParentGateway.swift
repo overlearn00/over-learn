@@ -43,9 +43,20 @@ public struct OverlearnRequestFailure: Error, Sendable, Equatable {
      */
     public let diagnostic: String?
 
-    public init(errorKey: String, diagnostic: String? = nil) {
+    /**
+     LA DEMANDE N'EST JAMAIS ARRIVÉE — et l'écran a le droit de le savoir.
+
+     `errorKey` dit QUOI afficher ; ce drapeau dit s'il est sensé de proposer de
+     refaire l'appel. Refaire a un sens quand le réseau est revenu ; cela n'en a
+     aucun quand le serveur a dit non, et un bouton « Réessayer » sous un refus
+     invite à retaper le même mur.
+     */
+    public let isOffline: Bool
+
+    public init(errorKey: String, diagnostic: String? = nil, isOffline: Bool = false) {
         self.errorKey = errorKey
         self.diagnostic = diagnostic
+        self.isOffline = isOffline
     }
 
     /// Depuis une erreur de PostgREST : le SQLSTATE devient la clé, et nos
@@ -58,16 +69,35 @@ public struct OverlearnRequestFailure: Error, Sendable, Equatable {
         let nature: String
         if let error = error as? PostgrestError {
             self.errorKey = OverlearnErrorKeys.rpc(code: error.code)
+            self.isOffline = false
             nature = "SQLSTATE \(error.code ?? "absent")"
+        } else if OverlearnErrorKeys.isOffline(error) {
+            /*
+              LA PANNE DE RÉSEAU, RECONNUE AVANT LE FOURRE-TOUT.
+
+              Elle était confondue avec « échec sans code » et tombait sur
+              `error.generic`. L'ordre compte : ce test doit passer AVANT le
+              `else` final, sinon il ne sert à rien. Et il passe APRÈS
+              `PostgrestError`, parce qu'un refus du serveur reste un refus,
+              quelle que soit la qualité du réseau qui l'a apporté.
+            */
+            self.errorKey = OverlearnErrorKeys.offline
+            self.isOffline = true
+            nature = "réseau indisponible (\((error as? URLError)?.code.rawValue ?? 0))"
         } else if error is DecodingError {
             // Une réponse qu'on ne sait pas lire est notre faute, pas celle du
             // parent : clé générique, et le détail reste dans le journal du
             // développeur.
             self.errorKey = OverlearnErrorKeys.generic
+            self.isOffline = false
             nature = "réponse illisible (décodage)"
         } else {
+            // CE QUI RESTE EST VRAIMENT INCONNU. Le libellé ne dit plus « réseau
+            // ou transport » : le réseau a sa branche au-dessus, et laisser le
+            // mot ici ferait relire un journal pour rien.
             self.errorKey = OverlearnErrorKeys.generic
-            nature = "échec sans code (réseau ou transport)"
+            self.isOffline = false
+            nature = "échec sans code"
         }
         #if DEBUG
             self.diagnostic = "\(appel) → \(nature)"
@@ -157,7 +187,11 @@ public final class SupabaseParentGateway: ParentGateway {
             url: config.supabaseURL.appendingPathComponent("rest/v1"),
             headers: ["apikey": config.publishableKey],
             logger: nil,
-            fetch: OverlearnHTTP.fetch
+            fetch: OverlearnHTTP.fetch,
+            // Voir ChildGateway : la bibliothèque refait seule les lectures GET
+            // trois fois, ce qui portait une panne de réseau à ~47 secondes de
+            // silence. La panne est dite tout de suite ; refaire est un geste.
+            retryEnabled: false
         )
         self.tokens = tokens
     }

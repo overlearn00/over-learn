@@ -84,6 +84,64 @@ public enum OverlearnErrorKeys {
     public static let generic = "error.generic"
     public static let authGeneric = "auth.error.generic"
 
+    /**
+     LA PANNE DE RÉSEAU N'EST PAS UN REFUS DU SERVEUR.
+
+     Un appareil en mode avion, un Wi-Fi d'hôtel qui ne répond plus, un train
+     qui entre en tunnel : la demande n'est JAMAIS ARRIVÉE. Le serveur n'a rien
+     refusé, l'application n'a rien cassé, et l'enfant encore moins. Jusqu'ici
+     tout cela tombait sur `error.generic` — « L'opération n'a pas abouti.
+     Réessayez. » —, c'est-à-dire sur un texte qui invite à refaire ce qui vient
+     d'échouer sans dire que le problème est ailleurs.
+
+     CETTE CLÉ N'EXISTE PAS ENCORE EN BASE, et aucun agent ne l'y écrit : c'est
+     Aïda qui la pose depuis l'administration. Le code la demande donc avec un
+     repli explicite (`Translator.callAsFunction(_:orElse:_:)`), et l'écran
+     affiche `error.generic` tant qu'elle manque — jamais une clé brute, jamais
+     un écran muet. Le jour où Aïda l'écrit, le texte change sans redéploiement.
+     */
+    public static let offline = "error.offline"
+
+    /// Le bouton qui refait l'appel. Même situation que `offline` : demandée
+    /// avec repli tant qu'elle n'est pas en base.
+    public static let retry = "common.retry"
+
+    /**
+     CE QUI COMPTE COMME UNE PANNE DE RÉSEAU — mesuré, pas supposé.
+
+     Les clients Supabase de cette trousse passent par `OverlearnHTTP.fetch`,
+     c'est-à-dire `URLSession.data(for:)`. Une panne de transport remonte donc
+     en `URLError` NON EMBALLÉE : `HTTPClient.send` ne la rattrape pas, et
+     `PostgrestBuilder.execute` la relance telle quelle. C'est vérifié dans les
+     sources du paquet, pas déduit.
+
+     La liste est VOLONTAIREMENT COURTE. N'y entre que ce qui signifie « la
+     demande n'est pas arrivée », parce que se tromper dans ce sens est grave :
+     annoncer une panne de réseau alors que le serveur a refusé ferait chercher
+     un problème de Wi-Fi à un parent dont l'abonnement a expiré.
+
+     `cancelled` n'y est pas : une tâche annulée est un geste de
+     l'application — l'enfant a tourné la page, fermé l'écran — et n'a aucun
+     message à produire.
+     */
+    public static func isOffline(_ error: any Error) -> Bool {
+        guard let error = error as? URLError else { return false }
+        switch error.code {
+        case .notConnectedToInternet,
+            .networkConnectionLost,
+            .cannotConnectToHost,
+            .cannotFindHost,
+            .dnsLookupFailed,
+            .timedOut,
+            .dataNotAllowed,
+            .internationalRoamingOff,
+            .callIsActive:
+            return true
+        default:
+            return false
+        }
+    }
+
     /// La clé d'une erreur PostgREST (lecture ou écriture d'une table).
     public static func database(code: String?) -> String {
         guard let code, !code.isEmpty else { return generic }

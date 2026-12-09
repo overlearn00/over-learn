@@ -67,3 +67,60 @@ struct TranslatorTests {
         #expect(t("k") == "Need help ?")
     }
 }
+
+/**
+ UNE CLÉ ATTENDUE DE LA BASE (lot I9).
+
+ Dictionnaires écrits ici, et non le corpus embarqué : ce qui est éprouvé est la
+ RÈGLE de repli, et elle doit tenir quel que soit ce qu'Aïda a déjà posé.
+ */
+@Suite("Clé attendue et repli explicite")
+struct ExpectedKeyTests {
+    @Test("tant que la clé manque, c'est le texte du repli qui s'affiche")
+    func fallsBackWhileMissing() {
+        let traducteur = Translator(
+            strings: ["error.generic": "L'opération n'a pas abouti."], locale: .fr,
+            bundled: [:])
+        #expect(
+            traducteur("error.offline", orElse: "error.generic")
+                == "L'opération n'a pas abouti.")
+    }
+
+    @Test("le jour où Aïda la pose, c'est elle qui parle — sans redéploiement")
+    func prefersTheKeyOnceWritten() {
+        let traducteur = Translator(
+            strings: [
+                "error.offline": "Pas de connexion pour l'instant.",
+                "error.generic": "L'opération n'a pas abouti.",
+            ], locale: .fr, bundled: [:])
+        #expect(
+            traducteur("error.offline", orElse: "error.generic")
+                == "Pas de connexion pour l'instant.")
+    }
+
+    @Test("la clé absente est RELEVÉE : c'est la liste de travail d'Aïda")
+    func recordsTheMissingKey() {
+        let relevé = MissingKeyLog()
+        let traducteur = Translator(
+            strings: ["error.generic": "Échec."], locale: .fr, bundled: [:], missing: relevé)
+        _ = traducteur("error.offline", orElse: "error.generic")
+        #expect(relevé.all.contains("error.offline"))
+        // Le repli, lui, a été trouvé : il n'a rien à faire dans le relevé.
+        #expect(relevé.all.contains("error.generic") == false)
+    }
+
+    @Test("le repli passe par le chemin ordinaire : français de la base, puis repli embarqué")
+    func fallbackUsesTheWholeChain() {
+        let traducteur = Translator(
+            strings: [:], locale: .en, frenchStrings: [:],
+            bundled: ["error.generic": "Échec."])
+        #expect(traducteur("error.offline", orElse: "error.generic") == "Échec.")
+    }
+
+    @Test("les variables d'un message arrivent aussi par le repli")
+    func fallbackKeepsVariables() {
+        let traducteur = Translator(
+            strings: ["reste": "Il reste {n} pages."], locale: .fr, bundled: [:])
+        #expect(traducteur("jamais.posee", orElse: "reste", ["n": 3]) == "Il reste 3 pages.")
+    }
+}

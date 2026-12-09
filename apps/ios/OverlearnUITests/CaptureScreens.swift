@@ -38,13 +38,16 @@ final class CaptureScreens: XCTestCase {
 
     // ------------------------------------------------------------------- outils
 
-    private func launch(emptyAccount: Bool = false) -> XCUIApplication {
+    private func launch(emptyAccount: Bool = false, offline: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments += ["-AppleLanguages", "(fr)", "-AppleLocale", "fr_FR"]
         app.launchArguments += ["-OLFakeBackend", "1"]
         // Le réglage de thème du parent, posé d'avance.
         app.launchArguments += ["-fr.overlearn.theme", scheme]
         if emptyAccount { app.launchArguments += ["-OLFakeOnboarding", "1"] }
+        // Le simulateur n'a pas de mode avion : voir `TestBackend.isOffline`
+        // pour ce que ce drapeau imite, et ce qu'il n'imite pas.
+        if offline { app.launchArguments += ["-OLFakeOffline", "1"] }
         app.launch()
         return app
     }
@@ -746,6 +749,41 @@ final class CaptureScreens: XCTestCase {
             app.otherElements["illustration-attente"].exists,
             "aucun tourniquet ne doit rester pour une image qui n'existe pas")
         shoot("i8-2-lecture-sans-illustration")
+    }
+
+    /**
+     CE QUE L'ENFANT VOIT QUAND LE RÉSEAU MANQUE (lot I9).
+
+     Un écran, deux choses à prouver : le message ne parle pas d'une opération
+     qui « n'a pas abouti » comme si l'enfant avait raté quelque chose, et un
+     bouton propose de redemander — un bouton, pas une boucle.
+
+     CE QUE CETTE CAPTURE NE PROUVE PAS, et il faut le dire : le réseau n'est
+     pas réellement coupé, parce que le simulateur ne sait pas le faire (voir
+     `TestBackend.isOffline`). L'erreur est injectée à la frontière du
+     transport ; tout le reste est du code de production. La distinction entre
+     une panne et un refus est prouvée ailleurs, par
+     `OfflineDistinctionTests` et `ReadingOfflineTests`, sur de vraies
+     `URLError`.
+     */
+    func testCaptureHorsLigne() throws {
+        let app = launch(offline: true)
+        _ = waitFor(app, "ecran-qui-joue")
+        waitFor(app, "profil-11111111-1111-1111-1111-111111111111").tap()
+        _ = waitFor(app, "ecran-accueil-enfant")
+
+        scrollTo(app, element(app, "bouton-cours"))
+        element(app, "bouton-cours").tap()
+        _ = waitFor(app, "ecran-cours")
+
+        // Le message, puis le bouton : l'un sans l'autre ne vaudrait rien.
+        XCTAssertTrue(
+            waitFor(app, "message-erreur", 20).exists,
+            "aucun message : la capture ne montrerait pas l'état hors ligne")
+        XCTAssertTrue(
+            waitFor(app, "bouton-reessayer", 10).exists,
+            "aucun bouton : l'enfant n'aurait aucun geste à faire")
+        shoot("i9-1-cours-hors-ligne")
     }
 
     // ----------------------- progression, badges et avatar (I5)

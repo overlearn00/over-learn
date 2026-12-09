@@ -80,6 +80,22 @@
       ]
     }
   ],
+  "clesAttendues": [
+    {
+      "cle": "error.offline",
+      "repli": "error.generic",
+      "pourquoi": "I9. Une panne de reseau n'est ni un refus du serveur ni une faute de l'enfant, et « L'operation n'a pas abouti. Reessayez. » invite a refaire ce qui vient d'echouer sans dire que le probleme est ailleurs. Le code demande cette cle avec translator(_:orElse:) ; Aida la pose depuis l'administration, et le texte change alors sans redeploiement. Aucun agent n'ecrit dans ui_strings.",
+      "demandeeLe": "2026-12-09",
+      "textePropose": "Pas de connexion pour l'instant. Ce n'est pas toi : l'application n'arrive pas a joindre Internet. Reessaie dans un moment."
+    },
+    {
+      "cle": "common.retry",
+      "repli": "common.back",
+      "pourquoi": "I9. Le bouton qui refait l'appel apres une panne de reseau. Meme situation que error.offline : demande avec repli tant qu'Aida ne l'a pas ecrite. Le repli « Retour » est volontairement une SORTIE et non une promesse : un bouton qui dirait « Reessayer » sans que la cle existe devrait l'inventer en dur, ce que ce depot interdit.",
+      "demandeeLe": "2026-12-09",
+      "textePropose": "Reessayer"
+    }
+  ],
   "pasDesCles": [
     {
       "valeur": "fr.overlearn.child",
@@ -135,6 +151,11 @@
     }
   ],
   "indirections": [
+    {
+      "identifiant": "retry",
+      "produitPar": "OverlearnErrorKeys.retry",
+      "pourquoi": "Litteral 'common.retry' ecrit dans ErrorKeys.swift, vu par la passe de FORME. C'est une cle ATTENDUE (voir clesAttendues) : elle n'est pas encore en base, et le site d'appel la demande avec le repli 'common.back', litteral lui aussi, donc verifie."
+    },
     {
       "identifiant": "errorKey",
       "produitPar": "OverlearnErrorKeys et ParentStore.errorKey",

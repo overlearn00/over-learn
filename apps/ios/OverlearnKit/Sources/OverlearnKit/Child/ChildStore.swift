@@ -67,6 +67,15 @@ public final class ChildStore {
 
     /// La clé du dernier refus, jamais son message.
     public private(set) var errorKey: String?
+    /**
+     LE DERNIER ÉCHEC ÉTAIT UNE PANNE DE RÉSEAU — pas un refus du serveur.
+
+     Séparé d'`errorKey` parce que les deux ne servent pas à la même chose : la
+     clé dit ce qu'on affiche, ce drapeau dit s'il est sensé de proposer de
+     refaire. Un bouton « Réessayer » sous un refus inviterait à retaper le même
+     mur ; sous une panne de réseau, il est la seule chose utile à offrir.
+     */
+    public private(set) var isOffline = false
     /// Un message NEUTRE et passé : « cette question vient d'être retirée ». Ce
     /// n'est ni une panne ni une faute de l'enfant, et il ne porte donc pas le
     /// ton d'erreur.
@@ -122,8 +131,17 @@ public final class ChildStore {
      statistique perdue n'emporte pas la carte, est voulue : là-bas le chiffre
      est secondaire, ici il EST l'écran.)
      */
+    /**
+     L'ACCUEIL EST TOUT OU RIEN, donc il est ce qu'on propose de refaire.
+
+     Quatre appels en parallèle, un seul `run` : si le réseau manque, l'écran
+     n'a ni exercice du jour, ni matières, ni reprise de lecture. C'est le seul
+     geste à offrir — et c'est un geste, pas une boucle.
+     */
+    public private(set) var homeFailedOffline = false
+
     public func loadHome() async {
-        await run {
+        let chargé = await run {
             async let access = self.gateway.accessState()
             async let subjects = self.gateway.subjects()
             async let daily = self.gateway.dailyExercise(childId: self.child.id)
@@ -135,6 +153,7 @@ public final class ChildStore {
             self.daily = d
             self.resume = r
         }
+        homeFailedOffline = !chargé && isOffline
     }
 
     /// Le libellé d'une matière, par son code. Vide si la matière n'est pas (ou
@@ -544,9 +563,13 @@ public final class ChildStore {
             try await body()
             // Ce qui a réussi efface le refus précédent, et rien d'autre.
             errorKey = nil
+            // Le drapeau de panne appartient au DERNIER appel : le garder levé
+            // ferait proposer de refaire ce qui vient de réussir.
+            isOffline = false
             return true
         } catch let failure as OverlearnRequestFailure {
             errorKey = failure.errorKey
+            isOffline = failure.isOffline
             messageTick += 1
             #if DEBUG
                 lastDiagnostic = failure.diagnostic
@@ -554,6 +577,7 @@ public final class ChildStore {
             return false
         } catch let failure as OverlearnAuthFailure {
             errorKey = failure.errorKey
+            isOffline = false
             messageTick += 1
             return false
         } catch {

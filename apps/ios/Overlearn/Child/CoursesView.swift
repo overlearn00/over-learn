@@ -54,7 +54,13 @@ struct CoursesView: View {
 
             StatusMessage(
                 key: reading.errorKey, tone: .error, translator: translator, scheme: scheme,
-                identifier: "message-erreur")
+                identifier: "message-erreur",
+                // LE BOUTON N'EXISTE QUE SI REFAIRE A UN SENS (I9) : le modèle
+                // ne nomme une action à rejouer que lorsque la demande n'est
+                // jamais arrivée. Sous un refus du serveur, `retryable` est
+                // nul, et le message reste seul.
+                retry: reading.retryable == nil
+                    ? nil : { Task { await reading.retry() } })
 
             if child.accessIsClosed {
                 PaywallCard(translator: translator, scheme: scheme)
