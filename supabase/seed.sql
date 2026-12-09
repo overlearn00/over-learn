@@ -99,10 +99,24 @@ insert into public.lessons (id, slug, subject_code, level_code, title, content, 
 -- --------------------------------------------------------- exercices (démo)
 -- Nouveau modèle : une colonne `content` par langue, validée par le schéma
 -- JSON `exercise` version 1 (pg_jsonschema). Le français est obligatoire.
+--
+-- CHAQUE EXERCICE A SON INSTANT ET SON CODE, ET CE N'EST PAS DE LA COQUETTERIE.
+--
+-- Écrits en un seul `insert`, les cinq partageaient leur `created_at` à la
+-- microseconde près (c'est l'heure de la transaction) et leur `code` était
+-- tiré au hasard par le défaut de la colonne. L'ordre des questions d'une
+-- série dépendait donc d'un tirage, et l'épreuve `14b-revue-phase-d` passait
+-- ou échouait selon le semis — « 168 passed » un soir, « 166 passed » le
+-- lendemain, sur la même arborescence (CI du 2026-12-09).
+--
+-- L'ordre voulu est écrit ici : la reformulation d'abord, la compréhension
+-- ensuite. `practice_session_view` ordonne par `(created_at, code, id)` depuis
+-- `20261209150000`.
 insert into public.exercises
-  (type, subject_code, level_code, text_id, content, correct_choice_id, status, is_demo)
+  (code, type, subject_code, level_code, text_id, content, correct_choice_id, status, is_demo,
+   created_at)
 values
-  ('reformulation', 'francais', '4e', null,
+  ('demo-fr-reformulation-arguments', 'reformulation', 'francais', '4e', null,
    '{"fr":{"prompt":"Consigne : « Relevez deux arguments opposés dans le texte. » Quelle reformulation est correcte ?",
            "choices":[{"id":"a","label":"Je dois trouver deux idées qui se contredisent."},
                       {"id":"b","label":"Je dois résumer le texte en deux phrases."},
@@ -113,9 +127,10 @@ values
                       {"id":"b","label":"I must summarise the text in two sentences."},
                       {"id":"c","label":"I must copy the first two paragraphs."}],
            "explanation":"\"Opposing arguments\" means two ideas that contradict each other. Summarising or copying does not answer the instruction."}}',
-   'a', 'published', true),
+   'a', 'published', true, now() - interval '5 hours'),
 
-  ('comprehension', 'francais', '4e', '11111111-1111-4111-8111-111111111111',
+  ('demo-fr-comprehension-courses', 'comprehension', 'francais', '4e',
+   '11111111-1111-4111-8111-111111111111',
    '{"fr":{"prompt":"Pourquoi Lina hésite-t-elle au rayon fruits ?",
            "choices":[{"id":"a","label":"Parce qu''elle doit arbitrer entre le prix et la durée de conservation."},
                       {"id":"b","label":"Parce qu''elle n''aime pas les fraises."},
@@ -126,30 +141,30 @@ values
                       {"id":"b","label":"Because she does not like strawberries."},
                       {"id":"c","label":"Because the shop is closed."}],
            "explanation":"The text contrasts the price of strawberries with how long apples keep: it is a trade-off, not a preference."}}',
-   'a', 'published', true),
+   'a', 'published', true, now() - interval '4 hours'),
 
-  ('positioning', 'maths', '4e', null,
+  ('demo-maths-positionnement-pourcentage', 'positioning', 'maths', '4e', null,
    '{"fr":{"prompt":"Test de positionnement : 15 % de 240, c''est combien ?",
            "choices":[{"id":"a","label":"36"},{"id":"b","label":"24"},{"id":"c","label":"45"}],
            "explanation":"10 % de 240 font 24, et 5 % en font la moitié, soit 12. Total : 36."},
      "en":{"prompt":"Placement test: what is 15% of 240?",
            "choices":[{"id":"a","label":"36"},{"id":"b","label":"24"},{"id":"c","label":"45"}],
            "explanation":"10% of 240 is 24, and 5% is half of that, 12. Total: 36."}}',
-   'a', 'published', true),
+   'a', 'published', true, now() - interval '3 hours'),
 
-  ('reformulation', 'anglais', '3e', null,
+  ('demo-en-brouillon', 'reformulation', 'anglais', '3e', null,
    '{"fr":{"prompt":"Brouillon : ne doit jamais apparaître côté client.",
            "choices":[{"id":"a","label":"Option A"},{"id":"b","label":"Option B"}],
            "explanation":"Exercice de démonstration en brouillon."}}',
-   'a', 'draft', true),
+   'a', 'draft', true, now() - interval '2 hours'),
 
   -- Publication programmée : publié, mais daté dans le futur. Aucun client ne
   -- doit le voir aujourd'hui.
-  ('reformulation', 'francais', '3e', null,
+  ('demo-fr-publication-differee', 'reformulation', 'francais', '3e', null,
    '{"fr":{"prompt":"Programmé : visible seulement à partir de la date de publication.",
            "choices":[{"id":"a","label":"Option A"},{"id":"b","label":"Option B"}],
            "explanation":"Exercice de démonstration à publication différée."}}',
-   'a', 'published', true);
+   'a', 'published', true, now() - interval '1 hour');
 
 update public.exercises
    set publish_at = now() + interval '30 days'
