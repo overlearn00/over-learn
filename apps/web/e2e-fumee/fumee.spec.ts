@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { openParentSpace, signIn } from '../e2e/helpers';
 
 /**
@@ -145,9 +145,142 @@ async function entrerEnModeEnfant(page: Page, prenom: string): Promise<void> {
   await expect(page.getByRole('heading', { name: `Salut ${prenom}` })).toBeVisible();
 }
 
+/**
+ * ATTENDRE QUE LA CONNEXION AIT ABOUTI. C'est la ligne qui manquait.
+ *
+ * `signIn` clique sur « Se connecter » et rend la main AUSSITÔT : le helper est
+ * partagé avec la suite `e2e`, où plusieurs tests attendent au contraire de
+ * rester sur `/connexion` pour y lire un refus. Il ne peut donc pas attendre
+ * une destination.
+ *
+ * Or le geste suivant est un `goto`, et un `goto` ABANDONNE la requête en vol.
+ * `signInAction` est posté par `useActionState` : c'est un `fetch`, pas une
+ * navigation classique, et rien ne le protège. Si la réponse n'est pas revenue,
+ * le cookie de session n'est pas écrit et la page demandée renvoie sur
+ * `/connexion` (`requireParent`, `apps/web/lib/session.ts`) — où il n'y a ni
+ * titre « Code parental » ni lien « Ajouter un enfant ».
+ *
+ * C'est l'explication la plus probable des cinq exécutions rouges du
+ * 2026-12-09 sur `main`, pas une certitude : la durée observée (28 s) est
+ * exactement celle de ce chemin, et le ménage d'avant n'a rien journalisé,
+ * ce qu'une page de connexion explique. Ce qui manquait pour trancher — où
+ * était la page — est précisément ce que ce fichier ne disait pas. Il le dit
+ * maintenant, ici et dans `pourquoiPasDAjout`.
+ *
+ * On attend donc d'avoir QUITTÉ `/connexion` — c'est la seule chose vraie de
+ * toutes les destinations possibles (espace parent, verrou, mise en route).
+ * Si la connexion échoue vraiment, le message de la page le dit ici, au lieu
+ * de se traduire vingt lignes plus loin en « élément introuvable ».
+ */
+async function attendreLaConnexion(page: Page): Promise<void> {
+  try {
+    await page.waitForURL((url) => !url.pathname.startsWith('/connexion'), { timeout: 20_000 });
+  } catch {
+    // Le refus de connexion vit dans un `ActionStatus` — `role="status"`, pas
+    // `role="alert"` (`apps/web/components/ui.tsx`). On lit les deux : une
+    // page qu'on ne connaît pas d'avance peut employer l'autre.
+    const refus = [
+      ...(await page.getByRole('status').allTextContents()),
+      ...(await page.getByRole('alert').allTextContents()),
+    ]
+      .map((texte) => texte.trim())
+      .filter(Boolean)
+      .join(' ');
+    throw new Error(
+      `La connexion du compte de fumée n'a pas abouti en vingt secondes (toujours sur ${page.url()}).` +
+        (refus ? ` La page dit : « ${refus} »` : " La page n'affiche aucun refus."),
+    );
+  }
+}
+
+/**
+ * POURQUOI il n'y a pas de bouton d'ajout — en lisant la page, pas en devinant.
+ *
+ * L'ancienne version affirmait « le compte est à sa limite de profils » dès que
+ * le lien manquait. C'est l'une des explications possibles, et ce n'était pas
+ * la bonne : un compte éphémère créé à l'instant n'a aucun profil. Un message
+ * d'échec qui affirme une cause qu'il n'a pas vérifiée envoie chercher le
+ * défaut à l'endroit où il n'est pas.
+ *
+ * On lit donc, dans l'ordre : où l'on est, ce que la page annonce comme titre,
+ * le compteur de profils, et la présence de l'alerte OL002. La limite n'est
+ * nommée que si la page la nomme.
+ */
+async function pourquoiPasDAjout(page: Page): Promise<string> {
+  // CHAQUE LECTURE PORTE SON DÉLAI. Sans lui, `textContent()` sur un élément
+  // absent attend le délai du TEST — cent vingt secondes ici —, le test meurt
+  // sur un dépassement de temps, et ce message, écrit pour dire ce qui s'est
+  // passé, n'est jamais imprimé. Un diagnostic qui peut faire tomber le test
+  // qu'il diagnostique ne vaut rien.
+  const lire = async (cible: Locator): Promise<string> =>
+    (await cible.textContent({ timeout: 2_000 }).catch(() => null))?.trim() ?? '';
+
+  const adresse = page.url();
+  const surLaListe = new URL(adresse).pathname === '/espace-parent/enfants';
+  const titre = await lire(page.getByRole('heading', { level: 1 }).first());
+  const compteur = await lire(
+    inMain(page)
+      .getByText(/profils? sur \d+ possibles/)
+      .first(),
+  );
+  const limite = await inMain(page)
+    .getByText('Vous avez atteint le nombre maximal de profils enfants.')
+    .isVisible()
+    .catch(() => false);
+
+  // LA LIMITE N'EST NOMMÉE QUE SI LA PAGE LA NOMME. L'ancienne version
+  // l'affirmait dès que le lien manquait : c'était une cause parmi plusieurs,
+  // présentée comme la seule, et elle a envoyé chercher le défaut là où il
+  // n'était pas pendant cinq exécutions.
+  if (limite) {
+    const profils = (await page.getByRole('heading', { level: 2 }).allTextContents())
+      .map((titre2) => titre2.trim())
+      .filter(Boolean);
+    const restes = profils.filter((nom) => nom.startsWith(PREFIXE));
+    return (
+      `Le compte est à sa limite de profils enfants (la page affiche OL002, compteur : « ${compteur} »). ` +
+      `Profils sur la page : ${profils.length ? profils.join(', ') : 'aucun titre lu'}. ` +
+      `Dont ${restes.length} reste(s) « ${PREFIXE} ». ` +
+      (restes.length
+        ? "Le ménage d'avant ne les a donc pas supprimés."
+        : 'Aucun ne vient de ce test : il faut laisser une place libre au compte.')
+    );
+  }
+
+  if (!surLaListe) {
+    return (
+      "Le test n'est pas sur la liste des enfants : il n'y a donc pas de lien « Ajouter un " +
+      `enfant » à y trouver, et la limite de profils n'est pour rien dans cet échec. ` +
+      `Adresse : ${adresse}. Titre de la page : « ${titre} ». ` +
+      "Si c'est `/connexion`, la connexion n'a pas tenu ; si c'est `/bienvenue` ou " +
+      '`/bienvenue/code`, le compte attend son consentement ou son code parental ; ' +
+      "si c'est `/espace-parent/verrou`, le code parental n'a pas été passé."
+    );
+  }
+
+  return (
+    "Sur la liste des enfants, sans lien « Ajouter un enfant » et SANS l'alerte de limite : " +
+    'les deux états connus de cette page sont exclus. ' +
+    (compteur ? `Compteur de profils : « ${compteur} ».` : "Aucun compteur n'a été lu non plus.") +
+    ` Titre de la page : « ${titre} ».`
+  );
+}
+
 async function supprimerLesRestes(page: Page, pin: string): Promise<void> {
   for (let tour = 0; tour < 6; tour += 1) {
     await openParentSpace(page, '/espace-parent/enfants', pin);
+
+    // ON VÉRIFIE QU'ON EST BIEN SUR LA LISTE avant d'y lire quoi que ce soit.
+    // Sans cette ligne, une page de connexion ou de mise en route n'a aucun
+    // titre de niveau 2 : le ménage concluait « aucun reste » et rendait la
+    // main EN SILENCE, et l'échec tombait vingt lignes plus loin sur un lien
+    // introuvable. C'est ce silence qui a fait lire cinq exécutions rouges
+    // comme un défaut de l'espace parent.
+    if (new URL(page.url()).pathname !== '/espace-parent/enfants') {
+      throw new Error(
+        `Le ménage d'avant n'a pas atteint la liste des enfants. ${await pourquoiPasDAjout(page)}`,
+      );
+    }
 
     const titres = (await page.getByRole('heading', { level: 2 }).allTextContents()).map((titre) =>
       titre.trim(),
@@ -171,6 +304,7 @@ test('le site en ligne sait encore supprimer un enfant et enregistrer une préf�
   const prenom = prenomDuJour();
 
   await signIn(page, email, password);
+  await attendreLaConnexion(page);
 
   // ------------------------------------------------------------------ ménage
   // AVANT tout le reste : les restes d'une exécution qui s'est arrêtée en
@@ -182,15 +316,12 @@ test('le site en ligne sait encore supprimer un enfant et enregistrer une préf�
   // qu'on n'a pas écrit : la famille de recette sert aussi à autre chose.
   await openParentSpace(page, '/espace-parent/enfants', pin);
 
-  // Si ce lien manque, le compte est à sa limite de profils APRÈS le ménage :
-  // la liste affiche OL002 à sa place. Ce n'est pas le défaut qu'on cherche, et
-  // il faut le dire autrement qu'avec « élément introuvable ».
   const ajouter = page.getByRole('link', { name: 'Ajouter un enfant' });
-  await expect(
-    ajouter,
-    'Le compte de fumée est à sa limite de profils enfants, et aucun reste `[QA] fumee` ne ' +
-      "l'explique : il faut lui laisser une place libre.",
-  ).toBeVisible();
+  const ajoutPossible = await ajouter
+    .waitFor({ state: 'visible', timeout: 20_000 })
+    .then(() => true)
+    .catch(() => false);
+  if (!ajoutPossible) throw new Error(await pourquoiPasDAjout(page));
 
   await ajouter.click();
   await page.getByLabel('Prénom').fill(prenom);
