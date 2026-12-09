@@ -373,13 +373,19 @@
         /// lisible par AUCUN client : ici elle existe parce que c'est la base
         /// qu'on imite, pas un client qui tricherait.
         private static let bonnesReponses = [
-            "ex-1": "b", "ex-2": "a", "ex-3": "c",
+            "ex-1": "b", "ex-2": "a", "ex-3": "c", "pos-1": "a",
         ]
         private static let maxTries = 2
 
         /// Les réponses enregistrées : (question -> réponses, trouvée).
         private var reponses: [String: (tries: Int, correct: Bool)] = [:]
         private var ended = false
+        /// CE QUE LA SÉRIE OUVERTE EST VRAIMENT. La base le garde dans
+        /// `attempt_sessions` ; le montage doit le garder aussi, sinon un test
+        /// de positionnement se relit comme un entraînement et sert les
+        /// questions de français — le défaut exact qu'on cherche à empêcher.
+        private var kind: AttemptSessionKind = .practice
+        private var subject: String? = "francais"
 
         /// Trois questions, dans l'ordre : deux de français, une de maths.
         private var questions: [Exercise] {
@@ -412,6 +418,18 @@
                         ExerciseChoice(id: "b", label: "Deux euros."),
                         ExerciseChoice(id: "c", label: "Huit euros."),
                     ]),
+                // UNE QUESTION DE POSITIONNEMENT, et une seule : elle n'existe
+                // que pour que l'écran de choix montre la carte du test. La
+                // base la rendrait sous le même filtre de type, et elle ne
+                // tombe JAMAIS dans une série d'entraînement.
+                Exercise(
+                    id: "pos-1", type: .positioning, subjectCode: "francais",
+                    prompt: "Quel mot est un verbe ?",
+                    explanation: "« Courir » dit une action : c'est un verbe.",
+                    choices: [
+                        ExerciseChoice(id: "a", label: "Courir."),
+                        ExerciseChoice(id: "b", label: "Rouge."),
+                    ]),
             ]
         }
 
@@ -436,14 +454,23 @@
             levelCode: String, subjectCode: String?, textId: String?, types: [ExerciseType],
             locale: OverlearnLocale
         ) async throws -> [Exercise] {
-            questions.filter { types.isEmpty || types.contains($0.type) }
+            // La matière est filtrée ICI comme la base le ferait : sans cela,
+            // l'écran de choix compterait les questions de français dans la
+            // case « Mathématiques », et la capture montrerait une matière
+            // jouable qui ne l'est pas.
+            questions.filter { question in
+                (types.isEmpty || types.contains(question.type))
+                    && (subjectCode == nil || question.subjectCode == subjectCode)
+            }
         }
 
         func session(id: String) async throws -> AttemptSession? {
-            AttemptSession(
-                id: id, childId: "11111111-1111-1111-1111-111111111111", kind: .practice,
-                subjectCode: "francais", levelCode: "cm1",
-                endedAt: lock.withLock { ended } ? Date(timeIntervalSince1970: 1_800_000_000) : nil)
+            lock.withLock {
+                AttemptSession(
+                    id: id, childId: "11111111-1111-1111-1111-111111111111", kind: kind,
+                    subjectCode: subject, levelCode: "cm1",
+                    endedAt: ended ? Date(timeIntervalSince1970: 1_800_000_000) : nil)
+            }
         }
 
         func sessionState(id: String) async throws -> AttemptSessionState {
@@ -484,6 +511,9 @@
             lock.withLock {
                 reponses = [:]
                 ended = false
+                self.kind = kind
+                // Un positionnement n'a pas de matière : il les prend toutes.
+                self.subject = kind == .placement ? nil : subjectCode
             }
             return "serie-de-test"
         }
