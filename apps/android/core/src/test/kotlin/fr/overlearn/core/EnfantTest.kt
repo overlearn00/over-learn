@@ -192,9 +192,14 @@ class EnfantTest {
             if (surface == SurfaceEnfant.ACCUEIL) {
                 assertEquals(EffetDuRetour.METTRE_EN_ARRIERE_PLAN, effet)
             } else {
+                // La règle ne nomme PAS les destinations une par une : A5 en a
+                // ajouté une (la galerie des badges revient aux progrès), et
+                // une liste écrite en dur aurait fait échouer ce test pour une
+                // raison qui n'est pas la sienne. Ce qui compte est qu'aucune
+                // surface autre que l'accueil ne mette l'application en
+                // arrière-plan — donc qu'aucune ne fasse sortir.
                 assertTrue(
-                    effet == EffetDuRetour.REVENIR_A_L_ACCUEIL ||
-                        effet == EffetDuRetour.REVENIR_AUX_COURS,
+                    effet != EffetDuRetour.METTRE_EN_ARRIERE_PLAN,
                     "La surface $surface sort du mode enfant au retour arrière.",
                 )
             }

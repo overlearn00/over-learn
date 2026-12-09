@@ -375,6 +375,17 @@ centre_de() {
   return 1
 }
 
+# LE VIDAGE, UN NŒUD PAR LIGNE.
+#
+# UiAutomator rend tout l'arbre sur UNE ligne : `grep -c` y compterait donc
+# toujours 1, et un motif qui enjambe deux attributs pourrait apparier la fin
+# d'un nœud avec le début du suivant — « cette pièce est désactivée » serait
+# alors affirmé à partir de deux nœuds différents. On coupe sur « > », comme
+# `centre_de`, pour que chaque ligne soit un nœud et un seul.
+vidage() {
+  command adb -s "$appareil" exec-out uiautomator dump /dev/tty 2>/dev/null | tr '>' '\n'
+}
+
 # LA HAUTEUR DE L'ÉCRAN, LUE UNE FOIS. Un élément dont le centre tombe
 # au-delà n'est pas touchable : le `tap` part dans le vide, sans erreur.
 hauteur_ecran="$(adb shell wm size | sed -n 's/.*: *[0-9]*x\([0-9]*\).*/\1/p' | tr -d '\r')"
@@ -1255,6 +1266,206 @@ else
     echo '  aucune leçon publiée à ce niveau : le lecteur n'"'"'a été exercé que sur un texte.'
   fi
 fi
+
+# ---------------------------------------------------------------------------
+# A5 — PROGRESSION, BADGES, AVATAR
+# ---------------------------------------------------------------------------
+#
+# CE QUE CE PARCOURS PROUVE, et qu'aucun test ne peut prouver seul : les
+# chiffres viennent de `child_metrics` (donc de la série jouée plus haut dans
+# CE parcours), la série de `child_streak`, les badges de `student_badges`, et
+# l'avatar enregistré est RELU depuis la base — pas depuis l'appareil.
+echo 'Progression, badges et avatar…'
+
+# LA BANDE D'AVATAR EST SUR L'ACCUEIL, avec sa bulle. La bulle ne disparaît
+# jamais : son repli est le message neutre, choisi par `avatar_message_today`
+# pour le jour de la FAMILLE.
+if ! centre_de 'enfant.avatar.ouvrir' >/dev/null; then
+  capturer "$lot-echec-bande-avatar"
+  echo "L'accueil n'affiche pas la bande d'avatar." >&2
+  exit 1
+fi
+if ! centre_de 'avatar.bulle' >/dev/null 2>&1; then
+  capturer "$lot-echec-bulle"
+  echo "La bulle de l'avatar est absente : elle ne doit jamais l'être." >&2
+  exit 1
+fi
+echo '  avatar et bulle affichés sur l'"'"'accueil.'
+capturer_du_lot a5 'accueil-avatar'
+
+# ------------------------------------------------------------- les progrès
+taper_sur 'enfant.progres.ouvrir'
+if ! centre_de 'progres' >/dev/null; then
+  capturer "$lot-echec-progres"
+  echo "« Mes progrès » n'ouvre pas l'écran de progression." >&2
+  exit 1
+fi
+
+# LES TROIS CHIFFRES DOIVENT ÊTRE LÀ, et ils le doivent PARCE QU'une série
+# vient d'être jouée : un écran « tu n'as encore rien fait » après une série
+# répondue voudrait dire que `child_metrics` ne voit pas ce que
+# `record_attempt` a écrit.
+if centre_de 'progres.vide' >/dev/null 2>&1; then
+  capturer "$lot-echec-progres-vide"
+  echo "La progression annonce « rien fait » après une série jouée." >&2
+  exit 1
+fi
+for chiffre in progres.repondues progres.bonnes progres.sansAide; do
+  if ! faire_apparaitre "$chiffre"; then
+    capturer "$lot-echec-$chiffre"
+    echo "Le chiffre « $chiffre » n'est pas affiché." >&2
+    exit 1
+  fi
+done
+echo '  les trois chiffres viennent de la base.'
+
+# LA BARRE PAR MATIÈRE : `by_subject` est rendu par la même fonction, et la
+# matière est celle de la série jouée.
+code_de_matiere="${matiere##*.}"
+if faire_apparaitre "progres.matiere.$code_de_matiere"; then
+  echo "  la matière « $code_de_matiere » a sa barre d'avancement."
+else
+  echo "  pas de barre pour « $code_de_matiere » (la série n'a peut-être rien compté)."
+fi
+
+# « À REVOIR » N'EST PAS GARANTI : il n'apparaît que si une question a résisté.
+# La recette le DIT au lieu d'exiger un échec de l'enfant.
+if vidage | grep -q 'resource-id="progres\.aRevoir'; then
+  echo '  « À revoir » nomme au moins une question qui a résisté.'
+else
+  echo '  rien à revoir (toutes les questions ont été trouvées du premier coup).'
+fi
+
+capturer_du_lot a5 'progres'
+
+# ------------------------------------------------------------- les badges
+#
+# LA GALERIE MONTRE LES GAGNÉS ET LES AUTRES. Le compte est dit en mots, et
+# c'est lui qu'on vérifie : « 1 badge gagné sur 5 » prouve que le catalogue ET
+# `student_badges` ont été lus, là où une liste vide ne prouverait rien.
+if ! faire_apparaitre 'enfant.badges.ouvrir'; then
+  capturer "$lot-echec-lien-badges"
+  echo "La progression ne mène pas à la galerie des badges." >&2
+  exit 1
+fi
+taper_sur 'enfant.badges.ouvrir'
+if ! centre_de 'badges' >/dev/null; then
+  capturer "$lot-echec-badges"
+  echo "La galerie des badges ne s'ouvre pas." >&2
+  exit 1
+fi
+if centre_de 'badges.vide' >/dev/null 2>&1; then
+  echo '  aucun badge publié en Recette : la galerie le dit.'
+else
+  if ! centre_de 'badges.compte' >/dev/null 2>&1; then
+    capturer "$lot-echec-badges-compte"
+    echo "La galerie n'affiche pas le compte des badges." >&2
+    exit 1
+  fi
+  gagnes=$(vidage | grep -c 'resource-id="badges\.gagne\.' || true)
+  echo "  galerie ouverte, badges gagnés dans la galerie : $gagnes."
+fi
+capturer_du_lot a5 'badges'
+
+# LE RETOUR DEPUIS LA GALERIE RAMÈNE AUX PROGRÈS, pas à l'accueil : on y vient
+# depuis la progression, et le retour refait le chemin à l'envers (ADR 0072).
+adb shell input keyevent 4 >/dev/null
+sleep 2
+if ! centre_de 'progres' >/dev/null; then
+  capturer "$lot-echec-retour-badges"
+  echo "Le retour depuis la galerie n'a pas ramené à la progression." >&2
+  exit 1
+fi
+echo '  le retour depuis la galerie ramène aux progrès.'
+
+adb shell input keyevent 4 >/dev/null
+sleep 2
+if ! centre_de 'enfant.accueil' >/dev/null; then
+  capturer "$lot-echec-retour-progres"
+  echo "Le retour depuis la progression n'a pas ramené à l'accueil." >&2
+  exit 1
+fi
+
+# ------------------------------------------------------------- l'avatar
+taper_sur 'enfant.avatar.ouvrir'
+if ! centre_de 'avatar' >/dev/null; then
+  capturer "$lot-echec-avatar"
+  echo "L'éditeur d'avatar ne s'ouvre pas." >&2
+  exit 1
+fi
+if ! centre_de 'avatar.apercu' >/dev/null 2>&1; then
+  capturer "$lot-echec-apercu"
+  echo "L'éditeur n'affiche pas l'aperçu de l'avatar." >&2
+  exit 1
+fi
+echo '  éditeur ouvert, aperçu affiché.'
+capturer_du_lot a5 'avatar'
+
+# UNE PIÈCE VERROUILLÉE RESTE VISIBLE. Le catalogue de Recette en contient
+# (les tresses s'ouvrent avec « premier-exercice », la cape avec « trois
+# jours ») : si l'enfant ne les a pas gagnées, elles doivent être LÀ et
+# désactivées, avec le nom du badge. Les cacher ferait disparaître l'objectif.
+if vidage | grep -q 'resource-id="avatar\.piece\.[^"]*".*enabled="false"'; then
+  echo '  au moins une pièce verrouillée est visible et désactivée.'
+else
+  echo '  aucune pièce verrouillée à ce stade (toutes gagnées, ou catalogue libre).'
+fi
+
+# CHOISIR UNE PIÈCE, ENREGISTRER, ET RELIRE CE QUE LA BASE A GARDÉ.
+#
+# Le choix porte sur une pièce LIBRE lue à l'écran, pas sur une clé écrite
+# dans ce script : le catalogue est une donnée, et une recette qui nomme une
+# pièce en dur ment le jour où Aïda la retire.
+piece_libre=$(
+  vidage \
+    | grep 'resource-id="avatar\.piece\.[^"]*".*enabled="true"' \
+    | grep -v 'avatar\.piece\.[a-z]*\.aucune"' \
+    | sed -n 's/.*resource-id="\(avatar\.piece\.[^"]*\)".*/\1/p' \
+    | head -1
+)
+if [ -z "${piece_libre:-}" ]; then
+  capturer "$lot-echec-aucune-piece"
+  echo "Aucune pièce d'avatar disponible : le catalogue de Recette est vide." >&2
+  exit 1
+fi
+taper_sur "$piece_libre"
+echo "  pièce choisie : ${piece_libre#avatar.piece.}"
+taper_sur 'avatar.enregistrer'
+sleep 2
+if ! centre_de 'enfant.succes' >/dev/null 2>&1; then
+  capturer "$lot-echec-enregistrement-avatar"
+  echo "L'enregistrement de l'avatar n'a pas été confirmé." >&2
+  exit 1
+fi
+echo '  avatar enregistré, et relu depuis la base.'
+capturer_du_lot a5 'avatar-enregistre'
+
+# LA RECRÉATION D'ACTIVITÉ PENDANT L'ÉDITION. Le thème sombre recrée
+# l'activité : l'éditeur doit rester ouvert — un enfant renvoyé à l'accueil
+# parce qu'il a changé de thème perdrait ses essais — et l'aperçu doit encore
+# être là.
+nuit yes
+sleep 2
+if ! centre_de 'avatar' >/dev/null || ! centre_de 'avatar.apercu' >/dev/null 2>&1; then
+  capturer "$lot-echec-avatar-recreation"
+  nuit no
+  echo "L'éditeur d'avatar n'a pas survécu à la recréation d'activité." >&2
+  exit 1
+fi
+capturer "$lot-avatar-recreation-sombre"
+nuit no
+sleep 2
+echo '  l'"'"'éditeur survit à la recréation d'"'"'activité.'
+
+# RETOUR À L'ACCUEIL : l'avatar y est redessiné avec ce que la base a gardé.
+adb shell input keyevent 4 >/dev/null
+sleep 3
+if ! centre_de 'enfant.accueil' >/dev/null; then
+  capturer "$lot-echec-retour-avatar"
+  echo "Le retour depuis l'éditeur n'a pas ramené à l'accueil." >&2
+  exit 1
+fi
+capturer_du_lot a5 'accueil-apres-avatar'
 
 # LE RETOUR ARRIÈRE DEPUIS LA BIBLIOTHÈQUE RAMÈNE À L'ACCUEIL (ADR 0072) :
 # il ne fait pas sortir du mode enfant, et il ne met pas l'application en

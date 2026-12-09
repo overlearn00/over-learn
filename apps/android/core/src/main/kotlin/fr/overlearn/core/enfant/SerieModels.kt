@@ -313,6 +313,24 @@ public data class ResultatDeTentative(
 public data class ChiffresDeLEnfant(
     @SerialName("exercises_attempted") val questionsCommencees: Int = 0,
     val solved: Int = 0,
+    // LES QUATRE AUTRES CHIFFRES QUE LA FONCTION REND, lus depuis la migration
+    // `20261110180000_child_metrics.sql` : l'écran de fin de série n'en montre
+    // que deux, la progression en montre davantage, et la fonction est la même.
+    // Les déclarer tous ici évite qu'un deuxième modèle apparaisse le jour où
+    // un écran a besoin d'un chiffre de plus — c'est ainsi que deux écrans
+    // finissent par compter différemment.
+    @SerialName("solved_first_try") val trouveesDuPremierCoup: Int = 0,
+    @SerialName("solved_without_hints") val trouveesSansAide: Int = 0,
+    @SerialName("hints_used") val aidesUtilisees: Int = 0,
+    val abandoned: Int = 0,
+    // `round(... / 60000.0, 1)` en SQL : un nombre à une décimale, donc un
+    // `Double`. Le lire en `Int` perdrait « 2,5 minutes » sans rien dire.
+    @SerialName("minutes_spent") val minutes: Double = 0.0,
+    /**
+     * `by_subject` : un objet dont les clés sont des codes de matière. La
+     * fonction rend `{}` quand rien n'a été fait, jamais `null`.
+     */
+    @SerialName("by_subject") val parMatiere: Map<String, ChiffresParMatiere> = emptyMap(),
 ) {
     public val trouvees: Int get() = solved
 
@@ -321,3 +339,17 @@ public data class ChiffresDeLEnfant(
     public val sansFaute: Boolean
         get() = questionsCommencees > 0 && solved == questionsCommencees
 }
+
+/**
+ * UNE MATIÈRE DANS `by_subject` : deux nombres, et rien de plus.
+ *
+ * `attempted` et `solved`, comptés par question comme le reste de
+ * `child_metrics`. La PART (la barre de l'écran) se calcule à l'affichage et
+ * n'est une règle de rien : aucun badge, aucun niveau, aucun droit ne pend à ce
+ * rapport.
+ */
+@Serializable
+public data class ChiffresParMatiere(
+    val attempted: Int = 0,
+    val solved: Int = 0,
+)

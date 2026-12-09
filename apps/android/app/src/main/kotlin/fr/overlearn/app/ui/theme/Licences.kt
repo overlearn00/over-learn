@@ -5,13 +5,13 @@ import androidx.annotation.RawRes
 import fr.overlearn.app.R
 
 /**
- * LES TEXTES DE LICENCE DES POLICES, EMBARQUÉS DANS L'APK.
+ * LES TEXTES DE LICENCE DE CE QUI EST EMBARQUÉ DANS L'APK.
  *
  * POURQUOI UN ÉCRAN, ET NON UN LIEN VERS UN SITE : l'OFL l'exige — « each copy
  * contains the above copyright notice and this license ». Une copie, c'est
  * l'APK installé chez une famille. Un lien ne voyage pas avec lui, et une page
  * qui disparaît emporterait la licence. Un fichier Markdown dans le dépôt
- * n'accompagne pas davantage le paquet distribué. Les quatre textes sont donc
+ * n'accompagne pas davantage le paquet distribué. Les textes sont donc
  * dans `res/raw/`, et cet écran les rend LISIBLES — ce qui est l'autre moitié
  * de la condition. C'est la solution d'iOS, reprise telle quelle
  * (`OverlearnKit/Fonts/Licences.swift`).
@@ -22,27 +22,31 @@ import fr.overlearn.app.R
  * Tout ce qui l'ENTOURE — titre, intro, nom de la police — vient de
  * `ui_strings`.
  *
- * PAS DE LICENCE D'ICÔNES ICI, et c'est vérifié plutôt que supposé : Android
- * n'embarque aucune icône lucide (ni `res/drawable`, ni `Icons.*` de Material
- * dans le code). L'ISC de lucide, qu'iOS embarque, n'aurait rien couvert — et
- * annoncer une licence pour des fichiers absents serait faux. Le jour où une
- * icône arrive, son texte rejoint `res/raw` et la liste ci-dessous.
+ * L'ISC DE LUCIDE EST ARRIVÉE AVEC A5, et pas avant : jusque-là Android
+ * n'embarquait aucune icône, et annoncer une licence pour des fichiers absents
+ * aurait été faux. Les sept icônes de badge (`res/drawable/ic_badge_*.xml`)
+ * sont converties depuis le paquet lucide par `scripts/icones-android.mjs`,
+ * qui recopie aussi sa licence — c'est sa seule condition : « the above
+ * copyright notice and this permission notice appear in all copies ».
  */
-public data class LicenceDePolice(
-    /** Le nom de la famille, affiché tel quel : « Lexend ». */
+public data class LicenceEmbarquee(
+    /** Ce qui est couvert, affiché tel quel : « Lexend », « lucide (icônes) ». */
     val famille: String,
     @RawRes val ressource: Int,
 )
 
 /**
- * Les quatre polices embarquées, dans l'ordre de la charte : les deux polices
- * de l'interface d'abord, les deux polices de confort de lecture ensuite.
+ * CE QUE L'APK EMBARQUE : quatre polices et un jeu d'icônes.
+ *
+ * L'ordre est celui de la charte — les deux polices de l'interface, les deux
+ * polices de confort de lecture, puis les icônes.
  */
-public val LICENCES_DE_POLICES: List<LicenceDePolice> = listOf(
-    LicenceDePolice("Fraunces", R.raw.licence_fraunces_ofl),
-    LicenceDePolice("Lexend", R.raw.licence_lexend_ofl),
-    LicenceDePolice("Atkinson Hyperlegible", R.raw.licence_atkinson_hyperlegible_ofl),
-    LicenceDePolice("OpenDyslexic", R.raw.licence_opendyslexic_ofl),
+public val LICENCES_EMBARQUEES: List<LicenceEmbarquee> = listOf(
+    LicenceEmbarquee("Fraunces", R.raw.licence_fraunces_ofl),
+    LicenceEmbarquee("Lexend", R.raw.licence_lexend_ofl),
+    LicenceEmbarquee("Atkinson Hyperlegible", R.raw.licence_atkinson_hyperlegible_ofl),
+    LicenceEmbarquee("OpenDyslexic", R.raw.licence_opendyslexic_ofl),
+    LicenceEmbarquee("lucide", R.raw.licence_lucide_isc),
 )
 
 /**
@@ -51,10 +55,10 @@ public val LICENCES_DE_POLICES: List<LicenceDePolice> = listOf(
  * UN FICHIER ILLISIBLE REND UNE CHAÎNE VIDE PLUTÔT QUE DE LEVER : un écran de
  * licences qui ferme l'application serait pire que la mention manquante. Mais
  * c'est une faute de construction, pas un cas à tolérer : `LicencesTest`
- * échoue si l'un des quatre fichiers manque ou est vide, et c'est là la vraie
+ * échoue si l'un des fichiers manque ou est vide, et c'est là la vraie
  * barrière.
  */
-public fun texteDeLaLicence(contexte: Context, licence: LicenceDePolice): String =
+public fun texteDeLaLicence(contexte: Context, licence: LicenceEmbarquee): String =
     runCatching {
         contexte.resources.openRawResource(licence.ressource).use { flux ->
             flux.readBytes().decodeToString()

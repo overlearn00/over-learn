@@ -16,6 +16,7 @@ import fr.overlearn.app.ui.enfant.AccueilEnfantEcran
 import fr.overlearn.app.ui.enfant.AideEcran
 import fr.overlearn.app.ui.enfant.ChoixDeMatiereEcran
 import fr.overlearn.app.ui.enfant.EtatModeEnfant
+import fr.overlearn.app.ui.enfant.EtatDesRecompenses
 import fr.overlearn.app.ui.enfant.EtiquettesEnfant
 import fr.overlearn.app.ui.theme.ThemeOverLearn
 import fr.overlearn.core.enfant.ChoixDEntrainement
@@ -103,6 +104,10 @@ class ModeEnfantTest {
                 onEntrainement = {},
                 onCommencerLaSerie = {},
                 onCours = {},
+                recompenses = EtatDesRecompenses(),
+                onProgres = {},
+                onBadges = {},
+                onAvatar = {},
                 onAide = { aideDemandee = true },
                 onSortir = {},
             )
@@ -129,6 +134,8 @@ class ModeEnfantTest {
                     matieres = listOf(francais),
                 ),
                 onEntrainement = {}, onCommencerLaSerie = {}, onCours = {},
+                recompenses = EtatDesRecompenses(), onProgres = {}, onBadges = {},
+                onAvatar = {},
                 onAide = {}, onSortir = {},
             )
         }
@@ -146,6 +153,8 @@ class ModeEnfantTest {
                     exerciceDuJour = ExerciceDuJour(disponible = false),
                 ),
                 onEntrainement = {}, onCommencerLaSerie = {}, onCours = {},
+                recompenses = EtatDesRecompenses(), onProgres = {}, onBadges = {},
+                onAvatar = {},
                 onAide = {}, onSortir = {},
             )
         }
@@ -171,6 +180,10 @@ class ModeEnfantTest {
                 ),
                 onEntrainement = {}, onCommencerLaSerie = { demandee = it },
                 onCours = {},
+                recompenses = EtatDesRecompenses(),
+                onProgres = {},
+                onBadges = {},
+                onAvatar = {},
                 onAide = {}, onSortir = {},
             )
         }
@@ -311,6 +324,8 @@ class ModeEnfantTest {
                     matieres = listOf(francais, anglais),
                 ),
                 onEntrainement = {}, onCommencerLaSerie = {}, onCours = {},
+                recompenses = EtatDesRecompenses(), onProgres = {}, onBadges = {},
+                onAvatar = {},
                 onAide = {}, onSortir = {},
             )
         }

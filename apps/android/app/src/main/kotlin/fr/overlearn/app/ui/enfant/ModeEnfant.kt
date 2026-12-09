@@ -123,12 +123,27 @@ public fun ModeEnfantComplet(
     var coursOuverts by rememberSaveable { mutableStateOf(false) }
     var idDeLaRessource by rememberSaveable { mutableStateOf<String?>(null) }
 
+    /*
+      LA PROGRESSION, LES BADGES ET L'AVATAR (A5).
+
+      Trois états de vue, enregistrés comme les autres : une recréation
+      d'activité — le passage en thème sombre, une rotation — ne doit pas
+      ramener l'enfant à l'accueil au milieu de l'éditeur d'avatar. Les écrans,
+      eux, relisent la base : ils ne gardent aucun chiffre.
+    */
+    var progresOuverts by rememberSaveable { mutableStateOf(false) }
+    var badgesOuverts by rememberSaveable { mutableStateOf(false) }
+    var avatarOuvert by rememberSaveable { mutableStateOf(false) }
+
     val surface = SurfaceEnfant.depuis(
         aideOuverte = aideOuverte,
         choixOuvert = etat.choixOuvert,
         serieOuverte = serieOuverte,
         coursOuverts = coursOuverts,
         lectureOuverte = coursOuverts && idDeLaRessource != null,
+        progresOuverts = progresOuverts,
+        badgesOuverts = badgesOuverts,
+        avatarOuvert = avatarOuvert,
     )
     val activite = LocalContext.current as? Activity
 
@@ -161,6 +176,10 @@ public fun ModeEnfantComplet(
             // bibliothèque, où il en ouvrira peut-être une autre.
             EffetDuRetour.REVENIR_AUX_COURS -> { idDeLaRessource = null }
 
+            // Fermer la galerie, pas la progression : « Voir tous les badges »
+            // vient de là, et le retour refait le chemin à l'envers.
+            EffetDuRetour.REVENIR_AUX_PROGRES -> { badgesOuverts = false }
+
             EffetDuRetour.REVENIR_A_L_ACCUEIL -> {
                 aideOuverte = false
                 // Quitter une série la REFERME : une série laissée ouverte
@@ -172,6 +191,9 @@ public fun ModeEnfantComplet(
                 }
                 coursOuverts = false
                 idDeLaRessource = null
+                progresOuverts = false
+                badgesOuverts = false
+                avatarOuvert = false
                 modele.fermerLeChoix()
             }
             // `moveTaskToBack(true)` et non `finish()` : voir l'en-tête.
@@ -195,6 +217,36 @@ public fun ModeEnfantComplet(
             onFermerLesCours = { coursOuverts = false; idDeLaRessource = null },
         )
 
+        SurfaceEnfant.PROGRES,
+        SurfaceEnfant.BADGES,
+        SurfaceEnfant.AVATAR,
+        -> RecompensesCompletes(
+            passerelle = passerelle,
+            idDeLEnfant = enfant.id,
+            locale = OverlearnLocale.resolve(langue),
+            surface = surface,
+            nomDeMatiere = { code -> etat.nomDeMatiere(code) },
+            onBadges = { badgesOuverts = true },
+            onEntrainement = {
+                progresOuverts = false
+                badgesOuverts = false
+                avatarOuvert = false
+                modele.ouvrirLeChoix()
+            },
+            onFermer = {
+                when {
+                    badgesOuverts -> badgesOuverts = false
+                    else -> {
+                        progresOuverts = false
+                        avatarOuvert = false
+                        // L'accueil est RELU : un badge vient peut-être d'être
+                        // gagné, et l'avatar peut avoir changé.
+                        modele.chargerLAccueil()
+                    }
+                }
+            },
+        )
+
         SurfaceEnfant.SERIE -> SerieComplete(
             passerelle = passerelle,
             idDeLEnfant = enfant.id,
@@ -211,13 +263,19 @@ public fun ModeEnfantComplet(
             onCommencer = demanderUneSerie,
         )
 
-        SurfaceEnfant.ACCUEIL -> AccueilEnfantEcran(
+        SurfaceEnfant.ACCUEIL -> AccueilAvecSesRecompenses(
+            passerelle = passerelle,
+            idDeLEnfant = enfant.id,
+            locale = OverlearnLocale.resolve(langue),
             prenom = enfant.prenom,
             niveau = enfant.niveau(langue),
             etat = etat,
             onEntrainement = modele::ouvrirLeChoix,
             onCommencerLaSerie = { matiere -> demanderUneSerie("practice", matiere) },
             onCours = { coursOuverts = true; idDeLaRessource = null },
+            onProgres = { progresOuverts = true },
+            onBadges = { progresOuverts = true; badgesOuverts = true },
+            onAvatar = { avatarOuvert = true },
             onAide = { aideOuverte = true },
             onSortir = { porteDuCode = true },
         )
@@ -409,4 +467,117 @@ private fun SerieComplete(
 @Composable
 private fun ModeEnfantSansPasserelle(onSortie: () -> Unit) {
     LaunchedEffect(Unit) { onSortie() }
+}
+
+/**
+ * LA PROGRESSION, LES BADGES ET L'AVATAR, AUTOUR D'UN SEUL MODÈLE.
+ *
+ * Un modèle pour les trois écrans, parce qu'ils lisent les MÊMES choses : les
+ * badges servent à la galerie, à la progression et au déblocage des pièces. En
+ * ouvrir trois ferait trois fois les mêmes appels, et trois listes rangées
+ * séparément — c'est ainsi qu'un badge finit « à gagner » sur un écran et
+ * « gagné » sur l'autre.
+ *
+ * CHAQUE SURFACE RELIT CE QU'ELLE MONTRE en s'ouvrant : un badge gagné pendant
+ * une série doit apparaître au retour, et l'avatar enregistré doit se revoir.
+ */
+@Composable
+private fun RecompensesCompletes(
+    passerelle: PasserelleEnfant,
+    idDeLEnfant: String,
+    locale: OverlearnLocale,
+    surface: SurfaceEnfant,
+    nomDeMatiere: (String?) -> String,
+    onBadges: () -> Unit,
+    onEntrainement: () -> Unit,
+    onFermer: () -> Unit,
+) {
+    val modele: RecompensesViewModel = viewModel(
+        factory = RecompensesViewModel.fabrique(passerelle, idDeLEnfant, locale),
+    )
+    val etat by modele.etat.collectAsStateWithLifecycle()
+
+    LaunchedEffect(surface) {
+        when (surface) {
+            SurfaceEnfant.PROGRES -> modele.ouvrirLaProgression()
+            SurfaceEnfant.BADGES -> modele.ouvrirLesBadges()
+            SurfaceEnfant.AVATAR -> modele.ouvrirLAvatar()
+            else -> Unit
+        }
+    }
+
+    when (surface) {
+        SurfaceEnfant.BADGES -> BadgesEcran(
+            etat = etat,
+            onFermer = onFermer,
+        )
+
+        SurfaceEnfant.AVATAR -> AvatarEcran(
+            etat = etat,
+            onEnregistrer = modele::enregistrerLAvatar,
+            onFermer = { modele.effacerLesMessages(); onFermer() },
+            avecLesDefauts = modele::avecLesDefauts,
+        )
+
+        else -> ProgresEcran(
+            etat = etat,
+            locale = locale,
+            nomDeMatiere = { code -> nomDeMatiere(code) },
+            onBadges = onBadges,
+            onEntrainement = onEntrainement,
+            onFermer = onFermer,
+        )
+    }
+}
+
+/**
+ * L'ACCUEIL ET SA COLONNE DE CÔTÉ.
+ *
+ * L'écran d'accueil ne lit rien, comme tous les écrans de cette application :
+ * c'est cet hôte qui tient le modèle des récompenses et lui passe son état. La
+ * colonne (avatar, bulle, série, badges) vient d'un AUTRE modèle que le reste
+ * de l'accueil parce que ses morceaux peuvent manquer sans que l'accueil
+ * manque — sans l'exercice du jour, non.
+ */
+@Composable
+private fun AccueilAvecSesRecompenses(
+    passerelle: PasserelleEnfant,
+    idDeLEnfant: String,
+    locale: OverlearnLocale,
+    prenom: String,
+    niveau: String,
+    etat: EtatModeEnfant,
+    onEntrainement: (String?) -> Unit,
+    onCommencerLaSerie: (String?) -> Unit,
+    onCours: () -> Unit,
+    onProgres: () -> Unit,
+    onBadges: () -> Unit,
+    onAvatar: () -> Unit,
+    onAide: () -> Unit,
+    onSortir: () -> Unit,
+) {
+    val modele: RecompensesViewModel = viewModel(
+        factory = RecompensesViewModel.fabrique(passerelle, idDeLEnfant, locale),
+    )
+    val recompenses by modele.etat.collectAsStateWithLifecycle()
+
+    // `Unit` et non la surface : l'accueil se recompose souvent, et relire
+    // quatre fonctions à chaque passage ferait quatre appels pour rien. Les
+    // retours d'écran relisent, eux, par `chargerLAccueil`.
+    LaunchedEffect(Unit) { modele.ouvrirLAccueil() }
+
+    AccueilEnfantEcran(
+        prenom = prenom,
+        niveau = niveau,
+        etat = etat,
+        recompenses = recompenses,
+        onEntrainement = onEntrainement,
+        onCommencerLaSerie = onCommencerLaSerie,
+        onCours = onCours,
+        onProgres = onProgres,
+        onBadges = onBadges,
+        onAvatar = onAvatar,
+        onAide = onAide,
+        onSortir = onSortir,
+    )
 }

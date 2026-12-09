@@ -37,6 +37,20 @@ public class PaletteOverLearn(
     public val feedbackErrorBg: Color,
     public val feedbackSuccessFg: Color,
     public val feedbackSuccessBg: Color,
+    // LA FÊTE ET L'AVATAR (A5). L'or est réservé à la réussite : un badge
+    // gagné, et rien d'autre. Les palettes d'avatar sont les mêmes huit teints,
+    // quatre nuances de cheveux et cinq tenues que le web et iOS — et elles
+    // viennent du même `tokens.json`, donc du même contrôle de contraste.
+    public val surfaceCelebrate: Color,
+    /** La pastille choisie : l'aplat discret de la marque, jamais le corail. */
+    public val chipBg: Color,
+    public val chipFg: Color,
+    public val textOnCelebrate: Color,
+    public val avatarBg: Color,
+    public val avatarOutline: Color,
+    public val teints: List<Color>,
+    public val cheveux: List<Color>,
+    public val tenues: Map<String, Triple<Color, Color, Color>>,
 )
 
 internal val paletteClaire = PaletteOverLearn(
@@ -59,6 +73,57 @@ internal val paletteClaire = PaletteOverLearn(
     feedbackErrorBg = OverLearnTheme.Light.feedbackErrorBg,
     feedbackSuccessFg = OverLearnTheme.Light.feedbackSuccessFg,
     feedbackSuccessBg = OverLearnTheme.Light.feedbackSuccessBg,
+    surfaceCelebrate = OverLearnTheme.Light.surfaceCelebrate,
+    chipBg = OverLearnTheme.Light.surfaceBrandSubtle,
+    chipFg = OverLearnTheme.Light.textBrand,
+    textOnCelebrate = OverLearnTheme.Light.textOnCelebrate,
+    avatarBg = OverLearnTheme.Light.avatarBg,
+    avatarOutline = OverLearnTheme.Light.avatarOutline,
+    teints = listOf(
+        OverLearnTheme.Light.avatarSkin1,
+        OverLearnTheme.Light.avatarSkin2,
+        OverLearnTheme.Light.avatarSkin3,
+        OverLearnTheme.Light.avatarSkin4,
+        OverLearnTheme.Light.avatarSkin5,
+        OverLearnTheme.Light.avatarSkin6,
+        OverLearnTheme.Light.avatarSkin7,
+        OverLearnTheme.Light.avatarSkin8,
+    ),
+    cheveux = listOf(
+        OverLearnTheme.Light.avatarHair1,
+        OverLearnTheme.Light.avatarHair2,
+        OverLearnTheme.Light.avatarHair3,
+        OverLearnTheme.Light.avatarHair4,
+    ),
+    // L'ordre des trois couleurs compte : la première habille le buste, la
+    // deuxième le col, la troisième l'accent du style.
+    tenues = mapOf(
+        "streetwear" to Triple(
+            OverLearnTheme.Light.avatarOutfitStreetwear1,
+            OverLearnTheme.Light.avatarOutfitStreetwear2,
+            OverLearnTheme.Light.avatarOutfitStreetwear3,
+        ),
+        "gothique" to Triple(
+            OverLearnTheme.Light.avatarOutfitGothique1,
+            OverLearnTheme.Light.avatarOutfitGothique2,
+            OverLearnTheme.Light.avatarOutfitGothique3,
+        ),
+        "classique" to Triple(
+            OverLearnTheme.Light.avatarOutfitClassique1,
+            OverLearnTheme.Light.avatarOutfitClassique2,
+            OverLearnTheme.Light.avatarOutfitClassique3,
+        ),
+        "boheme" to Triple(
+            OverLearnTheme.Light.avatarOutfitBoheme1,
+            OverLearnTheme.Light.avatarOutfitBoheme2,
+            OverLearnTheme.Light.avatarOutfitBoheme3,
+        ),
+        "sportif" to Triple(
+            OverLearnTheme.Light.avatarOutfitSportif1,
+            OverLearnTheme.Light.avatarOutfitSportif2,
+            OverLearnTheme.Light.avatarOutfitSportif3,
+        ),
+    ),
 )
 
 internal val paletteSombre = PaletteOverLearn(
@@ -81,6 +146,57 @@ internal val paletteSombre = PaletteOverLearn(
     feedbackErrorBg = OverLearnTheme.Dark.feedbackErrorBg,
     feedbackSuccessFg = OverLearnTheme.Dark.feedbackSuccessFg,
     feedbackSuccessBg = OverLearnTheme.Dark.feedbackSuccessBg,
+    surfaceCelebrate = OverLearnTheme.Dark.surfaceCelebrate,
+    chipBg = OverLearnTheme.Dark.surfaceBrandSubtle,
+    chipFg = OverLearnTheme.Dark.textBrand,
+    textOnCelebrate = OverLearnTheme.Dark.textOnCelebrate,
+    avatarBg = OverLearnTheme.Dark.avatarBg,
+    avatarOutline = OverLearnTheme.Dark.avatarOutline,
+    teints = listOf(
+        OverLearnTheme.Dark.avatarSkin1,
+        OverLearnTheme.Dark.avatarSkin2,
+        OverLearnTheme.Dark.avatarSkin3,
+        OverLearnTheme.Dark.avatarSkin4,
+        OverLearnTheme.Dark.avatarSkin5,
+        OverLearnTheme.Dark.avatarSkin6,
+        OverLearnTheme.Dark.avatarSkin7,
+        OverLearnTheme.Dark.avatarSkin8,
+    ),
+    cheveux = listOf(
+        OverLearnTheme.Dark.avatarHair1,
+        OverLearnTheme.Dark.avatarHair2,
+        OverLearnTheme.Dark.avatarHair3,
+        OverLearnTheme.Dark.avatarHair4,
+    ),
+    // L'ordre des trois couleurs compte : la première habille le buste, la
+    // deuxième le col, la troisième l'accent du style.
+    tenues = mapOf(
+        "streetwear" to Triple(
+            OverLearnTheme.Dark.avatarOutfitStreetwear1,
+            OverLearnTheme.Dark.avatarOutfitStreetwear2,
+            OverLearnTheme.Dark.avatarOutfitStreetwear3,
+        ),
+        "gothique" to Triple(
+            OverLearnTheme.Dark.avatarOutfitGothique1,
+            OverLearnTheme.Dark.avatarOutfitGothique2,
+            OverLearnTheme.Dark.avatarOutfitGothique3,
+        ),
+        "classique" to Triple(
+            OverLearnTheme.Dark.avatarOutfitClassique1,
+            OverLearnTheme.Dark.avatarOutfitClassique2,
+            OverLearnTheme.Dark.avatarOutfitClassique3,
+        ),
+        "boheme" to Triple(
+            OverLearnTheme.Dark.avatarOutfitBoheme1,
+            OverLearnTheme.Dark.avatarOutfitBoheme2,
+            OverLearnTheme.Dark.avatarOutfitBoheme3,
+        ),
+        "sportif" to Triple(
+            OverLearnTheme.Dark.avatarOutfitSportif1,
+            OverLearnTheme.Dark.avatarOutfitSportif2,
+            OverLearnTheme.Dark.avatarOutfitSportif3,
+        ),
+    ),
 )
 
 /**

@@ -1,21 +1,32 @@
 package fr.overlearn.app.donnees
 
+import fr.overlearn.core.enfant.BadgeDeLEnfant
 import fr.overlearn.core.enfant.ChiffresDeLEnfant
+import fr.overlearn.core.enfant.ChoixDAvatar
 import fr.overlearn.core.enfant.ConfortDeLecture
 import fr.overlearn.core.enfant.EntreeDeBibliotheque
 import fr.overlearn.core.enfant.ExerciceDuJour
 import fr.overlearn.core.enfant.LigneDExercice
+import fr.overlearn.core.enfant.LigneARevoir
+import fr.overlearn.core.enfant.LigneDeBadge
+import fr.overlearn.core.enfant.LigneDeBadgeGagne
 import fr.overlearn.core.enfant.LigneDeBibliotheque
 import fr.overlearn.core.enfant.LigneDeConfort
 import fr.overlearn.core.enfant.LigneDePage
+import fr.overlearn.core.enfant.LigneDePieceDAvatar
 import fr.overlearn.core.enfant.LigneDeProfilDeLecture
 import fr.overlearn.core.enfant.Matiere
+import fr.overlearn.core.enfant.MessageDAvatar
 import fr.overlearn.core.enfant.PageDeRessource
+import fr.overlearn.core.enfant.PieceDAvatar
+import fr.overlearn.core.enfant.QuestionARevoir
 import fr.overlearn.core.enfant.ResultatDeTentative
 import fr.overlearn.core.enfant.SerieDEntrainement
 import fr.overlearn.core.enfant.TypeDExercice
 import fr.overlearn.core.enfant.TypeDeRessource
 import fr.overlearn.core.enfant.VueDeSerie
+import fr.overlearn.core.enfant.badgesDeLEnfant
+import fr.overlearn.core.enfant.piecesDAvatar
 import fr.overlearn.core.i18n.OverlearnLocale
 import fr.overlearn.core.parent.EtatDAcces
 import io.github.jan.supabase.SupabaseClient
@@ -23,6 +34,9 @@ import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Columns
 import io.github.jan.supabase.postgrest.query.Order
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -131,6 +145,58 @@ public interface PasserelleEnfant {
         page: Int,
         locale: OverlearnLocale,
     )
+
+    // ------------------------------------------- la progression et les badges
+
+    /**
+     * La SÉRIE EN JOURS de cet enfant, comptée par `child_streak` dans le
+     * fuseau de la famille et sur l'heure applicative. Zéro quand elle est
+     * finie — et l'écran n'affiche alors pas de pastille.
+     *
+     * Le nom dit « jours » parce que `serie()` désigne déjà une série
+     * d'entraînement dans cette passerelle : deux choses différentes, deux
+     * noms.
+     */
+    public suspend fun joursDeSerie(idDeLEnfant: String): Int
+
+    /**
+     * Les badges, GAGNÉS ET À GAGNER, dans l'ordre de l'écran. L'attribution
+     * reste en base : ici, `gagne` est un drapeau lu, jamais déduit.
+     */
+    public suspend fun badges(
+        idDeLEnfant: String,
+        locale: OverlearnLocale,
+    ): List<BadgeDeLEnfant>
+
+    /** Les questions qui ont résisté, choisies par `child_to_review`. */
+    public suspend fun aRevoir(idDeLEnfant: String, limite: Int): List<QuestionARevoir>
+
+    // ----------------------------------------------------------- l'avatar
+
+    /**
+     * CLÉ DE PIÈCE -> CLÉ DE FORME, pour dessiner ce qui est porté sans lire
+     * tout le catalogue. C'est la lecture que fait aussi le web
+     * (`select('key, shape_key')`).
+     */
+    public suspend fun formesDAvatar(): Map<String, String>
+
+    /** Le catalogue publié, croisé avec les badges pour dire ce qui est ouvert. */
+    public suspend fun piecesDAvatar(
+        idDeLEnfant: String,
+        locale: OverlearnLocale,
+    ): List<PieceDAvatar>
+
+    /** Ce que cet enfant porte, tel que `children.avatar` le contient. */
+    public suspend fun choixDAvatar(idDeLEnfant: String): ChoixDAvatar
+
+    /** Le message de la bulle, choisi par la base pour le jour de la famille. */
+    public suspend fun messageDAvatar(idDeLEnfant: String): MessageDAvatar
+
+    /**
+     * Enregistrer l'avatar. La fonction REFUSE une pièce non gagnée, inconnue
+     * ou mal rangée : le client ne vérifie rien avant d'envoyer.
+     */
+    public suspend fun enregistrerLAvatar(idDeLEnfant: String, choix: ChoixDAvatar)
 }
 
 public class PasserelleEnfantSupabase(
@@ -490,4 +556,163 @@ public class PasserelleEnfantSupabase(
             )
         }
     }
+
+    // ------------------------------------------- la progression et les badges
+
+    /**
+     * `child_streak` rend un `integer`, pas un objet : la série est un nombre
+     * de jours, et la fonction a déjà décidé qu'une série abandonnée vaut
+     * zéro. Aucune date n'arrive ici, et c'est voulu — l'appareil ne doit pas
+     * pouvoir dire quel jour on est (règle 3 de `CLAUDE.md`).
+     */
+    override suspend fun joursDeSerie(idDeLEnfant: String): Int = appel("child_streak") {
+        client.postgrest.rpc(
+            "child_streak",
+            JsonObject(mapOf("p_child_id" to JsonPrimitive(idDeLEnfant))),
+        ).decodeAs<Int?>() ?: 0
+    }
+
+    /**
+     * DEUX LECTURES QUI PARTENT ENSEMBLE : le catalogue publié et ce que cet
+     * enfant a gagné. Les enchaîner doublerait l'attente pour une liste qui
+     * s'affiche d'un bloc, et aucune des deux ne dépend de l'autre.
+     *
+     * LE CROISEMENT ET L'ORDRE SONT DANS `:core` (`badgesDeLEnfant`), parce
+     * qu'ils se testent sans réseau — et parce que deux écrans qui rangeraient
+     * la même liste autrement finiraient par se contredire.
+     *
+     * La RLS fait le reste : `badges` ne rend que les lignes lisibles, et
+     * `student_badges` n'expose que les enfants du compte appelant.
+     */
+    override suspend fun badges(
+        idDeLEnfant: String,
+        locale: OverlearnLocale,
+    ): List<BadgeDeLEnfant> = coroutineScope {
+        val catalogue = async {
+            appel("badges") {
+                client.from("badges")
+                    .select(Columns.list("code", "label", "description", "icon_name")) {
+                        order("sort_order", Order.ASCENDING)
+                    }.decodeList<LigneDeBadge>()
+            }
+        }
+        val gagnes = async {
+            appel("student_badges") {
+                client.from("student_badges")
+                    .select(Columns.list("badge_code", "awarded_at")) {
+                        filter { eq("child_id", idDeLEnfant) }
+                    }.decodeList<LigneDeBadgeGagne>()
+            }
+        }
+        badgesDeLEnfant(catalogue.await(), gagnes.await(), locale)
+    }
+
+    /**
+     * LA LIMITE PART EN ARGUMENT : c'est la fonction qui coupe la liste, après
+     * avoir trié sur la dernière fois que la question a été vue. Couper ici
+     * reviendrait à transporter toute la liste pour en jeter la fin.
+     */
+    override suspend fun aRevoir(
+        idDeLEnfant: String,
+        limite: Int,
+    ): List<QuestionARevoir> = appel("child_to_review") {
+        client.postgrest.rpc(
+            "child_to_review",
+            JsonObject(
+                mapOf(
+                    "p_child_id" to JsonPrimitive(idDeLEnfant),
+                    "p_limit" to JsonPrimitive(limite),
+                ),
+            ),
+        ).decodeList<LigneARevoir>().mapNotNull { it.question() }
+    }
+
+    // ----------------------------------------------------------- l'avatar
+
+    /**
+     * DEUX COLONNES, ET POUR TOUT LE MONDE : `avatar_items` est un référentiel
+     * public (RLS : `status = 'published'`), et les formes ne dépendent pas de
+     * l'enfant. C'est la même lecture que le web.
+     */
+    override suspend fun formesDAvatar(): Map<String, String> = appel("avatar_items.shapes") {
+        client.from("avatar_items").select(Columns.list("key", "category", "shape_key"))
+            .decodeList<LigneDePieceDAvatar>()
+            .associate { it.key to it.cleDeForme }
+    }
+
+    /**
+     * LE CATALOGUE ET LES BADGES, parce qu'une pièce verrouillée doit NOMMER
+     * le badge qui l'ouvre. Le déblocage lui-même reste en base
+     * (`avatar_item_is_unlocked`, et le réglage `avatar_unlock_mode` qui peut
+     * tout ouvrir) : ce qui est calculé ici ne sert qu'à griser un bouton.
+     */
+    override suspend fun piecesDAvatar(
+        idDeLEnfant: String,
+        locale: OverlearnLocale,
+    ): List<PieceDAvatar> = coroutineScope {
+        val lignes = async {
+            appel("avatar_items") {
+                client.from("avatar_items").select(
+                    Columns.list("key", "category", "label", "shape_key", "unlock_badge_code"),
+                ) {
+                    order("sort_order", Order.ASCENDING)
+                }.decodeList<LigneDePieceDAvatar>()
+            }
+        }
+        val gagnes = async { badges(idDeLEnfant, locale) }
+        piecesDAvatar(lignes.await(), gagnes.await(), locale)
+    }
+
+    /**
+     * UNE COLONNE : la RLS vérifie la filiation, et le reste du profil n'a rien
+     * à faire ici. Une ligne absente rend un avatar vide, que l'éditeur
+     * complétera avec les défauts du catalogue.
+     */
+    override suspend fun choixDAvatar(idDeLEnfant: String): ChoixDAvatar =
+        appel("children.avatar") {
+            client.from("children").select(Columns.list("avatar")) {
+                filter { eq("id", idDeLEnfant) }
+                limit(1)
+            }.decodeList<LigneDAvatar>().firstOrNull()?.avatar ?: ChoixDAvatar()
+        }
+
+    override suspend fun messageDAvatar(idDeLEnfant: String): MessageDAvatar =
+        appel("avatar_message_today") {
+            client.postgrest.rpc(
+                "avatar_message_today",
+                JsonObject(mapOf("p_child_id" to JsonPrimitive(idDeLEnfant))),
+            ).decodeAs<MessageDAvatar?>() ?: MessageDAvatar.DEFAUT
+        }
+
+    /**
+     * ON N'ENVOIE QUE LES PIÈCES PORTÉES.
+     *
+     * `set_child_avatar` parcourt `jsonb_each_text(p_avatar)` : une catégorie
+     * laissée à `null` y entre comme une pièce inconnue et fait refuser TOUT
+     * l'enregistrement (`OL016`). L'objet est donc composé à partir des seules
+     * entrées remplies, et non sérialisé tel quel — ne pas porter de chapeau
+     * s'écrit par une clé absente.
+     */
+    override suspend fun enregistrerLAvatar(idDeLEnfant: String, choix: ChoixDAvatar) {
+        appel("set_child_avatar") {
+            client.postgrest.rpc(
+                "set_child_avatar",
+                JsonObject(
+                    mapOf(
+                        "p_child_id" to JsonPrimitive(idDeLEnfant),
+                        "p_avatar" to JsonObject(
+                            choix.entrees().mapValues { (_, cle) -> JsonPrimitive(cle) },
+                        ),
+                    ),
+                ),
+            )
+        }
+    }
 }
+
+/**
+ * La ligne `children.avatar`, seule colonne lue. Le nom de la colonne est
+ * `avatar` : il n'y a rien à renommer, et un `jsonb` absent se lit `null`.
+ */
+@Serializable
+private data class LigneDAvatar(val avatar: ChoixDAvatar? = null)

@@ -11,7 +11,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import fr.overlearn.app.i18n.texte
@@ -20,6 +23,7 @@ import fr.overlearn.app.ui.composants.CadreDEcran
 import fr.overlearn.app.ui.composants.Encart
 import fr.overlearn.app.ui.composants.LienSecondaire
 import fr.overlearn.core.enfant.ExerciceDuJour
+import fr.overlearn.app.ui.theme.LocalPalette
 import fr.overlearn.core.enfant.Matiere
 import fr.overlearn.designtokens.OverLearnComponent
 import fr.overlearn.designtokens.OverLearnSize
@@ -57,6 +61,19 @@ public fun AccueilEnfantEcran(
     onCommencerLaSerie: (codeDeMatiere: String?) -> Unit,
     /** Ouvrir l'onglet « Cours » : la bibliothèque de textes et de leçons. */
     onCours: () -> Unit,
+    /**
+     * LA BANDE D'AVATAR, DÉJÀ LUE (A5).
+     *
+     * Elle vient d'un AUTRE modèle que le reste de l'accueil, et c'est voulu :
+     * l'avatar, sa bulle, la série et les badges sont la colonne de côté —
+     * chacun peut manquer sans que l'accueil manque, alors que sans l'exercice
+     * du jour il n'y a plus d'accueil. L'écran, lui, ne lit rien : il reçoit.
+     */
+    recompenses: EtatDesRecompenses,
+    /** « Mes progrès », « Mes badges », « Mon avatar » (A5). */
+    onProgres: () -> Unit,
+    onBadges: () -> Unit,
+    onAvatar: () -> Unit,
     onAide: () -> Unit,
     onSortir: () -> Unit,
 ) {
@@ -88,6 +105,12 @@ public fun AccueilEnfantEcran(
         etat.cleDErreur?.let {
             Encart(texte(it), etiquetteDeTest = EtiquettesEnfant.ERREUR)
         }
+
+        BandeDAvatar(
+            recompenses = recompenses,
+            onAvatar = onAvatar,
+            onBadges = onBadges,
+        )
 
         CarteDuJour(
             duJour = etat.exerciceDuJour,
@@ -121,6 +144,34 @@ public fun AccueilEnfantEcran(
                 )
                 Text(
                     text = texte("courses.intro"),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+        }
+
+        /*
+          « MES PROGRÈS » EST UNE CARTE, et elle vient après l'exercice du jour
+          et les cours : elle regarde en arrière, et ce n'est pas ce qu'un
+          enfant vient faire. Pas de corail non plus — un seul accent, et il est
+          sur « Commencer ».
+        */
+        Card(
+            onClick = onProgres,
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = OverLearnSize.touchTarget)
+                .testTag(EtiquettesEnfant.PROGRES_OUVRIR),
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(OverLearnComponent.cardPadding),
+                verticalArrangement = Arrangement.spacedBy(OverLearnSpace.stackXs),
+            ) {
+                Text(
+                    text = texte("child.menu.progress"),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                Text(
+                    text = texte("progress.see"),
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
@@ -262,5 +313,99 @@ private fun PastillesDeMatieres(
                 modifier = Modifier.heightIn(min = OverLearnSize.touchTarget),
             )
         }
+    }
+}
+
+/**
+ * LA BANDE D'AVATAR : le dessin, sa bulle, la série et trois badges.
+ *
+ * ELLE A SON PROPRE MODÈLE, et c'est voulu : ces quatre morceaux sont la
+ * colonne de côté de l'accueil. Chacun peut manquer sans que l'accueil manque —
+ * sans la série, l'écran tient ; sans l'exercice du jour, non. Les faire lire
+ * par `EnfantViewModel` aurait lié le sort de l'exercice du jour à celui d'un
+ * badge.
+ *
+ * LA BULLE NE DISPARAÎT JAMAIS : son repli est le message neutre, choisi par
+ * `avatar_message_today` pour le jour de la FAMILLE. L'appareil ne décide pas
+ * quel jour on est.
+ *
+ * TROIS BADGES, GAGNÉS ET À GAGNER, dans l'ordre déjà rangé par `:core` :
+ * montrer les gagnés seuls cacherait ce qui reste à faire.
+ */
+@Composable
+private fun BandeDAvatar(
+    recompenses: EtatDesRecompenses,
+    onAvatar: () -> Unit,
+    onBadges: () -> Unit,
+) {
+    val etat = recompenses
+
+    Card(
+        onClick = onAvatar,
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = OverLearnSize.touchTarget)
+            .testTag(EtiquettesEnfant.AVATAR_OUVRIR),
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(OverLearnComponent.cardPadding),
+            verticalArrangement = Arrangement.spacedBy(OverLearnSpace.stackXs),
+        ) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(OverLearnSpace.inlineSm),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                AvatarDessine(
+                    choix = etat.choixPorte,
+                    formes = etat.formes,
+                    taille = TailleDAvatar.PETIT,
+                )
+                Text(
+                    text = texte(etat.message.cle, etat.message.params),
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.testTag(EtiquettesEnfant.AVATAR_BULLE),
+                )
+            }
+
+            // La pastille de série n'apparaît QUE s'il y a une série : « 0 jour »
+            // n'encourage personne, et l'or est réservé à la réussite.
+            if (etat.serie > 0) {
+                PastilleDeSerieDAccueil(etat.serie)
+            }
+
+            if (etat.badges.isNotEmpty()) {
+                etat.badges.take(3).forEach { PastilleDeBadge(it) }
+                LienSecondaire(
+                    libelle = texte("badges.see.all"),
+                    onClick = onBadges,
+                    etiquetteDeTest = EtiquettesEnfant.BADGES_OUVRIR,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * La pastille de série de l'accueil. Elle est écrite ici et non partagée avec
+ * la progression parce que les deux n'ont pas le même conteneur : factoriser
+ * demanderait un composant paramétré pour une différence de deux lignes.
+ */
+@Composable
+private fun PastilleDeSerieDAccueil(jours: Int) {
+    val palette = LocalPalette.current
+    Surface(
+        color = palette.surfaceCelebrate,
+        contentColor = palette.textOnCelebrate,
+        shape = RoundedCornerShape(OverLearnComponent.chipRadius),
+        modifier = Modifier.testTag(EtiquettesEnfant.PROGRES_SERIE),
+    ) {
+        Text(
+            text = texte("child.home.streak", mapOf("days" to jours)),
+            style = MaterialTheme.typography.labelLarge,
+            modifier = Modifier.padding(
+                horizontal = OverLearnComponent.chipPaddingInline,
+                vertical = OverLearnComponent.chipPaddingBlock,
+            ),
+        )
     }
 }
