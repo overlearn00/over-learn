@@ -268,6 +268,41 @@ laisse() {
   echo "À supprimer à la main : tableau de bord Supabase → Authentication → Users." >&2
 }
 
+# CES DEUX FONCTIONS VIVENT AVANT `nettoyer`, ET CE N'EST PAS UN DÉTAIL DE STYLE.
+#
+# `nettoyer` appelle `degeler_la_barre_du_systeme`, et le `trap` est posé bien
+# avant le milieu du fichier. Bash exécute les définitions dans l'ordre : une
+# sortie précoce — un appareil introuvable, par exemple — déclenchait donc le
+# nettoyage alors que la fonction N'EXISTAIT PAS ENCORE. Avec `set -e`, le
+# « command not found » tuait le nettoyage AVANT l'effacement du compte
+# éphémère, et un compte de test serait resté dans la Recette.
+#
+# Écrit plus bas, le code passait `bash -n` et toutes les exécutions réussies.
+# Seule une sortie précoce le révélait. Reproduit puis corrigé le 2026-12-09.
+
+# GELER LA BARRE D'ÉTAT, SANS QUOI LA BARRIÈRE CI-DESSUS NE TIENT PAS.
+#
+# Le mode démo de SystemUI fige l'heure, la batterie et le réseau. Mesuré sur
+# l'émulateur le 2026-12-09 : sans lui, deux captures du MÊME écran prises à
+# 65 s d'écart diffèrent — ce ne sont pas les chiffres de l'horloge qui
+# bougeaient, mais les barres du réseau mobile, qui changent de teinte toutes
+# seules. Avec `mobile hide`, les deux captures sont identiques à l'octet près.
+geler_la_barre_du_systeme() {
+  adb shell settings put global sysui_demo_allowed 1 >/dev/null 2>&1 || return 0
+  local demo='am broadcast -a com.android.systemui.demo'
+  adb shell $demo -e command enter >/dev/null 2>&1
+  adb shell $demo -e command clock -e hhmm 0941 >/dev/null 2>&1
+  adb shell $demo -e command battery -e level 100 -e plugged false >/dev/null 2>&1
+  adb shell $demo -e command network -e wifi show -e level 4 -e fully true >/dev/null 2>&1
+  adb shell $demo -e command network -e mobile hide >/dev/null 2>&1
+  adb shell $demo -e command notifications -e visible false >/dev/null 2>&1
+  echo '  barre d'"'"'état gelée (9:41) : les captures d'"'"'un même écran sont reproductibles.'
+}
+
+degeler_la_barre_du_systeme() {
+  adb shell am broadcast -a com.android.systemui.demo -e command exit >/dev/null 2>&1 || true
+}
+
 nettoyer() {
   local etat=$?
   trap - EXIT INT TERM HUP
@@ -601,28 +636,6 @@ comparer_les_empreintes() {
   return 1
 }
 
-# GELER LA BARRE D'ÉTAT, SANS QUOI LA BARRIÈRE CI-DESSUS NE TIENT PAS.
-#
-# Le mode démo de SystemUI fige l'heure, la batterie et le réseau. Mesuré sur
-# l'émulateur le 2026-12-09 : sans lui, deux captures du MÊME écran prises à
-# 65 s d'écart diffèrent — ce ne sont pas les chiffres de l'horloge qui
-# bougeaient, mais les barres du réseau mobile, qui changent de teinte toutes
-# seules. Avec `mobile hide`, les deux captures sont identiques à l'octet près.
-geler_la_barre_du_systeme() {
-  adb shell settings put global sysui_demo_allowed 1 >/dev/null 2>&1 || return 0
-  local demo='am broadcast -a com.android.systemui.demo'
-  adb shell $demo -e command enter >/dev/null 2>&1
-  adb shell $demo -e command clock -e hhmm 0941 >/dev/null 2>&1
-  adb shell $demo -e command battery -e level 100 -e plugged false >/dev/null 2>&1
-  adb shell $demo -e command network -e wifi show -e level 4 -e fully true >/dev/null 2>&1
-  adb shell $demo -e command network -e mobile hide >/dev/null 2>&1
-  adb shell $demo -e command notifications -e visible false >/dev/null 2>&1
-  echo '  barre d'"'"'état gelée (9:41) : les captures d'"'"'un même écran sont reproductibles.'
-}
-
-degeler_la_barre_du_systeme() {
-  adb shell am broadcast -a com.android.systemui.demo -e command exit >/dev/null 2>&1 || true
-}
 
 nuit() {
   adb shell cmd uimode night "$1" >/dev/null
