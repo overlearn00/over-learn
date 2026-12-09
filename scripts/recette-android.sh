@@ -268,6 +268,14 @@ laisse() {
   echo "À supprimer à la main : tableau de bord Supabase → Authentication → Users." >&2
 }
 
+# La valeur d'avant, déclarée ICI : `set -u` tuerait le nettoyage si le gel
+# n'avait pas encore eu lieu au moment d'une sortie précoce.
+demo_avant=''
+# « Avons-nous posé le réglage ? », et non « quelle en était la valeur ? ».
+# Sans ce drapeau, une sortie précoce AVANT le gel supprimait une clé que
+# nous n'avions jamais écrite — sur un appareil qui n'est pas à nous.
+demo_pose='non'
+
 # CES DEUX FONCTIONS VIVENT AVANT `nettoyer`, ET CE N'EST PAS UN DÉTAIL DE STYLE.
 #
 # `nettoyer` appelle `degeler_la_barre_du_systeme`, et le `trap` est posé bien
@@ -288,7 +296,13 @@ laisse() {
 # bougeaient, mais les barres du réseau mobile, qui changent de teinte toutes
 # seules. Avec `mobile hide`, les deux captures sont identiques à l'octet près.
 geler_la_barre_du_systeme() {
+  # L'ÉMULATEUR N'EST PAS À NOUS : ce script ne le démarre pas, il l'emprunte.
+  # On relève donc la valeur d'avant pour la rendre telle quelle, au lieu de
+  # laisser `sysui_demo_allowed` à 1 derrière nous. Une clé jamais posée se lit
+  # « null » : on la supprime au lieu d'inventer un 0.
+  demo_avant="$(adb shell settings get global sysui_demo_allowed 2>/dev/null | tr -d '\r')"
   adb shell settings put global sysui_demo_allowed 1 >/dev/null 2>&1 || return 0
+  demo_pose='oui'
   local demo='am broadcast -a com.android.systemui.demo'
   adb shell $demo -e command enter >/dev/null 2>&1
   adb shell $demo -e command clock -e hhmm 0941 >/dev/null 2>&1
@@ -300,7 +314,13 @@ geler_la_barre_du_systeme() {
 }
 
 degeler_la_barre_du_systeme() {
+  [ "${demo_pose:-non}" = 'oui' ] || return 0
   adb shell am broadcast -a com.android.systemui.demo -e command exit >/dev/null 2>&1 || true
+  case "${demo_avant:-}" in
+    '' | null) adb shell settings delete global sysui_demo_allowed >/dev/null 2>&1 || true ;;
+    1) : ;;  # déjà autorisé avant nous : on ne touche à rien
+    *) adb shell settings put global sysui_demo_allowed "$demo_avant" >/dev/null 2>&1 || true ;;
+  esac
 }
 
 nettoyer() {
