@@ -101,6 +101,11 @@ const NOW_ALLOWED_FILES = [
   // plus permissive que la RLS qu'elle contourne. Aucun autre temps n'entre
   // dans ce fichier : la série, elle, est horodatée par app_now ailleurs.
   'supabase/migrations/20261209120000_practice_session_view.sql',
+  // La même fonction, redéfinie pour que l'ordre des questions ne se tire plus
+  // au sort (départage par `code` et non par un uuid). La porte de publication
+  // est reprise telle quelle : elle n'a pas changé, et la raison ci-dessus non
+  // plus.
+  'supabase/migrations/20261209150000_practice_session_view_stable_order.sql',
   // Abonnement (phase 2c) : `record_attempt` est redéfinie ici pour y ajouter
   // le contrôle du droit d'accès, et reprend donc la porte de publication de
   // l'exercice — même raison qu'au-dessus, une publication est globale. Le
