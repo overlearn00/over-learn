@@ -282,29 +282,32 @@ final class CaptureScreens: XCTestCase {
     }
 
     /**
-     LA MÊME EXIGENCE, SANS LA COMPARAISON — et pourquoi elle est séparée.
+     LA MÊME EXIGENCE, ET LA COMPARAISON QUAND ELLE EST POSSIBLE.
 
      Dans l'espace parent, une carte porte en plus la dernière série, le compte
-     de badges et un anneau par matière : les deux cartes ne tiennent pas
-     ensemble sur l'écran d'un iPhone. Recadrer la capture sur une carte sortie
-     du cadre donnerait un rectangle hors de l'image, donc un compte de couleurs
-     qui ne veut rien dire — et une assertion qui ne veut rien dire est pire que
-     pas d'assertion.
+     de badges et un anneau par matière : les deux cartes sont hautes, et selon
+     l'appareil la seconde peut être EN PARTIE SOUS LE BORD. Elle existe alors
+     dans l'arbre d'accessibilité — qui ne s'arrête pas au cadre — mais son
+     rectangle sort de l'image, et recadrer la capture dessus donnerait un
+     compte de couleurs qui ne veut rien dire. Une assertion qui ne veut rien
+     dire est pire que pas d'assertion.
 
-     Ce qui est donc exigé ici : la BRANCHE des deux enfants (l'arbre
-     d'accessibilité existe même hors du cadre) et le DESSIN de celui qui est
-     visible. La comparaison des deux, elle, est faite sur « Qui joue ? », où les
-     deux cartes tiennent côte à côte.
+     D'où la règle, qui n'invente rien : la BRANCHE des deux enfants est exigée
+     toujours, le DESSIN du portrait est exigé toujours, et la COMPARAISON des
+     deux n'est faite que si le rectangle du rond tient ENTIÈREMENT dans la
+     fenêtre. Le relevé dit laquelle des deux situations s'est présentée, pour
+     qu'une revue sache ce qui a été vérifié ici et ce qui ne l'a pas été.
+
+     Sur iPhone 17 Pro, les deux cartes tiennent et la comparaison a bien lieu :
+     la première version de ce commentaire affirmait le contraire, et la capture
+     la démentait.
      */
     private func exigeLAvatarDeLaPremiereCarte(
         _ app: XCUIApplication, _ ecran: String,
         file: StaticString = #filePath, line: UInt = #line
     ) {
         let portrait = waitFor(app, "sonde-avatar-\(Self.lina)", 20, file: file, line: line)
-        XCTAssertTrue(
-            element(app, "sonde-rond-\(Self.noe)").exists,
-            "\(ecran) : la carte de Noé devrait porter le rond, et elle n'en porte pas",
-            file: file, line: line)
+        let rond = waitFor(app, "sonde-rond-\(Self.noe)", 20, file: file, line: line)
 
         let couleurs = nombreDeCouleurs(app, dans: portrait, file: file, line: line)
         XCTAssertGreaterThanOrEqual(
@@ -315,14 +318,36 @@ final class CaptureScreens: XCTestCase {
             """,
             file: file, line: line)
 
+        let rondEntier = app.windows.firstMatch.frame.contains(rond.frame)
+        var ligneDuRond =
+            "Noé (sans avatar)     : rond présent dans l'arbre, rectangle hors du cadre "
+            + "ici — pas de comparaison sur cet écran."
+        if rondEntier {
+            let couleursDuRond = nombreDeCouleurs(app, dans: rond, file: file, line: line)
+            XCTAssertGreaterThan(
+                couleurs, couleursDuRond,
+                """
+                \(ecran) : l'avatar de Lina (\(couleurs) couleurs) n'est pas plus riche \
+                que le rond de Noé (\(couleursDuRond)). L'avatar n'est donc pas dessiné.
+                """,
+                file: file, line: line)
+            ligneDuRond =
+                "Noé (sans avatar)     : \(couleursDuRond) couleurs distinctes, "
+                + "cadre \(rond.frame)"
+        }
+
         note(
             "avatars-\(ecran)-\(scheme)",
             """
             Écran : \(ecran)   Thème : \(scheme)
             Lina (avatar composé) : \(couleurs) couleurs distinctes, cadre \(portrait.frame)
-            Noé (sans avatar)     : rond présent dans l'arbre, carte hors du cadre
-                                    sur un iPhone — la comparaison des deux est
-                                    faite sur « Qui joue ? ».
+            \(ligneDuRond)
+
+            Les couleurs sont quantifiées à huit niveaux par canal. La comparaison
+            des deux n'a lieu que si le rectangle du rond tient entièrement dans
+            la fenêtre : sinon le recadrage sortirait de l'image, et le compte ne
+            voudrait rien dire. Elle est faite en tout état de cause sur
+            « Qui joue ? », où les deux cartes tiennent côte à côte.
             """)
     }
 
