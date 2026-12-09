@@ -62,6 +62,13 @@ public fun AccueilEnfantEcran(
     /** Ouvrir l'onglet « Cours » : la bibliothèque de textes et de leçons. */
     onCours: () -> Unit,
     /**
+     * REPRENDRE UNE LECTURE COMMENCÉE, par son identifiant.
+     *
+     * L'accueil ne connaît pas le lecteur : il rend l'identifiant, et c'est le
+     * mode enfant qui ouvre la bonne surface à la page que la base a gardée.
+     */
+    onReprendre: (String) -> Unit,
+    /**
      * LA BANDE D'AVATAR, DÉJÀ LUE (A5).
      *
      * Elle vient d'un AUTRE modèle que le reste de l'accueil, et c'est voulu :
@@ -138,6 +145,40 @@ public fun AccueilEnfantEcran(
             onAvatar = onAvatar,
             onBadges = onBadges,
         )
+
+        /*
+          « REPRENDRE » — les lectures commencées et non finies.
+
+          Elle vient de `resume_reading` : ni la liste, ni son ordre, ni son
+          nombre ne sont décidés ici. Elle était dans l'onglet « Cours », juste
+          au-dessus de la bibliothèque qui contient les mêmes ressources ;
+          l'enfant y voyait deux fois la même carte. Le web et iOS la posent
+          sur l'accueil, et la clé de son titre le disait : `child.home.resume`.
+
+          VIDE, ELLE LE DIT au lieu de disparaître : une section qui s'efface
+          laisse croire qu'on a rêvé la lecture d'hier. C'est le choix d'iOS, et
+          du web avant lui.
+        */
+        Text(
+            text = texte("child.home.resume"),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.testTag(EtiquettesEnfant.ACCUEIL_REPRENDRE),
+        )
+        if (etat.aReprendre.isEmpty()) {
+            Text(
+                text = texte("child.home.resume.empty"),
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.testTag(EtiquettesEnfant.ACCUEIL_REPRENDRE_VIDE),
+            )
+        } else {
+            etat.aReprendre.forEach { entree ->
+                CarteDeRessource(
+                    entree = entree,
+                    nomDeMatiere = etat::nomDeMatiere,
+                    onOuvrir = { onReprendre(it.id) },
+                )
+            }
+        }
 
         /*
           L'ENTRÉE DES COURS EST UNE CARTE, PAS UN BOUTON CORAIL.

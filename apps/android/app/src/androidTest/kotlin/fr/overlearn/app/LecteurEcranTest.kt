@@ -368,7 +368,7 @@ class LecteurEcranTest {
         }
         assertEquals(
             0,
-            regle.onAllNodesWithTag(EtiquettesEnfant.COURS_REPRENDRE).fetchSemanticsNodes().size,
+            regle.onAllNodesWithTag(EtiquettesEnfant.ACCUEIL_REPRENDRE).fetchSemanticsNodes().size,
         )
     }
 

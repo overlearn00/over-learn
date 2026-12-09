@@ -82,12 +82,22 @@ public fun RacineOverLearn(conteneur: AppContainer) {
             // les coins arrondis et le CLAVIER. Posée au niveau de la racine,
             // la marge vaut pour tous les écrans — un écran qui l'oublierait
             // ne peut pas exister.
+            // LE FOND DE L'APPLICATION VA JUSQU'AUX BORDS ; LE CONTENU, NON.
+            //
+            // La `Surface` portait la marge : tout ce qui se trouve SOUS la
+            // barre d'état n'était donc peint par personne, et montrait le fond
+            // de fenêtre du manifeste — clair, même en thème sombre. D'où la
+            // bande blanche relevée en recette A5. La couleur remplit
+            // maintenant toute la fenêtre, et c'est le CONTENU qui s'écarte.
             Surface(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .windowInsetsPadding(WindowInsets.safeDrawing),
+                modifier = Modifier.fillMaxSize(),
                 color = MaterialTheme.colorScheme.background,
             ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .windowInsetsPadding(WindowInsets.safeDrawing),
+                ) {
                 when (val courant = etat) {
                     EtatApplication.Chargement -> Attente()
                     EtatApplication.NonConfigure -> NonConfigure()
@@ -120,6 +130,7 @@ public fun RacineOverLearn(conteneur: AppContainer) {
                         onSeDeconnecter = modele::seDeconnecter,
                     )
                 }
+              }
             }
         }
     }

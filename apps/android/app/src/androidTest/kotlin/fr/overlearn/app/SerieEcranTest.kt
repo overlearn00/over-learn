@@ -7,7 +7,10 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
 import fr.overlearn.app.donnees.ModeDeTheme
 import fr.overlearn.app.i18n.LocalTextes
 import fr.overlearn.app.ui.enfant.EtapeDeSerie
@@ -24,6 +27,8 @@ import fr.overlearn.core.enfant.SessionDeSerie
 import fr.overlearn.core.enfant.TypeDExercice
 import fr.overlearn.core.i18n.OverlearnLocale
 import fr.overlearn.core.i18n.Translator
+import fr.overlearn.designtokens.OverLearnSize
+import fr.overlearn.designtokens.OverLearnSpace
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -73,6 +78,20 @@ class SerieEcranTest {
         choix = listOf(ChoixDeReponse("a", "Elle hésite"), ChoixDeReponse("b", "Elle part")),
     )
 
+    /** Des libellés assez longs pour passer à la ligne sur un téléphone. */
+    private fun questionAuxLonguesReponses() = question().copy(
+        choix = listOf(
+            ChoixDeReponse(
+                "a",
+                "Elle hésite longuement devant l'étal du marchand de fruits et de légumes",
+            ),
+            ChoixDeReponse(
+                "b",
+                "Elle part sans rien acheter parce qu'elle a oublié son porte-monnaie",
+            ),
+        ),
+    )
+
     private fun serie(reglees: Int = 0, total: Int = 2) = SerieDEntrainement(
         session = SessionDeSerie(id = "s1", idEnfant = "c1"),
         plafondDEssais = 2,
@@ -104,6 +123,62 @@ class SerieEcranTest {
                 onContinuer = onContinuer,
                 onTerminer = onTerminer,
                 onRetourAccueil = onRetour,
+            )
+        }
+    }
+
+    // --------------------------------------------- les cibles tactiles
+
+    /**
+     * DEUX CIBLES QUI SE TOUCHENT, C'EST UNE MAUVAISE RÉPONSE VALIDÉE SANS
+     * L'AVOIR VOULU.
+     *
+     * Relevé en recette A5 : quand un libellé passe à la ligne, les réponses
+     * se collent. La colonne n'avait AUCUN espacement vertical, et rien ne
+     * distinguait une réponse de la suivante — le doigt d'un enfant de huit
+     * ans fait sept à dix millimètres.
+     *
+     * Le test mesure, il ne relit pas : il lit les bornes réelles des deux
+     * réponses avec des libellés assez longs pour passer à la ligne.
+     */
+    @Test
+    fun deux_reponses_ne_se_touchent_pas_meme_quand_le_libelle_passe_a_la_ligne() {
+        ecran(
+            EtatDeSerie(
+                etape = EtapeDeSerie.Question(questionAuxLonguesReponses()),
+                serie = serie(),
+            ),
+        )
+
+        val premiere = regle.onNodeWithTag(EtiquettesEnfant.choix("a")).getUnclippedBoundsInRoot()
+        val seconde = regle.onNodeWithTag(EtiquettesEnfant.choix("b")).getUnclippedBoundsInRoot()
+
+        val ecart = seconde.top - premiere.bottom
+        assertTrue(
+            "Les deux réponses doivent être séparées d'au moins " +
+                OverLearnSpace.stackXs + " ; mesuré : " + ecart + ".",
+            ecart >= OverLearnSpace.stackXs,
+        )
+    }
+
+    /**
+     * LA RÈGLE DE 44 PX DE LA CHARTE, MESURÉE SUR CHAQUE RÉPONSE.
+     *
+     * Une réponse d'une seule ligne est le pire cas : c'est elle qui peut
+     * descendre sous la cible minimale.
+     */
+    @Test
+    fun chaque_reponse_fait_au_moins_la_cible_tactile_minimale() {
+        ecran(EtatDeSerie(etape = EtapeDeSerie.Question(question()), serie = serie()))
+
+        listOf("a", "b").forEach { identifiant ->
+            val hauteur = regle.onNodeWithTag(EtiquettesEnfant.choix(identifiant))
+                .getUnclippedBoundsInRoot()
+                .height
+            assertTrue(
+                "La réponse « " + identifiant + " » doit faire au moins " +
+                    OverLearnSize.touchTarget + " de haut ; mesuré : " + hauteur + ".",
+                hauteur >= OverLearnSize.touchTarget,
             )
         }
     }

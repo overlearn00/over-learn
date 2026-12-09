@@ -209,7 +209,13 @@ private fun ParMatiere(
                             0f
                         }
                     },
+                    // LA BARRE N'EST PAS L'ACCENT DE L'ÉCRAN : `track.fill`,
+                    // les mêmes tokens que le web et iOS. Sans eux, Material
+                    // peint la barre en `primary` — le corail, qui appartient
+                    // au bouton qui fait avancer (audit d'A5).
                     modifier = Modifier.fillMaxWidth(),
+                    color = LocalPalette.current.pisteRemplissage,
+                    trackColor = LocalPalette.current.pisteFond,
                 )
                 Text(
                     text = texte(
