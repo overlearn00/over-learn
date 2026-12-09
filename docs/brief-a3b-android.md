@@ -36,3 +36,25 @@ Pour le contenu : tu n'as pas pu prouver le mur d'accès, une matière jouable n
 Machine : un seul démon Gradle, `./gradlew --stop` et émulateur éteint à la fin du lot, et jamais le simulateur iOS en même temps.
 
 Pousse, CI verte, rapport en français, **tu t'arrêtes**. J'audite, je fusionne, je vérifie la recette. A4 (lecture) suit, après I4 côté iOS.
+
+---
+
+## Règle de session ajoutée le 2026-12-09 (par la session de tête)
+
+**Je ne modifie plus `TACHES.md`.** C'est la session de tête qui le tient à
+jour après chaque fusion. Deux sessions qui écrivent en tête du même fichier
+se bloquent à chaque lot : le conflit a coûté deux allers-retours cette
+nuit-là. Vaut pour A4 et les lots suivants.
+
+**Ne jamais retirer de `scripts/recette-android.sh` la recréation d'activité
+pendant une série** (le passage en thème sombre au milieu du parcours) : la CI
+Android tourne sur Linux sans émulateur (ADR 0074), aucun test instrumenté n'y
+tournera jamais, et cette recette est le seul filet sur le chemin « une série
+se reprend, elle ne se refait pas ».
+
+**À traiter en A6, relevés par l'audit de #63** :
+
+- dans une réponse, l'interligne et l'écart entre deux réponses sont les
+  mêmes : une réponse qui passe à la ligne colle à la suivante ;
+- la barre d'état ne suit pas le thème : en sombre, l'heure et les icônes
+  sont blanches sur fond clair, donc illisibles.
