@@ -1,6 +1,19 @@
 package fr.overlearn.app
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.platform.app.InstrumentationRegistry
+import fr.overlearn.app.donnees.ModeDeTheme
+import fr.overlearn.app.i18n.LocalTextes
+import fr.overlearn.app.ui.parent.EtiquettesParent
+import fr.overlearn.app.ui.parent.LicencesEcran
+import fr.overlearn.app.ui.theme.ThemeOverLearn
+import fr.overlearn.core.i18n.OverlearnLocale
+import fr.overlearn.core.i18n.Translator
+import org.junit.Rule
 import fr.overlearn.app.ui.theme.LICENCES_EMBARQUEES
 import fr.overlearn.app.ui.theme.texteDeLaLicence
 import org.junit.Assert.assertEquals
@@ -22,6 +35,43 @@ import org.junit.Test
  */
 class LicencesTest {
     private val contexte = InstrumentationRegistry.getInstrumentation().targetContext
+
+    @get:Rule val regle = createComposeRule()
+
+    /**
+     * LES CINQ BLOCS SONT À L'ÉCRAN, ET PAS SEULEMENT DANS L'APK.
+     *
+     * La recette descend cet écran à la main pour vérifier chaque licence. Elle
+     * n'y arrive pas toujours : quatre textes OFL entiers la séparent du
+     * dernier bloc, et son budget de défilement s'épuise avant — vu le
+     * 2026-12-09, sur « OpenDyslexic ». L'échec était celui du SCRIPT, pas de
+     * l'écran : la liste est construite depuis `LICENCES_EMBARQUEES`, donc
+     * aucune entrée ne peut manquer sans que le compte change.
+     *
+     * Ce test le dit en deux secondes, et pour les cinq.
+     */
+    @Test
+    fun les_cinq_licences_sont_affichees_dans_l_ecran() {
+        regle.setContent {
+            ThemeOverLearn(mode = ModeDeTheme.CLAIR) {
+                CompositionLocalProvider(
+                    LocalTextes provides Translator(
+                        strings = object : Map<String, String> by emptyMap() {
+                            override fun get(key: String): String = "[[" + key + "]]"
+                            override fun containsKey(key: String): Boolean = true
+                        },
+                        locale = OverlearnLocale.DEFAULT,
+                    ),
+                ) { LicencesEcran() }
+            }
+        }
+
+        for (licence in LICENCES_EMBARQUEES) {
+            regle.onNodeWithTag(EtiquettesParent.licence(licence.famille))
+                .performScrollTo()
+                .assertIsDisplayed()
+        }
+    }
 
     @Test
     fun tout_ce_qui_est_embarque_a_sa_licence_dans_l_apk() {
