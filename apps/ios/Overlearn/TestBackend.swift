@@ -637,9 +637,15 @@
                 // fois, et la capture donnait à croire à un défaut.
                 ResourcePage(
                     heading: nil,
+                    // DEUX PARAGRAPHES, séparés comme Aïda les sépare (`\n\n`) :
+                    // c'est ce qui manquait au montage quand la lecture a été
+                    // écrite, et la capture ne montrait donc pas ce que la
+                    // Recette montre vraiment.
                     body:
                         "Lina pousse la porte du marché. Elle a trente euros dans sa poche, "
-                        + "et une liste dans l'autre.",
+                        + "et une liste dans l'autre.\n\n"
+                        + "Au rayon des fruits, elle hésite : les fraises coûtent cher, "
+                        + "mais les pommes se gardent plus longtemps.",
                     kind: nil),
                 ResourcePage(
                     heading: nil,

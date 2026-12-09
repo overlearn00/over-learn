@@ -23,6 +23,26 @@ import SwiftUI
  langue du produit, et il n'y a donc pas d'écran où le constater. Ce qui est
  tenu aujourd'hui, c'est qu'aucune constante physique n'est écrite ici.
  */
+/**
+ UNE COUPURE DE LIGNE DEMANDÉE PAR UN ÉLÉMENT.
+
+ `WrappingRow` casse la ligne quand la place manque ; elle ne sait rien du
+ texte qu'elle pose. Une fin de paragraphe n'est pas un manque de place : elle
+ se décide dans le contenu, et c'est la vue qui la signale, par
+ `wrappingRowBreak()`. L'élément marqué reste seul sur sa ligne : sa hauteur
+ fait le blanc entre les deux paragraphes.
+ */
+struct WrappingRowBreak: LayoutValueKey {
+    static let defaultValue = false
+}
+
+extension View {
+    /// Marque cet élément comme une fin de paragraphe pour `WrappingRow`.
+    func wrappingRowBreak() -> some View {
+        layoutValue(key: WrappingRowBreak.self, value: true)
+    }
+}
+
 struct WrappingRow: Layout {
     var spacing: CGFloat = OverLearnSpace.inlineSm
     /// L'espace vertical entre deux lignes. Par défaut le même : des lignes
@@ -92,6 +112,21 @@ struct WrappingRow: Layout {
 
         for index in subviews.indices {
             let size = subviews[index].sizeThatFits(.unspecified)
+
+            // UNE FIN DE PARAGRAPHE FERME LA LIGNE, quelle que soit la place
+            // qui reste : sans cela, les deux paragraphes se suivent sur la
+            // même ligne et se touchent.
+            if subviews[index][WrappingRowBreak.self] {
+                if !line.indices.isEmpty { lines.append(line) }
+                var gap = Line()
+                gap.indices = [index]
+                gap.height = size.height
+                lines.append(gap)
+                line = Line()
+                x = 0
+                continue
+            }
+
             // Un élément plus large que la rangée reste seul sur sa ligne : il
             // vaut mieux un mot qui déborde d'un cheveu qu'un mot coupé.
             if !line.indices.isEmpty, x + size.width > width {

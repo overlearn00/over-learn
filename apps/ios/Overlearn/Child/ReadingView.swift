@@ -227,7 +227,15 @@ struct ReadingView: View {
      reasonable time »), et la compilation échouait.
      */
     @ViewBuilder private func piece(_ word: ReadingWord) -> some View {
-        if word.isWord {
+        if word.isBreak {
+            // LE BLANC ENTRE DEUX PARAGRAPHES, et rien d'autre : le texte du
+            // morceau (« \n\n ») n'est pas rendu, sinon la rangée l'étale sur
+            // la fin de la ligne et colle les deux paragraphes.
+            Color.clear
+                .frame(width: 0, height: OverLearnSpace.stackSm)
+                .wrappingRowBreak()
+                .accessibilityHidden(true)
+        } else if word.isWord {
             Button {
                 speech?.readWord(word, rate: preferences.rate)
             } label: {

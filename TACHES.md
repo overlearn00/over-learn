@@ -29,8 +29,15 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       ressource demanderait de recopier la fenêtre de publication que le web
       pose en TypeScript. Proposée en SQL (« PR H » dans
       `docs/ios/logique-a-deplacer.md`), et l'illustration manque donc sur iOS.
-      **271 tests `swift test`** (245 avant le lot), un XCUITest de captures
+      **272 tests `swift test`** (245 avant le lot), un XCUITest de captures
       nouveau.
+      **Recette jouée sur la base de Recette** le 2026-12-09, deux comptes
+      éphémères effacés en cascade (`docs/recette-i4-ios-2026-12-09.md`). Elle a
+      trouvé un défaut que le montage d'écran ne pouvait pas montrer : les
+      paragraphes d'un texte (`\n\n`) se touchaient, faute d'une coupure de
+      ligne dans la rangée qui passe à la ligne. Corrigé dans le lot. **Ni la
+      voix ni le surlignage ne sont prouvés** : une session pilotée n'entend
+      pas le simulateur.
 
 - [x] **A3a Android — mode enfant** (fait le 2026-12-09) (branche
       `claude/android-a3a-mode-enfant`, brief recopié dans

@@ -26,6 +26,17 @@ public struct ReadingWord: Sendable, Equatable, Identifiable {
      */
     public let start: Int
     public let isWord: Bool
+    /**
+     CE BLANC EST UNE FIN DE PARAGRAPHE.
+
+     Un texte d'Aïda sépare ses paragraphes par `\n\n`, et une rangée qui passe
+     à la ligne ne sait pas lire un retour chariot : posé tel quel, le blanc
+     s'étalait sur la fin de la ligne et les deux paragraphes se touchaient
+     (« longtemps.Au rayon »), relevé en recette le 2026-12-09 sur le texte de
+     démonstration de la Recette. L'écran rend donc ces morceaux comme une
+     COUPURE, et non comme du texte.
+     */
+    public let isBreak: Bool
 
     public var id: Int { index }
 }
@@ -63,7 +74,7 @@ public func readingWords(_ body: String) -> [ReadingWord] {
         words.append(
             ReadingWord(
                 index: index, rank: isWord ? rank : -1, text: piece, start: start,
-                isWord: isWord))
+                isWord: isWord, isBreak: !isWord && piece.contains("\n")))
         index += 1
         if isWord { rank += 1 }
         start += piece.utf16.count

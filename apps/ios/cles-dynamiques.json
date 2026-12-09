@@ -178,6 +178,11 @@
       "identifiant": "statusKey",
       "produitPar": "SubscriptionAccess.statusKey",
       "pourquoi": "C'est l'interpolation 'billing.status.<statut>', deja declaree plus haut AVEC SES SIX VALEURS, qui sont celles de l'enum subscription_status plus 'none'."
+    },
+    {
+      "identifiant": "self",
+      "produitPar": "WrappingRow.swift : layoutValue(key: WrappingRowBreak.self, value: true)",
+      "pourquoi": "Ce n'est pas une cle de texte : c'est une LayoutValueKey de SwiftUI, le canal par lequel une vue dit a la mise en page qu'elle ferme la ligne (fin de paragraphe). Rien n'est affiche, et la barriere ne peut pas suivre un '.self'."
     }
   ]
 }

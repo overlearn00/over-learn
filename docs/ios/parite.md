@@ -497,6 +497,16 @@ Tous les écrans de `/enfant/**` partagent trois gestes :
   donc le chemin inverse de I3) et la **définition d'un mot**
   (`reading_word_definitions_enabled` est à `false`, et un bouton qui ne fait
   rien est pire qu'une fonction absente).
+- **Trouvé en recette, corrigé** (2026-12-09) : les paragraphes d'un texte sont
+  séparés par `\n\n`, et une rangée qui passe à la ligne ne lit pas un retour
+  chariot. Posé comme un blanc ordinaire, le saut collait les deux paragraphes
+  (« longtemps.Au rayon »). `ReadingWord.isBreak` le signale, `WrappingRow`
+  ferme la ligne dessus. Le web n'a pas ce point dur : le navigateur compose le
+  texte lui-même.
+- **Réserve de rendu, commune au web** : en police dys, l'espace fait 0,847 em
+  (0,28 em en Lexend) — c'est la chasse du fichier `opendyslexic-400-latin`
+  embarqué, pas la mise en page. Les deux plateformes affichent donc le même
+  écart.
 
 ### `/enfant/progres`
 

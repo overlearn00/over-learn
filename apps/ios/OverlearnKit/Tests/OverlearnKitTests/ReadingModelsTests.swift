@@ -189,4 +189,18 @@ struct ReadingWordsTests {
     func emptyBodyHasNoWords() {
         #expect(readingWords("").isEmpty)
     }
+
+    @Test("UN SAUT DE PARAGRAPHE EST SIGNALÉ, et il n'est pas un blanc comme un autre")
+    func paragraphBreaksAreFlagged() {
+        // Le défaut relevé en recette : posé comme un blanc ordinaire, le
+        // `\n\n` s'étalait en fin de ligne et les deux paragraphes se
+        // touchaient (« longtemps.Au rayon »).
+        let mots = readingWords("longtemps.\n\nAu rayon")
+
+        #expect(mots.filter(\.isBreak).map(\.text) == ["\n\n"])
+        // Un espace ordinaire n'est pas une coupure.
+        #expect(mots.filter { !$0.isWord && !$0.isBreak }.map(\.text) == [" "])
+        // Une coupure reste un blanc : elle ne se touche pas et n'a pas de rang.
+        #expect(mots.first(where: \.isBreak)?.rank == -1)
+    }
 }
