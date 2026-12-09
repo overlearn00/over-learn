@@ -1,0 +1,9 @@
+Écran : espace-parent   Thème : light
+Lina (avatar composé) : 44 couleurs distinctes, cadre (34.0, 353.0, 52.0, 52.0)
+Noé (sans avatar)     : 7 couleurs distinctes, cadre (34.0, 643.0, 52.0, 52.0)
+
+Les couleurs sont quantifiées à huit niveaux par canal. La comparaison
+des deux n'a lieu que si le rectangle du rond tient entièrement dans
+la fenêtre : sinon le recadrage sortirait de l'image, et le compte ne
+voudrait rien dire. Elle est faite en tout état de cause sur
+« Qui joue ? », où les deux cartes tiennent côte à côte.

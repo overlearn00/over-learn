@@ -689,6 +689,14 @@ comme le brief le demande.**
 > clients. iOS et Android n'ont donc plus qu'à remplacer
 > `ChildAvatarPlaceholder` par leur portrait, en passant les deux champs tels
 > quels — aucun calcul, aucune lecture de plus.
+>
+> **CÔTÉ iOS : FAIT le 2026-12-09** (lot K), brief dans
+> `docs/brief-k-avatar-ios.md`. `ChildCardAvatar`
+> (`apps/ios/Overlearn/Parent/ChildCards.swift`) dessine `AvatarPortrait` quand
+> l'enfant a composé quelque chose, et garde le rond sinon — les deux seuls
+> écrans concernés sont `ChildOverviewCard` et `ChildPickerCard`. Zéro appel de
+> plus, comme prévu. **Android attend encore son lot** : la donnée est là pour
+> lui, son décodeur ignore les clés inconnues, l'avatar manque simplement.
 
 ### Ce qui manque, et où ça se voit
 

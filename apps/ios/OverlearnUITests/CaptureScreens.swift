@@ -1,3 +1,4 @@
+import UIKit
 import XCTest
 
 /**
@@ -126,6 +127,230 @@ final class CaptureScreens: XCTestCase {
         }
     }
 
+    // --------------------------------------- l'avatar, exigé et non pas espéré
+    //
+    // POURQUOI CES TRENTE LIGNES EXISTENT. Une capture a été livrée et revue sur
+    // ce dépôt alors qu'elle montrait une roue de chargement sur fond vide :
+    // « la marche est verte » voulait dire « le fichier a été écrit ». Une
+    // marche de capture qui n'exige rien ne prouve rien, et c'est la deuxième
+    // leçon du lot K.
+    //
+    // CE QUI NE SUFFISAIT PAS : chercher l'avatar dans l'arbre
+    // d'accessibilité. Il est `accessibilityHidden(true)` à dessein — un prénom
+    // suivi de « avatar, cheveux longs, casquette » serait pire que rien pour
+    // un lecteur d'écran. XCUITest ne le voit donc pas, et c'est bien.
+    //
+    // CE QUI EST FAIT À LA PLACE : une sonde transparente, posée seulement sous
+    // `-OLFakeBackend 1` (voir `ChildCards.swift`), dit QUELLE BRANCHE a été
+    // prise et OÙ REGARDER. La preuve, elle, est lue sur les PIXELS de la
+    // capture : un portrait peint plusieurs couleurs, un rond en peint deux, un
+    // écran qui charge en peint une.
+
+    /// Les deux enfants du montage : Lina a composé son avatar, Noé non.
+    private static let lina = "11111111-1111-1111-1111-111111111111"
+    private static let noe = "22222222-2222-2222-2222-222222222222"
+
+    /**
+     LE NOMBRE DE COULEURS DISTINCTES dans le rectangle d'un élément.
+
+     Les couleurs sont QUANTIFIÉES à huit niveaux par canal : sans cela,
+     l'anticrénelage d'un seul cercle inventerait des dizaines de nuances et le
+     compte ne voudrait plus rien dire. Avec, deux teintes voisines comptent pour
+     une et seules des couleurs franchement différentes s'ajoutent.
+
+     L'échelle de la capture est DÉDUITE et non supposée : `XCUIScreenshot` ne
+     promet pas son facteur, et il n'est pas le même sur un iPhone à 3× et un
+     iPad à 2×.
+     */
+    private func nombreDeCouleurs(
+        _ app: XCUIApplication, dans element: XCUIElement,
+        file: StaticString = #filePath, line: UInt = #line
+    ) -> Int {
+        guard let entiere = XCUIScreen.main.screenshot().image.cgImage else {
+            XCTFail("capture illisible", file: file, line: line)
+            return 0
+        }
+        let fenetre = app.windows.firstMatch.frame
+        guard fenetre.width > 0 else {
+            XCTFail("fenêtre de largeur nulle", file: file, line: line)
+            return 0
+        }
+        let facteur = CGFloat(entiere.width) / fenetre.width
+        let cadre = element.frame
+        let zone = CGRect(
+            x: (cadre.minX * facteur).rounded(.down),
+            y: (cadre.minY * facteur).rounded(.down),
+            width: (cadre.width * facteur).rounded(.down),
+            height: (cadre.height * facteur).rounded(.down))
+        guard zone.width >= 1, zone.height >= 1, let morceau = entiere.cropping(to: zone) else {
+            XCTFail("rectangle vide pour \(element.identifier)", file: file, line: line)
+            return 0
+        }
+
+        let largeur = morceau.width
+        let hauteur = morceau.height
+        var octets = [UInt8](repeating: 0, count: largeur * hauteur * 4)
+        guard
+            let contexte = octets.withUnsafeMutableBytes({ tampon in
+                CGContext(
+                    data: tampon.baseAddress, width: largeur, height: hauteur,
+                    bitsPerComponent: 8, bytesPerRow: largeur * 4,
+                    space: CGColorSpaceCreateDeviceRGB(),
+                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+            })
+        else {
+            XCTFail("contexte de lecture non créé", file: file, line: line)
+            return 0
+        }
+        contexte.draw(
+            morceau, in: CGRect(x: 0, y: 0, width: largeur, height: hauteur))
+
+        var vues = Set<UInt16>()
+        for pixel in stride(from: 0, to: octets.count, by: 4) {
+            let r = UInt16(octets[pixel] >> 5)
+            let v = UInt16(octets[pixel + 1] >> 5)
+            let b = UInt16(octets[pixel + 2] >> 5)
+            vues.insert(r << 6 | v << 3 | b)
+        }
+        return vues.count
+    }
+
+    /**
+     L'ÉCRAN MONTRE BIEN UN AVATAR, ET BIEN UN ROND.
+
+     Trois exigences, et chacune tombe sur un défaut différent :
+
+       1. LA BRANCHE. `sonde-avatar-<Lina>` et `sonde-rond-<Noé>` doivent exister
+          toutes les deux. Un profil arrivé sans ses deux champs — migration non
+          appliquée, décodeur cassé, second appel oublié — tomberait sur le rond,
+          et la première assertion échouerait au lieu de laisser passer une carte
+          appauvrie qui ressemble à l'ancienne.
+       2. LE DESSIN. Le rectangle de l'avatar doit porter plusieurs couleurs.
+          Une roue de chargement, un fond vide ou un disque uni n'en portent pas
+          assez : c'est la capture menteuse du 2026-12-08 qui échoue ici.
+       3. LA DIFFÉRENCE. L'avatar doit porter STRICTEMENT PLUS de couleurs que le
+          rond, au même endroit de la même capture. C'est l'assertion qui ne peut
+          pas être satisfaite par accident : elle compare deux cartes du même
+          écran, dans le même thème, à la même seconde — aucun seuil absolu à
+          régler, et elle vaut en clair comme en sombre.
+
+     Le relevé écrit les deux comptes à côté des captures, parce qu'un nombre
+     qu'on peut relire vaut mieux qu'une assertion qu'on croit.
+     */
+    private func exigeLesDeuxAvatars(
+        _ app: XCUIApplication, _ ecran: String,
+        file: StaticString = #filePath, line: UInt = #line
+    ) {
+        let portrait = waitFor(app, "sonde-avatar-\(Self.lina)", 20, file: file, line: line)
+        let rond = waitFor(app, "sonde-rond-\(Self.noe)", 20, file: file, line: line)
+
+        let couleursDuPortrait = nombreDeCouleurs(app, dans: portrait, file: file, line: line)
+        let couleursDuRond = nombreDeCouleurs(app, dans: rond, file: file, line: line)
+
+        XCTAssertGreaterThanOrEqual(
+            couleursDuPortrait, 5,
+            """
+            \(ecran) : l'avatar de Lina ne porte que \(couleursDuPortrait) couleur(s). \
+            Un portrait en peint au moins cinq (teint, contour, cheveux, tenue, fond) ; \
+            un écran qui charge n'en peint qu'une.
+            """,
+            file: file, line: line)
+
+        XCTAssertGreaterThan(
+            couleursDuPortrait, couleursDuRond,
+            """
+            \(ecran) : l'avatar de Lina (\(couleursDuPortrait) couleurs) n'est pas plus \
+            riche que le rond de Noé (\(couleursDuRond)). Les deux cartes se ressemblent \
+            donc, et l'avatar n'est pas dessiné.
+            """,
+            file: file, line: line)
+
+        note(
+            "avatars-\(ecran)-\(scheme)",
+            """
+            Écran : \(ecran)   Thème : \(scheme)
+            Lina (avatar composé) : \(couleursDuPortrait) couleurs distinctes, \
+            cadre \(portrait.frame)
+            Noé (sans avatar)     : \(couleursDuRond) couleurs distinctes, \
+            cadre \(rond.frame)
+
+            Les couleurs sont quantifiées à huit niveaux par canal. Le compte de
+            Lina doit être strictement supérieur à celui de Noé : c'est ce qui
+            distingue un portrait dessiné d'un rond, et un écran chargé d'un
+            écran en attente.
+            """)
+    }
+
+    /**
+     LA MÊME EXIGENCE, ET LA COMPARAISON QUAND ELLE EST POSSIBLE.
+
+     Dans l'espace parent, une carte porte en plus la dernière série, le compte
+     de badges et un anneau par matière : les deux cartes sont hautes, et selon
+     l'appareil la seconde peut être EN PARTIE SOUS LE BORD. Elle existe alors
+     dans l'arbre d'accessibilité — qui ne s'arrête pas au cadre — mais son
+     rectangle sort de l'image, et recadrer la capture dessus donnerait un
+     compte de couleurs qui ne veut rien dire. Une assertion qui ne veut rien
+     dire est pire que pas d'assertion.
+
+     D'où la règle, qui n'invente rien : la BRANCHE des deux enfants est exigée
+     toujours, le DESSIN du portrait est exigé toujours, et la COMPARAISON des
+     deux n'est faite que si le rectangle du rond tient ENTIÈREMENT dans la
+     fenêtre. Le relevé dit laquelle des deux situations s'est présentée, pour
+     qu'une revue sache ce qui a été vérifié ici et ce qui ne l'a pas été.
+
+     Sur iPhone 17 Pro, les deux cartes tiennent et la comparaison a bien lieu :
+     la première version de ce commentaire affirmait le contraire, et la capture
+     la démentait.
+     */
+    private func exigeLAvatarDeLaPremiereCarte(
+        _ app: XCUIApplication, _ ecran: String,
+        file: StaticString = #filePath, line: UInt = #line
+    ) {
+        let portrait = waitFor(app, "sonde-avatar-\(Self.lina)", 20, file: file, line: line)
+        let rond = waitFor(app, "sonde-rond-\(Self.noe)", 20, file: file, line: line)
+
+        let couleurs = nombreDeCouleurs(app, dans: portrait, file: file, line: line)
+        XCTAssertGreaterThanOrEqual(
+            couleurs, 5,
+            """
+            \(ecran) : l'avatar de Lina ne porte que \(couleurs) couleur(s). \
+            L'écran n'a donc pas fini de se dessiner, ou le portrait est un disque uni.
+            """,
+            file: file, line: line)
+
+        let rondEntier = app.windows.firstMatch.frame.contains(rond.frame)
+        var ligneDuRond =
+            "Noé (sans avatar)     : rond présent dans l'arbre, rectangle hors du cadre "
+            + "ici — pas de comparaison sur cet écran."
+        if rondEntier {
+            let couleursDuRond = nombreDeCouleurs(app, dans: rond, file: file, line: line)
+            XCTAssertGreaterThan(
+                couleurs, couleursDuRond,
+                """
+                \(ecran) : l'avatar de Lina (\(couleurs) couleurs) n'est pas plus riche \
+                que le rond de Noé (\(couleursDuRond)). L'avatar n'est donc pas dessiné.
+                """,
+                file: file, line: line)
+            ligneDuRond =
+                "Noé (sans avatar)     : \(couleursDuRond) couleurs distinctes, "
+                + "cadre \(rond.frame)"
+        }
+
+        note(
+            "avatars-\(ecran)-\(scheme)",
+            """
+            Écran : \(ecran)   Thème : \(scheme)
+            Lina (avatar composé) : \(couleurs) couleurs distinctes, cadre \(portrait.frame)
+            \(ligneDuRond)
+
+            Les couleurs sont quantifiées à huit niveaux par canal. La comparaison
+            des deux n'a lieu que si le rectangle du rond tient entièrement dans
+            la fenêtre : sinon le recadrage sortirait de l'image, et le compte ne
+            voudrait rien dire. Elle est faite en tout état de cause sur
+            « Qui joue ? », où les deux cartes tiennent côte à côte.
+            """)
+    }
+
     // ------------------------------------------------------- la mise en route
 
     func testCapturesDeLaMiseEnRoute() throws {
@@ -161,6 +386,10 @@ final class CaptureScreens: XCTestCase {
         let app = launch()
 
         _ = waitFor(app, "ecran-qui-joue")
+        // L'ÉCRAN DOIT MONTRER LES DEUX CAS avant qu'on en garde une image :
+        // l'avatar de Lina dessiné, le rond de Noé, et le premier plus riche
+        // que le second.
+        exigeLesDeuxAvatars(app, "qui-joue")
         shoot("qui-joue")
 
         waitFor(app, "bouton-espace-parent").tap()
@@ -180,6 +409,7 @@ final class CaptureScreens: XCTestCase {
         element(app, "bouton-valider-code").tap()
 
         _ = waitFor(app, "ecran-espace-parent")
+        exigeLAvatarDeLaPremiereCarte(app, "espace-parent")
         shoot("espace-parent")
 
         scrollTo(app, element(app, "lien-enfants"))
@@ -189,9 +419,26 @@ final class CaptureScreens: XCTestCase {
 
         element(app, "lien-modifier-11111111-1111-1111-1111-111111111111").tap()
         _ = waitFor(app, "ecran-modifier-enfant")
+        // UNE SEULE CAPTURE, PARCE QU'IL N'Y A QU'UN ÉCRAN.
+        //
+        // Il y en avait deux : « modifier-un-enfant », puis un `scrollTo` vers
+        // le bouton de suppression et « supprimer-un-profil ». Les deux
+        // fichiers étaient IDENTIQUES À L'OCTET PRÈS, dans les deux thèmes.
+        //
+        // La cause n'est pas une marche qui échoue : la « Zone sensible » et son
+        // bouton ne sont pas un écran à part, c'est la moitié basse de
+        // `ecran-modifier-enfant`. Sur l'appareil de référence, tout tient dans
+        // un écran — `scrollTo` rend donc la main immédiatement (sa cible est
+        // déjà atteignable) et la seconde prise rephotographie la première. Le
+        // second nom promettait un écran qui n'existe pas.
+        //
+        // La capture qui reste montre les deux moitiés : le formulaire, puis la
+        // zone sensible entière avec son avertissement, son champ de code et son
+        // bouton. Rien n'est perdu — c'est la preuve qui est redevenue une.
         shoot("modifier-un-enfant")
-        scrollTo(app, element(app, "bouton-supprimer-profil"))
-        shoot("supprimer-un-profil")
+        XCTAssertTrue(
+            element(app, "bouton-supprimer-profil").exists,
+            "la zone sensible doit être sur cette capture, pas sur une autre")
     }
 
     func testCapturesDesReglages() throws {

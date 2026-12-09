@@ -1,0 +1,8 @@
+Écran : qui-joue   Thème : light
+Lina (avatar composé) : 44 couleurs distinctes, cadre (34.0, 205.33333333333334, 84.0, 83.99999999999997)
+Noé (sans avatar)     : 7 couleurs distinctes, cadre (34.0, 325.3333333333333, 84.0, 84.0)
+
+Les couleurs sont quantifiées à huit niveaux par canal. Le compte de
+Lina doit être strictement supérieur à celui de Noé : c'est ce qui
+distingue un portrait dessiné d'un rond, et un écran chargé d'un
+écran en attente.
