@@ -9,6 +9,162 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
 
 ## En cours
 
+- [ ] **L et M Android — illustration et avatar** (PR #82 et #81, ouvertes).
+      Le code est vert : `quality`, `database`, `e2e` et `android` passent sur
+      la tête des deux branches, `assembleDebug` comprise. **Les captures et
+      `connectedDebugAndroidTest` manquent**, et les deux lots le déclarent
+      dans leur PR. Ce n'est pas un partage d'appareil mal négocié : trois
+      émulateurs sont morts le 2026-12-09 au soir sur une machine à 102 Mo de
+      RAM libre et 8 Go de swap, pendant que quatre sessions d'un autre projet
+      compilaient du natif. Deux projets natifs ne tiennent pas ensemble sur
+      16 Go. **À reprendre quand la machine est libre** — c'est le rendu à
+      l'écran, et c'est là que les erreurs de ces deux lots se verraient.
+
+- [x] **Le dépôt est passé en public** (fait le 2026-12-09). Le quota mensuel
+      d'Actions du plan Free est tombé à zéro entre 20:46 et 21:11 UTC, après
+      191 exécutions dans le mois à environ huit minutes chacune. GitHub a
+      alors refusé de **démarrer** le job `marqueur` — trois secondes, aucune
+      étape, aucun journal lisible, et une annotation sur le contrôle pour
+      seule explication. Sur un dépôt privé, les minutes sont comptées ; sur un
+      dépôt public, elles sont gratuites et illimitées. Ibrahima a choisi
+      public plutôt que de payer, en connaissance de ce que ça coûte.
+      **Vérifié avant de basculer**, parce que rendre un dépôt public expose
+      tout son passé : les 3 473 blobs des 408 commits ne contiennent aucun
+      JWT, aucune clé Supabase, Stripe, GitHub ou Google, aucune clé privée —
+      seulement des valeurs d'épreuve nommées `FAUSSE_VALEUR_D_EPREUVE`. Aucun
+      `pull_request_target` ni `workflow_run`, les deux déclencheurs par
+      lesquels une PR venue d'un fork vole les secrets d'un dépôt public.
+      Aucun `set -x`. Le mot de passe et le code du compte de fumée sont
+      masqués avant tout usage.
+      **Le coût accepté, et il est définitif** : les adresses personnelles
+      d'Ibrahima sont dans vingt commits et deviennent moissonnables. Les
+      effacer demanderait de réécrire les 408 commits.
+      **Ce qui change pour la suite** : un secret commité par mégarde est
+      désormais récupéré par des robots en quelques minutes. Les barrières de
+      la CI refusent les couleurs et les textes en dur, pas les secrets — une
+      barrière anti-secret avant commit reste à écrire.
+
+- [x] **Barrière d'empreintes de la recette Android** (fait le 2026-12-09)
+      (branche `claude/recette-empreintes`, PR #80). Deux captures identiques à
+      l'octet près sont désormais refusées, comme côté iOS.
+      **La mesure a précédé l'écriture, et elle a changé le lot** : deux
+      captures du même écran à 65 secondes d'écart diffèrent déjà, non par
+      l'horloge mais par les barres du réseau mobile, qui changent de teinte
+      seules sur 45×32 pixels. Une barrière posée sans figer la barre d'état
+      aurait crié au loup à chaque exécution, et aurait été débranchée en deux
+      jours. Le mode démo du système fige horloge, batterie, wifi, réseau et
+      notifications ; les deux sens sont prouvés.
+      **Un défaut introduit puis rattrapé dans la même PR** : le `trap` de
+      nettoyage appelait une fonction définie trois cents lignes plus bas. Sous
+      `set -Eeuo pipefail`, une sortie précoce tuait le nettoyage **avant**
+      l'effacement du compte éphémère — un compte de test serait resté dans la
+      Recette, ce que ce piège existe précisément pour empêcher. Reproduit en
+      banc, corrigé, reprouvé dans l'autre sens.
+      **L'émulateur est emprunté, pas à nous** : le réglage `sysui_demo_allowed`
+      est rendu à sa valeur d'avant, et seulement si ce passage l'a écrit. La
+      première version détruisait un réglage jamais posé.
+      **Non livré** : la barrière n'a pas encore tourné dans un parcours
+      complet, et le format rendu par `settings get` sur une clé jamais posée
+      n'a pas été relu sur l'appareil (les deux formes plausibles sont
+      traitées).
+
+- [x] **K iOS — l'avatar sur les cartes** (fait le 2026-12-09) (branche
+      `feat/k-avatar-ios`, PR #79, brief recopié dans
+      `docs/brief-k-avatar-ios.md`). Les cartes d'enfant dessinent l'avatar que
+      la base rend depuis le lot J, sans second appel.
+      **La preuve est mesurée, pas regardée** : sur « Qui joue ? », Lina, qui a
+      un avatar, compte 44 couleurs distinctes dans son cadre ; Noé, qui n'en a
+      pas, en compte 7. Les couleurs sont quantifiées à huit niveaux par canal
+      et le fichier de preuve énonce la règle — le compte de Lina doit être
+      strictement supérieur. Douze captures, douze empreintes distinctes,
+      chaque jumelle claire/sombre à moins de 10 % du poids de l'autre : aucune
+      n'est un écran de chargement pris trop tôt.
+      **Un défaut déclaré, pas masqué** : deux captures du parcours
+      (`modifier-un-enfant`, `supprimer-un-profil`) étaient octet pour octet
+      identiques, à cause d'un `scrollTo` qui ne déplace rien sur un écran qui
+      tient entier. Le lot l'a trouvé seul, l'a diagnostiqué et l'a déclaré
+      hors de son périmètre plutôt que de mêler une correction de parcours à
+      une PR d'avatar. **À reprendre dans le prochain lot iOS.**
+
+- [x] **A6 Android — passe design** (fait le 2026-12-09) (branche
+      `claude/android-a6-design`, PR #77). Une barrière de plus dans
+      `pnpm guards` : `check-android-accent.mjs`.
+      **Ce qu'elle a compris** : Material 3 peint avec `colorScheme.primary` —
+      le corail — tout ce qui n'a pas reçu de couleur explicite. Une barre
+      d'avancement posée sans paramètre de couleur devient donc un second
+      aplat d'accent, sans que personne n'ait écrit une seule couleur. La
+      barrière exige que chaque `LinearProgressIndicator` nomme `color` et
+      `trackColor` : elle refuse seulement le silence, qui vaut corail, et elle
+      écrit ce qu'elle ne voit pas.
+      **Falsifiée avant d'être acceptée** : un indicateur silencieux la fait
+      sortir en 1, avec le fichier, la ligne et le token à employer.
+      **Reste à trancher avec Aïda** : la couleur de remplacement de la barre
+      d'avancement — elle ne s'invente pas.
+
+- [x] **I9 iOS — ce que l'app fait quand le réseau tombe** (fait le 2026-12-09)
+      (branche `feat/i9-hors-ligne`, PR #76). Tableau écran par écran de ce qui
+      survit à une panne, et de ce qui s'affiche à la place.
+      **Un vrai défaut de latence trouvé** : `PostgrestClient` avait
+      `retryEnabled = true` — trois reprises avec attente de 1, 2 puis 4
+      secondes sur les lectures échouées. Avec le délai de dix secondes par
+      requête, un appareil hors ligne attendait jusqu'à **47 secondes** avant
+      de dire quoi que ce soit, là où les écritures répondaient en dix.
+      Désactivé, et la contrepartie est écrite : on perd la reprise silencieuse
+      après un 503 passager.
+      **Un choix assumé** : aucun bouton « réessayer » sur l'envoi d'une
+      réponse. Rejouer une écriture dont on ignore l'issue peut compter deux
+      fois.
+
+- [x] **J — l'avatar des cartes vient de la base** (fait le 2026-12-09)
+      (branche `feat/j-avatar-cartes`, PR #78, migration
+      `20261209190000_children_for_device_avatar.sql`). `children_for_device()`
+      et `child_for_device(uuid)` rendent désormais `avatar` (le choix stocké)
+      et `avatar_shapes` (les formes des pièces portées et publiées).
+      **Le filtre `status = 'published'` est explicite, et la raison est
+      écrite** : la politique `avatar_items_write_staff` est `for all`, donc un
+      compte à la fois famille et équipe — celui d'Ibrahima, celui d'Aïda —
+      verrait par sa RLS d'écriture les pièces en brouillon, et sa carte
+      dessinerait une pièce que personne d'autre ne voit. Ce qui est montré ne
+      doit pas dépendre de qui tient l'appareil.
+      Les deux fonctions restent `security invoker`, avec `search_path` vide et
+      `parent_id = auth.uid()` **dans le corps** (ADR 0055) : la RLS seule
+      laisserait un compte d'équipe lire tous les enfants.
+      **Le piège à connaître** : `avatar_shapes` est indexée par **clé de
+      pièce**, pas par catégorie. Un décodeur qui suppose la catégorie passe
+      des tests verts sans rien dessiner.
+
+- [x] **A5 Android — recette du parcours enfant** (fait le 2026-12-09)
+      (branche `claude/android-a5-recette`, PR #70).
+      **Une capture livrée était un écran de chargement** : 22 612 octets
+      contre 136 300 pour sa jumelle claire. Corrigé à la cause, pas sur le
+      fichier — le parcours attend maintenant la disparition du voyant de
+      chargement, et compare le poids des jumelles : sous 40 %, il alerte.
+      « Une capture beaucoup plus légère que sa jumelle est une capture prise
+      trop tôt. »
+
+- [x] **I8 iOS — l'illustration dans Cours** (fait le 2026-12-09) (branche
+      `feat/i8-illustration`, PR #75). L'écran de lecture affiche l'illustration
+      de la ressource. Un échec de chargement se rend comme une **absence** :
+      le texte reste lisible, aucun message d'erreur.
+
+- [x] **H — `resource_detail`, la règle de publication en base** (fait le
+      2026-12-09) (branche `feat/h-illustration`, PR #74, migration
+      `20261209170000_resource_detail.sql`, brief recopié dans
+      `docs/brief-h-illustration.md`). Deux règles produit qui vivaient en
+      TypeScript rentrent dans Postgres : la fenêtre de publication et la
+      jointure du média. « Une illustration affichée selon un filtre recopié
+      est pire qu'une illustration absente. »
+      **Une fonction nouvelle, choisie par élimination** : pas `child_library`
+      (l'illustration ne paraît qu'à la lecture), pas `resource_pages` (trois
+      clients dépendent de la forme de son tableau). Ce que la base ne fait
+      **pas** est écrit : elle ne signe pas l'adresse de l'image.
+      **Le test valide sa propre amorce** : la ressource publie texte et image,
+      puis dépublie l'image, parce que la garde OL031 interdit de publier un
+      texte dont l'illustration est en brouillon. Une treizième assertion
+      vérifie que cet état reste atteignable — si une migration future
+      l'interdisait, le test cesserait de prouver quoi que ce soit, et cette
+      ligne l'apprendrait mieux qu'un vert trompeur.
+
 - [x] **I7 iOS — tout ce que le dépôt App Store demande et qui ne passe pas par
       Apple** (fait le 2026-12-09) (branche `feat/i7-depot`, PR #72, brief
       recopié dans `docs/brief-i7-ios.md`). **Rien n'a été branché chez Apple** :
