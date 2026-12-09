@@ -58,6 +58,10 @@ private final class FakeChildGateway: ChildGateway, @unchecked Sendable {
 
     // --------------------------------------------- ce que le modèle a vraiment fait
     var lastAttempt: (sessionId: String, exerciseId: String, choiceId: String, elapsedMs: Int?)?
+    /// Ce que `start_attempt_session` a reçu, texte compris : « Passer aux
+    /// questions » doit rattacher la série au texte lu, et une série ouverte
+    /// sans texte n'est pas la même série.
+    var lastStartTextId: String??
     var lastStart: (childId: String, kind: AttemptSessionKind, subjectCode: String?)?
     var lastExercisesQuery: (levelCode: String, subjectCode: String?, textId: String?, types: [ExerciseType])?
     var lastSettledQuery: (sessionId: String, exerciseId: String)?
@@ -162,13 +166,49 @@ private final class FakeChildGateway: ChildGateway, @unchecked Sendable {
         if let metricsFailure { throw metricsFailure }
         return metricsValue
     }
-    func startSession(childId: String, kind: AttemptSessionKind, subjectCode: String?)
-        async throws -> String
-    {
+    func startSession(
+        childId: String, kind: AttemptSessionKind, subjectCode: String?, textId: String?
+    ) async throws -> String {
         lastStart = (childId, kind, subjectCode)
+        lastStartTextId = .some(textId)
         if let startFailure { throw startFailure }
         try check()
         return startedSessionId
+    }
+
+    // ---------------------------------------------- les récompenses (phase I5)
+    // `ChildStore` ne les lit pas : c'est `RewardsStore` qui le fait, et il a
+    // sa propre doublure. Elles existent ici parce que la passerelle est UNE.
+    func streak(childId: String) async throws -> Int {
+        try check()
+        return 0
+    }
+    func badges(childId: String, locale: OverlearnLocale) async throws -> [ChildBadge] {
+        try check()
+        return []
+    }
+    func toReview(childId: String, limit: Int) async throws -> [ReviewItem] {
+        try check()
+        return []
+    }
+    func avatarShapes() async throws -> [String: String] {
+        try check()
+        return [:]
+    }
+    func avatarItems(childId: String, locale: OverlearnLocale) async throws -> [AvatarItem] {
+        try check()
+        return []
+    }
+    func avatarChoice(childId: String) async throws -> AvatarChoice {
+        try check()
+        return AvatarChoice()
+    }
+    func avatarMessage(childId: String) async throws -> AvatarMessage {
+        try check()
+        return .neutral
+    }
+    func saveAvatar(childId: String, choice: AvatarChoice) async throws {
+        try check()
     }
     func recordAttempt(
         sessionId: String, exerciseId: String, choiceId: String, elapsedMs: Int?

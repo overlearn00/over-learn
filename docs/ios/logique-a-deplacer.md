@@ -630,3 +630,84 @@ p_resource_id, p_lang)`) pour rendre, en plus de ce qu'elle rend déjà, le
 
 Taille : petite à moyenne. Sans elle, l'illustration manque sur iOS, et c'est
 écrit comme tel dans le rapport d'I4.
+
+## PR I (proposée par I5) — une vue `child_badges`, rangée par la base
+
+**Trouvée le 2026-12-09, en portant les badges sur iOS. Non écrite : signalée,
+comme le brief le demande.**
+
+### Ce que chaque client refait
+
+Le web assemble la galerie dans `listChildBadges` (`apps/web/lib/badges.ts`) :
+deux lectures (`badges` publiés, `student_badges` de l'enfant), un croisement,
+puis un tri — **les gagnés d'abord, les plus récemment gagnés en tête, puis
+`sort_order`**. iOS vient d'écrire le même croisement et le même tri dans
+`SupabaseChildGateway.badges`, et Android l'écrira une troisième fois.
+
+### Pourquoi ce n'est pas grave, et pourquoi il faut quand même le déplacer
+
+Le classement honnête : ce tri est de la **présentation**, pas une règle métier.
+Aucun badge n'est décerné là — `award_badges` le fait sur un déclencheur après
+chaque tentative, et c'est la seule règle qui compte. Trois copies d'un tri ne
+donnent donc jamais un badge à qui ne l'a pas gagné.
+
+Mais elles donnent **trois galeries qui ne se ressemblent pas**. C'est déjà
+arrivé une fois : la revue de la phase D a trouvé une carte qui annonçait « À
+gagner » pour un badge venant d'être gagné. Un enfant qui voit « Premier pas »
+en tête sur le téléphone et en queue sur le site croit avoir perdu quelque
+chose.
+
+### Ce qui est proposé
+
+- une vue (ou une fonction) `child_badges(p_child_id, p_lang)` qui rend la
+  liste **déjà croisée et déjà rangée** : `code`, libellé et description dans la
+  langue, `icon_name`, `is_earned`, `awarded_at` ;
+- la RLS porte la vue comme le reste (un parent ne voit que ses enfants, et un
+  client ne lit que les badges publiés), avec des tests pgTAP qui tentent
+  l'accès au badge d'un autre enfant et vérifient l'échec ;
+- le web **et** iOS basculent dessus dans la même PR, pour que les deux copies
+  disparaissent au lieu d'en faire une troisième.
+
+Taille : petite. Sans elle, les trois clients tiennent un tri identique à la
+main, et c'est écrit comme tel dans le rapport d'I5.
+
+## PR J (proposée par I5) — `children_for_device` rend l'avatar
+
+**Trouvée le 2026-12-09, en portant l'avatar sur iOS. Non écrite : signalée,
+comme le brief le demande.**
+
+### Ce qui manque, et où ça se voit
+
+Les cartes d'enfant de l'espace parent et de « Qui joue ? » portent un **rond
+tokenisé** à la place de l'avatar (`ChildAvatarPlaceholder`), et son commentaire
+dit « jusqu'à I5 ». I5 sait maintenant dessiner l'avatar (`AvatarArt.swift`),
+mais il lui manque la donnée : `children_for_device` rend `id`, `first_name`,
+`level_code` et l'étiquette du niveau — **pas `children.avatar`**.
+
+### Pourquoi iOS ne l'a pas contourné
+
+Deux contournements existaient, et les deux sont pires que le rond :
+
+1. **lire `children.avatar` par enfant** depuis le client : c'est une requête de
+   plus par enfant sur un écran qui en fait déjà quatre, et le relevé de ce
+   document dit précisément qu'il ne faut pas aller dans ce sens (S3) ;
+2. **écrire la migration ici** : un lot client n'applique aucune migration, et
+   une fonction SQL changée sans test pgTAP ni passage par le déploiement ne
+   serait vérifiée par personne (ADR 0064).
+
+### Ce qui est proposé
+
+- `children_for_device` (et `child_for_device`, qui a le même contrat) rendent
+  en plus **`avatar`**, l'objet déjà stocké sur la ligne. Aucune jointure, aucune
+  donnée nouvelle collectée : la colonne existe, et elle est déjà lisible par le
+  parent sous RLS ;
+- les **formes** (`avatar_items.key → shape_key`) sont lues **une fois** pour
+  tout l'écran, comme l'accueil de l'enfant le fait déjà — donc zéro requête par
+  enfant ;
+- test pgTAP : un parent qui lit les profils d'un autre compte n'obtient rien,
+  avatar compris ;
+- iOS remplace alors `ChildAvatarPlaceholder` par `AvatarPortrait` dans les deux
+  écrans, et le web peut faire de même sur « Qui joue ? ».
+
+Taille : petite. Sans elle, le rond tokenisé reste, et c'est écrit comme tel
+dans le rapport d'I5.

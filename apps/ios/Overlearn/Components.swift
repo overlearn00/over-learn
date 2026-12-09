@@ -41,6 +41,30 @@ struct AccentButtonStyle: ButtonStyle {
     }
 }
 
+/**
+ UN STYLE DE BOUTON EFFACÉ — pour en choisir un à l'exécution.
+
+ SwiftUI veut un type de style connu à la compilation. Or un écran a parfois
+ besoin de choisir : à la fin d'une lecture, « Retour aux cours » prend l'accent
+ quand il n'y a pas de questions, et le contour quand « Passer aux questions »
+ le prend. Deux boutons superposés sous un `if` diraient la même chose, mais
+ l'un des deux perdrait son identifiant de test à chaque bascule.
+
+ Cette enveloppe ne porte AUCUNE valeur : les deux styles qu'elle transporte
+ restent ceux des tokens.
+ */
+struct AnyButtonStyle: ButtonStyle {
+    private let build: (Configuration) -> AnyView
+
+    init<S: ButtonStyle>(_ style: S) {
+        build = { configuration in AnyView(style.makeBody(configuration: configuration)) }
+    }
+
+    func makeBody(configuration: Configuration) -> some View {
+        build(configuration)
+    }
+}
+
 /// Le bouton qui n'avance pas : contour, jamais corail.
 struct SecondaryButtonStyle: ButtonStyle {
     let scheme: ColorScheme

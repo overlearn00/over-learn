@@ -26,6 +26,9 @@ struct RootView: View {
     /// répond.
     let makeChildStore: (ChildProfile, OverlearnLocale) -> ChildStore?
     let makeReadingStore: (ChildProfile, OverlearnLocale) -> ReadingStore?
+    /// Le modèle de la progression, des badges et de l'avatar, fabriqué avec le
+    /// mode enfant : l'accueil en a besoin dès son premier affichage.
+    let makeRewardsStore: (ChildProfile, OverlearnLocale) -> RewardsStore?
     /**
      CE QUI SE PASSE APRÈS LA RELECTURE DU TROUSSEAU.
 
@@ -54,7 +57,8 @@ struct RootView: View {
                     ParentFlowView(
                         user: user, session: session, translations: translations,
                         store: store, makeChildStore: makeChildStore,
-                        makeReadingStore: makeReadingStore)
+                        makeReadingStore: makeReadingStore,
+                        makeRewardsStore: makeRewardsStore)
                 } else {
                     LoadingView(translator: translations.translator, scheme: scheme)
                 }

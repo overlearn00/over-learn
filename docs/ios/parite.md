@@ -507,6 +507,16 @@ Tous les écrans de `/enfant/**` partagent trois gestes :
   (0,28 em en Lexend) — c'est la chasse du fichier `opendyslexic-400-latin`
   embarqué, pas la mise en page. Les deux plateformes affichent donc le même
   écart.
+- **Livré le 2026-12-09 (I5)** : « **Passer aux questions** » sur la dernière
+  page. iOS lit la même liste que le web
+  (`exercises` filtrée par `text_id` et le type `comprehension`) **pour savoir
+  s'il y en a**, puis ouvre la série par `start_attempt_session(p_text_id := …)`
+  — la série est construite par la base, jamais par cette liste. Deux écarts
+  assumés : iOS ne rouvre pas une série en cours depuis le lecteur (le web a un
+  paramètre `retour`, iOS referme le lecteur AVANT d'ouvrir la série, pour
+  qu'un retour ne tombe pas sur une page de texte au milieu d'un exercice), et
+  l'accent du bouton de sortie bascule au contour quand le pont existe — un
+  seul accent par écran.
 
 ### `/enfant/progres`
 
@@ -516,6 +526,13 @@ Tous les écrans de `/enfant/**` partagent trois gestes :
 - **Textes** : `progress.*`, `child.home.streak`, `child.menu.practice`.
 - **Point dur iOS** : aucun, sinon la règle de présentation : **pas de
   pourcentage, pas de classement, pas de rouge**.
+- **Livré le 2026-12-09 (I5)** : `ChildProgressView` + `RewardsStore`. Les
+  mêmes cinq lectures, et **aucun calcul dans l'app** : les trois chiffres
+  viennent de `child_metrics` (dont `solved_without_hints`), la série de
+  `child_streak`, « À revoir » de `child_to_review`. L'avancement par matière
+  est une barre dessinée à partir de `by_subject`, sans pourcentage écrit. Une
+  lecture perdue laisse les autres : l'écran porte le refus et garde ce qu'il a
+  lu, au lieu de se vider.
 
 ### `/enfant/badges`
 
@@ -524,6 +541,14 @@ Tous les écrans de `/enfant/**` partagent trois gestes :
 - **Point dur iOS** : les icônes de badge sont des **formes dessinées**
   (`components/badge-icon.tsx`, clé `badges.icon_name`), même famille de
   problème que l'avatar (§6).
+- **Livré le 2026-12-09 (I5)** : `BadgesView`. Les icônes sont les **mêmes
+  fichiers lucide** que le web, exportés en PDF vectoriel dans le catalogue
+  d'images (`scripts/ios-icones.mjs`, licence ISC recopiée) et teintés par un
+  token ; `icon_name` vient de la base, et un nom inconnu retombe sur `award`
+  plutôt que de laisser un vide. L'état d'un badge n'est **pas** porté par la
+  seule couleur : aplat et contour, plus la phrase « Gagné le … » ou la
+  condition. L'ordre est celui de la base (gagnés d'abord, les plus récents en
+  tête, puis `sort_order`).
 
 ### `/enfant/avatar` — l'éditeur d'avatar de l'enfant
 
@@ -536,6 +561,24 @@ unlock_badge_code`) · `children.avatar` · `listChildBadges()` pour savoir ce
 - **Textes** : `avatar.*`, `common.save`, `common.back`.
 - **Point dur iOS** : voir §6 et
   [ADR 0051](../adr/0051-format-des-pieces-d-avatar-pour-le-natif.md).
+- **Livré le 2026-12-09 (I5)** : `AvatarEditorView` + `AvatarArt`. **Aucun
+  contrôle de déblocage dans l'app**, comme le web : une pièce fermée est
+  affichée désactivée avec le badge qui l'ouvre, et c'est `set_child_avatar` qui
+  refuse — l'écran ne fait que dire le refus de la base (`OL017` pour une pièce
+  non débloquée, `OL016` pour une pièce inconnue ou mal rangée). Le choix est
+  **relu** après l'enregistrement : l'écran montre ce qui est enregistré, pas ce
+  qu'on croit avoir envoyé. La géométrie des pièces est **recopiée à la main**
+  depuis `components/avatar.tsx` : c'est la dette que l'ADR 0051 annonce, et une
+  barrière de CI (`scripts/check-avatar-shapes.mjs`, « avatar-vocabulaire »)
+  compare désormais les deux vocabulaires pour qu'une pièce ne vive pas sur un
+  seul client.
+- **Pas livré en I5, et la raison** : les cartes d'enfant de l'espace parent et
+  de « Qui joue ? » gardent leur **rond tokenisé**. Le dessin existe maintenant,
+  mais la donnée manque : `children_for_device` ne rend pas `children.avatar`.
+  Lire l'avatar enfant par enfant depuis le client ajouterait une requête par
+  carte à un écran qui en fait déjà quatre, et écrire la migration ici
+  sortirait du lot (ADR 0064). Proposé comme « PR J » dans
+  `docs/ios/logique-a-deplacer.md`.
 
 ### `/enfant/aide` — la carte d'aide
 
@@ -588,6 +631,13 @@ Ce que le portage doit résoudre, par ordre de risque :
    revanche, viennent de `lucide-react` (licence ISC) et sont de vrais SVG
    monochromes — deux objets différents, deux réponses. Décision :
    [ADR 0051](../adr/0051-format-des-pieces-d-avatar-pour-le-natif.md).
+   **État au 2026-12-09 (I5)** : la géométrie est **transcrite à la main** en
+   `Path` SwiftUI (`AvatarArt.swift`), donc **écrite deux fois**. La barrière
+   « avatar-vocabulaire » tient la parité des deux **vocabulaires** (coiffures,
+   tenues, accessoires, fonds, bornes de nuances), mais **pas** celle des
+   tracés : une forme redessinée différemment des deux côtés ne tombe dans
+   aucune barrière. La tâche `packages/avatar/shapes.json` (une géométrie, un
+   fichier) reste donc **à faire**, et c'est elle qui supprimera la recopie.
 2. **Les cookies signés** portent trois états : enfant actif, verrou parental
    (trente minutes), marqueur « mode enfant engagé ». Décision :
    [ADR 0050](../adr/0050-verrou-parental-et-mode-enfant-sur-un-appareil.md).

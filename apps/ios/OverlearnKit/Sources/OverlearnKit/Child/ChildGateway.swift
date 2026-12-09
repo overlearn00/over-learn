@@ -67,6 +67,46 @@ public protocol ChildGateway: Sendable {
     /// Les chiffres de la série qui vient de finir, comptés par question.
     func metrics(childId: String, sessionId: String?) async throws -> ChildMetrics
 
+    // ------------------------------------------- progression et récompenses
+    /// Les jours d'affilée, comptés par `child_streak` dans le fuseau de la
+    /// famille et sur l'heure applicative. Jamais une soustraction de dates
+    /// faite ici.
+    func streak(childId: String) async throws -> Int
+    /**
+     LES BADGES, GAGNÉS ET À GAGNER, DANS L'ORDRE DE L'ÉCRAN.
+
+     Deux lectures (`badges` publiés, `student_badges` de cet enfant) croisées
+     ici, exactement comme `listChildBadges` le fait sur le web : les gagnés
+     d'abord, les plus récents en tête, puis l'ordre d'Aïda. Ce croisement est
+     de l'AFFICHAGE — aucun badge n'est décerné ici, `award_badges` le fait sur
+     un déclencheur après chaque tentative.
+     */
+    func badges(childId: String, locale: OverlearnLocale) async throws -> [ChildBadge]
+    /// Les questions qui ont résisté, choisies par `child_to_review`. L'écran
+    /// ne sait même pas quelle est la règle.
+    func toReview(childId: String, limit: Int) async throws -> [ReviewItem]
+
+    // ------------------------------------------------------------- l'avatar
+    /**
+     LA TABLE DES FORMES, ET RIEN D'AUTRE — pour DESSINER l'avatar.
+
+     Clé de pièce → clé de forme, deux colonnes. C'est la lecture de l'accueil,
+     et c'est celle du web (`getAvatarState` lit `select('key, shape_key')`) :
+     dessiner ne demande pas de savoir ce qui est débloqué, et croiser les
+     badges pour un dessin ferait deux lectures de plus sur chaque affichage de
+     l'accueil.
+     */
+    func avatarShapes() async throws -> [String: String]
+    /// Le catalogue publié, croisé avec les badges gagnés pour savoir ce qui
+    /// est ouvert — la lecture de l'ÉDITEUR, celle qui a besoin du verrou. Le
+    /// déblocage affiché ici est de l'affichage : `set_child_avatar` est la
+    /// barrière.
+    func avatarItems(childId: String, locale: OverlearnLocale) async throws -> [AvatarItem]
+    /// Le choix enregistré dans `children.avatar`.
+    func avatarChoice(childId: String) async throws -> AvatarChoice
+    /// Le message de la bulle, CHOISI PAR LA BASE (`avatar_message_today`).
+    func avatarMessage(childId: String) async throws -> AvatarMessage
+
     // -------------------------------------------------------------- lecture
     /**
      LA BIBLIOTHÈQUE DE L'ÉLÈVE : textes thématiques ET leçons, en une liste.
@@ -113,10 +153,19 @@ public protocol ChildGateway: Sendable {
     /// bornes est RAMENÉ par la base, pas refusé par l'écran.
     func saveReadingPreferences(childId: String, preferences: ReadingPreferences) async throws
 
+    /// Enregistre l'avatar. AUCUN CONTRÔLE DE DÉBLOCAGE ICI :
+    /// `set_child_avatar` refuse une pièce non gagnée, inconnue ou rangée dans
+    /// la mauvaise catégorie — et un badge qui s'obtient en trichant ne vaut
+    /// plus rien.
+    func saveAvatar(childId: String, choice: AvatarChoice) async throws
+
     /// Ouvre une série. Le NIVEAU vient de l'enfant, en base : on ne l'annonce
-    /// pas (OL069 refuserait un désaccord).
-    func startSession(childId: String, kind: AttemptSessionKind, subjectCode: String?)
-        async throws -> String
+    /// pas (OL069 refuserait un désaccord). `textId` rattache la série au texte
+    /// qu'on vient de lire : c'est ce qui fait de « Passer aux questions » la
+    /// suite d'une lecture et non une série de plus.
+    func startSession(
+        childId: String, kind: AttemptSessionKind, subjectCode: String?, textId: String?
+    ) async throws -> String
     /// Enregistre une réponse. Le client envoie le choix coché, jamais « j'ai
     /// bon ».
     func recordAttempt(
@@ -262,10 +311,17 @@ public final class SupabaseChildGateway: ChildGateway {
                 query = query.in("type", values: types.map(\.rawValue))
             }
             // L'ORDRE EST CELUI DE LA BASE, et c'est l'ordre des questions de la
-            // série : `created_at`, comme le web. Un tri posé ici donnerait deux
-            // séries différentes pour une même base.
+            // série : `created_at`, puis `code`, puis `id` — le MÊME départage
+            // que `practice_session_view` depuis la migration `20261209150000`.
+            //
+            // Les trois niveaux comptent : un import écrit tout un lot dans le
+            // même instant, donc `created_at` seul ne décide de rien, et
+            // Postgres rendait alors l'ordre physique des lignes — stable par
+            // accident. `code` est la clé éditoriale d'Aïda. Trié autrement, cet
+            // écran compterait les questions d'une série dans un ordre que la
+            // série elle-même ne suit pas.
             let response: PostgrestResponse<[ExerciseRow]> =
-                try await query.order("created_at").execute()
+                try await query.order("created_at").order("code").order("id").execute()
             return response.value.compactMap { $0.localised(locale) }
         } catch {
             throw OverlearnRequestFailure(postgrest: error)
@@ -324,16 +380,236 @@ public final class SupabaseChildGateway: ChildGateway {
             "child_metrics", MetricsParams(p_child_id: childId, p_session_id: sessionId))
     }
 
+    // ------------------------------------------- progression et récompenses
+
+    public func streak(childId: String) async throws -> Int {
+        try await rpcValue("child_streak", ChildParam(p_child_id: childId))
+    }
+
+    /**
+     LES BADGES : DEUX LECTURES, UN CROISEMENT, AUCUNE RÈGLE.
+
+     `badges` ne rend que les publiés (RLS), `student_badges` que ceux de cet
+     enfant (RLS). Le croisement et l'ordre sont de l'affichage, et ils sont
+     écrits ICI plutôt que dans chaque écran : l'accueil et la galerie doivent
+     ranger le même badge à la même place, sinon « Premier pas » est en tête
+     d'un côté et en queue de l'autre.
+
+     L'ORDRE, mot pour mot celui de `listChildBadges` : les gagnés d'abord, les
+     plus récemment gagnés en tête, puis l'ordre d'Aïda (`sort_order`, qui est
+     celui de la lecture) pour ceux qui restent à gagner. C'est la correction de
+     la revue de la phase D — la carte annonçait « À gagner » pour un badge qui
+     venait d'être gagné.
+
+     Ce tri est la SEULE chose que ce fichier ajoute, et c'est une candidate
+     déclarée pour la base : une vue `child_badges` rendrait la liste déjà
+     rangée aux trois clients (`docs/ios/logique-a-deplacer.md`).
+     */
+    public func badges(childId: String, locale: OverlearnLocale) async throws -> [ChildBadge] {
+        let client = try await authorised()
+        do {
+            async let publies: PostgrestResponse<[BadgeRow]> =
+                client
+                .from("badges")
+                .select("code,label,description,icon_name")
+                .order("sort_order")
+                .execute()
+            async let gagnes: PostgrestResponse<[EarnedBadgeRow]> =
+                client
+                .from("student_badges")
+                .select("badge_code,awarded_at")
+                .eq("child_id", value: childId)
+                .execute()
+
+            let (lignes, obtenus) = try await (publies.value, gagnes.value)
+            let dates = Dictionary(
+                obtenus.map { ($0.badgeCode, $0.awardedAt) }, uniquingKeysWith: { gauche, _ in
+                    gauche
+                })
+
+            let tous = lignes.enumerated().map { rang, ligne in
+                (
+                    rang: rang,
+                    badge: ChildBadge(
+                        code: ligne.code,
+                        label: localised(ligne.label, locale, fallback: ligne.code),
+                        description: localised(ligne.description, locale),
+                        iconName: ligne.iconName,
+                        isEarned: dates.keys.contains(ligne.code),
+                        awardedAt: dates[ligne.code] ?? nil)
+                )
+            }
+
+            return
+                tous
+                .sorted { gauche, droite in
+                    if gauche.badge.isEarned != droite.badge.isEarned {
+                        return gauche.badge.isEarned
+                    }
+                    if gauche.badge.isEarned, droite.badge.isEarned {
+                        // Deux badges gagnés : le plus récent d'abord. Une date
+                        // absente — la ligne existe mais `awarded_at` est nul —
+                        // passe derrière, sans faire disparaître le badge.
+                        switch (gauche.badge.awardedAt, droite.badge.awardedAt) {
+                        case let (g?, d?) where g != d: return g > d
+                        case (nil, _?): return false
+                        case (_?, nil): return true
+                        default: return gauche.rang < droite.rang
+                        }
+                    }
+                    return gauche.rang < droite.rang
+                }
+                .map(\.badge)
+        } catch {
+            throw OverlearnRequestFailure(postgrest: error)
+        }
+    }
+
+    private struct ReviewParams: Encodable, Sendable {
+        let p_child_id: String
+        let p_limit: Int
+    }
+
+    public func toReview(childId: String, limit: Int) async throws -> [ReviewItem] {
+        // LA BORNE EST RAMENÉE PAR LA BASE (1 à 50) : l'envoyer telle quelle est
+        // volontaire, pour que le client n'ait pas une seconde borne à tenir.
+        let lignes: [ReviewRow] = try await rpcValue(
+            "child_to_review", ReviewParams(p_child_id: childId, p_limit: limit))
+        return lignes.compactMap { $0.item() }
+    }
+
+    // ------------------------------------------------------------- l'avatar
+
+    /**
+     LE CATALOGUE, CROISÉ AVEC LES BADGES GAGNÉS.
+
+     Les pièces verrouillées sont RENDUES, avec le badge qui les ouvre : les
+     cacher ferait disparaître l'objectif, et un enfant ne travaille pas pour
+     quelque chose qu'il ignore (ADR 0051).
+
+     `isUnlocked` calculé ici ne protège rien, et ne prétend pas le faire :
+     `set_child_avatar` refuse la pièce, et le réglage `avatar_unlock_mode`
+     — qui peut tout ouvrir — vit en base. Ce drapeau sert à griser un bouton.
+     */
+    /// Les deux colonnes qui suffisent à dessiner. La RLS ne rend que les
+    /// pièces publiées, ici comme pour le catalogue de l'éditeur.
+    private struct AvatarShapeRow: Decodable, Sendable {
+        let key: String
+        let shapeKey: String
+
+        enum CodingKeys: String, CodingKey {
+            case key
+            case shapeKey = "shape_key"
+        }
+    }
+
+    public func avatarShapes() async throws -> [String: String] {
+        let client = try await authorised()
+        do {
+            let response: PostgrestResponse<[AvatarShapeRow]> =
+                try await client
+                .from("avatar_items")
+                .select("key,shape_key")
+                .execute()
+            return Dictionary(
+                response.value.map { ($0.key, $0.shapeKey) }, uniquingKeysWith: { g, _ in g })
+        } catch {
+            throw OverlearnRequestFailure(postgrest: error)
+        }
+    }
+
+    public func avatarItems(childId: String, locale: OverlearnLocale) async throws
+        -> [AvatarItem]
+    {
+        let client = try await authorised()
+        async let catalogue: [AvatarItemRow] = {
+            do {
+                let response: PostgrestResponse<[AvatarItemRow]> =
+                    try await client
+                    .from("avatar_items")
+                    .select("key,category,label,shape_key,unlock_badge_code")
+                    .order("sort_order")
+                    .execute()
+                return response.value
+            } catch {
+                throw OverlearnRequestFailure(postgrest: error)
+            }
+        }()
+        async let gagnes = badges(childId: childId, locale: locale)
+
+        let (lignes, badges) = try await (catalogue, gagnes)
+        let ouverts = Set(badges.filter(\.isEarned).map(\.code))
+        let noms = Dictionary(badges.map { ($0.code, $0.label) }, uniquingKeysWith: { g, _ in g })
+
+        return lignes.compactMap { ligne in
+            // Une catégorie inconnue de cette version est IGNORÉE, pas affichée
+            // dans un sixième onglet vide : la contrainte de la base ferme la
+            // liste, et un jour où elle s'ouvrirait, l'app d'avant ne doit pas
+            // montrer une catégorie qu'elle ne sait pas présenter.
+            guard let category = AvatarCategory(rawValue: ligne.category) else { return nil }
+            let verrou = ligne.unlockBadgeCode
+            let ouvert = verrou == nil || ouverts.contains(verrou!)
+            return AvatarItem(
+                itemKey: ligne.key,
+                category: category,
+                label: localised(ligne.label, locale, fallback: ligne.key),
+                shapeKey: ligne.shapeKey,
+                unlockBadgeCode: verrou,
+                isUnlocked: ouvert,
+                unlockBadgeLabel: verrou.flatMap { noms[$0] } ?? "")
+        }
+    }
+
+    /// La ligne `children.avatar`, seule colonne lue : la RLS vérifie la
+    /// filiation, et le reste du profil n'a rien à faire ici.
+    private struct AvatarRow: Decodable, Sendable {
+        let avatar: AvatarChoice?
+    }
+
+    public func avatarChoice(childId: String) async throws -> AvatarChoice {
+        let client = try await authorised()
+        do {
+            let response: PostgrestResponse<[AvatarRow]> =
+                try await client
+                .from("children")
+                .select("avatar")
+                .eq("id", value: childId)
+                .limit(1)
+                .execute()
+            return response.value.first?.avatar ?? AvatarChoice()
+        } catch {
+            throw OverlearnRequestFailure(postgrest: error)
+        }
+    }
+
+    public func avatarMessage(childId: String) async throws -> AvatarMessage {
+        try await rpcValue("avatar_message_today", ChildParam(p_child_id: childId))
+    }
+
     // ------------------------------------------------------------ écritures
+
+    private struct AvatarParams: Encodable, Sendable {
+        let p_child_id: String
+        let p_avatar: AvatarChoice
+    }
+
+    public func saveAvatar(childId: String, choice: AvatarChoice) async throws {
+        // `set_child_avatar` est `void` : PostgREST répond `null`, que `String?`
+        // lit sans broncher. Même raison que `endSession`.
+        let _: String? = try await rpcValue(
+            "set_child_avatar", AvatarParams(p_child_id: childId, p_avatar: choice),
+            as: String?.self)
+    }
 
     private struct StartParams: Encodable, Sendable {
         let p_child_id: String
         let p_kind: String
         let p_subject_code: String?
+        let p_text_id: String?
     }
 
     public func startSession(
-        childId: String, kind: AttemptSessionKind, subjectCode: String?
+        childId: String, kind: AttemptSessionKind, subjectCode: String?, textId: String?
     ) async throws -> String {
         // PAS DE `p_level_code` : depuis la migration
         // `20261129110000_skip_unpublished_and_level_from_child.sql`, le niveau
@@ -345,7 +621,14 @@ public final class SupabaseChildGateway: ChildGateway {
             "start_attempt_session",
             StartParams(
                 p_child_id: childId, p_kind: kind.rawValue,
-                p_subject_code: (subjectCode?.isEmpty == false) ? subjectCode : nil))
+                p_subject_code: (subjectCode?.isEmpty == false) ? subjectCode : nil,
+                // LE TEXTE EST ANNONCÉ, LUI, et ce n'est pas une contradiction
+                // avec le niveau : le niveau, la base le SAIT (il est sur le
+                // profil), tandis que le texte qu'on vient de lire, elle ne
+                // peut pas le devenir. La série rattachée à un texte est ce qui
+                // fait que l'enfant retrouve le texte sous les yeux pendant les
+                // questions de compréhension.
+                p_text_id: (textId?.isEmpty == false) ? textId : nil))
     }
 
     private struct AttemptParams: Encodable, Sendable {

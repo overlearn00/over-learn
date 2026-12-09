@@ -24,6 +24,15 @@ struct ReadingView: View {
     let opened: ReadingStore.OpenResource
     let translations: TranslationStore
     let subjectName: String
+    /**
+     PASSER AUX QUESTIONS — l'action remonte, parce que la série n'est pas ici.
+
+     Une série vit dans `ChildStore` : c'est lui qui l'ouvre, qui la lit et qui
+     la clôt. Ce lecteur ne fait donc que DEMANDER, et c'est volontaire — un
+     écran de lecture qui saurait ouvrir une série aurait deux modèles pour un
+     geste, et le second finirait par ne plus être d'accord avec le premier.
+     */
+    let startQuestions: () -> Void
 
     @Environment(\.colorScheme) private var scheme
     /// Le sens de lecture, lu ICI parce qu'une mise en page personnalisée ne
@@ -433,20 +442,41 @@ struct ReadingView: View {
     /**
      L'ACTION QUI FAIT AVANCER, ET IL N'Y EN A QU'UNE.
 
-     Tant qu'il reste une page : « Page suivante ». Sur la dernière : « Retour
-     aux cours », avec la phrase qui félicite. Les questions d'un texte viendront
-     avec I5 (elles demandent d'ouvrir une série depuis ici) ; d'ici là, l'action
-     ne promet rien qu'elle ne tienne.
+     Tant qu'il reste une page : « Page suivante ». Sur la dernière, deux cas,
+     et l'accent suit celui qui fait avancer :
+
+     - le texte porte des questions → « Passer aux questions » prend l'accent,
+       et « Retour aux cours » passe au contour. C'est le pont entre le lecteur
+       et l'entraînement : un enfant qui finit une leçon doit avoir quelque part
+       où aller ;
+     - il n'en porte pas (une leçon, ou un texte sans question publiée) →
+       « Retour aux cours » garde l'accent, et aucun bouton ne promet des
+       questions qui n'existent pas.
+
+     LE COMPTE VIENT DE LA BASE (`ReadingStore.questionCount`), pas d'une
+     supposition sur le type de ressource.
      */
     @ViewBuilder private var action: some View {
         if opened.isLast {
             ChildProse(text: translator("reading.finished"), scheme: scheme)
+            if reading.questionCount > 0 {
+                Button(action: startQuestions) {
+                    Text(translator("reading.to.questions"))
+                }
+                .buttonStyle(AccentButtonStyle(scheme: scheme))
+                .disabled(reading.isWorking)
+                .accessibilityIdentifier("bouton-passer-aux-questions")
+            }
             Button {
                 reading.closeReader()
             } label: {
                 Text(translator("courses.title"))
             }
-            .buttonStyle(AccentButtonStyle(scheme: scheme))
+            .buttonStyle(
+                reading.questionCount > 0
+                    ? AnyButtonStyle(SecondaryButtonStyle(scheme: scheme))
+                    : AnyButtonStyle(AccentButtonStyle(scheme: scheme))
+            )
             .accessibilityIdentifier("bouton-fin-lecture")
         } else {
             Button {

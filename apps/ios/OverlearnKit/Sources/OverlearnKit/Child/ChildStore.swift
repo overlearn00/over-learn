@@ -231,11 +231,13 @@ public final class ChildStore {
      appareil). La bonne suite est de retourner à « qui joue ? », et c'est
      l'appelant qui le fait — ce n'est pas une règle, c'est une navigation.
      */
-    public func startSeries(kind: AttemptSessionKind, subjectCode: String?) async -> Bool {
+    public func startSeries(
+        kind: AttemptSessionKind, subjectCode: String?, textId: String? = nil
+    ) async -> Bool {
         var opened: String?
         let called = await run {
             opened = try await self.gateway.startSession(
-                childId: self.child.id, kind: kind, subjectCode: subjectCode)
+                childId: self.child.id, kind: kind, subjectCode: subjectCode, textId: textId)
         }
         guard called, let opened else { return false }
         await openSeries(id: opened)

@@ -694,4 +694,115 @@ final class CaptureScreens: XCTestCase {
         scrollTo(app, element(app, "bouton-fin-lecture"))
         shoot("lecture-derniere-page")
     }
+
+    // ----------------------- progression, badges et avatar (I5)
+
+    /**
+     L'ACCUEIL AVEC SES RÉCOMPENSES, PUIS LES TROIS ÉCRANS QU'IL OUVRE.
+
+     Chaque capture montre un état qu'aucune autre ne laisse deviner :
+
+     - l'accueil avec l'avatar, sa bulle, la pastille de série et le rail des
+       badges gagnés — la maquette d'Aïda, écran 1 ;
+     - la progression : les trois chiffres, l'avancement par matière, et
+       « À revoir » qui n'existe que si une question a résisté ;
+     - les badges : un gagné (aplat) ET un à gagner (contour), sur la même
+       image, parce que l'état ne doit pas se porter par la seule couleur ;
+     - l'éditeur d'avatar, avec une pièce VERROUILLÉE et la condition qui
+       l'ouvre — c'est la base qui refuse, l'écran ne fait que le dire.
+
+     Elle tourne sur le FAUX CLIENT : `child_metrics`, `child_to_review`,
+     `child_badges`, `avatar_items` et `avatar_message_today` répondent ce que
+     la base répondrait. Aucun badge n'est gagné par l'application.
+     */
+    func testCapturesDesRecompenses() throws {
+        let app = launch()
+        _ = waitFor(app, "ecran-qui-joue")
+        waitFor(app, "profil-11111111-1111-1111-1111-111111111111").tap()
+
+        // 1 — l'accueil : avatar, bulle, série, badges.
+        _ = waitFor(app, "ecran-accueil-enfant")
+        _ = waitFor(app, "panneau-avatar", 20)
+        shoot("accueil-enfant-recompenses")
+
+        // 2 — la progression.
+        scrollTo(app, element(app, "bouton-progres"))
+        element(app, "bouton-progres").tap()
+        _ = waitFor(app, "ecran-progres", 20)
+        _ = waitFor(app, "matiere-progres-francais", 20)
+        shoot("progres")
+        scrollTo(app, element(app, "a-revoir-ex-3"))
+        shoot("progres-a-revoir")
+        element(app, "bouton-retour").tap()
+
+        // 3 — les badges, les deux états sur la même image.
+        _ = waitFor(app, "ecran-accueil-enfant", 20)
+        scrollTo(app, element(app, "bouton-badges"))
+        element(app, "bouton-badges").tap()
+        _ = waitFor(app, "ecran-badges", 20)
+        _ = waitFor(app, "badge-premier-exercice", 20)
+        shoot("badges")
+        element(app, "bouton-retour").tap()
+
+        // 4 — l'éditeur d'avatar, et la pièce que la base garde fermée.
+        _ = waitFor(app, "ecran-accueil-enfant", 20)
+        scrollTo(app, element(app, "bouton-avatar"))
+        element(app, "bouton-avatar").tap()
+        _ = waitFor(app, "ecran-avatar", 20)
+        _ = waitFor(app, "apercu-avatar", 20)
+        shoot("avatar-editeur")
+        scrollTo(app, element(app, "piece-medaille"))
+        shoot("avatar-piece-verrouillee")
+
+        // 5 — une pièce changée, et l'aperçu qui suit AVANT l'enregistrement :
+        // l'enfant voit ce qu'il choisit, et la base garde le dernier mot.
+        element(app, "piece-cheveux-tresses").tap()
+        scrollTo(app, element(app, "apercu-avatar"))
+        shoot("avatar-apercu-change")
+        scrollTo(app, element(app, "bouton-enregistrer-avatar"))
+        element(app, "bouton-enregistrer-avatar").tap()
+        _ = waitFor(app, "message-succes", 20)
+        shoot("avatar-enregistre")
+    }
+
+    /**
+     LE PONT ENTRE LA LECTURE ET L'ENTRAÎNEMENT.
+
+     Deux captures, et la seconde est la preuve : la dernière page d'un texte
+     qui PORTE des questions montre « Passer aux questions » en corail, et
+     « Retour aux cours » passe au contour. Un appui, et la série s'ouvre sur la
+     question de ce texte — c'est ce que I4 avait laissé de côté.
+
+     La leçon, elle, n'a pas de questions rattachées : sa dernière page garde
+     « Retour aux cours » en corail, et aucun bouton ne promet des questions qui
+     n'existent pas. C'est la capture `lecture-derniere-page` de la suite de la
+     lecture qui le montre.
+     */
+    func testCaptureLePontVersLesQuestions() throws {
+        let app = launch()
+        _ = waitFor(app, "ecran-qui-joue")
+        waitFor(app, "profil-11111111-1111-1111-1111-111111111111").tap()
+        _ = waitFor(app, "ecran-accueil-enfant")
+
+        scrollTo(app, element(app, "bouton-cours"))
+        element(app, "bouton-cours").tap()
+        _ = waitFor(app, "ecran-cours", 20)
+        element(app, "ressource-au-marche").tap()
+        _ = waitFor(app, "ecran-lecture", 20)
+        _ = waitFor(app, "panneau-texte", 15)
+
+        // Le texte du montage a TROIS pages et s'ouvre à la première.
+        for _ in 1...2 {
+            scrollTo(app, element(app, "bouton-page-suivante"))
+            element(app, "bouton-page-suivante").tap()
+            _ = waitFor(app, "panneau-texte", 15)
+        }
+        scrollTo(app, element(app, "bouton-passer-aux-questions"))
+        shoot("lecture-passer-aux-questions")
+
+        // Et l'appui ouvre la série, rattachée au texte.
+        element(app, "bouton-passer-aux-questions").tap()
+        _ = waitFor(app, "consigne", 20)
+        shoot("serie-depuis-un-texte")
+    }
 }
