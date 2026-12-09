@@ -341,13 +341,50 @@ const RULES = [
   {
     id: 'taille-en-dur-swift',
     extensions: ['.swift'],
-    // `.font(.system(size: 17))` et les polices nommées à la main. Les nombres
-    // d'espacement ne sont pas visés : `padding(12)` est rare et déjà couvert
-    // par la revue, tandis qu'un faux positif sur un `frame(width: 0)` de
-    // gabarit rendrait la barrière insupportable.
+    // `.font(.system(size: 17))` et les polices nommées à la main.
     pattern: /\.system\(\s*size:\s*\d|Font\.custom\(|\.font\(\s*\.custom\(/,
     message:
       'taille ou police écrite en dur — lire un token de typographie (Font.overlearn…), qui porte aussi Dynamic Type',
+  },
+  {
+    id: 'espacement-en-dur-swift',
+    extensions: ['.swift'],
+    /*
+      LES NOMBRES DE DISPOSITION, ET CE QUE CETTE RÈGLE NE VISE PAS.
+
+      Une marge, un rayon, un interstice et une épaisseur de trait sont des
+      décisions de charte : ils vivent dans `OverLearnSpace` et
+      `OverLearnComponent`, pas dans un écran. La règle les réclame dès qu'un
+      NOMBRE est écrit à leur place.
+
+      Trois exclusions, toutes mesurées sur le dépôt plutôt que supposées :
+
+      1. `0` passe. Il n'exprime aucune valeur de charte mais une intention de
+         gabarit — « que cette vue ne prenne pas de place », « que les lignes se
+         touchent et que la seule gouttière soit l'interligne de la typographie ».
+         Les cinq `0` du code applicatif sont de ce genre : une ancre de
+         défilement invisible, le blanc d'un saut de paragraphe, la rangée de
+         mots du lecteur, et deux colonnes de texte qui s'appuient sur leur
+         propre interligne.
+      2. Le nombre doit être un LITTÉRAL, pas un morceau de nom. Sans cela
+         `OverLearnSpace.stack2xs` — le token lui-même — serait signalé onze
+         fois, et la barrière serait abandonnée en une semaine.
+      3. `trait(2)` et les coordonnées de `AvatarArt.swift` ne sont pas des
+         marges : c'est la géométrie de l'avatar sur sa grille de 100 points
+         (ADR 0051), partagée au point près avec le web et Android. Les écrire
+         en tokens les éloignerait de `packages/avatar/shapes.json`, qui est
+         leur source commune.
+
+      Ce qu'elle NE VOIT PAS, dit ici pour que personne ne s'y fie : un nombre
+      passé par une variable (`let marge = 12`), un `offset(x:y:)`, et tout
+      calcul. Une barrière honnête sur ses limites vaut mieux qu'une barrière
+      large qu'on finira par contourner.
+    */
+    pattern:
+      /\.padding\(\s*(?:\.[a-zA-Z]+\s*,\s*)?(?:[1-9]\d*|0?\.\d*[1-9])|\.cornerRadius\(\s*(?:[1-9]\d*|0?\.\d*[1-9])|(?<![A-Za-z0-9_])(?:width|height|minWidth|maxWidth|minHeight|maxHeight|idealWidth|idealHeight|spacing|lineWidth|lineSpacing|cornerRadius)\s*:\s*(?:[1-9]\d*|0?\.\d*[1-9])(?![A-Za-z0-9_])/,
+    allowedFiles: ['apps/ios/Overlearn/Child/AvatarArt.swift'],
+    message:
+      'espacement, rayon ou épaisseur écrit en dur — lire un token (OverLearnSpace…, OverLearnComponent…) ; `0` est permis, il ne dit aucune valeur de charte',
   },
   {
     id: 'lisibilite-dys-swift',

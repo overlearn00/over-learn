@@ -861,3 +861,39 @@ Le parcours de capture a lui-même trouvé deux choses : la première question
 d'une série est une reformulation, qui ne porte aucun texte — donc pas de bouton
 « Relire », et c'est juste ; et l'écran `ecran-relecture` n'existe QUE pour le
 refus : quand le texte s'ouvre, c'est le lecteur ordinaire qui se dessine.
+
+### Les nombres de disposition, comptés plutôt que supposés (2026-12-09)
+
+L'audit d'I6 a relevé que `taille-en-dur-swift` laissait passer les nombres
+d'espacement, et que la justification écrite dans le script — « rare, et déjà
+couvert par la revue » — n'en était pas une : une revue humaine n'est pas une
+barrière.
+
+Comptage sur tout le Swift applicatif (hors tests, hors tokens générés) :
+**cinq nombres de disposition, tous à `0`**, et pas un seul non nul.
+
+| Fichier                             | Nombre                       | Pourquoi il reste                                          |
+| ----------------------------------- | ---------------------------- | ---------------------------------------------------------- |
+| `Child/ChildComponents.swift:272`   | `frame(height: 0)`           | Ancre de défilement invisible                              |
+| `Child/ReadingView.swift:253`       | `frame(width: 0, height: …)` | Blanc d'un saut de paragraphe, hauteur portée par un token |
+| `Child/ReadingView.swift:219`       | `WrappingRow(spacing: 0, …)` | Les mots portent leur propre blanc                         |
+| `Child/AvatarEditorView.swift:181`  | `VStack(spacing: 0)`         | Deux lignes de texte qui s'appuient sur leur interligne    |
+| `Child/ChildProgressView.swift:115` | `VStack(spacing: 0)`         | Idem, une étiquette au-dessus de son chiffre               |
+
+Aucun n'exprime une valeur de charte : `0` dit « pas d'espace en plus », et
+l'espace réel vient alors de l'interligne de la typographie, qui est un token.
+
+La règle `espacement-en-dur-swift` est donc ajoutée, et elle réclame un token
+dès qu'un nombre non nul est écrit comme marge, rayon, interstice ou épaisseur.
+Six sondes l'ont mise en échec avant de la croire : `padding(12)`,
+`padding(.horizontal, 24)`, `cornerRadius(8)`, `spacing: 14`, `minHeight: 44`,
+`lineWidth: 2` — six écritures, six détections.
+
+Deux exclusions, écrites dans le script avec leur raison : `AvatarArt.swift`,
+dont les nombres sont la géométrie de l'avatar sur sa grille de 100 points
+(ADR 0051), partagée au point près avec `packages/avatar/shapes.json` ; et les
+littéraux pris dans un nom, sans quoi le token `OverLearnSpace.stack2xs` serait
+lui-même signalé onze fois.
+
+Ce que la règle ne voit pas, dit pour que personne ne s'y fie : un nombre passé
+par une variable, un `offset(x:y:)`, et tout calcul.
