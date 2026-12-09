@@ -411,13 +411,46 @@ nettoyer() {
 
   local sortie
   if ! sortie="$(appel_admin DELETE "/admin/users/$identifiant")"; then
+    # DÉJÀ SUPPRIMÉ N'EST PAS UN ÉCHEC.
+    #
+    # Le geste 11 de la recette supprime le compte DEPUIS L'APPLICATION, par
+    # `delete_account`. Quand il a réussi, la ligne `auth.users` n'existe
+    # plus, GoTrue répond 404 `user_not_found`, `--fail-with-body` fait sortir
+    # `curl` en 22 — et ce nettoyage criait « N'A PAS ÉTÉ EFFACÉ … à
+    # supprimer à la main » pour le cas le plus normal qui soit. Relevé le
+    # 2026-12-09 (défaut D6).
+    #
+    # Toute AUTRE erreur continue d'alarmer : la garde ne se relâche que sur
+    # ce code précis, et seulement sur lui.
+    local code_erreur=''
+    code_erreur="$(printf '%s' "$sortie" | jq -r '.error_code // empty' 2>/dev/null || true)"
+    if [ "$code_erreur" = 'user_not_found' ]; then
+      echo "  compte $identifiant déjà absent : la suppression depuis l'application a abouti."
+      exit "$etat"
+    fi
     laisse "la suppression a échoué ($sortie)"
     exit 1
   fi
   echo "  compte $identifiant effacé, en cascade."
   exit "$etat"
 }
-trap nettoyer EXIT INT TERM
+# `HUP` EN PLUS DES TROIS AUTRES. Un terminal qu'on ferme envoie SIGHUP, pas
+# SIGINT : sans cette ligne, le script meurt sans passer par `nettoyer` et le
+# compte éphémère survit dans le projet de recette. C'est arrivé le
+# 2026-12-09, et le compte a dû être effacé à la main.
+trap nettoyer EXIT INT TERM HUP
+
+# --- Rattrapage : effacer un compte qu'une exécution précédente a laissé.
+#
+#     `RECETTE_COMPTE_A_EFFACER=<uuid> bash scripts/recette-ios.sh` lit les
+#     clés du projet comme d'habitude, efface ce compte, et s'arrête : aucun
+#     simulateur, aucune compilation, aucun nouveau compte. L'identifiant est
+#     celui que l'exécution perdue a affiché à sa ligne « créé : … ».
+if [ -n "${RECETTE_COMPTE_A_EFFACER:-}" ]; then
+  identifiant="$RECETTE_COMPTE_A_EFFACER"
+  echo "Rattrapage : effacement du compte $identifiant."
+  nettoyer
+fi
 
 echo "Compte éphémère : $adresse"
 
@@ -597,6 +630,24 @@ if [ -z "$application" ]; then
   echo "La compilation a réussi sans produire d'Overlearn.app sous $derive." >&2
   exit 1
 fi
+
+# ---------------------------------------------------------------------------
+# REMETTRE L'APPAREIL À PLAT AVANT D'INSTALLER
+#
+# NE PAS RETIRER CES DEUX LIGNES. Un jeton laissé dans le trousseau du
+# simulateur par une exécution précédente est relu au démarrage : la connexion
+# automatique se désarme elle-même (journal : `recette-connexion-auto
+# issue=ignoree detail=session-deja-relue`) et la recette commence sur un
+# refus, avec un compte pourtant neuf. Une passe entière du 2026-12-09 y est
+# passée avant qu'on comprenne (défaut D7).
+#
+# UNIQUEMENT SUR LE SIMULATEUR QUE CE SCRIPT PILOTE, jamais sur « all » :
+# plusieurs sessions travaillent sur cette machine, et le trousseau d'un
+# appareil voisin ne nous regarde pas.
+# ---------------------------------------------------------------------------
+echo 'Remise à plat du simulateur (application et trousseau)…'
+xcrun simctl uninstall "$simulateur" "$paquet" >/dev/null 2>&1 || true
+xcrun simctl keychain "$simulateur" reset >/dev/null 2>&1 || true
 
 echo 'Installation…'
 xcrun simctl install "$simulateur" "$application"

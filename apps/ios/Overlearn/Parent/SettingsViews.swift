@@ -287,7 +287,28 @@ struct DeleteAccountCard: View {
                     .overlearnLeading(
                         OverLearnTypography.leadingBody, size: OverLearnTypography.textMeta)
 
-                Button { confirms = true } label: {
+                // LE REFUS SE LIT ICI, au-dessus du bouton qui l'a provoqué,
+                // et non en haut de l'écran Réglages — la zone sensible est
+                // tout en bas, après plusieurs écrans de défilement, et la
+                // recette du 2026-12-09 (défaut D5) a vu le parent renvoyé en
+                // haut de la page sans comprendre ce qui venait d'être refusé.
+                StatusMessage(
+                    key: store.deletionErrorKey, tone: .error, translator: translator,
+                    scheme: scheme, identifier: "message-refus-suppression-compte")
+
+                // ON VÉRIFIE D'ABORD, ON FAIT CONFIRMER ENSUITE (défaut D2).
+                // La boîte ne s'ouvre que si ce que le client peut voir tient
+                // déjà : la case cochée, le mot recopié à la casse près, un
+                // code bien formé. Le code lui-même et la fraîcheur de la
+                // connexion restent l'affaire de la base.
+                Button {
+                    if !store.refuseDeletionBeforeConfirming(
+                        understood: understood, typedWord: typedWord,
+                        expectedWord: expectedWord, pin: pin)
+                    {
+                        confirms = true
+                    }
+                } label: {
                     Text(translator("settings.delete.submit"))
                 }
                 .buttonStyle(DangerButtonStyle(scheme: scheme))
