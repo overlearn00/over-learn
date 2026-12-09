@@ -832,22 +832,53 @@ final class CaptureScreens: XCTestCase {
         _ = waitFor(app, "exemple-de-lecture", 15)
         shoot("reglages-enfant")
 
-        // 3 — la relecture depuis une question. Retour à l'accueil, puis une
-        // série de compréhension, dont les questions portent un texte.
-        element(app, "bouton-retour").tap()
+        // 3 — la relecture depuis une question. L'EXERCICE DU JOUR NE CONVIENT
+        // PAS : ses questions ne portent pas de texte, donc le bouton n'a rien
+        // à rouvrir. On passe par le pont — un texte lu jusqu'au bout, puis
+        // « Passer aux questions » —, qui est précisément le cas où un enfant
+        // veut revoir ce qu'il vient de lire.
+        element(app, "bouton-retour-accueil").tap()
         _ = waitFor(app, "ecran-accueil-enfant", 20)
-        scrollTo(app, element(app, "bouton-commencer"))
-        element(app, "bouton-commencer").tap()
-        _ = waitFor(app, "consigne", 20)
-        if element(app, "bouton-relire-le-texte").waitForExistence(timeout: 5) {
-            scrollTo(app, element(app, "bouton-relire-le-texte"))
-            shoot("serie-bouton-relire")
-            element(app, "bouton-relire-le-texte").tap()
-            _ = waitFor(app, "ecran-relecture", 20)
-            _ = waitFor(app, "bouton-revenir-aux-questions", 15)
-            shoot("relecture-revenir-aux-questions")
-            element(app, "bouton-revenir-aux-questions").tap()
-            _ = waitFor(app, "consigne", 20)
+        scrollTo(app, element(app, "bouton-cours"))
+        element(app, "bouton-cours").tap()
+        _ = waitFor(app, "ecran-cours", 20)
+        element(app, "ressource-au-marche").tap()
+        _ = waitFor(app, "ecran-lecture", 20)
+        _ = waitFor(app, "panneau-texte", 15)
+        for _ in 1...2 {
+            scrollTo(app, element(app, "bouton-page-suivante"))
+            element(app, "bouton-page-suivante").tap()
+            _ = waitFor(app, "panneau-texte", 15)
         }
+        scrollTo(app, element(app, "bouton-passer-aux-questions"))
+        element(app, "bouton-passer-aux-questions").tap()
+        _ = waitFor(app, "consigne", 20)
+
+        // LA PREMIÈRE QUESTION N'EST PAS CELLE QU'ON CHERCHE : la série
+        // commence par une reformulation, qui ne porte aucun texte — et c'est
+        // juste, puisqu'il n'y a rien à relire. On la règle pour atteindre la
+        // compréhension, qui, elle, est rattachée à « Au marché ».
+        if !element(app, "bouton-relire-le-texte").waitForExistence(timeout: 3) {
+            element(app, "reponse-b").tap()
+            element(app, "bouton-valider-reponse").tap()
+            _ = waitFor(app, "verdict", 15)
+            element(app, "bouton-suivant").tap()
+            _ = waitFor(app, "consigne", 15)
+        }
+
+        scrollTo(app, element(app, "bouton-relire-le-texte"))
+        shoot("serie-bouton-relire")
+        element(app, "bouton-relire-le-texte").tap()
+        // ON ATTEND LE BOUTON DE RETOUR, et non un identifiant d'écran : quand
+        // le texte s'ouvre, c'est le LECTEUR qui se dessine (`ecran-lecture`),
+        // et `ecran-relecture` n'est que l'écran de refus. Le bouton « Revenir
+        // aux questions », lui, n'existe que dans ce détour-là.
+        _ = waitFor(app, "ecran-lecture", 20)
+        _ = waitFor(app, "bouton-revenir-aux-questions", 15)
+        shoot("relecture-revenir-aux-questions")
+
+        // ET LE RETOUR RAMÈNE À LA SÉRIE, qui n'a pas bougé.
+        element(app, "bouton-revenir-aux-questions").tap()
+        _ = waitFor(app, "consigne", 20)
     }
 }

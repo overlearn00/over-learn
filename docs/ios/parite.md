@@ -844,3 +844,20 @@ tokens Swift et du repli français).
 - **Aucun ordre d'écran pour iOS.** Les phases I1 à I5 du plan le fixent déjà.
 - **Aucun nom de vue Swift.** Les nommer ici reviendrait à décider
   l'architecture dans un inventaire.
+
+### Captures du 2026-12-09
+
+`docs/screens/ios/i6/`, quatre écrans en clair et en sombre, pris sur le faux
+client par `scripts/ios-captures.sh` :
+
+| Capture                           | Ce qu'elle prouve                                               |
+| --------------------------------- | --------------------------------------------------------------- |
+| `accueil-reprendre`               | « Reprendre une ressource » avec l'avancement rendu par la base |
+| `reglages-enfant`                 | Les réglages de l'enfant, thème et confort, sans code parental  |
+| `serie-bouton-relire`             | « Relire le texte » sur une question de compréhension           |
+| `relecture-revenir-aux-questions` | Le lecteur devant la série, et son retour en corail             |
+
+Le parcours de capture a lui-même trouvé deux choses : la première question
+d'une série est une reformulation, qui ne porte aucun texte — donc pas de bouton
+« Relire », et c'est juste ; et l'écran `ecran-relecture` n'existe QUE pour le
+refus : quand le texte s'ouvre, c'est le lecteur ordinaire qui se dessine.
