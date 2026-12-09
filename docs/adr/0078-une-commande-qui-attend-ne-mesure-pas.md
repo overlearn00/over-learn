@@ -70,6 +70,14 @@ soirée même où cet ADR s'écrivait.
 - « Aucun appareil démarré » : vrai à la seconde du relevé, faux une minute
   plus tard, un autre lot ayant démarré un émulateur sans fenêtre.
 
+Et le propriétaire d'un processus se lit, il ne se déduit pas. Un émulateur
+apparu pendant qu'on travaille n'appartient pas forcément à une session qu'on
+connaît : sur cette machine, celui du 2026-12-09 à 23:20 venait d'un **autre
+projet**, pas des lots en cours. `lsof -a -p <pid> -d cwd` donne son répertoire
+de travail, donc son propriétaire. Le déduire du contexte menait à écrire au
+mauvais destinataire — et, pour qui aurait été moins prudent, à tuer l'appareil
+de quelqu'un d'autre.
+
 **Sur une machine partagée par plusieurs sessions, un relevé vaut pour
 l'instant où il a été pris, et pour lui seul.** Le mesurer de nouveau coûte une
 commande ; le supposer coûte un gel. Un chiffre rapporté se donne donc avec son
