@@ -610,6 +610,33 @@ comparer_les_jumelles() {
   fi
 }
 
+# DEUX CAPTURES D'ÉCRANS DIFFÉRENTS QUI SE RESSEMBLENT À L'OCTET PRÈS NE SONT
+# QU'UNE SEULE CAPTURE.
+#
+# C'est arrivé le 2026-12-09 : un défilement ne déplaçait rien, et deux fichiers
+# nommés différemment portaient la même image. Le poids ne l'avait pas vu — il
+# était identique, évidemment. L'empreinte, elle, le dit en une ligne.
+#
+# Employée par le lot L pour ses deux preuves centrales : « un texte AVEC
+# illustration » et « un texte SANS ». Si elles ont la même empreinte, l'une des
+# deux ne montre pas ce que son nom annonce, et la recette échoue au lieu de
+# déposer une preuve fausse au dépôt.
+comparer_les_empreintes() {
+  local a="$captures/$1.png" b="$captures/$2.png"
+  if [ ! -f "$a" ] || [ ! -f "$b" ]; then
+    echo "  ATTENTION : « $1 » ou « $2 » manque : rien à comparer." >&2
+    return 0
+  fi
+  if [ "$(shasum -a 256 <"$a" | cut -d' ' -f1)" = "$(shasum -a 256 <"$b" | cut -d' ' -f1)" ]; then
+    echo "  ÉCHEC : « $1 » et « $2 » sont IDENTIQUES à l'octet près." >&2
+    echo "  Deux écrans différents ne peuvent pas donner le même fichier : l'un des" >&2
+    echo "  deux ne montre pas ce que son nom annonce." >&2
+    return 1
+  fi
+  echo "  empreintes distinctes : « $1 » et « $2 » montrent bien deux écrans."
+  return 0
+}
+
 # CHANGER DE THÈME RECRÉE L'ACTIVITÉ, ET L'ÉCRAN RELIT LA BASE.
 #
 # Deux secondes d'attente ne suffisent donc pas : la capture sombre attrapait
@@ -621,11 +648,39 @@ attendre_la_fin_du_chargement() {
   local essai
   for essai in 1 2 3 4 5 6 7 8 9 10 11 12; do
     if ! vidage | grep -q 'resource-id="enfant.chargement"'; then
+      attendre_l_illustration
       return 0
     fi
     sleep 1
   done
   echo '  (l'"'"'écran charge encore : la capture risque de montrer la roue.)' >&2
+}
+
+# LA MÊME ROUE, MAIS CELLE DE L'ILLUSTRATION (lot L).
+#
+# L'image n'arrive PAS avec la fiche : la base rend un chemin, le client
+# demande une adresse signée, puis les octets. Le texte est lisible pendant ce
+# temps — c'est voulu —, donc `enfant.chargement` a déjà disparu quand la roue
+# de l'image tourne encore. Une capture prise là montre le texte ET une roue à
+# la place du dessin : exactement la demi-preuve du 2026-12-09, en plus
+# sournoise, puisque l'écran a l'air plein.
+#
+# Pire, le changement de thème RECRÉE l'activité : la capture sombre
+# rechargerait l'image et attraperait la roue alors que la claire la montrait.
+# L'attente est donc appelée depuis `attendre_la_fin_du_chargement`, c'est-à-dire
+# après chaque bascule de `capturer_les_deux`.
+#
+# Les écrans qui n'ont pas d'illustration n'attendent rien : l'étiquette est
+# absente du vidage, la boucle rend la main au premier tour.
+attendre_l_illustration() {
+  local essai
+  for essai in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
+    if ! vidage | grep -q 'resource-id="lecture.illustration.attente"'; then
+      return 0
+    fi
+    sleep 1
+  done
+  echo '  (l'"'"'illustration charge encore : la capture montrerait la roue.)' >&2
 }
 
 # LE PREMIER NIVEAU SCOLAIRE AFFICHÉ, LU À L'ÉCRAN.
@@ -1408,6 +1463,81 @@ capturer_du_lot a6 'confort'
     taper_sur 'lecture.fermer'
   else
     echo '  aucune leçon publiée à ce niveau : le lecteur n'"'"'a été exercé que sur un texte.'
+  fi
+
+  # ------------------------------------------------- L'ILLUSTRATION (lot L)
+  #
+  # LA PREUVE DEMANDE DEUX ÉCRANS : un texte AVEC illustration, un texte SANS.
+  # Or la Recette ne dit pas lequel est lequel, et on ne va pas le DEVINER :
+  # une ressource dont l'image existe mais dont la FICHE n'est pas publiée
+  # s'affiche sans image, légitimement (c'est la jointure de `resource_detail`,
+  # et c'est un vrai geste d'Aïda). Lire `texts.media_id` en REST donnerait donc
+  # une réponse fausse une fois sur deux.
+  #
+  # ON DEMANDE DONC À L'ÉCRAN, pas au catalogue : on ouvre les ressources une
+  # par une, on attend la fin du chargement de l'image, et on regarde si
+  # l'étiquette `lecture.illustration` est là. C'est la seule source qui ne
+  # puisse pas mentir, puisque c'est elle qu'on photographie.
+  #
+  # Gardé par le lot : ouvrir toute la bibliothèque coûte une minute par
+  # ressource, et aucun autre lot n'en a besoin.
+  if [ "$lot" = l ]; then
+    avec_illustration=non
+    sans_illustration=non
+    if ! centre_de 'cours' >/dev/null 2>&1; then taper_sur 'lecture.fermer' || true; fi
+
+    for candidate in $(toutes_les_ressources); do
+      if [ "$avec_illustration" = oui ] && [ "$sans_illustration" = oui ]; then break; fi
+      if ! centre_de 'cours' >/dev/null 2>&1; then taper_sur 'lecture.fermer' || true; fi
+      taper_sur "$candidate"
+      if ! centre_de 'lecture.texte' >/dev/null; then
+        echo "  ($candidate ne s'ouvre pas : on passe.)" >&2
+        continue
+      fi
+      # L'IMAGE ARRIVE APRÈS LE TEXTE : sans cette attente, toute ressource
+      # serait classée « sans illustration » parce qu'on l'aurait regardée
+      # trop tôt. C'est l'inverse du piège de la roue, et il est pire : il
+      # produirait une preuve VERTE et FAUSSE.
+      attendre_l_illustration
+      if vidage | grep -q 'resource-id="lecture.illustration"'; then
+        if [ "$avec_illustration" = non ]; then
+          echo "  $candidate porte une illustration : la base en a rendu une."
+          capturer_du_lot l 'lecteur-avec-illustration'
+          avec_illustration=oui
+        fi
+      else
+        if [ "$sans_illustration" = non ]; then
+          echo "  $candidate n'a pas d'illustration : l'écran ne montre rien, et c'est juste."
+          capturer_du_lot l 'lecteur-sans-illustration'
+          sans_illustration=oui
+        fi
+      fi
+      taper_sur 'lecture.fermer' || true
+    done
+
+    # CE QUI MANQUE SE DIT, ET NE S'INVENTE PAS.
+    #
+    # Un catalogue de Recette sans aucune image publiée à ce niveau est un
+    # manque de CONTENU, pas un défaut du produit : la recette le nomme et
+    # s'arrête, au lieu de laisser croire que l'illustration a été vue.
+    if [ "$avec_illustration" = non ]; then
+      echo "ÉCHEC : aucune ressource illustrée à ce niveau en Recette." >&2
+      echo "La capture « avec illustration » n'existe donc pas, et le lot L n'est pas prouvé." >&2
+      echo "Ce n'est pas un défaut du client : il faut une image PUBLIÉE sur un texte publié" >&2
+      echo "de ce niveau, posée depuis l'admin." >&2
+      exit 1
+    fi
+    if [ "$sans_illustration" = non ]; then
+      echo '  (toutes les ressources de ce niveau sont illustrées : pas de capture « sans ».)' >&2
+    else
+      # DEUX ÉCRANS DIFFÉRENTS, DEUX FICHIERS DIFFÉRENTS. Sinon l'une des deux
+      # captures ne montre pas ce que son nom annonce.
+      comparer_les_empreintes 'l-lecteur-avec-illustration-clair' \
+        'l-lecteur-sans-illustration-clair' || exit 1
+      comparer_les_empreintes 'l-lecteur-avec-illustration-sombre' \
+        'l-lecteur-sans-illustration-sombre' || exit 1
+    fi
+    if ! centre_de 'cours' >/dev/null 2>&1; then taper_sur 'lecture.fermer' || true; fi
   fi
 fi
 

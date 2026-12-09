@@ -3,6 +3,7 @@ package fr.overlearn.core
 import fr.overlearn.core.enfant.ConfortDeLecture
 import fr.overlearn.core.enfant.LigneDeBibliotheque
 import fr.overlearn.core.enfant.LigneDeConfort
+import fr.overlearn.core.enfant.LigneDeFiche
 import fr.overlearn.core.enfant.LigneDePage
 import fr.overlearn.core.enfant.PoliceDeLecture
 import fr.overlearn.core.enfant.TypeDeRessource
@@ -10,6 +11,8 @@ import fr.overlearn.core.enfant.motsDeLecture
 import fr.overlearn.core.i18n.OverlearnLocale
 import kotlinx.serialization.json.Json
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -297,4 +300,197 @@ class LectureTest {
         assertEquals(PoliceDeLecture.OPENDYSLEXIC, dys.police)
         assertEquals(ConfortDeLecture.DEFAUT.police, dys.policeBasculee().police)
     }
+
+    // -----------------------------------------------------------------------
+    // LA FICHE D'UNE RESSOURCE, ILLUSTRATION COMPRISE (lot L)
+    // -----------------------------------------------------------------------
+
+    /**
+     * CE DÉCODEUR-CI EST STRICT, ET C'EST TOUT L'INTÉRÊT.
+     *
+     * `json` (plus haut) ignore les clés inconnues : il prouve qu'un écran
+     * survit à une clé en trop, ce qui est utile — mais il ne prouve RIEN sur
+     * la forme rendue, puisqu'une clé oubliée dans le modèle y passe en
+     * silence. Un écran Android a déjà été livré cassé avec des tests verts
+     * pour cette raison exacte (`LigneDePage` modélisée en objets par langue,
+     * relevé en recette le 2026-12-09).
+     *
+     * Avec `strict`, toute clé que `resource_detail` compose et que
+     * `LigneDeFiche` ne déclare pas FAIT ÉCHOUER l'épreuve. C'est la seule
+     * façon qu'un test ait de tenir une forme, plutôt que de la supposer.
+     */
+    private val strict = Json
+
+    /**
+     * LA RÉPONSE TELLE QUE `resource_detail` LA COMPOSE, recopiée depuis le
+     * `jsonb_build_object` de `20261209170000_resource_detail.sql` — les neuf
+     * clés, dans l'ordre de la fonction, avec les types qu'elle rend
+     * réellement : `title` et `media_alt` en OBJETS PAR LANGUE, `heading` et
+     * `body` des pages en CHAÎNES (leur cascade est faite en SQL avant le
+     * découpage).
+     */
+    private fun ficheRendue(
+        cheminDeLImage: String = """"h1/marche.jpg"""",
+        descriptionDeLImage: String = """{"fr":"Un marche de quartier","en":"A local market"}""",
+        pages: String = """[{"heading":null,"body":"Lina hesite longtemps."}]""",
+    ) = """
+        {
+          "resource_type": "text",
+          "resource_id": "11111111-1111-4111-8111-111111111111",
+          "slug": "le-marche",
+          "title": {"fr":"Le marche"},
+          "subject_code": "fr",
+          "level_code": "cm1",
+          "media_path": $cheminDeLImage,
+          "media_alt": $descriptionDeLImage,
+          "pages": $pages
+        }
+    """.trimIndent()
+
+    @Test
+    fun `la fiche se decode avec les neuf cles que la fonction SQL compose`() {
+        val fiche = strict.decodeFromString<LigneDeFiche>(ficheRendue())
+            .localisee(OverlearnLocale.FR)
+
+        assertEquals(1, fiche.pages.size, "les pages arrivent par le MEME appel que la fiche")
+        assertEquals("Lina hesite longtemps.", fiche.pages.single().corps)
+        assertEquals("h1/marche.jpg", fiche.illustration?.chemin)
+        assertEquals("Un marche de quartier", fiche.illustration?.texteDeRemplacement)
+        assertTrue(fiche.illustration?.estDecrite == true)
+    }
+
+    /**
+     * `media_alt` EST UN OBJET PAR LANGUE, pas une chaîne — le modéliser en
+     * `String` ferait échouer le décodage de TOUTE ressource illustrée. C'est
+     * la faute symétrique de celle de `LigneDePage`, et elle se tient ici.
+     */
+    @Test
+    fun `la description d'une image suit le repli francais`() {
+        val sansAnglais = strict.decodeFromString<LigneDeFiche>(
+            ficheRendue(descriptionDeLImage = """{"fr":"Un marche de quartier"}"""),
+        ).localisee(OverlearnLocale.EN)
+
+        assertEquals(
+            "Un marche de quartier",
+            sansAnglais.illustration?.texteDeRemplacement,
+            "l'anglais manquant retombe sur le francais, jamais sur la cle brute",
+        )
+    }
+
+    /**
+     * PAS D'ILLUSTRATION EST LE CAS COURANT, ET `null` N'EST PAS UNE ERREUR.
+     *
+     * La base rend `null` aussi bien quand la ressource n'a pas d'image que
+     * quand la FICHE de l'image n'est pas publiée (Aïda retire une image sans
+     * dépublier les textes qui la portent). Les deux se rendent pareil : rien.
+     */
+    @Test
+    fun `une ressource sans illustration garde ses pages`() {
+        val fiche = strict.decodeFromString<LigneDeFiche>(
+            ficheRendue(cheminDeLImage = "null", descriptionDeLImage = "null"),
+        ).localisee(OverlearnLocale.FR)
+
+        assertNull(fiche.illustration, "pas d'image : une absence, pas un echec")
+        assertEquals(1, fiche.pages.size, "le texte reste lisible sans son image")
+    }
+
+    /**
+     * UNE DESCRIPTION SEULE NE FABRIQUE PAS UNE IMAGE. C'est le CHEMIN qui
+     * décide : sans lui, il n'y a rien à dessiner, quoi que porte `media_alt`.
+     */
+    @Test
+    fun `une description sans chemin ne fabrique pas d'image`() {
+        val fiche = strict.decodeFromString<LigneDeFiche>(
+            ficheRendue(cheminDeLImage = "null"),
+        ).localisee(OverlearnLocale.FR)
+
+        assertNull(fiche.illustration)
+    }
+
+    /**
+     * UNE IMAGE SANS DESCRIPTION SE MASQUE AU LECTEUR D'ÉCRAN — elle ne se
+     * fait pas nommer par son fichier. Le repli n'est donc PAS le chemin : c'est
+     * le silence, et `estDecrite` est ce qui le dit à l'écran.
+     */
+    @Test
+    fun `une image sans description reste affichee mais muette`() {
+        val vide = strict.decodeFromString<LigneDeFiche>(
+            ficheRendue(descriptionDeLImage = "{}"),
+        ).localisee(OverlearnLocale.FR)
+
+        assertEquals("h1/marche.jpg", vide.illustration?.chemin, "l'image reste affichee")
+        assertEquals("", vide.illustration?.texteDeRemplacement)
+        assertFalse(
+            vide.illustration?.estDecrite == true,
+            "sans description, TalkBack doit sauter l'image, pas lire son fichier",
+        )
+    }
+
+    /**
+     * UN CHEMIN VIDE VAUT UNE ABSENCE. `media.path` ne devrait jamais être une
+     * chaîne vide, mais une adresse signée sur un chemin vide rendrait une
+     * erreur du stockage que l'enfant verrait comme un échec — alors que rien
+     * ne manque à son texte.
+     */
+    @Test
+    fun `un chemin vide vaut une absence d'illustration`() {
+        val fiche = strict.decodeFromString<LigneDeFiche>(
+            ficheRendue(cheminDeLImage = """"   """"),
+        ).localisee(OverlearnLocale.FR)
+
+        assertNull(fiche.illustration)
+    }
+
+    /**
+     * L'AUTRE FORME DE PAGE : une leçon rend `kind`, un texte ne rend pas la
+     * clé du tout. Les deux passent par la même fiche, et le décodeur strict le
+     * vérifie dans les deux sens.
+     */
+    @Test
+    fun `la fiche d'une lecon porte le genre de ses sections`() {
+        val fiche = strict.decodeFromString<LigneDeFiche>(
+            ficheRendue(
+                pages = """[{"heading":"La notion","body":"Un verbe se conjugue.","kind":"notion"}]""",
+            ),
+        ).localisee(OverlearnLocale.FR)
+
+        assertEquals("lesson.kind.notion", fiche.pages.single().cleDuGenre)
+        assertEquals("La notion", fiche.pages.single().titre)
+    }
+
+    /**
+     * LE CAS D'ÉCHEC DU DÉCODAGE : LA RÉPONSE ENTIÈRE EST `null`.
+     *
+     * `resource_detail` rend `null` — et non une erreur — quand la ressource
+     * n'est pas lisible : dépubliée pendant la lecture, jamais publiée, d'un
+     * autre niveau. La passerelle décode donc avec `decodeAsOrNull`, et l'écran
+     * dit « introuvable » en proposant la sortie, au lieu d'afficher une panne.
+     *
+     * L'AUTRE ÉCHEC — l'image annoncée que le stockage ne rend pas — ne se joue
+     * pas ici : il n'y a rien à décoder, c'est un état d'écran
+     * (`EtatDIllustration.Echec`), et c'est le test instrumenté
+     * `un echec d'illustration se rend comme une absence` qui le tient.
+     */
+    @Test
+    fun `une ressource introuvable se decode en null, pas en erreur`() {
+        assertNull(strict.decodeFromString<LigneDeFiche?>("null"))
+    }
+
+    /**
+     * L'ÉPREUVE QUI GARDE LES AUTRES HONNÊTES.
+     *
+     * Tout ce qui précède repose sur `strict` : si ce décodeur tolérait les
+     * clés inconnues, une clé oubliée dans `LigneDeFiche` passerait en silence
+     * et les épreuves ci-dessus ne tiendraient plus RIEN. On vérifie donc qu'il
+     * refuse bien une clé qu'il ne connaît pas — un test doit exiger ce qu'il
+     * prétend montrer, sinon il décore.
+     */
+    @Test
+    fun `le decodeur des epreuves refuse une cle inconnue`() {
+        assertThrows<Exception> {
+            strict.decodeFromString<LigneDeFiche>("""{"media_signed_url":"https://exemple"}""")
+            Unit
+        }
+    }
 }
+

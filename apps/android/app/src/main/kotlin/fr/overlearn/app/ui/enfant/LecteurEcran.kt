@@ -1,5 +1,6 @@
 package fr.overlearn.app.ui.enfant
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -9,12 +10,21 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.testTag as etiquetteSemantique
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.em
@@ -25,6 +35,7 @@ import fr.overlearn.app.ui.composants.CadreDEcran
 import fr.overlearn.app.ui.composants.Encart
 import fr.overlearn.app.ui.composants.LienSecondaire
 import fr.overlearn.app.ui.theme.familleDe
+import android.graphics.BitmapFactory
 import fr.overlearn.core.enfant.ConfortDeLecture
 import fr.overlearn.core.enfant.MotDeLecture
 import fr.overlearn.core.enfant.PoliceDeLecture
@@ -134,6 +145,14 @@ public fun LecteurEcran(
             modifier = Modifier.testTag(EtiquettesEnfant.LECTURE_COMPTEUR),
         )
 
+        /*
+          L'ILLUSTRATION EST SOUS LE TITRE ET LE COMPTEUR, comme sur le web et
+          sur iOS : elle ANNONCE le texte, elle ne l'interrompt pas. Elle reste
+          d'une page à l'autre, parce qu'elle illustre la ressource et non la
+          page — c'est la fiche qui la porte, pas le découpage.
+        */
+        Illustration(ouverte)
+
         val page = ouverte.courante
         if (page != null) {
             page.cleDuGenre?.let { cle ->
@@ -165,6 +184,83 @@ public fun LecteurEcran(
         }
     }
 }
+
+/**
+ * L'ILLUSTRATION, QUAND LA BASE EN REND UNE — ET RIEN DANS LES TROIS AUTRES CAS.
+ *
+ * EN PLEINE LARGEUR DE LA COLONNE DE LECTURE, HAUTEUR LIBRE. Aucune hauteur
+ * n'est écrite ici, et ce n'est pas un oubli : c'est la PROPORTION de l'image
+ * qui décide. Une hauteur fixe recadrerait un dessin dont on ne sait rien, et
+ * aucun token ne dit quelle proportion devrait avoir l'illustration d'un texte
+ * d'Aïda — parce que personne ne l'a décidé. La largeur, elle, est bornée par
+ * `readingMeasure`, le même token que le texte : l'image appartient à la
+ * colonne, et son arrondi est celui de la carte de lecture.
+ *
+ * CE QUI EST DIT À TALKBACK. La description vient de la base et voyage avec le
+ * chemin (`resource_detail` les rend ensemble) : c'est elle qui devient
+ * `contentDescription`. QUAND ELLE MANQUE, `contentDescription` VAUT `null`, ce
+ * qui retire l'image de l'arbre d'accessibilité — TalkBack la saute. C'est le
+ * comportement voulu : « h1/image-publiee.jpg » n'apprend rien à un enfant, et
+ * le faire lire serait pire que le silence.
+ *
+ * L'ATTENTE NE DIT RIEN NON PLUS. Une roue occupe une ligne, sans texte et sans
+ * promesse, et elle est MASQUÉE au lecteur d'écran : annoncer « image en cours
+ * de chargement » à un enfant qui lit le détourne pour un détail qu'il ne
+ * contrôle pas. Elle ne RÉSERVE pas la place de l'image, ce qui demanderait de
+ * connaître sa proportion avant de l'avoir reçue — le web ne la réserve pas
+ * davantage (`height: auto`).
+ *
+ * ET UN ÉCHEC SE REND COMME UNE ABSENCE : le texte reste lisible, l'image
+ * disparaît, aucun bandeau. Voir [EtatDIllustration] pour le pourquoi.
+ */
+@Composable
+private fun Illustration(ouverte: RessourceOuverte) {
+    when (val image = ouverte.image) {
+        is EtatDIllustration.Affichee -> {
+            // Décodé UNE FOIS par jeu d'octets : `remember` est clavé sur le
+            // tableau lui-même, dont l'égalité est celle de la référence.
+            val bitmap = remember(image.octets) { enImage(image.octets) }
+            // DES OCTETS ILLISIBLES SE RENDENT COMME UNE ABSENCE, eux aussi :
+            // un fichier tronqué ou d'un format qu'Android ne décode pas ne
+            // doit pas laisser un cadre vide à la place du dessin.
+            if (bitmap != null) {
+                Image(
+                    bitmap = bitmap,
+                    contentDescription = ouverte.illustration
+                        ?.takeIf { it.estDecrite }
+                        ?.texteDeRemplacement,
+                    contentScale = ContentScale.FillWidth,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(max = OverLearnComponent.readingMeasure)
+                        .clip(RoundedCornerShape(OverLearnComponent.readingRadius))
+                        .testTag(EtiquettesEnfant.LECTURE_ILLUSTRATION),
+                )
+            }
+        }
+
+        EtatDIllustration.Chargement -> CircularProgressIndicator(
+            // `clearAndSetSemantics` retire l'avancement que Material pose
+            // tout seul sur cette roue — c'est lui que TalkBack annoncerait.
+            // L'étiquette de recette est reposée DEDANS, sinon elle part avec.
+            modifier = Modifier.clearAndSetSemantics {
+                etiquetteSemantique = EtiquettesEnfant.LECTURE_ILLUSTRATION_ATTENTE
+            },
+        )
+
+        EtatDIllustration.Aucune, EtatDIllustration.Echec -> Unit
+    }
+}
+
+/**
+ * Des octets en image, ou `null` s'ils n'en sont pas une.
+ *
+ * `BitmapFactory` rend `null` sans lever : un fichier tronqué, un format
+ * inconnu, un seau qui a renvoyé une page d'erreur. L'appelant le traite comme
+ * une absence, ce qui est le seul rendu honnête.
+ */
+private fun enImage(octets: ByteArray): ImageBitmap? =
+    BitmapFactory.decodeByteArray(octets, 0, octets.size)?.asImageBitmap()
 
 /**
  * LE CORPS D'UNE PAGE, MOT À MOT.

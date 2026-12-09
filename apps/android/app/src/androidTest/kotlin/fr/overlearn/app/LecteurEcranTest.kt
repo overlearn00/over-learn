@@ -1,16 +1,21 @@
 package fr.overlearn.app
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import fr.overlearn.app.donnees.ModeDeTheme
 import fr.overlearn.app.i18n.LocalTextes
 import fr.overlearn.app.ui.enfant.CoursEcran
+import fr.overlearn.app.ui.enfant.EtatDIllustration
 import fr.overlearn.app.ui.enfant.EtatDeLecture
 import fr.overlearn.app.ui.enfant.EtiquettesEnfant
 import fr.overlearn.app.ui.enfant.LecteurEcran
@@ -19,11 +24,13 @@ import fr.overlearn.app.ui.enfant.RessourceOuverte
 import fr.overlearn.app.ui.theme.ThemeOverLearn
 import fr.overlearn.core.enfant.ConfortDeLecture
 import fr.overlearn.core.enfant.EntreeDeBibliotheque
+import fr.overlearn.core.enfant.IllustrationDeRessource
 import fr.overlearn.core.enfant.PageDeRessource
 import fr.overlearn.core.enfant.PoliceDeLecture
 import fr.overlearn.core.enfant.TypeDeRessource
 import fr.overlearn.core.i18n.OverlearnLocale
 import fr.overlearn.core.i18n.Translator
+import java.util.Base64
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -425,4 +432,183 @@ class LecteurEcranTest {
         // Un CRAN, pas une valeur : la base dira ce qu'elle retient.
         assertEquals(1.0, pas)
     }
+
+    // ------------------------------------------------ l'illustration (lot L)
+
+    /**
+     * UNE VRAIE IMAGE, PAS UN TABLEAU D'OCTETS AU HASARD.
+     *
+     * Douze pixels sur huit, en damier : `BitmapFactory` la décode vraiment, et
+     * elle n'est pas un aplat — une capture d'écran la montre. Un tableau
+     * arbitraire ne se décoderait pas, et le test passerait alors au vert en
+     * prouvant le contraire de ce qu'il annonce.
+     */
+    private val imageDeDouzePixels: ByteArray = Base64.getDecoder().decode(
+        "iVBORw0KGgoAAAANSUhEUgAAAAwAAAAICAIAAABChommAAAAIUlEQVR42mO4M00Z" +
+            "gmzcDkMQpggDUYrwyMFFiFM0CN0EADCpiOEznZ2sAAAAAElFTkSuQmCC",
+    )
+
+    private val corpsLisible = "Lina attend devant l'etal."
+
+    /** Le lecteur, avec l'état d'illustration que l'épreuve veut éprouver. */
+    private fun poserLeLecteur(
+        illustration: IllustrationDeRessource?,
+        image: EtatDIllustration,
+    ) {
+        poser {
+            LecteurEcran(
+                etat = EtatDeLecture(
+                    bibliothequeLue = true,
+                    ouverte = RessourceOuverte(
+                        entree = entree(),
+                        pages = listOf(PageDeRessource(null, corpsLisible, null)),
+                        page = 1,
+                        illustration = illustration,
+                        image = image,
+                    ),
+                ),
+                onPagePrecedente = {},
+                onPageSuivante = {},
+                onMot = {},
+                onReglages = {},
+                onFermer = {},
+            )
+        }
+    }
+
+    private val illustrationDecrite = IllustrationDeRessource(
+        chemin = "h1/marche.jpg",
+        texteDeRemplacement = "Un etal de legumes sur un marche",
+    )
+
+    /**
+     * CHAQUE ÉPREUVE EXIGE AUSSI QUE LE TEXTE SOIT LÀ.
+     *
+     * Sans cela, un écran entièrement vide passerait les six épreuves
+     * ci-dessous : « pas d'illustration » et « rien du tout » se ressemblent
+     * trop pour qu'on s'en remette à l'absence seule. C'est le piège du
+     * 2026-12-09 — un test d'interface doit exiger ce qu'il prétend montrer.
+     */
+    private fun leTexteEstLisible() {
+        regle.onNodeWithTag(EtiquettesEnfant.LECTURE_TEXTE).assertIsDisplayed()
+        regle.onNodeWithText("Lina").assertIsDisplayed()
+    }
+
+    private fun aucuneIllustrationNiAttente() {
+        assertEquals(
+            0,
+            regle.onAllNodesWithTag(EtiquettesEnfant.LECTURE_ILLUSTRATION)
+                .fetchSemanticsNodes().size,
+        )
+        assertEquals(
+            0,
+            regle.onAllNodesWithTag(EtiquettesEnfant.LECTURE_ILLUSTRATION_ATTENTE)
+                .fetchSemanticsNodes().size,
+        )
+    }
+
+    @Test
+    fun uneIllustrationAfficheePorteLaDescriptionDeLaBase() {
+        poserLeLecteur(illustrationDecrite, EtatDIllustration.Affichee(imageDeDouzePixels))
+
+        regle.onNodeWithTag(EtiquettesEnfant.LECTURE_ILLUSTRATION)
+            .assertIsDisplayed()
+            // LA DESCRIPTION VIENT DE LA BASE, et c'est elle que TalkBack lit.
+            .assert(hasContentDescription("Un etal de legumes sur un marche"))
+        leTexteEstLisible()
+    }
+
+    /**
+     * SANS DESCRIPTION, L'IMAGE RESTE AFFICHÉE MAIS DEVIENT MUETTE.
+     *
+     * Elle n'est pas retirée de l'écran — un enfant qui voit doit la voir —,
+     * mais elle sort de l'arbre d'accessibilité : mieux vaut le silence que
+     * « h1/marche.jpg » lu à voix haute.
+     */
+    @Test
+    fun uneIllustrationSansDescriptionSeTaitPourTalkBack() {
+        poserLeLecteur(
+            illustrationDecrite.copy(texteDeRemplacement = ""),
+            EtatDIllustration.Affichee(imageDeDouzePixels),
+        )
+
+        regle.onNodeWithTag(EtiquettesEnfant.LECTURE_ILLUSTRATION)
+            .assertIsDisplayed()
+            .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.ContentDescription))
+        leTexteEstLisible()
+    }
+
+    /**
+     * PENDANT LE CHARGEMENT : UNE ATTENTE, ET LE TEXTE DÉJÀ LISIBLE.
+     *
+     * L'image ne retient pas la lecture — c'est tout l'intérêt de charger
+     * l'illustration APRÈS la fiche, hors de l'appel qui pose l'erreur.
+     */
+    @Test
+    fun leChargementMontreUneAttenteEtLaisseLireLeTexte() {
+        poserLeLecteur(illustrationDecrite, EtatDIllustration.Chargement)
+
+        regle.onNodeWithTag(EtiquettesEnfant.LECTURE_ILLUSTRATION_ATTENTE).assertIsDisplayed()
+        assertEquals(
+            0,
+            regle.onAllNodesWithTag(EtiquettesEnfant.LECTURE_ILLUSTRATION)
+                .fetchSemanticsNodes().size,
+        )
+        leTexteEstLisible()
+    }
+
+    /**
+     * L'ÉPREUVE CENTRALE DU LOT : UN ÉCHEC SE REND COMME UNE ABSENCE.
+     *
+     * Ni image, ni roue, ni BANDEAU D'ERREUR. Un enfant à qui l'on dirait
+     * « quelque chose n'a pas fonctionné » croirait avoir cassé le texte qui
+     * est pourtant là devant lui. C'est la décision prise sur iOS, et les deux
+     * clients doivent se comporter pareil.
+     */
+    @Test
+    fun unEchecDIllustrationSeRendCommeUneAbsence() {
+        poserLeLecteur(illustrationDecrite, EtatDIllustration.Echec)
+
+        aucuneIllustrationNiAttente()
+        assertEquals(
+            "un echec d'image ne pose AUCUN message d'erreur",
+            0,
+            regle.onAllNodesWithTag(EtiquettesEnfant.ERREUR).fetchSemanticsNodes().size,
+        )
+        leTexteEstLisible()
+    }
+
+    /** LE CAS COURANT : pas d'illustration, et aucune place réservée. */
+    @Test
+    fun uneRessourceSansIllustrationNeReserveAucunePlace() {
+        poserLeLecteur(null, EtatDIllustration.Aucune)
+
+        aucuneIllustrationNiAttente()
+        leTexteEstLisible()
+    }
+
+    /**
+     * DES OCTETS ILLISIBLES SE RENDENT COMME UNE ABSENCE, EUX AUSSI.
+     *
+     * Un fichier tronqué, un format qu'Android ne décode pas, ou une page
+     * d'erreur renvoyée par le stockage : `BitmapFactory` rend `null` sans
+     * lever. Sans ce chemin, l'écran garderait un cadre vide à la place du
+     * dessin — un défaut qui ne se voit QUE sur un appareil, d'où ce test ici
+     * et non dans `:core`.
+     */
+    @Test
+    fun desOctetsIllisiblesSeRendentCommeUneAbsence() {
+        poserLeLecteur(
+            illustrationDecrite,
+            EtatDIllustration.Affichee(byteArrayOf(0x4E, 0x4F, 0x4E)),
+        )
+
+        aucuneIllustrationNiAttente()
+        assertEquals(
+            0,
+            regle.onAllNodesWithTag(EtiquettesEnfant.ERREUR).fetchSemanticsNodes().size,
+        )
+        leTexteEstLisible()
+    }
 }
+

@@ -427,3 +427,132 @@ public data class LigneDeConfort(
 public data class LigneDeProfilDeLecture(
     @SerialName("reading_preferences") val confort: LigneDeConfort? = null,
 )
+
+// ---------------------------------------------------------------------------
+// L'ILLUSTRATION D'UNE RESSOURCE
+// ---------------------------------------------------------------------------
+
+/**
+ * L'ILLUSTRATION D'UNE RESSOURCE : UN CHEMIN ET UNE DESCRIPTION.
+ *
+ * Pas une adresse. `resource_detail` (lot H) rend le CHEMIN du fichier dans le
+ * seau de stockage et son texte de remplacement ; c'est le client qui demande
+ * l'adresse signée, avec la session de celui qui regarde. Une adresse signée
+ * vit une heure : la garder plus longtemps que sa validité, ou l'écrire sur le
+ * disque, ferait d'une protection un faux-semblant. Elle ne monte donc jamais
+ * jusqu'ici.
+ *
+ * LA DESCRIPTION VOYAGE AVEC LE CHEMIN, et ce n'est pas un ornement : c'est ce
+ * qu'un enfant qui emploie TalkBack entend à la place de l'image. Elle peut
+ * être vide — une fiche mal remplie, une langue manquante —, et dans ce cas
+ * l'écran MASQUE l'image au lecteur d'écran plutôt que de lui faire lire un nom
+ * de fichier.
+ */
+public data class IllustrationDeRessource(
+    val chemin: String,
+    val texteDeRemplacement: String,
+) {
+    /**
+     * Montrable à un lecteur d'écran seulement si quelqu'un a écrit ce qu'on y
+     * voit. Sinon l'image est décorative malgré elle, et se masque.
+     */
+    val estDecrite: Boolean get() = texteDeRemplacement.isNotBlank()
+}
+
+/**
+ * LA FICHE D'UNE RESSOURCE, PAGES COMPRISES : UN SEUL APPEL.
+ *
+ * `resource_detail` rend la fiche ET les pages ensemble (lot H). L'écran de
+ * lecture ne demande donc plus les pages d'un côté et l'illustration de
+ * l'autre — et surtout, le filtre qui n'ouvre que les images dont la FICHE est
+ * publiée est posé une fois, en base, pour les trois clients. Le recopier en
+ * Kotlin en aurait fait une troisième écriture, et une image dépubliée par
+ * Aïda aurait continué de s'afficher sur un téléphone.
+ */
+public data class FicheDeRessource(
+    val pages: List<PageDeRessource>,
+    /**
+     * `null` est LE CAS NORMAL : pas d'illustration, ou une illustration dont
+     * la fiche n'est pas publiée. Ce n'est pas une erreur, et l'écran ne doit
+     * rien en dire.
+     */
+    val illustration: IllustrationDeRessource?,
+)
+
+/**
+ * LA FICHE TELLE QUE `resource_detail` LA REND — LES NEUF CLÉS, TOUTES
+ * DÉCLARÉES.
+ *
+ * ELLES SONT DÉCLARÉES MÊME QUAND L'ÉCRAN NE S'EN SERT PAS, pour deux raisons
+ * qui ont chacune coûté une recette :
+ *
+ *   1. une clé que la base rend et que le décodeur ne connaît pas ne doit pas
+ *      pouvoir faire échouer une lecture. C'est déjà le raisonnement de
+ *      `LigneDeConfort.theme` : ne pas dépendre de la tolérance aux clés
+ *      inconnues du décodeur, qui est un réglage et non une garantie ;
+ *   2. ce bloc est la seule description écrite de la forme rendue, et il est
+ *      vérifiable : `LectureTest` décode la réponse telle que la fonction SQL
+ *      la compose. Un écran Android a déjà été livré cassé avec des tests
+ *      verts parce que ses tests encodaient la forme SUPPOSÉE.
+ *
+ * LA FORME EXACTE, relue dans `20261209170000_resource_detail.sql` :
+ *
+ * | clé            | type rendu par SQL                        | ici                   |
+ * |----------------|-------------------------------------------|-----------------------|
+ * | resource_type  | `text` (l'argument, recopié)               | `String?`             |
+ * | resource_id    | `uuid`                                    | `String?`             |
+ * | slug           | `text`                                    | `String?`             |
+ * | title          | **JSONB par langue**, non résolu          | `Map<String, String>?`|
+ * | subject_code   | `text`                                    | `String?`             |
+ * | level_code     | `text`                                    | `String?`             |
+ * | media_path     | `text` ou `null`                          | `String?`             |
+ * | media_alt      | **JSONB par langue**, non résolu, ou null | `Map<String, String>?`|
+ * | pages          | tableau de `{heading, body, kind?}`       | `List<LigneDePage>?`  |
+ *
+ * LE PIÈGE EST DANS LA COLONNE DU MILIEU. `title` et `media_alt` arrivent en
+ * JSONB par langue — la cascade est à faire ICI —, alors que `heading` et
+ * `body` des pages sont DÉJÀ des chaînes, parce que `resource_pages` fait la
+ * cascade en SQL avant de découper (on ne peut pas découper d'abord et choisir
+ * la langue ensuite). Modéliser `media_alt` en `String` ferait échouer le
+ * décodage de toute ressource illustrée, et modéliser `body` en `Map` ferait
+ * échouer toutes les autres : les deux fautes sont symétriques, et la seconde
+ * a été commise pour de vrai le 2026-12-09.
+ *
+ * ET LA RÉPONSE ENTIÈRE PEUT ÊTRE `null` : la fonction rend `null`, et non une
+ * erreur, quand la ressource n'est pas lisible (dépubliée depuis, jamais
+ * publiée). La passerelle décode donc avec `decodeAsOrNull`.
+ */
+@Serializable
+public data class LigneDeFiche(
+    @SerialName("resource_type") val type: String? = null,
+    @SerialName("resource_id") val idDeLaRessource: String? = null,
+    val slug: String? = null,
+    val title: Map<String, String>? = null,
+    @SerialName("subject_code") val codeDeMatiere: String? = null,
+    @SerialName("level_code") val codeDeNiveau: String? = null,
+    @SerialName("media_path") val cheminDeLImage: String? = null,
+    @SerialName("media_alt") val descriptionDeLImage: Map<String, String>? = null,
+    val pages: List<LigneDePage>? = null,
+) {
+    /**
+     * La fiche prête à afficher.
+     *
+     * UNE ILLUSTRATION SANS CHEMIN N'EXISTE PAS : c'est le chemin qui décide, et
+     * une description seule ne fabrique pas une image. L'inverse est permis — un
+     * chemin sans description donne une image que le lecteur d'écran ignorera,
+     * ce qui est le moindre mal devant un nom de fichier lu à voix haute.
+     *
+     * LA DESCRIPTION N'EST PAS PASSÉE À LA TYPOGRAPHIE FRANÇAISE, comme sur
+     * iOS : elle n'est pas lue à l'oeil mais à la voix, et une fine insécable
+     * ne s'entend pas. La prose des pages, elle, y passe.
+     */
+    public fun localisee(locale: OverlearnLocale): FicheDeRessource = FicheDeRessource(
+        pages = pages.orEmpty().map { it.localisee(locale) },
+        illustration = cheminDeLImage?.takeIf { it.isNotBlank() }?.let { chemin ->
+            IllustrationDeRessource(
+                chemin = chemin,
+                texteDeRemplacement = descriptionDeLImage.dansLaLangue(locale),
+            )
+        },
+    )
+}
