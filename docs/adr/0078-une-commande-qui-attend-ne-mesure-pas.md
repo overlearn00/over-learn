@@ -58,6 +58,32 @@ posé.
 Sur une machine à 16 Go partagée par plusieurs sessions, c'est la différence
 entre deux marches qui cohabitent et deux marches qui se saccagent.
 
+## Un relevé de machine périme en minutes
+
+La règle ci-dessus porte sur la commande employée. Il y a une seconde erreur,
+qui porte sur **l'âge** du relevé, et qui a été commise deux fois dans la
+soirée même où cet ADR s'écrivait.
+
+- « Disque à 31 Go » répété une heure après la mesure : il était à **20 Go**,
+  quatre sessions d'un autre projet ayant compilé entre-temps. La phrase aurait
+  pu décider quelqu'un à lancer un émulateur avec une marge inexistante.
+- « Aucun appareil démarré » : vrai à la seconde du relevé, faux une minute
+  plus tard, un autre lot ayant démarré un émulateur sans fenêtre.
+
+**Sur une machine partagée par plusieurs sessions, un relevé vaut pour
+l'instant où il a été pris, et pour lui seul.** Le mesurer de nouveau coûte une
+commande ; le supposer coûte un gel. Un chiffre rapporté se donne donc avec son
+instant, ou se reprend avant d'être écrit.
+
+Corollaire mesuré le même soir : **`du` n'annonce pas ce qu'une suppression
+rendra.** Vider `~/.gradle/caches` a été annoncé à 5,5 Go par `du` et a rendu
+**2 Go** au disque — APFS compte deux fois des blocs partagés. `du` dit ce
+qu'un répertoire occupe ; seul `df` avant et après dit ce qui a été libéré.
+
+Et la retenue de l'ADR vaut aussi pour les répertoires : un cache recréé depuis
+par une autre session n'est pas « du cache mort », c'est le travail de
+quelqu'un d'autre.
+
 ## Ce que cet ADR ne couvre pas
 
 - **Les attentes à l'intérieur de l'application.** Un test instrumenté
