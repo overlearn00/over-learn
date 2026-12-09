@@ -9,6 +9,25 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
 
 ## En cours
 
+- [x] **A3b Android — lecteur d'exercice** (fait le 2026-12-09) (branche
+      `claude/android-a3b-lecteur`, brief recopié dans
+      `docs/brief-a3b-android.md`). La série se lit par
+      `practice_session_view` : Kotlin ne choisit pas les types de questions,
+      ne conclut pas qu'une question est réglée et ne cherche pas la question
+      en cours. `settled` et `max_tries` sont décodés **sans valeur de repli** —
+      un repli recréerait côté client la règle que la migration vient
+      d'enlever. Cinq états nommés (attente, question, retour, fin, échec),
+      l'explication montrée **seulement** une fois la question réglée, la bonne
+      réponse lue par `settled_exercise_answer` (un `null` est un cas normal),
+      le saut porté par la base (`p_skip_if_unpublished`), et la fin de série
+      avec les chiffres de `child_metrics`.
+      **Non prouvé sur l'appareil** : le lecteur lui-même. En Recette, les
+      seules questions publiées sont au niveau **4e**, et l'application ne
+      propose que CP, CE1, CE2 et CM1 (`school_levels.is_active`) — aucun
+      enfant ne peut donc ouvrir une série. La recette le dit à chaque
+      exécution au lieu de passer sous silence. Couvert par 16 tests `:core` et
+      13 tests Compose.
+
 - [x] **A3a Android — mode enfant** (fait le 2026-12-09) (branche
       `claude/android-a3a-mode-enfant`, brief recopié dans
       `docs/brief-a3a-android.md`). Accueil de l'élève avec l'exercice du jour

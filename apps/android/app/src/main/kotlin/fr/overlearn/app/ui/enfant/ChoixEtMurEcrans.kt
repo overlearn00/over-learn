@@ -18,6 +18,8 @@ import fr.overlearn.app.ui.composants.LienSecondaire
 import fr.overlearn.core.enfant.ChoixDEntrainement
 import fr.overlearn.core.enfant.OffreDeMatiere
 import fr.overlearn.designtokens.OverLearnComponent
+import androidx.compose.foundation.layout.heightIn
+import fr.overlearn.designtokens.OverLearnSize
 import fr.overlearn.designtokens.OverLearnSpace
 
 /**
@@ -36,6 +38,9 @@ import fr.overlearn.designtokens.OverLearnSpace
 public fun ChoixDeMatiereEcran(
     etat: EtatModeEnfant,
     onFermer: () -> Unit,
+    /** Ouvrir une série : son genre (`practice` ou `placement`) et sa matière.
+     *  Le niveau n'est pas annoncé — il vient de `children`. */
+    onCommencer: (genre: String, codeDeMatiere: String?) -> Unit = { _, _ -> },
 ) {
     CadreDEcran(
         titre = texte("practice.title"),
@@ -60,14 +65,20 @@ public fun ChoixDeMatiereEcran(
                 modifier = Modifier.testTag(EtiquettesEnfant.CHARGEMENT),
             )
 
-            else -> ListeDesOffres(etat.choix!!, etat.langue)
+            else -> ListeDesOffres(etat.choix!!, etat.langue, onCommencer)
         }
     }
 }
 
 @Composable
-private fun ListeDesOffres(choix: ChoixDEntrainement, langue: String) {
-    choix.offres.forEach { offre -> CarteDOffre(offre, langue) }
+private fun ListeDesOffres(
+    choix: ChoixDEntrainement,
+    langue: String,
+    onCommencer: (genre: String, codeDeMatiere: String?) -> Unit,
+) {
+    choix.offres.forEach { offre ->
+        CarteDOffre(offre, langue) { onCommencer("practice", offre.matiere.code) }
+    }
 
     /*
       LE TEST DE POSITIONNEMENT EST PROPOSÉ DANS LES DEUX CAS — liste complète
@@ -79,8 +90,10 @@ private fun ListeDesOffres(choix: ChoixDEntrainement, langue: String) {
     */
     if (choix.positionnementDisponible) {
         Card(
+            onClick = { onCommencer("placement", null) },
             modifier = Modifier
                 .fillMaxWidth()
+                .heightIn(min = OverLearnSize.touchTarget)
                 .testTag(EtiquettesEnfant.POSITIONNEMENT),
         ) {
             Column(
@@ -94,6 +107,10 @@ private fun ListeDesOffres(choix: ChoixDEntrainement, langue: String) {
                 Text(
                     text = texte("practice.placement.intro"),
                     style = MaterialTheme.typography.bodyMedium,
+                )
+                Text(
+                    text = texte("practice.placement.start"),
+                    style = MaterialTheme.typography.labelLarge,
                 )
             }
         }
@@ -114,12 +131,32 @@ private fun ListeDesOffres(choix: ChoixDEntrainement, langue: String) {
  * n'ouvrirait rien serait pire qu'un bouton absent.
  */
 @Composable
-private fun CarteDOffre(offre: OffreDeMatiere, langue: String) {
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag(EtiquettesEnfant.offre(offre.matiere.code)),
-    ) {
+private fun CarteDOffre(offre: OffreDeMatiere, langue: String, onCommencer: () -> Unit) {
+    /*
+      UNE MATIÈRE VIDE N'EST PAS CLIQUABLE, et c'est tout le sens du compte.
+
+      `jouable` vient d'une lecture de la base — les questions MONTRABLES au
+      niveau de l'enfant. Rendre la carte cliquable sans cela ouvrirait une
+      série sans question, qui s'afficherait aussitôt comme terminée.
+    */
+    val carte: @Composable (@Composable () -> Unit) -> Unit = { contenu ->
+        if (offre.jouable) {
+            Card(
+                onClick = onCommencer,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = OverLearnSize.touchTarget)
+                    .testTag(EtiquettesEnfant.offre(offre.matiere.code)),
+            ) { contenu() }
+        } else {
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag(EtiquettesEnfant.offre(offre.matiere.code)),
+            ) { contenu() }
+        }
+    }
+    carte {
         Column(
             modifier = Modifier.fillMaxWidth().padding(OverLearnComponent.cardPadding),
             verticalArrangement = Arrangement.spacedBy(OverLearnSpace.stackXs),
@@ -128,7 +165,12 @@ private fun CarteDOffre(offre: OffreDeMatiere, langue: String) {
                 text = offre.matiere.nom(langue),
                 style = MaterialTheme.typography.titleMedium,
             )
-            if (!offre.jouable) {
+            if (offre.jouable) {
+                Text(
+                    text = texte("practice.start"),
+                    style = MaterialTheme.typography.labelLarge,
+                )
+            } else {
                 Text(
                     text = texte("practice.empty"),
                     style = MaterialTheme.typography.bodyMedium,

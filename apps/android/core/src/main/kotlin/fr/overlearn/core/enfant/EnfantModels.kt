@@ -111,6 +111,11 @@ public enum class TypeDExercice(public val code: String) {
     ;
 
     public companion object {
+        /** Le type tel que la base l'écrit. `null` pour une valeur inconnue :
+         *  mieux vaut écarter une question que d'en inventer le type. */
+        public fun depuis(code: String?): TypeDExercice? =
+            entries.firstOrNull { it.code == code }
+
         /** Les types d'un entraînement ordinaire. Le positionnement est à part :
          *  il ne dépend d'aucune matière. */
         public val ENTRAINEMENT: List<TypeDExercice> = listOf(REFORMULATION, COMPREHENSION)

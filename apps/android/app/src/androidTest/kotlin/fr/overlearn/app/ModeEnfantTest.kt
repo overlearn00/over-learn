@@ -101,6 +101,7 @@ class ModeEnfantTest {
                 // Le modèle est en ERREUR : l'aide doit rester atteignable.
                 etat = EtatModeEnfant(chargement = false, cleDErreur = "error.generic"),
                 onEntrainement = {},
+                onCommencerLaSerie = {},
                 onAide = { aideDemandee = true },
                 onSortir = {},
             )
@@ -126,7 +127,7 @@ class ModeEnfantTest {
                     ),
                     matieres = listOf(francais),
                 ),
-                onEntrainement = {}, onAide = {}, onSortir = {},
+                onEntrainement = {}, onCommencerLaSerie = {}, onAide = {}, onSortir = {},
             )
         }
 
@@ -142,7 +143,7 @@ class ModeEnfantTest {
                     chargement = false,
                     exerciceDuJour = ExerciceDuJour(disponible = false),
                 ),
-                onEntrainement = {}, onAide = {}, onSortir = {},
+                onEntrainement = {}, onCommencerLaSerie = {}, onAide = {}, onSortir = {},
             )
         }
 
@@ -165,12 +166,14 @@ class ModeEnfantTest {
                     ),
                     matieres = listOf(francais),
                 ),
-                onEntrainement = { demandee = it }, onAide = {}, onSortir = {},
+                onEntrainement = {}, onCommencerLaSerie = { demandee = it },
+                onAide = {}, onSortir = {},
             )
         }
 
         regle.onNodeWithTag(EtiquettesEnfant.COMMENCER).performClick()
-        // L'enfant qui commence la série du jour ne rechoisit pas sa matière.
+        // L'enfant qui commence la série du jour ne rechoisit pas sa matière :
+        // la série s'ouvre directement, sur la matière que la carte annonce.
         assertTrue(demandee == "french")
     }
 
@@ -303,7 +306,7 @@ class ModeEnfantTest {
                     ),
                     matieres = listOf(francais, anglais),
                 ),
-                onEntrainement = {}, onAide = {}, onSortir = {},
+                onEntrainement = {}, onCommencerLaSerie = {}, onAide = {}, onSortir = {},
             )
         }
 
