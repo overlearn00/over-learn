@@ -37,7 +37,20 @@ epreuve="${OL_CAPTURE_TEST:+/$OL_CAPTURE_TEST}"
 # lanceur, où sont les captures, n'est plus lisible (« No devices are booted »).
 udid="$(xcrun simctl list devices available -j \
   | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];print(next(x['udid'] for v in d.values() for x in v if x['name']=='$appareil'))")"
-xcrun simctl bootstatus "$udid" -b >/dev/null 2>&1 || xcrun simctl boot "$udid" || true
+# L'APPAREIL EST ÉTEINT EN PARTANT SI, ET SEULEMENT SI, C'EST NOUS QUI L'AVONS
+# DÉMARRÉ. Un simulateur démarré reste en mémoire sans fenêtre : tuer
+# `Simulator.app` ne l'éteint pas, et sur une machine de 16 Go partagée avec une
+# session Android, c'est de la RAM prise pour rien. Le relevé doit être pris
+# AVANT le démarrage, et `bootstatus -b` ne peut pas servir à le prendre : son
+# `-b` démarre l'appareil lui-même.
+#
+# « Si et seulement si » : un appareil qu'une autre session utilisait déjà n'est
+# pas à nous, et l'éteindre lui couperait son travail.
+if xcrun simctl list devices booted | grep -q "$udid"; then
+  nous_lavons_demarre=non
+else
+  nous_lavons_demarre=oui
+fi
 
 # LA BARRE D'ÉTAT EST FIGÉE, et ce n'est pas de la coquetterie.
 #
@@ -57,7 +70,21 @@ xcrun simctl bootstatus "$udid" -b >/dev/null 2>&1 || xcrun simctl boot "$udid" 
 # échoue au milieu : le simulateur est partagé avec les autres sessions de la
 # machine, et lui laisser une barre figée serait lui laisser un réglage qu'on
 # n'a pas demandé.
-trap 'xcrun simctl status_bar "$udid" clear >/dev/null 2>&1 || true' EXIT
+# LE TRAP N'APPELLE AUCUNE FONCTION, ET C'EST VOULU. Bash lit les définitions
+# dans l'ordre : une fonction écrite plus bas dans le fichier n'existe pas
+# encore quand une sortie précoce déclenche le trap, et sous `set -e` le
+# « command not found » tue le nettoyage au milieu. La session Android a perdu
+# l'effacement d'un compte éphémère sur exactement ce chemin. Ici tout est en
+# clair dans la chaîne du trap, donc le piège ne peut pas se poser.
+#
+# Le trap est posé AVANT le démarrage et avant le gel, pour couvrir les deux.
+trap 'xcrun simctl status_bar "$udid" clear >/dev/null 2>&1 || true
+      if [ "$nous_lavons_demarre" = oui ]; then
+        xcrun simctl shutdown "$udid" >/dev/null 2>&1 || true
+      fi' EXIT
+
+xcrun simctl bootstatus "$udid" -b >/dev/null 2>&1 || xcrun simctl boot "$udid" || true
+
 xcrun simctl status_bar "$udid" override \
   --time "9:41" --cellularBars 4 --wifiBars 3 \
   --batteryState charged --batteryLevel 100 >/dev/null 2>&1 || true
