@@ -30,4 +30,24 @@ public object EtiquettesEnfant {
     public const val AIDE_FERMER: String = "enfant.aide.fermer"
 
     public const val SORTIE_VERROU: String = "enfant.sortie.verrou"
+
+    // ------------------------------------------------------ le lecteur (A3b)
+
+    public const val SERIE: String = "serie"
+    public const val SERIE_COMPTEUR: String = "serie.compteur"
+    public const val SERIE_CONSIGNE: String = "serie.consigne"
+    public const val SERIE_ESSAIS_RESTANTS: String = "serie.essaisRestants"
+    public const val SERIE_VALIDER: String = "serie.valider"
+    public const val SERIE_TERMINER: String = "serie.terminer"
+    public const val SERIE_INFO: String = "serie.info"
+    public const val SERIE_VERDICT: String = "serie.verdict"
+    public const val SERIE_BONNE_REPONSE: String = "serie.bonneReponse"
+    public const val SERIE_EXPLICATION: String = "serie.explication"
+    public const val SERIE_SUIVANT: String = "serie.suivant"
+    public const val SERIE_FIN: String = "serie.fin"
+    public const val SERIE_SCORE: String = "serie.score"
+    public const val SERIE_FELICITATIONS: String = "serie.felicitations"
+    public const val SERIE_POSITIONNEMENT_SANS_EFFET: String = "serie.positionnementSansEffet"
+    public const val SERIE_RETOUR_ACCUEIL: String = "serie.retourAccueil"
+    public fun choix(id: String): String = "serie.choix.$id"
 }

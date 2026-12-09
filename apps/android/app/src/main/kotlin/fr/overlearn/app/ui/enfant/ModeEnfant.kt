@@ -11,6 +11,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.listSaver
+import fr.overlearn.app.donnees.PasserelleEnfant
+import fr.overlearn.core.i18n.OverlearnLocale
 import fr.overlearn.app.AppContainer
 import fr.overlearn.app.ui.parent.EtatDuFormulaire
 import fr.overlearn.app.ui.parent.VerrouEcran
@@ -61,7 +65,52 @@ public fun ModeEnfantComplet(
     var porteDuCode by rememberSaveable { mutableStateOf(false) }
     var codeRefuse by rememberSaveable { mutableStateOf<String?>(null) }
 
-    val surface = SurfaceEnfant.depuis(aideOuverte, etat.choixOuvert)
+    /*
+      LA SÉRIE EN COURS, PAR SON IDENTIFIANT, ET ENREGISTRÉE.
+
+      Une série est ouverte PAR LA BASE : elle existe, elle compte le temps
+      passé, et elle survit à l'application. Garder seulement un objet en
+      mémoire aurait perdu une série en cours à la première rotation d'écran ou
+      au premier passage en arrière-plan — l'enfant serait revenu à l'accueil et
+      la série serait restée ouverte en base, à compter dans le vide.
+
+      « ouverte » (sans identifiant) est l'instant entre le geste et la réponse
+      de `start_attempt_session` : l'écran de série s'affiche en attente plutôt
+      que de laisser l'accueil immobile.
+    */
+    var serieOuverte by rememberSaveable { mutableStateOf(false) }
+
+    /** Ce qu'il faut demander à la base pour ouvrir la série : son genre, et sa
+     *  matière éventuelle. Le niveau, non : il vient de `children`. */
+    var demarrage by rememberSaveable(stateSaver = SAUVEGARDE_DU_DEMARRAGE) {
+        mutableStateOf(DemarrageDeSerie("practice", null))
+    }
+
+    /*
+      L'IDENTIFIANT DE LA SÉRIE EN COURS — ET POURQUOI IL VIT ICI.
+
+      Une recréation de l'activité — le passage en thème sombre, une rotation,
+      le retour après que le système a tué l'application — recompose l'écran de
+      série à neuf, alors que le modèle, lui, survit. Si l'écran rouvrait une
+      série à chaque fois, l'enfant qui tourne son téléphone au milieu d'une
+      série en ouvrirait une DEUXIÈME en base, perdrait ses réponses et
+      recommencerait à la question 1. On retient donc l'identifiant, et on
+      REPREND la série : la base redit où en est l'enfant.
+
+      Il est remis à zéro EXACTEMENT là où un geste demande une série neuve —
+      la carte du jour, une matière choisie — et nulle part ailleurs. Le
+      déduire de la composition ne suffisait pas : deux séries demandées avec
+      les mêmes paramètres ne se distinguent pas, et la seconde rouvrait la
+      première, déjà terminée. Vu le 2026-12-09 sur l'émulateur.
+    */
+    var idDeLaSerie by rememberSaveable { mutableStateOf<String?>(null) }
+    val demanderUneSerie: (String, String?) -> Unit = { genre, matiere ->
+        demarrage = DemarrageDeSerie(genre, matiere)
+        idDeLaSerie = null
+        serieOuverte = true
+    }
+
+    val surface = SurfaceEnfant.depuis(aideOuverte, etat.choixOuvert, serieOuverte)
     val activite = LocalContext.current as? Activity
 
     if (porteDuCode) {
@@ -79,10 +128,25 @@ public fun ModeEnfantComplet(
         return
     }
 
+    val fermerLaSerie: () -> Unit = {
+        serieOuverte = false
+        idDeLaSerie = null
+        modele.fermerLeChoix()
+        // L'accueil est RELU : l'exercice du jour vient peut-être d'être fait.
+        modele.chargerLAccueil()
+    }
+
     BackHandler {
         when (EffetDuRetour.depuis(surface)) {
             EffetDuRetour.REVENIR_A_L_ACCUEIL -> {
                 aideOuverte = false
+                // Quitter une série la REFERME : une série laissée ouverte
+                // compte encore le temps passé. Le retour ne fait pas sortir du
+                // mode enfant pour autant (ADR 0072) : il ramène à l'accueil.
+                if (surface == SurfaceEnfant.SERIE) {
+                    serieOuverte = false
+                    idDeLaSerie = null
+                }
                 modele.fermerLeChoix()
             }
             // `moveTaskToBack(true)` et non `finish()` : voir l'en-tête.
@@ -93,9 +157,20 @@ public fun ModeEnfantComplet(
     when (surface) {
         SurfaceEnfant.AIDE -> AideEcran(onFermer = { aideOuverte = false })
 
+        SurfaceEnfant.SERIE -> SerieComplete(
+            passerelle = passerelle,
+            idDeLEnfant = enfant.id,
+            locale = OverlearnLocale.resolve(langue),
+            demarrage = demarrage,
+            idDeLaSerie = idDeLaSerie,
+            onSerieOuverte = { id -> idDeLaSerie = id },
+            onRetourAccueil = fermerLaSerie,
+        )
+
         SurfaceEnfant.CHOIX_DE_MATIERE -> ChoixDeMatiereEcran(
             etat = etat,
             onFermer = modele::fermerLeChoix,
+            onCommencer = demanderUneSerie,
         )
 
         SurfaceEnfant.ACCUEIL -> AccueilEnfantEcran(
@@ -103,6 +178,7 @@ public fun ModeEnfantComplet(
             niveau = enfant.niveau(langue),
             etat = etat,
             onEntrainement = modele::ouvrirLeChoix,
+            onCommencerLaSerie = { matiere -> demanderUneSerie("practice", matiere) },
             onAide = { aideOuverte = true },
             onSortir = { porteDuCode = true },
         )
@@ -137,6 +213,68 @@ private fun PorteDeSortie(
         onReinitialiser = { _, _ -> },
         onSeReconnecter = onAnnuler,
         cleDeContexte = "pin.gate.why.childMode",
+    )
+}
+
+/** Le genre d'une série et sa matière : ce que `start_attempt_session` attend. */
+public data class DemarrageDeSerie(val genre: String, val codeDeMatiere: String?)
+
+private val SAUVEGARDE_DU_DEMARRAGE: Saver<DemarrageDeSerie, Any> = listSaver(
+    save = { listOf(it.genre, it.codeDeMatiere.orEmpty()) },
+    restore = {
+        DemarrageDeSerie(
+            genre = it[0] as String,
+            codeDeMatiere = (it[1] as String).takeIf { code -> code.isNotEmpty() },
+        )
+    },
+)
+
+/**
+ * LA SÉRIE, AVEC SON PROPRE MODÈLE.
+ *
+ * Il est fabriqué à l'entrée dans la série et jeté à la sortie : aucune donnée
+ * de série ne traîne sur l'accueil, et une série finie ne laisse rien derrière
+ * elle. `ouvrir` ne part qu'UNE FOIS par démarrage — sans cela, une recomposition
+ * ouvrirait une deuxième série en base, et l'enfant en aurait deux ouvertes
+ * pour un seul geste.
+ *
+ * UNE SÉRIE SE REPREND, ELLE NE SE REFAIT PAS : `idDeLaSerie` vaut `null`
+ * quand l'enfant vient de demander une série, et porte son identifiant une
+ * fois la base l'ayant ouverte. Le premier cas ouvre, le second reprend. La
+ * décision de l'oublier appartient au mode enfant, pas à cet écran.
+ */
+@Composable
+private fun SerieComplete(
+    passerelle: PasserelleEnfant,
+    idDeLEnfant: String,
+    locale: OverlearnLocale,
+    demarrage: DemarrageDeSerie,
+    idDeLaSerie: String?,
+    onSerieOuverte: (String) -> Unit,
+    onRetourAccueil: () -> Unit,
+) {
+    val modele: SerieViewModel = viewModel(
+        factory = SerieViewModel.fabrique(passerelle, idDeLEnfant, locale),
+    )
+    val etat by modele.etat.collectAsStateWithLifecycle()
+
+    val idEnCours = etat.serie?.session?.id
+    LaunchedEffect(idEnCours) { if (idEnCours != null) onSerieOuverte(idEnCours) }
+
+    LaunchedEffect(demarrage) {
+        if (idDeLaSerie == null) {
+            modele.ouvrir(demarrage.genre, demarrage.codeDeMatiere)
+        } else {
+            modele.reprendre(idDeLaSerie)
+        }
+    }
+
+    SerieEcran(
+        etat = etat,
+        onRepondre = modele::repondre,
+        onContinuer = modele::continuer,
+        onTerminer = modele::terminer,
+        onRetourAccueil = { modele.quitter(onRetourAccueil) },
     )
 }
 

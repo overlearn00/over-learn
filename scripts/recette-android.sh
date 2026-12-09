@@ -380,6 +380,38 @@ centre_de() {
 hauteur_ecran="$(adb shell wm size | sed -n 's/.*: *[0-9]*x\([0-9]*\).*/\1/p' | tr -d '\r')"
 : "${hauteur_ecran:=2400}"
 
+# LE CLAVIER CACHE LA MOITIÉ DE L'ÉCRAN, ET LES GESTES AVEC.
+#
+# Un `input swipe` qui part d'une ordonnée située sous le clavier ouvert est
+# reçu par le clavier, pas par la liste : la colonne ne défile pas d'un pixel,
+# et les éléments plus bas restent ABSENTS du vidage — Compose ne publie pas
+# ce qui n'est pas composé. On a cru, le 2026-12-09, que l'application ne
+# proposait que quatre niveaux scolaires ; elle les propose tous, mais les
+# suivants étaient derrière le clavier.
+#
+# ESC (111) ne referme pas toujours le clavier sur cet AVD. On vérifie donc
+# auprès du service, et on insiste avec RETOUR (4) tant qu'il est montré.
+fermer_le_clavier() {
+  local essai
+  for essai in 1 2 3; do
+    if ! adb shell dumpsys input_method 2>/dev/null | grep -q 'mInputShown=true'; then
+      return 0
+    fi
+    adb shell input keyevent 4 >/dev/null 2>&1 || true
+    sleep 1
+  done
+}
+
+# Le geste part des deux tiers de l'écran et monte jusqu'au tiers : au-dessus
+# du clavier même ouvert, et dans la zone qui défile quelle que soit la taille
+# de l'appareil.
+defiler_vers_le_bas() {
+  local depart arrivee
+  depart=$(( hauteur_ecran * 2 / 3 ))
+  arrivee=$(( hauteur_ecran / 3 ))
+  adb shell input swipe 540 "$depart" 540 "$arrivee" 300 >/dev/null
+}
+
 taper_sur() {
   local position y essai
   # Compose ne publie pas toujours les nœuds restés hors de l'écran : un
@@ -389,11 +421,15 @@ taper_sur() {
   # chercher en faisant défiler n'est pas un incident, et l'écrire ferait lire
   # un échec là où il n'y en a pas.
   if ! position="$(centre_de "$1" 2>/dev/null)"; then
-    for essai in 1 2 3 4 5; do
-      adb shell input swipe 540 1600 540 900 300 >/dev/null
+    fermer_le_clavier
+    for essai in 1 2 3 4 5 6 7 8; do
+      defiler_vers_le_bas
       sleep 1
-      if position="$(centre_de "$1")"; then break; fi
+      if position="$(centre_de "$1" 2>/dev/null)"; then break; fi
     done
+    if [ -z "${position:-}" ]; then
+      centre_de "$1" >/dev/null || true
+    fi
   fi
   if [ -z "${position:-}" ]; then return 1; fi
   y="${position##* }"
@@ -403,7 +439,7 @@ taper_sur() {
   # message, aucun effet. Vu le 2026-12-09 sur « Ajouter un premier enfant ».
   for essai in 1 2 3 4 5; do
     if [ "$y" -lt "$hauteur_ecran" ]; then break; fi
-    adb shell input swipe 540 1600 540 900 300 >/dev/null
+    defiler_vers_le_bas
     sleep 1
     if ! position="$(centre_de "$1")"; then return 1; fi
     y="${position##* }"
@@ -447,11 +483,47 @@ capturer_les_deux() {
 # Les niveaux viennent de `school_levels` : les écrire dans ce script en
 # ferait une seconde liste, qui se tairait le jour où la base change. On lit
 # donc les étiquettes `parent.niveau.<code>` que l'écran a réellement posées.
+# LE NIVEAU QUI A DU CONTENU — pour que la recette exerce vraiment le lecteur.
+#
+# Prendre le premier niveau de la liste (CP) donnait un enfant sans aucune
+# question publiée : le parcours tournait vert, mais le lecteur d'exercice
+# n'était jamais ouvert. Ce n'est pas un défaut du produit, c'est un catalogue
+# de Recette partiel — et une recette qui ne le voit pas ne prouve rien.
+#
+# On DEMANDE donc à la base quels niveaux ont des questions publiées, et on
+# crée l'enfant à l'un d'eux. Lecture seule, avec la clé publiable, et aucune
+# écriture : le contenu est le travail d'Aïda depuis l'admin, jamais celui
+# d'un script. Si la lecture ne rend rien (RLS, catalogue vide), on retombe sur
+# le premier niveau affiché et la recette le dit.
+niveaux_avec_du_contenu() {
+  local reponse
+  reponse="$(/usr/bin/curl -sS \
+    -H "apikey: $cle_publiable" \
+    -H "Authorization: Bearer $cle_publiable" \
+    "$hote/rest/v1/exercises?select=level_code&status=eq.published&type=in.(reformulation,comprehension)&limit=500" \
+    2>/dev/null || true)"
+  # TOUS les niveaux, et non le premier : un contenu peut vivre à un niveau
+  # qu'aucun parent ne peut choisir (`school_levels.is_active` à faux). Vu le
+  # 2026-12-09 en Recette, où les seules questions publiées sont en « 4e »
+  # alors que l'application ne propose que CP, CE1, CE2 et CM1.
+  printf '%s' "$reponse" | tr ',' '\n' |
+    sed -n 's/.*"level_code"[[:space:]]*:[[:space:]]*"\([a-z0-9_]*\)".*/\1/p' |
+    sort -u
+}
+
 premier_niveau() {
+  tous_les_niveaux | head -1
+}
+
+# TOUS LES NIVEAUX VISIBLES, pour que l'échec dise ce qu'il a vu.
+# Une recette qui dit « pas atteignable » sans dire ce qui était à l'écran
+# oblige à relancer dix minutes pour le savoir.
+tous_les_niveaux() {
   local vidage
+  fermer_le_clavier
   vidage="$(command adb -s "$appareil" exec-out uiautomator dump /dev/tty 2>/dev/null || true)"
   printf '%s' "$vidage" | tr '>' '\n' |
-    sed -n 's/.*resource-id="\(parent\.niveau\.[a-z0-9_]*\)".*/\1/p' | head -1
+    sed -n 's/.*resource-id="\(parent\.niveau\.[a-z0-9]*\)".*/\1/p'
 }
 
 # LE PREMIER ENFANT AFFICHÉ, LU À L'ÉCRAN.
@@ -469,6 +541,23 @@ premiere_matiere() {
   vidage="$(command adb -s "$appareil" exec-out uiautomator dump /dev/tty 2>/dev/null || true)"
   printf '%s' "$vidage" | tr '>' '\n' |
     sed -n 's/.*resource-id="\(enfant\.matiere\.[a-z0-9_-]*\)".*/\1/p' | head -1
+}
+
+# LA PREMIÈRE OFFRE DE MATIÈRE AFFICHÉE, et le PREMIER CHOIX d'une question :
+# lus à l'écran, pour la même raison que la matière — les identifiants viennent
+# de la base, et les écrire ici en ferait une seconde liste.
+premiere_offre() {
+  local vidage
+  vidage="$(command adb -s "$appareil" exec-out uiautomator dump /dev/tty 2>/dev/null || true)"
+  printf '%s' "$vidage" | tr '>' '\n' |
+    sed -n 's/.*resource-id="\(enfant\.offre\.[a-z0-9_-]*\)".*/\1/p' | head -1
+}
+
+premier_choix() {
+  local vidage
+  vidage="$(command adb -s "$appareil" exec-out uiautomator dump /dev/tty 2>/dev/null || true)"
+  printf '%s' "$vidage" | tr '>' '\n' |
+    sed -n 's/.*resource-id="\(serie\.choix\.[A-Za-z0-9_-]*\)".*/\1/p' | head -1
 }
 
 premier_enfant() {
@@ -613,8 +702,34 @@ if [ -z "$niveau" ]; then
   echo "Aucun niveau scolaire n'est affiché : la lecture de school_levels a échoué." >&2
   exit 1
 fi
-echo "  niveau choisi : $niveau"
-taper_sur "$niveau"
+# Si un niveau a du contenu publié ET qu'il est proposé à l'écran, c'est lui
+# qu'on choisit : sinon le lecteur d'exercice ne serait jamais ouvert.
+# `taper_sur` FAIT DÉFILER, `centre_de` NON : la liste des niveaux va du CP à
+# la terminale, et celui qui a du contenu est rarement le premier affiché.
+# C'est donc la frappe elle-même qui dit si le niveau est atteignable.
+candidats="$(niveaux_avec_du_contenu)"
+choisi=''
+for code in $candidats; do
+  if taper_sur "parent.niveau.$code" 2>/dev/null; then
+    choisi="parent.niveau.$code"
+    echo "  niveau choisi : $choisi (il a des questions publiées)"
+    break
+  fi
+done
+if [ -z "$choisi" ]; then
+  if [ -n "$candidats" ]; then
+    echo "  du contenu existe en « $(printf '%s' "$candidats" | tr '\n' ' ')», "
+    echo "  mais aucun de ces niveaux n'est proposé par l'application."
+    echo "  niveaux proposés : $(tous_les_niveaux | tr '\n' ' ')"
+  else
+    echo "  aucun niveau n'a de question publiée lisible depuis ce script."
+  fi
+fi
+if [ -z "$choisi" ]; then
+  niveau="$(premier_niveau)"
+  echo "  niveau choisi : $niveau"
+  taper_sur "$niveau"
+fi
 taper_sur 'parent.enfant.envoyer'
 
 if ! centre_de 'parent.quiJoue' >/dev/null; then
@@ -669,29 +784,181 @@ capturer_du_lot a3a 'aide'
 echo '  trois numéros, et aucun code demandé.'
 taper_sur 'enfant.aide.fermer'
 
-echo 'Choix d'"'"'une matière…'
+# ---------------------------------------------------------------------------
+# A3b — LE LECTEUR D'EXERCICE
+# ---------------------------------------------------------------------------
+#
+# CE PARCOURS NE S'EXÉCUTE QUE S'IL Y A DU CONTENU PUBLIÉ AU NIVEAU DE L'ENFANT.
+# En Recette, le catalogue peut être vide pour un niveau : la recette le DIT et
+# continue, au lieu d'échouer sur une absence qui n'est pas un défaut — ou pire,
+# d'affirmer un lecteur vérifié qu'elle n'a pas vu.
+parcours_de_serie() {
+  if ! centre_de 'serie.consigne' >/dev/null; then
+    capturer "$lot-echec-serie-question"
+    echo "La série s'est ouverte sans poser de question." >&2
+    return 1
+  fi
+  capturer_du_lot a3b 'serie-question'
+
+  local choix
+  choix="$(premier_choix)"
+  if [ -z "$choix" ]; then
+    capturer "$lot-echec-aucune-reponse"
+    echo "La question n'offre aucune réponse à cocher." >&2
+    return 1
+  fi
+  taper_sur "$choix"
+  taper_sur 'serie.valider'
+  sleep 2
+
+  # DEUX SUITES POSSIBLES, ET LA BASE SEULE DÉCIDE : la question est réglée
+  # (verdict + explication), ou il reste un essai.
+  if centre_de 'serie.essaisRestants' >/dev/null 2>&1; then
+    echo '  réponse fausse : il reste un essai.'
+    # LE POINT QUI SE VÉRIFIE ICI ET NULLE PART AILLEURS : l'explication n'est
+    # PAS donnée tant qu'il reste un essai. La donner rendrait le second essai
+    # sans objet.
+    if centre_de 'serie.explication' >/dev/null 2>&1; then
+      capturer "$lot-echec-explication-trop-tot"
+      echo "L'explication est montrée alors qu'il reste un essai." >&2
+      return 1
+    fi
+    capturer_du_lot a3b 'serie-essai-restant'
+    choix="$(premier_choix)"
+    taper_sur "$choix"
+    taper_sur 'serie.valider'
+    sleep 2
+  fi
+
+  if ! centre_de 'serie.verdict' >/dev/null; then
+    capturer "$lot-echec-verdict"
+    echo "La question réglée n'a pas affiché de verdict." >&2
+    return 1
+  fi
+  # CHAQUE EXERCICE S'EXPLIQUE : une question réglée sans explication serait un
+  # manquement à la règle du produit.
+  if ! centre_de 'serie.explication' >/dev/null; then
+    capturer "$lot-echec-sans-explication"
+    echo "Une question réglée n'affiche pas son explication." >&2
+    return 1
+  fi
+  echo '  question réglée : verdict et explication.'
+  # LE RETOUR SE CAPTURE EN CLAIR SEULEMENT, ET CE N'EST PAS UN OUBLI.
+  # Changer de thème recrée l'activité, et la série REPREND là où la base dit
+  # qu'elle en est : sur la question suivante, pas sur le verdict qu'on vient
+  # de lire. Une capture « sombre » du retour montrerait donc autre chose que
+  # son nom. On prend donc le thème sombre juste après, sous le nom de ce qu'il
+  # montre vraiment : la reprise.
+  if [ "$lot" = a3b ]; then
+    capturer "$lot-serie-retour-clair"
+    nuit yes
+    capturer "$lot-serie-reprise-sombre"
+    nuit no
+  fi
+
+  # LA QUESTION SUIVANTE, PUIS LA FIN. Les captures en thème sombre recréent
+  # l'activité : l'écran revient alors sur la question en cours, et le bouton
+  # « Question suivante » n'est plus là — c'est la reprise qui a joué, et c'est
+  # le comportement voulu.
+  if centre_de 'serie.suivant' >/dev/null 2>&1; then
+    taper_sur 'serie.suivant'
+    sleep 2
+  elif centre_de 'serie.consigne' >/dev/null 2>&1; then
+    echo '  la série a repris sur la question en cours.'
+  fi
+  if centre_de 'serie.terminer' >/dev/null 2>&1; then
+    taper_sur 'serie.terminer'
+    sleep 2
+  fi
+  if ! centre_de 'serie.fin' >/dev/null; then
+    capturer "$lot-echec-fin-de-serie"
+    echo "La série ne mène pas à l'écran de fin." >&2
+    return 1
+  fi
+  if ! centre_de 'serie.score' >/dev/null; then
+    capturer "$lot-echec-score"
+    echo "L'écran de fin n'affiche pas de score." >&2
+    return 1
+  fi
+  echo '  écran de fin, avec le score de la base.'
+  capturer_du_lot a3b 'serie-fin'
+  taper_sur 'serie.retourAccueil'
+  if ! centre_de 'enfant.accueil' >/dev/null; then
+    capturer "$lot-echec-retour-apres-serie"
+    echo "La fin de série ne ramène pas à l'accueil de l'élève." >&2
+    return 1
+  fi
+  return 0
+}
+
+echo 'Série du jour…'
 if centre_de 'enfant.commencer' >/dev/null 2>&1; then
   taper_sur 'enfant.commencer'
-else
-  # Rien n'est publié pour ce niveau : on passe par les pastilles « Mes
-  # matières », qui mènent au même écran.
-  echo '  rien de publié aujourd'"'"'hui : on passe par « Mes matières ».'
-  matiere="$(premiere_matiere)"
-  if [ -z "$matiere" ]; then
-    capturer "$lot-echec-aucune-matiere"
-    echo "Aucune matière n'est affichée sur l'accueil de l'élève." >&2
+  if ! centre_de 'serie' >/dev/null; then
+    capturer "$lot-echec-ouverture-serie"
+    echo "« Commencer » n'a pas ouvert de série." >&2
     exit 1
   fi
-  echo "  matière choisie : $matiere"
-  taper_sur "$matiere"
+  echo '  série du jour ouverte.'
+  parcours_de_serie || exit 1
+  serie_vue=oui
+else
+  echo '  rien de publié aujourd'"'"'hui : pas de série du jour à ouvrir.'
 fi
+
+echo 'Choix d'"'"'une matière…'
+matiere="$(premiere_matiere)"
+if [ -z "$matiere" ]; then
+  capturer "$lot-echec-aucune-matiere"
+  echo "Aucune matière n'est affichée sur l'accueil de l'élève." >&2
+  exit 1
+fi
+echo "  matière choisie : $matiere"
+taper_sur "$matiere"
 if ! centre_de 'enfant.choix' >/dev/null; then
   capturer "$lot-echec-choix"
   echo "Le choix d'une matière ne s'ouvre pas." >&2
   exit 1
 fi
 capturer_du_lot a3a 'choix-de-matiere'
-taper_sur 'enfant.choix.fermer'
+capturer_du_lot a3b 'choix-de-matiere'
+
+# OUVRIR UNE SÉRIE DEPUIS LE CHOIX — seulement si une matière est jouable.
+# Une carte vide n'est pas cliquable : la série ne s'ouvre pas, et c'est le bon
+# comportement. On le dit, et on ne le confond pas avec un défaut.
+offre="$(premiere_offre)"
+if [ -n "$offre" ]; then
+  taper_sur "$offre" || true
+  if centre_de 'serie.consigne' >/dev/null 2>&1; then
+    echo "  série ouverte depuis « $offre »."
+    parcours_de_serie || exit 1
+    serie_vue=oui
+  elif centre_de 'erreur' >/dev/null 2>&1; then
+    # LA MATIÈRE EST PROPOSÉE MAIS N'OUVRE RIEN : le dire, et revenir par le
+    # chemin que l'enfant a sous les yeux plutôt que par un retour arrière.
+    echo "  « $offre » est proposée mais n'ouvre aucune question."
+    capturer_du_lot a3b 'serie-sans-question'
+    taper_sur 'serie.retourAccueil'
+  else
+    echo "  « $offre » n'est pas jouable (aucune question publiée à ce niveau)."
+  fi
+fi
+
+# LE TEST DE POSITIONNEMENT EMPRUNTE LE MÊME LECTEUR : s'il est proposé, c'est
+# qu'il existe au moins un `positioning` publié pour ce niveau. On le prend
+# donc comme seconde occasion d'exercer le lecteur.
+if [ "${serie_vue:-non}" != "oui" ] && centre_de 'enfant.positionnement' >/dev/null 2>&1; then
+  taper_sur 'enfant.positionnement'
+  if centre_de 'serie' >/dev/null 2>&1; then
+    echo '  série ouverte depuis le test de positionnement.'
+    parcours_de_serie || exit 1
+    serie_vue=oui
+  fi
+fi
+
+if centre_de 'enfant.choix.fermer' >/dev/null 2>&1; then
+  taper_sur 'enfant.choix.fermer'
+fi
 
 # LE RETOUR ARRIÈRE NE FAIT PAS SORTIR DU MODE ENFANT (ADR 0072, règle 2).
 #
@@ -913,4 +1180,8 @@ echo '  le serveur ne connaît plus ce compte : cascade confirmée.'
 
 adb shell am force-stop "$paquet" >/dev/null 2>&1 || true
 echo ''
+if [ "${serie_vue:-non}" != "oui" ]; then
+  echo "À NOTER : aucun contenu publié au niveau de cet enfant en Recette."
+  echo "Le lecteur d'exercice n'a donc PAS été exercé sur l'appareil."
+fi
 echo 'Recette terminée.'

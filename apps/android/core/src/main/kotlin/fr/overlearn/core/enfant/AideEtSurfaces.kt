@@ -57,12 +57,24 @@ public fun numeroComposable(texte: String): String? =
 public enum class SurfaceEnfant {
     ACCUEIL,
     CHOIX_DE_MATIERE,
+    SERIE,
     AIDE,
     ;
 
     public companion object {
-        public fun depuis(aideOuverte: Boolean, choixOuvert: Boolean): SurfaceEnfant = when {
+        /**
+         * L'AIDE PASSE DEVANT TOUT, y compris devant une série en cours : un
+         * enfant qui a besoin du 119 ne doit pas avoir à finir sa question.
+         *
+         * La série passe devant le choix de matière, parce qu'elle en vient.
+         */
+        public fun depuis(
+            aideOuverte: Boolean,
+            choixOuvert: Boolean,
+            serieOuverte: Boolean = false,
+        ): SurfaceEnfant = when {
             aideOuverte -> AIDE
+            serieOuverte -> SERIE
             choixOuvert -> CHOIX_DE_MATIERE
             else -> ACCUEIL
         }
@@ -92,7 +104,10 @@ public enum class EffetDuRetour {
     public companion object {
         public fun depuis(surface: SurfaceEnfant): EffetDuRetour = when (surface) {
             SurfaceEnfant.ACCUEIL -> METTRE_EN_ARRIERE_PLAN
-            SurfaceEnfant.CHOIX_DE_MATIERE, SurfaceEnfant.AIDE -> REVENIR_A_L_ACCUEIL
+            SurfaceEnfant.CHOIX_DE_MATIERE,
+            SurfaceEnfant.SERIE,
+            SurfaceEnfant.AIDE,
+            -> REVENIR_A_L_ACCUEIL
         }
     }
 }

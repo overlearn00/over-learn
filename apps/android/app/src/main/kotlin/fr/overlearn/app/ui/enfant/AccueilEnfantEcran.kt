@@ -46,6 +46,15 @@ public fun AccueilEnfantEcran(
     niveau: String,
     etat: EtatModeEnfant,
     onEntrainement: (codeDeMatiere: String?) -> Unit,
+    /**
+     * COMMENCER LA SÉRIE DU JOUR, sans repasser par le choix de matière.
+     *
+     * La carte du jour dit déjà quelle matière, combien de questions et combien
+     * de minutes : rouvrir un écran pour faire rechoisir ce qui est écrit
+     * au-dessus serait un geste de plus pour rien. Les pastilles « Mes
+     * matières », elles, mènent bien au choix : là, rien n'est encore décidé.
+     */
+    onCommencerLaSerie: (codeDeMatiere: String?) -> Unit,
     onAide: () -> Unit,
     onSortir: () -> Unit,
 ) {
@@ -81,7 +90,7 @@ public fun AccueilEnfantEcran(
         CarteDuJour(
             duJour = etat.exerciceDuJour,
             nomDeMatiere = etat::nomDeMatiere,
-            onCommencer = onEntrainement,
+            onCommencer = onCommencerLaSerie,
         )
 
         if (etat.matieres.isNotEmpty()) {
