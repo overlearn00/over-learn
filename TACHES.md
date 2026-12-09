@@ -9,6 +9,56 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
 
 ## En cours
 
+- [ ] **Le job `fumee` échoue sur `main`, trois exécutions de suite** (runs
+      48196294533 deux tentatives, 48201028952). `apps/web/e2e-fumee/fumee.spec.ts:193` :
+      le lien « Ajouter un enfant » est introuvable sur `/espace-parent/enfants`,
+      et le message de l'assertion accuse la limite de profils. **Ce n'est pas
+      la limite** : le compte de fumée est créé neuf à chaque exécution, et un
+      compte iOS éphémère créé par le même chemin affichait ce soir « 0 profil
+      sur 2 possibles » — `can_add_child` est donc vrai. La page n'était pas la
+      liste des enfants. Deux pistes non tranchées : la porte du code parental
+      (`openParentSpace` n'attend son titre que trois secondes, et un déploiement
+      Vercel froid peut être plus lent — l'aide rend alors la main en croyant la
+      page ouverte), ou une redirection de `requireOnboardedParent`. **Ce qu'il
+      faut pour trancher** : l'artefact `rapport-fumee` de l'exécution, qui
+      contient la copie de la page (`error-context.md`). Rien dans #41, #47 ni
+      #48 ne touche à `apps/web/` ni à `supabase/` : la cause est antérieure,
+      et le déploiement de #46 à 21 h 28 était vert.
+- [x] 2026-12-09 — **Seconde recette I2 sur simulateur, #41 fusionnée**
+      (`95b3781`). Onze gestes sur onze, trois comptes éphémères tous effacés,
+      suppression du compte depuis l'application éprouvée jusqu'à la cascade :
+      le nettoyage a reçu `{"code":404,"error_code":"user_not_found"}`, preuve
+      que la racine avait disparu. Relevé : `docs/recette-i2-ios-2026-12-09.md`,
+      chaque geste avec attendu, observé et capture, et deux points
+      explicitement **non vérifiés** (contenu de `account_deletion_events`,
+      cascade table par table) faute de la clé du projet.
+- [x] 2026-12-09 — **Les quatre défauts de cette recette, corrigés** (PR #47,
+      `64f91cc`). **D2** : les trois conditions que le client connaît (case,
+      mot recopié à la casse, code bien formé) sont vérifiées **avant**
+      d'ouvrir la boîte iOS — faire confirmer une action déjà condamnée apprend
+      au parent que la confirmation ne veut rien dire, et c'est l'écran que
+      regarde un relecteur de l'App Store (5.1.1(v)). Les gardes de la base ne
+      bougent pas. **D5** : le refus s'affiche **dans la carte**, au-dessus du
+      bouton, par une clé `deletionErrorKey` tenue à part de `errorKey` et qui
+      ne touche pas à `messageTick` ; la zone sensible est tout en bas de
+      Réglages, et un message parti en haut de l'écran n'existe pas. **D6** :
+      `404 user_not_found` au nettoyage se lit comme un succès. **D7** : le
+      script remet le trousseau du simulateur à plat avant d'installer — un
+      jeton laissé par une exécution précédente désarmait la connexion
+      automatique et faisait commencer la recette sur un refus. **Et D1 est
+      expliqué** : le « rien ne se passe » de la première recette était
+      `OL004` (`require_fresh_login(300)`), dont le message partait en haut
+      d'un écran qu'on ne voyait pas ; reproduit ce soir, il s'affiche
+      maintenant à côté du bouton « Me reconnecter maintenant ». Trouvé en
+      éprouvant le lot : fermer l'onglet du terminal envoie `SIGHUP`, que le
+      `trap` ne listait pas — le compte éphémère survivait. `HUP` ajouté, et
+      `RECETTE_COMPTE_A_EFFACER=<uuid>` efface un compte nommé puis s'arrête.
+- [x] 2026-12-09 — **Brief I3 enregistré avant la moindre ligne** (PR #48,
+      `88a53d5`, `docs/brief-i3-ios.md`) : demande d'Ibrahima verbatim,
+      périmètre d'I3 tiré de `docs/plan-ios.md`, et les règles du lot. La
+      session de travail I3 est proposée, pas démarrée : l'application refuse
+      d'ouvrir une session depuis un tour lancé par un événement automatique.
+
 - [x] 2026-12-08 — **I2 lot 3 — C4 et le compte éphémère des recettes iOS**
       (branche `claude/ios-i2-espace-parent-993707`, PR #41, laissée en
       brouillon). (1) **C4 corrigé des DEUX côtés par un seul jeton** :
@@ -1320,7 +1370,7 @@ uppercase`). Elle ne lit ni `fallback.fr.json` ni les migrations
       mécanisme ; (2) fusionner en local, pousser `main` ; (3) fusionner `main`
       dans la branche de la **PR 32** ; (4) la marquer prête → une exécution ;
       (5) fusionner en local
-- [ ] **Avant I3** : PR **B** (`record_attempt` gagne
+- [x] 2026-11-29 (fusionnée, vérifié le 2026-12-09) — **Avant I3** : PR **B** (`record_attempt` gagne
       `p_skip_if_unpublished`) et PR **C** (`start_attempt_session` lit le
       niveau de l'enfant). **PR 34 écrite et auditée le 2026-11-29, BROUILLON,
       EN ATTENTE DE FUSION** : une question dépubliée sous les yeux d'un enfant
