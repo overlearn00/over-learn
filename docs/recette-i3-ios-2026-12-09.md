@@ -11,10 +11,10 @@ inutilisable et la connexion automatique ne s'arme pas).
 - Aucune écriture hors du compte éphémère : pas de migration, pas de `db push`,
   pas d'éditeur SQL (ADR 0064).
 
-| Compte | Identifiant | Enfant | Ce qu'il a servi | Fin de vie |
-| --- | --- | --- | --- | --- |
-| A | `66b3a4a8-237a-4e27-8b82-3e8262040b4d` | Lina, CM1 | gestes 1 à 5 : les états **vides**, l'aide, la porte du code | effacé par le script, en cascade |
-| B | `76ceba2b-7648-4cb9-91fe-4f299752d605` | Noa, Quatrième | gestes 6 à 11 : la série entière et le test de positionnement | effacé par le script, en cascade |
+| Compte | Identifiant                            | Enfant         | Ce qu'il a servi                                              | Fin de vie                       |
+| ------ | -------------------------------------- | -------------- | ------------------------------------------------------------- | -------------------------------- |
+| A      | `66b3a4a8-237a-4e27-8b82-3e8262040b4d` | Lina, CM1      | gestes 1 à 5 : les états **vides**, l'aide, la porte du code  | effacé par le script, en cascade |
+| B      | `76ceba2b-7648-4cb9-91fe-4f299752d605` | Noa, Quatrième | gestes 6 à 11 : la série entière et le test de positionnement | effacé par le script, en cascade |
 
 **Pourquoi deux comptes et deux niveaux.** Le contenu de démonstration de la
 Recette est publié en **Quatrième** et en Troisième ; il n'y a rien en CM1. Un
