@@ -19,7 +19,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(12);
+select plan(13);
 
 -- ------------------------------------------------------------- fixtures
 insert into auth.users (
@@ -38,13 +38,26 @@ insert into auth.users (
 insert into public.themes (slug, label, sort_order, status)
 values ('h1-theme', '{"fr":"Thème du lot H"}', 960, 'published');
 
--- Deux fiches d'image : une publiée, une en brouillon. Tout le lot tient dans
--- la différence entre les deux.
+-- DEUX FICHES D'IMAGE, TOUTES DEUX PUBLIÉES POUR COMMENCER, et c'est la
+-- première leçon de ce fichier.
+--
+-- La base REFUSE de publier un texte dont l'illustration n'est pas publiée
+-- (`content_publish_blocker`, « l'image d'illustration n'est pas publiée »,
+-- OL031). L'état dangereux ne peut donc pas être SEMÉ directement — la première
+-- version de ce test a été rejetée par ce garde-fou, et c'était lui qui avait
+-- raison.
+--
+-- Mais cet état est bel et bien ATTEIGNABLE, par le chemin que prend la vraie
+-- vie : Aïda publie un texte avec son image, puis DÉPUBLIE l'image. Le garde-fou
+-- ne contrôle qu'au moment de publier (`if new.status = 'published'`), et rien
+-- ne protège un texte publié dont l'image recule en brouillon. C'est pour cet
+-- état-là que la jointure filtre sur `m.status`, et c'est ce chemin que la
+-- fixture reproduit, plus bas.
 insert into public.media (id, path, mime_type, byte_size, alt, status) values
   ('00000000-0000-4000-8000-0000000d1b01'::uuid, 'h1/image-publiee.jpg', 'image/jpeg', 2048,
    '{"fr":"Lina au marché, devant l''étal des fruits"}', 'published'),
-  ('00000000-0000-4000-8000-0000000d1b02'::uuid, 'h1/image-brouillon.jpg', 'image/jpeg', 1024,
-   '{"fr":"Une image qu''Aida n''a pas encore validee"}', 'draft');
+  ('00000000-0000-4000-8000-0000000d1b02'::uuid, 'h1/image-depubliee.jpg', 'image/jpeg', 1024,
+   '{"fr":"Une image qu''Aida a retiree apres coup"}', 'published');
 
 insert into public.texts
   (id, slug, subject_code, level_code, theme_slug, title, body, status, media_id)
@@ -53,9 +66,9 @@ values
   ('00000000-0000-4000-8000-0000000d1e01'::uuid, 'h1-texte-avec-image', 'francais', 'cm1',
    'h1-theme', '{"fr":"Avec illustration"}', '{"fr":"Un corps de texte."}', 'published',
    '00000000-0000-4000-8000-0000000d1b01'::uuid),
-  -- 2. publié, image EN BROUILLON : le texte se lit, l'image ne sort pas.
+  -- 2. publié avec son image ; l'image passera en brouillon juste après.
   ('00000000-0000-4000-8000-0000000d1e02'::uuid, 'h1-texte-image-brouillon', 'francais', 'cm1',
-   'h1-theme', '{"fr":"Image non validee"}', '{"fr":"Un autre corps."}', 'published',
+   'h1-theme', '{"fr":"Image retiree apres coup"}', '{"fr":"Un autre corps."}', 'published',
    '00000000-0000-4000-8000-0000000d1b02'::uuid),
   -- 3. publié, SANS image : le repli, et ce n'est pas une erreur.
   ('00000000-0000-4000-8000-0000000d1e03'::uuid, 'h1-texte-sans-image', 'francais', 'cm1',
@@ -71,6 +84,32 @@ values
   ('00000000-0000-4000-8000-0000000d1e05'::uuid, 'h1-texte-plus-tard', 'francais', 'cm1',
    'h1-theme', '{"fr":"Plus tard"}', '{"fr":"Pas encore lisible."}', 'published',
    now() + interval '1 day', '00000000-0000-4000-8000-0000000d1b01'::uuid);
+
+-- AÏDA RETIRE L'IMAGE D'UN TEXTE DÉJÀ PUBLIÉ.
+--
+-- Rien ne l'en empêche, et ce n'est pas un trou : une image peut être retirée
+-- parce qu'elle est fausse, mal créditée ou inadaptée, et il serait pire
+-- d'obliger à dépublier le texte avec elle. C'est précisément pourquoi la
+-- lecture doit filtrer : le texte reste lisible, l'image disparaît.
+update public.media
+   set status = 'draft'
+ where id = '00000000-0000-4000-8000-0000000d1b02'::uuid;
+
+-- LE SEMIS EST VÉRIFIÉ AVANT DE S'APPUYER DESSUS. Si une migration future
+-- interdisait de dépublier une image en service, ce test cesserait de prouver
+-- quoi que ce soit — et il vaut mieux l'apprendre par cette ligne que par un
+-- vert trompeur.
+select ok(
+  exists (
+    select 1
+      from public.texts as t
+      join public.media as m on m.id = t.media_id
+     where t.slug = 'h1-texte-image-brouillon'
+       and t.status = 'published'
+       and m.status = 'draft'
+  ),
+  'L''état dangereux est ATTEIGNABLE : un texte publié dont l''image a été retirée'
+);
 
 -- ====================================================== un parent connecté
 set local role authenticated;
