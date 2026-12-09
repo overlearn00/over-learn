@@ -12,11 +12,11 @@ Parcours de `docs/ios/i2-seconde-recette.md`, rejoué en entier sur une
 Trois comptes éphémères se sont succédé, parce que le parcours ne tient pas dans
 une seule session (voir « Ce que le parcours impose », en bas) :
 
-| Compte | Identifiant | Ce qu'il a servi | Fin de vie |
-|---|---|---|---|
-| A | `1638baf5-66dd-4312-9204-d94976f2e696` | bloqué d'emblée par un trousseau sale (D7) | effacé par le script |
-| B | `e1c18c99-78b1-4213-8ad2-d10697038fbb` | gestes 1, 3, 4, 5, 6, 7, 8, 9, 10, puis 2 | effacé par le script |
-| C | `75abb289-4a43-4b8e-a2c8-bc2e6d8d00f2` | geste 11 (suppression du compte) | **effacé par `delete_account`, depuis l'app** |
+| Compte | Identifiant                            | Ce qu'il a servi                           | Fin de vie                                    |
+| ------ | -------------------------------------- | ------------------------------------------ | --------------------------------------------- |
+| A      | `1638baf5-66dd-4312-9204-d94976f2e696` | bloqué d'emblée par un trousseau sale (D7) | effacé par le script                          |
+| B      | `e1c18c99-78b1-4213-8ad2-d10697038fbb` | gestes 1, 3, 4, 5, 6, 7, 8, 9, 10, puis 2  | effacé par le script                          |
+| C      | `75abb289-4a43-4b8e-a2c8-bc2e6d8d00f2` | geste 11 (suppression du compte)           | **effacé par `delete_account`, depuis l'app** |
 
 ## Les onze gestes
 
@@ -114,11 +114,11 @@ exigée par `require_fresh_login` dans `delete_account`.
 
 ## Défauts ouverts
 
-| # | Gravité | Ce que c'est |
-|---|---|---|
-| **D2** | moyen | La boîte de dialogue iOS de confirmation s'ouvre **avant** que les gardes serveur soient interrogées. Le parent confirme une action qui sera refusée. L'ordre juste : vérifier d'abord, demander confirmation ensuite — ou au moins ne pas présenter la confirmation comme le dernier verrou. |
-| **D5** | mineur | Quand une garde refuse dans la zone sensible, le message (« Le mot saisi ne correspond pas. ») s'affiche **en haut de Réglages**, très loin du formulaire qui l'a provoqué : il faut redescendre pour comprendre. Le message devrait être à côté du champ fautif. |
-| **D6** | moyen (outillage) | `scripts/recette-ios.sh` traite le `404 user_not_found` du nettoyage comme un **échec** et affiche « LE COMPTE ÉPHÉMÈRE N'A PAS ÉTÉ EFFACÉ … À supprimer à la main ». C'est faux et alarmant : c'est le cas normal quand le parcours a supprimé le compte depuis l'app. Le nettoyage doit lire `user_not_found` comme un succès. |
+| #      | Gravité           | Ce que c'est                                                                                                                                                                                                                                                                                                                                                                                           |
+| ------ | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **D2** | moyen             | La boîte de dialogue iOS de confirmation s'ouvre **avant** que les gardes serveur soient interrogées. Le parent confirme une action qui sera refusée. L'ordre juste : vérifier d'abord, demander confirmation ensuite — ou au moins ne pas présenter la confirmation comme le dernier verrou.                                                                                                          |
+| **D5** | mineur            | Quand une garde refuse dans la zone sensible, le message (« Le mot saisi ne correspond pas. ») s'affiche **en haut de Réglages**, très loin du formulaire qui l'a provoqué : il faut redescendre pour comprendre. Le message devrait être à côté du champ fautif.                                                                                                                                      |
+| **D6** | moyen (outillage) | `scripts/recette-ios.sh` traite le `404 user_not_found` du nettoyage comme un **échec** et affiche « LE COMPTE ÉPHÉMÈRE N'A PAS ÉTÉ EFFACÉ … À supprimer à la main ». C'est faux et alarmant : c'est le cas normal quand le parcours a supprimé le compte depuis l'app. Le nettoyage doit lire `user_not_found` comme un succès.                                                                       |
 | **D7** | moyen (outillage) | Un trousseau laissé par une exécution précédente empoisonne la suivante : l'app relit le jeton mort, désarme la connexion automatique (`recette-connexion-auto issue=ignoree detail=session-deja-relue`) et le parcours démarre sur un refus. Il faut `xcrun simctl uninstall fr.overlearn.famille` + `xcrun simctl keychain <appareil> reset` avant chaque passe, ou que le script le fasse lui-même. |
 
 **D3 est retiré** : le champ « Confirmer le code » est bien masqué. Ce qui avait

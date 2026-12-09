@@ -9,13 +9,13 @@ ni de code : ni Ibrahima, ni aucun agent.
 
 ## Ce qui est vérifié, et par quelle preuve
 
-| Point | Résultat | Preuve lue, pas supposée |
-| ----- | -------- | ------------------------ |
-| Connexion automatique de recette | tenue | `recette-connexion-auto issue=armee` → `trousseau-ecriture issue=faite detail=cle=supabase.auth.token octets=1811` → `connexion issue=acceptee` → `etat-connexion issue=connecte` |
-| C3 — « Espace parent » atteignable depuis l'état vide | tenu | bouton présent sur « Ajouter un premier enfant », et il mène à la porte du code (App Store 5.1.1(v)) |
-| C1 / C2 — porte du code | tenus | pavé numérique, aucune barre de remplissage automatique, aucune bannière « enregistrer le mot de passe », et **le chiffre arrive bien dans le champ** (un point s'affiche) — le doute ancien est levé |
-| « Code oublié » | tenu | `reset_parent_pin` dans la fenêtre de 300 s ouvre l'espace parent avec « Nouveau code parental enregistré. » |
-| Le compte a bien disparu de la base | tenu | l'application, **jeton valide en main**, reçoit `P0002 Compte parent introuvable.` de `account_state()` ; et une tentative de connexion sur l'adresse rend `invalid_credentials` |
+| Point                                                 | Résultat | Preuve lue, pas supposée                                                                                                                                                                              |
+| ----------------------------------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Connexion automatique de recette                      | tenue    | `recette-connexion-auto issue=armee` → `trousseau-ecriture issue=faite detail=cle=supabase.auth.token octets=1811` → `connexion issue=acceptee` → `etat-connexion issue=connecte`                     |
+| C3 — « Espace parent » atteignable depuis l'état vide | tenu     | bouton présent sur « Ajouter un premier enfant », et il mène à la porte du code (App Store 5.1.1(v))                                                                                                  |
+| C1 / C2 — porte du code                               | tenus    | pavé numérique, aucune barre de remplissage automatique, aucune bannière « enregistrer le mot de passe », et **le chiffre arrive bien dans le champ** (un point s'affiche) — le doute ancien est levé |
+| « Code oublié »                                       | tenu     | `reset_parent_pin` dans la fenêtre de 300 s ouvre l'espace parent avec « Nouveau code parental enregistré. »                                                                                          |
+| Le compte a bien disparu de la base                   | tenu     | l'application, **jeton valide en main**, reçoit `P0002 Compte parent introuvable.` de `account_state()` ; et une tentative de connexion sur l'adresse rend `invalid_credentials`                      |
 
 ## Défauts relevés
 
