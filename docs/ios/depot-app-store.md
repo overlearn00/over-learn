@@ -456,3 +456,40 @@ Le seul cas limite est la **lecture à voix haute**. `SpeechReader` emploie
 confusion avec `SFSpeechRecognizer`, qui écoute et qui exige
 `NSSpeechRecognitionUsageDescription`, est fréquente, et c'est pourquoi elle est
 écrite ici plutôt que redécouverte au dépôt.
+
+## 9. L'iPad, regardé comme le ferait un relecteur
+
+`TARGETED_DEVICE_FAMILY: '1,2'` (ADR 0047) n'est pas une case à cocher : un
+relecteur d'Apple ouvrira l'application sur iPad, et « application
+manifestement non pensée pour l'iPad » est un motif de rejet courant. Les
+captures du 13 pouces ont donc été regardées une par une, et pas seulement
+comptées.
+
+**Verdict : la mise en page tient.** Ce n'est pas un iPhone étiré.
+
+| Ce qu'on redoute sur une grande dalle | Ce que montrent les captures                                                    |
+| ------------------------------------- | ------------------------------------------------------------------------------- |
+| Une colonne de texte large de l'écran | ~375 pt de contenu, soit **50 caractères** par ligne — sous les 65 de la charte |
+| Des cartes étirées                    | Cartes et boutons à la largeur de la colonne, centrés                           |
+| Un bouton perdu au milieu d'un vide   | Un seul accent corail, au même endroit que sur iPhone                           |
+| Un lecteur à 140 caractères           | Le lecteur est la capture `fiche-5` : deux paragraphes, lignes courtes          |
+
+Ce n'est pas un hasard : `ChildScaffold` borne la colonne à
+`OverLearnComponent.childMeasure` (26 rem, soit 416 pt) et la centre, et les
+écrans du parent font de même avec `formMeasure`. Le token le disait déjà —
+« borner la colonne du mode enfant pour que l'écran large reste la maquette
+téléphone centrée ».
+
+**La réserve, dite plutôt que tue.** Sur 13 pouces, le tiers bas de l'écran est
+vide quand le contenu est court, et la colonne reste large d'un téléphone. C'est
+lisible et cohérent, mais c'est sobre : une fiche App Store faite de ces
+captures montrera beaucoup de fond. Deux façons d'y répondre, et ce sont des
+choix de mise en page, pas des défauts :
+
+- laisser ainsi, ce qui est défendable pour une application de lecture destinée
+  à des enfants dys — la colonne étroite EST la fonctionnalité ;
+- centrer verticalement le contenu court sur grand écran, ce qui se décide avec
+  Aïda et se fait en une passe, hors I7.
+
+Aucune de ces deux options ne bloque le dépôt. Elles sont écrites ici pour que
+le choix soit fait avant la fiche, et non découvert dessus.
