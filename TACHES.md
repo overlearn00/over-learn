@@ -9,6 +9,28 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
 
 ## En cours
 
+- [x] **A4 Android — l'onglet Cours** (fait le 2026-12-09) (branche
+      `claude/android-a3b-lecteur`, PR #66, brief recopié dans
+      `docs/brief-a4-android.md`). Bibliothèque, filtres, et un seul lecteur
+      paginé pour les textes et les leçons. Kotlin ne découpe aucun texte en
+      pages, ne compte aucune page lue et ne borne aucun réglage de confort :
+      `child_library`, `resume_reading`, `resource_pages`,
+      `record_reading_progress` et `set_reading_preferences` portent tout.
+      **Le lot a trouvé un défaut que l'audit n'avait pas vu** : le lecteur
+      échouait sur toutes les ressources, et les tests `:core` passaient parce
+      qu'ils encodaient la forme supposée au lieu de celle que la fonction SQL
+      rend — `heading` et `body` sont des chaînes, la cascade de langue étant
+      faite en SQL (on ne peut pas paginer d'abord et choisir la langue après).
+      Les décodeurs voisins, relus dans la foulée, en ont livré deux autres,
+      dont un qui aurait disparu en silence (`resume_reading` ne rend pas
+      `level_code`, et une reprise absente n'est pas une erreur affichée). Les
+      tests portent désormais le JSON brut.
+      **Les licences suivent les polices dans l'APK** : les quatre textes OFL en
+      `res/raw`, un écran de l'espace parent qui les affiche comme sur iOS, et
+      un test qui échoue si l'un manque, est vide ou n'est pas l'OFL. Un fichier
+      Markdown dans le dépôt ne suit pas une copie distribuée.
+      Recette réelle sur émulateur, enfant en Quatrième, 23 captures.
+
 - [x] **I5 iOS — progression, badges et avatar** (fait le 2026-12-09) (branche
       `feat/i5-progression`, PR #65, brief recopié dans `docs/brief-i5-ios.md`).
       Progression (`child_metrics`, « À revoir »), badges, éditeur et rendu de
