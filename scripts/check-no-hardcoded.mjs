@@ -57,6 +57,12 @@ const ALLOWED_PATHS = [
   // fichier de tokens LUI-MÊME — c'est-à-dire la source légitime de toutes les
   // couleurs — et échouerait sur six cents `Color(0x…)`.
   'apps/android/app/src/main/kotlin/fr/overlearn/app/tokens/Tokens.kt',
+  // Le même fichier, côté Swift : `Tokens.swift` est GÉNÉRÉ depuis
+  // `packages/design-tokens/tokens.json` (`pnpm tokens`). C'est la source
+  // légitime de toutes les couleurs de l'application — la juger reviendrait à
+  // interdire la palette elle-même. `check-ios-keys.mjs` l'écarte déjà pour la
+  // même raison.
+  'apps/ios/OverlearnKit/Sources/OverlearnKit/Tokens/Tokens.swift',
 ];
 
 /** Le seul fichier où now() est légitime dans un calcul : la définition d'app_now. */
@@ -295,6 +301,61 @@ const RULES = [
       /absolutePadding|Alignment\.Absolute|AbsoluteAlignment|absoluteOffset|\bpaddingFrom\b.*(?:Left|Right)/,
     message:
       'propriété physique (gauche/droite absolue) — employer la version logique (start / end), sinon la mise en page casse en RTL (arabe)',
+  },
+  // ---------------------------------------------------------------------------
+  // LES MÊMES RÈGLES, EN SWIFT (I6).
+  //
+  // Le commentaire ci-dessus disait « aucun `.swift` ne l'est encore » : c'est
+  // réparé ici. iOS est le client le plus avancé, et il était le seul sans
+  // barrière de charte — les tokens tenaient tout seuls, par discipline.
+  //
+  // Les motifs sont ceux de SwiftUI : `Color(red:…)` et `Color(.sRGB…)` pour
+  // une couleur fabriquée, `.italic()` et `.textCase(.uppercase)` pour la
+  // lisibilité, `.leading`/`.trailing` étant déjà LOGIQUES en SwiftUI, ce sont
+  // `.leftMirrored`, `UIRectEdge.left` et consorts qui cassent en RTL.
+  //
+  // CE QU'ELLES NE VOIENT PAS : un texte d'interface en dur. Il est tenu par
+  // `check-ios-keys.mjs`, qui part des SITES D'APPEL du traducteur — une
+  // barrière de motif, elle, se déclencherait sur les clés de `ui_strings`.
+  {
+    id: 'couleur-en-dur-swift',
+    extensions: ['.swift'],
+    // `Color(.displayP3…)`, `Color(red:…)`, `UIColor(red:…)` et `#rrggbb` dans
+    // une chaîne. `Color("nom")` n'est pas visé : c'est un jeu de couleurs du
+    // catalogue, et il n'y en a pas dans ce projet.
+    pattern:
+      /Color\(\s*(?:red|white)\s*:|Color\(\s*\.(?:sRGB|displayP3)|UIColor\(\s*(?:red|white)\s*:|#[0-9a-fA-F]{6}\b/,
+    message:
+      'couleur écrite en dur dans du Swift — lire un token sémantique (OverLearnTheme.color)',
+  },
+  {
+    id: 'taille-en-dur-swift',
+    extensions: ['.swift'],
+    // `.font(.system(size: 17))` et les polices nommées à la main. Les nombres
+    // d'espacement ne sont pas visés : `padding(12)` est rare et déjà couvert
+    // par la revue, tandis qu'un faux positif sur un `frame(width: 0)` de
+    // gabarit rendrait la barrière insupportable.
+    pattern: /\.system\(\s*size:\s*\d|Font\.custom\(|\.font\(\s*\.custom\(/,
+    message:
+      'taille ou police écrite en dur — lire un token de typographie (Font.overlearn…), qui porte aussi Dynamic Type',
+  },
+  {
+    id: 'lisibilite-dys-swift',
+    extensions: ['.swift'],
+    pattern:
+      /\.italic\(\)|\.fontWeight\(\s*\.black\s*\)|\.textCase\(\s*\.uppercase\s*\)|\.uppercased\(\)|TextAlignment\.justified|\.multilineTextAlignment\(\s*\.justified/,
+    message:
+      'règle dys de la charte : ni texte justifié, ni italique, ni capitales (charte v2, « à éviter »)',
+  },
+  {
+    id: 'propriete-physique-swift',
+    extensions: ['.swift'],
+    // `.leading` et `.trailing` suivent la direction d'écriture : ils sont
+    // BONS. Ce sont les variantes absolues qui cassent en arabe.
+    pattern:
+      /Edge\.Set\(\s*\.(?:left|right)|\.padding\(\s*\.(?:left|right)\b|UIRectEdge\.(?:left|right)|\.leftMirrored|\.rightMirrored/,
+    message:
+      'propriété physique (gauche/droite) — employer la version logique (leading / trailing), sinon la mise en page casse en RTL (arabe)',
   },
   {
     id: 'cle-secrete-exposee',

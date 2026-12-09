@@ -665,6 +665,80 @@ Ce que le portage doit résoudre, par ordre de risque :
 9. **Le détour `/enfant/entrer`** disparaît sur iOS (une vue peut écrire un
    drapeau). À ne pas reproduire par mimétisme.
 
+## 6 bis. Relevé d'I6 — la relecture écran par écran, le 2026-12-09
+
+I6 a relu ce document contre le code livré, écran par écran, sur ses trois
+contrats : **mêmes fonctions SQL**, **mêmes clés `ui_strings`**, **aucun cache
+métier**. Voici tout ce qui s'écartait, et ce qu'il en a été fait. Un écart non
+réparé est une décision écrite, avec sa raison — jamais un oubli silencieux.
+
+### Réparé en I6
+
+| Écart                                   | Ce qui manquait                                                                                           | Ce qui est livré                                                                                                                                                                        |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| « Reprendre » sur l'accueil             | la section n'existait pas : `resume_reading` n'était appelée par personne                                 | section lue à chaque affichage, ordre et longueur décidés en base (`app_setting_int('resume_reading_count', 3)`), état vide dit en mots                                                 |
+| « Relire le texte » depuis une question | le web l'offre, iOS non : un enfant bloqué ne pouvait pas revoir le texte                                 | le lecteur s'ouvre **devant** la série (qui ne bouge pas) et son action principale devient « Revenir aux questions » ; un texte dépublié depuis dit pourquoi, avec le retour            |
+| Les badges gagnés en fin de série       | l'écran de fin n'en parlait pas                                                                           | lus dans `student_badges` **bornés par `attempt_sessions.started_at`** : « à l'instant » est la réponse de la base, pas l'horloge de l'appareil. Une lecture en échec reste silencieuse |
+| Les réglages de l'enfant                | `/enfant/reglages` n'avait pas d'équivalent : thème et confort n'étaient atteignables que dans le lecteur | `ChildSettingsView`, accessible sans le code parental, avec **le même** panneau de confort que le lecteur (un seul composant) et une phrase d'exemple rendue aux réglages en cours      |
+
+### Vérifié, et conforme
+
+- **Aucun cache métier.** Chaque écran relit la base à l'affichage (`.task`), y
+  compris les nouvelles sections. Seuls les **textes** (`ui_strings`) et les
+  **tokens** sont gardés, comme le web qui met tout le côté famille en
+  `force-dynamic`.
+- **Dynamic Type** agit partout : les tailles passent par
+  `OverLearnTextSize.relativeTo`, jamais par un nombre de points écrit dans une
+  vue. Le confort de lecture de l'enfant **multiplie** ce token sans le
+  remplacer, donc les deux réglages s'ajoutent.
+- **Cibles tactiles** : 48 pt pour un bouton (`OverLearnSize.control`), 44 pt
+  minimum pour une pastille — jamais une valeur en dur.
+- **Icônes** : toutes `accessibilityHidden(true)` et accompagnées d'un mot. Une
+  icône seule ne porte aucune information nulle part.
+- **Aucun geste sans bouton** : pas un seul `onTapGesture` dans
+  `apps/ios/Overlearn`, donc tout est atteignable au clavier externe et annoncé
+  par VoiceOver comme un bouton.
+
+### Écarts assumés, qui restent
+
+1. **Pas de barre d'onglets ni de lien d'évitement.** Le web a quatre onglets
+   (`nav.tab.home/exercises/courses/progress`, `nav.tabs.label`) et un
+   `common.skipToContent`. iOS navigue depuis l'accueil, où chaque destination a
+   son bouton. C'est une différence de **chrome**, pas d'accès : aucun écran du
+   web n'est inatteignable sur iOS. Le lien d'évitement, lui, n'a pas de sens
+   ici — VoiceOver saute d'élément en élément, et il n'y a pas d'en-tête à
+   traverser.
+2. **`children_for_device` ne rend pas l'avatar**, donc les cartes de l'espace
+   parent montrent un rond tokenisé là où le web dessine l'avatar. Le corriger
+   demande une migration (PR J, `logique-a-deplacer.md`), et une migration est
+   hors lot (ADR 0064).
+3. **`packages/avatar/shapes.json` n'existe toujours pas** : la géométrie est
+   écrite deux fois (point dur n° 1 ci-dessus). Rien de neuf en I6 : la dette
+   est connue, bornée par la barrière de vocabulaire, et elle coûte une tâche
+   entière.
+4. **Les noms de clés du confort de lecture diffèrent** : le web parle de
+   `reading.size.*`, iOS réemploie ces mêmes clés pour les boutons « − » et
+   « + » de l'interligne et de l'espacement des lettres. Les textes sont justes
+   (« Plus petit », « Plus grand »), mais une clé nommée `size` qui sert à
+   l'interligne se relira mal dans deux ans. À renommer quand la base pourra
+   recevoir trois clés neuves ; aucun effet visible aujourd'hui.
+5. **`record_avatar_reply` n'est appelée par personne**, ni sur le web ni sur
+   iOS : vérifié en I5. Son absence côté iOS n'est donc **pas** un écart de
+   parité, et l'écrire serait livrer une fonction que personne n'emploie.
+6. **Pas de message propre quand le réseau manque.** Une panne tombe sur
+   `error.generic`. La clé n'existe pas en base, et seule la base peut la créer
+   (`error.offline` proposée) : voir `depot-app-store.md`, § 5.
+
+### Barrières ajoutées par I6
+
+`scripts/check-no-hardcoded.mjs` ne lisait **aucun** fichier `.swift` : les
+quatre règles de la charte (couleur en dur, taille en dur, règles dys, propriété
+physique) existaient pour le TypeScript et le Kotlin, pas pour le client le plus
+avancé. Elles sont posées, et la barrière passe de 419 à **512 fichiers
+contrôlés**. Deux exceptions, écrites avec leur raison : `Tokens.swift` (généré,
+c'est la palette elle-même) et un test qui fabriquait un nom d'hôte en
+capitales, réécrit en toutes lettres.
+
 ## 7. Les décisions prises par la phase I0
 
 | ADR                                                                   | Décision                                                |

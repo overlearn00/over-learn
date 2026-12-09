@@ -242,13 +242,19 @@
             childId.hasPrefix("1") ? 3 : 0
         }
 
-        func schoolLevels() async throws -> [SchoolLevel] {
-            [
-                SchoolLevel(code: "cm1", label: ["fr": "CM1"]),
-                SchoolLevel(code: "cm2", label: ["fr": "CM2"]),
-                SchoolLevel(code: "6e", label: ["fr": "Sixième"]),
-            ]
+        /// Les niveaux que l'imitation connaît, avec leur étiquette telle que
+        /// la base la rendrait.
+        private static let niveaux: [SchoolLevel] = [
+            SchoolLevel(code: "cm1", label: ["fr": "CM1"]),
+            SchoolLevel(code: "cm2", label: ["fr": "CM2"]),
+            SchoolLevel(code: "6e", label: ["fr": "Sixième"]),
+        ]
+
+        private static func etiquetteDeNiveau(_ code: String) -> LocalisedText {
+            niveaux.first { $0.code == code }?.label ?? ["fr": code]
         }
+
+        func schoolLevels() async throws -> [SchoolLevel] { Self.niveaux }
 
         func languages() async throws -> [AppLanguage] {
             [
@@ -315,7 +321,12 @@
                 profiles.append(
                     ChildProfile(
                         id: id, firstName: firstName, levelCode: levelCode,
-                        levelLabel: ["fr": levelCode.uppercased()]))
+                        // L'ÉTIQUETTE VIENT DE LA LISTE DES NIVEAUX, comme en
+                        // base : fabriquer « CM1 » en mettant « cm1 » en
+                        // capitales donnerait « 6E » pour « 6e », et la charte
+                        // dys écarte les capitales. Un niveau inconnu garde son
+                        // code plutôt que d'inventer un libellé.
+                        levelLabel: Self.etiquetteDeNiveau(levelCode)))
             }
             return id
         }

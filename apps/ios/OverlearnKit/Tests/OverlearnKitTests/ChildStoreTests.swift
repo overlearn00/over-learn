@@ -377,6 +377,33 @@ struct ChildStoreTests {
         #expect(store.errorKey == nil)
     }
 
+    @Test("UN PROFIL SUPPRIMÉ EN PLEINE SÉANCE renvoie à « qui joue ? »")
+    func homeChildGoneDuringSession() async {
+        // Le cas que personne ne regarde : l'enfant lit tranquillement, le
+        // parent supprime le profil depuis un autre appareil, et l'accueil se
+        // recharge. `resume_reading` lève OL010 comme toutes les fonctions de
+        // l'enfant, et l'écran ne doit PAS afficher « réessayez » sur un profil
+        // qui n'existe plus — il doit rendre la main au choix du joueur.
+        let gateway = FakeChildGateway()
+        gateway.failure = OverlearnRequestFailure(errorKey: "error.OL010")
+        let store = store(gateway)
+        await store.loadHome()
+        #expect(store.errorKey == "error.OL010")
+        #expect(store.childIsGone)
+    }
+
+    @Test("une panne de réseau sur l'accueil se DIT, et ne vide pas l'écran en silence")
+    func homeNetworkFailureSpeaks() async {
+        let gateway = FakeChildGateway()
+        gateway.failure = OverlearnRequestFailure(errorKey: "error.generic")
+        let store = store(gateway)
+        await store.loadHome()
+        #expect(store.errorKey == "error.generic")
+        // Et ce n'est PAS lu comme un profil perdu : une coupure de réseau ne
+        // doit jamais faire sortir un enfant de son profil.
+        #expect(store.childIsGone == false)
+    }
+
     // ---------------------------------------------------------- ouvrir une série
 
     @Test("ouvrir une série n'annonce PAS le niveau : la base le lit chez l'enfant")

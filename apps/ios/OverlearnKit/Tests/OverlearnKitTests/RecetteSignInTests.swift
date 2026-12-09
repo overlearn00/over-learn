@@ -124,7 +124,11 @@
         func hostCaseInsensitive() throws {
             let result = verdict(
                 config: try config(),
-                environment: environment(host: "\(attendue.uppercased()).Supabase.CO"))
+                // L'hôte est écrit EN TOUTES LETTRES, et non fabriqué par une
+                // mise en capitales : la barrière « lisibilité dys » refuse
+                // `uppercased()` dans le code applicatif, et un test n'a pas
+                // besoin d'y échapper pour dire la même chose.
+                environment: environment(host: "RECETTE000000000RECET.Supabase.CO"))
             #expect((try? result.get()) != nil)
         }
 
