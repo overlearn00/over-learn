@@ -9,6 +9,22 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
 
 ## En cours
 
+- [x] 2026-12-09 — **A0 Android livré : huit ADR (0067 à 0074) et
+      `docs/android/depart.md`** (plan : `docs/plan-android.md`, brief recopié
+      dans `docs/brief-a0-android.md`). Documentation seule : aucun projet
+      Gradle, aucun SDK, aucun émulateur. Disposition du dépôt (`apps/android` + module `core`, l'équivalent Kotlin d'`OverlearnKit`), `minSdk 26`,
+      `supabase-kt` 3.9.0 avec ses six écarts par rapport à `supabase-swift`,
+      Compose + `ViewModel` + coroutines sans cadre tiers, stockage de session
+      dans le `Keystore`, verrou parental et mode enfant avec les six règles du
+      bouton retour, tests (JUnit 5 + Compose UI), et un job Android sur Linux
+      avec les six points d'accrochage dans `ci.yml`. **Deux écarts assumés par
+      rapport au brief** : `EncryptedSharedPreferences` refusé (déprécié, sans
+      version suivante, et c'est la couche qui porte l'authentification), et
+      pas de signature des drapeaux d'appareil (ADR 0050 l'a refusée avec un
+      argument qui vaut ici). **Trois questions pour Ibrahima** : le marqueur de
+      CI ne peut pas accueillir le job Android sans amender l'ADR 0056 ; les
+      barrières « rien en dur » ne couvrent ni `.kt` **ni `.swift`** ; et les
+      App Links demandent un `assetlinks.json` sur le domaine.
 - [x] 2026-12-09 — **`fumee` était rouge depuis cinq exécutions, et le défaut
       était dans le test** (PR #50, `7a2e732` ; exécution de recette
       48208298873 **verte, `fumee` comprise**). Le message accusait la limite de
