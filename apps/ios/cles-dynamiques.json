@@ -37,6 +37,35 @@
         "incomplete",
         "none"
       ]
+    },
+    {
+      "prefixe": "resource.type.",
+      "fabriquePar": "ResourceType.labelKey",
+      "pourquoi": "Les deux types de ressource de lecture de la base (resource_type) : un texte thematique et une lecon. Ecrits ici parce qu'ils vivent en base, et non dans le code Swift.",
+      "valeurs": [
+        "text",
+        "lesson"
+      ]
+    },
+    {
+      "prefixe": "reading.font.",
+      "fabriquePar": "ReadingFont.labelKey",
+      "pourquoi": "Les trois polices de lecture proposees a l'enfant. La liste autorisee est tenue par set_reading_preferences (ADR 0059) : elle vit en base, et cette enumeration la suit.",
+      "valeurs": [
+        "lexend",
+        "atkinson",
+        "opendyslexic"
+      ]
+    },
+    {
+      "prefixe": "lesson.kind.",
+      "fabriquePar": "ReadingView, depuis ResourcePage.kind",
+      "pourquoi": "L'etiquette d'une section de lecon, rendue par resource_pages : la valeur vient de la base, donc aucun litteral ne peut etre ecrit dans l'ecran. Les trois valeurs possibles sont celles du contenu d'Aida, et le web construit la meme cle (components/reading-screen.tsx, sectionKinds).",
+      "valeurs": [
+        "notion",
+        "exemple",
+        "astuce"
+      ]
     }
   ],
   "pasDesCles": [
@@ -87,6 +116,10 @@
     {
       "valeur": "publishableKeyKey",
       "pourquoi": "Nom d'une entree de l'Info.plist (la cle publiable) dans Config.swift, pas un texte d'interface."
+    },
+    {
+      "valeur": "children.reading_preferences",
+      "pourquoi": "Nom d'appel ecrit dans le journal de diagnostic de ReadingStore (la lecture de la colonne reading_preferences de la table children), pas un texte d'interface."
     }
   ],
   "indirections": [

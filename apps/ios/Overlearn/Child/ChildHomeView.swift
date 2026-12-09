@@ -19,6 +19,10 @@ struct ChildModeView: View {
     let store: ChildStore
     let translations: TranslationStore
     let exitChildMode: () -> Void
+    /// Fabrique le modèle de lecture. Il est fourni par l'écran qui tient la
+    /// passerelle, pour la même raison que `ChildStore` l'est : un écran ne
+    /// construit pas une passerelle, il reçoit celle de la session.
+    let makeReadingStore: () -> ReadingStore?
     /**
      L'AIDE EST OUVERTE, OU ELLE NE L'EST PAS — et c'est le seul état de vue
      de tout le mode enfant.
@@ -29,6 +33,11 @@ struct ChildModeView: View {
      réseau qui vient d'échouer.
      */
     @State private var showsHelp = false
+    /// Le modèle de lecture, `nil` hors de l'onglet « Cours ». Il n'est pas
+    /// dans `ChildStore` pour la même raison que l'aide : la lecture est une
+    /// surface à part, avec ses propres lectures, et l'entraînement n'a pas à
+    /// porter son état.
+    @State private var reading: ReadingStore?
     /// Le profil a disparu depuis que cet appareil l'a choisi : on retourne à
     /// « qui joue ? ». Ce n'est pas une règle, c'est une navigation.
     let childIsGone: () -> Void
@@ -43,15 +52,41 @@ struct ChildModeView: View {
                 PracticeView(store: store, translations: translations)
             } else if store.showsChooser {
                 PracticeChooserView(store: store, translations: translations)
+            } else if let reading {
+                /*
+                  L'ONGLET « COURS », ET SON LECTEUR.
+
+                  Le modèle de lecture est fabriqué en ENTRANT dans l'onglet et
+                  jeté en sortant, comme `ChildStore` l'est pour le mode enfant :
+                  une leçon dépubliée dans la journée ne doit pas rester
+                  ouvrable parce qu'un écran la gardait en mémoire.
+                */
+                if let opened = reading.reading {
+                    ReadingView(
+                        reading: reading, opened: opened, translations: translations,
+                        subjectName: subjectName(opened.entry.subjectCode))
+                } else {
+                    CoursesView(
+                        reading: reading, child: store, translations: translations,
+                        close: { self.reading = nil })
+                }
             } else {
                 ChildHomeView(
                     store: store, translations: translations, exitChildMode: exitChildMode,
-                    openHelp: { showsHelp = true })
+                    openHelp: { showsHelp = true },
+                    openCourses: { reading = makeReadingStore() })
             }
         }
         .onChange(of: store.childIsGone) { _, parti in
             if parti { childIsGone() }
         }
+    }
+
+    /// Le nom de la matière d'une ressource, par son code. Les matières sont
+    /// déjà lues par l'accueil : les redemander ici doublerait un appel pour
+    /// afficher le même mot.
+    private func subjectName(_ code: String) -> String {
+        store.subjects.first { $0.code == code }?.name(translations.translator.locale) ?? ""
     }
 }
 
@@ -83,6 +118,10 @@ struct ChildHomeView: View {
     let translations: TranslationStore
     let exitChildMode: () -> Void
     let openHelp: () -> Void
+    /// Ouvrir l'onglet « Cours ». Le web porte un vrai onglet en bas d'écran ;
+    /// iOS n'en a pas encore, et l'entrée est donc un bouton de l'accueil
+    /// (parité d'ACCÈS, pas de chrome : voir `docs/ios/parite.md`).
+    let openCourses: () -> Void
 
     @Environment(\.colorScheme) private var scheme
 
@@ -126,6 +165,18 @@ struct ChildHomeView: View {
               au même endroit que sur le web. Au contour, comme la sortie :
               l'accent de l'écran appartient à la série du jour.
             */
+            /*
+              « COURS » : les textes et les leçons de son niveau.
+
+              Au contour, comme l'aide et la sortie : l'accent corail de cet
+              écran appartient à la série du jour, et lui seul fait avancer.
+            */
+            Button(action: openCourses) {
+                Text(translator("courses.title"))
+            }
+            .buttonStyle(SecondaryButtonStyle(scheme: scheme))
+            .accessibilityIdentifier("bouton-cours")
+
             Button(action: openHelp) {
                 Text(translator("help.menu"))
             }

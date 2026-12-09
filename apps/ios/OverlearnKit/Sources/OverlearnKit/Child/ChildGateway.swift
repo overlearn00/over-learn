@@ -67,7 +67,52 @@ public protocol ChildGateway: Sendable {
     /// Les chiffres de la série qui vient de finir, comptés par question.
     func metrics(childId: String, sessionId: String?) async throws -> ChildMetrics
 
+    // -------------------------------------------------------------- lecture
+    /**
+     LA BIBLIOTHÈQUE DE L'ÉLÈVE : textes thématiques ET leçons, en une liste.
+
+     `child_library` rend la liste ET l'avancement, et c'est elle qui trie.
+     Deux lectures séparées obligeraient chaque client à fusionner à sa façon,
+     et « 3 pages lues sur 5 » ne voudrait pas dire la même chose sur le
+     téléphone du frère et sur l'ordinateur familial.
+     */
+    func library(
+        childId: String, type: ResourceType?, subjectCode: String?, locale: OverlearnLocale
+    ) async throws -> [LibraryEntry]
+    /**
+     LES PAGES D'UNE RESSOURCE, DÉCOUPÉES PAR LA BASE.
+
+     Le découpage n'est pas de la mise en page égarée au mauvais endroit : le
+     numéro de page est ENREGISTRÉ avec l'avancement, et les trois clients
+     doivent découper à l'identique — sinon « page 2 sur 3 » ne désigne pas le
+     même passage d'un appareil à l'autre, et l'enfant qui reprend ne retrouve
+     pas où il en était.
+     */
+    func resourcePages(
+        type: ResourceType, resourceId: String, locale: OverlearnLocale
+    ) async throws -> [ResourcePage]
+    /// Le confort de lecture enregistré pour cet enfant. La RLS vérifie la
+    /// filiation : la ligne d'un enfant d'un autre compte n'est pas rendue.
+    func readingPreferences(childId: String) async throws -> ReadingPreferences
+
     // ------------------------------------------------------------ écritures
+    /**
+     NOTER UNE PAGE LUE.
+
+     Tout le travail est en base : `record_reading_progress` vérifie la
+     filiation, compte les pages À PARTIR DE LA RESSOURCE (jamais à partir de
+     ce que dit le client), refuse une page hors de la ressource et pose les
+     dates sur l'heure applicative.
+     */
+    func recordReadingProgress(
+        childId: String, type: ResourceType, resourceId: String, page: Int,
+        locale: OverlearnLocale
+    ) async throws
+    /// Enregistre le confort de lecture. Les bornes et la liste des polices
+    /// sont tenues par `set_reading_preferences` (ADR 0059) : un réglage hors
+    /// bornes est RAMENÉ par la base, pas refusé par l'écran.
+    func saveReadingPreferences(childId: String, preferences: ReadingPreferences) async throws
+
     /// Ouvre une série. Le NIVEAU vient de l'enfant, en base : on ne l'annonce
     /// pas (OL069 refuserait un désaccord).
     func startSession(childId: String, kind: AttemptSessionKind, subjectCode: String?)
@@ -363,6 +408,132 @@ public final class SupabaseChildGateway: ChildGateway {
         */
         let _: String? = try await rpcValue(
             "end_attempt_session", EndParams(p_session_id: id, p_result: [:]),
+            as: String?.self)
+    }
+
+    // -------------------------------------------------------------- lecture
+
+    private struct LibraryParams: Encodable, Sendable {
+        let p_child_id: String
+        let p_lang: String
+        let p_resource_type: String?
+        let p_subject_code: String?
+    }
+
+    public func library(
+        childId: String, type: ResourceType?, subjectCode: String?, locale: OverlearnLocale
+    ) async throws -> [LibraryEntry] {
+        /*
+          LES FILTRES PARTENT EN ARGUMENTS, et la base filtre.
+
+          `child_library` accepte un type et une matière, et c'est elle qui
+          compose la liste des deux tables. Filtrer après coup, sur l'appareil,
+          reviendrait à transporter la bibliothèque entière pour en jeter la
+          moitié — et à trier deux fois, une fois bien et une fois autrement.
+        */
+        let rows: [LibraryRow] = try await rpcValue(
+            "child_library",
+            LibraryParams(
+                p_child_id: childId, p_lang: locale.rawValue,
+                p_resource_type: type?.rawValue, p_subject_code: subjectCode))
+        // Une entrée qu'on ne sait pas montrer disparaît de la liste ; elle ne
+        // fabrique pas une ligne vide (voir `LibraryRow.localised`).
+        return rows.compactMap { $0.localised(locale) }
+    }
+
+    private struct PagesParams: Encodable, Sendable {
+        let p_resource_type: String
+        let p_resource_id: String
+        let p_lang: String
+    }
+
+    public func resourcePages(
+        type: ResourceType, resourceId: String, locale: OverlearnLocale
+    ) async throws -> [ResourcePage] {
+        let rows: [ResourcePageRow] = try await rpcValue(
+            "resource_pages",
+            PagesParams(
+                p_resource_type: type.rawValue, p_resource_id: resourceId,
+                p_lang: locale.rawValue))
+        return rows.map { $0.localised(locale) }
+    }
+
+    public func readingPreferences(childId: String) async throws -> ReadingPreferences {
+        let client = try await authorised()
+        do {
+            /*
+              UNE COLONNE, ET RIEN D'AUTRE.
+
+              La sélection ne demande que `reading_preferences` : cet écran n'a
+              pas besoin du prénom ni du niveau, et ne doit donc pas les
+              rapporter. La RLS vérifie la filiation ; `maybeSingle` rend
+              l'absence sans erreur, et le lecteur part alors sur les défauts.
+            */
+            /*
+              UN TABLEAU, PAS UNE LIGNE : sans `single()`, PostgREST répond une
+              liste. La décoder comme une ligne optionnelle échouerait sur une
+              lecture réussie — et l'enfant lirait avec les réglages d'usine
+              sans qu'on sache pourquoi.
+            */
+            let response: PostgrestResponse<[ReadingPreferencesRow]> =
+                try await client
+                .from("children")
+                .select("reading_preferences")
+                .eq("id", value: childId)
+                .limit(1)
+                .execute()
+            return response.value.first?.preferences ?? .fallback
+        } catch let failure as OverlearnRequestFailure {
+            throw failure
+        } catch {
+            throw OverlearnRequestFailure(postgrest: error)
+        }
+    }
+
+    private struct ProgressParams: Encodable, Sendable {
+        let p_child_id: String
+        let p_resource_type: String
+        let p_resource_id: String
+        let p_page: Int
+        let p_lang: String
+    }
+
+    public func recordReadingProgress(
+        childId: String, type: ResourceType, resourceId: String, page: Int,
+        locale: OverlearnLocale
+    ) async throws {
+        let _: String? = try await rpcValue(
+            "record_reading_progress",
+            ProgressParams(
+                p_child_id: childId, p_resource_type: type.rawValue,
+                p_resource_id: resourceId, p_page: max(1, page), p_lang: locale.rawValue),
+            as: String?.self)
+    }
+
+    private struct PreferencesParams: Encodable, Sendable {
+        let p_child_id: String
+        let p_size: Double
+        let p_line: Double
+        let p_letter: Double
+        let p_rate: Double
+        let p_font: String
+    }
+
+    public func saveReadingPreferences(
+        childId: String, preferences: ReadingPreferences
+    ) async throws {
+        /*
+          LE THÈME N'EST PAS TRANSMIS, et c'est volontaire : un argument absent
+          laisse sa clé où elle est (`set_reading_preferences`), et le thème est
+          un réglage de l'appareil sur iOS. L'écrire ici ferait changer
+          l'apparence au milieu d'une lecture.
+        */
+        let _: String? = try await rpcValue(
+            "set_reading_preferences",
+            PreferencesParams(
+                p_child_id: childId, p_size: preferences.size, p_line: preferences.line,
+                p_letter: preferences.letter, p_rate: preferences.rate,
+                p_font: preferences.font.rawValue),
             as: String?.self)
     }
 }

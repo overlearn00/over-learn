@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import os
 
 @testable import OverlearnKit
 
@@ -87,14 +88,28 @@ private final class FakeChildGateway: ChildGateway, @unchecked Sendable {
     /// Les exercices de positionnement publiés pour ce niveau.
     var positioningValue: [Exercise] = []
     var exercisesQueries: [(subjectCode: String?, types: [ExerciseType])] = []
+    /**
+     LE JOURNAL DES APPELS EST PROTÉGÉ, parce que les appels sont CONCURRENTS.
+
+     `openChooser` interroge les matières dans un `withThrowingTaskGroup`, et le
+     test de positionnement à part : plusieurs tâches écrivaient donc dans ce
+     tableau en même temps, sans verrou. Les épreuves passaient par chance —
+     jusqu'à ce que trois tests ajoutés ailleurs changent l'ordonnancement et
+     fassent perdre un appel en chemin. Une doublure `@unchecked Sendable` qui
+     ment sur ce point fait échouer des épreuves qui n'ont rien à se reprocher,
+     et ferait hurler le détecteur de courses.
+     */
+    private let journal = OSAllocatedUnfairLock<Void>(initialState: ())
 
     func exercises(
         levelCode: String, subjectCode: String?, textId: String?, types: [ExerciseType],
         locale: OverlearnLocale
     ) async throws -> [Exercise] {
         try check()
-        lastExercisesQuery = (levelCode, subjectCode, textId, types)
-        exercisesQueries.append((subjectCode, types))
+        journal.withLock {
+            lastExercisesQuery = (levelCode, subjectCode, textId, types)
+            exercisesQueries.append((subjectCode, types))
+        }
         if types == [.positioning] { return positioningValue }
         if let subjectCode, let listed = exercisesBySubject[subjectCode] { return listed }
         return exercisesValue
@@ -162,6 +177,39 @@ private final class FakeChildGateway: ChildGateway, @unchecked Sendable {
         try check()
         return outcomeValue
     }
+    // ------------------------------------------------- la lecture (phase I4)
+    // `ChildStore` ne lit pas de ressource : c'est `ReadingStore` qui le fait,
+    // et il a sa propre doublure. Ces méthodes existent ici parce que la
+    // passerelle est UNE, et elles crient si l'entraînement les appelle.
+    var libraryValue: [LibraryEntry] = []
+    var pagesValue: [ResourcePage] = []
+
+    func library(
+        childId: String, type: ResourceType?, subjectCode: String?, locale: OverlearnLocale
+    ) async throws -> [LibraryEntry] {
+        try check()
+        return libraryValue
+    }
+    func resourcePages(
+        type: ResourceType, resourceId: String, locale: OverlearnLocale
+    ) async throws -> [ResourcePage] {
+        try check()
+        return pagesValue
+    }
+    func readingPreferences(childId: String) async throws -> ReadingPreferences {
+        try check()
+        return .fallback
+    }
+    func recordReadingProgress(
+        childId: String, type: ResourceType, resourceId: String, page: Int,
+        locale: OverlearnLocale
+    ) async throws {
+        try check()
+    }
+    func saveReadingPreferences(childId: String, preferences: ReadingPreferences) async throws {
+        try check()
+    }
+
     func endSession(id: String) async throws {
         endCalls += 1
         if let endFailure { throw endFailure }

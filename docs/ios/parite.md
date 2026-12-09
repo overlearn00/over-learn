@@ -447,6 +447,12 @@ Tous les écrans de `/enfant/**` partagent trois gestes :
 - **Textes** : `courses.*`, `resource.meta`.
 - **Point dur iOS** : les filtres sont dans l'URL (`?type=`, `?matiere=`) ; sur
   iOS, un état de vue.
+- **Livré le 2026-12-09 (I4)** : `CoursesView` + `ReadingStore`. Les filtres sont
+  un état de vue **qui repart en arguments** de `child_library` (la base
+  refiltre, l'appareil ne cache pas une liste). L'accès vient de `ChildStore`,
+  déjà lu par l'accueil. Entrée : un bouton « Cours » sur l'accueil de l'enfant
+  — iOS n'a pas encore la barre d'onglets du web, et c'est une différence de
+  **chrome**, pas d'accès.
 
 ### `/enfant/lire/[type]/[slug]` — le lecteur paginé
 
@@ -477,6 +483,20 @@ Tous les écrans de `/enfant/**` partagent trois gestes :
     sérieusement en I4, pas en passant ;
   - l'**adresse signée** de l'illustration expire : pas de cache d'image à
     longue durée.
+- **Livré le 2026-12-09 (I4)** : `ReadingView` + `SpeechReader`. Une lecture de
+  pages (`resource_pages`), une de confort (`children.reading_preferences`), une
+  écriture d'avancement (`record_reading_progress`, échec **avalé** comme sur le
+  web) et une de confort (`set_reading_preferences`, bornes en base).
+  La reprise se fait sur `last_page`, **rendu par `child_library`**.
+- **Non livré, et pourquoi** : l'**illustration**. `child_library` ne rend ni le
+  chemin de l'image ni son texte de remplacement, et les afficher demanderait de
+  recopier en Swift la fenêtre de publication que `lib/resources.ts` pose en
+  TypeScript — la troisième copie d'une règle de produit. Proposée en SQL :
+  voir « PR H » dans [logique-a-deplacer.md](logique-a-deplacer.md).
+- **Non livré** : « Passer aux questions » depuis le lecteur (ouvre une série,
+  donc le chemin inverse de I3) et la **définition d'un mot**
+  (`reading_word_definitions_enabled` est à `false`, et un bouton qui ne fait
+  rien est pire qu'une fonction absente).
 
 ### `/enfant/progres`
 
@@ -575,7 +595,13 @@ Ce que le portage doit résoudre, par ordre de risque :
    `force-dynamic`. Rien à porter, mais rien à mettre en cache non plus, hors
    `ui_strings` et les tokens.
 8. **La synthèse vocale et le mot touchable** du lecteur : la plus grosse pièce
-   de I4.
+   de I4. **Livré le 2026-12-09** : `AVSpeechSynthesizer` avec une voix du
+   système choisie dans la langue d'affichage, aucun fichier audio produit ni
+   envoyé ; les mots sont découpés par `readingWords` (même règle que le web :
+   les insécables de la typographie française ne coupent pas), le mot prononcé
+   est surligné depuis le `NSRange` que le synthétiseur annonce, et le panneau
+   de texte est **un seul élément d'accessibilité** — l'équivalent iOS du
+   `roving tabindex` du web.
 9. **Le détour `/enfant/entrer`** disparaît sur iOS (une vue peut écrire un
    drapeau). À ne pas reproduire par mimétisme.
 

@@ -490,6 +490,70 @@ struct ParentStoreTests {
         #expect(store.flags.childLockIsEngaged(accountId: "compte-1"))
     }
 
+    // ------------------------------- le mode enfant survit à la mort de l'app
+
+    @Test("UNE APPLICATION TUÉE PAR LE SYSTÈME NE FAIT PAS SORTIR DU MODE ENFANT")
+    func childModeResumesAfterRelaunch() async {
+        /*
+          LE DÉFAUT, trouvé d'abord sur Android : iOS tue une application passée
+          en arrière-plan dès qu'il a besoin de mémoire. La surface affichée
+          vivait en mémoire, donc l'enfant revenait sur « Qui joue ? » SANS
+          avoir tapé le code. La sortie du mode enfant n'était plus quatre
+          chiffres, c'était une relance.
+        */
+        let (store, _, _) = makeStore()
+        #expect(await store.selectChild(id: "enfant-1"))
+
+        // L'application meurt : un modèle tout neuf, et le MÊME trousseau.
+        let relance = ParentStore(
+            gateway: FakeParentGateway(), auth: StubAuthGateway(), accountId: "compte-1",
+            flags: store.flags)
+
+        #expect(relance.childModeShouldResume)
+        #expect(await relance.resumeChildMode())
+        // Le prénom vient de la BASE, pas du trousseau : celui-ci ne garde que
+        // l'identifiant.
+        #expect(relance.activeChild?.firstName == "Lina")
+        #expect(!relance.parentIsUnlocked)
+    }
+
+    @Test("un code valide fait que la relance ne reprend PAS le mode enfant")
+    func pinReleasesTheResume() async {
+        // C'est le marqueur qui décide, et il tombe dès qu'un adulte a prouvé
+        // qu'il tient le compte. Sans cette condition, un parent sorti du mode
+        // enfant y serait renvoyé au lancement suivant.
+        let (store, _, _) = makeStore()
+        #expect(await store.selectChild(id: "enfant-1"))
+        #expect(await store.verifyPin("1234"))
+
+        #expect(store.childModeShouldResume == false)
+        #expect(await store.resumeChildMode() == false)
+    }
+
+    @Test("un profil supprimé ailleurs ne retient pas l'appareil en mode enfant")
+    func deletedProfileDoesNotTrapTheDevice() async {
+        let (store, _, _) = makeStore()
+        #expect(await store.selectChild(id: "enfant-1"))
+
+        // Le profil disparaît (supprimé depuis un autre appareil) : la base
+        // refuse, et l'application va à « Qui joue ? » — jamais à l'espace
+        // parent.
+        // Le profil n'est plus rendu par la base : c'est ainsi qu'une
+        // suppression faite ailleurs arrive sur cet appareil.
+        let gateway = FakeParentGateway()
+        gateway.profiles = []
+        let relance = ParentStore(
+            gateway: gateway, auth: StubAuthGateway(), accountId: "compte-1",
+            flags: store.flags)
+
+        #expect(await relance.resumeChildMode() == false)
+        #expect(relance.errorKey == "error.forbidden")
+        // Le drapeau est effacé : sans cela, chaque lancement retenterait la
+        // même lecture perdue.
+        #expect(relance.activeChildId == nil)
+        #expect(!relance.parentIsUnlocked)
+    }
+
     @Test("UN PROFIL D'UNE AUTRE FAMILLE EST REFUSÉ PAR LA BASE, et rien n'est posé")
     func foreignProfileIsRefused() async {
         let (store, _, _) = makeStore()

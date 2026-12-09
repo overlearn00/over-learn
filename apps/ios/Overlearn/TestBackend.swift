@@ -565,5 +565,126 @@
         func endSession(id: String) async throws {
             lock.withLock { ended = true }
         }
+
+        // ------------------------------------------------------ la lecture
+
+        /**
+         LA BIBLIOTHÈQUE DU MONTAGE : un texte et une leçon, et leur avancement.
+
+         L'avancement est RENDU PAR CETTE IMITATION, comme `child_library` le
+         rend : si le montage le recomptait à partir des pages notées, les
+         captures montreraient un écran que la base ne produit pas — et c'est
+         exactement le genre de preuve fausse qui coûte plus cher qu'une preuve
+         absente.
+         */
+        private var pagesLues: [String: Int] = ["res-texte-1": 1]
+
+        private var bibliotheque: [LibraryEntry] {
+            [
+                LibraryEntry(
+                    resourceId: "res-texte-1", resourceType: .text, slug: "au-marche",
+                    title: "Au marché", summary: "Lina fait les courses avec trente euros.",
+                    subjectCode: "francais", levelCode: "ce1", pagesTotal: 3,
+                    pagesRead: pagesLues["res-texte-1"] ?? 0,
+                    lastPage: max(pagesLues["res-texte-1"] ?? 1, 1), completed: false),
+                LibraryEntry(
+                    resourceId: "res-lecon-1", resourceType: .lesson, slug: "les-dizaines",
+                    title: "Les dizaines", summary: "Compter par paquets de dix.",
+                    subjectCode: "maths", levelCode: "ce1", pagesTotal: 2,
+                    pagesRead: pagesLues["res-lecon-1"] ?? 0,
+                    lastPage: max(pagesLues["res-lecon-1"] ?? 1, 1), completed: false),
+            ]
+        }
+
+        func library(
+            childId: String, type: ResourceType?, subjectCode: String?,
+            locale: OverlearnLocale
+        ) async throws -> [LibraryEntry] {
+            // LE FILTRE EST APPLIQUÉ ICI PARCE QU'IL EST APPLIQUÉ EN BASE :
+            // l'imitation répond ce que `child_library` répondrait avec les
+            // mêmes arguments.
+            return lock.withLock {
+                bibliotheque.filter { entry in
+                    (type == nil || entry.resourceType == type)
+                        && (subjectCode == nil || entry.subjectCode == subjectCode)
+                }
+            }
+        }
+
+        func resourcePages(
+            type: ResourceType, resourceId: String, locale: OverlearnLocale
+        ) async throws -> [ResourcePage] {
+            if resourceId == "res-lecon-1" {
+                return [
+                    ResourcePage(
+                        heading: "Dix, c'est un paquet",
+                        body:
+                            "Dix unités font une dizaine. On range les jetons par paquets de dix, "
+                            + "et il reste parfois des unités à côté.",
+                        kind: "notion"),
+                    ResourcePage(
+                        heading: "Un exemple",
+                        body:
+                            "Vingt-trois, c'est deux paquets de dix et trois unités. "
+                            + "On écrit 23.",
+                        kind: "exemple"),
+                ]
+            }
+            return [
+                ResourcePage(
+                    heading: "Au marché",
+                    body:
+                        "Lina pousse la porte du marché. Elle a trente euros dans sa poche, "
+                        + "et une liste dans l'autre.",
+                    kind: nil),
+                ResourcePage(
+                    heading: nil,
+                    body:
+                        "Au rayon des fruits, elle hésite\u{202F}: les pommes sont à deux euros "
+                        + "le kilo, les poires à trois.",
+                    kind: nil),
+                ResourcePage(
+                    heading: nil,
+                    body:
+                        "À la caisse, le total affiche vingt-deux euros. "
+                        + "Lina range sa monnaie et rentre.",
+                    kind: nil),
+            ]
+        }
+
+        func readingPreferences(childId: String) async throws -> ReadingPreferences {
+            return lock.withLock { confort }
+        }
+
+        private var confort = ReadingPreferences.fallback
+
+        func recordReadingProgress(
+            childId: String, type: ResourceType, resourceId: String, page: Int,
+            locale: OverlearnLocale
+        ) async throws {
+            lock.withLock {
+                pagesLues[resourceId] = max(pagesLues[resourceId] ?? 0, page)
+            }
+        }
+
+        func saveReadingPreferences(
+            childId: String, preferences: ReadingPreferences
+        ) async throws {
+            // LES BORNES SONT CELLES DE `set_reading_preferences`, et c'est elle
+            // qui ramène une valeur hors bornes. L'imitation fait de même,
+            // sinon un réglage extrême donnerait ici un écran que la base ne
+            // rendrait jamais.
+            lock.withLock {
+                confort = preferences.with(
+                    size: min(max(preferences.size, ReadingComfort.size.lowerBound),
+                        ReadingComfort.size.upperBound),
+                    line: min(max(preferences.line, ReadingComfort.line.lowerBound),
+                        ReadingComfort.line.upperBound),
+                    letter: min(max(preferences.letter, ReadingComfort.letter.lowerBound),
+                        ReadingComfort.letter.upperBound),
+                    rate: min(max(preferences.rate, ReadingComfort.rate.lowerBound),
+                        ReadingComfort.rate.upperBound))
+            }
+        }
     }
 #endif

@@ -1,0 +1,192 @@
+import Foundation
+import Testing
+
+@testable import OverlearnKit
+
+/**
+ LE DÉCODAGE DE LA LECTURE.
+
+ Ces épreuves tiennent trois promesses : la typographie française est posée sur
+ la prose la plus lue du produit, le repli français fonctionne, et une ligne
+ qu'on ne sait pas montrer DISPARAÎT au lieu d'ouvrir un écran vide.
+ */
+@Suite("Décodage de la lecture")
+struct ReadingModelsTests {
+    private func decode<T: Decodable>(_ json: String, as type: T.Type) throws -> T {
+        try JSONDecoder().decode(type, from: Data(json.utf8))
+    }
+
+    @Test("UNE ENTRÉE DE BIBLIOTHÈQUE, avec son avancement déjà compté par la base")
+    func libraryRowDecodes() throws {
+        let row = try decode(
+            """
+            {"resource_id":"t-1","resource_type":"text","slug":"au-marche",
+             "title":{"fr":"Au marché","en":"At the market"},
+             "summary":{"fr":"Lina fait les courses."},
+             "subject_code":"francais","level_code":"ce1",
+             "pages_total":3,"pages_read":2,"last_page":2,"completed":false}
+            """, as: LibraryRow.self)
+
+        let entry = try #require(row.localised(.fr))
+        #expect(entry.title == "Au marché")
+        #expect(entry.pagesRead == 2)
+        #expect(entry.lastPage == 2)
+        #expect(entry.resourceType == .text)
+        // L'identité tient au TYPE autant qu'à l'identifiant : un texte et une
+        // leçon vivent dans deux tables et peuvent porter le même.
+        #expect(entry.id == "text:t-1")
+    }
+
+    @Test("un type de ressource inconnu ne fabrique pas une ligne")
+    func unknownTypeIsDropped() throws {
+        // Si la base gagne un troisième type, cette version n'affirme pas
+        // savoir le lire : la ligne disparaît, elle n'ouvre pas un écran vide.
+        let row = try decode(
+            """
+            {"resource_id":"x-1","resource_type":"video","slug":"x",
+             "title":{"fr":"Une vidéo"},"summary":null,
+             "subject_code":"francais","level_code":"ce1",
+             "pages_total":1,"pages_read":0,"last_page":1,"completed":false}
+            """, as: LibraryRow.self)
+
+        #expect(row.localised(.fr) == nil)
+    }
+
+    @Test("une entrée sans titre disparaît aussi")
+    func titlelessEntryIsDropped() throws {
+        let row = try decode(
+            """
+            {"resource_id":"t-2","resource_type":"lesson","slug":"vide",
+             "title":{},"summary":null,
+             "subject_code":"maths","level_code":"ce1",
+             "pages_total":2,"pages_read":0,"last_page":1,"completed":false}
+            """, as: LibraryRow.self)
+
+        #expect(row.localised(.fr) == nil)
+    }
+
+    @Test("la langue demandée, puis le repli français — jamais une clé brute")
+    func localeFallsBackToFrench() throws {
+        let row = try decode(
+            """
+            {"resource_id":"t-3","resource_type":"text","slug":"s",
+             "title":{"fr":"Au marché"},"summary":{"fr":"Un texte."},
+             "subject_code":"francais","level_code":"ce1",
+             "pages_total":1,"pages_read":0,"last_page":1,"completed":false}
+            """, as: LibraryRow.self)
+
+        let entry = try #require(row.localised(.en))
+        #expect(entry.title == "Au marché")
+    }
+
+    @Test("LA TYPOGRAPHIE FRANÇAISE EST POSÉE SUR LA PAGE, titre compris")
+    func pagesCarryFrenchTypography() throws {
+        let page = try decode(
+            """
+            {"heading":"Pourquoi ?","body":"Elle demande : « c'est loin ? »","kind":"notion"}
+            """, as: ResourcePageRow.self
+        ).localised(.fr)
+
+        // Une fine insécable devant « ? » et à l'intérieur des guillemets :
+        // c'est sur une page de lecture qu'un guillemet seul en début de ligne
+        // se voit le plus, et c'est là qu'un lecteur dys trébuche.
+        #expect(page.heading == "Pourquoi\(narrowNoBreakSpace)?")
+        #expect(page.body.contains("«\(narrowNoBreakSpace)c'est"))
+        #expect(page.body.contains("loin\(narrowNoBreakSpace)?\(narrowNoBreakSpace)»"))
+        #expect(page.kind == "notion")
+    }
+
+    @Test("une page sans titre ni étiquette reste une page")
+    func headinglessPageStaysAPage() throws {
+        let page = try decode(
+            """
+            {"heading":null,"body":"Elle rentre.","kind":null}
+            """, as: ResourcePageRow.self
+        ).localised(.fr)
+
+        #expect(page.heading == nil)
+        #expect(page.kind == nil)
+        #expect(page.body == "Elle rentre.")
+    }
+
+    @Test("LE CONFORT ENREGISTRÉ EST LU AVEC PRUDENCE, et le thème n'est pas lu")
+    func preferencesAreReadCarefully() throws {
+        let row = try decode(
+            """
+            {"reading_preferences":{"size":1.35,"line":1.9,"letter":0.05,"rate":0.9,
+             "font":"opendyslexic","theme":"sombre"}}
+            """, as: ReadingPreferencesRow.self)
+
+        #expect(row.preferences.size == 1.35)
+        #expect(row.preferences.font == .opendyslexic)
+        #expect(row.preferences.rate == 0.9)
+        // Le thème est un réglage de l'appareil sur iOS : le lecteur ne le lit
+        // pas, et ne le réécrit pas.
+    }
+
+    @Test("une police hors liste ou une clé absente retombe sur le défaut")
+    func unknownFontFallsBack() throws {
+        let row = try decode(
+            """
+            {"reading_preferences":{"size":null,"font":"comic"}}
+            """, as: ReadingPreferencesRow.self)
+
+        #expect(row.preferences.font == ReadingPreferences.fallback.font)
+        #expect(row.preferences.size == ReadingPreferences.fallback.size)
+    }
+
+    @Test("un enfant sans réglage enregistré lit avec les défauts de la base")
+    func absentPreferencesUseTheDefaults() throws {
+        let row = try decode(
+            """
+            {"reading_preferences":null}
+            """, as: ReadingPreferencesRow.self)
+        #expect(row.preferences == ReadingPreferences.fallback)
+    }
+}
+
+/**
+ LE DÉCOUPAGE EN MOTS.
+
+ Même règle que `components/reading-screen.tsx` : ce qui est un mot ici est un
+ mot là-bas, sinon « touche un mot » ne désigne pas la même chose sur le
+ téléphone et sur l'ordinateur familial.
+ */
+@Suite("Découpage en mots")
+struct ReadingWordsTests {
+    @Test("LA PONCTUATION COLLÉE PAR UNE FINE INSÉCABLE RESTE DANS SON MOT")
+    func narrowSpacesStayInsideWords() {
+        let mots = readingWords("rayon fruits\(narrowNoBreakSpace)?")
+        let vrais = mots.filter(\.isWord).map(\.text)
+
+        // Deux mots, pas trois : couper sur la fine ferait du « ? » un mot à
+        // toucher et à écouter seul.
+        #expect(vrais == ["rayon", "fruits\(narrowNoBreakSpace)?"])
+    }
+
+    @Test("les blancs sont gardés, pour que la page se réaffiche telle quelle")
+    func blanksAreKept() {
+        let mots = readingWords("Lina  hésite")
+        #expect(mots.map(\.text) == ["Lina", "  ", "hésite"])
+        #expect(mots.filter(\.isWord).map(\.rank) == [0, 1])
+        // Un blanc n'a pas de rang : il ne se touche pas.
+        #expect(mots.first { !$0.isWord }?.rank == -1)
+    }
+
+    @Test("LES POSITIONS SONT COMPTÉES EN UTF-16, comme les annonce la voix")
+    func startsAreCountedInUTF16() {
+        // `AVSpeechSynthesizer` annonce un `NSRange`. Compter en caractères
+        // Swift décalerait le surlignage dès le premier accent.
+        let body = "Noël arrive"
+        let mots = readingWords(body)
+        let second = try? #require(mots.last)
+
+        #expect(second?.text == "arrive")
+        #expect(second?.start == (body as NSString).range(of: "arrive").location)
+    }
+
+    @Test("une page vide ne fabrique aucun mot")
+    func emptyBodyHasNoWords() {
+        #expect(readingWords("").isEmpty)
+    }
+}

@@ -34,6 +34,11 @@ struct ParentFlowView: View {
     let store: ParentStore
     /// Le modèle du mode enfant, fabriqué quand un profil est choisi.
     let makeChildStore: (ChildProfile, OverlearnLocale) -> ChildStore?
+    /// Le modèle de lecture, fabriqué à l'entrée dans l'onglet « Cours ».
+    /// Séparé de `makeChildStore` parce que la lecture est une autre surface :
+    /// elle n'a pas besoin d'exister pour un enfant qui ne fait que son
+    /// exercice du jour.
+    let makeReadingStore: (ChildProfile, OverlearnLocale) -> ReadingStore?
 
     @Environment(\.colorScheme) private var scheme
     @Environment(\.scenePhase) private var scenePhase
@@ -113,7 +118,10 @@ struct ParentFlowView: View {
                 family
             }
         }
-        .task { await store.loadRoute() }
+        .task {
+            await store.loadRoute()
+            await reprendreLeModeEnfant()
+        }
         // LA LANGUE DU COMPTE MÈNE L'AFFICHAGE, dès que l'état répond.
         //
         // Ce n'est pas une politesse : la base lit le mot de confirmation de la
@@ -190,12 +198,19 @@ struct ParentFlowView: View {
             }
         case .childMode:
             if let childStore {
-                ChildModeView(store: childStore, translations: translations) {
-                    // Sortir du mode enfant passe par le code : c'est la règle
-                    // du produit, et c'est aussi la seule porte qui referme le
-                    // marqueur « un enfant a eu la main sur cet appareil ».
-                    surface = .pinGate(next: .picker)
-                } childIsGone: {
+                ChildModeView(
+                    store: childStore, translations: translations,
+                    exitChildMode: {
+                        // Sortir du mode enfant passe par le code : c'est la
+                        // règle du produit, et c'est aussi la seule porte qui
+                        // referme le marqueur « un enfant a eu la main sur cet
+                        // appareil ».
+                        surface = .pinGate(next: .picker)
+                    },
+                    makeReadingStore: {
+                        makeReadingStore(childStore.child, translations.translator.locale)
+                    }
+                ) {
                     // Le profil a disparu depuis que cet appareil l'a choisi
                     // (supprimé ailleurs) : la base répond OL010, et la bonne
                     // suite n'est pas un message d'erreur sur un écran
@@ -234,6 +249,35 @@ struct ParentFlowView: View {
                 surface = store.activeChildId == nil ? .picker : .childMode
             }
         }
+    }
+
+    /**
+     LE MODE ENFANT SURVIT À LA MORT DE L'APPLICATION.
+
+     iOS tue une application passée en arrière-plan dès qu'il a besoin de
+     mémoire, sans prévenir et sans que l'enfant ait rien fait d'autre que
+     toucher le bouton d'accueil. Au relancement, `surface` repartait de
+     `.picker` : l'enfant se retrouvait devant « Qui joue ? » SANS avoir tapé le
+     code parental. La sortie du mode enfant n'était plus un code, c'était une
+     relance.
+
+     Ce qui est relu : l'identifiant gardé dans le trousseau, et le profil
+     redemandé à la base. Ce qui ne l'est jamais : l'espace parent — une
+     relecture qui échoue mène à « Qui joue ? », pas derrière la porte.
+
+     CE QUE CECI NE COUVRE PAS, écrit plutôt que découvert : un enfant qui
+     DÉSINSTALLE l'application efface le trousseau avec elle. Il n'y a pas de
+     geste moins coûteux que celui-là, et le compte reste protégé par le mot de
+     passe du parent à la réinstallation.
+     */
+    private func reprendreLeModeEnfant() async {
+        guard surface == .picker, store.childModeShouldResume else { return }
+        guard await store.resumeChildMode(), let child = store.activeChild else { return }
+        // Le modèle AVANT la surface : `onChange(of: surface)` jette le modèle
+        // dès qu'on quitte le mode enfant, et l'ordre inverse le jetterait au
+        // moment même où on y entre.
+        childStore = makeChildStore(child, translations.translator.locale)
+        surface = .childMode
     }
 
     /// LE SEUL CHEMIN VERS L'ESPACE PARENT. Il regarde le drapeau, et le
