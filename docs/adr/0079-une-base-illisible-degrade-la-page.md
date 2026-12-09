@@ -34,7 +34,7 @@ Par élimination :
 
 | endroit                  | pourquoi non                                                                                                                                                                                              |
 | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| chez l'appelant          | six appels aujourd'hui, un de plus par écran. Une protection qu'il faut penser à écrire est déjà perdue, et l'oubli ne se voit qu'en production, sur la page qu'on n'a pas protégée                      |
+| chez l'appelant          | six appels aujourd'hui, un de plus par écran. Une protection qu'il faut penser à écrire est déjà perdue, et l'oubli ne se voit qu'en production, sur la page qu'on n'a pas protégée                       |
 | `createServerTranslator` | il reçoit deux dictionnaires déjà constitués. À ce niveau, « la base est tombée » et « la base est vide » ont la même forme — deux objets sans clés — et la trace ne pourrait plus dire laquelle des deux |
 | `loadUiStrings`          | **le seul endroit qui voit la panne**, et le seul par lequel passent les trois clients. Il connaît le code d'erreur de Postgres, la langue demandée, et il est à un seul endroit du dépôt                 |
 
@@ -125,4 +125,4 @@ découvert deux fois.
 - Le chargeur et son raisonnement complet : `packages/i18n/src/load.ts`.
 - La cascade au grain de la clé : `packages/i18n/src/strings.ts`.
 - La preuve, dans les deux sens : `packages/i18n/src/load.test.ts`.
-- La règle de test qui rend la preuve possible : ADR 0080.
+- La règle de test qui rend la preuve possible : ADR 0081.
