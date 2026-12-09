@@ -328,6 +328,73 @@ final class ParentAreaUITests: XCTestCase {
             ].exists)
     }
 
+    /**
+     LA SORTIE DU MODE ENFANT VA JUSQU'AU BOUT, et elle ne s'ouvre qu'au code.
+
+     Le test précédent s'arrête au verrou. Celui-ci vérifie les deux issues,
+     parce qu'un verrou qui refuse tout ne protège rien d'utile et qu'un verrou
+     qui laisse passer un code faux ne protège rien du tout : un code faux est
+     refusé, et le bon code ramène à « qui joue ? » — PAS à l'espace parent.
+     Rendre la main à l'espace parent ici donnerait à l'enfant qui a vu le code
+     une porte grande ouverte sur les réglages et la suppression du compte.
+     */
+    func testSortirDuModeEnfantRefuseUnCodeFauxPuisRamèneAuChoixDeProfil() {
+        let app = launch()
+        _ = waitFor(app, "ecran-qui-joue")
+        waitFor(app, "profil-11111111-1111-1111-1111-111111111111").tap()
+        _ = waitFor(app, "ecran-accueil-enfant")
+
+        XCTAssertTrue(scrollTo(app, element(app, "bouton-sortir-mode-enfant")))
+        element(app, "bouton-sortir-mode-enfant").tap()
+        _ = waitFor(app, "ecran-verrou")
+
+        // Un code faux : l'écran le dit, et l'enfant reste dehors.
+        typePin(app, wrongPin)
+        waitFor(app, "bouton-valider-code").tap()
+        XCTAssertEqual(waitFor(app, "message-erreur", 10).label, "Code incorrect.")
+        XCTAssertTrue(element(app, "ecran-verrou").exists)
+
+        // Le bon code : retour à « qui joue ? », et pas à l'espace parent.
+        typePin(app, rightPin)
+        waitFor(app, "bouton-valider-code").tap()
+        _ = waitFor(app, "ecran-qui-joue")
+        XCTAssertFalse(element(app, "ecran-espace-parent").exists)
+    }
+
+    // ------------------------------------------------------------------ l'aide
+
+    /**
+     L'AIDE S'OUVRE SANS CONDITION, et elle ne demande rien.
+
+     Pas de code, pas de compte, pas d'attente : trois numéros lisibles et
+     appelables. Le test vérifie aussi que rien ne s'interpose — ni verrou, ni
+     confirmation — entre l'enfant et le numéro.
+     */
+    func testLAideEstAtteinteDepuisLAccueilEtMontreLesTroisNuméros() {
+        let app = launch()
+        _ = waitFor(app, "ecran-qui-joue")
+        waitFor(app, "profil-11111111-1111-1111-1111-111111111111").tap()
+        _ = waitFor(app, "ecran-accueil-enfant")
+
+        XCTAssertTrue(scrollTo(app, element(app, "bouton-aide")))
+        element(app, "bouton-aide").tap()
+        _ = waitFor(app, "ecran-aide")
+
+        // AUCUN VERROU DEVANT L'AIDE.
+        XCTAssertFalse(element(app, "ecran-verrou").exists)
+
+        for numero in ["numero-119", "numero-3114", "numero-15"] {
+            XCTAssertTrue(scrollTo(app, element(app, numero)), numero)
+            // La cible tactile d'un numéro d'urgence tient la règle dys des
+            // 44 points : on appelle dans l'urgence, parfois en pleurant.
+            XCTAssertGreaterThanOrEqual(element(app, numero).frame.height, 44, numero)
+        }
+
+        // Et on revient d'où l'on vient.
+        waitFor(app, "bouton-retour-accueil").tap()
+        _ = waitFor(app, "ecran-accueil-enfant")
+    }
+
     // ------------------------------------- la confirmation de suppression du compte
 
     private func openSettings(_ app: XCUIApplication) {

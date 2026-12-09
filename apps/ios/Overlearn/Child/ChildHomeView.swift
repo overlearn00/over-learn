@@ -2,13 +2,14 @@ import OverlearnKit
 import SwiftUI
 
 /**
- LE MODE ENFANT — DEUX SURFACES, ET UN SEUL MODÈLE QUI DIT LAQUELLE.
+ LE MODE ENFANT — QUATRE SURFACES, ET LE MODÈLE QUI DIT LAQUELLE.
 
- L'accueil, et le lecteur d'exercice. Le choix n'est pas un drapeau de vue : il
- est lu sur `store.stage`, qui vaut `nil` tant qu'aucune série n'est ouverte.
- Un drapeau local pourrait dire « on est dans une série » alors que le modèle
- n'en a plus, et c'est exactement le genre d'écart qui fait apparaître un écran
- vide.
+ L'aide, le lecteur d'exercice, le choix d'une matière, l'accueil — dans cet
+ ordre de priorité. Trois de ces quatre surfaces sont lues sur le MODÈLE
+ (`stage`, `showsChooser`) et non sur un drapeau de vue : un drapeau local
+ pourrait dire « on est dans une série » alors que le modèle n'en a plus, et
+ c'est exactement le genre d'écart qui fait apparaître un écran vide. La
+ quatrième, l'aide, est le cas inverse et il est expliqué plus bas.
 
  SORTIR DU MODE ENFANT PASSE PAR LE CODE PARENTAL, et c'est l'appelant
  (`ParentFlowView`) qui tient cette porte : la sortie n'est pas une navigation
@@ -18,19 +19,34 @@ struct ChildModeView: View {
     let store: ChildStore
     let translations: TranslationStore
     let exitChildMode: () -> Void
+    /**
+     L'AIDE EST OUVERTE, OU ELLE NE L'EST PAS — et c'est le seul état de vue
+     de tout le mode enfant.
+
+     Il est ici, et pas dans `ChildStore`, parce que cet écran ne lit rien :
+     il doit s'ouvrir même quand le modèle est en erreur ou l'appareil hors
+     ligne. Un enfant qui cherche un numéro ne doit pas dépendre d'un appel
+     réseau qui vient d'échouer.
+     */
+    @State private var showsHelp = false
     /// Le profil a disparu depuis que cet appareil l'a choisi : on retourne à
     /// « qui joue ? ». Ce n'est pas une règle, c'est une navigation.
     let childIsGone: () -> Void
 
     var body: some View {
         Group {
-            if store.stage != nil {
+            if showsHelp {
+                // L'AIDE PASSE DEVANT TOUT, série comprise : si un enfant la
+                // demande au milieu d'un exercice, l'exercice attend.
+                ChildHelpView(translations: translations) { showsHelp = false }
+            } else if store.stage != nil {
                 PracticeView(store: store, translations: translations)
             } else if store.showsChooser {
                 PracticeChooserView(store: store, translations: translations)
             } else {
                 ChildHomeView(
-                    store: store, translations: translations, exitChildMode: exitChildMode)
+                    store: store, translations: translations, exitChildMode: exitChildMode,
+                    openHelp: { showsHelp = true })
             }
         }
         .onChange(of: store.childIsGone) { _, parti in
@@ -66,6 +82,7 @@ struct ChildHomeView: View {
     let store: ChildStore
     let translations: TranslationStore
     let exitChildMode: () -> Void
+    let openHelp: () -> Void
 
     @Environment(\.colorScheme) private var scheme
 
@@ -100,6 +117,20 @@ struct ChildHomeView: View {
             dailyCard
 
             subjectsRow
+
+            /*
+              L'AIDE RESTE SUR L'ÉCRAN, hors de tout menu.
+
+              Une aide qu'il faut d'abord trouver ne sert à personne : c'est le
+              seul chemin dont on peut avoir besoin dans l'urgence, et il est
+              au même endroit que sur le web. Au contour, comme la sortie :
+              l'accent de l'écran appartient à la série du jour.
+            */
+            Button(action: openHelp) {
+                Text(translator("help.menu"))
+            }
+            .buttonStyle(SecondaryButtonStyle(scheme: scheme))
+            .accessibilityIdentifier("bouton-aide")
 
             // SORTIR DU MODE ENFANT : secondaire, et en bas.
             Button(action: exitChildMode) {

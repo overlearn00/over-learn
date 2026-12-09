@@ -19,6 +19,7 @@
 		7E5585E6968B97D4A3B6CF25 /* TestBackend.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC5A4F6BFA7F736A147D04AA /* TestBackend.swift */; };
 		8E2A7DC5BEB4DE16AAACCCA4 /* OnboardingViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3B1C1FA5EAEF21A028B20C9 /* OnboardingViews.swift */; };
 		8E7E138268F514B0A19FFB5E /* Components.swift in Sources */ = {isa = PBXBuildFile; fileRef = 949ADF69CD80F6BE01210EB7 /* Components.swift */; };
+		9430BB7D976F5D9167A2921E /* ChildHelpView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 08BB1798427355E81F1DD231 /* ChildHelpView.swift */; };
 		9E0549E3A462F050F506948B /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = BBAD280AC59432ED97109A4B /* PrivacyInfo.xcprivacy */; };
 		A3F35E903DADC9DD1AA986AA /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = D328B0F9EFDD024237544A7B /* Assets.xcassets */; };
 		BEA6743F2A9A7CEF747E47D0 /* ParentAreaView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E3545AC0F5DA2AE1F37C850 /* ParentAreaView.swift */; };
@@ -46,6 +47,7 @@
 
 /* Begin PBXFileReference section */
 		0404D7821E19F875F1627B48 /* ParentFlowView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ParentFlowView.swift; sourceTree = "<group>"; };
+		08BB1798427355E81F1DD231 /* ChildHelpView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChildHelpView.swift; sourceTree = "<group>"; };
 		143FCBE3DA0F5EFDD8F0D3DE /* ChildComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChildComponents.swift; sourceTree = "<group>"; };
 		3194AEFB552B6BD51E2A814F /* OverlearnApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OverlearnApp.swift; sourceTree = "<group>"; };
 		341ABDCBC35FBDF6B4D24124 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
@@ -93,6 +95,7 @@
 			isa = PBXGroup;
 			children = (
 				143FCBE3DA0F5EFDD8F0D3DE /* ChildComponents.swift */,
+				08BB1798427355E81F1DD231 /* ChildHelpView.swift */,
 				3F2B8DDA766E13D868DE6150 /* ChildHomeView.swift */,
 				8C5F46FBE60DE9265ED08D1F /* PracticeChooserView.swift */,
 				83934AD7696A380D5212A6C0 /* PracticeView.swift */,
@@ -284,6 +287,7 @@
 			files = (
 				D441F339D25EE9E5414A6DE6 /* ChildCards.swift in Sources */,
 				F824F2801A7AAC8B1F8A1C27 /* ChildComponents.swift in Sources */,
+				9430BB7D976F5D9167A2921E /* ChildHelpView.swift in Sources */,
 				4AC7432C938AAE4F04E3CC99 /* ChildHomeView.swift in Sources */,
 				0EFF902730E062978A3A031B /* ChildPickerView.swift in Sources */,
 				EF4B4D76D7480407384B9DA8 /* ChildrenViews.swift in Sources */,

@@ -30,6 +30,32 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       **Dette pour A7** : l'écran « À propos » doit porter les licences OFL des
       deux polices ; et il manque une clé `common.retry` dans `ui_strings` —
       l'écran d'impasse n'offre donc que « Se déconnecter », pas « Réessayer ».
+- [x] 2026-12-09 — **I3 livrée : l'entraînement de l'enfant sur iOS, en trois
+      lots** (PR #54 et #56 fusionnées, lot C en attente d'audit).
+      Les cinq écrans du brief : l'accueil enfant avec l'exercice du jour et son
+      état « déjà fait » (`daily_exercise`), la série des trois types avec
+      `record_attempt` — le verdict, le plafond d'essais et l'explication
+      viennent du SERVEUR, jamais de Swift —, le choix de matière avec le mur
+      d'accès enfant (ni prix ni bouton d'achat), le **test de positionnement**,
+      qui n'avait aucun écran et dont les exercices dormaient publiés en base,
+      la page d'aide (119 / 3114 / 15 appelables, rien de journalisé, aucune
+      porte parentale, comme le web), et la sortie du mode enfant par le code.
+      **245 tests `swift test`** (70 avant I3), deux XCUITests nouveaux, 88
+      captures clair et sombre (`docs/screens/ios/i3/`).
+      **Recette réelle** jouée contre la Recette avec deux comptes éphémères
+      effacés en cascade : `docs/recette-i3-ios-2026-12-09.md`, onze gestes.
+      **Trois défauts trouvés en chemin** : un `accessibilityIdentifier` posé
+      sur un CONTENEUR SwiftUI écrase celui de tous ses descendants (défaut réel
+      de VoiceOver, pas seulement des captures) ; trois tests de suppression de
+      compte dataient d'avant les défauts D2/D5 et attendaient un dialogue qui
+      ne peut plus s'ouvrir ; le script de captures recopiait des images
+      périmées restées dans le conteneur du lanceur.
+      **Non livré, et pourquoi** : la couleur par matière de la maquette (pas
+      dans les tokens exportés vers Swift, et `CLAUDE.md` interdit d'en
+      inventer une) ; la traduction d'un score de positionnement en niveau
+      suggéré (décision d'Aïda — l'écran dit donc ce qui NE change pas) ;
+      l'avatar, les badges et la série de jours (I5) ; l'onglet « Cours » et la
+      reprise de lecture (I4).
 
 - [x] 2026-12-09 — **A1 Android livré : le projet Gradle, le thème, l'i18n, la
       session et la CI** (branche `claude/android-a1-fondations`).
@@ -1200,6 +1226,17 @@ application-identifier nor keychain-access-groups entitlements"`.
       supprimé** laissait l'application dans l'espace parent d'un compte
       inexistant. Trois tests le tiennent, dont « UNE DÉCONNEXION REFUSÉE SE
       DIT, au lieu de disparaître dans un try? ».
+- [ ] **PR G — la dérivation d'une série doit descendre en SQL.** Quelles
+      questions une série pose selon son `kind`, laquelle est réglée (correcte,
+      sautée, ou essais épuisés) et laquelle est en cours : ces trois règles
+      sont aujourd'hui écrites DEUX fois, dans le rendu de la page web et dans
+      `PracticeSeries.swift`. Kotlin en ferait une troisième. Les données sont
+      déjà là, dans `attempt_session_state` ; c'est la conclusion qui manque.
+      Périmètre, forme de retour proposée et tests pgTAP attendus :
+      `docs/ios/logique-a-deplacer.md`, section « PR G ». Lot suivant décidé par
+      la session de pilotage le 2026-12-09, AVANT I4, parce qu'A3 (Android) en
+      dépend. _Relevé par la session I3 pendant le lot A._
+
 - [ ] **I2 — LA SESSION QUI S'EFFACE TROIS MINUTES APRÈS AVOIR ÉTÉ ÉCRITE.**
       Troisième tentative de suppression de compte, le 2026-12-08 à 5:18, après
       qu'Ibrahima a saisi son mot de passe lui-même. La trace du trousseau, sans
