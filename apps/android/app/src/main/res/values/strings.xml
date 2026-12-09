@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  LA SEULE CHAÎNE DE CE FICHIER, ET POURQUOI ELLE N'EST PAS DANS `ui_strings`.
+
+  Le lanceur d'Android lit le nom de l'application dans les ressources de
+  l'APK, avant que la moindre ligne de code ne tourne : aucune requête ne peut
+  servir ici. C'est par ailleurs un nom de marque, pas un texte d'interface —
+  il ne se traduit pas et ne se corrige pas depuis l'administration.
+
+  Tout le reste de ce que lit un parent vient de `ui_strings` (CLAUDE.md).
+  Aucune autre chaîne n'entrera dans ce fichier : la barrière `pnpm guards` le
+  vérifie.
+-->
+<resources>
+    <string name="app_name">Over’learn</string>
+</resources>

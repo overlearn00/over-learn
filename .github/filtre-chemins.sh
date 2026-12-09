@@ -8,6 +8,8 @@
 #   web=true|false   faut-il monter un navigateur ? (job `e2e` de ci.yml)
 #   ios=true|false   faut-il compiler la partie Swift ? (job à venir en I1,
 #                    cf. ADR 0054 — la sortie est posée avant le job)
+#   android=true|false  faut-il compiler la partie Kotlin ? (job `android` de
+#                    ci.yml, cf. ADR 0074)
 #
 # Ce fichier est appelé par `.github/workflows/ci.yml` ET par
 # `.github/filtre-chemins.test.sh`. Deux copies de cette logique auraient
@@ -25,6 +27,7 @@ set -euo pipefail
 
 web=false
 ios=false
+android=false
 
 while IFS= read -r f; do
   [ -z "$f" ] && continue
@@ -35,6 +38,7 @@ while IFS= read -r f; do
     .github/workflows/*|.github/filtre-chemins*)
       web=true
       ios=true
+      android=true
       ;;
     # iOS seul. Le répertoire n'existe pas encore (il arrive en I1) ; le
     # motif, lui, est en place. C'est la partie de ce filtre que personne n'a
@@ -42,11 +46,18 @@ while IFS= read -r f; do
     apps/ios/*)
       ios=true
       ;;
+    # Android seul. Le projet Gradle est entièrement sous ce répertoire
+    # (ADR 0067) : rien d'Android ne vit ailleurs, hors les paquets partagés
+    # ci-dessous.
+    apps/android/*)
+      android=true
+      ;;
     # Paquets partagés qui produisent du code Swift ou des vecteurs de test
     # (ADR 0054) : ils concernent les DEUX plateformes.
     packages/design-tokens/*|packages/i18n/*|packages/avatar/*)
       web=true
       ios=true
+      android=true
       ;;
     # `supabase/` et `packages/` ne sont JAMAIS de la documentation, même en
     # `.md` : une migration, un générateur ou un paquet ne se relit pas comme
@@ -68,3 +79,4 @@ done
 
 printf 'web=%s\n' "$web"
 printf 'ios=%s\n' "$ios"
+printf 'android=%s\n' "$android"

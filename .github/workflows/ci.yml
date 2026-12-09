@@ -101,12 +101,15 @@ jobs:
   #             n'existe pas encore (il arrive en I1, cf. ADR 0054) : la sortie
   #             est posée maintenant pour que le filtre soit écrit, relu et
   #             discuté une seule fois.
+  #   `android` — faut-il compiler la partie Kotlin ? Le job `android`
+  #             ci-dessous la consomme (ADR 0074). Un changement de
+  #             documentation seule, ou de `apps/web/` seul, le saute.
   #   `arbre` — l'arbre Git vérifié par cette exécution. Il sert au marqueur,
   #             en fin de fichier.
   #
   # Le classement chemin par chemin n'est PAS dans ce fichier : il vit dans
   # `.github/filtre-chemins.sh`, et `.github/filtre-chemins.test.sh` le vérifie
-  # sur dix-neuf cas, sur un Mac, en une seconde. Ce job se charge du reste —
+  # sur vingt-trois cas, sur un Mac, en une seconde. Ce job se charge du reste —
   # trouver la base de comparaison, et tout faire tourner dès qu'il ne sait pas.
   #
   # Les deux autres jobs tournent toujours : `quality` relit aussi les fichiers
@@ -119,6 +122,7 @@ jobs:
     outputs:
       web: ${{ steps.filter.outputs.web }}
       ios: ${{ steps.filter.outputs.ios }}
+      android: ${{ steps.filter.outputs.android }}
       arbre: ${{ steps.filter.outputs.arbre }}
     steps:
       - uses: actions/checkout@v7
@@ -126,7 +130,7 @@ jobs:
           fetch-depth: 0
 
       - id: filter
-        name: Ce changement touche-t-il le web, iOS, ou rien d'exécutable ?
+        name: Ce changement touche-t-il le web, iOS, Android, ou rien d'exécutable ?
         env:
           EVENT: ${{ github.event_name }}
           PR_BASE: ${{ github.event.pull_request.base.sha }}
@@ -158,6 +162,7 @@ jobs:
             {
               echo 'web=true'
               echo 'ios=true'
+              echo 'android=true'
             } >> "$GITHUB_OUTPUT"
             exit 0
           }
@@ -191,7 +196,7 @@ jobs:
           # Le classement vit dans `.github/filtre-chemins.sh`, pas ici. Deux
           # raisons : il se relit sans ouvrir un YAML, et surtout il se TESTE
           # sur un Mac, sans GitHub Actions —
-          # `bash .github/filtre-chemins.test.sh`, dix-neuf cas. C'est la seule
+          # `bash .github/filtre-chemins.test.sh`, vingt-trois cas. C'est la seule
           # façon de vérifier un filtre de chemins quand les minutes d'Actions
           # sont bloquées, et un filtre qui se trompe ne casse rien de visible :
           # il saute silencieusement une vérification.
@@ -427,6 +432,88 @@ jobs:
       - name: Arrêt de la base
         if: always()
         run: supabase stop
+
+  # ---------------------------------------------------------------------------
+  # ANDROID : le module Kotlin pur et l'assemblage de l'application, SUR LINUX.
+  #
+  # Pourquoi `ubuntu-latest` et pas `macos` (ADR 0074) : une minute de coureur
+  # macOS est facturée DIX FOIS une minute Linux, et rien dans une compilation
+  # Android ne demande un Mac — contrairement à Xcode. Le même travail à un
+  # dixième du prix.
+  #
+  # PAS D'ÉMULATEUR ICI. Un émulateur sur un coureur hébergé demande la
+  # virtualisation imbriquée, met trois à cinq minutes à démarrer, et échoue
+  # par intermittence. Les tests Compose instrumentés tournent donc EN LOCAL,
+  # sur l'AVD du poste, et leur sortie réelle est collée dans la description de
+  # la pull request — exactement la règle iOS (ADR 0054).
+  #
+  # `!= 'false'` et non `== 'true'`, et `!cancelled()` : même raisonnement que
+  # `e2e`. Si le job `changes` tombe, sa sortie est vide, et une condition
+  # écrite `== 'true'` désarmerait ce job EN SILENCE.
+  #
+  # `github.event_name == 'pull_request'` : ce job ne tourne QUE sur une pull
+  # request, jamais dans l'appel de `deploy.yml`. C'est délibéré, et c'est la
+  # protection la plus importante de ce fichier : une compilation Android
+  # rouge ne doit JAMAIS pouvoir retenir la mise en ligne du site. Le web, la
+  # base et les parcours ne dépendent en rien de Kotlin.
+  #
+  # LE JDK : 21, pris tel quel sur le coureur (`temurin`). AGP 8.13 ne lit ni
+  # le JDK 26 ni le 19 ; la cible du bytecode, elle, reste 17 et vit dans les
+  # fichiers de build (`jvmTarget`), pas ici.
+  #
+  # LE CACHE GRADLE est posé DÈS LE PREMIER JOUR : sans lui, chaque exécution
+  # retélécharge AGP, Kotlin, Compose et supabase-kt — plusieurs minutes de
+  # réseau à chaque pull request, pour un résultat identique.
+  # ---------------------------------------------------------------------------
+  android:
+    needs: changes
+    if: >-
+      ${{ !cancelled()
+      && github.event_name == 'pull_request'
+      && github.event.pull_request.draft != true
+      && needs.changes.outputs.android != 'false' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          # Le cache n'est ÉCRIT que depuis la branche par défaut : une pull
+          # request le lit, mais n'y pousse rien. Sans cela, n'importe quelle
+          # branche pourrait empoisonner le cache de toutes les autres.
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+          build-scan-publish: false
+
+      # Le projet Gradle est dans `apps/android`, pas à la racine (ADR 0067) :
+      # le monorepo est tenu par pnpm, qui ne compile rien d'Android.
+      - name: Tests unitaires de :core (JUnit 5, sans appareil)
+        working-directory: apps/android
+        run: ./gradlew :core:test --no-daemon --console=plain
+
+      - name: Assemblage de l'application (debug)
+        working-directory: apps/android
+        # Ni URL ni clé : le build doit réussir SANS environnement, et
+        # l'application dire alors qu'elle n'est pas configurée. Un build qui
+        # exigerait un secret pour compiler ferait de la CI un détenteur de
+        # secret de plus.
+        run: ./gradlew :app:assembleDebug --no-daemon --console=plain
+
+      - name: Rapports de tests (en cas d'échec)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rapports-android
+          path: |
+            apps/android/core/build/reports/tests
+            apps/android/app/build/reports
+          # Même raisonnement que le rapport Playwright : un échec se regarde
+          # le jour même, et le stockage d'artefacts est facturé.
+          retention-days: 3
 
   # ---------------------------------------------------------------------------
   # LE MARQUEUR — « cet arbre-là est passé entièrement ».

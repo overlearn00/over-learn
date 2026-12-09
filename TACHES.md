@@ -9,6 +9,30 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
 
 ## En cours
 
+- [x] 2026-12-09 — **A1 Android livré : le projet Gradle, le thème, l'i18n, la
+      session et la CI** (branche `claude/android-a1-fondations`).
+      `apps/android` avec ses deux modules (`:core` Kotlin pur, `:app` Compose),
+      `Tokens.kt` et `fallback.fr.json` lus par LIEN symbolique, palette
+      Material 3 **remplacée** et non étendue, textes lus dans `ui_strings`
+      (repli embarqué → cache → base, par tranches de 500 avec contrôle de
+      troncature), session dans un coffre Keystore AES-256-GCM (jamais les
+      préférences en clair de `supabase-kt`), connexion et déconnexion, thème
+      Automatique / Clair / Sombre dans un `DataStore`, job `android` dans la CI
+      filtré par chemin. **37 tests `:core` verts** (23 vecteurs ICU, 14
+      typographie) et **8 tests Compose instrumentés verts** sur l'AVD
+      `Pixel7_36`. Recette complète passée : compte parent éphémère créé dans la
+      Recette, connexion DANS l'application, captures clair et sombre
+      (`docs/screens/android/a1/`), compte effacé en cascade dans la même
+      exécution (`scripts/recette-android.sh`). **Non livré : les polices
+      Fraunces et Lexend** — le dépôt n'a que des `.woff2`, qu'Android ne lit
+      pas, et aucun convertisseur n'est sur le poste ; la famille système tient
+      la place, dans un seul fichier (`ui/theme/Polices.kt`).
+      **Trois découvertes à connaître** : une apostrophe dans le chemin du dépôt
+      casse TOUS les tests Gradle (fichier d'arguments de la JVM) et les sorties
+      de build sortent donc du dépôt sur ce poste ; la nomenclature Compose est
+      épinglée à 2026.06.01, les suivantes exigeant AGP 9 ou l'API 37 ; et le
+      groupe `androidx.lifecycle` est épinglé pour la même raison.
+
 - [x] 2026-12-09 — **A0 Android livré : huit ADR (0067 à 0074) et
       `docs/android/depart.md`** (plan : `docs/plan-android.md`, brief recopié
       dans `docs/brief-a0-android.md`). Documentation seule : aucun projet

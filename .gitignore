@@ -47,3 +47,15 @@ apps/ios/OverlearnKit/.swiftpm/
 apps/ios/Config/Local.xcconfig
 # Captures de simulateur rejouées à la demande.
 apps/ios/Captures/
+
+# Android / Gradle. `local.properties` porte des chemins de MACHINE (le SDK, le
+# JDK du démon) et l'adresse du projet Supabase visé : il n'est jamais committé.
+# `local.properties.example` montre la forme attendue.
+apps/android/local.properties
+apps/android/.gradle/
+apps/android/build/
+apps/android/*/build/
+apps/android/.kotlin/
+apps/android/.idea/
+*.iml
+.cxx/

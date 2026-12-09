@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  LE MANIFESTE — et ce qui n'y est PAS est le sujet principal.
+
+  UNE SEULE PERMISSION : INTERNET (docs/android/depart.md). Pas de caméra, pas
+  de contacts, pas de stockage, pas de notifications en A1. Chaque permission
+  demandée est une ligne de plus dans le formulaire Data safety de Google et une
+  question de plus dans la tête d'un parent.
+
+  AUCUNE SAUVEGARDE : `allowBackup="false"` ET `dataExtractionRules`, les deux,
+  parce qu'ils ne couvrent pas les mêmes versions d'Android (ADR 0071). Un
+  jeton de session recopié dans la sauvegarde Google d'un parent, puis restauré
+  sur un autre téléphone, serait une session volée sans effraction.
+
+  PAS D'`android:icon` : l'icône de lancement est un travail de charte, décidé
+  avec Aïda en A7 avec la fiche de la boutique. Inventer une icône ici
+  reviendrait à inventer une couleur, ce que le projet interdit.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <application
+        android:name=".OverlearnApplication"
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/regles_extraction"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@android:style/Theme.Material.Light.NoActionBar">
+
+        <!--
+          UNE SEULE ACTIVITÉ (ADR 0070). La navigation est tenue par Compose,
+          donc le bouton « retour » du système est une décision de code et non
+          une pile d'activités que l'on subit (ADR 0072).
+
+          `configChanges` n'est PAS déclaré : l'activité se recrée à la rotation
+          et au changement de thème, comme Android l'entend. C'est justement ce
+          que les `ViewModel` et le `DataStore` rendent indolore, et c'est le
+          chemin qu'un appareil réel emprunte de toute façon quand le système
+          tue le processus en arrière-plan.
+        -->
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

@@ -1,0 +1,53 @@
+package fr.overlearn.app
+
+import android.content.Context
+import fr.overlearn.app.config.Environnement
+import fr.overlearn.app.donnees.Authentification
+import fr.overlearn.app.donnees.CoffreKeystore
+import fr.overlearn.app.donnees.CoffreSecurise
+import fr.overlearn.app.donnees.Reglages
+import fr.overlearn.app.donnees.SessionDansLeCoffre
+import fr.overlearn.app.donnees.creerClientSupabase
+import fr.overlearn.app.i18n.CacheDeTextes
+import fr.overlearn.app.i18n.PasserelleDeTextes
+import fr.overlearn.app.i18n.PasserelleSupabase
+import fr.overlearn.app.i18n.ReplisEmbarques
+import io.github.jan.supabase.SupabaseClient
+
+/**
+ * L'INJECTION DE DÉPENDANCES, À LA MAIN — et c'est une décision (ADR 0070).
+ *
+ * Hilt coûte un traitement d'annotations à chaque compilation, une couche de
+ * code généré à lire quand une injection échoue, et une dépendance de plus à
+ * suivre. Cette application a QUATRE objets de longue vie. Les voici. Quand il
+ * en faudra quarante, la question se reposera.
+ *
+ * `environnement.estConfigure` est faux quand `local.properties` n'a pas été
+ * rempli : il n'y a alors ni client ni authentification, et l'application
+ * affiche un écran qui le dit. Elle ne plante pas au démarrage.
+ */
+public class AppContainer(contexte: Context) {
+
+    public val environnement: Environnement = Environnement.depuisLeBuild()
+
+    public val reglages: Reglages = Reglages(contexte)
+
+    private val coffre: CoffreSecurise = CoffreKeystore(
+        contexte.getSharedPreferences("coffre", Context.MODE_PRIVATE),
+    )
+
+    public val client: SupabaseClient? =
+        if (environnement.estConfigure) {
+            creerClientSupabase(environnement, SessionDansLeCoffre(coffre))
+        } else {
+            null
+        }
+
+    public val authentification: Authentification? = client?.let { Authentification(it) }
+
+    public val passerelleDeTextes: PasserelleDeTextes? = client?.let { PasserelleSupabase(it) }
+
+    public val cacheDeTextes: CacheDeTextes = CacheDeTextes(contexte)
+
+    public val replisEmbarques: ReplisEmbarques = ReplisEmbarques(contexte)
+}

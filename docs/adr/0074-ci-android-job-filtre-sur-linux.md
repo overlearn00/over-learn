@@ -1,6 +1,33 @@
 # ADR 0074 — Un job Android chez GitHub, sur Linux, filtré par chemin, avec son cache Gradle
 
-**Date :** 2026-12-09 · **Statut :** accepté · **Phase :** A0
+**Date :** 2026-12-09 · **Statut :** accepté, **amendé le 2026-12-09 (A1)** ·
+**Phase :** A0
+
+> **Amendement d'A1 — le JDK du démon et la cible du bytecode sont DEUX
+> décisions.** Cet ADR écrivait « JDK 17 » et `jvmToolchain(17)` comme si c'était
+> la même chose. La mesure, en montant le projet, a montré que non :
+>
+> - **le JDK qui fait tourner le démon Gradle et le compilateur Kotlin est le 21.** AGP 8.13 ne lit ni le JDK 26 (celui du `PATH` sur le poste
+>   d'Ibrahima, par Homebrew) ni le 19 (Oracle, également installé). Android
+>   Studio embarque un JBR 21 : c'est celui-là. Et aucun JDK 17 n'existe sur ce
+>   poste — `jvmToolchain(17)` échouait donc à la résolution, avec « Cannot find
+>   a Java installation on your machine matching {languageVersion=17} ». La CI,
+>   elle, prend `java-version: 21` par `setup-java` ;
+> - **le bytecode produit reste de classe 17** (`jvmTarget = JVM_17`,
+>   `sourceCompatibility`/`targetCompatibility = 17`), parce qu'il passe par D8
+>   et finit sur un appareil qui peut être sous API 26
+>   ([ADR 0068](0068-version-minimale-android-api-26.md)). Viser 21 ferait
+>   dépendre la compilation d'un désucrage dont nous n'avons aucun besoin.
+>
+> Autrement dit : `jvmToolchain(21)` + `jvmTarget(17)`, et un commentaire dans
+> chaque fichier de build qui dit pourquoi les deux diffèrent. Les écrire égaux
+> — dans un sens ou dans l'autre — casse soit la résolution du JDK, soit le
+> support d'API 26.
+>
+> **Le niveau d'API de l'image du coureur**, que cet ADR laissait « à vérifier
+> en A1 » : la vérification se fait à la première exécution verte du job, et le
+> résultat est à écrire ici. Le poste, lui, porte les plates-formes 35 et 36 ; le
+> projet compile contre 36.
 
 ## Contexte
 
@@ -36,7 +63,7 @@ démarre aucun émulateur.**
 
 ```
 checkout
-setup-java (JDK 17, distribution temurin)
+setup-java (JDK 21, distribution temurin)  ← voir l'amendement en tête
 gradle/actions/setup-gradle   ← le cache, dès le premier jour
 ./gradlew :core:test          ← JUnit 5, les vecteurs ICU, la typographie,
                                  les codes d'erreur, la machine d'états
@@ -46,9 +73,11 @@ gradle/actions/setup-gradle   ← le cache, dès le premier jour
 Trois précisions qui comptent :
 
 - **Le JDK est déclaré, pas emprunté au coureur**, et la version de compilation
-  est fixée dans le build par une _toolchain_ Gradle (`jvmToolchain(17)`). Sans
-  cela, une mise à jour de l'image du coureur change le compilateur sous nos
-  pieds, et le symptôme est une erreur qui n'existait pas la veille.
+  est fixée dans le build par une _toolchain_ Gradle (`jvmToolchain(21)`), tandis
+  que le bytecode visé reste **17** (`jvmTarget`). Sans la toolchain, une mise à
+  jour de l'image du coureur change le compilateur sous nos pieds, et le symptôme
+  est une erreur qui n'existait pas la veille. Sans la cible 17, D8 et les
+  appareils sous API 26 deviennent un pari. Voir l'amendement en tête.
 - **Le cache Gradle est posé dès A1, pas « quand ce sera lent ».** Une
   compilation Android sans cache télécharge l'ordre de deux cents mégaoctets de
   dépendances **à chaque exécution** ; c'est de la minute facturée et de la
