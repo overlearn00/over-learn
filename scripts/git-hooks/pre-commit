@@ -1,0 +1,34 @@
+#!/bin/sh
+#
+# BARRIÈRE LOCALE : REFUSE UN SECRET AVANT QUE LE COMMIT N'EXISTE.
+#
+# CE FICHIER N'EST PAS INSTALLÉ PAR LE DÉPÔT. Il est versionné, lisible et
+# relisible en revue, mais il ne s'exécute que si quelqu'un le branche :
+#
+#     git config core.hooksPath scripts/git-hooks
+#
+# Pour le débrancher :
+#
+#     git config --unset core.hooksPath
+#
+# Pourquoi ce n'est pas fait automatiquement : un hook qui s'installe tout seul
+# est un bout de code que le dépôt fait tourner sur la machine de celui qui
+# clone, sans qu'il l'ait demandé. Sur un dépôt PUBLIC, c'est exactement la
+# forme d'attaque dont on se protège. Le branchement est donc une décision
+# d'Ibrahima, prise une fois, en une commande. Voir ADR 0080.
+#
+# CE QU'IL NE GARANTIT PAS : `git commit --no-verify` le saute, et il n'existe
+# pas sur une machine qui ne l'a pas branché. C'est pour cela que la MÊME
+# barrière tourne aussi dans `pnpm guards`, donc dans la CI, où rien ne la
+# saute.
+set -e
+
+racine=$(git rev-parse --show-toplevel)
+
+if ! command -v node >/dev/null 2>&1; then
+  echo "pre-commit : node est introuvable, la barrière « secrets » n'a pas tourné." >&2
+  echo "             Le commit est REFUSÉ : une barrière muette ne garde rien." >&2
+  exit 1
+fi
+
+exec node "$racine/scripts/check-secrets.mjs" --staged

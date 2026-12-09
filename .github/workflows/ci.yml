@@ -265,6 +265,19 @@ jobs:
           node-version: 24
           cache: pnpm
 
+      # LA BARRIÈRE « SECRETS » AVANT TOUT CE QUI PEUT ÉCHOUER POUR AUTRE CHOSE.
+      #
+      # Elle est AUSSI dans `pnpm guards`, plus bas — ce n'est pas un doublon,
+      # c'est une question d'ordre. `pnpm install` peut échouer (verrou, réseau,
+      # registre) ; ce jour-là, le job tomberait sans avoir regardé si la pull
+      # request porte une clé. Sur un dépôt public, la clé est déjà lisible à ce
+      # moment-là et chaque minute compte pour décider de la révoquer.
+      #
+      # Elle ne demande que node et git, donc elle tient ici : pas de
+      # dépendance, deux secondes.
+      - name: Barrière « secrets »
+        run: node scripts/check-secrets.mjs
+
       - run: pnpm install --frozen-lockfile
 
       - name: Tokens - génération
@@ -282,6 +295,10 @@ jobs:
       - name: Schémas de contenu - dérive
         run: git diff --exit-code -- packages/content-schema/generated
 
+      # `pnpm guards` relance la barrière « secrets » en tête de chaîne : c'est
+      # voulu, pour qu'un développeur qui lance `pnpm guards` en local obtienne
+      # exactement ce que la CI contrôle, sans avoir à connaître l'ordre des
+      # marches de ce fichier.
       - name: Barrières « rien en dur »
         run: pnpm guards
 
