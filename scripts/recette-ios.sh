@@ -434,7 +434,23 @@ nettoyer() {
   echo "  compte $identifiant effacé, en cascade."
   exit "$etat"
 }
-trap nettoyer EXIT INT TERM
+# `HUP` EN PLUS DES TROIS AUTRES. Un terminal qu'on ferme envoie SIGHUP, pas
+# SIGINT : sans cette ligne, le script meurt sans passer par `nettoyer` et le
+# compte éphémère survit dans le projet de recette. C'est arrivé le
+# 2026-12-09, et le compte a dû être effacé à la main.
+trap nettoyer EXIT INT TERM HUP
+
+# --- Rattrapage : effacer un compte qu'une exécution précédente a laissé.
+#
+#     `RECETTE_COMPTE_A_EFFACER=<uuid> bash scripts/recette-ios.sh` lit les
+#     clés du projet comme d'habitude, efface ce compte, et s'arrête : aucun
+#     simulateur, aucune compilation, aucun nouveau compte. L'identifiant est
+#     celui que l'exécution perdue a affiché à sa ligne « créé : … ».
+if [ -n "${RECETTE_COMPTE_A_EFFACER:-}" ]; then
+  identifiant="$RECETTE_COMPTE_A_EFFACER"
+  echo "Rattrapage : effacement du compte $identifiant."
+  nettoyer
+fi
 
 echo "Compte éphémère : $adresse"
 
