@@ -59,6 +59,9 @@ paquet='fr.overlearn.app.dev'
 activite="$paquet/fr.overlearn.app.MainActivity"
 lot="${OVERLEARN_LOT:-a2}"
 captures="$racine/docs/screens/android/$lot"
+# Les empreintes du passage EN COURS, hors du dépôt, effacées avec le dossier
+# temporaire. Elles ne servent qu'à `comparer_les_empreintes`.
+empreintes="$(mktemp -t overlearn-empreintes)"
 export ANDROID_HOME="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
 export JAVA_HOME="${JAVA_HOME:-/Applications/Android Studio.app/Contents/jbr/Contents/Home}"
 
@@ -265,9 +268,69 @@ laisse() {
   echo "À supprimer à la main : tableau de bord Supabase → Authentication → Users." >&2
 }
 
+# La valeur d'avant, déclarée ICI : `set -u` tuerait le nettoyage si le gel
+# n'avait pas encore eu lieu au moment d'une sortie précoce.
+demo_avant=''
+# « Avons-nous posé le réglage ? », et non « quelle en était la valeur ? ».
+# Sans ce drapeau, une sortie précoce AVANT le gel supprimait une clé que
+# nous n'avions jamais écrite — sur un appareil qui n'est pas à nous.
+demo_pose='non'
+
+# CES DEUX FONCTIONS VIVENT AVANT `nettoyer`, ET CE N'EST PAS UN DÉTAIL DE STYLE.
+#
+# `nettoyer` appelle `degeler_la_barre_du_systeme`, et le `trap` est posé bien
+# avant le milieu du fichier. Bash exécute les définitions dans l'ordre : une
+# sortie précoce — un appareil introuvable, par exemple — déclenchait donc le
+# nettoyage alors que la fonction N'EXISTAIT PAS ENCORE. Avec `set -e`, le
+# « command not found » tuait le nettoyage AVANT l'effacement du compte
+# éphémère, et un compte de test serait resté dans la Recette.
+#
+# Écrit plus bas, le code passait `bash -n` et toutes les exécutions réussies.
+# Seule une sortie précoce le révélait. Reproduit puis corrigé le 2026-12-09.
+
+# GELER LA BARRE D'ÉTAT, SANS QUOI LA BARRIÈRE CI-DESSUS NE TIENT PAS.
+#
+# Le mode démo de SystemUI fige l'heure, la batterie et le réseau. Mesuré sur
+# l'émulateur le 2026-12-09 : sans lui, deux captures du MÊME écran prises à
+# 65 s d'écart diffèrent — ce ne sont pas les chiffres de l'horloge qui
+# bougeaient, mais les barres du réseau mobile, qui changent de teinte toutes
+# seules. Avec `mobile hide`, les deux captures sont identiques à l'octet près.
+geler_la_barre_du_systeme() {
+  # L'ÉMULATEUR N'EST PAS À NOUS : ce script ne le démarre pas, il l'emprunte.
+  # On relève donc la valeur d'avant pour la rendre telle quelle, au lieu de
+  # laisser `sysui_demo_allowed` à 1 derrière nous. Une clé jamais posée se lit
+  # « null » : on la supprime au lieu d'inventer un 0.
+  demo_avant="$(adb shell settings get global sysui_demo_allowed 2>/dev/null | tr -d '\r')"
+  adb shell settings put global sysui_demo_allowed 1 >/dev/null 2>&1 || return 0
+  demo_pose='oui'
+  local demo='am broadcast -a com.android.systemui.demo'
+  adb shell $demo -e command enter >/dev/null 2>&1
+  adb shell $demo -e command clock -e hhmm 0941 >/dev/null 2>&1
+  adb shell $demo -e command battery -e level 100 -e plugged false >/dev/null 2>&1
+  adb shell $demo -e command network -e wifi show -e level 4 -e fully true >/dev/null 2>&1
+  adb shell $demo -e command network -e mobile hide >/dev/null 2>&1
+  adb shell $demo -e command notifications -e visible false >/dev/null 2>&1
+  echo '  barre d'"'"'état gelée (9:41) : les captures d'"'"'un même écran sont reproductibles.'
+}
+
+degeler_la_barre_du_systeme() {
+  [ "${demo_pose:-non}" = 'oui' ] || return 0
+  adb shell am broadcast -a com.android.systemui.demo -e command exit >/dev/null 2>&1 || true
+  case "${demo_avant:-}" in
+    '' | null) adb shell settings delete global sysui_demo_allowed >/dev/null 2>&1 || true ;;
+    1) : ;;  # déjà autorisé avant nous : on ne touche à rien
+    *) adb shell settings put global sysui_demo_allowed "$demo_avant" >/dev/null 2>&1 || true ;;
+  esac
+}
+
 nettoyer() {
   local etat=$?
   trap - EXIT INT TERM HUP
+
+  # La barre est rendue au système même si la marche a échoué : sans cette
+  # ligne, l'émulateur resterait figé à 9:41 pour toutes les sessions suivantes.
+  degeler_la_barre_du_systeme
+  rm -f "$empreintes"
 
   echo ''
   echo 'Effacement du compte éphémère…'
@@ -402,6 +465,8 @@ bornes_de() {
 # au-delà n'est pas touchable : le `tap` part dans le vide, sans erreur.
 hauteur_ecran="$(adb shell wm size | sed -n 's/.*: *[0-9]*x\([0-9]*\).*/\1/p' | tr -d '\r')"
 : "${hauteur_ecran:=2400}"
+
+geler_la_barre_du_systeme
 
 # LE CLAVIER CACHE LA MOITIÉ DE L'ÉCRAN, ET LES GESTES AVEC.
 #
@@ -559,7 +624,38 @@ capturer() {
   mkdir -p "$captures"
   command adb -s "$appareil" exec-out screencap -p > "$captures/$1.png"
   echo "  capture : docs/screens/android/$lot/$1.png"
+  # L'empreinte est relevée ICI, à la prise, et seulement pour ce passage :
+  # une capture périmée laissée dans le dépôt par une marche renommée ne peut
+  # donc pas faire échouer un lot qui ne l'a jamais produite.
+  printf '%s\t%s\n' "$(shasum -a 256 "$captures/$1.png" | cut -d' ' -f1)" "$1" \
+    >> "$empreintes"
 }
+
+# DEUX CAPTURES IDENTIQUES À L'OCTET PRÈS SONT UN TAP QUI N'A PAS ATTEINT SA CIBLE.
+#
+# Le contrôle de poids attrape une capture prise trop tôt. Celui-ci attrape
+# l'inverse : un écran qui n'a JAMAIS changé, photographié deux fois sous deux
+# noms. Sans lui, un parcours qui n'avance plus livre des preuves d'écrans
+# qu'il n'a jamais ouverts — c'est ce qu'a trouvé l'audit du lot K côté iOS,
+# le 2026-12-09.
+#
+# Il ne tient que parce que la barre d'état est gelée (voir
+# `geler_la_barre_du_systeme`) : sans cela l'horloge change de minute en
+# minute et deux captures d'un écran figé n'ont déjà plus la même empreinte.
+comparer_les_empreintes() {
+  [ -s "$empreintes" ] || return 0
+  local doublons
+  doublons="$(sort "$empreintes" | awk -F'\t' '
+    { if ($1 == precedente) { print precedente_nom " et " $2 } ; precedente = $1 ; precedente_nom = $2 }')"
+  [ -n "$doublons" ] || return 0
+  echo '' >&2
+  echo 'DEUX CAPTURES SONT IDENTIQUES À L'"'"'OCTET PRÈS :' >&2
+  printf '  %s\n' "$doublons" >&2
+  echo 'Le parcours a photographié le même écran sous deux noms : un tap n'"'"'a pas' >&2
+  echo 'atteint sa cible, ou la navigation n'"'"'a pas eu lieu. Les captures mentent.' >&2
+  return 1
+}
+
 
 nuit() {
   adb shell cmd uimode night "$1" >/dev/null
@@ -1893,6 +1989,9 @@ fi
 echo '  le serveur ne connaît plus ce compte : cascade confirmée.'
 
 adb shell am force-stop "$paquet" >/dev/null 2>&1 || true
+
+comparer_les_empreintes || exit 1
+
 echo ''
 if [ "${serie_vue:-non}" != "oui" ]; then
   echo "À NOTER : aucun contenu publié au niveau de cet enfant en Recette."
