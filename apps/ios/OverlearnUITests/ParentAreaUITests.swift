@@ -353,6 +353,30 @@ final class ParentAreaUITests: XCTestCase {
             "Tout est effacé\(fine): le compte, les profils de vos enfants et leur progression. C'est définitif."
         )
 
+        /*
+          D'ABORD : UN FORMULAIRE VIDE N'OUVRE RIEN (défaut D2, correctif du
+          2026-12-08). Faire confirmer une suppression déjà condamnée apprend
+          au parent que la confirmation ne veut rien dire. Le refus se lit dans
+          la carte, pas en haut de l'écran (défaut D5).
+        */
+        XCTAssertTrue(scrollTo(app, element(app, "bouton-supprimer-compte")))
+        element(app, "bouton-supprimer-compte").tap()
+        XCTAssertFalse(
+            element(app, "confirmer-suppression-compte").waitForExistence(timeout: 3),
+            "la boîte s'ouvre sur un formulaire vide")
+        XCTAssertEqual(
+            element(app, "message-refus-suppression-compte").label,
+            "Je comprends que la suppression est définitive")
+
+        // ENSUITE : le formulaire tenu, et la boîte s'ouvre.
+        XCTAssertTrue(scrollTo(app, element(app, "case-definitif")))
+        element(app, "case-definitif").tap()
+        let word = app.textFields["Pour confirmer, saisissez SUPPRIMER"]
+        XCTAssertTrue(word.waitForExistence(timeout: 10), "champ du mot absent")
+        word.tap()
+        word.typeText("SUPPRIMER")
+        typePin(app, rightPin)
+
         XCTAssertTrue(scrollTo(app, element(app, "bouton-supprimer-compte")))
         element(app, "bouton-supprimer-compte").tap()
 
@@ -395,12 +419,24 @@ final class ParentAreaUITests: XCTestCase {
 
         XCTAssertTrue(scrollTo(app, element(app, "bouton-supprimer-compte")))
         element(app, "bouton-supprimer-compte").tap()
-        let confirm = element(app, "confirmer-suppression-compte")
-        XCTAssertTrue(confirm.waitForExistence(timeout: 10))
-        confirm.tap()
+
+        /*
+          LA BOÎTE NE S'OUVRE MÊME PAS, et c'est la correction du défaut D2 :
+          la casse est vérifiée AVANT de faire confirmer. La garde de la base
+          (`delete_account`, p_confirmation) n'a pas bougé — elle refuserait
+          aussi —, mais le parent n'a plus à confirmer une action condamnée.
+
+          Le refus se lit DANS la carte (`message-refus-suppression-compte`) et
+          non en haut de l'écran : la zone sensible est tout en bas, et la
+          recette du 2026-12-09 (défaut D5) a vu le parent renvoyé en haut de
+          page sans comprendre ce qui venait d'être refusé.
+        */
+        XCTAssertFalse(
+            element(app, "confirmer-suppression-compte").waitForExistence(timeout: 3),
+            "« supprimer » en minuscules ouvre quand même la boîte")
 
         // LE COMPTE N'EST PAS SUPPRIMÉ, et le refus est affiché.
-        let message = waitFor(app, "message-erreur", 10)
+        let message = waitFor(app, "message-refus-suppression-compte", 10)
         XCTAssertEqual(message.label, "Le mot saisi ne correspond pas.")
         XCTAssertTrue(element(app, "ecran-reglages").exists)
     }
