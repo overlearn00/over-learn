@@ -78,16 +78,37 @@ fi
 # clair dans la chaîne du trap, donc le piège ne peut pas se poser.
 #
 # Le trap est posé AVANT le démarrage et avant le gel, pour couvrir les deux.
-trap 'xcrun simctl status_bar "$udid" clear >/dev/null 2>&1 || true
+#
+# IL N'EFFACE QUE CE QUE NOUS AVONS ÉCRIT. `status_bar clear` effacerait aussi
+# bien un gel posé par une autre session, et une sortie précoce arrive AVANT
+# notre propre gel : le trap détruirait alors un réglage qu'on n'a jamais posé,
+# sur un appareil qui n'est pas à nous. Les deux drapeaux disent ce que ce
+# passage a vraiment changé, et le nettoyage s'arrête là.
+nous_avons_gele=non
+trap 'if [ "$nous_avons_gele" = oui ]; then
+        xcrun simctl status_bar "$udid" clear >/dev/null 2>&1 || true
+      fi
       if [ "$nous_lavons_demarre" = oui ]; then
         xcrun simctl shutdown "$udid" >/dev/null 2>&1 || true
       fi' EXIT
 
 xcrun simctl bootstatus "$udid" -b >/dev/null 2>&1 || xcrun simctl boot "$udid" || true
 
-xcrun simctl status_bar "$udid" override \
+# UN GEL DÉJÀ EN PLACE EST DIT À VOIX HAUTE. On écrase forcément : les captures
+# ont besoin de 9:41. Mais le lecteur doit savoir que la barre d'état de ces
+# images n'est pas celle qu'une autre session avait réglée, et qu'elle sera
+# rendue au système en partant, pas remise à sa valeur d'avant.
+if [ -n "$(xcrun simctl status_bar "$udid" list 2>/dev/null \
+  | sed -n '3,$p' | tr -d '[:space:]')" ]; then
+  echo "! la barre d'état était déjà figée par quelqu'un d'autre : ce passage"
+  echo "  l'écrase avec la sienne, et la rend au système en partant."
+fi
+
+if xcrun simctl status_bar "$udid" override \
   --time "9:41" --cellularBars 4 --wifiBars 3 \
-  --batteryState charged --batteryLevel 100 >/dev/null 2>&1 || true
+  --batteryState charged --batteryLevel 100 >/dev/null 2>&1; then
+  nous_avons_gele=oui
+fi
 
 mkdir -p "$sortie"
 
