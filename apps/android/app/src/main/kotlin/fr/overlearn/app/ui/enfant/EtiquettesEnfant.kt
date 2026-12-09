@@ -107,4 +107,44 @@ public object EtiquettesEnfant {
     public const val REGLAGE_POLICE_DYS: String = "lecture.confort.police.dys"
 
     public const val COURS_OUVRIR: String = "enfant.cours.ouvrir"
+
+    // ------------------- la progression, les badges et l'avatar (A5)
+
+    public const val PROGRES: String = "progres"
+    public const val PROGRES_FERMER: String = "progres.fermer"
+    public const val PROGRES_VIDE: String = "progres.vide"
+    public const val PROGRES_REPONDUES: String = "progres.repondues"
+    public const val PROGRES_BONNES: String = "progres.bonnes"
+    public const val PROGRES_SANS_AIDE: String = "progres.sansAide"
+    public const val PROGRES_SERIE: String = "progres.serie"
+    public const val PROGRES_ENTRAINEMENT: String = "progres.entrainement"
+    public fun progresMatiere(code: String): String = "progres.matiere.$code"
+    public fun aRevoir(idDeLExercice: String): String = "progres.aRevoir.$idDeLExercice"
+
+    public const val BADGES: String = "badges"
+    public const val BADGES_FERMER: String = "badges.fermer"
+    public const val BADGES_VIDE: String = "badges.vide"
+    public const val BADGES_COMPTE: String = "badges.compte"
+    public fun badge(code: String): String = "badges.badge.$code"
+
+    /**
+     * L'ÉTAT EST DANS L'ÉTIQUETTE, pour les pastilles de l'accueil et de la
+     * progression : la recette doit pouvoir distinguer « gagné » de
+     * « à gagner » sans lire une couleur sur une capture.
+     */
+    public fun badgeGagne(code: String): String = "badges.gagne.$code"
+    public fun badgeAGagner(code: String): String = "badges.aGagner.$code"
+
+    public const val AVATAR: String = "avatar"
+    public const val AVATAR_FERMER: String = "avatar.fermer"
+    public const val AVATAR_APERCU: String = "avatar.apercu"
+    public const val AVATAR_ENREGISTRER: String = "avatar.enregistrer"
+    public const val AVATAR_BULLE: String = "avatar.bulle"
+    public const val AVATAR_OUVRIR: String = "enfant.avatar.ouvrir"
+    public const val BADGES_OUVRIR: String = "enfant.badges.ouvrir"
+    public const val PROGRES_OUVRIR: String = "enfant.progres.ouvrir"
+    public fun piece(cle: String): String = "avatar.piece.$cle"
+    public fun pieceAucune(categorie: String): String = "avatar.piece.$categorie.aucune"
+
+    public const val SUCCES: String = "enfant.succes"
 }

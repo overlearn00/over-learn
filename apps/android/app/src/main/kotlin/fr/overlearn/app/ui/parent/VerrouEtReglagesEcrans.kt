@@ -36,7 +36,7 @@ import fr.overlearn.app.ui.composants.ChampDeTexte
 import fr.overlearn.app.ui.composants.ContenuDeBoite
 import fr.overlearn.app.ui.composants.Encart
 import fr.overlearn.app.ui.composants.LienSecondaire
-import fr.overlearn.app.ui.theme.LICENCES_DE_POLICES
+import fr.overlearn.app.ui.theme.LICENCES_EMBARQUEES
 import fr.overlearn.app.ui.theme.familleDe
 import fr.overlearn.app.ui.theme.texteDeLaLicence
 import fr.overlearn.designtokens.OverLearnFontFamily
@@ -331,7 +331,7 @@ public fun LicencesEcran() {
         intro = texte("licences.intro"),
         etiquette = EtiquettesParent.LICENCES,
     ) {
-        LICENCES_DE_POLICES.forEach { licence ->
+        LICENCES_EMBARQUEES.forEach { licence ->
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(
                     modifier = Modifier

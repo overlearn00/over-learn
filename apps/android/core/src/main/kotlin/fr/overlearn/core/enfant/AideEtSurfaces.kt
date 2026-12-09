@@ -64,6 +64,15 @@ public enum class SurfaceEnfant {
 
     /** Une ressource ouverte, page après page. */
     LECTURE,
+
+    /** « Mes progrès » : les chiffres, la série, les badges, « à revoir ». */
+    PROGRES,
+
+    /** La galerie des badges, gagnés et à gagner. */
+    BADGES,
+
+    /** L'éditeur d'avatar. */
+    AVATAR,
     AIDE,
     ;
 
@@ -80,8 +89,17 @@ public enum class SurfaceEnfant {
             serieOuverte: Boolean = false,
             coursOuverts: Boolean = false,
             lectureOuverte: Boolean = false,
+            progresOuverts: Boolean = false,
+            badgesOuverts: Boolean = false,
+            avatarOuvert: Boolean = false,
         ): SurfaceEnfant = when {
             aideOuverte -> AIDE
+            // LES BADGES PASSENT DEVANT LA PROGRESSION, parce qu'on y va
+            // depuis elle : « Voir tous les badges » ouvre la galerie, et le
+            // retour ramène aux progrès, pas à l'accueil.
+            badgesOuverts -> BADGES
+            avatarOuvert -> AVATAR
+            progresOuverts -> PROGRES
             // LA LECTURE PASSE DEVANT LA BIBLIOTHÈQUE, parce qu'elle en vient :
             // la liste reste ouverte DERRIÈRE la ressource, et le retour y
             // ramène sans la relire.
@@ -119,6 +137,14 @@ public enum class EffetDuRetour {
      */
     REVENIR_AUX_COURS,
 
+    /**
+     * Revenir à la progression.
+     *
+     * La galerie des badges s'ouvre depuis « Mes progrès » : le retour y
+     * ramène, pour la même raison que la lecture ramène à la bibliothèque.
+     */
+    REVENIR_AUX_PROGRES,
+
     /** Mettre la tâche en arrière-plan : il n'y a rien derrière l'accueil. */
     METTRE_EN_ARRIERE_PLAN,
     ;
@@ -127,9 +153,12 @@ public enum class EffetDuRetour {
         public fun depuis(surface: SurfaceEnfant): EffetDuRetour = when (surface) {
             SurfaceEnfant.ACCUEIL -> METTRE_EN_ARRIERE_PLAN
             SurfaceEnfant.LECTURE -> REVENIR_AUX_COURS
+            SurfaceEnfant.BADGES -> REVENIR_AUX_PROGRES
             SurfaceEnfant.CHOIX_DE_MATIERE,
             SurfaceEnfant.SERIE,
             SurfaceEnfant.COURS,
+            SurfaceEnfant.PROGRES,
+            SurfaceEnfant.AVATAR,
             SurfaceEnfant.AIDE,
             -> REVENIR_A_L_ACCUEIL
         }

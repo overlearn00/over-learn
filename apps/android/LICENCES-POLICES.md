@@ -57,13 +57,24 @@ plate-forme, pas un contournement — et refuser une police entière pour deux
 signes priverait un enfant dys d'un réglage qui l'aide beaucoup plus que ces
 deux signes ne le gênent.
 
-## Pas de licence d'icônes ici, et c'est vérifié
+## Les icônes : lucide, sous ISC (depuis A5)
 
-iOS embarque en plus l'ISC de **lucide**, parce qu'il embarque ses icônes.
-Android n'en embarque aucune : ni `res/drawable`, ni `Icons.*` de Material dans
-le code applicatif (vérifié, pas supposé). Annoncer une licence pour des
-fichiers absents serait faux. Le jour où une icône arrive, son texte rejoint
-`res/raw` et la liste de `LicencesEcran`.
+| ce qui est embarqué                               | version             | licence | provenance                       |
+| ------------------------------------------------- | ------------------- | ------- | -------------------------------- |
+| 7 icônes de badge (`res/drawable/ic_badge_*.xml`) | lucide-react 1.70.0 | ISC     | `res/raw/licence_lucide_isc.txt` |
+
+Jusqu'à A5, Android n'embarquait aucune icône, et ce document disait de ne pas
+annoncer une licence pour des fichiers absents. A5 en embarque sept : les
+badges ont une icône, et `badges.icon_name` est une donnée qu'Aïda remplit.
+
+Elles ne sont **pas redessinées** : `scripts/icones-android.mjs` lit la
+géométrie dans le paquet lucide installé — le même que le web et qu'iOS — et
+écrit des `VectorDrawable`. Le script recopie la licence dans `res/raw` au
+passage, et refuse une balise SVG qu'il ne sait pas convertir plutôt que de
+laisser un dessin incomplet.
+
+L'ISC demande une seule chose : que son texte accompagne les copies. L'écran de
+licences de l'espace parent l'affiche à côté des quatre polices.
 
 ## La dette est fermée
 
@@ -73,8 +84,9 @@ distribution, pas un confort à remettre à A7. Les libellés viennent de
 `ui_strings` (`licences.menu`, `licences.title`, `licences.intro`, déjà en
 base) ; le **texte des licences n'est pas traduit** — une licence est un
 document juridique, et sa version opposable est celle de son auteur.
-`LicencesTest` échoue si l'un des quatre fichiers manque, est vide ou n'est pas
-le texte de l'OFL 1.1.
+`LicencesTest` échoue si l'un des **cinq** fichiers manque ou est vide, si une
+licence de police n'est pas le texte de l'OFL 1.1, ou si celle de lucide n'est
+pas l'ISC.
 
 Le jour où l'arabe arrive, il faudra une famille arabe : aucune des quatre ne
 couvre cette écriture, Fraunces non plus.

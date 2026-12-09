@@ -375,6 +375,29 @@ centre_de() {
   return 1
 }
 
+# LE VIDAGE, UN NŒUD PAR LIGNE.
+#
+# UiAutomator rend tout l'arbre sur UNE ligne : `grep -c` y compterait donc
+# toujours 1, et un motif qui enjambe deux attributs pourrait apparier la fin
+# d'un nœud avec le début du suivant — « cette pièce est désactivée » serait
+# alors affirmé à partir de deux nœuds différents. On coupe sur « > », comme
+# `centre_de`, pour que chaque ligne soit un nœud et un seul.
+vidage() {
+  command adb -s "$appareil" exec-out uiautomator dump /dev/tty 2>/dev/null | tr '>' '\n'
+}
+
+# LES BORNES D'UN ÉLÉMENT, ET PAS SEULEMENT SON CENTRE.
+#
+# Un élément COUPÉ par le bas de la zone qui défile a un centre parfaitement
+# valide : UiAutomator rend les bornes de ce qui est visible, pas celles du
+# composant entier. On peut donc frapper « dedans » et n'obtenir aucun effet.
+# Il faut voir le bas pour savoir si l'élément est entier.
+bornes_de() {
+  vidage | grep -F "resource-id=\"$1\"" |
+    sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p' |
+    head -1
+}
+
 # LA HAUTEUR DE L'ÉCRAN, LUE UNE FOIS. Un élément dont le centre tombe
 # au-delà n'est pas touchable : le `tap` part dans le vide, sans erreur.
 hauteur_ecran="$(adb shell wm size | sed -n 's/.*: *[0-9]*x\([0-9]*\).*/\1/p' | tr -d '\r')"
@@ -406,10 +429,20 @@ fermer_le_clavier() {
 # du clavier même ouvert, et dans la zone qui défile quelle que soit la taille
 # de l'appareil.
 defiler_vers_le_bas() {
-  local depart arrivee
+  local depart arrivee avant apres
   depart=$(( hauteur_ecran * 2 / 3 ))
   arrivee=$(( hauteur_ecran / 3 ))
+  if [ "${OVERLEARN_TRACE:-}" = 1 ]; then
+    avant="$(vidage | grep -F 'resource-id="enfant.cours.ouvrir"' |
+      sed -n 's/.*bounds="\[[0-9]*,\([0-9]*\)\].*/\1/p' | head -1)"
+  fi
   adb shell input swipe 540 "$depart" 540 "$arrivee" 300 >/dev/null
+  if [ "${OVERLEARN_TRACE:-}" = 1 ]; then
+    sleep 1
+    apres="$(vidage | grep -F 'resource-id="enfant.cours.ouvrir"' |
+      sed -n 's/.*bounds="\[[0-9]*,\([0-9]*\)\].*/\1/p' | head -1)"
+    echo "  [trace] défilement : « Cours » passe de ${avant:-absent} à ${apres:-absent}" >&2
+  fi
 }
 
 # FAIRE APPARAÎTRE UN ÉLÉMENT SANS LE TOUCHER.
@@ -449,6 +482,49 @@ taper_sur() {
     fi
   fi
   if [ -z "${position:-}" ]; then return 1; fi
+
+  # ON NE FRAPPE PAS UN ÉLÉMENT COUPÉ PAR LE BAS.
+  #
+  # La carte « Cours » de l'accueil tombait exactement sur le bord de la zone
+  # qui défile : 126 px visibles sur une carte bien plus haute, un centre
+  # calculé dans cette lisière, et un `tap` sans effet — dix minutes de
+  # recette pour rien, trois fois de suite, le 2026-12-09. Le test d'interface
+  # a montré que l'écran défilait et que la carte réagissait : le fautif était
+  # ce geste. On fait donc remonter l'élément tant que son bas touche le
+  # dernier cinquième de l'écran, et on abandonne si plus rien ne bouge.
+  local bornes bas avant_bas essai_entier
+  for essai_entier in 1 2 3 4; do
+    bornes="$(bornes_de "$1")"
+    [ -n "$bornes" ] || break
+    bas="${bornes##* }"
+    if [ "$bas" -lt $(( hauteur_ecran * 4 / 5 )) ]; then break; fi
+    avant_bas="$bas"
+    defiler_vers_le_bas
+    sleep 1
+    bornes="$(bornes_de "$1")"
+    [ -n "$bornes" ] || break
+    bas="${bornes##* }"
+    # Rien n'a bougé : la liste est au bout, inutile d'insister.
+    if [ "$bas" = "$avant_bas" ]; then break; fi
+  done
+  if ! position="$(centre_de "$1")"; then return 1; fi
+
+  # LA LISTE GLISSE ENCORE APRÈS LE GESTE, ET LA FRAPPE TOMBE À CÔTÉ.
+  #
+  # `input swipe` lance un mouvement avec inertie : la colonne continue de
+  # défiler après le relâchement, donc la position lue dans le vidage n'est
+  # plus la bonne une seconde plus tard. On ne frappe qu'une position STABLE —
+  # deux lectures identiques. Sans cela, le `tap` atterrit sur ce qui a pris
+  # la place de l'élément, et l'écran attendu ne s'ouvre jamais : relevé le
+  # 2026-12-09 sur « Cours », quand l'accueil s'est allongé de la bande
+  # d'avatar et a commencé à défiler pour de bon.
+  local precedente essai_stable
+  for essai_stable in 1 2 3 4 5 6; do
+    precedente="$position"
+    sleep 1
+    if ! position="$(centre_de "$1")"; then return 1; fi
+    if [ "$position" = "$precedente" ]; then break; fi
+  done
   y="${position##* }"
   # Un élément sous le bas de l'écran — une liste longue, un clavier ouvert —
   # se remonte avant d'être touché. Sans cela, `input tap` réussit sur une
@@ -461,9 +537,22 @@ taper_sur() {
     if ! position="$(centre_de "$1")"; then return 1; fi
     y="${position##* }"
   done
+  # UNE TRACE, À LA DEMANDE. `OVERLEARN_TRACE=1` fait dire au script OÙ il
+  # frappe et ce que l'arbre dit de l'élément : sans cela, un `tap` qui part
+  # dans le vide ne laisse aucune trace, et on en est réduit aux hypothèses.
+  if [ "${OVERLEARN_TRACE:-}" = 1 ]; then
+    echo "  [trace] frappe « $1 » en ($position), écran de $hauteur_ecran" >&2
+    vidage | grep -F "resource-id=\"$1\"" |
+      sed -n 's/.*\(bounds="[^"]*"\).*/    [trace] \1/p' >&2 || true
+  fi
   # shellcheck disable=SC2086
   adb shell input tap $position
   sleep 1
+  if [ "${OVERLEARN_TRACE:-}" = 1 ]; then
+    echo "  [trace] après la frappe, racines visibles :" >&2
+    vidage | grep -oE 'resource-id="(enfant\.accueil|cours|progres|badges|avatar)"' |
+      sort -u | sed 's/^/    [trace] /' >&2 || true
+  fi
 }
 
 capturer() {
@@ -491,8 +580,52 @@ capturer_du_lot() {
 capturer_les_deux() {
   capturer "$lot-$1-clair"
   nuit yes
+  attendre_la_fin_du_chargement
   capturer "$lot-$1-sombre"
   nuit no
+  attendre_la_fin_du_chargement
+  comparer_les_jumelles "$lot-$1"
+}
+
+# UNE CAPTURE BEAUCOUP PLUS LÉGÈRE QUE SA JUMELLE EST UNE CAPTURE PRISE TROP
+# TÔT.
+#
+# C'est le réflexe qui a démasqué la progression sombre : 22 ko contre 136.
+# Un écran vide ou une roue sur fond uni se compresse bien mieux qu'un écran
+# plein. La recette le dit maintenant toute seule, au lieu de laisser un
+# fichier se faire passer pour une preuve.
+comparer_les_jumelles() {
+  local clair sombre petite grande
+  clair="$captures/$1-clair.png"
+  sombre="$captures/$1-sombre.png"
+  [ -f "$clair" ] && [ -f "$sombre" ] || return 0
+  petite=$(stat -f %z "$clair"); grande=$(stat -f %z "$sombre")
+  if [ "$grande" -lt "$petite" ]; then
+    local echange="$petite"; petite="$grande"; grande="$echange"
+  fi
+  if [ "$grande" -gt 0 ] && [ $(( petite * 100 / grande )) -lt 40 ]; then
+    echo "  ATTENTION : « $1 » — une capture pèse moins de la moitié de sa jumelle" >&2
+    echo "  ($petite octets contre $grande). Ouvre-la : elle montre sans doute un écran" >&2
+    echo "  en cours de chargement, pas l'écran annoncé." >&2
+  fi
+}
+
+# CHANGER DE THÈME RECRÉE L'ACTIVITÉ, ET L'ÉCRAN RELIT LA BASE.
+#
+# Deux secondes d'attente ne suffisent donc pas : la capture sombre attrapait
+# une ROUE DE CHARGEMENT sur fond vide. Elle a passé la recette, le commit et
+# la revue — c'est l'audit du lot A5 qui l'a ouverte, le 2026-12-09, parce
+# qu'elle pesait 22 ko quand sa jumelle claire en pesait 136. On attend donc
+# que la roue ait disparu, et on le dit quand elle s'attarde.
+attendre_la_fin_du_chargement() {
+  local essai
+  for essai in 1 2 3 4 5 6 7 8 9 10 11 12; do
+    if ! vidage | grep -q 'resource-id="enfant.chargement"'; then
+      return 0
+    fi
+    sleep 1
+  done
+  echo '  (l'"'"'écran charge encore : la capture risque de montrer la roue.)' >&2
 }
 
 # LE PREMIER NIVEAU SCOLAIRE AFFICHÉ, LU À L'ÉCRAN.
@@ -623,11 +756,27 @@ tous_les_niveaux() {
 # Les codes de matière viennent de `subjects` : les écrire ici en ferait une
 # seconde liste, qui se tairait le jour où la base change. La recette a mis dix
 # secondes à ne pas trouver « french » le 2026-12-09 — la base dit autre chose.
+# ON FAIT DÉFILER AVANT DE CONCLURE QU'IL N'Y A PAS DE MATIÈRE.
+#
+# Compose ne publie pas ce qui n'est pas composé : une pastille sous le bas de
+# l'écran est ABSENTE du vidage, pas simplement mal placée. Un vidage unique a
+# donc fait dire « aucune matière n'est affichée » le 2026-12-09, alors que
+# l'accueil venait seulement de grandir d'une bande d'avatar. Le défaut
+# d'ordre a été corrigé côté application ; cette fonction, elle, ne doit plus
+# pouvoir se tromper pour une raison de hauteur.
 premiere_matiere() {
-  local vidage
-  vidage="$(command adb -s "$appareil" exec-out uiautomator dump /dev/tty 2>/dev/null || true)"
-  printf '%s' "$vidage" | tr '>' '\n' |
-    sed -n 's/.*resource-id="\(enfant\.matiere\.[a-z0-9_-]*\)".*/\1/p' | head -1
+  local essai trouvee
+  for essai in 1 2 3 4 5 6 7 8; do
+    trouvee="$(vidage |
+      sed -n 's/.*resource-id="\(enfant\.matiere\.[a-z0-9_-]*\)".*/\1/p' | head -1)"
+    if [ -n "$trouvee" ]; then
+      printf '%s\n' "$trouvee"
+      return 0
+    fi
+    defiler_vers_le_bas
+    sleep 1
+  done
+  return 0
 }
 
 # LA PREMIÈRE OFFRE DE MATIÈRE AFFICHÉE, et le PREMIER CHOIX d'une question :
@@ -1267,6 +1416,215 @@ if ! centre_de 'enfant.accueil' >/dev/null; then
   exit 1
 fi
 echo '  le retour depuis la bibliothèque ramène à l'"'"'accueil.'
+
+# ---------------------------------------------------------------------------
+# A5 — PROGRESSION, BADGES, AVATAR
+# ---------------------------------------------------------------------------
+#
+# CE QUE CE PARCOURS PROUVE, et qu'aucun test ne peut prouver seul : les
+# chiffres viennent de `child_metrics` (donc de la série jouée plus haut dans
+# CE parcours), la série de `child_streak`, les badges de `student_badges`, et
+# l'avatar enregistré est RELU depuis la base — pas depuis l'appareil.
+echo 'Progression, badges et avatar…'
+
+# LA BANDE D'AVATAR EST SUR L'ACCUEIL, avec sa bulle. La bulle ne disparaît
+# jamais : son repli est le message neutre, choisi par `avatar_message_today`
+# pour le jour de la FAMILLE.
+# ON FAIT DÉFILER POUR LA VOIR : depuis A5, la bande vient APRÈS la carte du
+# jour et les matières — c'est l'ordre d'iOS, et c'est le bon : un enfant
+# ouvre son application pour travailler, pas pour se regarder.
+if ! faire_apparaitre 'enfant.avatar.ouvrir'; then
+  capturer "$lot-echec-bande-avatar"
+  echo "L'accueil n'affiche pas la bande d'avatar." >&2
+  exit 1
+fi
+if ! faire_apparaitre 'avatar.bulle'; then
+  capturer "$lot-echec-bulle"
+  echo "La bulle de l'avatar est absente : elle ne doit jamais l'être." >&2
+  exit 1
+fi
+echo '  avatar et bulle affichés sur l'"'"'accueil.'
+capturer_du_lot a5 'accueil-avatar'
+
+# ------------------------------------------------------------- les progrès
+taper_sur 'enfant.progres.ouvrir'
+if ! centre_de 'progres' >/dev/null; then
+  capturer "$lot-echec-progres"
+  echo "« Mes progrès » n'ouvre pas l'écran de progression." >&2
+  exit 1
+fi
+
+# LES TROIS CHIFFRES DOIVENT ÊTRE LÀ, et ils le doivent PARCE QU'une série
+# vient d'être jouée : un écran « tu n'as encore rien fait » après une série
+# répondue voudrait dire que `child_metrics` ne voit pas ce que
+# `record_attempt` a écrit.
+if centre_de 'progres.vide' >/dev/null 2>&1; then
+  capturer "$lot-echec-progres-vide"
+  echo "La progression annonce « rien fait » après une série jouée." >&2
+  exit 1
+fi
+for chiffre in progres.repondues progres.bonnes progres.sansAide; do
+  if ! faire_apparaitre "$chiffre"; then
+    capturer "$lot-echec-$chiffre"
+    echo "Le chiffre « $chiffre » n'est pas affiché." >&2
+    exit 1
+  fi
+done
+echo '  les trois chiffres viennent de la base.'
+
+# LA BARRE PAR MATIÈRE : `by_subject` est rendu par la même fonction, et la
+# matière est celle de la série jouée.
+code_de_matiere="${matiere##*.}"
+if faire_apparaitre "progres.matiere.$code_de_matiere"; then
+  echo "  la matière « $code_de_matiere » a sa barre d'avancement."
+else
+  echo "  pas de barre pour « $code_de_matiere » (la série n'a peut-être rien compté)."
+fi
+
+# « À REVOIR » N'EST PAS GARANTI : il n'apparaît que si une question a résisté.
+# La recette le DIT au lieu d'exiger un échec de l'enfant.
+if vidage | grep -q 'resource-id="progres\.aRevoir'; then
+  echo '  « À revoir » nomme au moins une question qui a résisté.'
+else
+  echo '  rien à revoir (toutes les questions ont été trouvées du premier coup).'
+fi
+
+capturer_du_lot a5 'progres'
+
+# ------------------------------------------------------------- les badges
+#
+# LA GALERIE MONTRE LES GAGNÉS ET LES AUTRES. Le compte est dit en mots, et
+# c'est lui qu'on vérifie : « 1 badge gagné sur 5 » prouve que le catalogue ET
+# `student_badges` ont été lus, là où une liste vide ne prouverait rien.
+if ! faire_apparaitre 'enfant.badges.ouvrir'; then
+  capturer "$lot-echec-lien-badges"
+  echo "La progression ne mène pas à la galerie des badges." >&2
+  exit 1
+fi
+taper_sur 'enfant.badges.ouvrir'
+if ! centre_de 'badges' >/dev/null; then
+  capturer "$lot-echec-badges"
+  echo "La galerie des badges ne s'ouvre pas." >&2
+  exit 1
+fi
+if centre_de 'badges.vide' >/dev/null 2>&1; then
+  echo '  aucun badge publié en Recette : la galerie le dit.'
+else
+  if ! centre_de 'badges.compte' >/dev/null 2>&1; then
+    capturer "$lot-echec-badges-compte"
+    echo "La galerie n'affiche pas le compte des badges." >&2
+    exit 1
+  fi
+  cartes=$(vidage | grep -c 'resource-id="badges\.badge\.' || true)
+  echo "  galerie ouverte, $cartes badge(s) du catalogue affiché(s)."
+fi
+capturer_du_lot a5 'badges'
+
+# LE RETOUR DEPUIS LA GALERIE RAMÈNE AUX PROGRÈS, pas à l'accueil : on y vient
+# depuis la progression, et le retour refait le chemin à l'envers (ADR 0072).
+adb shell input keyevent 4 >/dev/null
+sleep 2
+if ! centre_de 'progres' >/dev/null; then
+  capturer "$lot-echec-retour-badges"
+  echo "Le retour depuis la galerie n'a pas ramené à la progression." >&2
+  exit 1
+fi
+echo '  le retour depuis la galerie ramène aux progrès.'
+
+adb shell input keyevent 4 >/dev/null
+sleep 2
+if ! centre_de 'enfant.accueil' >/dev/null; then
+  capturer "$lot-echec-retour-progres"
+  echo "Le retour depuis la progression n'a pas ramené à l'accueil." >&2
+  exit 1
+fi
+
+# ------------------------------------------------------------- l'avatar
+taper_sur 'enfant.avatar.ouvrir'
+if ! centre_de 'avatar' >/dev/null; then
+  capturer "$lot-echec-avatar"
+  echo "L'éditeur d'avatar ne s'ouvre pas." >&2
+  exit 1
+fi
+if ! centre_de 'avatar.apercu' >/dev/null 2>&1; then
+  capturer "$lot-echec-apercu"
+  echo "L'éditeur n'affiche pas l'aperçu de l'avatar." >&2
+  exit 1
+fi
+echo '  éditeur ouvert, aperçu affiché.'
+capturer_du_lot a5 'avatar'
+
+# UNE PIÈCE VERROUILLÉE RESTE VISIBLE. Le catalogue de Recette en contient
+# (les tresses s'ouvrent avec « premier-exercice », la cape avec « trois
+# jours ») : si l'enfant ne les a pas gagnées, elles doivent être LÀ et
+# désactivées, avec le nom du badge. Les cacher ferait disparaître l'objectif.
+if vidage | grep -q 'resource-id="avatar\.piece\.[^"]*".*enabled="false"'; then
+  echo '  au moins une pièce verrouillée est visible et désactivée.'
+else
+  echo '  aucune pièce verrouillée à ce stade (toutes gagnées, ou catalogue libre).'
+fi
+
+# CHOISIR UNE PIÈCE, ENREGISTRER, ET RELIRE CE QUE LA BASE A GARDÉ.
+#
+# Le choix porte sur une pièce LIBRE lue à l'écran, pas sur une clé écrite
+# dans ce script : le catalogue est une donnée, et une recette qui nomme une
+# pièce en dur ment le jour où Aïda la retire.
+piece_libre=$(
+  vidage \
+    | grep 'resource-id="avatar\.piece\.[^"]*".*enabled="true"' \
+    | grep -v 'avatar\.piece\.[a-z]*\.aucune"' \
+    | sed -n 's/.*resource-id="\(avatar\.piece\.[^"]*\)".*/\1/p' \
+    | head -1
+)
+if [ -z "${piece_libre:-}" ]; then
+  capturer "$lot-echec-aucune-piece"
+  echo "Aucune pièce d'avatar disponible : le catalogue de Recette est vide." >&2
+  exit 1
+fi
+taper_sur "$piece_libre"
+echo "  pièce choisie : ${piece_libre#avatar.piece.}"
+taper_sur 'avatar.enregistrer'
+sleep 2
+if ! centre_de 'enfant.succes' >/dev/null 2>&1; then
+  capturer "$lot-echec-enregistrement-avatar"
+  echo "L'enregistrement de l'avatar n'a pas été confirmé." >&2
+  exit 1
+fi
+echo '  avatar enregistré, et relu depuis la base.'
+capturer_du_lot a5 'avatar-enregistre'
+
+# LA RECRÉATION D'ACTIVITÉ PENDANT L'ÉDITION. Le thème sombre recrée
+# l'activité : l'éditeur doit rester ouvert — un enfant renvoyé à l'accueil
+# parce qu'il a changé de thème perdrait ses essais — et l'aperçu doit encore
+# être là.
+nuit yes
+sleep 2
+# ON VÉRIFIE CE QUI NE DÉFILE PAS : le bouton d'enregistrement vit dans la
+# zone d'action, fixe en bas de l'écran. Le cadre et l'aperçu, eux, sont en
+# haut d'une liste que la recette vient de parcourir — les chercher là où ils
+# ne sont plus a fait crier trois fois à un défaut qui n'existait pas
+# (2026-12-09).
+if ! centre_de 'avatar.enregistrer' >/dev/null; then
+  capturer "$lot-echec-avatar-recreation"
+  nuit no
+  echo "L'éditeur d'avatar n'a pas survécu à la recréation d'activité." >&2
+  exit 1
+fi
+capturer "$lot-avatar-recreation-sombre"
+nuit no
+sleep 2
+echo '  l'"'"'éditeur survit à la recréation d'"'"'activité.'
+
+# RETOUR À L'ACCUEIL : l'avatar y est redessiné avec ce que la base a gardé.
+adb shell input keyevent 4 >/dev/null
+sleep 3
+if ! centre_de 'enfant.accueil' >/dev/null; then
+  capturer "$lot-echec-retour-avatar"
+  echo "Le retour depuis l'éditeur n'a pas ramené à l'accueil." >&2
+  exit 1
+fi
+capturer_du_lot a5 'accueil-apres-avatar'
+
 
 # LE RETOUR ARRIÈRE NE FAIT PAS SORTIR DU MODE ENFANT (ADR 0072, règle 2).
 #

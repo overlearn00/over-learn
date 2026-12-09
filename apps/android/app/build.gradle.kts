@@ -171,6 +171,10 @@ dependencies {
     // (ADR 0073). `:core` est en JUnit 5, et ce n'est pas une incohérence :
     // deux modules, deux outils, chacun le meilleur de son côté.
     androidTestImplementation(libs.androidx.test.junit)
+    // Le modèle de vue travaille sur `viewModelScope` : sans répartiteur de
+    // test, un test ne saurait pas quand l'écriture et la relecture sont
+    // finies, et attendrait en tapant du doigt sur la table.
+    androidTestImplementation(libs.kotlinx.coroutines.test)
     androidTestImplementation(libs.androidx.test.espresso.core)
     androidTestImplementation(platform(libs.compose.bom))
     androidTestImplementation(libs.compose.ui.test.junit4)

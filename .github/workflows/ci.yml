@@ -530,6 +530,19 @@ jobs:
         # secret de plus.
         run: ./gradlew :app:assembleDebug --no-daemon --console=plain
 
+      # LES TESTS D'INTERFACE NE TOURNENT PAS ICI (aucun appareil, ADR 0074),
+      # MAIS ILS DOIVENT AU MOINS COMPILER.
+      #
+      # Sans cette étape, une signature de composable qui change casse tout
+      # `androidTest` sans que rien ne le dise : la CI assemble l'application,
+      # qui ignore ces sources. C'est arrivé au lot A4, dont le paramètre
+      # `onLicences` a laissé la suite d'interface INCOMPILABLE — donc
+      # inexécutable — jusqu'à ce qu'A5 la relance, le 2026-12-09. Compiler ne
+      # demande ni émulateur ni secret.
+      - name: Compilation des tests d'interface (sans appareil)
+        working-directory: apps/android
+        run: ./gradlew :app:compileDebugAndroidTestKotlin --no-daemon --console=plain
+
       - name: Rapports de tests (en cas d'échec)
         if: failure()
         uses: actions/upload-artifact@v4
