@@ -41,41 +41,36 @@ values ('h1-theme', '{"fr":"Thème du lot H"}', 960, 'published');
 -- Deux fiches d'image : une publiée, une en brouillon. Tout le lot tient dans
 -- la différence entre les deux.
 insert into public.media (id, path, mime_type, byte_size, alt, status) values
-  ('00000000-0000-4000-8000-0000000d1m01'::uuid, 'h1/image-publiee.jpg', 'image/jpeg', 2048,
+  ('00000000-0000-4000-8000-0000000d1b01'::uuid, 'h1/image-publiee.jpg', 'image/jpeg', 2048,
    '{"fr":"Lina au marché, devant l''étal des fruits"}', 'published'),
-  ('00000000-0000-4000-8000-0000000d1m02'::uuid, 'h1/image-brouillon.jpg', 'image/jpeg', 1024,
+  ('00000000-0000-4000-8000-0000000d1b02'::uuid, 'h1/image-brouillon.jpg', 'image/jpeg', 1024,
    '{"fr":"Une image qu''Aida n''a pas encore validee"}', 'draft');
 
 insert into public.texts
   (id, slug, subject_code, level_code, theme_slug, title, body, status, media_id)
 values
   -- 1. publié, image publiée : le cas nominal.
-  ('00000000-0000-4000-8000-0000000d1t01'::uuid, 'h1-texte-avec-image', 'francais', 'cm1',
+  ('00000000-0000-4000-8000-0000000d1e01'::uuid, 'h1-texte-avec-image', 'francais', 'cm1',
    'h1-theme', '{"fr":"Avec illustration"}', '{"fr":"Un corps de texte."}', 'published',
-   '00000000-0000-4000-8000-0000000d1m01'::uuid),
+   '00000000-0000-4000-8000-0000000d1b01'::uuid),
   -- 2. publié, image EN BROUILLON : le texte se lit, l'image ne sort pas.
-  ('00000000-0000-4000-8000-0000000d1t02'::uuid, 'h1-texte-image-brouillon', 'francais', 'cm1',
+  ('00000000-0000-4000-8000-0000000d1e02'::uuid, 'h1-texte-image-brouillon', 'francais', 'cm1',
    'h1-theme', '{"fr":"Image non validee"}', '{"fr":"Un autre corps."}', 'published',
-   '00000000-0000-4000-8000-0000000d1m02'::uuid),
+   '00000000-0000-4000-8000-0000000d1b02'::uuid),
   -- 3. publié, SANS image : le repli, et ce n'est pas une erreur.
-  ('00000000-0000-4000-8000-0000000d1t03'::uuid, 'h1-texte-sans-image', 'francais', 'cm1',
+  ('00000000-0000-4000-8000-0000000d1e03'::uuid, 'h1-texte-sans-image', 'francais', 'cm1',
    'h1-theme', '{"fr":"Sans illustration"}', '{"fr":"Un troisieme corps."}', 'published', null),
   -- 4. BROUILLON : invisible même à qui connaît l'adresse.
-  ('00000000-0000-4000-8000-0000000d1t04'::uuid, 'h1-texte-brouillon', 'francais', 'cm1',
+  ('00000000-0000-4000-8000-0000000d1e04'::uuid, 'h1-texte-brouillon', 'francais', 'cm1',
    'h1-theme', '{"fr":"Brouillon"}', '{"fr":"Un corps cache."}', 'draft', null);
 
 -- 5. publié, mais PAS ENCORE : la date de publication est à venir.
-update public.texts
-   set publish_at = now() + interval '1 day'
- where slug = 'h1-texte-sans-image';
 insert into public.texts
   (id, slug, subject_code, level_code, theme_slug, title, body, status, publish_at, media_id)
 values
-  ('00000000-0000-4000-8000-0000000d1t05'::uuid, 'h1-texte-plus-tard', 'francais', 'cm1',
+  ('00000000-0000-4000-8000-0000000d1e05'::uuid, 'h1-texte-plus-tard', 'francais', 'cm1',
    'h1-theme', '{"fr":"Plus tard"}', '{"fr":"Pas encore lisible."}', 'published',
-   now() + interval '1 day', '00000000-0000-4000-8000-0000000d1m01'::uuid);
--- On remet le texte sans image dans le présent : il sert au cas du repli.
-update public.texts set publish_at = null where slug = 'h1-texte-sans-image';
+   now() + interval '1 day', '00000000-0000-4000-8000-0000000d1b01'::uuid);
 
 -- ====================================================== un parent connecté
 set local role authenticated;
@@ -102,9 +97,10 @@ select is(
 );
 
 -- 2 — L'IMAGE EN BROUILLON NE SORT PAS, ET LE TEXTE RESTE LISIBLE.
-select is(
-  public.resource_detail('text', 'h1-texte-image-brouillon') ->> 'media_path',
-  null,
+-- Un `is(..., null)` dépend de la résolution d'un type polymorphe ; `is null`
+-- ne dépend de rien, et c'est une nullité qu'on vérifie, pas une égalité.
+select ok(
+  public.resource_detail('text', 'h1-texte-image-brouillon') ->> 'media_path' is null,
   'Une image EN BROUILLON ne sort pas : un enfant ne voit pas ce qu''Aïda n''a pas validé'
 );
 
@@ -120,15 +116,13 @@ select ok(
 );
 
 -- 3 — LE REPLI : pas d'image du tout, et ce n'est pas une erreur.
-select is(
-  public.resource_detail('text', 'h1-texte-sans-image') ->> 'media_path',
-  null,
+select ok(
+  public.resource_detail('text', 'h1-texte-sans-image') ->> 'media_path' is null,
   'Une ressource SANS illustration rend un null, pas une erreur'
 );
 
-select is(
-  public.resource_detail('text', 'h1-texte-sans-image') ->> 'media_alt',
-  null,
+select ok(
+  public.resource_detail('text', 'h1-texte-sans-image') ->> 'media_alt' is null,
   'Pas d''image, pas de texte de remplacement'
 );
 
@@ -138,21 +132,18 @@ select ok(
 );
 
 -- 4 — LES ACCÈS INTERDITS, TENTÉS.
-select is(
-  public.resource_detail('text', 'h1-texte-brouillon'),
-  null,
+select ok(
+  public.resource_detail('text', 'h1-texte-brouillon') is null,
   'Un BROUILLON reste introuvable, même à qui connaît son adresse'
 );
 
-select is(
-  public.resource_detail('text', 'h1-texte-plus-tard'),
-  null,
+select ok(
+  public.resource_detail('text', 'h1-texte-plus-tard') is null,
   'Une publication DATÉE DEMAIN n''est pas lisible aujourd''hui'
 );
 
-select is(
-  public.resource_detail('text', 'h1-adresse-inventee'),
-  null,
+select ok(
+  public.resource_detail('text', 'h1-adresse-inventee') is null,
   'Une adresse inventée rend null — introuvable, et non échec'
 );
 
