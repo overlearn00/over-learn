@@ -65,6 +65,22 @@ public final class ParentStore {
         }
     }
 
+    /**
+     LA CLÉ DU DERNIER REFUS DE LA SUPPRESSION DE COMPTE, à part des autres.
+
+     Elle existe pour une raison d'écran et non d'architecture. Le refus
+     général (`errorKey`) fait monter `messageTick`, et les écrans s'en
+     servent pour REMONTER jusqu'à la bannière, en haut de la page. Pour la
+     zone sensible, qui est tout en bas de Réglages après plusieurs écrans de
+     défilement, remonter est exactement le mauvais geste : la recette du
+     2026-12-09 l'a relevé (défaut D5), le parent se retrouvait en haut de
+     l'écran, loin du formulaire, sans comprendre ce qui venait d'être refusé.
+
+     Celle-ci ne touche donc pas à `messageTick` : la carte l'affiche sur
+     place, au-dessus du bouton qui vient de refuser.
+     */
+    public var deletionErrorKey: String?
+
     private var storedErrorKey: String?
     private var storedNoticeKey: String?
 
@@ -606,29 +622,92 @@ public final class ParentStore {
         session: AccountSession
     ) async -> Bool {
         beginGesture()
-        guard understood else {
-            errorKey = "settings.delete.step1"
+        return await performDeletion(
+            understood: understood, typedWord: typedWord, expectedWord: expectedWord,
+            pin: pin, session: session)
+    }
+
+    /**
+     LES REFUS QUE LE CLIENT PRONONCE SANS DEMANDER À LA BASE.
+
+     Il y en a exactement trois, et ce sont les seuls que le client CONNAÎT :
+     la case non cochée, le mot qui ne correspond pas — le mot attendu vient
+     de `ui_strings`, donc il est déjà là — et un code parental mal formé.
+
+     Le code parental lui-même et la fraîcheur de la connexion (OL004) ne
+     sont pas vérifiables ici et ne doivent pas l'être : seule la base les
+     connaît. Ceci n'est donc pas une règle métier déplacée en Swift — la
+     fonction `delete_account` revérifie tout, à la casse près, et c'est son
+     refus qui compte. C'est de la validation de saisie.
+     */
+    public static func localDeletionRefusal(
+        understood: Bool, typedWord: String, expectedWord: String, pin: String
+    ) -> String? {
+        guard understood else { return "settings.delete.step1" }
+        let typed = typedWord.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard typed == expectedWord.trimmingCharacters(in: .whitespacesAndNewlines) else {
+            return "settings.delete.keywordMismatch"
+        }
+        return ParentPin.formatErrorKey(pin)
+    }
+
+    /**
+     AVANT D'OUVRIR LA BOÎTE DE CONFIRMATION — rend vrai si c'est déjà refusé.
+
+     La recette du 2026-12-09 l'a relevé (défaut D2) : l'écran ouvrait la
+     boîte iOS sans rien vérifier. Le parent lisait « c'est définitif », se
+     décidait, touchait le bouton rouge — et la base refusait pour un mot mal
+     recopié. Faire confirmer une action déjà condamnée apprend au parent que
+     la confirmation ne veut rien dire, et c'est l'écran qu'un relecteur de
+     l'App Store regarde (règle 5.1.1(v)).
+
+     Les gardes de la base ne bougent pas : celles d'ici ne font qu'éviter une
+     boîte inutile.
+     */
+    @discardableResult
+    public func refuseDeletionBeforeConfirming(
+        understood: Bool, typedWord: String, expectedWord: String, pin: String
+    ) -> Bool {
+        beginGesture()
+        guard
+            let key = Self.localDeletionRefusal(
+                understood: understood, typedWord: typedWord, expectedWord: expectedWord,
+                pin: pin)
+        else { return false }
+        deletionErrorKey = key
+        return true
+    }
+
+    private func performDeletion(
+        understood: Bool, typedWord: String, expectedWord: String, pin: String,
+        session: AccountSession
+    ) async -> Bool {
+        if let key = Self.localDeletionRefusal(
+            understood: understood, typedWord: typedWord, expectedWord: expectedWord, pin: pin)
+        {
+            deletionErrorKey = key
             return false
         }
         let typed = typedWord.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard typed == expectedWord.trimmingCharacters(in: .whitespacesAndNewlines) else {
-            errorKey = "settings.delete.keywordMismatch"
-            return false
-        }
-        if let key = ParentPin.formatErrorKey(pin) {
-            errorKey = key
-            return false
-        }
 
         var outcome: PinOutcome = .wrong
         let called = await run {
             outcome = try await self.gateway.deleteAccount(
                 parentId: self.accountId, confirmation: typed, pin: pin)
         }
-        guard called else { return false }
+        guard called else {
+            // Un refus de transport se lit au même endroit que les autres
+            // refus de la suppression : dans la carte. Le compteur de
+            // messages a déjà bougé quand `run` a posé la clé, donc l'écran
+            // remontera une fois de plus — c'est le seul cas qui reste, et il
+            // vaut mieux qu'une panne de réseau soit voyante.
+            deletionErrorKey = errorKey
+            errorKey = nil
+            return false
+        }
 
         guard outcome == .ok else {
-            errorKey = outcome.errorKey
+            deletionErrorKey = outcome.errorKey
             return false
         }
 
@@ -697,6 +776,7 @@ public final class ParentStore {
     private func beginGesture() {
         errorKey = nil
         noticeKey = nil
+        deletionErrorKey = nil
         noticeCrossesOneMove = false
     }
 

@@ -101,6 +101,11 @@
       "pourquoi": "Litteral 'error.generic' ecrit dans ErrorKeys.swift, verifie par la passe de forme."
     },
     {
+      "identifiant": "deletionErrorKey",
+      "produitPar": "ParentStore.deletionErrorKey",
+      "pourquoi": "Memes valeurs que errorKey, mais tenues a part pour que le refus de la suppression de compte s'affiche DANS la carte de la zone sensible et non en haut de l'ecran (defaut D5 de la recette du 2026-12-09). Le store ne lui affecte que des litteraux ('settings.delete.step1', 'settings.delete.keywordMismatch'), le retour de ParentPin.formatErrorKey, celui de PinOutcome.errorKey et la valeur deja posee dans errorKey : tous verifies la ou ils sont ecrits."
+    },
+    {
       "identifiant": "noticeKey",
       "produitPar": "ParentStore.noticeKey",
       "pourquoi": "Le store ne lui affecte que des litteraux ('children.deleted', etc.), verifies la ou ils sont ecrits."

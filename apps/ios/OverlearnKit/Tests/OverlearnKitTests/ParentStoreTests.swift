@@ -515,7 +515,7 @@ struct ParentStoreTests {
             await store.deleteAccount(
                 understood: true, typedWord: "supprimer", expectedWord: "SUPPRIMER",
                 pin: "1234", session: await makeSession(StubAuthGateway())) == false)
-        #expect(store.errorKey == "settings.delete.keywordMismatch")
+        #expect(store.deletionErrorKey == "settings.delete.keywordMismatch")
         #expect(gateway.lastDeleteAccount == nil)
         // Une recette du 11 novembre 2026 a supprimé un compte en tapant
         // « supprimer » en minuscules pour éprouver le refus. Le refus qui
@@ -541,7 +541,7 @@ struct ParentStoreTests {
             await store.deleteAccount(
                 understood: false, typedWord: "SUPPRIMER", expectedWord: "SUPPRIMER",
                 pin: "1234", session: await makeSession(StubAuthGateway())) == false)
-        #expect(store.errorKey == "settings.delete.step1")
+        #expect(store.deletionErrorKey == "settings.delete.step1")
         #expect(gateway.lastDeleteAccount == nil)
     }
 
@@ -554,8 +554,45 @@ struct ParentStoreTests {
             await store.deleteAccount(
                 understood: true, typedWord: "SUPPRIMER", expectedWord: "SUPPRIMER",
                 pin: "1111", session: await makeSession(auth)) == false)
-        #expect(store.errorKey == "pin.gate.wrong")
+        #expect(store.deletionErrorKey == "pin.gate.wrong")
         #expect(auth.signOutCalls == 0)
+    }
+
+    @Test("LA BOÎTE DE CONFIRMATION NE S'OUVRE PAS SUR UNE DEMANDE DÉJÀ CONDAMNÉE")
+    func refusalComesBeforeTheDialog() async {
+        let (store, gateway, _) = makeStore()
+
+        // Case cochée, mais le mot est en minuscules : la recette du
+        // 2026-12-09 a vu la boîte s'ouvrir quand même (défaut D2).
+        #expect(
+            store.refuseDeletionBeforeConfirming(
+                understood: true, typedWord: "supprimer", expectedWord: "SUPPRIMER",
+                pin: "1234"))
+        #expect(store.deletionErrorKey == "settings.delete.keywordMismatch")
+        // Et rien n'est parti vers la base : la boîte n'avait pas à s'ouvrir.
+        #expect(gateway.lastDeleteAccount == nil)
+    }
+
+    @Test("la case non cochée arrête la boîte, elle aussi")
+    func dialogNeedsTheCheckbox() async {
+        let (store, _, _) = makeStore()
+        #expect(
+            store.refuseDeletionBeforeConfirming(
+                understood: false, typedWord: "SUPPRIMER", expectedWord: "SUPPRIMER",
+                pin: "1234"))
+        #expect(store.deletionErrorKey == "settings.delete.step1")
+    }
+
+    @Test("une saisie complète laisse la boîte s'ouvrir, et ne pose aucun refus")
+    func dialogOpensWhenTheFormIsSound() async {
+        let (store, _, _) = makeStore()
+        #expect(
+            store.refuseDeletionBeforeConfirming(
+                understood: true, typedWord: "  SUPPRIMER ", expectedWord: "SUPPRIMER",
+                pin: "1234") == false)
+        #expect(store.deletionErrorKey == nil)
+        // Le code parental lui-même et la fraîcheur de la connexion (OL004)
+        // restent l'affaire de la base : rien ici ne prétend les vérifier.
     }
 
     @Test("LE COMPTE SUPPRIMÉ RAMÈNE À L'ÉCRAN DE CONNEXION, pas seulement au serveur")
