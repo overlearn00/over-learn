@@ -346,7 +346,6 @@ private fun LectureComplete(
             onPlusPetit = modele::plusPetit,
             onInterligne = modele::interligne,
             onLettres = modele::lettres,
-            onVitesse = modele::vitesse,
             onPoliceDys = modele::basculerLaPoliceDys,
             onFermer = modele::fermerLesReglages,
         )

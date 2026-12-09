@@ -268,7 +268,6 @@ public fun ReglagesDeLectureEcran(
     onPlusPetit: () -> Unit,
     onInterligne: (Double) -> Unit,
     onLettres: (Double) -> Unit,
-    onVitesse: (Double) -> Unit,
     onPoliceDys: () -> Unit,
     onFermer: () -> Unit,
 ) {
@@ -310,15 +309,19 @@ public fun ReglagesDeLectureEcran(
             onMoins = { onLettres(-1.0) },
             onPlus = { onLettres(1.0) },
         )
-        Reglage(
-            titre = texte("speech.rate"),
-            moins = texte("reading.size.smaller"),
-            plus = texte("reading.size.bigger"),
-            etiquetteMoins = EtiquettesEnfant.REGLAGE_VITESSE_MOINS,
-            etiquettePlus = EtiquettesEnfant.REGLAGE_VITESSE_PLUS,
-            onMoins = { onVitesse(-1.0) },
-            onPlus = { onVitesse(1.0) },
-        )
+        /*
+          PAS DE RÉGLAGE DE VITESSE TANT QU'IL N'Y A PAS DE VOIX.
+
+          Le web et iOS lisent un mot à voix haute quand on le touche ; Android
+          ne le fait pas encore (aucun `TextToSpeech` dans ce module, et
+          `onMot` ne mène nulle part). Afficher « vitesse de lecture » ici
+          réglait donc une voix qui ne parle pas : l'enfant touche un mot,
+          n'entend rien, et conclut que l'application est cassée.
+
+          Le réglage reste EN BASE et continue de servir au web : le masquer
+          ici n'efface rien. Il revient le jour où Android aura sa voix — c'est
+          un écart noté dans `docs/android/parite-avec-ios.md`, pas un oubli.
+        */
 
         Text(text = texte("reading.font"), style = MaterialTheme.typography.titleMedium)
         Text(
