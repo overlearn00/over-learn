@@ -80,6 +80,22 @@
       ]
     }
   ],
+  "clesAttendues": [
+    {
+      "cle": "error.offline",
+      "repli": "error.generic",
+      "pourquoi": "I9. Une panne de reseau n'est ni un refus du serveur ni une faute de l'enfant, et « L'operation n'a pas abouti. Reessayez. » invite a refaire ce qui vient d'echouer sans dire que le probleme est ailleurs. Le code demande cette cle avec translator(_:orElse:) ; Aida la pose depuis l'administration, et le texte change alors sans redeploiement. Aucun agent n'ecrit dans ui_strings.",
+      "demandeeLe": "2026-12-09",
+      "textePropose": "Pas de connexion pour l'instant. L'application n'arrive pas à joindre Internet ; rien n'a été perdu."
+    },
+    {
+      "cle": "common.retry",
+      "repli": "site.sample.again",
+      "pourquoi": "I9. Le bouton qui refait l'appel apres une panne de reseau. Le repli d'un bouton doit dire ce que le bouton FAIT : « Retour » sous un bouton qui recharge est un mensonge, et la premiere capture du lot en montrait deux cote a cote. site.sample.again est le seul texte du corpus qui dit exactement « Reessayer ». L'EMPRUNT EST TEMPORAIRE et assume : il vient de la landing, donc une retouche d'Aida sur ce texte changerait le bouton de l'application. Il disparait le jour ou common.retry existe, et la barriere fait alors echouer cette entree pour qu'on n'oublie pas de la retirer.",
+      "demandeeLe": "2026-12-09",
+      "textePropose": "Réessayer"
+    }
+  ],
   "pasDesCles": [
     {
       "valeur": "fr.overlearn.child",
@@ -135,6 +151,11 @@
     }
   ],
   "indirections": [
+    {
+      "identifiant": "retry",
+      "produitPar": "OverlearnErrorKeys.retry",
+      "pourquoi": "Litteral 'common.retry' ecrit dans ErrorKeys.swift, vu par la passe de FORME. C'est une cle ATTENDUE (voir clesAttendues) : elle n'est pas encore en base, et le site d'appel la demande avec le repli 'common.back', litteral lui aussi, donc verifie."
+    },
     {
       "identifiant": "errorKey",
       "produitPar": "OverlearnErrorKeys et ParentStore.errorKey",

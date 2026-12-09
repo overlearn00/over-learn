@@ -1005,3 +1005,57 @@ private final class Counter: @unchecked Sendable {
         return value
     }
 }
+
+/**
+ L'ACCUEIL QUAND LE RÉSEAU MANQUE (lot I9).
+
+ L'accueil est tout ou rien : quatre appels dans un seul `run`. Ces épreuves
+ vérifient qu'il le DIT correctement, et qu'il ne propose de refaire que là où
+ refaire a un sens.
+ */
+@MainActor
+@Suite("Accueil hors ligne")
+struct ChildHomeOfflineTests {
+    private let child = ChildProfile(id: "enfant-1", firstName: "Lina", levelCode: "cm1")
+
+    @Test("un accueil qui n'arrive pas dit « hors ligne » et propose de refaire")
+    func homeOffline() async {
+        let gateway = FakeChildGateway()
+        // La forme réelle du cas : une `URLError` passée à l'initialiseur de la
+        // passerelle, comme le fait `URLSession`.
+        gateway.failure = OverlearnRequestFailure(postgrest: URLError(.timedOut))
+        let modèle = ChildStore(gateway: gateway, child: child, locale: .fr, clock: { Date() })
+
+        await modèle.loadHome()
+        #expect(modèle.errorKey == OverlearnErrorKeys.offline)
+        #expect(modèle.isOffline)
+        #expect(modèle.homeFailedOffline)
+    }
+
+    @Test("un refus du serveur ne propose pas de refaire")
+    func homeRefused() async {
+        let gateway = FakeChildGateway()
+        gateway.failure = OverlearnRequestFailure(errorKey: "error.forbidden")
+        let modèle = ChildStore(gateway: gateway, child: child, locale: .fr, clock: { Date() })
+
+        await modèle.loadHome()
+        #expect(modèle.errorKey == "error.forbidden")
+        #expect(modèle.isOffline == false)
+        #expect(modèle.homeFailedOffline == false)
+    }
+
+    @Test("le réseau revenu, le bouton charge et le message s'en va")
+    func homeRecovers() async {
+        let gateway = FakeChildGateway()
+        gateway.failure = OverlearnRequestFailure(postgrest: URLError(.notConnectedToInternet))
+        let modèle = ChildStore(gateway: gateway, child: child, locale: .fr, clock: { Date() })
+        await modèle.loadHome()
+        #expect(modèle.homeFailedOffline)
+
+        gateway.failure = nil
+        await modèle.loadHome()
+        #expect(modèle.errorKey == nil)
+        #expect(modèle.isOffline == false)
+        #expect(modèle.homeFailedOffline == false)
+    }
+}

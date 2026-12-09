@@ -85,6 +85,39 @@ public struct Translator: Sendable {
         }
         return applyTypography(formatMessage(value, vars, locale), locale)
     }
+
+    /**
+     UNE CLÉ ATTENDUE, ET LE TEXTE QUI TIENT SA PLACE EN ATTENDANT.
+
+     Le contenu est écrit par Aïda, depuis l'administration ; aucun agent, aucun
+     déploiement n'ajoute une ligne à `ui_strings`. Il arrive donc qu'un écran
+     soit prêt à dire quelque chose de plus juste que ce que la base sait encore
+     dire — c'est le cas de `error.offline`, qui remplacera « L'opération n'a
+     pas abouti » par une phrase qui ne fait pas porter la panne à l'enfant.
+
+     Cette fonction demande `key`, et retombe sur `orElse` tant que la première
+     n'existe pas. Le jour où Aïda l'écrit, le texte change **sans
+     redéploiement** : c'est exactement la règle du projet, et c'est pour cela
+     que la clé attendue n'est pas une constante Swift déguisée.
+
+     LA CLÉ MANQUANTE EST QUAND MÊME RELEVÉE (`missing`) : l'écran de
+     développement qui liste les clés absentes est la liste de travail d'Aïda,
+     et une clé qu'on remplace en silence n'y figurerait jamais.
+
+     `orElse` doit exister dans le repli embarqué — la barrière
+     `check-ios-keys.mjs` le vérifie, entrée par entrée, dans
+     `apps/ios/cles-dynamiques.json`. Sans cela, « attendue » deviendrait une
+     façon polie de partir muet.
+     */
+    public func callAsFunction(
+        _ key: String, orElse fallbackKey: String, _ vars: MessageVars? = nil
+    ) -> String {
+        if let value = strings[key] ?? frenchStrings[key] ?? bundled[key] {
+            return applyTypography(formatMessage(value, vars, locale), locale)
+        }
+        missing.record(key)
+        return callAsFunction(fallbackKey, vars)
+    }
 }
 
 /// Fusionne les lignes de `ui_strings` : le français d'abord, la langue

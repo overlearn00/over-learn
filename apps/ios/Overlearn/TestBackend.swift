@@ -58,6 +58,37 @@
         }
 
         /**
+         UN APPAREIL SANS RÉSEAU — et pourquoi il faut ce drapeau (lot I9).
+
+         LE SIMULATEUR NE SAIT PAS COUPER SON RÉSEAU. Il n'a pas de mode avion :
+         il emprunte la pile réseau du Mac, et la couper couperait la machine de
+         développement — y compris la session qui conduit la capture. Le
+         Conditionneur de lien d'Apple agit lui aussi sur tout le Mac et demande
+         le mot de passe. Il n'y a donc PAS de capture « vraiment hors ligne »
+         possible ici, et le dire est plus utile que de l'arranger.
+
+         Posé par `-OLFakeOffline 1`, ce drapeau fait lever à la fausse
+         passerelle l'erreur EXACTE qu'`URLSession` lève dans ce cas, passée à
+         l'initialiseur que la vraie passerelle emploie
+         (`OverlearnRequestFailure(postgrest:)`). Tout ce qui suit est du code de
+         production : la reconnaissance de la panne, la clé demandée, le repli,
+         le message, le bouton. Ce qui est imité, c'est le transport — et
+         seulement lui.
+
+         La DISTINCTION elle-même (panne contre refus) n'est pas prouvée par la
+         capture mais par `OfflineDistinctionTests`, qui construit de vraies
+         `URLError` et une vraie `PostgrestError` décodée.
+         */
+        static var isOffline: Bool {
+            UserDefaults.standard.bool(forKey: "OLFakeOffline")
+        }
+
+        /// L'erreur de transport, construite comme la vraie.
+        static var offlineFailure: OverlearnRequestFailure {
+            OverlearnRequestFailure(postgrest: URLError(.notConnectedToInternet))
+        }
+
+        /**
          UNE HORLOGE ACCÉLÉRÉE, pour que la suite puisse VOIR la fenêtre de
          trente minutes se refermer.
 
@@ -789,6 +820,7 @@
             childId: String, type: ResourceType?, subjectCode: String?,
             locale: OverlearnLocale
         ) async throws -> [LibraryEntry] {
+            if TestBackend.isOffline { throw TestBackend.offlineFailure }
             // LE FILTRE EST APPLIQUÉ ICI PARCE QU'IL EST APPLIQUÉ EN BASE :
             // l'imitation répond ce que `child_library` répondrait avec les
             // mêmes arguments.

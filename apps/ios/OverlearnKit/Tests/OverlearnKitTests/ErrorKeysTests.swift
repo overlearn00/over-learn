@@ -1,3 +1,5 @@
+import Foundation
+import PostgREST
 import Testing
 
 @testable import OverlearnKit
@@ -23,7 +25,7 @@ struct ErrorKeysTests {
      (`.select("id").single()`), un refus de la RLS n'arrive plus en 42501 mais
      en PGRST116 — « aucune ligne » là où une seule était demandée. Sans la
      ligne de correspondance, ce code retombait sur `error.generic` :
-     « L'opération n'a pas abouti. Réessayez. », qui invite à refaire ce qui ne
+     « Quelque chose n'a pas fonctionné. Réessayez. », qui invite à refaire ce
      peut pas marcher. Supprimez-la dans `OverlearnErrorKeys.database` et ce
      test rougit.
      */
@@ -66,5 +68,116 @@ struct ErrorKeysTests {
         #expect(BundledFallback.french["error.forbidden"] != nil)
         #expect(BundledFallback.french["error.lastAdmin"] != nil)
         #expect(BundledFallback.french["auth.error.generic"] != nil)
+    }
+}
+
+/**
+ LA PANNE DE RÉSEAU, SÉPARÉE DU REFUS DU SERVEUR (lot I9).
+
+ Ces épreuves portent sur la FRONTIÈRE, c'est-à-dire sur le seul endroit où le
+ porteur de l'échec décide de ce que l'écran dira. Elles construisent de vraies
+ `URLError` et une vraie `PostgrestError` décodée depuis la réponse de PostgREST
+ — pas des doublures — parce que c'est précisément la forme réelle de l'erreur
+ qui était en question : `URLSession` remonte une `URLError` NON EMBALLÉE à
+ travers `HTTPClient.send` et `PostgrestBuilder.execute`.
+ */
+@Suite("Panne de réseau et refus du serveur")
+struct OfflineDistinctionTests {
+    private func postgrest(code: String) throws -> PostgrestError {
+        // La seule façon honnête d'obtenir un code : le décoder comme le fait
+        // le client, depuis le corps que PostgREST renvoie.
+        let corps = #"{"code":"\#(code)","message":"refus","details":null,"hint":null}"#
+        return try JSONDecoder().decode(PostgrestError.self, from: Data(corps.utf8))
+    }
+
+    @Test("une demande qui n'est jamais arrivée demande la clé « hors ligne »")
+    func networkFailures() {
+        for code: URLError.Code in [
+            .notConnectedToInternet, .networkConnectionLost, .timedOut,
+            .cannotConnectToHost, .cannotFindHost, .dnsLookupFailed,
+            .dataNotAllowed, .internationalRoamingOff, .callIsActive,
+        ] {
+            let échec = OverlearnRequestFailure(postgrest: URLError(code))
+            #expect(échec.errorKey == OverlearnErrorKeys.offline, "code \(code.rawValue)")
+            #expect(échec.isOffline, "code \(code.rawValue)")
+        }
+    }
+
+    @Test("un refus du serveur reste un refus, et ne propose pas de refaire")
+    func serverRefusals() throws {
+        let interdit = OverlearnRequestFailure(postgrest: try postgrest(code: "42501"))
+        #expect(interdit.errorKey == "error.forbidden")
+        #expect(interdit.isOffline == false)
+
+        let notre = OverlearnRequestFailure(postgrest: try postgrest(code: "OL050"))
+        #expect(notre.errorKey == "error.OL050")
+        #expect(notre.isOffline == false)
+    }
+
+    @Test("une tâche annulée n'est pas une panne : l'enfant a tourné la page")
+    func cancellationIsNotOffline() {
+        // `cancelled` arrive quand l'écran se ferme ou qu'un geste en remplace
+        // un autre. Annoncer « pas de connexion » ferait chercher un problème
+        // de Wi-Fi à qui n'a fait que changer d'avis.
+        #expect(OverlearnErrorKeys.isOffline(URLError(.cancelled)) == false)
+        #expect(OverlearnErrorKeys.isOffline(URLError(.badServerResponse)) == false)
+        #expect(OverlearnErrorKeys.isOffline(URLError(.unsupportedURL)) == false)
+    }
+
+    @Test("une réponse illisible est notre faute, pas une panne de réseau")
+    func decodingIsNotOffline() {
+        let échec = OverlearnRequestFailure(
+            postgrest: DecodingError.dataCorrupted(
+                .init(codingPath: [], debugDescription: "inlisible")))
+        #expect(échec.errorKey == OverlearnErrorKeys.generic)
+        #expect(échec.isOffline == false)
+    }
+
+    @Test("un échec construit à la main ne propose pas de refaire sans qu'on le dise")
+    func handBuiltFailureDefault() {
+        #expect(OverlearnRequestFailure(errorKey: "error.notFound").isOffline == false)
+        #expect(
+            OverlearnRequestFailure(errorKey: OverlearnErrorKeys.offline, isOffline: true)
+                .isOffline)
+    }
+
+    /**
+     LA CLÉ ATTENDUE NE LAISSE PAS L'ÉCRAN MUET — aujourd'hui comme demain.
+
+     Écrite pour tenir des DEUX côtés de l'événement : tant qu'Aïda n'a pas posé
+     `error.offline`, le texte servi est celui d'`error.generic` ; le jour où
+     elle la pose, c'est le sien. Dans les deux cas, ce n'est jamais la clé
+     brute, et jamais le vide.
+     */
+    @Test("chaque clé attendue a un repli qui EXISTE dans le corpus")
+    func expectedKeysHaveFallback() {
+        // La table entière, et non deux clés écrites à la main : une entrée
+        // ajoutée demain sans repli ferait échouer cette épreuve, pas un
+        // écran chez un enfant.
+        for (clé, repli) in OverlearnErrorKeys.awaited {
+            #expect(BundledFallback.french[repli] != nil, "repli absent pour \(clé) : \(repli)")
+        }
+        #expect(OverlearnErrorKeys.awaited.count == 2)
+    }
+
+    @Test("une clé attendue ne sort JAMAIS brute ni vide à l'écran")
+    func expectedKeysNeverShowRaw() {
+        // Écrite pour tenir des DEUX côtés de l'événement : tant qu'Aïda n'a
+        // pas posé la clé, le texte servi est celui du repli ; le jour où elle
+        // la pose, c'est le sien. Dans les deux cas, jamais la clé, jamais le
+        // vide — c'est exactement ce que la première capture du lot montrait,
+        // avant que `StatusMessage` ne passe par la table.
+        let traducteur = Translator(strings: BundledFallback.french, locale: .fr)
+        for clé in OverlearnErrorKeys.awaited.keys {
+            let texte = traducteur(clé, orElse: OverlearnErrorKeys.fallback(for: clé))
+            #expect(!texte.isEmpty, "texte vide pour \(clé)")
+            #expect(texte != clé, "clé brute à l'écran pour \(clé)")
+        }
+    }
+
+    @Test("le repli d'une clé ORDINAIRE est elle-même : les écrans n'ont rien à savoir")
+    func fallbackOfAnOrdinaryKey() {
+        #expect(OverlearnErrorKeys.fallback(for: "error.forbidden") == "error.forbidden")
+        #expect(OverlearnErrorKeys.fallback(for: OverlearnErrorKeys.offline) == "error.generic")
     }
 }

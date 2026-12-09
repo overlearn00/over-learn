@@ -255,7 +255,27 @@ public final class SupabaseChildGateway: ChildGateway {
             url: config.supabaseURL.appendingPathComponent("rest/v1"),
             headers: ["apikey": config.publishableKey],
             logger: nil,
-            fetch: OverlearnHTTP.fetch
+            fetch: OverlearnHTTP.fetch,
+            /*
+              PAS DE NOUVELLE TENTATIVE DANS NOTRE DOS (lot I9).
+
+              Par défaut, ce client REFAIT seul les lectures GET qui échouent
+              sur le réseau : trois fois, avec une attente de 1, 2 puis 4
+              secondes. Combiné à notre délai de 10 secondes par demande
+              (`OverlearnHTTP.session`), un appareil hors ligne mettait donc
+              jusqu'à ~47 secondes avant de montrer quoi que ce soit — un
+              tourniquet sans explication, exactement ce que ce lot corrige.
+
+              Pire, c'était INCOHÉRENT : un appel `rpc` est un POST, que ce
+              client ne réessaie jamais. Le même réseau coupé rendait la main en
+              10 secondes sur un écran et en 47 sur un autre.
+
+              La panne est donc dite tout de suite, et refaire devient un
+              GESTE : un bouton, une tentative, et l'enfant décide. Ce qu'on
+              perd est la reprise silencieuse d'un 503 passager ; un appui la
+              remplace.
+            */
+            retryEnabled: false
         )
         self.tokens = tokens
         self.storageURL = config.supabaseURL.appendingPathComponent("storage/v1")

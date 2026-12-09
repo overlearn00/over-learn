@@ -56,6 +56,18 @@ public final class ParentStore {
         }
     }
 
+    /**
+     LE DERNIER ÉCHEC ÉTAIT UNE PANNE DE RÉSEAU (I9).
+
+     Côté parent, il porte le message — `error.offline` au lieu d'un générique
+     qui invite à refaire — et rien de plus : les écrans parents n'offrent pas
+     encore de bouton « Réessayer ». C'est une décision de périmètre, pas un
+     oubli : I9 s'adresse à l'enfant, et un geste parent (enregistrer un profil,
+     changer un code) ne se rejoue pas d'un bouton sans savoir ce qui était
+     saisi.
+     */
+    public private(set) var isOffline = false
+
     /// La clé du dernier succès (« Profil enregistré. »).
     public var noticeKey: String? {
         get { storedNoticeKey }
@@ -183,6 +195,7 @@ public final class ParentStore {
             lastDiagnostic = nil
         } catch let failure as OverlearnRequestFailure {
             route = .failed(failure.errorKey)
+            isOffline = failure.isOffline
             lastDiagnostic = failure.diagnostic
         } catch {
             // LE TROU NOIR : une erreur qui n'est pas des nôtres donne
@@ -920,13 +933,16 @@ public final class ParentStore {
             // s'est rechargée correctement. Le succès, lui, n'appartient pas à
             // `run` : il est posé par le geste, et effacé par `beginGesture`.
             errorKey = nil
+            isOffline = false
             return true
         } catch let failure as OverlearnRequestFailure {
             errorKey = failure.errorKey
+            isOffline = failure.isOffline
             lastDiagnostic = failure.diagnostic
             return false
         } catch let failure as OverlearnAuthFailure {
             errorKey = failure.errorKey
+            isOffline = false
             return false
         } catch {
             // Même trou noir que dans `loadRoute`, sur les gestes cette fois.

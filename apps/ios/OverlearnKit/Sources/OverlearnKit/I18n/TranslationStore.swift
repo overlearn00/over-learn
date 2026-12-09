@@ -44,7 +44,11 @@ public final class SupabaseUIStringsGateway: UIStringsGateway {
                 "Authorization": "Bearer \(config.publishableKey)",
             ],
             logger: nil,
-            fetch: OverlearnHTTP.fetch
+            fetch: OverlearnHTTP.fetch,
+            // Voir ChildGateway : la bibliothèque refait seule les lectures GET
+            // trois fois, ce qui portait une panne de réseau à ~47 secondes de
+            // silence. La panne est dite tout de suite ; refaire est un geste.
+            retryEnabled: false
         )
     }
 

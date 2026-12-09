@@ -51,6 +51,47 @@ public final class ReadingStore {
 
     /// La clé du dernier refus, jamais son message.
     public private(set) var errorKey: String?
+    /**
+     LE DERNIER ÉCHEC ÉTAIT UNE PANNE DE RÉSEAU — pas un refus du serveur.
+
+     Séparé d'`errorKey` parce que les deux ne servent pas à la même chose : la
+     clé dit ce qu'on affiche, ce drapeau dit s'il est sensé de proposer de
+     refaire. Un bouton « Réessayer » sous un refus inviterait à retaper le même
+     mur ; sous une panne de réseau, il est la seule chose utile à offrir.
+     */
+    public private(set) var isOffline = false
+
+    /**
+     CE QU'IL Y A À REFAIRE — nommé, et non rejoué tout seul.
+
+     Un écran qui se relance seul devant un réseau coupé vide la batterie et
+     n'apprend rien à l'enfant, qui voit un tourniquet revenir sans comprendre.
+     Le modèle retient donc QUEL appel a échoué, et attend un geste.
+
+     Pourquoi une énumération plutôt qu'une fermeture gardée de côté : elle se
+     LIT dans un test (« c'est bien l'ouverture de cette ressource qui est
+     proposée, pas la bibliothèque »), et elle ne capture pas l'état d'un écran
+     qui n'existe peut-être plus au moment du geste.
+
+     Posée seulement quand la demande n'est JAMAIS ARRIVÉE. Sous un refus du
+     serveur, elle reste nulle : refaire n'y changerait rien.
+     */
+    public enum Retryable: Sendable, Equatable {
+        case library
+        case resource(LibraryEntry)
+    }
+
+    public private(set) var retryable: Retryable?
+
+    /// Le geste du bouton. UN appel, pas une boucle : s'il échoue encore, le
+    /// bouton revient, et c'est l'enfant qui décide.
+    public func retry() async {
+        guard let retryable else { return }
+        switch retryable {
+        case .library: await loadLibrary()
+        case .resource(let entry): await open(entry)
+        }
+    }
     public private(set) var isWorking = false
     /// Combien de messages ont été posés, pour que l'écran remonte jusqu'à la
     /// bannière (constats C6 et C7).
@@ -156,12 +197,16 @@ public final class ReadingStore {
     }
 
     public func loadLibrary() async {
-        await run {
+        let lue = await run {
             self.entries = try await self.gateway.library(
                 childId: self.child.id, type: self.typeFilter,
                 subjectCode: self.subjectFilter, locale: self.locale)
             self.libraryWasRead = true
         }
+        // CE QUI EST DÉJÀ LÀ RESTE LÀ : `entries` n'est affecté qu'en cas de
+        // succès, donc une panne de réseau ne vide pas une liste déjà reçue.
+        // Elle propose seulement de la redemander.
+        retryable = lue ? nil : (isOffline ? .library : nil)
     }
 
     /// Changer de filtre RELIT la bibliothèque : la base refiltre, l'appareil
@@ -213,9 +258,17 @@ public final class ReadingStore {
                 noted: [])
         }
         if opened {
+            retryable = nil
             await notePage()
             await countQuestions(for: entry)
             await loadIllustration()
+        } else if isOffline {
+            // Le texte n'est jamais arrivé : c'est CETTE ressource qu'on
+            // propose de redemander, pas la bibliothèque, qui est déjà à
+            // l'écran et n'a rien demandé.
+            retryable = .resource(entry)
+        } else {
+            retryable = nil
         }
     }
 
@@ -469,9 +522,11 @@ public final class ReadingStore {
         do {
             try await body()
             errorKey = nil
+            isOffline = false
             return true
         } catch let failure as OverlearnRequestFailure {
             errorKey = failure.errorKey
+            isOffline = failure.isOffline
             messageTick += 1
             #if DEBUG
                 lastDiagnostic = failure.diagnostic
@@ -479,6 +534,7 @@ public final class ReadingStore {
             return false
         } catch let failure as OverlearnAuthFailure {
             errorKey = failure.errorKey
+            isOffline = false
             messageTick += 1
             return false
         } catch {

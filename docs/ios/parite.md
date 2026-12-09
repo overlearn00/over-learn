@@ -859,6 +859,124 @@ passerait sinon pour une preuve.
 
 ---
 
+## 6 quater. I9 — ce que l'enfant lit quand le réseau manque, le 2026-12-09
+
+Sixième écart du relevé de parité : une panne de réseau était traitée comme un
+refus du serveur, et l'enfant lisait « Quelque chose n'a pas fonctionné. Réessayez. »
+— un texte qui invite à refaire ce qui vient d'échouer, sans dire que le
+problème est ailleurs et sans donner de geste à faire.
+
+### Ce que la couche HTTP rend réellement
+
+Lu dans les sources du paquet, pas supposé :
+
+| Cas                                    | Ce qui remonte                                                                                                          | Où cela se décidait                                                     |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Mode avion, Wi-Fi perdu, délai dépassé | `URLError`, **non emballée** — `HTTPClient.send` ne la rattrape pas, `PostgrestBuilder.execute` la relance telle quelle | `else` final de `OverlearnRequestFailure(postgrest:)` → `error.generic` |
+| Refus du serveur (RLS, OL0xx)          | `PostgrestError` avec son SQLSTATE                                                                                      | `OverlearnErrorKeys.rpc(code:)` → la bonne clé                          |
+| Réponse illisible                      | `DecodingError`                                                                                                         | `error.generic` (notre faute, pas celle du parent)                      |
+
+La panne tombait donc dans le même seau que l'inconnu. Elle a maintenant sa
+branche, **avant** le fourre-tout et **après** `PostgrestError` : un refus
+apporté par un bon réseau reste un refus.
+
+Neuf codes comptent comme « la demande n'est jamais arrivée »
+(`OverlearnErrorKeys.isOffline`). `cancelled` n'en fait pas partie : une tâche
+annulée est un geste de l'application — l'enfant a tourné la page, fermé
+l'écran — et n'a aucun message à produire.
+
+### Un piège trouvé en lisant : la bibliothèque réessayait seule
+
+`PostgrestClient` a `retryEnabled = true` par défaut : **trois nouvelles
+tentatives** sur les lectures GET qui échouent sur le réseau, avec 1, 2 puis
+4 secondes d'attente. Avec notre délai de 10 secondes par demande, un appareil
+hors ligne mettait jusqu'à ~47 secondes avant de montrer quoi que ce soit.
+
+Et c'était incohérent : un appel `rpc` est un POST, que ce client ne réessaie
+jamais. Le même réseau coupé rendait la main en 10 secondes sur un écran et en
+47 sur un autre.
+
+`retryEnabled: false` sur les trois clients. Ce qu'on perd : la reprise
+silencieuse d'un 503 passager. Ce qu'on gagne : la panne est dite tout de
+suite, et refaire devient un geste que l'enfant décide.
+
+### Ce qui survit à une panne, écran par écran
+
+Vérifié dans le code, et tenu par des épreuves :
+
+| Geste                                              | Ce qu'il fait hors ligne                | Pourquoi                                                                                                               |
+| -------------------------------------------------- | --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Tourner une page                                   | **Fonctionne**                          | Les pages sont en mémoire (`OpenResource.pages`) ; noter la page est un effet de bord dont l'échec est avalé depuis I3 |
+| Régler le confort (taille, police dys, interligne) | **Fonctionne**                          | L'écran suit tout de suite, la base enregistre ensuite ; l'échec est avalé                                             |
+| L'illustration                                     | Reste absente, sans message             | État `failed` du lot I8 : un échec n'empêche pas de lire le texte                                                      |
+| Revenir à la bibliothèque                          | La liste **déjà reçue** est toujours là | `entries` n'est affecté qu'en cas de succès ; la panne ne vide rien                                                    |
+| Ouvrir un autre texte                              | Message + bouton                        | Le texte n'est jamais arrivé ; c'est **ce texte** qu'on propose de redemander                                          |
+| Recharger la bibliothèque                          | Message + bouton                        | C'est la bibliothèque qu'on propose de redemander                                                                      |
+| L'accueil de l'enfant                              | Message + bouton                        | Tout ou rien : quatre appels dans un seul `run`                                                                        |
+
+Autrement dit : **une panne survenue en cours de lecture ne retire rien**. Elle
+ne peut que refuser d'apporter la suite.
+
+### Le bouton, et ce qu'il n'est pas
+
+Un bouton, pas une boucle : un appui, un appel. S'il échoue encore, il revient.
+Un écran qui se relance seul devant un réseau coupé vide la batterie et
+n'apprend rien à l'enfant, qui voit un tourniquet revenir sans comprendre.
+
+Il n'apparaît que là où refaire a un sens — `ReadingStore.retryable` et
+`ChildStore.homeFailedOffline` ne sont posés que sur une panne de réseau. Sous
+un refus du serveur, le message reste seul : un bouton « Réessayer » inviterait
+à retaper le même mur.
+
+Les écrans parents reçoivent le meilleur message mais **pas** le bouton : un
+geste parent (enregistrer un profil, changer un code) ne se rejoue pas d'un
+bouton sans savoir ce qui était saisi. C'est un choix de périmètre, écrit dans
+`ParentStore.isOffline`.
+
+### Deux clés attendues, et une notion nouvelle dans la barrière
+
+`error.offline` et `common.retry` n'existent pas en base : c'est Aïda qui les
+pose depuis l'administration, et aucune session n'écrit dans `ui_strings`
+(ADR 0064). Le code les demande donc avec un repli explicite
+(`translator(_:orElse:)`) : l'écran affiche `error.generic` et `common.back`
+en attendant, jamais une clé brute, jamais du vide. Le jour où elles arrivent,
+le texte change **sans redéploiement**.
+
+La barrière « clés iOS » connaît maintenant cette notion
+(`clesAttendues` dans `apps/ios/cles-dynamiques.json`) et elle la surveille par
+cinq contrôles : le repli déclaré doit exister dans le fichier français ; une
+entrée sans raison échoue ; une clé attendue **qui est arrivée** en base échoue
+aussi, pour que la déclaration ne survive pas à son besoin ; et la table Swift
+que l'application lit (`OverlearnErrorKeys.awaited`) doit dire exactement la
+même chose que la déclaration, dans les deux sens. Les cinq ont été éprouvés en
+les faisant échouer exprès.
+
+**Ce que la première capture a trouvé, et que les épreuves n'avaient pas vu.**
+`StatusMessage` affichait `errorKey` par le traducteur ordinaire : `error.offline`
+sortait donc BRUTE à l'écran en DEBUG, et serait sortie VIDE en Release — le
+défaut exact que cette barrière existe pour empêcher, contourné par notre propre
+déclaration. Les écrans passent maintenant par `OverlearnErrorKeys.fallback(for:)`,
+et deux épreuves tiennent la règle pour toute la table, pas pour deux clés
+écrites à la main.
+
+La même capture a montré deux autres mensonges : un bouton « Retour » qui
+rechargeait (le repli du bouton dit maintenant ce que le bouton fait,
+`site.sample.again`), et un « Chargement… » qui restait sous le message de
+panne, alors que plus rien n'était attendu.
+
+### La capture, et ce qu'elle ne prouve pas
+
+**Le simulateur ne sait pas couper son réseau** : il n'a pas de mode avion, il
+emprunte la pile du Mac, et le Conditionneur de lien d'Apple agit sur toute la
+machine. La capture injecte donc l'erreur à la frontière du transport
+(`-OLFakeOffline 1`, DEBUG seulement) ; tout ce qui suit est du code de
+production — reconnaissance, clé, repli, message, bouton.
+
+La distinction elle-même est prouvée par les épreuves, sur de vraies `URLError`
+et une vraie `PostgrestError` décodée depuis le corps que PostgREST renvoie :
+`OfflineDistinctionTests` (6), `ExpectedKeyTests` (5), `ReadingOfflineTests`
+(8), `ChildHomeOfflineTests` (3).
+
 ## 7. Les décisions prises par la phase I0
 
 | ADR                                                                   | Décision                                                |

@@ -293,7 +293,11 @@ struct ChildHomeView: View {
 
             StatusMessage(
                 key: store.errorKey, tone: .error, translator: translator, scheme: scheme,
-                identifier: "message-erreur")
+                identifier: "message-erreur",
+                // Voir CoursesView : proposé seulement quand l'accueil n'a pas
+                // pu être chargé faute de réseau.
+                retry: store.homeFailedOffline
+                    ? { Task { await store.loadHome() } } : nil)
             StatusMessage(
                 key: store.infoKey, tone: .info, translator: translator, scheme: scheme,
                 identifier: "message-info")

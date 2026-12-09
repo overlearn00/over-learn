@@ -31,6 +31,26 @@ private final class FakeReadingGateway: ChildGateway, @unchecked Sendable {
     var stored = ReadingPreferences.fallback
     var failLibrary = false
     var failPages = false
+    /**
+     LE RÉSEAU MANQUE (lot I9) — et l'échec a la forme RÉELLE de ce cas.
+
+     `OverlearnRequestFailure(postgrest: URLError(…))` est exactement ce que
+     fait la vraie passerelle : `URLSession` lève une `URLError`, ni
+     `HTTPClient.send` ni `PostgrestBuilder.execute` ne l'emballent, et le
+     `catch` de la passerelle la passe à cet initialiseur. Une doublure qui
+     poserait `errorKey: "error.offline"` à la main n'éprouverait plus rien —
+     elle affirmerait la conclusion.
+    */
+    var networkDown = false
+    /// Le serveur, lui, a répondu non : une politique RLS a caché la ligne.
+    var refused = false
+
+    private var failure: OverlearnRequestFailure {
+        if networkDown {
+            return OverlearnRequestFailure(postgrest: URLError(.notConnectedToInternet))
+        }
+        return OverlearnRequestFailure(errorKey: "error.forbidden")
+    }
     /// L'illustration que la base annonce. `nil` par défaut : le cas le plus
     /// fréquent est une ressource sans image, et un défaut de test doit être le
     /// cas ordinaire.
@@ -64,6 +84,7 @@ private final class FakeReadingGateway: ChildGateway, @unchecked Sendable {
     ) async throws -> [LibraryEntry] {
         journal.withLock { libraryQueries.append((type, subjectCode)) }
         if failLibrary { throw OverlearnRequestFailure(errorKey: "error.network") }
+        if networkDown || refused { throw failure }
         return entries
     }
 
@@ -77,6 +98,7 @@ private final class FakeReadingGateway: ChildGateway, @unchecked Sendable {
         type: ResourceType, slug: String, locale: OverlearnLocale
     ) async throws -> ResourceDetail? {
         if failPages { throw OverlearnRequestFailure(errorKey: "error.network") }
+        if networkDown || refused { throw failure }
         if missingResource { return nil }
         return ResourceDetail(pages: pages, illustration: illustration)
     }
@@ -558,5 +580,146 @@ struct ReadingComfortTests {
         // Et c'est bien la valeur RAMENÉE qui part en base : envoyer 9 ferait
         // dire à la fonction autre chose que ce que l'écran affiche.
         #expect(gateway.savedPreferences.last?.rate == ReadingComfort.rate.upperBound)
+    }
+}
+
+/**
+ CE QUE L'ENFANT LIT QUAND LE RÉSEAU MANQUE (lot I9).
+
+ Deux questions, et elles sont distinctes : ce que l'écran DIT, et ce qu'il
+ GARDE. La première est la clé ; la seconde est la raison du lot — une page déjà
+ reçue n'a aucune raison de disparaître parce que la suivante n'arrive pas.
+ */
+@MainActor
+@Suite("Lecture hors ligne")
+struct ReadingOfflineTests {
+    private func store(_ gateway: FakeReadingGateway) -> ReadingStore {
+        ReadingStore(
+            gateway: gateway,
+            child: ChildProfile(id: "enfant-1", firstName: "Lina", levelCode: "ce1"))
+    }
+
+    @Test("une bibliothèque qui n'arrive pas dit « hors ligne » et propose de refaire")
+    func libraryOffline() async {
+        let gateway = FakeReadingGateway()
+        gateway.networkDown = true
+        let modèle = store(gateway)
+
+        await modèle.loadLibrary()
+        #expect(modèle.errorKey == OverlearnErrorKeys.offline)
+        #expect(modèle.isOffline)
+        #expect(modèle.retryable == ReadingStore.Retryable.library)
+    }
+
+    @Test("un refus du serveur ne propose RIEN à refaire")
+    func refusalOffersNothing() async {
+        let gateway = FakeReadingGateway()
+        gateway.refused = true
+        let modèle = store(gateway)
+
+        await modèle.loadLibrary()
+        #expect(modèle.errorKey == "error.forbidden")
+        #expect(modèle.isOffline == false)
+        #expect(modèle.retryable == nil)
+    }
+
+    @Test("CE QUI EST DÉJÀ LÀ RESTE LÀ : la liste reçue survit à la panne suivante")
+    func receivedLibrarySurvives() async {
+        let gateway = FakeReadingGateway()
+        gateway.entries = [entry("au-marche"), entry("les-dizaines")]
+        let modèle = store(gateway)
+        await modèle.loadLibrary()
+        #expect(modèle.entries.count == 2)
+
+        gateway.networkDown = true
+        await modèle.loadLibrary()
+        #expect(modèle.errorKey == OverlearnErrorKeys.offline)
+        // La liste n'est pas vidée : l'enfant voit encore ce qu'il avait sous
+        // les yeux, avec un message et un bouton au-dessus.
+        #expect(modèle.entries.count == 2)
+        #expect(modèle.libraryWasRead)
+    }
+
+    @Test("LES PAGES REÇUES RESTENT LISIBLES, et on tourne encore")
+    func openedPagesSurvive() async {
+        let gateway = FakeReadingGateway()
+        gateway.entries = [entry("au-marche")]
+        let modèle = store(gateway)
+        await modèle.loadLibrary()
+        await modèle.open(entry("au-marche"))
+        #expect(modèle.reading?.total == 3)
+
+        // Le réseau tombe PENDANT la lecture.
+        gateway.networkDown = true
+        await modèle.nextPage()
+        await modèle.nextPage()
+
+        // Les pages viennent de la mémoire : tourner n'appelle personne.
+        #expect(modèle.reading?.page == 3)
+        #expect(modèle.reading?.pages.count == 3)
+        // Et surtout : AUCUN message en travers du texte. Noter la page est un
+        // effet de bord de la lecture, pas son but.
+        #expect(modèle.errorKey == nil)
+        #expect(modèle.retryable == nil)
+    }
+
+    @Test("le confort se règle encore hors ligne : l'écran suit, la base attendra")
+    func comfortStillWorksOffline() async {
+        let gateway = FakeReadingGateway()
+        let modèle = store(gateway)
+        let avant = modèle.preferences.size
+
+        gateway.networkDown = true
+        await modèle.bigger()
+
+        #expect(modèle.preferences.size > avant)
+        #expect(modèle.errorKey == nil)
+    }
+
+    @Test("un texte qui n'arrive pas propose de redemander CE texte, pas la bibliothèque")
+    func resourceOffline() async {
+        let gateway = FakeReadingGateway()
+        gateway.entries = [entry("au-marche")]
+        let modèle = store(gateway)
+        await modèle.loadLibrary()
+
+        gateway.networkDown = true
+        await modèle.open(entry("au-marche"))
+
+        #expect(modèle.reading == nil)
+        #expect(modèle.errorKey == OverlearnErrorKeys.offline)
+        #expect(modèle.retryable == ReadingStore.Retryable.resource(entry("au-marche")))
+    }
+
+    @Test("le bouton fait UN appel, pas une boucle")
+    func retryIsOneAttempt() async {
+        let gateway = FakeReadingGateway()
+        gateway.networkDown = true
+        let modèle = store(gateway)
+
+        await modèle.loadLibrary()
+        let aprèsLePremier = gateway.libraryQueries.count
+        await modèle.retry()
+        #expect(gateway.libraryQueries.count == aprèsLePremier + 1)
+        // Toujours hors ligne : le bouton revient, et c'est l'enfant qui décide.
+        #expect(modèle.retryable == ReadingStore.Retryable.library)
+    }
+
+    @Test("le réseau revenu, le bouton charge et disparaît")
+    func retrySucceedsWhenNetworkReturns() async {
+        let gateway = FakeReadingGateway()
+        gateway.entries = [entry("au-marche")]
+        gateway.networkDown = true
+        let modèle = store(gateway)
+        await modèle.loadLibrary()
+        #expect(modèle.retryable != nil)
+
+        gateway.networkDown = false
+        await modèle.retry()
+
+        #expect(modèle.entries.count == 1)
+        #expect(modèle.errorKey == nil)
+        #expect(modèle.isOffline == false)
+        #expect(modèle.retryable == nil)
     }
 }

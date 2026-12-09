@@ -282,6 +282,91 @@ for (const entree of declaration.pasDesCles ?? []) {
   }
 }
 
+// ----------------------------------------------------- LES CLÉS ATTENDUES
+//
+// Le contenu est écrit par Aïda depuis l'administration : aucun déploiement
+// n'ajoute une ligne à `ui_strings`. Un écran peut donc être prêt à dire
+// quelque chose de plus juste que ce que la base sait encore dire — c'est le
+// cas d'`error.offline`, qui remplacera « Quelque chose n'a pas fonctionné »
+// phrase qui ne fait pas porter une panne de réseau à un enfant.
+//
+// Une clé attendue n'affaiblit PAS la garantie de cette barrière, et c'est la
+// condition pour qu'elle existe : le code la demande avec un repli explicite
+// (`translator(cle, orElse: repli)`), et ce repli, lui, doit être dans le
+// fichier français. L'écran ne part donc jamais muet, même le jour où personne
+// ne se souvient de cette liste.
+//
+// Trois contrôles, et le troisième est celui qui empêche ce fichier de
+// pourrir : une clé attendue qui est ARRIVÉE en base doit être retirée d'ici,
+// sinon la déclaration survit à son besoin et couvre une clé que plus personne
+// ne surveille.
+// LA TABLE SWIFT ET CETTE DÉCLARATION DISENT LA MÊME CHOSE, ou la barrière
+// échoue. `OverlearnErrorKeys.awaited` est ce que l'application LIT à
+// l'exécution pour choisir le repli ; ce fichier est ce que la barrière
+// surveille. Deux listes qui peuvent diverger n'en font aucune.
+const sourceAwaited = readFileSync(
+  path.join(racine, 'apps/ios/OverlearnKit/Sources/OverlearnKit/API/ErrorKeys.swift'),
+  'utf8',
+);
+const blocAwaited = sourceAwaited.match(/awaited:\s*\[String:\s*String\]\s*=\s*\[([\s\S]*?)\]/);
+const tableSwift = new Map(
+  blocAwaited
+    ? [...blocAwaited[1].matchAll(/"([^"]+)"\s*:\s*"([^"]+)"/g)].map(([, cle, vers]) => [cle, vers])
+    : [],
+);
+if (!blocAwaited) {
+  fautes.push(
+    `ErrorKeys.swift : la table « awaited » est introuvable. Elle a été renommée ou ` +
+      `réécrite autrement : la barrière ne peut plus vérifier que le code et ` +
+      `cles-dynamiques.json disent la même chose.`,
+  );
+}
+
+const clesAttendues = new Map();
+for (const entree of declaration.clesAttendues ?? []) {
+  if (!entree.cle || !entree.repli || !entree.pourquoi) {
+    fautes.push(
+      `cles-dynamiques.json : une clé attendue sans clé, sans repli ou sans pourquoi ` +
+        `(${JSON.stringify(entree)})`,
+    );
+    continue;
+  }
+  if (!(entree.repli in repli)) {
+    fautes.push(
+      `cles-dynamiques.json : la clé attendue « ${entree.cle} » se replie sur ` +
+        `« ${entree.repli} », qui n'existe pas dans le repli français. L'écran partirait ` +
+        `muet le jour où la première manque — c'est-à-dire aujourd'hui.`,
+    );
+    continue;
+  }
+  if (entree.cle in repli) {
+    fautes.push(
+      `cles-dynamiques.json : la clé attendue « ${entree.cle} » EXISTE maintenant dans le ` +
+        `repli français. Aïda l'a écrite : retirer cette entrée, et remplacer son appel par ` +
+        `un translator() ordinaire — une déclaration qui survit à son besoin couvre une clé ` +
+        `que plus personne ne surveille.`,
+    );
+    continue;
+  }
+  if (blocAwaited && tableSwift.get(entree.cle) !== entree.repli) {
+    fautes.push(
+      `cles-dynamiques.json : « ${entree.cle} » se replie ici sur « ${entree.repli} », ` +
+        `mais OverlearnErrorKeys.awaited dit « ${tableSwift.get(entree.cle) ?? 'rien'} ». ` +
+        `C'est la table Swift que l'application lit : les deux doivent dire la même chose.`,
+    );
+  }
+  clesAttendues.set(entree.cle, entree.repli);
+}
+for (const [cle, vers] of tableSwift) {
+  if (!clesAttendues.has(cle)) {
+    fautes.push(
+      `ErrorKeys.swift : « ${cle} » → « ${vers} » est dans la table awaited mais n'est ` +
+        `déclarée nulle part dans cles-dynamiques.json. Une clé repliée en silence ne ` +
+        `serait surveillée par personne.`,
+    );
+  }
+}
+
 // 2. LE CODE. Les clés citées en clair doivent exister ; les clés fabriquées
 //    doivent tomber sous un préfixe déclaré.
 // Les deux passes se recoupent : on compte des CLÉS DISTINCTES, pas des
@@ -313,6 +398,9 @@ function verifierLitteral(lu, relatif) {
   if (pasDesCles.has(lu.texte)) return;
   litterales.add(lu.texte);
   sitesVerifies.appels += 1;
+  // Une clé ATTENDUE est déclarée et repliée : son absence du fichier français
+  // est l'état normal, et c'est la boucle ci-dessus qui en répond.
+  if (clesAttendues.has(lu.texte)) return;
   if (!(lu.texte in repli)) {
     fautes.push(
       `${relatif} : la clé « ${lu.texte} » n'existe pas dans le repli français. L'écran ` +
@@ -370,6 +458,9 @@ for (const dossier of SOURCES) {
       if (pasDesCles.has(cle)) continue;
       litterales.add(cle);
       sitesVerifies.forme += 1;
+      // Même règle que pour les sites d'appel : une clé attendue est déclarée
+      // avec son repli, et c'est la passe 1 qui en répond.
+      if (clesAttendues.has(cle)) continue;
       if (!(cle in repli)) {
         fautes.push(
           `${relatif} : la clé « ${cle} » n'existe pas dans le repli français. L'écran ` +
@@ -478,9 +569,18 @@ const ignores =
     ? ` ${generesIgnores.length} fichier(s) généré(s) ignoré(s) : ${generesIgnores.sort().join(', ')}.`
     : ' Aucun fichier généré ignoré.';
 
+// Les clés attendues sont DITES À CHAQUE EXÉCUTION, et non comptées en
+// silence : c'est la liste de travail d'Aïda, et elle doit se voir dans le
+// journal de la CI sans qu'on aille la chercher.
+const attendues =
+  clesAttendues.size > 0
+    ? ` ${clesAttendues.size} clé(s) attendue(s) de la base, repliées en attendant : ` +
+      `${[...clesAttendues].map(([cle, vers]) => `${cle} → ${vers}`).join(', ')}.`
+    : '';
+
 console.log(
   `Barrière « clés iOS » : ${litterales.size} clés distinctes (${sitesVerifies.forme} littéraux de forme, ` +
     `${sitesVerifies.appels} arguments de site d'appel) et ${fabriquees} clés fabriquées, ` +
     `toutes couvertes par le repli embarqué (${Object.keys(repli).length} textes), ` +
-    `identique à celui du paquet partagé.${ignores}`,
+    `identique à celui du paquet partagé.${attendues}${ignores}`,
 );

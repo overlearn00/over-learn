@@ -315,6 +315,20 @@ struct StatusMessage: View {
     let translator: Translator
     let scheme: ColorScheme
     var identifier: String?
+    /**
+     CE QU'IL Y A À REFAIRE, QUAND REFAIRE A UN SENS (I9).
+
+     Laissé à `nil` partout ailleurs, et ce n'est pas un oubli : sous un refus
+     du serveur — un abonnement expiré, un profil qui n'est pas à ce compte —,
+     un bouton « Réessayer » invite à retaper le même mur. Il n'apparaît donc
+     que là où l'appelant sait que la demande n'est JAMAIS ARRIVÉE, et sait quoi
+     redemander.
+
+     Pas de nouvelle tentative automatique : c'est un geste, pas une boucle. Un
+     écran qui se relance seul devant un réseau coupé vide la batterie et
+     n'apprend rien à l'enfant, qui voit un tourniquet revenir sans comprendre.
+     */
+    var retry: (() -> Void)?
 
     private var colours: (OverLearnTheme.ColorToken, OverLearnTheme.ColorToken) {
         switch tone {
@@ -327,20 +341,44 @@ struct StatusMessage: View {
     var body: some View {
         if let key, !key.isEmpty {
             let (background, foreground) = colours
-            Text(translator(key))
-                .font(.overlearnBody(OverLearnTypography.textBodySmall))
-                .foregroundStyle(OverLearnTheme.color(foreground, scheme))
-                .overlearnLeading(
-                    OverLearnTypography.leadingBody, size: OverLearnTypography.textBodySmall)
-                .padding(.vertical, OverLearnSpace.stackXs)
-                .padding(.horizontal, OverLearnSpace.inlineMd)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(
-                    RoundedRectangle(cornerRadius: OverLearnComponent.panelRadius)
-                        .fill(OverLearnTheme.color(background, scheme))
-                )
-                .accessibilityAddTraits(.isStaticText)
-                .accessibilityIdentifier(identifier ?? "message-\(tone == .error ? "erreur" : "info")")
+            VStack(alignment: .leading, spacing: OverLearnSpace.stackXs) {
+                // LA CLÉ PEUT ÊTRE UNE CLÉ ATTENDUE (I9) : cet écran ne sait
+                // pas laquelle il affiche, donc il demande toujours avec le
+                // repli que la table nomme. Pour une clé ordinaire, `fallback`
+                // rend la clé elle-même et rien ne change.
+                Text(translator(key, orElse: OverlearnErrorKeys.fallback(for: key)))
+                    .font(.overlearnBody(OverLearnTypography.textBodySmall))
+                    .foregroundStyle(OverLearnTheme.color(foreground, scheme))
+                    .overlearnLeading(
+                        OverLearnTypography.leadingBody, size: OverLearnTypography.textBodySmall)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityAddTraits(.isStaticText)
+                    .accessibilityIdentifier(
+                        identifier ?? "message-\(tone == .error ? "erreur" : "info")")
+
+                if let retry {
+                    Button(action: retry) {
+                        // LA CLÉ EST ATTENDUE DE LA BASE. Son repli dit ce
+                        // que le bouton FAIT (« Réessayer ») : voir
+                        // `OverlearnErrorKeys.awaited` pour l'emprunt et sa
+                        // date de péremption. Rien n'est inventé en dur.
+                        Text(
+                            translator(
+                                OverlearnErrorKeys.retry,
+                                orElse: OverlearnErrorKeys.fallback(
+                                    for: OverlearnErrorKeys.retry)))
+                    }
+                    .buttonStyle(SecondaryButtonStyle(scheme: scheme))
+                    .accessibilityIdentifier("bouton-reessayer")
+                }
+            }
+            .padding(.vertical, OverLearnSpace.stackXs)
+            .padding(.horizontal, OverLearnSpace.inlineMd)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                RoundedRectangle(cornerRadius: OverLearnComponent.panelRadius)
+                    .fill(OverLearnTheme.color(background, scheme))
+            )
         }
     }
 }
