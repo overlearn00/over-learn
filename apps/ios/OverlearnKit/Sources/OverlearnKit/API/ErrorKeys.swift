@@ -32,6 +32,32 @@ public enum OverlearnErrorKeys {
         "OL061", "OL062", "OL063",
         // Questions fréquentes : déplacement impossible.
         "OL064", "OL065", "OL066",
+        /*
+          LES CINQ CODES QUE CETTE TABLE AVAIT LAISSÉS DEHORS.
+
+          Ils existent en base, avec leur phrase française et anglaise dans
+          `ui_strings`, et ils n'étaient pas déclarés ici : un refus arrivait
+          donc à l'écran sous « L'opération n'a pas abouti. Réessayez. », qui
+          invite à refaire ce qui vient d'échouer.
+
+            - OL067 : le profil enfant n'appartient pas à ce compte
+              (`delete_child`) ;
+            - OL068 : le mot de confirmation ne correspond pas
+              (`delete_account`) — le cas le plus coûteux, puisque la
+              suppression de compte est une exigence de l'App Store et que le
+              parent n'apprenait pas ce qu'il devait corriger ;
+            - OL069 : le niveau demandé n'est pas celui de l'enfant
+              (`start_attempt_session`). L'application ne l'ANNONCE pas — donc
+              elle ne peut pas le provoquer —, mais la table décrit la base, pas
+              ce que l'application ose appeler ;
+            - OL070 et OL071 : police ou thème de lecture inconnus
+              (`set_reading_preferences`, écran de la phase I4).
+
+          La barrière des clés (`scripts/check-ios-keys.mjs`) lit CE jeu et
+          exige `error.<code>` dans le repli : ajouter un code sans sa phrase
+          fait échouer la construction. Les cinq phrases sont déjà là.
+        */
+        "OL067", "OL068", "OL069", "OL070", "OL071",
     ]
 
     /// Codes GoTrue (authentification) et leur clé de texte.

@@ -83,17 +83,41 @@ public struct SubjectProgress: Decodable, Sendable, Equatable {
     }
 }
 
-/// Le `jsonb` de `child_metrics`, réduit à ce que la carte affiche.
+/**
+ Le `jsonb` de `child_metrics`, réduit à ce que les écrans affichent.
+
+ LES DEUX TOTAUX SONT CEUX DE L'ÉCRAN DE FIN DE SÉRIE (phase I3), et ils
+ viennent de la MÊME fonction que les anneaux de la carte du parent. C'est tout
+ l'objet de `child_metrics` : avant elle, l'écran de fin comptait les bonnes
+ réponses en TypeScript sur la liste des exercices et la page de progression
+ comptait des lignes de `attempts` — pour une même série, l'un disait « 2 sur
+ 2 », l'autre « 3 questions répondues ». Les deux avaient raison de leur point
+ de vue, et c'est bien le problème.
+
+ Ils sont donc LUS, jamais additionnés ici : `child_metrics(p_child_id,
+ p_session_id)` compte par QUESTION, en SQL, et le parent comme l'enfant lisent
+ la même réponse.
+ */
 public struct ChildMetrics: Decodable, Sendable, Equatable {
     /// Code de matière -> ce qui y a été commencé et trouvé.
     public let bySubject: [String: SubjectProgress]
+    /// Questions commencées, DISTINCTES : jamais le nombre d'essais.
+    public let exercisesAttempted: Int
+    /// Questions trouvées.
+    public let solved: Int
 
     enum CodingKeys: String, CodingKey {
         case bySubject = "by_subject"
+        case exercisesAttempted = "exercises_attempted"
+        case solved
     }
 
-    public init(bySubject: [String: SubjectProgress]) {
+    public init(
+        bySubject: [String: SubjectProgress], exercisesAttempted: Int = 0, solved: Int = 0
+    ) {
         self.bySubject = bySubject
+        self.exercisesAttempted = exercisesAttempted
+        self.solved = solved
     }
 
     public init(from decoder: any Decoder) throws {
@@ -101,7 +125,21 @@ public struct ChildMetrics: Decodable, Sendable, Equatable {
         bySubject =
             try container.decodeIfPresent([String: SubjectProgress].self, forKey: .bySubject)
             ?? [:]
+        exercisesAttempted =
+            try container.decodeIfPresent(Int.self, forKey: .exercisesAttempted) ?? 0
+        solved = try container.decodeIfPresent(Int.self, forKey: .solved) ?? 0
     }
+
+    /**
+     LA SÉRIE A ÉTÉ MENÉE SANS FAUTE — une LECTURE, pas une note.
+
+     Le web la calcule de la même façon (`perfect`, dans l'écran de fin) parce
+     que c'est le choix d'une PHRASE, pas un résultat : « Tout juste, du début à
+     la fin » ou « Tu as travaillé jusqu'au bout ». Les deux nombres comparés
+     viennent de la base, et aucune décision ne pend à celle-ci — ni badge, ni
+     niveau, ni droit.
+     */
+    public var isPerfect: Bool { exercisesAttempted > 0 && solved == exercisesAttempted }
 }
 
 /**

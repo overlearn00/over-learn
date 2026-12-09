@@ -503,3 +503,49 @@ Next.js — vérifié en lisant les actions, pas supposé :
 
 C'est précisément ce qui rend un portage iOS envisageable en huit phases plutôt
 qu'en vingt.
+
+---
+
+## 5. Ce que la phase I3 a trouvé en plus (09/12/2026)
+
+Ce relevé-ci avait lu les **actions serveur**, ligne par ligne. Il n'avait pas lu
+le **rendu des pages** — et c'est là que dormait la dérivation de la série.
+Trois conclusions vivent dans `apps/web/app/enfant/serie/[id]/page.tsx`, en
+TypeScript, et nulle part en SQL :
+
+1. **quelles questions** une série pose : `kind = 'placement'` → `positioning`
+   seul ; un `text_id` → `comprehension` de ce texte ; sinon `reformulation` et
+   `comprehension` ;
+2. **si une question est réglée** : `correct` **ou** `skipped` **ou**
+   `tries >= max_tries` ;
+3. **laquelle est en cours** : la première non réglée, dans l'ordre de la base.
+
+Ce n'est pas une donnée qui manque : `attempt_session_state` rend déjà les
+essais, la réussite, le saut et `max_tries`. Il manque une **fonction qui
+conclue**. Tant qu'elle n'existe pas, chaque client la réécrit — le web l'a
+écrite, iOS vient de l'écrire dans `PracticeSeries.swift` (un seul endroit, pur,
+testé, sans vue ni réseau, en-tête à l'appui), et Android l'écrirait une
+troisième fois.
+
+### PR G — « La série se lit par une fonction » — à faire **avant Android**
+
+- `practice_session_view(p_session_id)` rend, en un `jsonb` : la série
+  (`kind`, `subject_code`, `text_id`, `ended_at`), `max_tries`, la **liste
+  ordonnée** des questions publiées de la série avec pour chacune
+  `exercise_id`, `tries`, `correct`, `skipped` et un booléen `settled`, et
+  l'`exercise_id` de la question **en cours** (ou `null`) ;
+- elle porte le filtre de type — c'est elle qui sait que `placement` ne pose que
+  `positioning` — et la fenêtre de publication, aujourd'hui recopiée dans chaque
+  client ;
+- `app/enfant/serie/[id]/page.tsx` et `ChildStore.openSeries` l'appellent ;
+  `PracticeSeries.swift` devient un décodeur, et son en-tête disparaît ;
+- tests pgTAP : une série d'un enfant d'une autre famille ne rend rien ; un
+  `max_tries` changé dans `app_settings` change la question en cours sans
+  qu'aucun client bouge ; une question dépubliée en cours de série sort de la
+  liste ; une série close rend `null` comme question en cours ;
+- **s'arrête pour audit.** Taille : moyenne.
+
+Pourquoi « avant Android » et non « avant I4 » : iOS et le web donnent
+aujourd'hui la même réponse, et deux tests le tiennent de chaque côté. La
+troisième copie est celle qui divergera, parce que personne ne relira les deux
+autres en l'écrivant.

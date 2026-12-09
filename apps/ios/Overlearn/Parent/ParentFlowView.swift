@@ -32,10 +32,23 @@ struct ParentFlowView: View {
     /// Construite par la composition, pour que la suite XCUITest puisse en
     /// fournir une qui ne parle à personne (voir `Composition`).
     let store: ParentStore
+    /// Le modèle du mode enfant, fabriqué quand un profil est choisi.
+    let makeChildStore: (ChildProfile, OverlearnLocale) -> ChildStore?
 
     @Environment(\.colorScheme) private var scheme
     @Environment(\.scenePhase) private var scenePhase
     @State private var surface: Surface = .picker
+    /**
+     LE MODÈLE DU MODE ENFANT, LE TEMPS DU MODE ENFANT.
+
+     Fabriqué au choix du profil, jeté à la sortie. Pourquoi pas un objet de
+     longue vie comme `ParentStore` : rien de ce qu'il tient n'a le droit de
+     survivre à une sortie — ni l'exercice du jour, ni une série en cours, ni
+     un score. C'est la règle `force-dynamic` du web, et c'est aussi ce qui
+     garantit qu'un second enfant qui prend l'appareil ne voit pas la fin de
+     série du premier.
+     */
+    @State private var childStore: ChildStore?
 
     /// Où l'on est, et — pour la porte du code — où l'on va ensuite.
     private enum Surface: Equatable {
@@ -145,7 +158,12 @@ struct ParentFlowView: View {
         // appartient à l'écran du geste ; un succès posé POUR l'écran
         // d'arrivée voyage une fois, et `ParentStore.screenChanged()` est seul
         // à connaître la différence.
-        .onChange(of: surface) { _, _ in store.screenChanged() }
+        .onChange(of: surface) { _, nouvelle in
+            store.screenChanged()
+            // Quitter le mode enfant jette son modèle : une série en cours ne
+            // doit pas attendre derrière la porte du code.
+            if nouvelle != .childMode { childStore = nil }
+        }
     }
 
     @ViewBuilder private var family: some View {
@@ -160,17 +178,40 @@ struct ParentFlowView: View {
                 }
             } else {
                 ChildPickerView(store: store, translations: translations) {
+                    // Le profil vient d'être RELU par la base : c'est lui qui
+                    // nomme l'enfant à l'écran, et c'est lui qui entre dans le
+                    // modèle du mode enfant.
+                    guard let child = store.activeChild else { return }
+                    childStore = makeChildStore(child, translations.translator.locale)
                     surface = .childMode
                 } openParentArea: {
                     openParentArea()
                 }
             }
         case .childMode:
-            ChildModeView(store: store, translations: translations) {
-                // Sortir du mode enfant passe par le code : c'est la règle du
-                // produit, et c'est aussi la seule porte qui referme le
-                // marqueur « un enfant a eu la main sur cet appareil ».
-                surface = .pinGate(next: .picker)
+            if let childStore {
+                ChildModeView(store: childStore, translations: translations) {
+                    // Sortir du mode enfant passe par le code : c'est la règle
+                    // du produit, et c'est aussi la seule porte qui referme le
+                    // marqueur « un enfant a eu la main sur cet appareil ».
+                    surface = .pinGate(next: .picker)
+                } childIsGone: {
+                    // Le profil a disparu depuis que cet appareil l'a choisi
+                    // (supprimé ailleurs) : la base répond OL010, et la bonne
+                    // suite n'est pas un message d'erreur sur un écran
+                    // d'exercices — c'est « qui joue ? ».
+                    self.childStore = nil
+                    surface = .picker
+                }
+            } else {
+                // La composition n'a pas de passerelle (configuration
+                // incomplète) : on le dit au lieu d'afficher un écran vide.
+                RouteFailureView(
+                    errorKey: OverlearnErrorKeys.generic, diagnostic: nil,
+                    translator: translator, scheme: scheme
+                ) {
+                    surface = .picker
+                }
             }
         case .parentArea:
             ParentAreaView(

@@ -96,6 +96,9 @@
 
         static let auth = FakeAuthGateway()
         static let parent = FakeParentGateway()
+        /// L'entraînement, rejoué : trois questions, un plafond de deux essais,
+        /// et les mêmes retours que `record_attempt`.
+        static let child = FakeChildGateway()
         /// Les textes : aucun réseau, donc le repli embarqué prend la main —
         /// exactement ce qui se passe au premier lancement d'un parent.
         static let strings = EmptyUIStringsGateway()
@@ -340,6 +343,170 @@
             -> PinOutcome
         {
             judge(pin)
+        }
+    }
+
+    /**
+     L'ENTRAÎNEMENT, REJOUÉ — ET SES RETOURS, PAS SES RÈGLES.
+
+     Il imite `record_attempt` : il compare le choix à une bonne réponse, compte
+     les RÉPONSES (jamais les sauts), applique un plafond de deux essais, et
+     rend le même `jsonb`. Ce n'est pas la règle du produit — elle est en base,
+     et un `p_skip_if_unpublished` y porte le saut en une transaction. C'est une
+     IMITATION, DEBUG seulement, pour deux usages et deux seulement :
+
+       - les captures d'écran de revue, qui doivent montrer la question, le
+         retour sur la réponse et la fin de série sans projet Supabase
+         joignable ;
+       - la suite XCUITest, qui doit pouvoir jouer une série entière — c'est le
+         seul moyen de vérifier que la réponse se FIGE une fois validée et que
+         l'explication arrive au bon moment.
+
+     LE CONTENU EST FICTIF ET STABLE : des questions inventées, pas celles
+     d'Aïda. Stable, parce qu'une capture qui change à chaque passage produit un
+     diff à chaque exécution de la suite.
+     */
+    final class FakeChildGateway: ChildGateway, @unchecked Sendable {
+        private let lock = NSLock()
+
+        /// Les réponses justes, par question. En base, cette colonne n'est
+        /// lisible par AUCUN client : ici elle existe parce que c'est la base
+        /// qu'on imite, pas un client qui tricherait.
+        private static let bonnesReponses = [
+            "ex-1": "b", "ex-2": "a", "ex-3": "c",
+        ]
+        private static let maxTries = 2
+
+        /// Les réponses enregistrées : (question -> réponses, trouvée).
+        private var reponses: [String: (tries: Int, correct: Bool)] = [:]
+        private var ended = false
+
+        /// Trois questions, dans l'ordre : deux de français, une de maths.
+        private var questions: [Exercise] {
+            [
+                Exercise(
+                    id: "ex-1", type: .reformulation, subjectCode: "francais",
+                    prompt: "Lina part faire les courses. Quelle phrase dit la même chose ?",
+                    explanation:
+                        "« Se rendre » et « partir faire » disent le même déplacement.",
+                    choices: [
+                        ExerciseChoice(id: "a", label: "Lina reste à la maison."),
+                        ExerciseChoice(id: "b", label: "Lina se rend au magasin."),
+                        ExerciseChoice(id: "c", label: "Lina appelle le magasin."),
+                    ]),
+                Exercise(
+                    id: "ex-2", type: .comprehension, subjectCode: "francais",
+                    prompt: "Pourquoi Lina compare-t-elle les prix ?",
+                    explanation:
+                        "Elle a trente euros : comparer lui permet de ne pas dépasser.",
+                    choices: [
+                        ExerciseChoice(id: "a", label: "Pour ne pas dépasser son budget."),
+                        ExerciseChoice(id: "b", label: "Pour aller plus vite."),
+                    ]),
+                Exercise(
+                    id: "ex-3", type: .comprehension, subjectCode: "francais",
+                    prompt: "Combien lui reste-t-il après vingt-deux euros de courses ?",
+                    explanation: "Trente euros moins vingt-deux euros font huit euros.",
+                    choices: [
+                        ExerciseChoice(id: "a", label: "Douze euros."),
+                        ExerciseChoice(id: "b", label: "Deux euros."),
+                        ExerciseChoice(id: "c", label: "Huit euros."),
+                    ]),
+            ]
+        }
+
+        func accessState() async throws -> AccessState {
+            AccessState(hasAccess: true, status: "trialing", maxChildren: 2)
+        }
+
+        func subjects() async throws -> [Subject] {
+            try await TestBackend.parent.subjects()
+        }
+
+        func dailyExercise(childId: String) async throws -> DailyExercise {
+            // `done_today` reste faux : c'est l'état par lequel un enfant
+            // arrive, et celui que la capture doit montrer. L'état « fait » se
+            // capture en finissant la série.
+            DailyExercise(
+                available: true, doneToday: lock.withLock { ended },
+                subjectCode: "francais", itemCount: 3, minutes: 5)
+        }
+
+        func exercises(
+            levelCode: String, subjectCode: String?, textId: String?, types: [ExerciseType],
+            locale: OverlearnLocale
+        ) async throws -> [Exercise] {
+            questions.filter { types.isEmpty || types.contains($0.type) }
+        }
+
+        func session(id: String) async throws -> AttemptSession? {
+            AttemptSession(
+                id: id, childId: "11111111-1111-1111-1111-111111111111", kind: .practice,
+                subjectCode: "francais", levelCode: "cm1",
+                endedAt: lock.withLock { ended } ? Date(timeIntervalSince1970: 1_800_000_000) : nil)
+        }
+
+        func sessionState(id: String) async throws -> AttemptSessionState {
+            lock.withLock {
+                AttemptSessionState(
+                    ended: ended, maxTries: Self.maxTries, showTimer: false,
+                    items: reponses.map { (cle, valeur) in
+                        AttemptItemState(
+                            exerciseId: cle, tries: valeur.tries, correct: valeur.correct)
+                    })
+            }
+        }
+
+        func settledAnswer(sessionId: String, exerciseId: String) async throws -> String? {
+            // La base ne répond que sur une question RÉGLÉE : l'imitation tient
+            // la même règle, sinon la suite ne vérifierait pas ce qui protège le
+            // second essai.
+            lock.withLock {
+                guard let etat = reponses[exerciseId],
+                    etat.correct || etat.tries >= Self.maxTries
+                else { return nil }
+                return Self.bonnesReponses[exerciseId]
+            }
+        }
+
+        func metrics(childId: String, sessionId: String?) async throws -> ChildMetrics {
+            lock.withLock {
+                ChildMetrics(
+                    bySubject: [:],
+                    exercisesAttempted: reponses.count,
+                    solved: reponses.values.filter(\.correct).count)
+            }
+        }
+
+        func startSession(childId: String, kind: AttemptSessionKind, subjectCode: String?)
+            async throws -> String
+        {
+            lock.withLock {
+                reponses = [:]
+                ended = false
+            }
+            return "serie-de-test"
+        }
+
+        func recordAttempt(
+            sessionId: String, exerciseId: String, choiceId: String, elapsedMs: Int?
+        ) async throws -> AttemptOutcome {
+            lock.withLock {
+                let juste = Self.bonnesReponses[exerciseId] == choiceId
+                var etat = reponses[exerciseId] ?? (tries: 0, correct: false)
+                etat.tries += 1
+                etat.correct = etat.correct || juste
+                reponses[exerciseId] = etat
+                return AttemptOutcome(
+                    isCorrect: juste,
+                    triesLeft: max(Self.maxTries - etat.tries, 0),
+                    outcome: "answered",
+                    autoSkipped: false)
+            }
+        }
+
+        func endSession(id: String) async throws {
+            lock.withLock { ended = true }
         }
     }
 #endif
