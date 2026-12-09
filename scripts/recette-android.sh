@@ -57,7 +57,8 @@ set -Eeuo pipefail
 racine="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 paquet='fr.overlearn.app.dev'
 activite="$paquet/fr.overlearn.app.MainActivity"
-captures="$racine/docs/screens/android/a1"
+lot="${OVERLEARN_LOT:-a2}"
+captures="$racine/docs/screens/android/$lot"
 export ANDROID_HOME="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
 export JAVA_HOME="${JAVA_HOME:-/Applications/Android Studio.app/Contents/jbr/Contents/Home}"
 
@@ -240,6 +241,16 @@ mot_de_passe="$(openssl rand -hex 24)"
 adresse="android-recette+$(date -u +%Y%m%d%H%M%S)-$$@example.com"
 identifiant=''
 
+# LE CODE PARENTAL EST TIRÉ, LUI AUSSI, ET N'EST ÉCRIT NULLE PART.
+#
+# Quatre chiffres tirés au hasard, pour un compte qui n'existera que le temps
+# de cette exécution : personne ne le connaît, et il disparaît avec le compte.
+# Un code en dur dans le script serait un identifiant écrit dans le dépôt, ce
+# que CLAUDE.md interdit — même pour un compte jetable.
+code_parental="$(printf '%04d' "$((0x$(openssl rand -hex 2) % 10000))")"
+# Un code FAUX, forcément différent : il sert à vérifier qu'un refus se voit.
+code_faux="$(printf '%04d' "$(( (10#$code_parental + 1111) % 10000 ))")"
+
 appel_admin() {
   local methode="$1" chemin="$2"
   shift 2
@@ -364,9 +375,39 @@ centre_de() {
   return 1
 }
 
+# LA HAUTEUR DE L'ÉCRAN, LUE UNE FOIS. Un élément dont le centre tombe
+# au-delà n'est pas touchable : le `tap` part dans le vide, sans erreur.
+hauteur_ecran="$(adb shell wm size | sed -n 's/.*: *[0-9]*x\([0-9]*\).*/\1/p' | tr -d '\r')"
+: "${hauteur_ecran:=2400}"
+
 taper_sur() {
-  local position
-  if ! position="$(centre_de "$1")"; then return 1; fi
+  local position y essai
+  # Compose ne publie pas toujours les nœuds restés hors de l'écran : un
+  # élément plus bas dans une colonne qui défile est ABSENT du vidage, et non
+  # pas simplement mal placé. On fait donc défiler avant d'abandonner.
+  # Le premier essai est SILENCIEUX : ne pas trouver un élément qu'on va
+  # chercher en faisant défiler n'est pas un incident, et l'écrire ferait lire
+  # un échec là où il n'y en a pas.
+  if ! position="$(centre_de "$1" 2>/dev/null)"; then
+    for essai in 1 2 3 4 5; do
+      adb shell input swipe 540 1600 540 900 300 >/dev/null
+      sleep 1
+      if position="$(centre_de "$1")"; then break; fi
+    done
+  fi
+  if [ -z "${position:-}" ]; then return 1; fi
+  y="${position##* }"
+  # Un élément sous le bas de l'écran — une liste longue, un clavier ouvert —
+  # se remonte avant d'être touché. Sans cela, `input tap` réussit sur une
+  # coordonnée que personne ne voit, et c'est le pire des deux mondes : aucun
+  # message, aucun effet. Vu le 2026-12-09 sur « Ajouter un premier enfant ».
+  for essai in 1 2 3 4 5; do
+    if [ "$y" -lt "$hauteur_ecran" ]; then break; fi
+    adb shell input swipe 540 1600 540 900 300 >/dev/null
+    sleep 1
+    if ! position="$(centre_de "$1")"; then return 1; fi
+    y="${position##* }"
+  done
   # shellcheck disable=SC2086
   adb shell input tap $position
   sleep 1
@@ -375,12 +416,46 @@ taper_sur() {
 capturer() {
   mkdir -p "$captures"
   command adb -s "$appareil" exec-out screencap -p > "$captures/$1.png"
-  echo "  capture : docs/screens/android/a1/$1.png"
+  echo "  capture : docs/screens/android/$lot/$1.png"
 }
 
 nuit() {
   adb shell cmd uimode night "$1" >/dev/null
   sleep 2
+}
+
+# Une capture dans les deux thèmes, sans répéter trois lignes à chaque écran.
+capturer_les_deux() {
+  capturer "$lot-$1-clair"
+  nuit yes
+  capturer "$lot-$1-sombre"
+  nuit no
+}
+
+# LE PREMIER NIVEAU SCOLAIRE AFFICHÉ, LU À L'ÉCRAN.
+#
+# Les niveaux viennent de `school_levels` : les écrire dans ce script en
+# ferait une seconde liste, qui se tairait le jour où la base change. On lit
+# donc les étiquettes `parent.niveau.<code>` que l'écran a réellement posées.
+premier_niveau() {
+  local vidage
+  vidage="$(command adb -s "$appareil" exec-out uiautomator dump /dev/tty 2>/dev/null || true)"
+  printf '%s' "$vidage" | tr '>' '\n' |
+    sed -n 's/.*resource-id="\(parent\.niveau\.[a-z0-9_]*\)".*/\1/p' | head -1
+}
+
+# LE MOT DE CONFIRMATION, LU DANS `ui_strings` ET NON RECOPIÉ ICI.
+#
+# Il est sensible à la casse en base, et c'est Aïda qui peut le changer depuis
+# l'administration. Un script qui écrirait « SUPPRIMER » en dur passerait au
+# vert jusqu'au jour où il mentirait.
+mot_de_suppression() {
+  local reponse
+  reponse="$(/usr/bin/curl -sS \
+    -H "apikey: $cle_publiable" \
+    -H "Authorization: Bearer $cle_publiable" \
+    "$hote/rest/v1/ui_strings?key=eq.settings.delete.keyword&lang=eq.fr&select=value")"
+  printf '%s' "$reponse" | sed -n 's/.*"value"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p'
 }
 
 # ---------------------------------------------------------------------------
@@ -405,11 +480,23 @@ adb shell am force-stop "$paquet" >/dev/null 2>&1 || true
 adb shell am start -n "$activite" >/dev/null
 sleep 3
 
+# ON PART D'UNE APPLICATION SANS PASSÉ.
+#
+# `installDebug` garde les données de la précédente exécution, dont la session
+# dans le coffre. Or la recette supprime le compte à la fin : la session de
+# l'exécution d'avant désigne donc un compte qui n'existe plus, et l'écran de
+# connexion n'apparaît jamais. Vu le 2026-12-09 : la deuxième exécution
+# s'arrêtait sur « connexion.adresse n'est pas apparu ».
+#
+# L'application sait maintenant s'en sortir (l'écran d'erreur offre de se
+# déconnecter), mais une recette doit partir d'un état connu, pas d'un état
+# rattrapé.
+adb shell pm clear "$paquet" >/dev/null
+adb shell am start -n "$paquet/fr.overlearn.app.MainActivity" >/dev/null
+sleep 3
+
 echo 'Écran de connexion…'
-capturer 'a1-connexion-clair'
-nuit yes
-capturer 'a1-connexion-sombre'
-nuit no
+capturer_les_deux 'connexion'
 
 echo 'Connexion du parent…'
 taper_sur 'connexion.adresse'
@@ -420,30 +507,197 @@ adb shell input keyevent 111 >/dev/null  # ESC : referme le clavier
 sleep 1
 taper_sur 'connexion.envoyer'
 
-# La connexion demande un aller-retour réseau : on attend que l'écran du parent
-# soit là, par son NOM, plutôt que de dormir un temps deviné.
-if ! centre_de 'accueil.adresse' >/dev/null; then
-  capturer 'a1-echec-connexion'
-  echo "La connexion n'a pas abouti : voir la capture a1-echec-connexion." >&2
+# La connexion demande un aller-retour réseau : on attend l'écran suivant PAR
+# SON NOM, plutôt que de dormir un temps deviné. Un compte neuf n'a pas
+# consenti : `account_state()` envoie donc sur le consentement, et c'est ce
+# qu'on vérifie — l'aiguillage vient du serveur, pas du script.
+if ! centre_de 'parent.consentement' >/dev/null; then
+  capturer "$lot-echec-connexion"
+  echo "La connexion n'a pas abouti, ou l'aiguillage n'a pas mené au consentement." >&2
   exit 1
 fi
-echo '  connecté.'
+echo '  connecté, et renvoyé vers le consentement.'
+
+echo 'Consentement parental…'
+capturer_les_deux 'consentement'
+taper_sur 'parent.consentement.cgu'
+taper_sur 'parent.consentement.confidentialite'
+taper_sur 'parent.consentement.envoyer'
+
+# Après l'enregistrement, c'est `account_state()` qui dit la suite : le code
+# parental. Si l'écran n'apparaît pas, l'aiguillage ou l'écriture a échoué.
+if ! centre_de 'parent.code.choisir' >/dev/null; then
+  capturer "$lot-echec-consentement"
+  echo "Le consentement n'a pas mené au choix du code parental." >&2
+  exit 1
+fi
+echo '  consentement horodaté, version acceptée enregistrée.'
+
+echo 'Code parental…'
+capturer_les_deux 'code'
+taper_sur 'parent.code.nouveau'
+shell_discret "input text $code_parental"
+taper_sur 'parent.code.confirmation'
+shell_discret "input text $code_parental"
+adb shell input keyevent 111 >/dev/null
+sleep 1
+taper_sur 'parent.code.envoyer'
+
+if ! centre_de 'parent.enfant.formulaire' >/dev/null; then
+  capturer "$lot-echec-code"
+  echo "Le code parental n'a pas mené au premier enfant." >&2
+  exit 1
+fi
+echo '  code enregistré.'
+
+echo 'Premier enfant…'
+capturer_les_deux 'premier-enfant'
+taper_sur 'parent.enfant.prenom'
+shell_discret 'input text Lina'
+adb shell input keyevent 111 >/dev/null
+sleep 1
+niveau="$(premier_niveau)"
+if [ -z "$niveau" ]; then
+  capturer "$lot-echec-niveaux"
+  echo "Aucun niveau scolaire n'est affiché : la lecture de school_levels a échoué." >&2
+  exit 1
+fi
+echo "  niveau choisi : $niveau"
+taper_sur "$niveau"
+taper_sur 'parent.enfant.envoyer'
+
+if ! centre_de 'parent.quiJoue' >/dev/null; then
+  capturer "$lot-echec-premier-enfant"
+  echo "La création du premier enfant n'a pas mené à « Qui joue ? »." >&2
+  exit 1
+fi
+echo '  profil créé, et « Qui joue ? » s'"'"'ouvre.'
+
+echo 'Qui joue ?…'
+capturer_les_deux 'qui-joue'
+
+echo 'Verrou parental…'
+taper_sur 'parent.espace.ouvrir'
+if ! centre_de 'parent.verrou' >/dev/null; then
+  capturer "$lot-echec-verrou"
+  echo "L'espace parent n'est pas passé par le verrou." >&2
+  exit 1
+fi
+capturer_les_deux 'verrou'
+
+# UN CODE FAUX D'ABORD, ET C'EST VOULU : c'est le seul moment où l'on voit que
+# la base compte les essais au lieu de lever. Un client qui ne lirait que
+# « l'appel a-t-il levé ? » ouvrirait l'espace parent sur ce code-ci.
+taper_sur 'parent.verrou.champ'
+shell_discret "input text $code_faux"
+adb shell input keyevent 111 >/dev/null
+sleep 1
+taper_sur 'parent.verrou.envoyer'
+if ! centre_de 'parent.erreur' >/dev/null; then
+  capturer "$lot-echec-code-faux"
+  echo "Un code faux n'a affiché aucun refus : le statut a été ignoré." >&2
+  exit 1
+fi
+capturer "$lot-verrou-refus"
+echo '  un code faux est refusé, et le refus est lisible.'
+
+# Puis le bon.
+adb shell input keyevent 67 67 67 67 >/dev/null  # efface les quatre chiffres
+taper_sur 'parent.verrou.champ'
+shell_discret "input text $code_parental"
+adb shell input keyevent 111 >/dev/null
+sleep 1
+taper_sur 'parent.verrou.envoyer'
+
+if ! centre_de 'parent.espace' >/dev/null; then
+  capturer "$lot-echec-espace"
+  echo "Le bon code n'a pas ouvert l'espace parent." >&2
+  exit 1
+fi
+echo '  espace parent ouvert.'
 
 echo 'Espace parent…'
-capturer 'a1-accueil-clair'
-taper_sur 'accueil.theme.dark'
-sleep 1
-capturer 'a1-accueil-sombre'
-taper_sur 'accueil.theme.auto'
+capturer_les_deux 'espace-parent'
 
-echo 'Déconnexion…'
-taper_sur 'accueil.deconnexion'
-if ! centre_de 'connexion.titre' >/dev/null; then
-  echo "La déconnexion n'a pas ramené l'écran de connexion." >&2
+echo 'Réglages…'
+taper_sur 'parent.reglages.ouvrir'
+if ! centre_de 'parent.reglages' >/dev/null; then
+  capturer "$lot-echec-reglages"
+  echo "Les réglages ne s'ouvrent pas." >&2
   exit 1
 fi
-echo '  revenu à l'\''écran de connexion.'
+capturer_les_deux 'reglages'
+
+echo 'Suppression du compte…'
+mot_attendu="$(mot_de_suppression)"
+if [ -z "$mot_attendu" ]; then
+  echo "Le mot de confirmation n'a pas pu être lu dans ui_strings." >&2
+  exit 1
+fi
+taper_sur 'parent.suppression.ouvrir'
+if ! centre_de 'parent.suppression' >/dev/null; then
+  capturer "$lot-echec-suppression-ecran"
+  echo "L'écran de suppression ne s'ouvre pas." >&2
+  exit 1
+fi
+capturer_les_deux 'suppression'
+
+# D2 : UN MOT MAL RECOPIÉ NE DOIT PAS OUVRIR LA BOÎTE. On le vérifie ici, sur
+# l'appareil, parce que c'est le défaut qu'iOS a payé en recette.
+taper_sur 'parent.suppression.compris'
+taper_sur 'parent.suppression.mot'
+shell_discret 'input text pasLeBonMot'
+adb shell input keyevent 111 >/dev/null
+sleep 1
+taper_sur 'parent.suppression.envoyer'
+if centre_de 'parent.suppression.confirmer' >/dev/null 2>&1; then
+  capturer "$lot-echec-garde-d2"
+  echo "La boîte de confirmation s'est ouverte sur un mot faux (défaut D2)." >&2
+  exit 1
+fi
+capturer "$lot-suppression-refus"
+echo '  un mot mal recopié est refusé AVANT la boîte.'
+
+# Puis pour de vrai.
+taper_sur 'parent.suppression.mot'
+adb shell input keyevent 123 >/dev/null  # fin de ligne
+for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
+  adb shell input keyevent 67 >/dev/null
+done
+shell_discret "input text $mot_attendu"
+taper_sur 'parent.suppression.code'
+shell_discret "input text $code_parental"
+adb shell input keyevent 111 >/dev/null
+sleep 1
+taper_sur 'parent.suppression.envoyer'
+if ! taper_sur 'parent.suppression.confirmer'; then
+  capturer "$lot-echec-boite"
+  echo "La boîte de confirmation ne s'est pas ouverte alors que tout était en règle." >&2
+  exit 1
+fi
+
+# Le compte n'existe plus : la session non plus, donc l'application revient à
+# l'écran de connexion. C'est la preuve que la suppression a été faite par le
+# SERVEUR et que l'application a suivi — iOS restait dans l'espace parent d'un
+# compte effacé.
+if ! centre_de 'connexion.titre' >/dev/null; then
+  capturer "$lot-echec-retour-connexion"
+  echo "Après la suppression, l'application n'est pas revenue à la connexion." >&2
+  exit 1
+fi
+capturer "$lot-apres-suppression"
+echo '  compte supprimé depuis l'"'"'application, retour à la connexion.'
+
+# LA CASCADE, VÉRIFIÉE CÔTÉ SERVEUR ET NON SUR PAROLE. Le compte doit avoir
+# disparu : l'appel d'administration doit répondre « introuvable ».
+reponse_verification="$(appel_admin GET "/admin/users/$identifiant" || true)"
+if ! printf '%s' "$reponse_verification" | grep -q 'user_not_found\|User not found'; then
+  echo "Le compte existe encore après la suppression : la cascade n'a pas eu lieu." >&2
+  echo "$reponse_verification" >&2
+  exit 1
+fi
+echo '  le serveur ne connaît plus ce compte : cascade confirmée.'
 
 adb shell am force-stop "$paquet" >/dev/null 2>&1 || true
 echo ''
-echo 'Recette terminée. Le compte éphémère est effacé par le nettoyage ci-dessous.'
+echo 'Recette terminée.'

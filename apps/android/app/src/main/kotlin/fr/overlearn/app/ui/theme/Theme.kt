@@ -40,7 +40,11 @@ private fun interligne(taille: TextUnit, facteur: Float): TextUnit =
 
 private fun typographieOverLearn(): Typography {
     val corps = familleDe(OverLearnTypography.fontBody)
-    val titres = familleDe(OverLearnTypography.fontHeading)
+
+    // `titres` n'est PAS une valeur unique : Fraunces porte un axe optique, et
+    // son dessin doit suivre la taille affichée (voir `Polices.kt`). Chaque
+    // style de titre reçoit donc la famille accordée à SA taille.
+    fun titres(taille: TextUnit) = familleFraunces(taille)
 
     fun style(
         taille: TextUnit,
@@ -61,19 +65,19 @@ private fun typographieOverLearn(): Typography {
             OverLearnTypography.textHero.sp,
             OverLearnTypography.leadingTitle,
             OverLearnTypography.weightBold,
-            titres,
+            titres(OverLearnTypography.textHero.sp),
         ),
         displayMedium = style(
             OverLearnTypography.textDisplay.sp,
             OverLearnTypography.leadingTitle,
             OverLearnTypography.weightHeading,
-            titres,
+            titres(OverLearnTypography.textDisplay.sp),
         ),
         headlineMedium = style(
             OverLearnTypography.textTitle.sp,
             OverLearnTypography.leadingTitle,
             OverLearnTypography.weightHeading,
-            titres,
+            titres(OverLearnTypography.textTitle.sp),
         ),
         titleMedium = style(
             OverLearnTypography.textCardTitle.sp,

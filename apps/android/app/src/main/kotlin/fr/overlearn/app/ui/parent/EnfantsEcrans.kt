@@ -1,0 +1,265 @@
+package fr.overlearn.app.ui.parent
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Card
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import fr.overlearn.app.i18n.texte
+import fr.overlearn.app.ui.composants.BoutonPrincipal
+import fr.overlearn.app.ui.composants.CadreDEcran
+import fr.overlearn.app.ui.composants.ChampDeTexte
+import fr.overlearn.app.ui.composants.Encart
+import fr.overlearn.app.ui.composants.LienSecondaire
+import fr.overlearn.core.parent.EtatDuCompte
+import fr.overlearn.core.parent.NiveauScolaire
+import fr.overlearn.core.parent.ProfilEnfant
+import fr.overlearn.designtokens.OverLearnSize
+import fr.overlearn.designtokens.OverLearnSpace
+
+/**
+ * LES PROFILS ENFANTS — prénom et niveau, rien d'autre.
+ *
+ * C'est tout ce que le produit collecte sur un enfant (CLAUDE.md), et c'est
+ * donc tout ce que ces écrans savent demander. Pas de date de naissance, pas
+ * d'adresse, pas de photo : un champ qui n'existe pas ne se remplit pas « juste
+ * pour voir ».
+ *
+ * LA LIMITE DE PROFILS NE SE CALCULE PAS ICI. `peutAjouterUnEnfant` est un
+ * champ rendu par `account_state()`, qu'un trigger tient (OL002). L'écran
+ * cache le bouton quand le serveur dit non — et si un chemin l'atteignait
+ * quand même, la base refuserait avec le même message. Deux clients qui
+ * recalculeraient la limite finiraient par être deux limites.
+ */
+@Composable
+public fun FormulaireEnfant(
+    titre: String,
+    intro: String?,
+    niveaux: List<NiveauScolaire>,
+    langue: String,
+    formulaire: EtatDuFormulaire,
+    prenomInitial: String = "",
+    niveauInitial: String = "",
+    onEnvoyer: (prenom: String, niveau: String) -> Unit,
+) {
+    var prenom by remember(prenomInitial) { mutableStateOf(prenomInitial) }
+    var niveau by remember(niveauInitial) { mutableStateOf(niveauInitial) }
+
+    CadreDEcran(
+        titre = titre,
+        intro = intro,
+        etiquette = EtiquettesParent.ENFANT_FORMULAIRE,
+        action = {
+            // LE BOUTON NE DÉFILE PAS AVEC LA LISTE DES NIVEAUX : de CP à
+            // Terminale, elle passe sous le bas de l'écran, clavier ouvert.
+            BoutonPrincipal(
+                libelle = texte("common.save"),
+                onClick = { onEnvoyer(prenom, niveau) },
+                actif = !formulaire.enCours,
+                etiquetteDeTest = EtiquettesParent.ENFANT_ENVOYER,
+            )
+            formulaire.cleDErreur?.let {
+                Encart(texte(it), etiquetteDeTest = EtiquettesParent.ERREUR)
+            }
+            formulaire.cleDeSucces?.let {
+                Encart(texte(it), erreur = false, etiquetteDeTest = EtiquettesParent.SUCCES)
+            }
+        },
+    ) {
+        ChampDeTexte(
+            valeur = prenom,
+            onValeurChangee = { prenom = it },
+            libelle = texte("common.firstName"),
+            etiquetteDeTest = EtiquettesParent.ENFANT_PRENOM,
+        )
+        Text(text = texte("common.level"), style = MaterialTheme.typography.titleMedium)
+        // Les niveaux viennent de `school_levels`, avec leur étiquette par
+        // langue : aucune liste de niveaux n'est écrite dans le client, sans
+        // quoi un niveau ajouté en base n'apparaîtrait jamais ici.
+        niveaux.forEach { option ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = OverLearnSize.touchTarget)
+                    .selectable(
+                        selected = niveau == option.code,
+                        onClick = { niveau = option.code },
+                        role = Role.RadioButton,
+                    )
+                    .testTag(EtiquettesParent.niveau(option.code)),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(OverLearnSpace.inlineSm),
+            ) {
+                RadioButton(selected = niveau == option.code, onClick = null)
+                Text(text = option.nom(langue), style = MaterialTheme.typography.bodyLarge)
+            }
+        }
+    }
+}
+
+/**
+ * « QUI JOUE ? » — la porte d'entrée quotidienne.
+ *
+ * C'est l'écran qu'un enfant voit en premier, et il ne contient donc AUCUNE
+ * action d'adulte : l'espace parent est derrière un bouton qui mène au verrou.
+ * Un enfant qui touche partout ne doit pas pouvoir changer un niveau ni
+ * supprimer un profil.
+ */
+@Composable
+public fun QuiJoueEcran(
+    enfants: List<ProfilEnfant>,
+    langue: String,
+    onEnfantChoisi: (ProfilEnfant) -> Unit,
+    onEspaceParent: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(OverLearnSpace.panelPadding)
+            .testTag(EtiquettesParent.QUI_JOUE),
+        verticalArrangement = Arrangement.spacedBy(OverLearnSpace.stackSm),
+    ) {
+        Text(text = texte("children.picker.title"), style = MaterialTheme.typography.displayLarge)
+        Text(text = texte("children.picker.intro"), style = MaterialTheme.typography.bodyLarge)
+        enfants.forEach { enfant ->
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = OverLearnSize.controlTall)
+                    .clickable { onEnfantChoisi(enfant) }
+                    .testTag(EtiquettesParent.enfant(enfant.id)),
+            ) {
+                Column(
+                    modifier = Modifier.padding(
+                        horizontal = OverLearnSpace.cardPaddingInline,
+                        vertical = OverLearnSpace.cardPaddingBlock,
+                    ),
+                ) {
+                    Text(text = enfant.prenom, style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        text = texte("child.home.level", mapOf("level" to enfant.niveau(langue))),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            }
+        }
+        if (enfants.isEmpty()) {
+            Text(text = texte("children.empty"), style = MaterialTheme.typography.bodyLarge)
+        }
+        BoutonPrincipal(
+            libelle = texte("nav.parentArea"),
+            onClick = onEspaceParent,
+            etiquetteDeTest = EtiquettesParent.ESPACE_OUVRIR,
+        )
+    }
+}
+
+/**
+ * L'ESPACE PARENT — la liste des profils, et ce qu'on peut en faire.
+ *
+ * Le compteur « n profils sur m possibles » et la présence du bouton
+ * « Ajouter » viennent tous deux du serveur (`children_count`, `max_children`,
+ * `can_add_child`). L'écran n'additionne rien.
+ */
+@Composable
+public fun EspaceParentEcran(
+    compte: EtatDuCompte,
+    enfants: List<ProfilEnfant>,
+    langue: String,
+    onAjouter: () -> Unit,
+    onModifier: (ProfilEnfant) -> Unit,
+    onSupprimer: (ProfilEnfant) -> Unit,
+    onReglages: () -> Unit,
+    onAbonnement: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(OverLearnSpace.panelPadding)
+            .testTag(EtiquettesParent.ESPACE_PARENT),
+        verticalArrangement = Arrangement.spacedBy(OverLearnSpace.stackSm),
+    ) {
+        Text(text = texte("nav.parentArea"), style = MaterialTheme.typography.displayMedium)
+        Text(
+            text = texte(
+                "children.count",
+                mapOf(
+                    "count" to compte.nombreDEnfants.toString(),
+                    "max" to compte.enfantsAuMaximum.toString(),
+                ),
+            ),
+            style = MaterialTheme.typography.bodyLarge,
+        )
+        enfants.forEach { enfant ->
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.padding(
+                        horizontal = OverLearnSpace.cardPaddingInline,
+                        vertical = OverLearnSpace.cardPaddingBlock,
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(OverLearnSpace.stackXs),
+                ) {
+                    Text(text = enfant.prenom, style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        text = enfant.niveau(langue),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(OverLearnSpace.inlineSm)) {
+                        LienSecondaire(
+                            libelle = texte("common.edit"),
+                            onClick = { onModifier(enfant) },
+                            etiquetteDeTest = EtiquettesParent.modifierLEnfant(enfant.id),
+                        )
+                        LienSecondaire(
+                            libelle = texte("common.delete"),
+                            onClick = { onSupprimer(enfant) },
+                            etiquetteDeTest = EtiquettesParent.supprimerLEnfant(enfant.id),
+                        )
+                    }
+                }
+            }
+        }
+        // LE BOUTON DISPARAÎT QUAND LE SERVEUR DIT NON. Il ne devient pas gris
+        // avec un message inventé : `can_add_child` est faux, il n'y a rien à
+        // proposer. Le refus OL002, lui, existe toujours derrière.
+        if (compte.peutAjouterUnEnfant) {
+            BoutonPrincipal(
+                libelle = texte("children.add"),
+                onClick = onAjouter,
+                etiquetteDeTest = EtiquettesParent.ENFANTS_AJOUTER,
+            )
+        }
+        LienSecondaire(
+            libelle = texte("nav.settings"),
+            onClick = onReglages,
+            etiquetteDeTest = EtiquettesParent.REGLAGES_OUVRIR,
+        )
+        LienSecondaire(
+            libelle = texte("billing.menu"),
+            onClick = onAbonnement,
+            etiquetteDeTest = EtiquettesParent.ABONNEMENT,
+        )
+    }
+}

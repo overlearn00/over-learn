@@ -25,7 +25,7 @@ import fr.overlearn.app.AppViewModel
 import fr.overlearn.app.EtatApplication
 import fr.overlearn.app.i18n.LocalTextes
 import fr.overlearn.app.i18n.texte
-import fr.overlearn.app.ui.accueil.AccueilEcran
+import fr.overlearn.app.ui.parent.EspaceParentComplet
 import fr.overlearn.app.ui.connexion.ConnexionEcran
 import fr.overlearn.app.ui.connexion.ConnexionViewModel
 import fr.overlearn.app.ui.theme.ThemeOverLearn
@@ -38,8 +38,9 @@ import fr.overlearn.designtokens.OverLearnSpace
  * décision « connecté / déconnecté » ne doit JAMAIS être un écran que l'on
  * empile. Si l'écran de connexion était une destination poussée sur une pile,
  * le bouton « retour » du système ramènerait un parent déconnecté dans
- * l'espace parent (ADR 0072). La pile arrivera en A2, à l'intérieur de chaque
- * état, et jamais au-dessus de cette décision-ci.
+ * l'espace parent (ADR 0072). La pile est arrivée en A2 : elle est à l'intérieur de
+ * l'espace parent, DERRIÈRE le verrou, et jamais au-dessus de cette
+ * décision-ci ni au-dessus du verrou lui-même.
  *
  * `collectAsStateWithLifecycle` et non `collectAsState` : un flux collecté sans
  * conscience du cycle de vie continue de tourner quand l'application passe en
@@ -93,11 +94,18 @@ public fun RacineOverLearn(conteneur: AppContainer) {
                             onEnvoyer = connexion::envoyer,
                         )
                     }
-                    is EtatApplication.Connecte -> AccueilEcran(
+                    // A2 : un parent connecté entre dans l'espace parent, qui
+                    // porte sa propre machine (consentement → code → premier
+                    // enfant → « Qui joue ? » → verrou → espace adulte).
+                    // L'écran d'accueil d'A1 a disparu : son contenu — adresse,
+                    // thème, déconnexion — vit maintenant dans les réglages,
+                    // qui sont son vrai endroit.
+                    is EtatApplication.Connecte -> EspaceParentComplet(
+                        conteneur = conteneur,
                         adresse = courant.adresse,
                         theme = theme,
                         onTheme = modele::choisirLeTheme,
-                        onDeconnexion = modele::seDeconnecter,
+                        onSeDeconnecter = modele::seDeconnecter,
                     )
                 }
             }

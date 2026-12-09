@@ -1,6 +1,40 @@
 # ADR 0072 — Verrou parental et mode enfant sur Android : trois drapeaux, et le bouton retour
 
-**Date :** 2026-12-09 · **Statut :** accepté · **Phase :** A0
+**Date :** 2026-12-09 · **Statut :** accepté, **complété le 2026-12-09 (A2)** ·
+**Phase :** A0
+
+> **Ce qu'A2 a construit, et qui manquait ici : OÙ VIT LA PILE DE NAVIGATION.**
+>
+> Cet ADR décrit le verrou et les six règles du bouton retour pour le mode
+> enfant (A4). A2 a dû trancher une question voisine, que personne n'avait
+> écrite : l'espace parent a des écrans qui s'empilent (liste → réglages →
+> suppression), et le système Android a un bouton retour qui dépile. Que
+> dépile-t-il, exactement ?
+>
+> **La règle retenue, et elle n'a qu'une phrase : une décision d'accès ne
+> s'empile jamais.**
+>
+> - Les trois portes de la mise en route — consentement, choix du code,
+>   premier enfant — **ne sont pas des destinations**. Elles sont choisies par
+>   `account_state()` après chaque écriture. Un parent qui vient d'accepter les
+>   textes ne peut donc pas « revenir » à l'écran qui les demandait.
+> - **Le verrou parental non plus.** Il est un état (`verrouOuvert`), pas une
+>   page. Et quitter l'espace parent par le bouton retour **referme le
+>   verrou** : sans cela, un appareil posé sur la table rouvrirait l'espace
+>   adulte d'un seul geste, ce qui est exactement ce que le verrou doit
+>   empêcher.
+> - **Ce qui s'empile**, et seulement cela : les écrans INTERNES à l'espace
+>   parent, derrière le verrou, où le retour est un geste normal et attendu.
+>
+> C'est la même règle qu'A1 appliquait déjà à la décision « connecté /
+> déconnecté », et elle vient du même raisonnement : empiler une décision
+> d'accès, c'est donner au bouton retour le pouvoir de l'annuler.
+>
+> Techniquement, A2 n'emploie donc **pas** `NavHost` pour cette partie : la
+> pile interne est une liste d'états dans la fonction racine de l'espace
+> parent, et un `BackHandler` la dépile. Un graphe de navigation aurait rendu
+> chaque porte adressable — c'est-à-dire atteignable autrement que par
+> `account_state()`.
 
 > **Un mot du brief qui ne se transpose pas.** Le brief d'A0 demande les deux
 > marqueurs « signés et liés au compte ». **Liés au compte : oui**, et c'est
