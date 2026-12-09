@@ -72,6 +72,13 @@ class EcransTest {
         "settings.section.security",
         "settings.section.danger",
         "settings.delete.title",
+        // A4 a ajouté l'entrée des licences dans les réglages : sans ses clés
+        // ici, le traducteur de ce test rend une chaîne VIDE, et le lien
+        // devient un bouton muet. Le défaut était dans la liste, pas dans
+        // l'écran — relevé le 2026-12-09, quand la suite a pu de nouveau
+        // tourner.
+        "licences.menu",
+        "licences.title",
         "pin.change.title",
         "common.displayName",
         "common.save",
@@ -229,7 +236,15 @@ class EcransTest {
             textes.isBlank() && description.isBlank()
         }
 
-        assertEquals("Des éléments cliquables sont sans libellé : $muets", 0, muets.size)
+        // L'ÉCHEC DOIT NOMMER LE COUPABLE. « SemanticsNode@1fcfc34 » n'aide
+        // personne : on imprime ce que le nœud porte vraiment, de quoi le
+        // reconnaître dans l'écran sans le chercher à la main.
+        val details = muets.joinToString("\n") { noeud ->
+            "  - " + noeud.config.joinToString(", ") { (cle, valeur) ->
+                cle.name + "=" + valeur.toString().take(60)
+            }
+        }
+        assertEquals("Des éléments cliquables sont sans libellé :\n$details", 0, muets.size)
     }
 
     @Test

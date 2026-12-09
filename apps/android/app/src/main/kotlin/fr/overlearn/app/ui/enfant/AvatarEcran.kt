@@ -79,6 +79,19 @@ public fun AvatarEcran(
         titre = texte("avatar.title"),
         etiquette = EtiquettesEnfant.AVATAR,
         action = {
+            /*
+              LE MESSAGE VA AVEC LE BOUTON, PAS EN HAUT DE LA LISTE.
+
+              C'est la règle que `CadreDEcran` écrit déjà pour les réglages :
+              au moment du geste, le regard est sur l'action. Or le catalogue
+              fait plusieurs écrans de haut — un « c'est enregistré » posé tout
+              en haut n'aurait été vu par personne, et la recette ne le voyait
+              pas non plus (le 2026-12-09).
+            */
+            etat.cleDErreur?.let { Encart(texte(it), etiquetteDeTest = EtiquettesEnfant.ERREUR) }
+            etat.cleDeSucces?.let {
+                Encart(texte(it), erreur = false, etiquetteDeTest = EtiquettesEnfant.SUCCES)
+            }
             BoutonPrincipal(
                 libelle = texte("common.save"),
                 onClick = { onEnregistrer(courant) },
@@ -92,9 +105,6 @@ public fun AvatarEcran(
             )
         },
     ) {
-        etat.cleDErreur?.let { Encart(texte(it), etiquetteDeTest = EtiquettesEnfant.ERREUR) }
-        etat.cleDeSucces?.let { Encart(texte(it), etiquetteDeTest = EtiquettesEnfant.SUCCES) }
-
         Apercu(courant, etat.formes)
 
         CategorieDAvatar.entries.forEach { categorie ->

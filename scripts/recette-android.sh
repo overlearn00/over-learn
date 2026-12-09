@@ -386,6 +386,18 @@ vidage() {
   command adb -s "$appareil" exec-out uiautomator dump /dev/tty 2>/dev/null | tr '>' '\n'
 }
 
+# LES BORNES D'UN ÉLÉMENT, ET PAS SEULEMENT SON CENTRE.
+#
+# Un élément COUPÉ par le bas de la zone qui défile a un centre parfaitement
+# valide : UiAutomator rend les bornes de ce qui est visible, pas celles du
+# composant entier. On peut donc frapper « dedans » et n'obtenir aucun effet.
+# Il faut voir le bas pour savoir si l'élément est entier.
+bornes_de() {
+  vidage | grep -F "resource-id=\"$1\"" |
+    sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p' |
+    head -1
+}
+
 # LA HAUTEUR DE L'ÉCRAN, LUE UNE FOIS. Un élément dont le centre tombe
 # au-delà n'est pas touchable : le `tap` part dans le vide, sans erreur.
 hauteur_ecran="$(adb shell wm size | sed -n 's/.*: *[0-9]*x\([0-9]*\).*/\1/p' | tr -d '\r')"
@@ -470,6 +482,32 @@ taper_sur() {
     fi
   fi
   if [ -z "${position:-}" ]; then return 1; fi
+
+  # ON NE FRAPPE PAS UN ÉLÉMENT COUPÉ PAR LE BAS.
+  #
+  # La carte « Cours » de l'accueil tombait exactement sur le bord de la zone
+  # qui défile : 126 px visibles sur une carte bien plus haute, un centre
+  # calculé dans cette lisière, et un `tap` sans effet — dix minutes de
+  # recette pour rien, trois fois de suite, le 2026-12-09. Le test d'interface
+  # a montré que l'écran défilait et que la carte réagissait : le fautif était
+  # ce geste. On fait donc remonter l'élément tant que son bas touche le
+  # dernier cinquième de l'écran, et on abandonne si plus rien ne bouge.
+  local bornes bas avant_bas essai_entier
+  for essai_entier in 1 2 3 4; do
+    bornes="$(bornes_de "$1")"
+    [ -n "$bornes" ] || break
+    bas="${bornes##* }"
+    if [ "$bas" -lt $(( hauteur_ecran * 4 / 5 )) ]; then break; fi
+    avant_bas="$bas"
+    defiler_vers_le_bas
+    sleep 1
+    bornes="$(bornes_de "$1")"
+    [ -n "$bornes" ] || break
+    bas="${bornes##* }"
+    # Rien n'a bougé : la liste est au bout, inutile d'insister.
+    if [ "$bas" = "$avant_bas" ]; then break; fi
+  done
+  if ! position="$(centre_de "$1")"; then return 1; fi
 
   # LA LISTE GLISSE ENCORE APRÈS LE GESTE, ET LA FRAPPE TOMBE À CÔTÉ.
   #
@@ -1323,6 +1361,18 @@ else
   fi
 fi
 
+# LE RETOUR ARRIÈRE DEPUIS LA BIBLIOTHÈQUE RAMÈNE À L'ACCUEIL (ADR 0072) :
+# il ne fait pas sortir du mode enfant, et il ne met pas l'application en
+# arrière-plan depuis un écran qui a un parent.
+adb shell input keyevent 4 >/dev/null
+sleep 2
+if ! centre_de 'enfant.accueil' >/dev/null; then
+  capturer "$lot-echec-retour-depuis-cours"
+  echo "Le retour arrière depuis la bibliothèque n'a pas ramené à l'accueil." >&2
+  exit 1
+fi
+echo '  le retour depuis la bibliothèque ramène à l'"'"'accueil.'
+
 # ---------------------------------------------------------------------------
 # A5 — PROGRESSION, BADGES, AVATAR
 # ---------------------------------------------------------------------------
@@ -1336,12 +1386,15 @@ echo 'Progression, badges et avatar…'
 # LA BANDE D'AVATAR EST SUR L'ACCUEIL, avec sa bulle. La bulle ne disparaît
 # jamais : son repli est le message neutre, choisi par `avatar_message_today`
 # pour le jour de la FAMILLE.
-if ! centre_de 'enfant.avatar.ouvrir' >/dev/null; then
+# ON FAIT DÉFILER POUR LA VOIR : depuis A5, la bande vient APRÈS la carte du
+# jour et les matières — c'est l'ordre d'iOS, et c'est le bon : un enfant
+# ouvre son application pour travailler, pas pour se regarder.
+if ! faire_apparaitre 'enfant.avatar.ouvrir'; then
   capturer "$lot-echec-bande-avatar"
   echo "L'accueil n'affiche pas la bande d'avatar." >&2
   exit 1
 fi
-if ! centre_de 'avatar.bulle' >/dev/null 2>&1; then
+if ! faire_apparaitre 'avatar.bulle'; then
   capturer "$lot-echec-bulle"
   echo "La bulle de l'avatar est absente : elle ne doit jamais l'être." >&2
   exit 1
@@ -1418,8 +1471,8 @@ else
     echo "La galerie n'affiche pas le compte des badges." >&2
     exit 1
   fi
-  gagnes=$(vidage | grep -c 'resource-id="badges\.gagne\.' || true)
-  echo "  galerie ouverte, badges gagnés dans la galerie : $gagnes."
+  cartes=$(vidage | grep -c 'resource-id="badges\.badge\.' || true)
+  echo "  galerie ouverte, $cartes badge(s) du catalogue affiché(s)."
 fi
 capturer_du_lot a5 'badges'
 
@@ -1502,7 +1555,12 @@ capturer_du_lot a5 'avatar-enregistre'
 # être là.
 nuit yes
 sleep 2
-if ! centre_de 'avatar' >/dev/null || ! centre_de 'avatar.apercu' >/dev/null 2>&1; then
+# ON VÉRIFIE CE QUI NE DÉFILE PAS : le bouton d'enregistrement vit dans la
+# zone d'action, fixe en bas de l'écran. Le cadre et l'aperçu, eux, sont en
+# haut d'une liste que la recette vient de parcourir — les chercher là où ils
+# ne sont plus a fait crier trois fois à un défaut qui n'existait pas
+# (2026-12-09).
+if ! centre_de 'avatar.enregistrer' >/dev/null; then
   capturer "$lot-echec-avatar-recreation"
   nuit no
   echo "L'éditeur d'avatar n'a pas survécu à la recréation d'activité." >&2
@@ -1523,17 +1581,6 @@ if ! centre_de 'enfant.accueil' >/dev/null; then
 fi
 capturer_du_lot a5 'accueil-apres-avatar'
 
-# LE RETOUR ARRIÈRE DEPUIS LA BIBLIOTHÈQUE RAMÈNE À L'ACCUEIL (ADR 0072) :
-# il ne fait pas sortir du mode enfant, et il ne met pas l'application en
-# arrière-plan depuis un écran qui a un parent.
-adb shell input keyevent 4 >/dev/null
-sleep 2
-if ! centre_de 'enfant.accueil' >/dev/null; then
-  capturer "$lot-echec-retour-depuis-cours"
-  echo "Le retour arrière depuis la bibliothèque n'a pas ramené à l'accueil." >&2
-  exit 1
-fi
-echo '  le retour depuis la bibliothèque ramène à l'"'"'accueil.'
 
 # LE RETOUR ARRIÈRE NE FAIT PAS SORTIR DU MODE ENFANT (ADR 0072, règle 2).
 #
