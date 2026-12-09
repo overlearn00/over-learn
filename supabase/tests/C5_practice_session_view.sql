@@ -233,10 +233,11 @@ select is(
   'Une question dépubliée pendant la série SORT de la liste, même déjà tentée'
 );
 
-set local role postgres;
-update public.exercises
-   set status = 'published'
- where id = '00000000-0000-4000-8000-0000000c5e01';
+-- La question dépubliée N'EST PAS REPUBLIÉE ici, et c'est une leçon de la base
+-- elle-même : publier passe par une garde de rôle (« Votre rôle ne permet pas
+-- de publier »), que même `postgres` ne contourne pas tant que la session parle
+-- avec les revendications d'un parent. Rien de ce qui suit n'en a besoin — et
+-- tout ce fichier finit par un `rollback`.
 
 -- ================================================= une autre famille, jamais
 set local role authenticated;
