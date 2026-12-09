@@ -480,6 +480,23 @@ final class CaptureScreens: XCTestCase {
         shoot("accueil-enfant")
     }
 
+    /**
+     LA CARTE D'AIDE, telle qu'un enfant la trouve : depuis l'accueil, en un
+     geste, sans code et sans question.
+     */
+    func testCapturesDeLAide() throws {
+        let app = launch()
+        _ = waitFor(app, "ecran-qui-joue")
+        waitFor(app, "profil-11111111-1111-1111-1111-111111111111").tap()
+        _ = waitFor(app, "ecran-accueil-enfant")
+
+        scrollTo(app, element(app, "bouton-aide"))
+        element(app, "bouton-aide").tap()
+        _ = waitFor(app, "ecran-aide")
+        _ = waitFor(app, "numero-119", 15)
+        shoot("aide")
+    }
+
     // ------------------------------------- le choix de matière et le positionnement
 
     /**
