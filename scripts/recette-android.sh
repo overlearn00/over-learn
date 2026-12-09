@@ -424,6 +424,16 @@ nuit() {
   sleep 2
 }
 
+# UNE CAPTURE QUI APPARTIENT À UN LOT.
+#
+# Le parcours est un seul chemin, de la connexion à la suppression du compte :
+# le mode enfant s'ouvre au milieu, entre « Qui joue ? » et l'espace parent. Il
+# tourne donc en entier à chaque exécution, mais chaque lot ne garde QUE ses
+# écrans — sinon la PR d'A3a montrerait les écrans d'A2 sous le nom d'A3a.
+capturer_du_lot() {
+  if [ "$lot" = "$1" ]; then capturer_les_deux "$2"; fi
+}
+
 # Une capture dans les deux thèmes, sans répéter trois lignes à chaque écran.
 capturer_les_deux() {
   capturer "$lot-$1-clair"
@@ -442,6 +452,30 @@ premier_niveau() {
   vidage="$(command adb -s "$appareil" exec-out uiautomator dump /dev/tty 2>/dev/null || true)"
   printf '%s' "$vidage" | tr '>' '\n' |
     sed -n 's/.*resource-id="\(parent\.niveau\.[a-z0-9_]*\)".*/\1/p' | head -1
+}
+
+# LE PREMIER ENFANT AFFICHÉ, LU À L'ÉCRAN.
+#
+# Son étiquette porte l'identifiant que la base vient d'attribuer : le script ne
+# peut pas le connaître, et le deviner n'aurait aucun sens. On le lit donc, tel
+# que l'écran l'a posé.
+# LA PREMIÈRE MATIÈRE AFFICHÉE, LUE À L'ÉCRAN.
+#
+# Les codes de matière viennent de `subjects` : les écrire ici en ferait une
+# seconde liste, qui se tairait le jour où la base change. La recette a mis dix
+# secondes à ne pas trouver « french » le 2026-12-09 — la base dit autre chose.
+premiere_matiere() {
+  local vidage
+  vidage="$(command adb -s "$appareil" exec-out uiautomator dump /dev/tty 2>/dev/null || true)"
+  printf '%s' "$vidage" | tr '>' '\n' |
+    sed -n 's/.*resource-id="\(enfant\.matiere\.[a-z0-9_-]*\)".*/\1/p' | head -1
+}
+
+premier_enfant() {
+  local vidage
+  vidage="$(command adb -s "$appareil" exec-out uiautomator dump /dev/tty 2>/dev/null || true)"
+  printf '%s' "$vidage" | tr '>' '\n' |
+    sed -n 's/.*resource-id="\(parent\.enfant\.[0-9a-f-]\{36\}\)".*/\1/p' | head -1
 }
 
 # LE MOT DE CONFIRMATION, LU DANS `ui_strings` ET NON RECOPIÉ ICI.
@@ -496,16 +530,33 @@ adb shell am start -n "$paquet/fr.overlearn.app.MainActivity" >/dev/null
 sleep 3
 
 echo 'Écran de connexion…'
-capturer_les_deux 'connexion'
+capturer_du_lot a2 'connexion'
+
+# LA CONNEXION, EN UNE FONCTION : le parcours s'y reprend à deux fois (voir
+# « Reconnexion » plus bas).
+se_connecter() {
+  taper_sur 'connexion.adresse'
+  shell_discret "input text $adresse"
+  taper_sur 'connexion.motDePasse'
+  shell_discret "input text $mot_de_passe"
+  adb shell input keyevent 111 >/dev/null  # ESC : referme le clavier
+  sleep 1
+  taper_sur 'connexion.envoyer'
+}
+
+# LE VERROU PARENTAL, EN UNE FONCTION, pour la même raison.
+ouvrir_l_espace_parent() {
+  taper_sur 'parent.espace.ouvrir'
+  taper_sur 'parent.verrou.champ'
+  shell_discret "input text $code_parental"
+  adb shell input keyevent 111 >/dev/null
+  sleep 1
+  taper_sur 'parent.verrou.envoyer'
+  centre_de 'parent.espace' >/dev/null
+}
 
 echo 'Connexion du parent…'
-taper_sur 'connexion.adresse'
-shell_discret "input text $adresse"
-taper_sur 'connexion.motDePasse'
-shell_discret "input text $mot_de_passe"
-adb shell input keyevent 111 >/dev/null  # ESC : referme le clavier
-sleep 1
-taper_sur 'connexion.envoyer'
+se_connecter
 
 # La connexion demande un aller-retour réseau : on attend l'écran suivant PAR
 # SON NOM, plutôt que de dormir un temps deviné. Un compte neuf n'a pas
@@ -519,7 +570,7 @@ fi
 echo '  connecté, et renvoyé vers le consentement.'
 
 echo 'Consentement parental…'
-capturer_les_deux 'consentement'
+capturer_du_lot a2 'consentement'
 taper_sur 'parent.consentement.cgu'
 taper_sur 'parent.consentement.confidentialite'
 taper_sur 'parent.consentement.envoyer'
@@ -534,7 +585,7 @@ fi
 echo '  consentement horodaté, version acceptée enregistrée.'
 
 echo 'Code parental…'
-capturer_les_deux 'code'
+capturer_du_lot a2 'code'
 taper_sur 'parent.code.nouveau'
 shell_discret "input text $code_parental"
 taper_sur 'parent.code.confirmation'
@@ -551,7 +602,7 @@ fi
 echo '  code enregistré.'
 
 echo 'Premier enfant…'
-capturer_les_deux 'premier-enfant'
+capturer_du_lot a2 'premier-enfant'
 taper_sur 'parent.enfant.prenom'
 shell_discret 'input text Lina'
 adb shell input keyevent 111 >/dev/null
@@ -574,8 +625,134 @@ fi
 echo '  profil créé, et « Qui joue ? » s'"'"'ouvre.'
 
 echo 'Qui joue ?…'
-capturer_les_deux 'qui-joue'
+capturer_du_lot a2 'qui-joue'
 
+# ---------------------------------------------------------------------------
+# A3a — LE MODE ENFANT
+# ---------------------------------------------------------------------------
+echo 'Entrée en mode enfant…'
+enfant="$(premier_enfant)"
+if [ -z "$enfant" ]; then
+  capturer "$lot-echec-aucun-enfant"
+  echo "Aucun profil enfant n'est affiché sur « Qui joue ? »." >&2
+  exit 1
+fi
+taper_sur "$enfant"
+if ! centre_de 'enfant.accueil' >/dev/null; then
+  capturer "$lot-echec-accueil-enfant"
+  echo "Choisir un enfant n'a pas ouvert le mode enfant." >&2
+  exit 1
+fi
+echo '  accueil de l'"'"'élève ouvert.'
+capturer_du_lot a3a 'accueil-enfant'
+
+echo 'Aide…'
+taper_sur 'enfant.aide.ouvrir'
+if ! centre_de 'enfant.aide' >/dev/null; then
+  capturer "$lot-echec-aide"
+  echo "L'aide ne s'ouvre pas." >&2
+  exit 1
+fi
+# AUCUNE PORTE PARENTALE DEVANT LES NUMÉROS : on le vérifie sur l'appareil, pas
+# en relisant le code. Un champ de code sur cet écran serait un défaut grave.
+if centre_de 'parent.verrou.champ' >/dev/null 2>&1; then
+  capturer "$lot-echec-aide-verrouillee"
+  echo "L'aide demande un code parental : c'est exactement ce qu'elle ne doit pas faire." >&2
+  exit 1
+fi
+if ! centre_de 'aide.numero.119' >/dev/null; then
+  capturer "$lot-echec-numeros"
+  echo "Le 119 n'est pas affiché sur l'écran d'aide." >&2
+  exit 1
+fi
+capturer_du_lot a3a 'aide'
+echo '  trois numéros, et aucun code demandé.'
+taper_sur 'enfant.aide.fermer'
+
+echo 'Choix d'"'"'une matière…'
+if centre_de 'enfant.commencer' >/dev/null 2>&1; then
+  taper_sur 'enfant.commencer'
+else
+  # Rien n'est publié pour ce niveau : on passe par les pastilles « Mes
+  # matières », qui mènent au même écran.
+  echo '  rien de publié aujourd'"'"'hui : on passe par « Mes matières ».'
+  matiere="$(premiere_matiere)"
+  if [ -z "$matiere" ]; then
+    capturer "$lot-echec-aucune-matiere"
+    echo "Aucune matière n'est affichée sur l'accueil de l'élève." >&2
+    exit 1
+  fi
+  echo "  matière choisie : $matiere"
+  taper_sur "$matiere"
+fi
+if ! centre_de 'enfant.choix' >/dev/null; then
+  capturer "$lot-echec-choix"
+  echo "Le choix d'une matière ne s'ouvre pas." >&2
+  exit 1
+fi
+capturer_du_lot a3a 'choix-de-matiere'
+taper_sur 'enfant.choix.fermer'
+
+# LE RETOUR ARRIÈRE NE FAIT PAS SORTIR DU MODE ENFANT (ADR 0072, règle 2).
+#
+# À la racine, il met l'application en arrière-plan, comme le bouton d'accueil.
+# On la ramène ensuite : l'enfant doit retrouver SON écran, et surtout pas
+# « Qui joue ? » ni l'espace parent.
+echo 'Retour arrière système…'
+if ! centre_de 'enfant.accueil' >/dev/null; then
+  capturer "$lot-echec-retour-accueil"
+  echo "Fermer le choix n'a pas ramené à l'accueil de l'élève." >&2
+  exit 1
+fi
+adb shell input keyevent 4 >/dev/null
+sleep 2
+if centre_de 'parent.quiJoue' >/dev/null 2>&1 || centre_de 'parent.espace' >/dev/null 2>&1; then
+  capturer "$lot-echec-retour-sort"
+  echo "Le retour arrière a fait SORTIR du mode enfant." >&2
+  exit 1
+fi
+adb shell am start -n "$paquet/fr.overlearn.app.MainActivity" >/dev/null
+sleep 3
+if ! centre_de 'enfant.accueil' >/dev/null; then
+  capturer "$lot-echec-retour-revient"
+  echo "Après le retour arrière, l'application n'est pas revenue en mode enfant." >&2
+  exit 1
+fi
+echo '  le retour met en arrière-plan, et ne sort pas du mode enfant.'
+
+echo 'Sortie du mode enfant…'
+taper_sur 'enfant.sortir'
+if ! centre_de 'parent.verrou.champ' >/dev/null; then
+  capturer "$lot-echec-porte-de-sortie"
+  echo "La sortie du mode enfant ne passe pas par le code parental." >&2
+  exit 1
+fi
+capturer_du_lot a3a 'sortie-code'
+taper_sur 'parent.verrou.champ'
+shell_discret "input text $code_parental"
+adb shell input keyevent 111 >/dev/null
+sleep 1
+taper_sur 'parent.verrou.envoyer'
+
+# LE BON CODE RAMÈNE À « QUI JOUE ? », PAS À L'ESPACE PARENT. C'est la
+# différence qui compte : l'enfant qui a vu le code se taper arriverait sinon
+# sur les réglages du compte et sur sa suppression.
+if centre_de 'parent.espace' >/dev/null 2>&1; then
+  capturer "$lot-echec-sortie-espace-parent"
+  echo "Sortir du mode enfant a ouvert l'ESPACE PARENT au lieu de « Qui joue ? »." >&2
+  exit 1
+fi
+if ! centre_de 'parent.quiJoue' >/dev/null; then
+  capturer "$lot-echec-sortie"
+  echo "Sortir du mode enfant n'a pas ramené à « Qui joue ? »." >&2
+  exit 1
+fi
+capturer_du_lot a3a 'retour-qui-joue'
+echo '  sorti par le code, et revenu à « Qui joue ? ».'
+
+# ---------------------------------------------------------------------------
+# A2 — L'ESPACE PARENT (la suite du parcours)
+# ---------------------------------------------------------------------------
 echo 'Verrou parental…'
 taper_sur 'parent.espace.ouvrir'
 if ! centre_de 'parent.verrou' >/dev/null; then
@@ -583,7 +760,7 @@ if ! centre_de 'parent.verrou' >/dev/null; then
   echo "L'espace parent n'est pas passé par le verrou." >&2
   exit 1
 fi
-capturer_les_deux 'verrou'
+capturer_du_lot a2 'verrou'
 
 # UN CODE FAUX D'ABORD, ET C'EST VOULU : c'est le seul moment où l'on voit que
 # la base compte les essais au lieu de lever. Un client qui ne lirait que
@@ -617,7 +794,7 @@ fi
 echo '  espace parent ouvert.'
 
 echo 'Espace parent…'
-capturer_les_deux 'espace-parent'
+capturer_du_lot a2 'espace-parent'
 
 echo 'Réglages…'
 taper_sur 'parent.reglages.ouvrir'
@@ -626,7 +803,43 @@ if ! centre_de 'parent.reglages' >/dev/null; then
   echo "Les réglages ne s'ouvrent pas." >&2
   exit 1
 fi
-capturer_les_deux 'reglages'
+capturer_du_lot a2 'reglages'
+
+# RECONNEXION AVANT LA SUPPRESSION — exigée par le SERVEUR, pas par le script.
+#
+# `delete_account` refuse une session trop vieille : « Par sécurité,
+# reconnectez-vous pour faire cette action. » C'est la bonne règle — supprimer
+# un compte sur un téléphone laissé déverrouillé ne doit pas tenir à une
+# session ouverte le matin. Le parcours met maintenant un quart d'heure (le
+# mode enfant s'est ajouté au milieu) et franchit donc cette limite : la
+# recette fait ce que le message dit, au lieu de la contourner. Vu le
+# 2026-12-09, sur la première exécution d'A3a de bout en bout.
+#
+# `pm clear` vide le coffre : la session suivante est neuve, et l'aiguillage
+# repart de `account_state()` — un compte qui a consenti et qui a un enfant
+# arrive sur « Qui joue ? », ce que l'on vérifie au passage.
+echo 'Reconnexion (le serveur exige une session fraîche pour supprimer)…'
+adb shell pm clear "$paquet" >/dev/null
+adb shell am start -n "$paquet/fr.overlearn.app.MainActivity" >/dev/null
+sleep 3
+se_connecter
+if ! centre_de 'parent.quiJoue' >/dev/null; then
+  capturer "$lot-echec-reconnexion"
+  echo "La reconnexion n'a pas ramené sur « Qui joue ? »." >&2
+  exit 1
+fi
+echo '  reconnecté, et renvoyé sur « Qui joue ? » : le consentement reste acquis.'
+if ! ouvrir_l_espace_parent; then
+  capturer "$lot-echec-espace-apres-reconnexion"
+  echo "L'espace parent ne s'ouvre pas après la reconnexion." >&2
+  exit 1
+fi
+taper_sur 'parent.reglages.ouvrir'
+if ! centre_de 'parent.reglages' >/dev/null; then
+  capturer "$lot-echec-reglages-apres-reconnexion"
+  echo "Les réglages ne s'ouvrent pas après la reconnexion." >&2
+  exit 1
+fi
 
 echo 'Suppression du compte…'
 mot_attendu="$(mot_de_suppression)"
@@ -640,7 +853,7 @@ if ! centre_de 'parent.suppression' >/dev/null; then
   echo "L'écran de suppression ne s'ouvre pas." >&2
   exit 1
 fi
-capturer_les_deux 'suppression'
+capturer_du_lot a2 'suppression'
 
 # D2 : UN MOT MAL RECOPIÉ NE DOIT PAS OUVRIR LA BOÎTE. On le vérifie ici, sur
 # l'appareil, parce que c'est le défaut qu'iOS a payé en recette.

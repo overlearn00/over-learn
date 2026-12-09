@@ -11,6 +11,8 @@ import fr.overlearn.core.i18n.mergeStrings
 import io.github.jan.supabase.auth.status.SessionStatus
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -122,8 +124,27 @@ public class AppViewModel(private val conteneur: AppContainer) : ViewModel() {
         }
     }
 
+    /**
+     * QUI JOUE, lu sur l'appareil et non gardé dans la composition : le mode
+     * enfant doit survivre à une mise en arrière-plan et à la mort du
+     * processus, sinon le système fait sortir l'enfant du mode enfant à la
+     * place du code parental.
+     */
+    public val enfantQuiJoue: StateFlow<String?> = conteneur.reglages.enfantQuiJoue
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    public fun choisirLEnfantQuiJoue(id: String?) {
+        viewModelScope.launch { conteneur.reglages.retenirLEnfantQuiJoue(id) }
+    }
+
     public fun seDeconnecter() {
-        viewModelScope.launch { conteneur.authentification?.deconnecter() }
+        viewModelScope.launch {
+            // Se déconnecter ferme aussi le mode enfant : la session suivante
+            // ne doit pas rouvrir sur l'enfant d'un compte qu'on vient de
+            // quitter.
+            conteneur.reglages.retenirLEnfantQuiJoue(null)
+            conteneur.authentification?.deconnecter()
+        }
     }
 
     public companion object {

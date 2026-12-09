@@ -9,6 +9,30 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
 
 ## En cours
 
+- [x] **A3a Android — mode enfant** (fait le 2026-12-09) (branche
+      `claude/android-a3a-mode-enfant`, brief recopié dans
+      `docs/brief-a3a-android.md`). Accueil de l'élève avec l'exercice du jour
+      et son état « déjà fait » (`daily_exercise`), choix d'une matière avec le
+      **mur d'accès enfant — ni prix ni bouton d'achat**, test de positionnement
+      proposé **seulement s'il existe pour le niveau**, page d'aide, sortie du
+      mode enfant par le code parental.
+      **Un défaut de sécurité trouvé sur l'appareil, pas en relisant** : le
+      bouton retour mettait bien l'application en arrière-plan (règle 2 de
+      l'ADR 0072), mais Android tue les applications en arrière-plan — au
+      relancement, l'enfant retrouvait « Qui joue ? », c'est-à-dire qu'il
+      **sortait du mode enfant sans jamais taper le code**. Qui joue est
+      désormais un **état de l'appareil** (`DataStore`), pas un état d'écran,
+      et seul l'**identifiant** du profil y est enregistré : ni prénom, ni
+      niveau. Amendement écrit dans l'ADR 0072.
+      La recette se **reconnecte avant la suppression du compte** : le serveur
+      exige une session fraîche pour `delete_account`, et le parcours dure
+      maintenant un quart d'heure.
+      Captures clair et sombre sous `docs/screens/android/a3a/`.
+      **Non prouvé sur l'appareil, faute de contenu publié en Recette** : le
+      mur d'accès, une matière jouable, le test de positionnement et l'exercice
+      du jour en contenu — tous couverts par les tests Compose, aucun par la
+      recette.
+
 - [x] **A2 Android — espace parent** (fait le 2026-12-09) (branche `claude/android-a2-espace-parent`,
       brief recopié dans `docs/brief-a2-android.md`). Mise en route
       (consentement horodaté avec la version acceptée, code parental), profils

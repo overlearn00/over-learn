@@ -5,6 +5,8 @@ import fr.overlearn.app.config.Environnement
 import fr.overlearn.app.donnees.Authentification
 import fr.overlearn.app.donnees.CoffreKeystore
 import fr.overlearn.app.donnees.CoffreSecurise
+import fr.overlearn.app.donnees.PasserelleEnfant
+import fr.overlearn.app.donnees.PasserelleEnfantSupabase
 import fr.overlearn.app.donnees.PasserelleParent
 import fr.overlearn.app.donnees.PasserelleParentSupabase
 import fr.overlearn.app.donnees.Reglages
@@ -21,7 +23,7 @@ import io.github.jan.supabase.SupabaseClient
  *
  * Hilt coûte un traitement d'annotations à chaque compilation, une couche de
  * code généré à lire quand une injection échoue, et une dépendance de plus à
- * suivre. Cette application a CINQ objets de longue vie. Les voici. Quand il
+ * suivre. Cette application a SIX objets de longue vie. Les voici. Quand il
  * en faudra quarante, la question se reposera.
  *
  * `environnement.estConfigure` est faux quand `local.properties` n'a pas été
@@ -56,6 +58,14 @@ public class AppContainer(contexte: Context) {
      * `ui_strings` se lit sans session. Les confondre rendrait un espace parent
      * vide : sans session, `auth.uid()` est nul et la RLS ne rend rien.
      */
+    /**
+     * LA PASSERELLE DU MODE ENFANT. Même client, mêmes droits : c'est le jeton
+     * du PARENT connecté qui porte les lectures de l'enfant, puisqu'un enfant
+     * n'a pas de compte. La RLS ne rend donc que ce qui appartient à cette
+     * famille, et `daily_exercise` refuse un profil d'un autre compte.
+     */
+    public val passerelleEnfant: PasserelleEnfant? = client?.let { PasserelleEnfantSupabase(it) }
+
     public val passerelleParent: PasserelleParent? = client?.let { PasserelleParentSupabase(it) }
 
     public val cacheDeTextes: CacheDeTextes = CacheDeTextes(contexte)
