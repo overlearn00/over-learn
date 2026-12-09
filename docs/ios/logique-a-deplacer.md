@@ -676,6 +676,20 @@ main, et c'est écrit comme tel dans le rapport d'I5.
 **Trouvée le 2026-12-09, en portant l'avatar sur iOS. Non écrite : signalée,
 comme le brief le demande.**
 
+> **ÉCRITE le 2026-12-09** (lot J) :
+> `supabase/migrations/20261209190000_children_for_device_avatar.sql`, épreuves
+> dans `supabase/tests/J1_children_avatar.sql`, brief dans
+> `docs/brief-j-avatar-cartes.md`.
+>
+> Une différence avec la proposition ci-dessous, et elle compte : les deux
+> fonctions rendent le COUPLE `avatar` + `avatar_shapes`, et non `avatar` seul.
+> La table des formes des pièces portées voyage avec le profil, restreinte aux
+> pièces publiées. Lire `avatar_items` depuis l'écran aurait été un second
+> appel par carte, et le filtre « publié » aurait été recopié dans les trois
+> clients. iOS et Android n'ont donc plus qu'à remplacer
+> `ChildAvatarPlaceholder` par leur portrait, en passant les deux champs tels
+> quels — aucun calcul, aucune lecture de plus.
+
 ### Ce qui manque, et où ça se voit
 
 Les cartes d'enfant de l'espace parent et de « Qui joue ? » portent un **rond
