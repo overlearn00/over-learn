@@ -43,10 +43,20 @@ public final class AccountSession {
     public func restore() async {
         let user = await gateway.restore()
         state = user.map(State.signedIn) ?? .signedOut
+        #if DEBUG
+            OverlearnLog.session(
+                geste: "etat-relecture", issue: user == nil ? "deconnecte" : "connecte")
+        #endif
     }
 
     public func signIn(email: String, password: String) async {
-        guard !isWorking else { return }
+        guard !isWorking else {
+            #if DEBUG
+                OverlearnLog.session(
+                    geste: "etat-connexion", issue: "ignoree", detail: "appel deja en vol")
+            #endif
+            return
+        }
         isWorking = true
         errorKey = nil
         defer { isWorking = false }
@@ -54,15 +64,45 @@ public final class AccountSession {
         do {
             let user = try await gateway.signIn(email: email, password: password)
             state = .signedIn(user)
+            #if DEBUG
+                OverlearnLog.session(geste: "etat-connexion", issue: "connecte")
+            #endif
         } catch let failure as OverlearnAuthFailure {
             errorKey = failure.errorKey
+            #if DEBUG
+                OverlearnLog.session(
+                    geste: "etat-connexion", issue: "refusee", detail: failure.errorKey)
+            #endif
         } catch {
             errorKey = OverlearnErrorKeys.generic
+            #if DEBUG
+                OverlearnLog.session(
+                    geste: "etat-connexion", issue: "echec",
+                    detail: String(describing: type(of: error)))
+            #endif
         }
     }
 
+    /**
+     LA DÉCONNEXION, ET L'ÉTAT QUI VA AVEC.
+
+     C'est ICI que `state` devient `.signedOut`, et c'est cet état que
+     l'application observe pour revenir à l'écran de connexion. Un appel fait
+     DIRECTEMENT à `AuthGateway.signOut()`, sans passer par cette méthode,
+     ferme la session côté serveur et laisse l'écran exactement où il était :
+     c'est le constat C0 de la recette du 2026-12-08 — « Me reconnecter
+     maintenant » déconnectait sans que rien ne bouge, et le `try?` du site
+     d'appel avalait en plus l'échec. Plus rien, dans le paquet, ne se
+     déconnecte sans passer par ici.
+     */
     public func signOut() async {
-        guard !isWorking else { return }
+        guard !isWorking else {
+            #if DEBUG
+                OverlearnLog.session(
+                    geste: "etat-deconnexion", issue: "ignoree", detail: "appel deja en vol")
+            #endif
+            return
+        }
         isWorking = true
         errorKey = nil
         defer { isWorking = false }
@@ -70,10 +110,22 @@ public final class AccountSession {
         do {
             try await gateway.signOut()
             state = .signedOut
+            #if DEBUG
+                OverlearnLog.session(geste: "etat-deconnexion", issue: "deconnecte")
+            #endif
         } catch let failure as OverlearnAuthFailure {
             errorKey = failure.errorKey
+            #if DEBUG
+                OverlearnLog.session(
+                    geste: "etat-deconnexion", issue: "refusee", detail: failure.errorKey)
+            #endif
         } catch {
             errorKey = OverlearnErrorKeys.generic
+            #if DEBUG
+                OverlearnLog.session(
+                    geste: "etat-deconnexion", issue: "echec",
+                    detail: String(describing: type(of: error)))
+            #endif
         }
     }
 }

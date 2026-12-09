@@ -286,8 +286,8 @@
     --ol-subject-b-track-fill: var(--color-track-fill-alt);
     --ol-subject-c-bg: var(--color-surface-celebrate);
     --ol-subject-c-fg: var(--color-text-on-celebrate);
-    --ol-subject-c-track-bg: var(--color-surface-inverse);
-    --ol-subject-c-track-fill: var(--color-surface-celebrate);
+    --ol-subject-c-track-bg: var(--color-track-bg);
+    --ol-subject-c-track-fill: var(--color-track-fill);
     --ol-feature-icon-tint-bg: var(--color-surface-brand-subtle);
     --ol-feature-icon-tint-fg: var(--color-text-brand);
     --ol-feature-icon-celebrate-bg: var(--color-surface-celebrate);

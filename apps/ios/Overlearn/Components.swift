@@ -66,6 +66,58 @@ struct SecondaryButtonStyle: ButtonStyle {
     }
 }
 
+/**
+ CE QU'iOS DOIT CROIRE DU CHAMP — et le défaut n'est pas « rien de précisé ».
+
+ Un `SecureField` dont `textContentType` vaut `nil` est, pour iOS, un champ de
+ mot de passe : le système propose de l'ENREGISTRER dans le trousseau, puis de
+ le REMPLIR d'un seul geste la fois suivante. Appliqué au code parental, cela
+ détruit le verrou — l'enfant qui tient le téléphone n'a plus qu'à toucher la
+ suggestion au-dessus du clavier (constat C2 de la recette du 2026-12-08).
+
+ D'où un défaut sûr : `aucun`. Un champ ajouté sans y penser ne proposera rien.
+ Les trois autres cas sont des OPT-IN, écrits au site d'appel.
+ */
+enum TokenFieldFill {
+    /// Ni enregistrement proposé, ni remplissage automatique. LE DÉFAUT.
+    case aucun
+    /// Le mot de passe du compte : le gestionnaire du parent peut le remplir.
+    case motDePasseExistant
+    /// Un mot de passe que le parent choisit : iOS peut en proposer un fort.
+    case nouveauMotDePasse
+    /// L'adresse électronique du compte.
+    case adresse
+
+    var contentType: UITextContentType? {
+        switch self {
+        /*
+          UN TYPE DE CONTENU VIDE, ET C'EST VOLONTAIRE.
+
+          iOS n'a pas de valeur « ce champ n'est rien ». Ce qu'il a, c'est une
+          règle : le remplissage de mot de passe n'est proposé que sur un champ
+          sécurisé dont le type de contenu est absent ou lié au mot de passe.
+          Un type PRÉSENT mais vide sort donc le champ de cette famille sans
+          l'inscrire dans une autre.
+
+          POURQUOI PAS `.oneTimeCode`, qui enlève aussi la proposition
+          d'enregistrement : il la remplace par une autre. iOS allume alors le
+          remplissage de code reçu — la barre « Depuis Messages » au-dessus du
+          clavier, et la tentative de recopier dans le champ le dernier code
+          arrivé par SMS. Le code parental n'arrive par aucun SMS : le parent
+          se verrait proposer un code étranger à portée de doigt, et la
+          consigne « aucun remplissage automatique » serait tenue à moitié.
+
+          POURQUOI PAS un type sans rapport (`.name`, `.nickname`) : ils
+          déclenchent les suggestions de contacts, soit un remplissage de plus.
+        */
+        case .aucun: return UITextContentType(rawValue: "")
+        case .motDePasseExistant: return .password
+        case .nouveauMotDePasse: return .newPassword
+        case .adresse: return .emailAddress
+        }
+    }
+}
+
 /// Un champ de saisie. La hauteur vient du token de contrôle, donc au-dessus de
 /// la cible tactile de la charte.
 struct TokenField: View {
@@ -75,6 +127,11 @@ struct TokenField: View {
     let scheme: ColorScheme
     var isSecure = false
     var keyboard: UIKeyboardType = .default
+    /// Ce qu'iOS peut enregistrer ou remplir. Voir `TokenFieldFill`.
+    var remplissage: TokenFieldFill = .aucun
+    /// La majuscule automatique. `.never` par défaut — une adresse et un code
+    /// n'en veulent pas ; un prénom, oui, et il le dit au site d'appel.
+    var capitalisation: TextInputAutocapitalization = .never
     var identifier: String
 
     var body: some View {
@@ -87,11 +144,28 @@ struct TokenField: View {
                     SecureField("", text: text)
                 } else {
                     TextField("", text: text)
-                        .keyboardType(keyboard)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
                 }
             }
+            /*
+              LES QUATRE RÉGLAGES DE SAISIE SONT POSÉS SUR LE `Group`, DONC SUR
+              LES DEUX BRANCHES.
+
+              Ils ne l'étaient que sur la branche `TextField`. Conséquence
+              mesurée (constats C1 et C2) : les DIX champs de code parental de
+              l'application sont `isSecure`, donc le `keyboard: .numberPad`
+              écrit à chacun de leurs sites d'appel était silencieusement jeté
+              — un clavier de lettres pour saisir quatre chiffres —, et aucun
+              type de contenu n'était posé, donc iOS proposait d'enregistrer le
+              code parental comme un mot de passe.
+
+              Un modificateur écrit dans une seule branche d'un `if` est un
+              réglage qui ne s'applique qu'à la moitié des cas, sans que rien
+              ne le signale. Ici il n'y a plus de branche à oublier.
+            */
+            .keyboardType(keyboard)
+            .textContentType(remplissage.contentType)
+            .textInputAutocapitalization(capitalisation)
+            .autocorrectionDisabled()
             .font(.overlearnBody(OverLearnTypography.textBody))
             .foregroundStyle(OverLearnTheme.color(OverLearnComponent.fieldFg, scheme))
             .padding(.horizontal, OverLearnSpace.inlineMd)
@@ -155,5 +229,265 @@ extension View {
             // Ni italique, ni capitales, ni justification : les trois interdits
             // dys de la charte. `.leading` est l'alignement, pas une décoration.
             .multilineTextAlignment(.leading)
+    }
+}
+
+// ---------------------------------------------------------------------------
+// AJOUTS DE LA PHASE I2 (espace parent).
+//
+// Mêmes règles qu'au-dessus, et pour les mêmes raisons : pas une couleur, pas
+// une taille, pas un espacement écrit ici. Tout vient de la couche composant.
+// ---------------------------------------------------------------------------
+
+/**
+ Le bouton d'un geste DESTRUCTEUR.
+
+ Il n'est pas corail, et c'est une décision de charte, pas une préférence : le
+ corail habille le bouton qui fait AVANCER, et un seul par écran. Supprimer un
+ profil n'est pas avancer. Le ton d'erreur des tokens dit « attention » sans
+ emprunter l'accent du produit — et le LIBELLÉ dit ce que le bouton fait
+ (« Oui, supprimer ce profil »), parce que la couleur seule n'informe personne.
+ */
+struct DangerButtonStyle: ButtonStyle {
+    let scheme: ColorScheme
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.overlearnBody(OverLearnTypography.textBody, OverLearnTypography.weightMedium))
+            .foregroundStyle(OverLearnTheme.color(.feedbackErrorOnSolid, scheme))
+            .padding(.vertical, OverLearnComponent.buttonPaddingBlock)
+            .padding(.horizontal, OverLearnComponent.buttonPaddingInline)
+            .frame(maxWidth: .infinity, minHeight: OverLearnComponent.buttonHeight)
+            .background(
+                RoundedRectangle(cornerRadius: OverLearnComponent.buttonRadius)
+                    .fill(OverLearnTheme.color(.feedbackErrorSolid, scheme))
+            )
+            .opacity(isEnabled ? (configuration.isPressed ? 0.85 : 1) : 0.6)
+    }
+}
+
+/**
+ UN MESSAGE DE REFUS OU DE SUCCÈS, à partir d'une CLÉ.
+
+ Il ne prend jamais un message, seulement une clé `ui_strings` : c'est la seule
+ façon qu'Aïda puisse corriger une phrase sans qu'on recompile.
+
+ CE QU'IL NE FAIT PAS, ET LE COMMENTAIRE D'AVANT L'AFFIRMAIT : il ne s'annonce
+ pas. `.isStaticText` dit à VoiceOver COMMENT lire cet élément quand on l'y
+ amène ; il ne déclenche aucune annonce à l'apparition. Un parent qui navigue à
+ la voix n'apprend donc le refus qu'en balayant l'écran jusqu'à lui. Le
+ défilement automatique ajouté le 2026-12-08 (`PageScaffold.messageTick`) règle
+ le cas de l'œil, pas celui de l'oreille : annoncer demande
+ `UIAccessibility.post(notification: .announcement, …)`, donc un essai réel avec
+ VoiceOver, donc un lot à soi — c'est relevé dans le rapport, pas corrigé ici à
+ l'aveugle.
+ */
+struct StatusMessage: View {
+    enum Tone { case error, success, info }
+
+    let key: String?
+    let tone: Tone
+    let translator: Translator
+    let scheme: ColorScheme
+    var identifier: String?
+
+    private var colours: (OverLearnTheme.ColorToken, OverLearnTheme.ColorToken) {
+        switch tone {
+        case .error: return (.feedbackErrorBg, .feedbackErrorFg)
+        case .success: return (.feedbackSuccessBg, .feedbackSuccessFg)
+        case .info: return (.feedbackInfoBg, .feedbackInfoFg)
+        }
+    }
+
+    var body: some View {
+        if let key, !key.isEmpty {
+            let (background, foreground) = colours
+            Text(translator(key))
+                .font(.overlearnBody(OverLearnTypography.textBodySmall))
+                .foregroundStyle(OverLearnTheme.color(foreground, scheme))
+                .overlearnLeading(
+                    OverLearnTypography.leadingBody, size: OverLearnTypography.textBodySmall)
+                .padding(.vertical, OverLearnSpace.stackXs)
+                .padding(.horizontal, OverLearnSpace.inlineMd)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(
+                    RoundedRectangle(cornerRadius: OverLearnComponent.panelRadius)
+                        .fill(OverLearnTheme.color(background, scheme))
+                )
+                .accessibilityAddTraits(.isStaticText)
+                .accessibilityIdentifier(identifier ?? "message-\(tone == .error ? "erreur" : "info")")
+        }
+    }
+}
+
+/**
+ Un choix dans une liste (niveau scolaire, langue).
+
+ `Picker` avec le style `.menu` plutôt qu'une roue : la roue prend la moitié de
+ l'écran pour douze niveaux, et son libellé courant n'est pas lisible par
+ VoiceOver sans la déplier. Le menu annonce « Niveau scolaire, CM1, bouton ».
+ */
+struct TokenPicker: View {
+    let titleKey: String
+    let selection: Binding<String>
+    let options: [(value: String, label: String)]
+    let translator: Translator
+    let scheme: ColorScheme
+    var identifier: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: OverLearnSpace.stack2xs) {
+            Text(translator(titleKey))
+                .font(
+                    .overlearnBody(
+                        OverLearnTypography.textLabel, OverLearnTypography.weightMedium)
+                )
+                .foregroundStyle(OverLearnTheme.color(.textSecondary, scheme))
+
+            Picker(translator(titleKey), selection: selection) {
+                ForEach(options, id: \.value) { option in
+                    Text(option.label).tag(option.value)
+                }
+            }
+            .pickerStyle(.menu)
+            .labelsHidden()
+            .font(.overlearnBody(OverLearnTypography.textBody))
+            .tint(OverLearnTheme.color(.textPrimary, scheme))
+            .padding(.horizontal, OverLearnSpace.inlineMd)
+            .frame(maxWidth: .infinity, minHeight: OverLearnSize.control, alignment: .leading)
+            .background(
+                RoundedRectangle(cornerRadius: OverLearnComponent.fieldRadius)
+                    .fill(OverLearnTheme.color(OverLearnComponent.fieldBg, scheme))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: OverLearnComponent.fieldRadius)
+                    .strokeBorder(
+                        OverLearnTheme.color(OverLearnComponent.fieldBorder, scheme),
+                        lineWidth: OverLearnShape.borderHairline)
+            )
+            .accessibilityLabel(translator(titleKey))
+            .accessibilityIdentifier(identifier)
+        }
+    }
+}
+
+/**
+ Une case à cocher.
+
+ `Toggle` et non une image que l'on tape : le `Toggle` porte déjà le trait
+ d'accessibilité « interrupteur » et son état, et il suit le réglage de taille
+ de texte. La cible tactile vient du token, comme partout.
+ */
+struct TokenCheckbox: View {
+    let titleKey: String
+    let isOn: Binding<Bool>
+    let translator: Translator
+    let scheme: ColorScheme
+    var identifier: String
+
+    var body: some View {
+        Toggle(isOn: isOn) {
+            Text(translator(titleKey))
+                .font(.overlearnBody(OverLearnTypography.textBodySmall))
+                .foregroundStyle(OverLearnTheme.color(.textPrimary, scheme))
+                .overlearnLeading(
+                    OverLearnTypography.leadingBody, size: OverLearnTypography.textBodySmall)
+        }
+        .tint(OverLearnTheme.color(.brandPrimary, scheme))
+        .frame(minHeight: OverLearnSize.touchTarget)
+        .accessibilityIdentifier(identifier)
+    }
+}
+
+/// Un intertitre de section. Fraunces, parce que c'est un titre.
+struct SectionTitle: View {
+    let key: String
+    let translator: Translator
+    let scheme: ColorScheme
+
+    var body: some View {
+        Text(translator(key))
+            .font(.overlearnTitle(OverLearnTypography.textCardTitle))
+            .foregroundStyle(OverLearnTheme.color(.textPrimary, scheme))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/**
+ LA COQUILLE D'UN ÉCRAN : gouttière, largeur de lecture, défilement.
+
+ Elle existe pour qu'aucun écran n'écrive sa propre marge. La largeur bornée
+ (`formMeasure`) est ce qui rend les mêmes écrans lisibles sur iPad sans écran
+ spécifique (ADR 0047) : un formulaire étalé sur 1 024 points donne des lignes
+ que l'œil ne suit plus.
+ */
+struct PageScaffold<Content: View>: View {
+    let titleKey: String
+    let translator: Translator
+    let scheme: ColorScheme
+    var identifier: String
+    var introKey: String?
+    /**
+     LE COMPTEUR DE MESSAGES DU MODÈLE — et pourquoi un écran en a besoin.
+
+     Les bannières de refus et de succès sont posées en HAUT de la page ; les
+     boutons qui les provoquent sont en BAS, derrière une carte, un formulaire
+     et une zone sensible. La base refusait avec OL004, le message existait, et
+     il était deux écrans plus haut : le parent ne voyait rien et concluait que
+     son geste n'avait rien fait (constats C6 et C7 de la recette du
+     2026-12-08). La suppression d'un profil a « échoué en silence » pour cette
+     raison.
+
+     POURQUOI REMONTER PLUTÔT QU'UNE BANNIÈRE À CHAQUE CARTE. Le modèle porte
+     UN refus, pas un par carte : une bannière locale devrait deviner à quel
+     geste le refus appartient, et deux cartes afficheraient le même message.
+     On garde une seule source de vérité et on amène l'œil à elle.
+
+     Laisser `nil` pour un écran sans message (les licences, par exemple) :
+     rien ne se passe alors.
+     */
+    var messageTick: Int?
+    @ViewBuilder var content: Content
+
+    /// L'ancre du haut de page. Posée sur l'en-tête, qui est le premier enfant
+    /// de la pile : remonter jusqu'à lui met le titre en haut, et la bannière
+    /// juste en dessous.
+    private static var hautDePage: String { "haut-de-page" }
+
+    var body: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: OverLearnSpace.stackLg) {
+                    VStack(alignment: .leading, spacing: OverLearnSpace.stackXs) {
+                        Text(translator(titleKey))
+                            .titleStyle(OverLearnTypography.textTitle, scheme)
+                            .accessibilityAddTraits(.isHeader)
+                        if let introKey {
+                            Text(translator(introKey))
+                                .font(.overlearnBody(OverLearnTypography.textBody))
+                                .foregroundStyle(OverLearnTheme.color(.textSecondary, scheme))
+                                .overlearnLeading(
+                                    OverLearnTypography.leadingBody,
+                                    size: OverLearnTypography.textBody)
+                        }
+                    }
+                    .id(Self.hautDePage)
+                    content
+                }
+                .padding(OverLearnSpace.pageGutter)
+                .padding(.top, OverLearnSpace.pageTop)
+                .frame(maxWidth: OverLearnComponent.formMeasure)
+                .frame(maxWidth: .infinity)
+            }
+            .onChange(of: messageTick) { _, nouveau in
+                guard nouveau != nil else { return }
+                withAnimation(.easeOut(duration: OverLearnMotion.durationFast)) {
+                    proxy.scrollTo(Self.hautDePage, anchor: .top)
+                }
+            }
+        }
+        .accessibilityIdentifier(identifier)
     }
 }

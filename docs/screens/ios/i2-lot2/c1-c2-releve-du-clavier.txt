@@ -1,0 +1,21 @@
+Relevé pris pendant testCaptureC1C2ClavierDuCodeSansRemplissage.
+Écran : porte du code parental (champ-code, isSecure).
+
+Type de clavier monté : 
+Nombre de touches : 0
+
+OBSERVATION NON FAITE — ne pas lire ce relevé comme une preuve.
+
+Zéro touche : aucun clavier logiciel n'a été dessiné. Le simulateur
+piloté par xcodebuild a un clavier matériel branché, et sur cette
+machine (Xcode 27) il n'existe plus de Simulator.app pour le
+débrancher : l'application du simulateur est remplacée par
+DeviceHub, qui ne lit pas la préférence ConnectHardwareKeyboard du
+domaine com.apple.iphonesimulator.
+
+C1 (clavier numérique) et C2 (aucun remplissage) se vérifient donc
+à la main, geste 3 de docs/ios/i2-seconde-recette.md. Le test, lui,
+reste en place : le jour où il tourne là où un pavé se dessine, il
+liste les touches et refuse toute affordance de remplissage.
+
+Touches :

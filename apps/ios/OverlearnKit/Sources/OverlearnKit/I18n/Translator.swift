@@ -9,10 +9,17 @@ import Foundation
  HORS-LIGNE : sans lui, une app ouverte avant la réponse du réseau afficherait
  des clés brutes.
 
- Et jamais la clé brute à l'écran. Une clé introuvable rend une chaîne vide —
- moins pire qu'un « home.cta.start » montré à un élève — et le trou se voit dans
- `missing`, que la page de preuve et les tests lisent. Afficher du vide sans que
- personne ne le voie serait le vrai défaut ; c'est `missing` qui l'empêche.
+ Et jamais la clé brute à l'écran D'UN UTILISATEUR. Une clé introuvable rend une
+ chaîne vide en Release — moins pire qu'un « home.cta.start » montré à un élève
+ — et le trou se voit dans `missing`, que la page de preuve et les tests lisent.
+
+ EN DEBUG, ELLE REND LA CLÉ. La version « vide partout » a laissé partir trois
+ écrans muets en I2 : un bouton réduit à une bande vide que VoiceOver n'annonce
+ pas, un écran de licences sans titre ni chapeau — donc une infraction à l'OFL
+ invisible —, et un encadré d'abonnement vide. `missing` était bien rempli, mais
+ personne ne le lisait en développant : il fallait que ça se VOIE à l'écran, là
+ où on travaille. En Release, le vide reste la bonne réponse : un parent n'a
+ rien à faire d'un identifiant technique.
 
  L'ORDRE DE LA FIN N'EST PAS NÉGOCIABLE : interpolation ICU, PUIS typographie.
  La fine insécable doit tomber après qu'un prénom ou un nombre a été inséré.
@@ -69,7 +76,12 @@ public struct Translator: Sendable {
     public func callAsFunction(_ key: String, _ vars: MessageVars? = nil) -> String {
         guard let value = strings[key] ?? frenchStrings[key] ?? bundled[key] else {
             missing.record(key)
-            return ""
+            // Visible en développement, muet en production : voir l'en-tête.
+            #if DEBUG
+                return key
+            #else
+                return ""
+            #endif
         }
         return applyTypography(formatMessage(value, vars, locale), locale)
     }

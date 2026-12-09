@@ -283,3 +283,115 @@ portage ne la rend ni plus forte ni plus faible ; il la met au bon endroit.
   deux fois.
 - Android refera ce choix avec le `Keystore` et `EncryptedSharedPreferences`, et
   la même garantie — ni plus, ni moins. À redire là-bas dans ces termes.
+
+---
+
+## Addendum du 2026-12-08 — ce que `kern.boottime` fait quand on règle l'horloge : NON MESURÉ, et pourquoi
+
+Un relecteur a soulevé deux scénarios qui **ne peuvent pas être vrais en même
+temps**, et qui dépendent tous deux d'un seul fait : **est-ce que
+`kern.boottime` se déplace quand on règle l'horloge à la main sur Darwin ?**
+
+- **S'il ne se déplace pas** : reculer l'horloge ne prolonge pas la fenêtre, il
+  **supprime la seule borne que le sommeil consomme** (la borne murale), et il
+  reste un budget de 1 800 secondes d'écran **éveillé**, dépensable sur une
+  semaine. Code tapé, horloge reculée d'une semaine, le téléphone dort la nuit,
+  et au matin l'espace parent s'ouvre sans code.
+- **S'il se déplace** : `rebooted` se déclenche et ferme — mais alors un enfant
+  qui **redémarre puis règle l'horloge** peut reproduire un `boottime` passé
+  (`boottime = heure réglée − uptime`, il contrôle les deux), faire croire
+  qu'il n'y a pas eu de redémarrage, et un `uptimeElapsed` négatif passe la
+  borne haute.
+
+**La mesure n'a pas pu être faite, et la raison est nette.** Un processus du
+simulateur lit le **noyau de l'hôte** :
+
+```
+hôte                     kern.boottime: { sec = 1795106336 } Thu Nov 19 17:38:56 2026
+processus du simulateur  kern.boottime = 1795106336
+```
+
+Même valeur, à la seconde. Régler la date dans les Réglages du simulateur ne
+touche donc pas ce que l'application lit, et **le scénario n'est pas
+reproductible là**. Y répondre demande l'une des deux choses suivantes :
+
+1. **un appareil réel**, où Réglages ▸ Général ▸ Date et heure agit sur le
+   noyau que l'application interroge ;
+2. **changer l'horloge du Mac**, ce qui demande un mot de passe d'administrateur
+   — donc Ibrahima — et dérange la machine le temps de l'essai.
+
+**Rien n'a été corrigé en attendant, et c'est délibéré.** Corriger « dans les
+deux sens pour être sûr » donnerait un verrou que personne ne peut auditer, et
+un verrou que personne ne comprend ne protège personne.
+
+Le correctif proposé tient dans les deux cas, et c'est lui qu'il faudra écrire
+une fois la mesure faite : **`mach_continuous_time()`** pour la durée écoulée —
+elle avance pendant le sommeil et ne se règle pas — **plus une marque haute de
+l'heure murale maximale jamais vue**, qui ferme tout drapeau si `now` lui est
+antérieure.
+
+**Ce qui est mesuré, en revanche, et corrigé le même jour :** la borne murale de
+la branche `.sinceBoot` n'était couverte par **aucun test**. Les deux tests de
+redémarrage s'arrêtaient tous deux sur `rebooted`, et le test d'horloge ne
+faisait bouger que l'uptime : supprimer la ligne `guard payload.expiresAt > now`
+laissait les 154 tests verts. Le test « LE SOMMEIL FERME AUSSI » couvre
+désormais le cas le plus banal — le téléphone dort — et rougit si la ligne
+disparaît.
+
+---
+
+## Addendum du 2026-12-08 — `childLock` ne décide d'aucun accès : il choisit une phrase
+
+Relevé par la relecture de la PR 41, mesuré avant d'être écrit, et **tranché par
+la session de pilotage** : on le DIT maintenant, on décidera ensuite.
+
+### Ce qu'il fait, exactement
+
+Le troisième drapeau — « un enfant s'est servi de cet appareil » — est lu à
+**un seul endroit de tout le code** : `ParentStore.pinGateReasonKey`
+(`ParentStore.swift:84`), qui choisit entre deux textes sur la porte du code :
+
+| `childLock` | la porte dit                                                         |
+| ----------- | -------------------------------------------------------------------- |
+| posé        | `pin.gate.why.childMode` — « un enfant a eu la main sur l'appareil » |
+| absent      | `pin.gate.why.time` — « la fenêtre s'est refermée »                  |
+
+C'est tout. Il est posé par `enterChildMode` (`DeviceFlags.swift:637`), retiré
+par `releaseChildLock` depuis trois endroits (`ParentStore.swift:293`, `324`,
+`348`), il dure trente jours et il traverse un redémarrage. **Mais rien ne
+repasse en mode enfant une fois le code tapé** : le parent qui sort de l'espace
+parent retombe sur « qui joue ? », pas sur l'écran de l'enfant.
+
+Autrement dit, il **n'ouvre ni ne ferme aucune porte**. La section « La garantie
+de sécurité, dite franchement » le laissait déjà entendre au point 5 — « ne
+garde donc sur iOS que la cohérence du produit » — mais sans dire que cette
+cohérence se réduit aujourd'hui au choix d'une phrase.
+
+### Et son seul signal s'efface en reculant l'horloge
+
+Un marqueur de trente jours posé dans le Trousseau donne l'impression d'un
+souvenir durable. Il ne l'est pas : comme les deux autres drapeaux, il tombe
+quand l'heure murale passe **sous la marque haute** (`DeviceFlags.value(_:)`,
+garde `clockWentBackwards`). L'enfant qui recule l'horloge dans les Réglages
+efface donc la trace de son propre passage, et la porte du code lui dira « la
+fenêtre s'est refermée » au lieu de « un enfant a eu la main sur l'appareil ».
+
+**Ce n'est pas un défaut de la marque haute**, et il ne faut surtout pas
+l'exempter : la règle « un doute sur l'heure ferme la porte » est ce qui tient
+les deux autres drapeaux, et une exception pour celui-ci ouvrirait précisément
+la fenêtre de trente minutes que la marque protège. C'est la conséquence
+assumée d'un drapeau qui porte un INDICE et non un DROIT.
+
+### Pourquoi nous ne lui donnons pas d'effet aujourd'hui
+
+Lui en donner un — « sortir de l'espace parent repasse en mode enfant tant que
+le marqueur est posé » — **change un comportement de produit**, pas une ligne
+d'implémentation : cela modifie ce que voit un parent qui referme l'espace
+parent. Cette PR porte déjà cinq correctifs de sécurité ; on ne glisse pas une
+décision de produit dedans.
+
+La question reste donc ouverte, avec le cas résiduel du drapeau relu au retour
+au premier plan — une application tenue au premier plan sans interruption plus
+de trente minutes garde sa fenêtre, et la fermer demande une minuterie. Les
+deux sont deux moitiés de la même question : **quand le mode enfant se
+restaure-t-il tout seul ?** Elle est posée dans `TACHES.md`, avec ses options.

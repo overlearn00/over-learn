@@ -47,8 +47,13 @@ public enum OverlearnFonts {
     /// above copyright notice and this license ». Un écran les rend lisibles
     /// (phase I2, écran des mentions) ; ils sont dans le bundle dès maintenant
     /// pour qu'aucune version livrée n'en soit dépourvue.
+    /// Les textes de licence embarqués. Les quatre polices sous OFL, et le jeu
+    /// d'icônes lucide sous ISC depuis que ses pictogrammes voyagent dans
+    /// l'application (ADR 0051) : l'ISC demande la reproduction de son avis de
+    /// droit d'auteur, exactement comme l'OFL demande la sienne.
     public static let licenceFiles = [
         "Fraunces-OFL", "Lexend-OFL", "AtkinsonHyperlegible-OFL", "OpenDyslexic-OFL",
+        "Lucide-ISC",
     ]
 
     /// Les adresses des fichiers de police dans le bundle du paquet.

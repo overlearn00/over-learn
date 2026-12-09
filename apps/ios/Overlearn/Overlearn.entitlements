@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!--
+	  Sans ce droit, l'application n'a NI `application-identifier` NI
+	  `keychain-access-groups`, et securityd refuse tout accès au trousseau
+	  avec -34018. Conséquence mesurée le 08/12/2026 en Recette : la session
+	  Supabase ne peut être ni écrite ni relue, `accessToken()` rend nil, et
+	  l'espace parent tombe sur l'écran d'échec juste après une connexion
+	  pourtant réussie. Les trois drapeaux d'appareil de l'ADR 0050
+	  (activeChild, parentUnlocked, childLock) tombaient de même.
+
+	  Le préfixe est laissé à Xcode : vide en simulateur, l'identifiant
+	  d'équipe sur un appareil signé. Écrire le groupe en dur marcherait au
+	  simulateur et casserait sur iPhone.
+	-->
+	<key>keychain-access-groups</key>
+	<array>
+		<string>$(AppIdentifierPrefix)$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+	</array>
+</dict>
+</plist>

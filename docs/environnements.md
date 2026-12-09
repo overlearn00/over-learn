@@ -26,6 +26,24 @@ La décision d'Ibrahima (plan design v2) : le projet Vercel et le projet
 Supabase actuels **deviennent la recette**. La production sera créée à part, et
 ne contiendra ni compte de test, ni contenu `is_demo`.
 
+**La CLI Supabase appelle ce projet `production`, et ce n'est pas un
+désaccord avec ce qui précède.** Toute commande liée termine sa réponse par
+`"target":{...,"project_name":"over-learn","environment":"production"}`. C'est le
+vocabulaire de **branches** de Supabase : la branche principale d'un projet s'y
+nomme toujours `production`, les autres sont des branches d'aperçu.
+`supabase branches list` répond `{"branches":[]}` — il n'existe aucune branche
+d'aperçu, donc la CLI ne peut désigner que la principale, et elle la nomme
+ainsi. Et `supabase projects list` ne rend **qu'un projet** dans
+l'organisation : `over-learn`, `eu-west-3`, `ACTIVE_HEALTHY`. Il n'y a donc pas
+de second projet qui serait la « vraie » production : elle n'existe pas encore.
+
+Cette ligne est écrite ici pour une raison précise. Lire `production` dans la
+sortie d'une commande et s'arrêter est le bon réflexe ; la session suivante
+lira la même chose. **La fois où elle ne s'arrêtera pas sera celle où elle
+lancera quelque chose de destructeur en croyant être sur une base jetable.**
+Ce projet est la recette par décision explicite, et il porte malgré tout
+l'étiquette `production` : les deux sont vrais en même temps.
+
 ---
 
 ## Variables d'environnement de l'application web

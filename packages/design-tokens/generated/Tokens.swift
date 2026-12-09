@@ -724,8 +724,8 @@ public enum OverLearnComponent {
     public static let subjectBTrackFill = OverLearnTheme.ColorToken.trackFillAlt
     public static let subjectCBg = OverLearnTheme.ColorToken.surfaceCelebrate
     public static let subjectCFg = OverLearnTheme.ColorToken.textOnCelebrate
-    public static let subjectCTrackBg = OverLearnTheme.ColorToken.surfaceInverse
-    public static let subjectCTrackFill = OverLearnTheme.ColorToken.surfaceCelebrate
+    public static let subjectCTrackBg = OverLearnTheme.ColorToken.trackBg
+    public static let subjectCTrackFill = OverLearnTheme.ColorToken.trackFill
     public static let featureIconTintBg = OverLearnTheme.ColorToken.surfaceBrandSubtle
     public static let featureIconTintFg = OverLearnTheme.ColorToken.textBrand
     public static let featureIconCelebrateBg = OverLearnTheme.ColorToken.surfaceCelebrate

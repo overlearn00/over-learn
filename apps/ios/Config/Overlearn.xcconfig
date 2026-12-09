@@ -22,6 +22,27 @@
 // format, et il ne se voit qu'à l'exécution.
 OVERLEARN_SLASH = /
 
+// LA RÉFÉRENCE DU PROJET DE RECETTE, et elle est VERSIONNÉE.
+//
+// `rpqlcqtzoeqyaajoxlrz` n'est pas un secret : elle est lisible dans l'URL du
+// tableau de bord, et `docs/environnements.md` l'écrit déjà en clair en le
+// disant (« Pas un secret, mais rangée au même endroit que les autres »).
+//
+// POURQUOI ELLE EST ICI PLUTÔT QUE NULLE PART. C'est la valeur ATTENDUE, celle
+// à laquelle on compare. Deux gardes la lisent, et aucun des deux ne vaut rien
+// sans elle :
+//   - `scripts/recette-ios.sh` REFUSE de créer un compte si l'hôte visé ne
+//     porte pas cette référence. Sans ce contrôle, le script lancé contre une
+//     configuration pointée sur la production y créerait un compte parent avec
+//     la clé secrète ;
+//   - `RecetteAutoSignIn` (en DEBUG) refuse de s'armer de même.
+//
+// Elle est donc l'INVERSE d'`OVERLEARN_SUPABASE_HOST` : celui-ci dit où l'on
+// va, celle-là dit où l'on a le droit d'aller. Les confondre — déduire
+// l'attendu de l'effectif — est exactement ce qui rendait le garde creux dans
+// la première version (relecture du 2026-12-08).
+OVERLEARN_RECETTE_PROJECT_REF = rpqlcqtzoeqyaajoxlrz
+
 // Le projet Supabase (recette pour l'instant).
 // À COMPLÉTER : Supabase -> Project Settings -> Data API pour l'hôte,
 // -> API Keys pour la clé publiable.

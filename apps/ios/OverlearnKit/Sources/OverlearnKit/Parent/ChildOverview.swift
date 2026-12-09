@@ -1,0 +1,187 @@
+import Foundation
+
+/**
+ CE QUE LA CARTE D'UN ENFANT MONTRE, ET D'OÙ CHAQUE NOMBRE VIENT.
+
+ Le tableau de bord du web (`/espace-parent`) répond à trois questions, dans cet
+ ordre : est-ce que mon enfant travaille, est-ce que ça avance, qu'est-ce qu'il
+ a gagné. Le portage iOS reprend les deux premières. Les badges sont laissés à
+ I5, avec l'avatar : ils demandent les icônes de lucide, qui ne sont pas encore
+ embarquées (ADR 0051).
+
+ AUCUN DE CES NOMBRES N'EST CALCULÉ ICI. `child_metrics` compte les questions
+ trouvées — la même fonction que l'écran de l'élève, pour que le parent et
+ l'enfant lisent le même nombre —, `child_streak` compte la série, et la
+ dernière activité est une lecture de `attempt_sessions` sous RLS. Ce fichier
+ décode, il ne décide pas.
+
+ QUATRE APPELS PAR ENFANT, et deux lectures partagées. C'est le coût mesuré du
+ tableau de bord tant que la vue de synthèse du lot S3 n'est pas fusionnée
+ (`docs/ios/logique-a-deplacer.md`, PR F). Les cartes se remplissent donc PAR MORCEAUX : le prénom et le niveau
+ paraissent tout de suite, puisqu'ils viennent de la lecture des profils déjà
+ faite, et chaque nombre s'affiche quand sa réponse arrive. Un écran qui attend
+ la dernière des réponses pour montrer la première est pire qu'un écran qui se
+ remplit.
+ */
+
+/// Une matière, telle qu'Aïda la publie. Le libellé est traduisible : c'est au
+/// client de choisir sa langue, comme pour les niveaux scolaires.
+public struct Subject: Decodable, Sendable, Equatable, Identifiable {
+    public let code: String
+    public let label: LocalisedText?
+    public let shortLabel: LocalisedText?
+
+    public var id: String { code }
+
+    enum CodingKeys: String, CodingKey {
+        case code
+        case label
+        case shortLabel = "short_label"
+    }
+
+    public init(code: String, label: LocalisedText? = nil, shortLabel: LocalisedText? = nil) {
+        self.code = code
+        self.label = label
+        self.shortLabel = shortLabel
+    }
+
+    /// Le nom long, pour VoiceOver et les phrases.
+    public func name(_ locale: OverlearnLocale) -> String {
+        localised(label, locale, fallback: code)
+    }
+
+    /// Le nom court, celui qui tient sous un anneau.
+    public func shortName(_ locale: OverlearnLocale) -> String {
+        localised(shortLabel, locale, fallback: name(locale))
+    }
+}
+
+/// Ce que `child_metrics` compte pour UNE matière.
+public struct SubjectProgress: Decodable, Sendable, Equatable {
+    /// Questions commencées, distinctes — jamais le nombre d'essais.
+    public let attempted: Int
+    /// Questions trouvées.
+    public let solved: Int
+
+    public init(attempted: Int, solved: Int) {
+        self.attempted = attempted
+        self.solved = solved
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        // Une matière jamais commencée peut arriver sans ses deux champs : le
+        // zéro est alors la bonne lecture, et non une erreur de décodage qui
+        // ferait disparaître toute la carte.
+        attempted = try container.decodeIfPresent(Int.self, forKey: .attempted) ?? 0
+        solved = try container.decodeIfPresent(Int.self, forKey: .solved) ?? 0
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case attempted
+        case solved
+    }
+}
+
+/// Le `jsonb` de `child_metrics`, réduit à ce que la carte affiche.
+public struct ChildMetrics: Decodable, Sendable, Equatable {
+    /// Code de matière -> ce qui y a été commencé et trouvé.
+    public let bySubject: [String: SubjectProgress]
+
+    enum CodingKeys: String, CodingKey {
+        case bySubject = "by_subject"
+    }
+
+    public init(bySubject: [String: SubjectProgress]) {
+        self.bySubject = bySubject
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        bySubject =
+            try container.decodeIfPresent([String: SubjectProgress].self, forKey: .bySubject)
+            ?? [:]
+    }
+}
+
+/**
+ L'ÉTAT D'UNE CARTE, MORCEAU PAR MORCEAU.
+
+ Chaque champ est optionnel, et l'optionnel porte ici un sens précis :
+ `nil` veut dire « la réponse n'est pas encore là », pas « zéro ». La
+ différence se voit à l'écran — un anneau vide annonce une matière pas
+ commencée, et ce serait un mensonge pendant que la réponse voyage.
+
+ Une lecture qui ÉCHOUE laisse le champ à `nil` et n'affiche aucun refus : la
+ carte vaut toujours pour son prénom et son niveau, et un parent n'a que faire
+ d'un message d'erreur sur une statistique. Le refus qui compte — session
+ expirée, profil d'une autre famille — est déjà porté par la lecture des
+ profils.
+ */
+public struct ChildOverview: Sendable, Equatable {
+    public var metrics: ChildMetrics?
+    public var streak: Int?
+    /// Combien de badges l'enfant a gagnés. Un NOMBRE, pas une image : le
+    /// dessin d'un badge appartient à I5, et un badge à moitié ressemblant
+    /// serait pire qu'un compte assumé.
+    public var badgesEarned: Int?
+    /// Début de la dernière série de travail. Affichée, jamais comparée :
+    /// aucune décision métier ne pend à cette date (règle de l'ADR 0005).
+    public var lastActivity: Date?
+    /// Vrai tant qu'au moins une des trois lectures est en vol.
+    public var isLoading: Bool
+
+    public init(
+        metrics: ChildMetrics? = nil, streak: Int? = nil, badgesEarned: Int? = nil,
+        lastActivity: Date? = nil, isLoading: Bool = false
+    ) {
+        self.metrics = metrics
+        self.streak = streak
+        self.badgesEarned = badgesEarned
+        self.lastActivity = lastActivity
+        self.isLoading = isLoading
+    }
+}
+
+/**
+ UNE LIGNE DE `attempt_sessions`, RÉDUITE À SA DATE.
+
+ La date est décodée ICI, depuis son texte, et non laissée au décodeur par
+ défaut : Postgres rend un `timestamptz` avec ou sans fraction de seconde selon
+ la ligne, et un décodeur réglé sur une seule des deux formes ferait disparaître
+ la dernière activité d'un enfant sur deux — sans erreur visible, puisque la
+ lecture échouerait en silence et la carte resterait muette.
+ */
+struct AttemptSessionStart: Decodable, Sendable {
+    let startedAt: Date?
+
+    enum CodingKeys: String, CodingKey {
+        case startedAt = "started_at"
+    }
+
+    init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let text = try container.decodeIfPresent(String.self, forKey: .startedAt)
+        startedAt = text.flatMap(OverlearnTimestamp.date(from:))
+    }
+}
+
+/// La lecture d'un horodatage de Postgres. Publique parce que les tests en
+/// posent un, et séparée parce que les deux formes sont une vraie différence.
+public enum OverlearnTimestamp {
+    public static func date(from text: String) -> Date? {
+        let withFraction = ISO8601DateFormatter()
+        withFraction.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        if let date = withFraction.date(from: text) { return date }
+
+        let plain = ISO8601DateFormatter()
+        plain.formatOptions = [.withInternetDateTime]
+        return plain.date(from: text)
+    }
+}
+
+// `BadgeCode` et `EarnedBadge` vivaient ici pour décoder des lignes qu'on ne
+// faisait que compter. Les deux compteurs demandent maintenant le nombre au
+// serveur (`ParentGateway.rowCount`) : plus de lignes à décoder, donc plus de
+// type à tenir. L'illustration d'un badge appartient à I5, avec l'avatar, et
+// aura ses propres types quand elle arrivera.

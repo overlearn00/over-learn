@@ -16,6 +16,23 @@ struct ErrorKeysTests {
         #expect(OverlearnErrorKeys.database(code: "42501") == "error.forbidden")
     }
 
+    /**
+     UNE ÉCRITURE QUI NE RETROUVE PAS SA LIGNE DIT LA MÊME CHOSE QU'UN REFUS.
+
+     Depuis que `updateChild` et `updateProfile` relisent leur ligne
+     (`.select("id").single()`), un refus de la RLS n'arrive plus en 42501 mais
+     en PGRST116 — « aucune ligne » là où une seule était demandée. Sans la
+     ligne de correspondance, ce code retombait sur `error.generic` :
+     « L'opération n'a pas abouti. Réessayez. », qui invite à refaire ce qui ne
+     peut pas marcher. Supprimez-la dans `OverlearnErrorKeys.database` et ce
+     test rougit.
+     */
+    @Test("une ligne invisible après écriture dit aussi « pas à vous »")
+    func rowNotFoundAfterWrite() {
+        #expect(OverlearnErrorKeys.database(code: "PGRST116") == "error.forbidden")
+        #expect(OverlearnErrorKeys.rpc(code: "PGRST116") == "error.forbidden")
+    }
+
     @Test("le garde-fou du dernier administrateur a son propre message")
     func lastAdmin() {
         #expect(OverlearnErrorKeys.database(code: "23001") == "error.lastAdmin")

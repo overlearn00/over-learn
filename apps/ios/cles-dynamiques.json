@@ -1,0 +1,134 @@
+{
+  "_lisez-moi": [
+    "Ce fichier est lu par scripts/check-ios-keys.mjs, la barrière qui empêche",
+    "un écran de partir muet. Il déclare les deux choses que la lecture du code",
+    "ne peut pas deviner : les clés que le code FABRIQUE à l'exécution, et les",
+    "chaînes qui RESSEMBLENT à une clé sans en être une.",
+    "Chaque entrée porte sa raison. Une entrée sans raison est une porte ouverte",
+    "que personne ne saura refermer.",
+    "Ajouter une ligne ici n'est pas un détail : c'est retirer quelque chose de",
+    "la surveillance. La barrière vérifie donc aussi CE FICHIER — un préfixe",
+    "déclaré qui ne correspond à aucune clé réelle la fait échouer, parce qu'un",
+    "préfixe mort couvrirait n'importe quoi.",
+    "Depuis l'audit du 8 decembre, la barriere ne cherche plus seulement des",
+    "chaines qui RESSEMBLENT a une cle : elle part aussi des SITES D'APPEL. Un",
+    "argument qui n'est ni un litteral ni une interpolation declaree doit etre",
+    "nomme ci-dessous, dans 'indirections', avec ce qui le produit."
+  ],
+  "prefixesDynamiques": [
+    {
+      "prefixe": "error.",
+      "fabriquePar": "OverlearnErrorKeys.database(code:)",
+      "pourquoi": "PostgREST rend le SQLSTATE de nos fonctions et la cle se construit par interpolation, « error.<code> ». Les codes possibles sont ceux de ownCodes, lus dans le fichier lui-meme pour que cette liste ne vieillisse pas a cote de lui : un OL067 ajoute sans son texte fait echouer la barriere.",
+      "valeursDepuis": {
+        "fichier": "apps/ios/OverlearnKit/Sources/OverlearnKit/API/ErrorKeys.swift",
+        "symbole": "ownCodes"
+      }
+    },
+    {
+      "prefixe": "billing.status.",
+      "fabriquePar": "AccessState.statusKey",
+      "pourquoi": "Les valeurs de l'enum subscription_status de la base, plus « none » quand le compte n'a aucune ligne d'abonnement. Ecrites ici parce qu'elles vivent en base et non dans le code Swift.",
+      "valeurs": [
+        "active",
+        "trialing",
+        "past_due",
+        "canceled",
+        "incomplete",
+        "none"
+      ]
+    }
+  ],
+  "pasDesCles": [
+    {
+      "valeur": "fr.overlearn.child",
+      "pourquoi": "Identifiant d'entrée du Trousseau (drapeau d'appareil, ADR 0050)."
+    },
+    {
+      "valeur": "fr.overlearn.childLock",
+      "pourquoi": "Identifiant d'entrée du Trousseau (verrou enfant, ADR 0050)."
+    },
+    {
+      "valeur": "fr.overlearn.device",
+      "pourquoi": "Identifiant d'entrée du Trousseau (appareil connu, ADR 0050)."
+    },
+    {
+      "valeur": "fr.overlearn.unlocked",
+      "pourquoi": "Identifiant d'entrée du Trousseau (espace parent ouvert, ADR 0050)."
+    },
+    {
+      "valeur": "fr.overlearn.clockHighWater",
+      "pourquoi": "Identifiant d'entree du Trousseau (marque haute de l'horloge, par appareil et non par compte)."
+    },
+    {
+      "valeur": "fr.overlearn.diagnostic",
+      "pourquoi": "Sous-systeme os_log du journal de diagnostic (DiagnosticLog.swift, DEBUG uniquement), pas un texte d'interface. C'est ce qu'on passe a log show --predicate 'subsystem == ...' pour relire pourquoi un appel a echoue."
+    },
+    {
+      "valeur": "fr.overlearn.locale",
+      "pourquoi": "Clé UserDefaults de la langue retenue sur l'appareil."
+    },
+    {
+      "valeur": "fr.overlearn.theme",
+      "pourquoi": "Clé UserDefaults du thème choisi, et argument de lancement des captures."
+    },
+    {
+      "valeur": "fallback.fr",
+      "pourquoi": "Nom du fichier de repli embarqué, lu dans le paquet de ressources."
+    },
+    {
+      "valeur": "kern.boottime",
+      "pourquoi": "Nom sysctl de l'instant de demarrage, lu comme SECOND detecteur de redemarrage (ADR 0050). Il suit l'horloge murale : mesure du 2026-12-08."
+    },
+    {
+      "valeur": "urlKey",
+      "pourquoi": "Nom d'une entree de l'Info.plist (OLSupabaseURL) dans Config.swift, pas un texte d'interface."
+    },
+    {
+      "valeur": "publishableKeyKey",
+      "pourquoi": "Nom d'une entree de l'Info.plist (la cle publiable) dans Config.swift, pas un texte d'interface."
+    }
+  ],
+  "indirections": [
+    {
+      "identifiant": "errorKey",
+      "produitPar": "OverlearnErrorKeys et ParentStore.errorKey",
+      "pourquoi": "Toutes ses valeurs possibles sont des litteraux ecrits dans ErrorKeys.swift et dans le store, ou des cles fabriquees sous le prefixe 'error.' declare plus haut. La passe de FORME les verifie la ou elles sont ecrites."
+    },
+    {
+      "identifiant": "generic",
+      "produitPar": "OverlearnErrorKeys.generic",
+      "pourquoi": "Litteral 'error.generic' ecrit dans ErrorKeys.swift, verifie par la passe de forme."
+    },
+    {
+      "identifiant": "noticeKey",
+      "produitPar": "ParentStore.noticeKey",
+      "pourquoi": "Le store ne lui affecte que des litteraux ('children.deleted', etc.), verifies la ou ils sont ecrits."
+    },
+    {
+      "identifiant": "titleKey",
+      "produitPar": "parametre des composants reutilisables (FormCard, Section, ListRow)",
+      "pourquoi": "C'est un passe-plat : la cle est fournie par l'appelant, et c'est CET appel que la barriere verifie. Un composant ne connait jamais sa cle."
+    },
+    {
+      "identifiant": "introKey",
+      "produitPar": "parametre des memes composants",
+      "pourquoi": "Meme passe-plat que titleKey, et il accepte nil."
+    },
+    {
+      "identifiant": "labelKey",
+      "produitPar": "le modele d'un reglage (setting.labelKey)",
+      "pourquoi": "Les reglages sont construits dans le code avec des litteraux, verifies par la passe de forme."
+    },
+    {
+      "identifiant": "pinGateReasonKey",
+      "produitPar": "ParentStore.pinGateReasonKey",
+      "pourquoi": "Deux litteraux possibles, ecrits dans le store."
+    },
+    {
+      "identifiant": "statusKey",
+      "produitPar": "SubscriptionAccess.statusKey",
+      "pourquoi": "C'est l'interpolation 'billing.status.<statut>', deja declaree plus haut AVEC SES SIX VALEURS, qui sont celles de l'enum subscription_status plus 'none'."
+    }
+  ]
+}

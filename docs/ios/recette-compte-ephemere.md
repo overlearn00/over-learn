@@ -4,6 +4,22 @@
 > « propose the same pattern for the iOS Recette runs (ephemeral account created
 > and deleted by a script, the key never displayed), so Ibrahima no longer types
 > anything ». Rien n'est implémenté par ce document.
+>
+> **TRANCHÉ ET LIVRÉ LE 2026-12-08 : le chemin A.** Ce document reste tel qu'il
+> a été écrit, parce qu'il porte les trois chemins et la raison du choix ; ce
+> qui existe aujourd'hui est `scripts/recette-ios.sh`, le type
+> `RecetteAutoSignIn` (en `#if DEBUG`) et la barrière
+> `scripts/check-ios-recette-debug.mjs`. La décision, les trois clous et **ce
+> que chacun ne ferme pas** sont écrits dans
+> [l'ADR 0066](../adr/0066-les-recettes-ios-ont-un-compte-ephemere.md), qui fait
+> foi en cas de divergence avec les lignes ci-dessous.
+>
+> Les trois questions de la dernière section ont reçu leur réponse : **A** ;
+> **le jeton n'a finalement rien à déposer** — la CLI Supabase, installée et
+> connectée sur ce Mac, détient déjà celui d'Ibrahima, et le script retombe
+> dessus (le point 1 ci-dessous, qui exigeait un dépôt au trousseau, est donc
+> périmé : l'élément dédié reste accepté, il n'est plus exigé) ;
+> **`ios.recette@test.overlearn.fr` est à supprimer**, il n'a plus d'emploi.
 
 ## Ce qui se passe aujourd'hui
 
@@ -102,6 +118,17 @@ changerait.
 
 Et une tâche qui disparaît : faire tourner le mot de passe de
 `ios.recette@test.overlearn.fr`. Ce compte serait supprimé, et non renouvelé.
+
+## Le code parental n'est pas récupérable
+
+Le script pose un code à six chiffres tiré de `/dev/urandom` et ne l'affiche
+jamais : personne ne le connaît, pas même lui. L'espace parent s'ouvre quand
+même, puisque l'application arrive déjà connectée — mais le **geste 11** de
+`docs/ios/i2-seconde-recette.md`, la suppression du compte, le demande
+légitimement. La recette passe alors par « Code oublié » à la porte du code,
+qui repose un code neuf par `reset_parent_pin`. Le texte affiché à la fin du
+script le dit en toutes lettres, pour qu'on ne cherche pas un code qui n'existe
+pas.
 
 ## Ce qu'il reste à trancher avant d'écrire une ligne
 

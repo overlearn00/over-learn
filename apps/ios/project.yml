@@ -72,6 +72,9 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(OVERLEARN_BUNDLE_ID)
+        # Sans droits, securityd refuse le trousseau (-34018) et la session
+        # Supabase ne survit pas a la connexion. Voir le fichier lui-meme.
+        CODE_SIGN_ENTITLEMENTS: Overlearn/Overlearn.entitlements
         INFOPLIST_FILE: Overlearn/Info.plist
         GENERATE_INFOPLIST_FILE: false
         # L'application est un lecteur et un cahier d'exercices : le portrait
@@ -82,6 +85,13 @@ targets:
         # Les ressources de confidentialité sont déclarées par
         # PrivacyInfo.xcprivacy, pas par un réglage.
         ENABLE_PREVIEWS: true
+        # PAS D'ICÔNE D'APPLICATION POUR L'INSTANT, ET C'EST DIT PLUTÔT QUE SUBI.
+        # Dès qu'un catalogue d'assets existe (les icônes d'interface, ADR
+        # 0051), Xcode cherche un jeu nommé « AppIcon » et échoue s'il manque.
+        # L'icône de l'application est un dessin d'Aïda, pas un pictogramme
+        # d'interface : elle arrivera avec la soumission (I7). La ligne vide dit
+        # qu'il n'y en a pas, au lieu de laisser la construction casser.
+        ASSETCATALOG_COMPILER_APPICON_NAME: ''
 
   OverlearnUITests:
     type: bundle.ui-testing

@@ -9,6 +9,31 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
 
 ## En cours
 
+- [x] 2026-12-08 — **I2 lot 3 — C4 et le compte éphémère des recettes iOS**
+      (branche `claude/ios-i2-espace-parent-993707`, PR #41, laissée en
+      brouillon). (1) **C4 corrigé des DEUX côtés par un seul jeton** :
+      `subject.c.track-bg`/`track-fill` pointaient sur `surface.inverse` et
+      `surface.celebrate` — deux **surfaces** employées comme piste —, d'où un
+      anneau plein indigo sur une matière « Pas encore commencé » en clair, et
+      une piste **invisible** (1,02:1 sur la carte) en sombre. Les deux
+      plateformes partagent le jeton : le web est corrigé par la même ligne.
+      Captures de parité refaites, les huit planches. (2) **`scripts/recette-ios.sh`**
+      (ADR 0066, chemin A) : compte éphémère créé, consenti, code posé,
+      application lancée **déjà connectée**, compte effacé par `trap` même sur
+      Ctrl-C ; jeton Management lu dans le **trousseau**, mot de passe et code
+      jamais affichés. (3) **`RecetteAutoSignIn`**, en `#if DEBUG` seulement,
+      plus la barrière `scripts/check-ios-recette-debug.mjs` dans `pnpm guards`,
+      vue échouer puis passer. **Audit du même jour : dix corrections.** La
+      barrière se laissait ouvrir de deux façons reproduites sur l'arbre réel
+      (`#else // Release` non reconnu, `#if DEBUG` écrit dans une chaîne lu
+      comme une vraie directive) ; elle porte maintenant ses propres épreuves,
+      rejouées à chaque exécution. Le clou de l'hôte ne gardait rien, faute de
+      référence ATTENDUE : `OVERLEARN_RECETTE_PROJECT_REF` est désormais
+      versionnée, et le script comme l'application REFUSENT devant un autre
+      projet. Le jeton Management n'est plus nécessaire : la CLI Supabase
+      détient déjà celui d'Ibrahima. **NON JOUÉ** : la seconde recette I2
+      elle-même, que la session d'audit joue.
+
 - [x] 2026-11-07 — **Phase 3 fusionnée dans `main`** : PR #5 (3a), #6 (3b) et
       #7 (3c), CI verte sur `main` après chacune
 - [x] 2026-11-07 — **Phase 3d fusionnée dans `main`** (PR #8), CI verte sur
@@ -611,11 +636,636 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       **Suite rejouée, machine libre** : `swift test` **70 tests, 11 suites,
       0 échec** ; `xcodebuild test` sur un iPhone 17 Pro effacé,
       **4 tests, 0 échec, `** TEST SUCCEEDED **`**
+- [x] 2026-12-03 — **I2 — espace parent** (PR brouillon, **non fusionnée**) :
+      mise en route (consentement + versions des textes, code parental, premier
+      profil, dans l'ordre que `account_state()` impose) · enfants **liste,
+      création, modification, suppression**, la limite venant de la base
+      (`can_add_child`, OL002) et jamais recalculée en Swift · **« Qui joue ? »**
+      et le mode enfant · **porte du code** (vérification, changement, oubli
+      après connexion fraîche, messages `pin.gate.*`, OL001, OL004) · réglages
+      (nom affiché, langue, thème, mot de passe) · **écran des licences** des
+      quatre polices (condition de l'OFL) · **suppression du compte dans
+      l'application** (règle App Store 5.1.1(v)), derrière la case, le mot à
+      recopier et le code · **abonnement en lecture seule**, sans prix ni achat
+      (I8) · drapeaux d'appareil au **Trousseau** (ADR 0050) avec référence de
+      démarrage, donc un redémarrage ou une horloge reculée **referme** le
+      verrou · manifeste de confidentialité complété
+      (`SystemBootTime` / **35F9.1**, noté depuis I1) · **ADR 0061** (montage de
+      test DEBUG) · `docs/ios/etats-d-appareil.md` (tableau exigé par l'ADR
+      0050), `i2-cles-manquantes.md`, `i2-tableau-de-bord.md`,
+      `i2-boite-de-confirmation.md` · **32 captures** clair et sombre dans
+      `docs/screens/ios/i2/`, prises par la suite elle-même
+      (`pnpm ios:captures`).
+      **Suites jouées** (après les corrections du 2026-12-07) : `swift test`
+      **148 tests, 18 suites, 0 échec** (70 avant I2) ; `xcodebuild test` sur
+      iPhone 17 Pro **17 tests, 4 ignorés (captures), 0 échec,
+      `** TEST SUCCEEDED **`** ; `pnpm verify` vert (contraste AA 100 paires,
+      « rien en dur » 350 fichiers sans violation).
+      **Aucun SQL, aucune migration, aucun changement de RLS ni d'auth.**
+- [x] 2026-12-07 — **I2 — corrections d'audit** (`ca1ac5e` -> `510993e`, branche
+      poussée, PR toujours en brouillon) : (1) le verrou parent ne dépend plus de
+      l'horloge murale seule, et un **vrai redémarrage** est reconnu par
+      `kern.boottime` et non par `now - uptime`, qui dérive à chaque veille ; le
+      test « UN REDÉMARRAGE REFERME LA PORTE » passait à vide, il joue désormais
+      le chemin exact (écriture à 600 s d'uptime, redémarrage, relecture à
+      600 s). (2) la langue d'affichage **suit celle du compte** dès la réponse
+      de `account_state()` : sans cela, un compte en anglais ne pouvait plus se
+      supprimer (OL068 à chaque essai), ce que la règle App Store 5.1.1(v)
+      n'autorise pas. (3) les deux boîtes destructrices passent en `.alert` :
+      sur iOS 26 le `confirmationDialog` ne rendait **qu'un seul bouton**. (4)
+      une clé de traduction manquante rend la **clé** en DEBUG et `""` en
+      Release — trois écrans étaient partis muets. (5) l'`OSStatus` du Trousseau
+      est lu : un `SecItemDelete` raté dans `enterChildMode()` laisse l'espace
+      parent **ouvert**, c'est la seule panne qui ne doit pas passer inaperçue.
+      32 captures refaites.
+- [x] 2026-12-07 — **I2 — lots A, B et D** (`311378b` -> `0ed5055`, branche
+      poussée, PR toujours en brouillon) :
+      **A, les six clés semées** par une migration horodatée
+      (`20261207200000_ui_strings_i2_parent_app.sql`), insertion simple sans
+      `on conflict` — si une clé existe déjà, échouer est la bonne réponse,
+      c'est qu'Aïda l'a écrite. Migration appliquée par Ibrahima, puis
+      `pnpm i18n:pull` sur la **Recette cloud** : +6 clés, **−16** qui
+      n'avaient jamais existé en Recette (`common.direction` et quinze
+      `foundations.*`, entrées dans le repli embarqué depuis la phase 0 parce
+      que la photo avait été prise sur une base locale). La règle est
+      maintenant écrite en tête de `scripts/i18n-pull.mjs`.
+      **D, la barrière des clés** (`scripts/check-ios-keys.mjs`, dans
+      `pnpm guards`) : une clé citée par le code iOS qui manque au repli
+      **fait échouer la construction**, jamais un avertissement. Elle lit le
+      repli **embarqué** (celui que l'application lit vraiment) et échoue si
+      les deux exemplaires diffèrent ; les clés fabriquées à l'exécution sont
+      déclarées dans `apps/ios/cles-dynamiques.json`, dont les codes d'erreur
+      sont lus dans `ownCodes` pour que la liste ne vieillisse pas ; les
+      fichiers générés écartés sont **nommés** à chaque exécution.
+      `docs/ios/i2-barriere-des-cles.md` garde la limite connue : une clé se
+      cite en entier ou s'interpole, **jamais par `+`**.
+      **B, la parité visuelle** : une carte par enfant dans l'espace parent
+      (prénom, niveau, dernière série, série, compte de badges, un anneau par
+      matière) et de grandes cartes dans « Qui joue ? ». Aucun nombre calculé
+      en Swift. **Quatre appels par enfant + deux partagés = 14 requêtes pour
+      trois enfants**, tenus par un test. Affichage progressif : la carte
+      paraît avant ses chiffres, `nil` n'est jamais rendu par un zéro, une
+      statistique perdue n'affiche aucun refus. Rond tokenisé à la place de
+      l'avatar et **compte** à la place des badges (I5). Quatre icônes lucide
+      en **PDF vectoriel** fabriquées hors ligne (`pnpm ios:icones`), vérifiées
+      sans objet image et avec 17 à 114 tracés, licence ISC embarquée — l'écran
+      des licences en montre cinq. Huit captures et huit planches
+      (`pnpm ios:parite`, iPhone SE et 17 Pro Max, clair et sombre).
+      Sorties réelles : **153 tests** `swift test`, **19 tests xcodebuild**
+      (dont 11 de parcours) 0 échec, **`pnpm verify` vert**.
+      Deux défauts trouvés en testant : `accessibilityIdentifier` sur un
+      conteneur SwiftUI **descend sur tous ses descendants**, et sur un
+      simulateur fraîchement créé le premier `tap()` n'amène pas toujours le
+      clavier.
+- [x] **I2 — les cinq constats graves de l'audit du 8 décembre** (2026-12-08) :
+      (1) le bouton « mode enfant » **ne refermait pas le verrou** — l'enfant
+      entrait dans l'espace parent sans code ; corrigé, deux tests, et la
+      transition manquante ajoutée au tableau de `etats-d-appareil.md`.
+      (3) la migration des six clés n'était pas rejouable : **nouveau fichier
+      idempotent**, l'appliquée n'est pas retouchée, les deux remèdes et leur
+      coût dans `docs/ios/i2-migration-idempotence.md`.
+      (4) la barrière des clés se contournait de **six** façons : règle
+      inversée (on part des sites d'appel), exclusion des fichiers générés
+      **par chemin**, six contournements sur six refusés.
+      (5) quatre tests passaient à vide : réparés, et le nouveau test de la
+      borne murale **rougit** quand on supprime le garde qu'il couvre.
+      (2) le comportement de `kern.boottime` quand on règle l'horloge
+      **n'est pas mesuré** et rien n'a été corrigé : voir ci-dessous.
+- [x] 2026-12-08 — **`kern.boottime` mesuré, et le constat 2 corrigé.**
+      Ibrahima a reculé l'horloge du Mac de dix minutes et relevé les trois
+      valeurs : le `boottime` a reculé de **647 s** (les 600 du réglage plus
+      les 47 que `date` remet à zéro). Donc **il suit l'horloge murale** : ce
+      n'est pas une mesure du démarrage, mais « l'heure actuelle moins le temps
+      écoulé », recalculée à chaque réglage.
+      **Ce que ça a changé** : la détection de redémarrage comparait deux
+      horodatages muraux, tous deux sous la main de l'enfant. La parade est une
+      **marque haute de l'horloge** (la plus grande heure murale jamais vue sur
+      cet appareil, dans sa propre entrée de Trousseau, par appareil et non par
+      compte), plus `mach_continuous_time()` comme second détecteur de
+      redémarrage — il ne se règle pas. `ProcessInfo.systemUptime` n'est plus
+      appelé : il ne comptait que le temps éveillé.
+      **Rejoué sur le code du 7 décembre avec les gestes qu'un vrai téléphone
+      permet, deux des quatre scénarios étaient réellement ouverts** (boottime
+      ramené à sa valeur ; drapeau de 30 jours reculé de 5 jours après un
+      redémarrage). Le troisième — recul d'une semaine puis sommeil — était
+      déjà fermé : la première preuve le croyait rouge parce qu'elle déplaçait
+      l'heure **sans** déplacer `kern.boottime`, un état qu'aucun téléphone ne
+      produit. Détail dans `docs/ios/etats-d-appareil.md`.
+      **Chaque garde est couvert** : supprimé un par un, chacun des sept fait
+      rougir au moins un test. La borne « écart du compteur > durée de vie » a
+      été retirée puis **remise** le même jour : elle couvre seule la
+      chronologie « trois heures de sommeil, puis l'horloge replacée juste
+      au-dessus de la marque », et l'avoir retirée parce qu'aucun test ne
+      rougissait était le renversement exact de la leçon de la veille.
+- [x] 2026-12-08 — **I2 — points 6, 7, 9 et 10 du rapport de relecture**
+      (ordre imposé par la session de pilotage `local_412f0367`, qui a demandé
+      7, puis 6, puis 9 et 10, puis 8 comme décision).
+      **(7) le drapeau est relu au retour au premier plan.** `openParentArea()`
+      le lisait une fois et `surface` restait à `.parentArea` jusqu'à la
+      relance : un espace parent laissé à l'écran restait donc ouvert bien
+      au-delà des trente minutes, et tout le travail sur la validité du drapeau
+      ne servait à rien. `.onChange(of: scenePhase)` renvoie à la porte du
+      code. **Le cas résiduel est écrit, pas découvert** : une application qui
+      reste au premier plan SANS interruption plus de trente minutes garde sa
+      fenêtre ; le fermer demande une minuterie, donc une autre décision.
+      Un XCUITest le prouve (`-OLClockFactor 120`, `press(.home)`, 20 s,
+      `activate()`, attente de `ecran-verrou`) — **et il a tourné le
+      2026-12-08 à 03:43 : vert en 37,817 s**. Il était resté écrit mais JAMAIS
+      EXÉCUTÉ pendant cinq heures, déclaré tel quel à chaque rapport ; ce n'est
+      plus le cas.
+      **(6)** deux coquilles `Refereme` -> `Referme`, et le commentaire de
+      `StaffOnWebView` qui affirmait encore que `staff.onWeb.*` manquaient —
+      sur la branche même qui les a semées.
+      **(9) un UPDATE à zéro ligne ne passe plus pour un succès.** PostgREST
+      rend **204 sans erreur** quand la RLS a caché la ligne : `updateChild` et
+      `updateProfile` relisent donc la leur (`returning: .representation` +
+      `.select("id").single()`), ce qui transforme ce silence en **PGRST116**.
+      Conséquence vérifiée et non supposée : `ErrorKeys.database` ne traitait
+      **pas** ce code, il retombait sur `error.generic` (« réessayez », devant
+      un refus qui ne peut pas réussir). La correspondance est ajoutée avec son
+      test, qui rougit sans elle. Le câblage `.select().single()` lui-même
+      **n'est pas testé** : il n'y a aucun double HTTP dans la suite.
+      **(10b) les compteurs de badges demandent le nombre au serveur.** Les
+      deux lisaient toutes les lignes pour appeler `.count` dessus, sans aucune
+      garde contre le plafond silencieux de **1000 lignes** de PostgREST — le
+      mille-et-unième badge aurait disparu du total sans lever d'erreur.
+      `select(..., head: true, count: .exact)` puis `PostgrestResponse.count` :
+      c'est Postgres qui compte, sous la même RLS que la lecture. Si
+      `Content-Range` manque, on lève au lieu de rendre 0, parce que 0 est une
+      réponse crédible. `BadgeCode` et `EarnedBadge` sont supprimés.
+      **(10a) NON corrigé, délibérément** : les 15 sites d'appel sont déjà
+      `.disabled(store.isWorking)` et aucune clé `error.busy` n'existe dans
+      `ui_strings` — la poser afficherait la clé brute à l'écran. Le
+      raisonnement est écrit dans `run(_:)` plutôt qu'une clé inventée. Il faut
+      qu'Aïda écrive le texte en base avant d'ajouter le message.
+- [x] 2026-12-08 — **I2 — point 8 : `childLock` est dit, et la décision est
+      reportée exprès.** La session de pilotage a tranché (b) dans I2, (a) en
+      tâche à part. L'**addendum** de l'ADR 0050 écrit donc ce qui a été
+      mesuré : le drapeau est lu à **un seul endroit de tout le code**
+      (`ParentStore.pinGateReasonKey`, `ParentStore.swift:84`) pour choisir
+      entre `pin.gate.why.childMode` et `pin.gate.why.time` — il **n'ouvre ni
+      ne ferme aucune porte** —, et **son seul signal s'efface en reculant
+      l'horloge**, parce qu'il tombe sous la marque haute comme les deux autres
+      drapeaux. Dit aussi dans l'addendum, parce que c'est la tentation
+      évidente : **ne PAS exempter `childLock` de la marque haute**. La règle
+      « un doute sur l'heure ferme la porte » tient les deux autres drapeaux ;
+      une exception ici rouvrirait la fenêtre de trente minutes qu'elle
+      protège. C'est le prix d'un drapeau qui porte un indice et non un droit.
+- [ ] **iOS — quand le mode enfant se restaure-t-il tout seul ? Décision de
+      produit, hors I2.** Deux constats de la relecture de la PR 41 sont deux
+      moitiés de la même question, et c'est pour ça qu'ils sont réunis ici :
+      **(1)** `childLock` ne décide d'aucun accès — rien ne repasse en mode
+      enfant une fois le code tapé, le parent qui sort de l'espace parent
+      retombe sur « qui joue ? » (voir l'addendum de l'ADR 0050) ;
+      **(2)** le drapeau de l'espace parent est relu au retour au premier plan,
+      mais une application tenue au premier plan **sans interruption** plus de
+      trente minutes garde sa fenêtre — verrouillage automatique désactivé,
+      téléphone posé sur la table. Le cas est écrit dans
+      `ParentFlowView.swift`, il n'est pas découvert.
+      **Les options, à trancher avec Ibrahima :**
+      (a) sortir de l'espace parent repasse en **mode enfant** tant que le
+      marqueur est posé — ferme (1), ne touche pas (2) ;
+      (b) une **minuterie** referme la fenêtre au bout des trente minutes même
+      sans passage en arrière-plan — ferme (2), ne touche pas (1) ;
+      (c) les deux, qui est la seule réponse complète et aussi la seule qui
+      change deux comportements visibles d'un coup.
+      **Pourquoi pas maintenant** : (a) et (b) changent ce que voit un parent,
+      pas une ligne d'implémentation, et la PR 41 porte déjà cinq correctifs de
+      sécurité. On ne glisse pas une décision de produit dans une PR de
+      sécurité à une heure du matin.
+- [ ] **iOS — 414 avertissements de concurrence noient la suite d'interface. Hygiène, pas échéance.**
+      `xcodebuild test` sort **416 avertissements**, dont **414 de la même
+      famille** : les méthodes XCUITest sont isolées au `MainActor`, les
+      classes de test ne le sont pas. Les plus nombreux : 102 ×
+      `call to main actor-isolated instance method 'tap()' in a synchronous nonisolated context`,
+      52 × `exists`, 40 × `subscript(_:)`, 32 × `waitForExistence(timeout:)`,
+      28 × `staticTexts`, 20 × `launchArguments`, 18 × `element(boundBy:)`,
+      10 × `secureTextFields`.
+      **Ce n'est PAS une migration en attente.** La cible compile déjà en mode
+      langage Swift 6 avec vérification complète : `project.yml:41,44`
+      (`SWIFT_VERSION: '6.0'`, `SWIFT_STRICT_CONCURRENCY: complete`),
+      `Package.swift:52,57` (`.swiftLanguageMode(.v6)`), et
+      `Config/Overlearn.xcconfig` ne surcharge ni l'un ni l'autre. Ces appels
+      restent des avertissements du groupe `[#ActorIsolatedCall]` — **199
+      occurrences du groupe, zéro erreur de concurrence** dans le journal.
+      Deux choses seulement les promouvraient en erreurs :
+      `SWIFT_TREAT_WARNINGS_AS_ERRORS`, posé explicitement à `false`
+      (`project.yml:45`), ou une chaîne d'outils future qui durcirait le
+      groupe.
+      **Pourquoi le faire quand même** : 414 avertissements répétés à chaque
+      build rendent invisible le 415ᵉ, celui qui compterait. Le remède est
+      mécanique — `@MainActor` sur les classes de test — et il touche toute la
+      suite, I1 comprise, donc il ne relève pas de I2. Bon moment : en même
+      temps que le job CI iOS qui manque toujours (ADR 0054).
+      _Relevé par la session d'audit I2 le 8 décembre 2026. La première
+      version de cette note annonçait une échéance Swift 6 : c'était faux, la
+      migration avait déjà eu lieu._
+      **Recompté une seconde fois, sur un autre journal que celui de l'audit**
+      (son journal : build de `c27fa7f` ; le mien : `xcodebuild test` du
+      2026-12-08 01:16, même machine, même iPhone 17 Pro). **Les onze chiffres
+      concordent** : 416 avertissements, 414 « main actor-isolated », 2 qui ne
+      sont pas de la concurrence (`AppIntents.framework` absent), 199
+      `[#ActorIsolatedCall]`, 0 erreur, et les huit familles dans le même
+      ordre. Les quatre références de ligne ont été relues dans les fichiers,
+      pas recopiées. Aucune divergence à arbitrer.
+      **Ces comptes vieilliront** : le XCUITest ajouté pour le point 7
+      (`testLaFenetreSeRefermeAuRetourAuPremierPlan`) écrit de nouveaux appels
+      XCUITest, donc le prochain journal donnera un nombre plus grand. C'est la
+      proportion qui compte, pas le nombre.
+- [x] 2026-12-08 — **I2 — la recette réelle, et le compte qui manque. TRANCHÉ :
+      ni le déclencheur, ni la ligne `parents`.** La cause était le **trousseau**
+      (voir l'entrée « le trousseau refusé » plus bas). Les quatre relevés de la
+      nuit restent ici parce qu'ils sont exacts et que personne d'autre ne les
+      sait — mais l'hypothèse qu'ils posaient en (3 bis) est **fausse** : le
+      compte neuf échouait lui aussi, et pour une raison qui n'était dans aucune
+      des deux branches.
+      Les quatre relevés, tels qu'ils ont été pris. Relevés par la session de pilotage (`local_412f0367`) sur l'appareil
+      `C09D4DD3`, et inscrits ici tels qu'elle les a donnés.
+      **(1) L'application a bien parlé à la Recette réelle.** Arguments de
+      lancement relevés avec `lstart` : `Tue Dec 8 03:12:04 2026`, **aucun
+      argument**, donc pas de `-OLFakeBackend`. C'est la **première preuve
+      mesurée** de ce point, après trois rapports qui l'affirmaient sans
+      l'établir.
+      **(2) Une connexion a RÉUSSI à 03:13**, et elle a mené à
+      `RouteFailureView` : `error.generic` surmontant un bouton « Continuer »
+      **sans titre**. Le parcours parent est donc atteint, et c'est là qu'il
+      échoue — pas à l'authentification.
+      **(3) À 03:25, `ios.recette@example.com` a été REFUSÉ** par GoTrue
+      (`invalid_credentials`) — **et on sait maintenant pourquoi : ce compte
+      n'a JAMAIS existé.** Le tableau de bord de la Recette, ouvert avec
+      Ibrahima vers 04:00, montre dix comptes et **aucune adresse ne commence
+      par « ios »**. On a cherché une heure à se connecter à une adresse
+      inventée.
+      Le compte qui a réussi à 03:13 est le **compte personnel d'Ibrahima** —
+      il existe bien en base. Son adresse n'est pas recopiée ici : c'est une
+      donnée personnelle, et `TACHES.md` part sur GitHub. Ibrahima et la
+      session de pilotage savent laquelle.
+      → **La question « quel compte existe » est CLOSE.** Elle est remplacée
+      par celle que la mesure a dégagée : **pourquoi un compte authentifié
+      tombe-t-il sur l'écran d'échec ?** Le défaut est donc **après
+      l'authentification**, et non dedans.
+      **(3 bis) Le compte `ios.recette@test.overlearn.fr` a été CRÉÉ** sur la
+      Recette dans la nuit du 2026-12-08, et sa connexion est en cours de test.
+      Il tranchera entre les deux hypothèses : un compte neuf qui échoue aussi
+      accuse le déclencheur `on_auth_user_created` ; un compte neuf qui passe
+      accuse la ligne `parents` du compte d'Ibrahima, manquante ou abîmée.
+      **(4) L'instrumentation n'a produit aucune ligne**, et c'était attendu :
+      elle couvre `ParentGateway` et `ParentStore`, donc l'APRÈS-connexion, et
+      la connexion de 03:25 a échoué avant de les atteindre. Elle reste donc
+      **non prouvée à l'exécution** — elle compile, elle est installée
+      (binaire du 2026-12-08 03:19:21), personne ne l'a vue écrire. La
+      commande, le jour où l'écran échouera de nouveau :
+      `log show --last 10m --predicate 'subsystem == "fr.overlearn.diagnostic"' --info`
+- [x] 2026-12-08 — **LE TROUSSEAU REFUSÉ : la cause, mesurée, du défaut ouvert
+      depuis le 2026-12-07** (`f2dc6bf`). `securityd` écrivait, à chaque
+      lancement, une ligne et une seule :
+      `Overlearn[24369] copy_matching Error Code=-34018 "Client has neither
+application-identifier nor keychain-access-groups entitlements"`.
+      La cible n'avait **aucun droit** (`adhoc, linker-signed`,
+      `TeamIdentifier=not set`). Conséquence en chaîne : `supabase-swift` ne
+      pouvait ni écrire ni relire la session ; `client.session` levait ;
+      `accessToken()` rendait `nil` ; `ParentGateway.authorised()` refusait avec
+      la clé générique — **juste après une connexion qui, elle, avait réussi**.
+      Deux comptes, deux lancements, la même ligne (03:26:52 et 04:00:46).
+      Correctif : `apps/ios/Overlearn/Overlearn.entitlements` +
+      `CODE_SIGN_ENTITLEMENTS` dans `project.yml`, `.xcodeproj` régénéré. Après :
+      **0** erreur `-34018`, **0** refus au journal.
+      **À retenir au-delà du correctif** : les trois drapeaux d'appareil de
+      l'ADR 0050 (`activeChild`, `parentUnlocked`, `childLock`) vivent dans le
+      même trousseau. Ils étaient donc morts eux aussi. **Toute recette du
+      verrou parental menée sur une build antérieure ne prouvait rien.**
+      L'instrumentation du 2026-12-08 (point 4 de l'entrée précédente) a enfin
+      écrit, et c'est elle qui a désigné le site du refus.
+- [x] 2026-12-08 — **I2 point 1 — recette réelle contre la Recette, parcours
+      complet** : `docs/recette-i2-ios-2026-12-08.md`, douze captures dans
+      `docs/screens/recette-i2-ios/`. Compte `ios.recette@test.overlearn.fr`,
+      mot de passe saisi par Ibrahima. Consentement, code parental, création et
+      modification d'un enfant (CP → CM1 → CM2), « Qui joue ? », mode enfant,
+      suppression d'enfant avec mauvais puis bon code : **tout passe**.
+      **Le verrou parental de l'ADR 0050 est vérifié de bout en bout pour la
+      première fois sur un vrai backend** : mode enfant → « Espace parent »
+      redemande le code, avec la phrase exacte de l'ADR à l'écran.
+      **Douze constats**, dont quatre graves, tous avec leur cause au fichier
+      et à la ligne : le clavier numérique jeté sur les champs secrets, iOS qui
+      propose d'enregistrer le code parental (donc de le remplir
+      automatiquement pour l'enfant), et un parent sans enfant qui ne peut plus
+      ni se déconnecter ni supprimer son compte. **C1, C2 et C8 ont un seul
+      fichier pour cause** : `TokenField`, dans `apps/ios/Overlearn/Components.swift`.
+- [x] 2026-12-08 — **I2 lot 2 : les sept corrections de la revue d'Ibrahima,
+      plus l'instrumentation de l'authentification.** Brief ordonné par la
+      session pilote, recopié verbatim dans
+      `docs/brief-i2-lot2-sept-corrections.md` ; la source reste la revue
+      d'Ibrahima (`docs/brief-i2-revue-ibrahima-et-corrections.md`, `e9aa795`).
+      **Aucune migration**, PR #41 toujours en brouillon.
+      Résultats, non résumés : `swift test` **170 tests, 18 suites, 0 échec** ·
+      build de l'app **0 erreur**, et **0 avertissement** dans `apps/ios/Overlearn`
+      comme dans `apps/ios/OverlearnKit` (les 218 restants sont tous dans les
+      trois fichiers XCUITest, défaut connu et déjà consigné) · tests UI
+      **21 tests, 4 ignorés — les captures —, 0 échec** · `pnpm guards` **0** ·
+      `pnpm format:check` **0**.
+      **Ce que la mesure corrige dans le brief, et ce n'est pas un détail de
+      taille** : le brief dit « les **quatre** champs de code parental sont
+      `isSecure` ». Il y en a **dix** (relevé exhaustif dans l'ADR 0063). Dix
+      champs recevaient donc un clavier de LETTRES pour saisir quatre chiffres,
+      et dix champs proposaient à iOS d'enregistrer le code parental comme un
+      mot de passe — donc de le **remplir** ensuite d'un seul geste, à l'enfant
+      qui tient le téléphone. Le verrou de l'ADR 0050 n'existait plus.
+      **La valeur retenue et pourquoi pas l'autre** (ADR 0063) : un type de
+      contenu **vide**, `UITextContentType(rawValue: "")`. iOS n'a pas de
+      valeur « ce champ n'est rien » ; un type présent mais vide sort le champ
+      de la famille « mot de passe » sans l'inscrire dans une autre.
+      `.oneTimeCode` enlève bien la proposition d'enregistrement mais **la
+      remplace par un autre remplissage** : la barre « Depuis Messages » et la
+      recopie du dernier code SMS reçu — un code étranger à portée de doigt sur
+      l'écran du verrou parental. **C'est le piège du sujet** : la valeur qui a
+      l'air faite pour un code à chiffres est celle qui rouvre la porte. Le
+      défaut du paramètre est le cas SÛR, pour qu'un champ ajouté sans y penser
+      ne propose rien ; le mot de passe du compte, lui, garde son remplissage —
+      un parent qui laisse son gestionnaire travailler en choisit un plus
+      solide.
+      **C3, et la parité vérifiée plutôt que supposée** : `firstChild` était
+      rendu HORS de la machinerie `surface`, donc ni la porte du code ni
+      l'espace parent n'étaient atteignables. Les deux routes partagent
+      désormais la même surface, donc **`openParentArea()` reste le seul
+      chemin** : pas de seconde porte à auditer. Vérifié dans le code du web et
+      non d'après le brief : `/bienvenue/enfant` est bien rendu dans `Shell`
+      avec `signedIn`, et `top-bar.tsx:59` pointe sur `/espace-parent`.
+      **C6 — défilement plutôt que bannière à la carte, et voici l'argument** :
+      le modèle porte UN refus, pas un par carte. Une bannière locale devrait
+      deviner à quel geste le refus appartient, et deux cartes afficheraient le
+      même message. On garde une source de vérité et on amène l'œil à elle.
+      `PageScaffold` remonte jusqu'au titre dès que `ParentStore.messageTick`
+      bouge. **Un compteur et non la clé** : deux refus IDENTIQUES à la suite —
+      le même OL004 sur deux essais — ne changent pas la clé, donc ne
+      déclencheraient aucun `onChange` ; l'écran remonterait la première fois et
+      plus jamais, ce qui est justement le cas du parent qui réessaie.
+      **C5 — et `run` avait DEUX défauts, pas un.** Le brief demandait de
+      nettoyer `noticeKey` « au même endroit » qu'`errorKey`, c'est-à-dire à
+      l'entrée de `run`. Fait tel quel, cela cassait le succès : `createChild`
+      enchaîne sur `loadChildren` puis `loadRoute`, qui passent par `run` et
+      auraient effacé « Profil enregistré. » avant qu'il paraisse. Et le
+      nettoyage à l'entrée était faux dans l'autre sens aussi : **un simple
+      rechargement d'écran effaçait un refus que le parent n'avait pas encore
+      lu.** D'où la correction réelle : les deux bannières s'effacent au début
+      d'un **geste** (`beginGesture`), `run` n'efface plus qu'**au succès** (ce
+      qui a réussi a le droit d'effacer le refus d'avant), et un succès posé
+      POUR l'écran d'arrivée voyage **une fois** — « Profil supprimé. » se lit
+      sur la liste où le formulaire renvoie, « Réglages enregistrés. » sur
+      l'écran qui ne bouge pas. Six tests neufs tiennent les deux sens.
+      **Ce qui n'est pas corrigé et qui est relevé** : `StatusMessage` ne
+      s'ANNONCE pas. Son commentaire affirmait le contraire ;
+      `.accessibilityAddTraits(.isStaticText)` dit à VoiceOver comment lire
+      l'élément quand on l'y amène, il ne déclenche aucune annonce. Le
+      défilement règle le cas de l'œil, pas celui de l'oreille : annoncer
+      demande `UIAccessibility.post(notification: .announcement, …)`, donc un
+      essai réel avec VoiceOver. Le commentaire a été corrigé pour cesser de
+      mentir ; l'annonce est un lot à soi, pas une ligne posée à l'aveugle.
+      **Les captures, et ce qu'elles ne prouvent pas.** Neuf captures dans
+      `docs/screens/ios/i2-lot2/`, toutes prises sur le **faux client** (le
+      simulateur `iPhone 17e`, `TEST_RUNNER_OL_CAPTURE=1`) : aucun écran de ce
+      lot ne s'atteint sans connexion, donc aucune n'a été prise contre la
+      Recette, et rien n'a été lancé contre elle. C0
+      (`c0-avant-reconnexion`, `c0-apres-reconnexion`), C3
+      (`c3-premier-enfant-avec-sortie`, `c3-espace-parent-sans-enfant`,
+      `c3-suppression-de-compte-atteinte`) et C6
+      (`c6-avant-le-geste-bas-de-page`, `c6-apres-le-refus-remonte`) montrent
+      bien ce qu'elles annoncent.
+      **C1 et C2 ne sont PAS prouvés par l'observation**, et c'est le point du
+      brief qui n'est pas tenu. Le simulateur piloté par `xcodebuild` croit
+      qu'un clavier matériel est branché : iOS ne dessine aucun pavé, donc la
+      capture ne peut montrer ni le clavier numérique ni l'absence de rangée de
+      remplissage. Le débrancher demandait `Simulator.app`, qui **n'existe plus
+      dans Xcode 27** sur cette machine — remplacé par `DeviceHub`, qui ne lit
+      pas `ConnectHardwareKeyboard`. Trois essais (préférence du domaine
+      `com.apple.iphonesimulator`, redémarrage du simulateur, recherche de
+      `Simulator.app` dans tout le paquet Xcode) ont échoué. Le relevé
+      `c1-c2-releve-du-clavier.txt` porte donc « OBSERVATION NON FAITE » en
+      tête, pour qu'un résultat vide ne passe jamais pour un résultat propre.
+      Ce qui tient la place : le **geste 3** de
+      `docs/ios/i2-seconde-recette.md`, et une **barrière neuve dans le test**
+      qui relève les touches du clavier et échoue si l'une s'appelle « Mots de
+      passe », « Passwords », « Depuis Messages », « From Messages » ou
+      « AutoFill » — vide aujourd'hui, preuve le jour où ce test tourne là où un
+      pavé se dessine.
+      **Un défaut trouvé en prenant les captures** : le test C3 attendait la
+      porte du code après « Espace parent ». C'était le test qui avait tort, pas
+      l'application : `createPin` pose le drapeau de déverrouillage, et
+      redemander le code deux secondes après l'avoir créé serait le défaut.
+      Corrigé dans le test, avec la raison écrite à côté.
+- [x] 2026-12-08 — **I2 — C0 : « Me reconnecter maintenant » ferme la session
+      sans que l'écran bouge.** Mesuré le 2026-12-08 à 4:51. Le bouton est touché, rien
+      ne change à l'écran ; mais la session EST fermée — relancer l'app ouvre
+      sur « Se connecter ». L'app était donc **déconnectée côté serveur et
+      connectée côté écran**.
+      _Cause_ : `ParentStore.signOutForFreshLogin()` (`ParentStore.swift:577`)
+      appelle `auth.signOut()` **directement sur la passerelle**, en
+      contournant `AccountSession`. Or c'est `AccountSession.signOut()`
+      (`AccountSession.swift:64`) qui pose `state = .signedOut`, et c'est cet
+      état que l'app observe. Le `try?` avale en plus l'échec éventuel.
+      Deux sites : `SettingsViews.swift:290` et `PinGateView.swift:189`.
+      **Ce qui rend ce constat grave, c'est l'assemblage** : la base refuse
+      (OL004), le refus s'affiche hors de vue (C6), et le seul bouton de
+      secours ne montre rien (C0). Le parcours de suppression de compte n'a
+      donc **aucune sortie praticable** — ce que la règle 5.1.1(v) de l'App
+      Store exige d'offrir. Aucun test existant ne pouvait l'attraper : chacun
+      vérifie une pièce, le défaut n'est que dans leur rencontre.
+      **Corrigé dans le lot du 2026-12-08** : `ParentStore.signOut(_ session:)`
+      est désormais **le seul** chemin de déconnexion de l'application. Il
+      ferme les trois drapeaux, appelle `AccountSession.signOut()` — donc
+      change l'état que l'application observe — et **reporte** le refus
+      éventuel sur `store.errorKey`, là où les écrans de l'espace parent le
+      lisent. `signOutForFreshLogin` a disparu.
+      **Le défaut était à QUATRE endroits, pas deux.** `ParentAreaView` et
+      `StaffOnWebView` faisaient le bon geste à la main ; `signOutForFreshLogin`
+      et **`deleteAccount`** appelaient la passerelle en direct. Le pire était
+      donc celui que la revue n'avait pas vu : un compte **réellement
+      supprimé** laissait l'application dans l'espace parent d'un compte
+      inexistant. Trois tests le tiennent, dont « UNE DÉCONNEXION REFUSÉE SE
+      DIT, au lieu de disparaître dans un try? ».
+- [ ] **I2 — LA SESSION QUI S'EFFACE TROIS MINUTES APRÈS AVOIR ÉTÉ ÉCRITE.**
+      Troisième tentative de suppression de compte, le 2026-12-08 à 5:18, après
+      qu'Ibrahima a saisi son mot de passe lui-même. La trace du trousseau, sans
+      interprétation :
+      `05:18:50 SecItemAdd` (connexion, session écrite) · `05:19:39
+Delete/Add ×2, Delete` (code parental validé, drapeaux posés) ·
+      **`05:21:43 SecItemDelete ×4, AUCUN Add`** · `05:22:11 REFUS
+authorised() raison=aucun jeton d'accès (session absente)`.
+      Relance : l'app ouvre sur « Se connecter ». La session avait donc bien
+      disparu — pendant que je saisissais le code parental, sans aucun geste de
+      déconnexion.
+      **Établi** : zéro erreur `-34018` sur toute la séquence. Le correctif
+      `f2dc6bf` tient, ce n'est pas une rechute du trousseau.
+      **Non établi, et pas inventé ici** : ce qui a déclenché les quatre
+      `SecItemDelete`. `DiagnosticLog` ne couvre que `ParentGateway` et
+      `ParentStore` — l'APRÈS-connexion. Elle ne voit ni `AccountSession`, ni
+      `AuthGateway`, ni l'écriture de session de `supabase-swift`.
+      → **L'instrumentation est posée (lot du 2026-12-08), la séquence reste à
+      rejouer.** Nouvelle catégorie de journal `session`, DEBUG seulement :
+      `AccountSession` (relecture, connexion, déconnexion, et les appels
+      ignorés parce qu'un autre était en vol), `SupabaseAuthGateway` (les six
+      appels, avec le code GoTrue revenu) et **le trousseau lui-même** —
+      `ObservedAuthStorage` enveloppe `defaultLocalStorage` et journalise
+      écriture, lecture et effacement, par clé.
+      **Pourquoi l'enveloppe du trousseau change quelque chose** : la trace du
+      8 décembre a été lue DEPUIS L'EXTÉRIEUR, dans le journal du système, où
+      l'on voit des appels `Security` sans savoir qui les demande —
+      `supabase-swift` efface aussi la session quand un rafraîchissement de
+      jeton échoue, et rien ne distinguait cela d'une déconnexion voulue. Les
+      lignes de l'enveloppe arrivent entrelacées avec `etat-connexion`,
+      `etat-deconnexion` et `jeton` dans la même catégorie : **l'ordre devient
+      lisible**, et l'ordre est toute l'information.
+      Aucune valeur n'est journalisée : les données du trousseau sont réduites
+      à un nombre d'octets. Le mode de lecture est dans
+      `docs/ios/i2-seconde-recette.md`.
+      **Toujours pas établi, et toujours pas inventé** : ce qui a déclenché les
+      quatre `SecItemDelete`. L'instrumentation nommera l'appel ; elle n'a
+      encore jamais écrit une ligne contre la Recette.
+- [ ] **I2 — finir la suppression du compte jetable.** Les quatre garde-fous du
+      client passent ; la base refuse avec **OL004 (« connexion de moins de 300
+      secondes »)**, ce qui est le bon comportement. Reprendre demande de
+      toucher « Me reconnecter maintenant » puis **de taper le mot de passe** :
+      aucun agent ne le fait (`apps/ios/Config/Local.xcconfig`). **Reste donc à
+      vérifier, en trente secondes, par Ibrahima** : que `delete_account`
+      efface bien tout en cascade. Le compte `ios.recette@test.overlearn.fr`
+      existe toujours sur la Recette, avec un enfant « QA » créé pour sortir du
+      piège du constat C3.
+      **Les lectures qui le prouvent sont écrites** (`docs/ios/i2-seconde-recette.md`),
+      et elles tiennent avec les seules voies qu'autorise l'ADR 0062 — **pas
+      l'éditeur SQL, qui y est interdit lectures comprises** : (1)
+      `account_deletion_events` en REST, lisible par un `admin`, qui est la
+      seule trace à **survivre** à la suppression et qui porte le nombre
+      d'enfants emportés ; (2) `children?parent_id=eq.<UUID>` qui doit rendre
+      `[]`, l'UUID étant relevé AVANT dans l'onglet Authentication ; (3) une
+      tentative de reconnexion qui doit répondre `invalid_credentials`.
+      **Pourquoi trois lectures suffisent pour treize tables** : la cascade
+      n'est pas un comportement de la fonction — `delete_account` ne fait qu'un
+      `delete from auth.users` — c'est une contrainte du schéma. Les treize
+      tables de la chaîne sont déclarées `on delete cascade`, et une clé
+      étrangère **interdit** qu'une tentative ou un badge référence un enfant
+      disparu : il n'existe aucun état où `children` serait vide et `attempts`
+      peuplée. Relevé fait à cette occasion : les seules références sans
+      cascade sont **sept colonnes d'auteur** en `on delete set null`, toutes
+      sur du contenu ou de l'audit, et sans effet pour un compte famille.
+- [ ] **Décisions d'Aïda issues de la recette I2** (rien ne bouge sans elle) :
+      (a) ~~il manque une **troisième teinte de piste**~~ — **le défaut est
+      corrigé le 2026-12-08 sans attendre Aïda** : `subject.c` reprend la paire
+      de `subject.a` (`track.bg` + `track.fill`), donc plus aucun anneau plein
+      sur une matière jamais commencée, en clair comme en sombre. L'or ne
+      pouvait pas devenir le remplissage d'une piste claire — **1,05:1** sur
+      `track.bg` et **1,19:1** sur `track.bg-alt`, quand un graphique non
+      textuel demande 3:1 (WCAG 1.4.11). **Ce qui reste pour Aïda** : les
+      anneaux tournent maintenant sur **deux** teintes et non trois ; une
+      troisième teinte de piste claire reste sa décision. Chiffres et captures
+      dans `docs/recette-i2-ios-2026-12-08.md`. (b) « Pour confirmer, saisissez **SUPPRIMER** » demande
+      d'écrire un mot en capitales, contre les règles dys — le texte est dans
+      `ui_strings`, donc la barrière CI `lisibilite-dys` ne le voit pas.
+      **Trois options écrites pour elle**, avec ce que chacune coûte en sûreté
+      du geste, dans `docs/ios/i2-c9-c10-propositions.md` : `supprimer` en
+      minuscules (recommandée), le prénom du parent (plus sûr, mais **coûte une
+      migration** : le mot cesse d'être une constante de `ui_strings`), ou
+      garder `SUPPRIMER` **en l'assumant par écrit**. Dans les trois cas le
+      geste reste un ACTE à recopier, et le mot reste dans la langue du COMPTE
+      (ADR 0055) — le trou `{word}` ne se remplit pas dans la phrase.
+      **Le trou de la barrière est mesuré** : la règle `lisibilite-dys` lit
+      `.ts`, `.tsx` et `.css` et cherche une MISE EN FORME (`text-transform:
+uppercase`). Elle ne lit ni `fallback.fr.json` ni les migrations
+      `ui_strings`, c'est-à-dire ni l'un ni l'autre des deux endroits où les
+      textes sont écrits. Une barrière qui ne regarde pas la source rassure
+      sans protéger. Deux façons de la fermer, à décider à part : l'étendre au
+      corpus avec une liste d'exceptions (les sigles — CGU, RGPD, CP, CM1 —
+      sont légitimes et nombreux), ou la poser **à l'écriture, dans
+      l'administration**, là où la syntaxe ICU est déjà vérifiée (OL061 à
+      OL063).
+- [x] 2026-12-08 — **`ParentAreaUITests` : 13 tests, 0 échec**, vérifié dans le
+      bundle de résultats (`Test-Overlearn-2026.12.08_3-37-32.xcresult`) et non
+      sur la seule sortie console. La classe ENTIÈRE a tourné, et c'était le
+      bon arbitrage : les douze voisins n'avaient pas tourné depuis `a575dc1`,
+      alors qu'ils portent le `scenePhase` du point 7 et les écritures qui
+      relisent leur ligne au point 9. Un test isolé vert n'aurait rien dit
+      d'eux.
+- [ ] **UI — l'anneau de la TROISIÈME matière ment en clair et disparaît en
+      sombre. Il manque une couleur à la charte : décision d'Aïda, pas
+      correctif.** Trouvé le 2026-12-08 en REGARDANT les captures du parcours,
+      alors qu'on y cherchait des titres manquants.
+      **Le symptôme, sur la carte de Lina** : « **Pas encore commencé** » sous
+      un anneau **plein et sombre**, pendant que son français — **9 bonnes
+      réponses sur 12** — n'est rempli qu'aux trois quarts. La matière où elle
+      n'a rien fait a l'air plus avancée que celle où elle a fait l'essentiel.
+      Un parent qui passe trois secondes sur l'écran lit l'inverse de la
+      vérité.
+      **La cause, une seule ligne**, lue dans `tokens.json` et dans le fichier
+      généré, pas supposée :
+
+      ```
+      subject.a.track-bg  →  {semantic.color.track.bg}         ← un ton de PISTE
+      subject.b.track-bg  →  {semantic.color.track.bg-alt}     ← un ton de PISTE
+      subject.c.track-bg  →  {semantic.color.surface.inverse}  ← un ton de SURFACE
+      ```
+
+      La troisième est la seule à peindre son anneau de FOND avec une couleur
+      de surface. `surface.inverse` vaut l'indigo en clair et l'indigo profond
+      en sombre : dessiné en anneau, il remplit le cercle d'un côté et se
+      confond avec la carte de l'autre. **En clair il ment, en sombre il
+      disparaît — une seule cause, deux symptômes.**
+      **La vue est juste.** `SubjectRing` trace le fond, puis la progression
+      seulement si `ratio > 0`, avec le commentaire qui explique pourquoi (un
+      trait de longueur nulle à bout arrondi dessinerait un point qui se lit
+      comme un début). C'est la CORRESPONDANCE du token qui est fausse.
+      **Pourquoi ce n'est pas corrigé, et pourquoi la réparation évidente est
+      fausse** : remplacer par `track.bg` ferait cesser le mensonge mais
+      donnerait **le même fond à deux matières** — on ne distinguerait plus
+      l'anglais du français. Il faut un **troisième ton de piste** tenant l'AA
+      en clair ET en sombre, et il n'existe pas dans la charte v2. `CLAUDE.md`
+      est explicite : « Ne pas inventer de couleur : une couleur qui manque se
+      décide avec Aïda. »
+      **Pourquoi aucune barrière ne pouvait l'attraper** : la barrière de
+      contraste vérifie des couples `fg`/`bg` du corpus de tokens. Ici les
+      contrastes sont bons — c'est le SENS qui est faux. Un anneau vide lu
+      comme un anneau plein n'est pas un défaut de contraste, et aucun contrôle
+      automatique du dépôt ne le voit. Il fallait des yeux sur une image.
+
+- [ ] **I2 — ce qui attend Ibrahima** : (0) **la capture web du tableau de bord
+      parent manque** : la seule capture de `/espace-parent` montre la porte du
+      code, donc la planche de parité de cet écran n'est pas une comparaison.
+      Il faut une capture prise par quelqu'un qui a le code — aucun agent ne
+      tape de mot de passe. (1bis) **une SEPTIÈME clé, elle vraiment absente :
+      `route.failure.title`**, le titre de l'écran d'échec d'aiguillage. Ce
+      n'est pas une clé qui manque à l'exécution : `RouteFailureView` a été
+      écrit **sans aucun titre**, là où les treize autres écrans du parcours
+      parent passent par `PageScaffold(titleKey:)`. Le nom de la clé est une
+      **proposition**, le texte est à Aïda, et **rien n'a été branché** —
+      brancher une clé absente rend une chaîne vide en Release, donc l'écran
+      resterait aussi vide en ayant l'air traité
+      (`docs/ios/i2-cles-manquantes.md`). (1) **six clés `ui_strings` manquantes**
+      (`licences.title`, `licences.intro`, `licences.menu`,
+      `billing.ios.readOnly`, `staff.onWeb.title`, `staff.onWeb.body`) — textes
+      français **semés par la migration du 7 décembre et tirés dans le repli**
+      (`docs/ios/i2-cles-manquantes.md`) : il reste à Aïda à les **reformuler**
+      dans l'admin si les miens ne lui conviennent pas, et à y ajouter les
+      icônes dans `licences.intro`, qui ne parle que des polices. (2) **boîte de
+      confirmation : corrigée** (passage en `.alert`, les deux boutons rendent,
+      capture `confirmation-de-suppression-light.png`). Reste une question de
+      goût dans `docs/ios/i2-boite-de-confirmation.md` : faut-il **aussi** un
+      « Annuler » sur l'écran lui-même ? Mon avis est non — la flèche de retour
+      en tient lieu, et un second « Annuler » dilue l'accent unique. (3) **le tableau de bord parent (S3)** : rien à
+      chronométrer en I2, la question se rouvre au début de **I3** —
+      `docs/ios/i2-tableau-de-bord.md`. (4) **la connexion réelle n'a toujours
+      pas été jouée** : l'`xcconfig` est vide (même point qu'en I1). (5) **la CI
+      ne contrôle rien sur cette PR** : le job `changes` porte
+      `if: github.event.pull_request.draft != true`, donc une PR en brouillon
+      saute tout, et le job iOS prévu par l'**ADR 0054** n'existe toujours pas —
+      la sortie `ios` du filtre n'est consommée par personne. Les suites iOS ne
+      tournent donc que sur le Mac d'Ibrahima. À traiter hors I2.
 - [ ] **Deux choses qui demandent Ibrahima, à la fin de I1** : 1. **le Team ID** (dix caractères, App Store Connect -> Membership) —
       la clé `DEVELOPMENT_TEAM` est posée et vide dans
       `apps/ios/Config/Overlearn.xcconfig` ; ce n'est pas un secret, mais
       personne ne doit la deviner. Sans elle, les compilations de simulateur
-      tournent avec `CODE_SIGNING_ALLOWED=NO`, ce qui suffit jusqu'à I7
+      peuvent tourner avec `CODE_SIGNING_ALLOWED=NO` — ce qui suffit pour
+      compiler et pour des captures, mais **pas pour un parcours réel** :
+      mesuré le 2026-12-08, le trousseau est alors injoignable (`-34018`,
+      `errSecMissingEntitlement`), donc aucune session n'est conservée. Une
+      recette se fait sur une compilation signée « Sign to Run Locally », qui
+      ne demande aucun Team ID. Le Team ID reste nécessaire à partir de I7
 - [ ] **Brancher Xcode Cloud sur le dépôt ?** Cela donne à Apple un accès en
       **lecture** à `overlearn00/over-learn` par l'application GitHub d'Xcode
       Cloud. **C'est la décision d'Ibrahima, pas une étape de I1** (ADR 0054),

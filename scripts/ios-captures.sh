@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+#
+# LES CAPTURES D'ÉCRAN DE L'APPLICATION iOS, en clair et en sombre.
+#
+# Pourquoi un script et non une marche à suivre : une capture prise à la main se
+# refait mal, se refait rarement, et finit par montrer un écran qui n'existe
+# plus. Celles-ci sont prises par `CaptureScreens` (cible OverlearnUITests), qui
+# est IGNORÉ sauf si `OL_CAPTURE=1` — donc elles ne pèsent pas sur la CI.
+#
+# Le préfixe `TEST_RUNNER_` est ce qui fait passer une variable au processus de
+# test : xcodebuild la transmet au lanceur en retirant le préfixe. Sans lui, le
+# test ne verrait rien et se contenterait d'être ignoré.
+#
+# Usage :  scripts/ios-captures.sh [dossier de sortie]
+#          (par défaut docs/screens/ios/i2)
+set -euo pipefail
+
+racine="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+sortie="${1:-$racine/docs/screens/ios/i2}"
+appareil="${OL_SIMULATEUR:-iPhone 17 Pro}"
+derive="${OL_DERIVED_DATA:-$(mktemp -d)}"
+journal="${OL_JOURNAL:-$(mktemp -t captures)}"
+
+# L'APPAREIL EST NOMMÉ PAR SON UDID, et démarré AVANT xcodebuild. Un simulateur
+# que xcodebuild a démarré lui-même, il l'éteint en partant — et le conteneur du
+# lanceur, où sont les captures, n'est plus lisible (« No devices are booted »).
+udid="$(xcrun simctl list devices available -j \
+  | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];print(next(x['udid'] for v in d.values() for x in v if x['name']=='$appareil'))")"
+xcrun simctl bootstatus "$udid" -b >/dev/null 2>&1 || xcrun simctl boot "$udid" || true
+
+mkdir -p "$sortie"
+cd "$racine/apps/ios"
+
+for theme in light dark; do
+  echo "→ captures en $theme"
+  TEST_RUNNER_OL_CAPTURE=1 \
+  TEST_RUNNER_OL_CAPTURE_SCHEME="$theme" \
+  xcodebuild test \
+    -project Overlearn.xcodeproj \
+    -scheme Overlearn \
+    -destination "id=$udid" \
+    -derivedDataPath "$derive" \
+    -only-testing:OverlearnUITests/CaptureScreens \
+    CODE_SIGNING_ALLOWED=NO \
+    >"$journal" 2>&1 \
+    || { grep -E "error:|failed|Executed" "$journal" | tail -20; echo "journal : $journal"; exit 1; }
+
+  # Le lanceur écrit dans SON conteneur ; on le retrouve par son identifiant.
+  conteneur="$(xcrun simctl get_app_container "$udid" \
+    fr.overlearn.famille.uitests.xctrunner data)"
+  cp "$conteneur/Documents/captures/"*.png "$sortie/"
+done
+
+echo "→ $(ls -1 "$sortie"/*.png | wc -l | tr -d ' ') fichiers dans $sortie"

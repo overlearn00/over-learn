@@ -26,14 +26,23 @@ struct TranslatorTests {
         #expect(t("k") == "Bonjour")
     }
 
-    @Test("une clé introuvable rend une chaîne VIDE, jamais la clé brute")
-    func neverRawKey() {
+    @Test("une clé introuvable se voit en développement, et jamais chez le parent")
+    func missingKeyIsLoudInDebugAndSilentInRelease() {
         let t = Translator(strings: [:], locale: .fr, bundled: [:])
         let value = t("child.home.greeting")
-        #expect(value == "")
-        #expect(!value.contains("child.home.greeting"))
-        // Et le trou se voit : afficher du vide sans que personne ne le sache
-        // serait le vrai défaut.
+
+        // En DEBUG, la clé s'affiche : trois écrans de I2 sont partis muets
+        // parce que le vide ne se remarquait pas pendant le développement
+        // (audit du 2026-12-07). En Release, un parent n'a rien à faire d'un
+        // identifiant technique, donc le vide reste.
+        #if DEBUG
+            #expect(value == "child.home.greeting")
+        #else
+            #expect(value == "")
+        #endif
+
+        // Dans les deux cas, le trou est RELEVÉ : c'est ce relevé que la page
+        // de preuve et la CI lisent.
         #expect(t.missing.all.contains("child.home.greeting"))
     }
 

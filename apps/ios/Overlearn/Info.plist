@@ -29,6 +29,12 @@
 	<string>$(OVERLEARN_SUPABASE_URL)</string>
 	<key>OLSupabasePublishableKey</key>
 	<string>$(OVERLEARN_SUPABASE_PUBLISHABLE_KEY)</string>
+	<!-- La référence du projet de RECETTE : la valeur ATTENDUE, à laquelle la
+	     connexion automatique des recettes compare l'hôte configuré avant
+	     d'accepter de s'armer. Publique, et déjà versionnée dans
+	     docs/environnements.md. Voir l'ADR 0066. -->
+	<key>OLRecetteProjectRef</key>
+	<string>$(OVERLEARN_RECETTE_PROJECT_REF)</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

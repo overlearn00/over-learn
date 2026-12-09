@@ -66,17 +66,22 @@ struct FontRegistryTests {
         #expect(OverlearnFonts.postScriptName(.systemMonospaced) == nil)
     }
 
-    @Test("les quatre textes de licence sont embarqués")
+    @Test("les cinq textes de licence sont embarqués")
     func licencesPresent() throws {
         // L'OFL l'exige : « each copy contains the above copyright notice and
         // this license ». Une application livrée sans ses licences serait en
         // infraction, et personne ne le verrait.
         let urls = OverlearnFonts.licenceURLs()
-        #expect(urls.count == 4)
+        #expect(urls.count == 5)
         for url in urls {
             let text = try String(contentsOf: url, encoding: .utf8)
-            #expect(text.contains("SIL OPEN FONT LICENSE"))
+            // L'ISC de lucide dit la même chose en dix lignes : « reproduire
+            // l'avis de droit d'auteur ». C'est le seul point commun à
+            // vérifier pour les cinq.
             #expect(text.contains("Copyright"))
+            if !url.lastPathComponent.contains("ISC") {
+                #expect(text.contains("SIL OPEN FONT LICENSE"))
+            }
         }
     }
 

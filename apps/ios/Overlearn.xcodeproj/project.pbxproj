@@ -7,15 +7,27 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		0EFF902730E062978A3A031B /* ChildPickerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E3858639039FA67FA0D0D53 /* ChildPickerView.swift */; };
+		1E929CE696989980DB1774F4 /* PinGateView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CFA9ED2DA79AFCDEB7AE40F5 /* PinGateView.swift */; };
+		32B8B6FB2EEB36FCC72E32A9 /* SettingsViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6694A875B85B1751704BF75D /* SettingsViews.swift */; };
 		34E819F7FB3459093B395ADF /* OverlearnKit in Frameworks */ = {isa = PBXBuildFile; productRef = 012B2A73F08392D09CDCDAF2 /* OverlearnKit */; };
 		47BCFE0ACE00FA991FB2A904 /* ThemePickerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B9128E4CDE9F11EE51A6ECF3 /* ThemePickerView.swift */; };
-		59E6F286D61A02F118F5F017 /* SignedInView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CBC2C43C7FF897306172BD09 /* SignedInView.swift */; };
 		62BD42D5DAB3FBEB96B2E343 /* OverlearnApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3194AEFB552B6BD51E2A814F /* OverlearnApp.swift */; };
+		7E5585E6968B97D4A3B6CF25 /* TestBackend.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC5A4F6BFA7F736A147D04AA /* TestBackend.swift */; };
+		8E2A7DC5BEB4DE16AAACCCA4 /* OnboardingViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3B1C1FA5EAEF21A028B20C9 /* OnboardingViews.swift */; };
 		8E7E138268F514B0A19FFB5E /* Components.swift in Sources */ = {isa = PBXBuildFile; fileRef = 949ADF69CD80F6BE01210EB7 /* Components.swift */; };
 		9E0549E3A462F050F506948B /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = BBAD280AC59432ED97109A4B /* PrivacyInfo.xcprivacy */; };
+		A3F35E903DADC9DD1AA986AA /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = D328B0F9EFDD024237544A7B /* Assets.xcassets */; };
+		BEA6743F2A9A7CEF747E47D0 /* ParentAreaView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E3545AC0F5DA2AE1F37C850 /* ParentAreaView.swift */; };
+		C534FE67E447EE36EEA45995 /* ParentAreaUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94B4170B4A51F73593884C7D /* ParentAreaUITests.swift */; };
+		D441F339D25EE9E5414A6DE6 /* ChildCards.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EAA718E7642A83753FEF3FD /* ChildCards.swift */; };
 		D452147B0BA3D73E12842C55 /* SignInUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7D2C60F9467B6996D9CF5A3 /* SignInUITests.swift */; };
 		D6EF7478D5E20FF109DA1F7A /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 341ABDCBC35FBDF6B4D24124 /* RootView.swift */; };
+		E3056F50EA2C52577AF2BC42 /* ParentFlowView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0404D7821E19F875F1627B48 /* ParentFlowView.swift */; };
+		E3E30EB4C86330E3B46E85E6 /* CaptureScreens.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC92EAEC19BC59C2A4EE9E1A /* CaptureScreens.swift */; };
+		EF4B4D76D7480407384B9DA8 /* ChildrenViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B473FDF98716670206FC725 /* ChildrenViews.swift */; };
 		F568B3F91CAF3D213B756594 /* SignInView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1B3599D34CA0D4DA04BD6DD /* SignInView.swift */; };
+		FA288DB390F8229B6090C799 /* SubscriptionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D03827846EEE1C41A5701835 /* SubscriptionView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -29,17 +41,30 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		0404D7821E19F875F1627B48 /* ParentFlowView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ParentFlowView.swift; sourceTree = "<group>"; };
 		3194AEFB552B6BD51E2A814F /* OverlearnApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OverlearnApp.swift; sourceTree = "<group>"; };
 		341ABDCBC35FBDF6B4D24124 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
+		35955920166770EAC1A5BF33 /* Overlearn.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Overlearn.entitlements; sourceTree = "<group>"; };
 		497DDF80A1D23BA25844D3AE /* Overlearn.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Overlearn.xcconfig; sourceTree = "<group>"; };
 		51C5CD5A93EFA65B056D6B43 /* OverlearnKit */ = {isa = PBXFileReference; lastKnownFileType = folder; name = OverlearnKit; path = OverlearnKit; sourceTree = SOURCE_ROOT; };
+		5B473FDF98716670206FC725 /* ChildrenViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChildrenViews.swift; sourceTree = "<group>"; };
+		5E3858639039FA67FA0D0D53 /* ChildPickerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChildPickerView.swift; sourceTree = "<group>"; };
+		5EAA718E7642A83753FEF3FD /* ChildCards.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChildCards.swift; sourceTree = "<group>"; };
 		645B45CE22669CBA2B90A809 /* Overlearn.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Overlearn.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		6694A875B85B1751704BF75D /* SettingsViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsViews.swift; sourceTree = "<group>"; };
 		949ADF69CD80F6BE01210EB7 /* Components.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components.swift; sourceTree = "<group>"; };
+		94B4170B4A51F73593884C7D /* ParentAreaUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ParentAreaUITests.swift; sourceTree = "<group>"; };
 		9976129127FA5FD25C09BDCD /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		9E3545AC0F5DA2AE1F37C850 /* ParentAreaView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ParentAreaView.swift; sourceTree = "<group>"; };
+		B3B1C1FA5EAEF21A028B20C9 /* OnboardingViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingViews.swift; sourceTree = "<group>"; };
 		B9128E4CDE9F11EE51A6ECF3 /* ThemePickerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThemePickerView.swift; sourceTree = "<group>"; };
 		BBAD280AC59432ED97109A4B /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		BC5A4F6BFA7F736A147D04AA /* TestBackend.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TestBackend.swift; sourceTree = "<group>"; };
+		BC92EAEC19BC59C2A4EE9E1A /* CaptureScreens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaptureScreens.swift; sourceTree = "<group>"; };
 		C1B3599D34CA0D4DA04BD6DD /* SignInView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignInView.swift; sourceTree = "<group>"; };
-		CBC2C43C7FF897306172BD09 /* SignedInView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignedInView.swift; sourceTree = "<group>"; };
+		CFA9ED2DA79AFCDEB7AE40F5 /* PinGateView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PinGateView.swift; sourceTree = "<group>"; };
+		D03827846EEE1C41A5701835 /* SubscriptionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubscriptionView.swift; sourceTree = "<group>"; };
+		D328B0F9EFDD024237544A7B /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		E5B2EF3C1D720B42367830CF /* OverlearnUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = OverlearnUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		E7D2C60F9467B6996D9CF5A3 /* SignInUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignInUITests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -78,13 +103,16 @@
 		5FB270D75008605F783AEA44 /* Overlearn */ = {
 			isa = PBXGroup;
 			children = (
+				BD2A7AFFA2B499015366741E /* Parent */,
+				D328B0F9EFDD024237544A7B /* Assets.xcassets */,
 				949ADF69CD80F6BE01210EB7 /* Components.swift */,
 				9976129127FA5FD25C09BDCD /* Info.plist */,
+				35955920166770EAC1A5BF33 /* Overlearn.entitlements */,
 				3194AEFB552B6BD51E2A814F /* OverlearnApp.swift */,
 				BBAD280AC59432ED97109A4B /* PrivacyInfo.xcprivacy */,
 				341ABDCBC35FBDF6B4D24124 /* RootView.swift */,
-				CBC2C43C7FF897306172BD09 /* SignedInView.swift */,
 				C1B3599D34CA0D4DA04BD6DD /* SignInView.swift */,
+				BC5A4F6BFA7F736A147D04AA /* TestBackend.swift */,
 				B9128E4CDE9F11EE51A6ECF3 /* ThemePickerView.swift */,
 			);
 			path = Overlearn;
@@ -96,6 +124,22 @@
 				51C5CD5A93EFA65B056D6B43 /* OverlearnKit */,
 			);
 			name = Packages;
+			sourceTree = "<group>";
+		};
+		BD2A7AFFA2B499015366741E /* Parent */ = {
+			isa = PBXGroup;
+			children = (
+				5EAA718E7642A83753FEF3FD /* ChildCards.swift */,
+				5E3858639039FA67FA0D0D53 /* ChildPickerView.swift */,
+				5B473FDF98716670206FC725 /* ChildrenViews.swift */,
+				B3B1C1FA5EAEF21A028B20C9 /* OnboardingViews.swift */,
+				9E3545AC0F5DA2AE1F37C850 /* ParentAreaView.swift */,
+				0404D7821E19F875F1627B48 /* ParentFlowView.swift */,
+				CFA9ED2DA79AFCDEB7AE40F5 /* PinGateView.swift */,
+				6694A875B85B1751704BF75D /* SettingsViews.swift */,
+				D03827846EEE1C41A5701835 /* SubscriptionView.swift */,
+			);
+			path = Parent;
 			sourceTree = "<group>";
 		};
 		C2FFD7C5B6D50C21D0560171 /* Products */ = {
@@ -110,6 +154,8 @@
 		CD7FEFC6B230E9B6C0924E65 /* OverlearnUITests */ = {
 			isa = PBXGroup;
 			children = (
+				BC92EAEC19BC59C2A4EE9E1A /* CaptureScreens.swift */,
+				94B4170B4A51F73593884C7D /* ParentAreaUITests.swift */,
 				E7D2C60F9467B6996D9CF5A3 /* SignInUITests.swift */,
 			);
 			path = OverlearnUITests;
@@ -204,6 +250,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A3F35E903DADC9DD1AA986AA /* Assets.xcassets in Resources */,
 				9E0549E3A462F050F506948B /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -215,11 +262,20 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				D441F339D25EE9E5414A6DE6 /* ChildCards.swift in Sources */,
+				0EFF902730E062978A3A031B /* ChildPickerView.swift in Sources */,
+				EF4B4D76D7480407384B9DA8 /* ChildrenViews.swift in Sources */,
 				8E7E138268F514B0A19FFB5E /* Components.swift in Sources */,
+				8E2A7DC5BEB4DE16AAACCCA4 /* OnboardingViews.swift in Sources */,
 				62BD42D5DAB3FBEB96B2E343 /* OverlearnApp.swift in Sources */,
+				BEA6743F2A9A7CEF747E47D0 /* ParentAreaView.swift in Sources */,
+				E3056F50EA2C52577AF2BC42 /* ParentFlowView.swift in Sources */,
+				1E929CE696989980DB1774F4 /* PinGateView.swift in Sources */,
 				D6EF7478D5E20FF109DA1F7A /* RootView.swift in Sources */,
+				32B8B6FB2EEB36FCC72E32A9 /* SettingsViews.swift in Sources */,
 				F568B3F91CAF3D213B756594 /* SignInView.swift in Sources */,
-				59E6F286D61A02F118F5F017 /* SignedInView.swift in Sources */,
+				FA288DB390F8229B6090C799 /* SubscriptionView.swift in Sources */,
+				7E5585E6968B97D4A3B6CF25 /* TestBackend.swift in Sources */,
 				47BCFE0ACE00FA991FB2A904 /* ThemePickerView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -228,6 +284,8 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				E3E30EB4C86330E3B46E85E6 /* CaptureScreens.swift in Sources */,
+				C534FE67E447EE36EEA45995 /* ParentAreaUITests.swift in Sources */,
 				D452147B0BA3D73E12842C55 /* SignInUITests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -247,7 +305,8 @@
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = 497DDF80A1D23BA25844D3AE /* Overlearn.xcconfig */;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_APPICON_NAME = "";
+				CODE_SIGN_ENTITLEMENTS = Overlearn/Overlearn.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -370,7 +429,8 @@
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = 497DDF80A1D23BA25844D3AE /* Overlearn.xcconfig */;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_APPICON_NAME = "";
+				CODE_SIGN_ENTITLEMENTS = Overlearn/Overlearn.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
