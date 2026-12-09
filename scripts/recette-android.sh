@@ -412,6 +412,23 @@ defiler_vers_le_bas() {
   adb shell input swipe 540 "$depart" 540 "$arrivee" 300 >/dev/null
 }
 
+# FAIRE APPARAÎTRE UN ÉLÉMENT SANS LE TOUCHER.
+#
+# `centre_de` ne fait pas défiler, et UiAutomator ne voit pas ce qui est hors
+# de l'écran : un texte long — une licence fait quatre pages — cache tout ce
+# qui le suit. Cette fonction descend jusqu'à ce que l'élément paraisse, pour
+# qu'une recette puisse VÉRIFIER une présence sans la confondre avec un geste.
+faire_apparaitre() {
+  local essai
+  if centre_de "$1" >/dev/null 2>&1; then return 0; fi
+  for essai in 1 2 3 4 5 6 7 8 9 10 11 12; do
+    defiler_vers_le_bas
+    sleep 1
+    if centre_de "$1" >/dev/null 2>&1; then return 0; fi
+  done
+  return 1
+}
+
 taper_sur() {
   local position y essai
   # Compose ne publie pas toujours les nœuds restés hors de l'écran : un
@@ -565,10 +582,24 @@ premier_niveau() {
 # « Reprendre » est volontairement incluse — c'est une ressource ouvrable comme
 # une autre, et la recette prend la première qu'un enfant a sous les yeux.
 premiere_ressource() {
+  toutes_les_ressources | head -1
+}
+
+# TOUTES LES RESSOURCES AFFICHÉES, dans l'ordre de l'écran. Sert à ouvrir un
+# TEXTE *et* une LEÇON : les deux se lisent dans le même écran paginé, c'est
+# une décision produit, et une recette qui n'en ouvre qu'un seul ne la vérifie
+# qu'à moitié.
+toutes_les_ressources() {
   local vidage
   vidage="$(command adb -s "$appareil" exec-out uiautomator dump /dev/tty 2>/dev/null || true)"
   printf '%s' "$vidage" | tr '>' '\n' |
-    sed -n 's/.*resource-id="\(cours\.ressource\.[^"]*\)".*/\1/p' | head -1
+    sed -n 's/.*resource-id="\(cours\.ressource\.[^"]*\)".*/\1/p'
+}
+
+# La première ressource d'un TYPE donné (`text` ou `lesson`). L'étiquette porte
+# le type parce que l'identifiant composé le porte : `cours.ressource.text:<uuid>`.
+premiere_ressource_de_type() {
+  toutes_les_ressources | grep -F "cours.ressource.$1:" | head -1
 }
 
 # TOUS LES NIVEAUX VISIBLES, pour que l'échec dise ce qu'il a vu.
@@ -1051,6 +1082,35 @@ if centre_de 'cours.filtre.lecons' >/dev/null 2>&1; then
   echo '  filtres de type exercés.'
 fi
 
+# OUVRIR UNE RESSOURCE, ET LA LIRE. La fonction est appelée deux fois — un
+# texte, puis une leçon — parce que les deux se lisent dans le MÊME écran
+# paginé : c'est une décision produit, et l'ouvrir une seule fois ne la
+# vérifierait qu'à moitié. Le premier passage prend les captures ; le second
+# vérifie seulement que l'écran tient, sans doubler les images.
+lire_une_ressource() {
+  local etiquette="$1" captures_du_passage="$2"
+  echo "  ressource ouverte : $etiquette"
+  taper_sur "$etiquette"
+  if ! centre_de 'lecture' >/dev/null; then
+    capturer "$lot-echec-lecteur"
+    echo "Toucher une ressource n'ouvre pas le lecteur." >&2
+    return 1
+  fi
+  if ! centre_de 'lecture.compteur' >/dev/null; then
+    capturer "$lot-echec-compteur"
+    echo "Le lecteur n'affiche pas « Page n sur m »." >&2
+    return 1
+  fi
+  if ! centre_de 'lecture.texte' >/dev/null; then
+    capturer "$lot-echec-corps"
+    echo "Le lecteur n'affiche aucun corps de texte." >&2
+    return 1
+  fi
+  echo '  lecteur ouvert, avec son compteur et son texte.'
+  if [ "$captures_du_passage" = oui ]; then capturer_du_lot a4 'lecteur'; fi
+  return 0
+}
+
 ressource="$(premiere_ressource)"
 if [ -z "$ressource" ]; then
   # LA BIBLIOTHÈQUE EST VIDE : on vérifie que l'écran le DIT, au lieu de
@@ -1064,25 +1124,10 @@ if [ -z "$ressource" ]; then
     exit 1
   fi
 else
-  echo "  ressource ouverte : $ressource"
-  taper_sur "$ressource"
-  if ! centre_de 'lecture' >/dev/null; then
-    capturer "$lot-echec-lecteur"
-    echo "Toucher une ressource n'ouvre pas le lecteur." >&2
-    exit 1
-  fi
-  if ! centre_de 'lecture.compteur' >/dev/null; then
-    capturer "$lot-echec-compteur"
-    echo "Le lecteur n'affiche pas « Page n sur m »." >&2
-    exit 1
-  fi
-  if ! centre_de 'lecture.texte' >/dev/null; then
-    capturer "$lot-echec-corps"
-    echo "Le lecteur n'affiche aucun corps de texte." >&2
-    exit 1
-  fi
-  echo '  lecteur ouvert, avec son compteur et son texte.'
-  capturer_du_lot a4 'lecteur'
+  # ---------------------------------------------------------------- un TEXTE
+  un_texte="$(premiere_ressource_de_type text)"
+  une_lecon="$(premiere_ressource_de_type lesson)"
+  lire_une_ressource "${un_texte:-$ressource}" oui || exit 1
 
   # TOURNER LA PAGE. Une ressource d'une seule page n'a pas de « suivante »
   # active : ce n'est pas un défaut, et la recette ne le confond pas.
@@ -1156,6 +1201,59 @@ else
   fi
   echo '  fermer le lecteur ramène à la bibliothèque.'
   capturer_du_lot a4 'cours-apres-lecture'
+
+  # ------------------------------------------------- LA REPRISE, PAR LA BASE
+  #
+  # On rouvre LA MÊME ressource, après l'avoir quittée. La page affichée doit
+  # être celle que `child_library` garde (`last_page`), pas la première : c'est
+  # tout l'intérêt d'un compte, et c'est ce qu'un numéro gardé sur l'appareil
+  # ne donnerait pas.
+  if [ "$page_tournee" = oui ]; then
+    taper_sur "${un_texte:-$ressource}"
+    if ! centre_de 'lecture.compteur' >/dev/null; then
+      capturer "$lot-echec-reprise"
+      echo "Rouvrir la ressource n'a pas rouvert le lecteur." >&2
+      exit 1
+    fi
+    if centre_de 'lecture.precedente' >/dev/null 2>&1; then
+      echo '  reprise : la ressource rouvre à la page gardée par la base, pas à la première.'
+      capturer_du_lot a4 'lecteur-reprise'
+    else
+      capturer "$lot-echec-reprise-page-1"
+      echo "La ressource rouvre à la PREMIÈRE page : l'avancement n'a pas été gardé." >&2
+      exit 1
+    fi
+
+    # LE CONFORT SUIT LE PROFIL, PAS L'APPAREIL (ADR 0072) : on rouvre les
+    # réglages et la police dys doit toujours être celle qu'on a choisie —
+    # relue de `children.reading_preferences`, pas d'une mémoire d'écran.
+    taper_sur 'lecture.reglages'
+    if centre_de 'lecture.confort.police' >/dev/null 2>&1; then
+      capturer_du_lot a4 'confort-repris'
+      echo '  le confort est relu du profil de l'"'"'enfant.'
+    fi
+    taper_sur 'lecture.confort.fermer'
+    taper_sur 'lecture.fermer'
+  fi
+
+  # ---------------------------------------------------------------- une LEÇON
+  #
+  # Une leçon suit ses SECTIONS (`lesson.kind.*`), un texte est découpé par la
+  # base : deux chemins SQL, un seul écran. Si la Recette n'a pas de leçon
+  # publiée à ce niveau, on le dit plutôt que de prétendre l'avoir vue.
+  if [ -n "$une_lecon" ] && [ "$une_lecon" != "${un_texte:-}" ]; then
+    if ! centre_de 'cours' >/dev/null; then taper_sur 'lecture.fermer' || true; fi
+    lire_une_ressource "$une_lecon" non || exit 1
+    if centre_de 'lecture.section' >/dev/null 2>&1; then
+      echo '  la leçon porte l'"'"'étiquette de sa section.'
+    else
+      echo '  leçon sans étiquette de section (aucune section n'"'"'en porte).'
+    fi
+    capturer_du_lot a4 'lecteur-lecon'
+    taper_sur 'lecture.fermer'
+  else
+    echo '  aucune leçon publiée à ce niveau : le lecteur n'"'"'a été exercé que sur un texte.'
+  fi
 fi
 
 # LE RETOUR ARRIÈRE DEPUIS LA BIBLIOTHÈQUE RAMÈNE À L'ACCUEIL (ADR 0072) :
@@ -1281,6 +1379,46 @@ if ! centre_de 'parent.reglages' >/dev/null; then
   exit 1
 fi
 capturer_du_lot a2 'reglages'
+
+# LES LICENCES DES POLICES, DANS L'APPLICATION (lot A4).
+#
+# L'OFL demande que son texte accompagne la fonte « in each copy » : l'APK est
+# une copie. Un fichier dans le dépôt ne suffit donc pas, et c'est pour cela
+# que l'écran existe. La recette vérifie qu'il s'ouvre et qu'il affiche
+# vraiment un texte — un écran de licences vide serait pire qu'absent, il
+# laisserait croire que la mention est là.
+echo 'Licences des polices…'
+taper_sur 'parent.licences.ouvrir'
+if ! centre_de 'parent.licences' >/dev/null; then
+  capturer "$lot-echec-licences"
+  echo "L'écran des licences ne s'ouvre pas depuis les réglages." >&2
+  exit 1
+fi
+if ! centre_de 'parent.licence.fraunces' >/dev/null; then
+  capturer "$lot-echec-licence-vide"
+  echo "L'écran des licences n'affiche aucun texte de licence." >&2
+  exit 1
+fi
+capturer_du_lot a4 'licences'
+# LES QUATRE, ET PAS SEULEMENT LA PREMIÈRE : une licence fait quatre pages, donc
+# les suivantes sont hors de l'écran. On descend jusqu'à chacune — c'est
+# exactement le geste qu'un parent ferait pour les lire.
+for famille in lexend atkinsonhyperlegible opendyslexic; do
+  if ! faire_apparaitre "parent.licence.$famille"; then
+    capturer "$lot-echec-licence-$famille"
+    echo "L'écran des licences n'affiche pas le texte de « $famille »." >&2
+    exit 1
+  fi
+done
+capturer "$lot-licences-opendyslexic"
+echo '  les quatre licences sont affichées dans l'"'"'application.'
+adb shell input keyevent 4 >/dev/null
+sleep 2
+if ! centre_de 'parent.reglages' >/dev/null; then
+  capturer "$lot-echec-retour-licences"
+  echo "Le retour depuis les licences ne ramène pas aux réglages." >&2
+  exit 1
+fi
 
 # RECONNEXION AVANT LA SUPPRESSION — exigée par le SERVEUR, pas par le script.
 #

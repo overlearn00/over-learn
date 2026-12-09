@@ -57,6 +57,7 @@ private const val CLE_REGLAGES: String = "reglages"
 private const val CLE_CHANGER_LE_CODE: String = "code"
 private const val CLE_ABONNEMENT: String = "abonnement"
 private const val CLE_SUPPRESSION: String = "suppression"
+private const val CLE_LICENCES: String = "licences"
 
 /**
  * Une clé enregistrée redevient une page, avec la liste d'enfants À JOUR.
@@ -71,6 +72,7 @@ private fun pageDepuisLaCle(cle: String, enfants: List<ProfilEnfant>): PageParen
     CLE_CHANGER_LE_CODE -> PageParent.ChangerLeCode
     CLE_ABONNEMENT -> PageParent.Abonnement
     CLE_SUPPRESSION -> PageParent.Suppression
+    CLE_LICENCES -> PageParent.Licences
     else -> enfants.firstOrNull { it.id == cle }
         ?.let { PageParent.Modifier(it) }
         ?: PageParent.Liste
@@ -84,6 +86,7 @@ private sealed interface PageParent {
     data object ChangerLeCode : PageParent
     data object Abonnement : PageParent
     data object Suppression : PageParent
+    data object Licences : PageParent
 }
 
 /**
@@ -240,8 +243,11 @@ public fun EspaceParentComplet(
                             onTheme = onTheme,
                             onChangerLeCode = { clesDePages = clesDePages + CLE_CHANGER_LE_CODE },
                             onSupprimerLeCompte = { clesDePages = clesDePages + CLE_SUPPRESSION },
+                            onLicences = { clesDePages = clesDePages + CLE_LICENCES },
                             onDeconnexion = onSeDeconnecter,
                         )
+
+                        PageParent.Licences -> LicencesEcran()
 
                         PageParent.ChangerLeCode -> CodeParentalEcran(
                             formulaire = formulaire,

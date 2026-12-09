@@ -317,7 +317,12 @@ public data class LigneDeBibliotheque(
     val title: Map<String, String>? = null,
     val summary: Map<String, String>? = null,
     @SerialName("subject_code") val codeDeMatiere: String,
-    @SerialName("level_code") val codeDeNiveau: String,
+    // `resume_reading` NE REND PAS le niveau, et c'est normal : la reprise
+    // porte sur une ressource que cet enfant a déjà ouverte, donc à son
+    // niveau. Sans défaut ici, la bande « Reprendre » ne se décodait pas — et
+    // comme une reprise absente n'est pas une erreur affichée, elle aurait
+    // disparu en silence.
+    @SerialName("level_code") val codeDeNiveau: String = "",
     @SerialName("pages_total") val pagesEnTout: Int,
     @SerialName("pages_read") val pagesLues: Int = 0,
     @SerialName("last_page") val dernierePage: Int = 1,
@@ -351,18 +356,30 @@ public data class LigneDeBibliotheque(
 /**
  * Une page telle que `resource_pages` la rend. Le découpage est fait : ce
  * décodeur ne touche ni au corps ni au nombre de pages.
+ *
+ * `heading` ET `body` SONT DES CHAÎNES, PAS DES OBJETS PAR LANGUE, et c'est
+ * l'exception du projet : partout ailleurs un champ traduisible arrive en
+ * JSONB (`{"fr": "…"}`) et le client applique la cascade. Ici la cascade est
+ * déjà faite EN SQL — `coalesce(t.body ->> p_lang, t.body ->> 'fr')` — parce
+ * que le découpage en pages dépend de la langue : on ne peut pas découper
+ * d'abord et choisir la langue ensuite.
+ *
+ * Les avoir modélisés en `Map<String, String>` a fait échouer le décodage et
+ * l'écran a dit « Quelque chose n'a pas fonctionné » sur chaque ressource. Vu
+ * en recette le 2026-12-09 ; `LectureTest` décode maintenant la forme que la
+ * fonction rend vraiment.
  */
 @Serializable
 public data class LigneDePage(
-    val heading: Map<String, String>? = null,
-    val body: Map<String, String>? = null,
+    val heading: String? = null,
+    val body: String? = null,
     val kind: String? = null,
 ) {
     public fun localisee(locale: OverlearnLocale): PageDeRessource {
         val typo: (String) -> String = { applyTypography(it, locale) }
         return PageDeRessource(
-            titre = heading.dansLaLangue(locale).takeIf { it.isNotBlank() }?.let(typo),
-            corps = typo(body.dansLaLangue(locale)),
+            titre = heading?.takeIf { it.isNotBlank() }?.let(typo),
+            corps = typo(body.orEmpty()),
             genre = kind?.takeIf { it.isNotBlank() },
         )
     }
@@ -385,6 +402,16 @@ public data class LigneDeConfort(
     val letter: Double = 0.0,
     val rate: Double = 1.0,
     val font: String? = null,
+    /**
+     * LE THÈME EST DÉCLARÉ ET IGNORÉ, et c'est volontaire. La base le garde
+     * avec le reste du confort (ADR 0072 : le confort appartient au profil de
+     * l'enfant), mais sur Android le thème clair/sombre est un réglage du
+     * compte parent, posé une fois pour l'application. Le déclarer ici évite
+     * de dépendre de la tolérance aux clés inconnues du décodeur : une clé que
+     * la base rend et que le client ignore ne doit pas faire échouer une
+     * lecture.
+     */
+    val theme: String? = null,
 ) {
     public fun confort(): ConfortDeLecture = ConfortDeLecture(
         taille = size,

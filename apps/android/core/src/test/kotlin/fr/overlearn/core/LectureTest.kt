@@ -181,20 +181,61 @@ class LectureTest {
 
     @Test
     fun `une page de lecon porte l'etiquette de sa section`() {
+        // LA FORME EST CELLE QUE `resource_pages` REND VRAIMENT : des chaînes,
+        // pas des objets par langue. La cascade de langue est faite EN SQL,
+        // parce que le découpage en pages dépend de la langue. Ce test a été
+        // écrit sur la mauvaise forme, il passait, et l'écran affichait
+        // « Quelque chose n'a pas fonctionné » sur chaque ressource (recette du
+        // 2026-12-09).
         val page = json.decodeFromString<LigneDePage>(
-            """{"heading":{"fr":"La notion"},"body":{"fr":"Un corps."},"kind":"notion"}""",
+            """{"heading":"La notion","body":"Un corps.","kind":"notion"}""",
         ).localisee(OverlearnLocale.DEFAULT)
         assertEquals("La notion", page.titre)
+        assertEquals("Un corps.", page.corps)
         assertEquals("lesson.kind.notion", page.cleDuGenre)
     }
 
     @Test
     fun `une page de texte n'invente pas d'etiquette`() {
+        // Un texte découpé arrive exactement ainsi :
+        // `jsonb_build_object('heading', null, 'body', page.value)`.
         val page = json.decodeFromString<LigneDePage>(
-            """{"body":{"fr":"Un corps."}}""",
+            """{"heading":null,"body":"Un corps."}""",
         ).localisee(OverlearnLocale.DEFAULT)
         assertNull(page.titre)
         assertNull(page.cleDuGenre)
+        assertEquals("Un corps.", page.corps)
+    }
+
+    @Test
+    fun `une reprise se decode sans le niveau, que la base ne rend pas`() {
+        // `resume_reading` rend MOINS de colonnes que `child_library` : ni
+        // niveau, ni résumé, ni « terminée ». Les deux passent par le même
+        // décodeur, donc les colonnes absentes doivent avoir un défaut. Sans
+        // lui, la bande « Reprendre » disparaissait en silence — une reprise
+        // qui manque n'est pas une erreur affichée.
+        val entree = json.decodeFromString<LigneDeBibliotheque>(
+            """{"resource_type":"text","resource_id":"r1","slug":"au-marche",
+               "title":{"fr":"Au marché"},"subject_code":"francais",
+               "pages_total":3,"last_page":2,"pages_read":1}""",
+        ).localisee(OverlearnLocale.DEFAULT)
+        requireNotNull(entree)
+        assertEquals(2, entree.dernierePage)
+        assertEquals("", entree.codeDeNiveau)
+    }
+
+    @Test
+    fun `le confort se decode avec le theme que la base ajoute`() {
+        // `set_reading_preferences` rend SIX clés ; l'écran n'en emploie que
+        // cinq (le thème est un réglage du compte parent sur Android). La
+        // sixième ne doit pas faire échouer la lecture, et on ne s'en remet
+        // pas pour cela à la tolérance du décodeur.
+        val confort = json.decodeFromString<LigneDeConfort>(
+            """{"size":1.35,"line":2.0,"letter":0.04,"rate":1.1,
+               "font":"opendyslexic","theme":"dark"}""",
+        ).confort()
+        assertEquals(1.35, confort.taille)
+        assertEquals(PoliceDeLecture.OPENDYSLEXIC, confort.police)
     }
 
     // -----------------------------------------------------------------------
