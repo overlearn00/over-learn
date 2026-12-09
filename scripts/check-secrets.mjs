@@ -65,7 +65,7 @@
  * (52/62)^24, soit environ 3 pour 100 000 ; qu'il n'emploie qu'une seule casse,
  * moins de 10^-15. Autrement dit : une vraie clé qui ressemblerait à une
  * valeur d'épreuve n'arrivera pas, et si elle arrivait, GitHub la verrait de
- * son côté (voir ADR 0079). Le marché est bon dans ce sens-là — il serait
+ * son côté (voir ADR 0080). Le marché est bon dans ce sens-là — il serait
  * mauvais dans l'autre, parce qu'une barrière qui crie au loup est une barrière
  * morte.
  *
@@ -553,7 +553,7 @@ if (fautes.length > 0) {
       "ne suffit pas, il faut la RÉVOQUER chez son émetteur. Si c'est une valeur\n" +
       "d'épreuve, l'écrire en mots d'une seule casse (sb_secret_FAUSSE_VALEUR_D_EPREUVE,\n" +
       'sb_publishable_xxx) : la barrière les laisse passer par règle, pas par liste.\n' +
-      'Voir docs/adr/0079-un-secret-est-refuse-avant-le-commit.md.',
+      'Voir docs/adr/0080-un-secret-est-refuse-avant-le-commit.md.',
   );
   process.exit(1);
 }

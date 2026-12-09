@@ -15,7 +15,7 @@
 # est un bout de code que le dépôt fait tourner sur la machine de celui qui
 # clone, sans qu'il l'ait demandé. Sur un dépôt PUBLIC, c'est exactement la
 # forme d'attaque dont on se protège. Le branchement est donc une décision
-# d'Ibrahima, prise une fois, en une commande. Voir ADR 0079.
+# d'Ibrahima, prise une fois, en une commande. Voir ADR 0080.
 #
 # CE QU'IL NE GARANTIT PAS : `git commit --no-verify` le saute, et il n'existe
 # pas sur une machine qui ne l'a pas branché. C'est pour cela que la MÊME

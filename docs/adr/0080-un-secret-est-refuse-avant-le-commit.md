@@ -1,4 +1,4 @@
-# ADR 0079 — Un secret est refusé avant le commit, et re-refusé en CI
+# ADR 0080 — Un secret est refusé avant le commit, et re-refusé en CI
 
 **Date :** 2026-12-10 · **Statut :** accepté · **Phase :** après la bascule du dépôt en public
 
@@ -168,14 +168,37 @@ script ; en résumé :
 ## Mesure
 
 Sur le dépôt réel, sans aucune exception déclarée : **0 fausse alerte** sur
-1 622 fichiers suivis (908 lus, 714 binaires sautés), et 6 occurrences de valeur
-d'épreuve laissées passer **par règle de forme, pas par liste** — les trois plus
-courtes (`sb_publishable_xxx`, `_recette`, `_test`) n'arrivent même pas à la
-règle : le plancher de 16 caractères les écarte avant. La barrière a été
+1 626 fichiers suivis (912 lus, 714 binaires sautés), et 16 occurrences de
+valeur d'épreuve laissées passer **par règle de forme, pas par liste**. Dix de
+ces seize sont dans les fichiers de ce lot : le brief et cet ADR citent les
+valeurs d'épreuve pour les expliquer, et ils passent par la même règle que le
+code qu'ils décrivent — pas par une exclusion de chemin. Les trois plus courtes
+(`sb_publishable_xxx`, `_recette`, `_test`) n'arrivent même pas à la règle : le
+plancher de 16 caractères les écarte avant. La barrière a été
 falsifiée dans l'autre sens sur un dépôt jetable hors du projet : 14 refus, un
 par forme surveillée et un par famille de fichier interdit, chacun avec son
 fichier, sa ligne et son geste correctif. Les deux sens, comme l'exige
 l'[ADR 0078](0078-une-commande-qui-attend-ne-mesure-pas.md).
+
+### Le compte de fumée de `deploy.yml` ne déclenche rien, et pas par exemption
+
+La question a été posée explicitement par la session de tête, parce que
+`deploy.yml` manipule un mot de passe et un code parental pour le compte de
+fumée (ADR 0065), masqués par `::add-mask::`. Vérifié plutôt que supposé :
+**`deploy.yml` ne porte aucune forme de clé, pas une seule occurrence.**
+
+La raison est structurelle, et c'est elle qui compte : ce mot de passe et ce
+code sont **tirés de `/dev/urandom` à l'exécution** et n'existent que dans des
+variables de shell ; les clés du projet sont **lues à la demande par l'API
+Management** et n'existent que dans l'environnement du job. Cette barrière lit
+le CONTENU DES FICHIERS. Une valeur qui ne vit qu'à l'exécution lui est
+invisible par construction — elle n'a donc besoin d'aucune exception, et
+`EXCEPTIONS` reste vide.
+
+Les deux mécanismes ne se recouvrent pas, ils se complètent : `::add-mask::`
+empêche un secret ENGENDRÉ d'apparaître dans un journal public, cette barrière
+empêche un secret ÉCRIT d'entrer dans un fichier. Aucun des deux ne fait le
+travail de l'autre.
 
 Un détail de sécurité du rapport : **l'extrait affiché est tronqué à 12
 caractères et sa longueur annoncée.** Le journal d'une CI publique est lisible
