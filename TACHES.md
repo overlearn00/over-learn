@@ -9,21 +9,27 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
 
 ## En cours
 
-- [ ] **Le job `fumee` échoue sur `main`, trois exécutions de suite** (runs
-      48196294533 deux tentatives, 48201028952). `apps/web/e2e-fumee/fumee.spec.ts:193` :
-      le lien « Ajouter un enfant » est introuvable sur `/espace-parent/enfants`,
-      et le message de l'assertion accuse la limite de profils. **Ce n'est pas
-      la limite** : le compte de fumée est créé neuf à chaque exécution, et un
-      compte iOS éphémère créé par le même chemin affichait ce soir « 0 profil
-      sur 2 possibles » — `can_add_child` est donc vrai. La page n'était pas la
-      liste des enfants. Deux pistes non tranchées : la porte du code parental
-      (`openParentSpace` n'attend son titre que trois secondes, et un déploiement
-      Vercel froid peut être plus lent — l'aide rend alors la main en croyant la
-      page ouverte), ou une redirection de `requireOnboardedParent`. **Ce qu'il
-      faut pour trancher** : l'artefact `rapport-fumee` de l'exécution, qui
-      contient la copie de la page (`error-context.md`). Rien dans #41, #47 ni
-      #48 ne touche à `apps/web/` ni à `supabase/` : la cause est antérieure,
-      et le déploiement de #46 à 21 h 28 était vert.
+- [x] 2026-12-09 — **`fumee` était rouge depuis cinq exécutions, et le défaut
+      était dans le test** (PR #50, `7a2e732` ; exécution de recette
+      48208298873 **verte, `fumee` comprise**). Le message accusait la limite de
+      profils d'un compte qui venait d'être créé et n'avait aucun enfant.
+      **Rien de ce qui a été fusionné cette nuit ne touche le web** : entre
+      `89e4e4e` et `64f91cc`, `apps/web/` et `supabase/` ne bougent pas, seul le
+      jeton de couleur C4 change. La cause : `signIn` clique sur « Se
+      connecter » et rend la main aussitôt — il est partagé avec la suite
+      `e2e`, où des tests veulent rester sur `/connexion` pour y lire un refus,
+      donc il ne peut pas attendre une destination. L'instruction suivante est
+      un `goto`, qui abandonne la requête en vol ; `signInAction` est posté par
+      `useActionState`, donc un `fetch` que rien ne protège. Sans cookie de
+      session, la page demandée renvoie sur `/connexion` : ni titre « Code
+      parental », ni lien « Ajouter un enfant ». Les 28 secondes observées sont
+      exactement ce chemin. Trois changements, aucun code applicatif : attendre
+      d'avoir quitté `/connexion` ; un message d'échec qui **lit** l'adresse, le
+      titre, le compteur et l'alerte OL002, chacun avec son propre délai de deux
+      secondes pour ne pas manger celui du test ; et un ménage d'avant qui ne
+      rend plus la main en silence quand il n'a pas atteint la liste. **La
+      leçon** : un message d'échec qui affirme une cause qu'il n'a pas lue
+      envoie chercher le défaut là où il n'est pas — cinq exécutions durant.
 - [x] 2026-12-09 — **Seconde recette I2 sur simulateur, #41 fusionnée**
       (`95b3781`). Onze gestes sur onze, trois comptes éphémères tous effacés,
       suppression du compte depuis l'application éprouvée jusqu'à la cascade :
