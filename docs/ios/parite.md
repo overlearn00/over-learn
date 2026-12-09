@@ -870,11 +870,11 @@ problème est ailleurs et sans donner de geste à faire.
 
 Lu dans les sources du paquet, pas supposé :
 
-| Cas | Ce qui remonte | Où cela se décidait |
-| --- | --- | --- |
+| Cas                                    | Ce qui remonte                                                                                                          | Où cela se décidait                                                     |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
 | Mode avion, Wi-Fi perdu, délai dépassé | `URLError`, **non emballée** — `HTTPClient.send` ne la rattrape pas, `PostgrestBuilder.execute` la relance telle quelle | `else` final de `OverlearnRequestFailure(postgrest:)` → `error.generic` |
-| Refus du serveur (RLS, OL0xx) | `PostgrestError` avec son SQLSTATE | `OverlearnErrorKeys.rpc(code:)` → la bonne clé |
-| Réponse illisible | `DecodingError` | `error.generic` (notre faute, pas celle du parent) |
+| Refus du serveur (RLS, OL0xx)          | `PostgrestError` avec son SQLSTATE                                                                                      | `OverlearnErrorKeys.rpc(code:)` → la bonne clé                          |
+| Réponse illisible                      | `DecodingError`                                                                                                         | `error.generic` (notre faute, pas celle du parent)                      |
 
 La panne tombait donc dans le même seau que l'inconnu. Elle a maintenant sa
 branche, **avant** le fourre-tout et **après** `PostgrestError` : un refus
@@ -904,15 +904,15 @@ suite, et refaire devient un geste que l'enfant décide.
 
 Vérifié dans le code, et tenu par des épreuves :
 
-| Geste | Ce qu'il fait hors ligne | Pourquoi |
-| --- | --- | --- |
-| Tourner une page | **Fonctionne** | Les pages sont en mémoire (`OpenResource.pages`) ; noter la page est un effet de bord dont l'échec est avalé depuis I3 |
-| Régler le confort (taille, police dys, interligne) | **Fonctionne** | L'écran suit tout de suite, la base enregistre ensuite ; l'échec est avalé |
-| L'illustration | Reste absente, sans message | État `failed` du lot I8 : un échec n'empêche pas de lire le texte |
-| Revenir à la bibliothèque | La liste **déjà reçue** est toujours là | `entries` n'est affecté qu'en cas de succès ; la panne ne vide rien |
-| Ouvrir un autre texte | Message + bouton | Le texte n'est jamais arrivé ; c'est **ce texte** qu'on propose de redemander |
-| Recharger la bibliothèque | Message + bouton | C'est la bibliothèque qu'on propose de redemander |
-| L'accueil de l'enfant | Message + bouton | Tout ou rien : quatre appels dans un seul `run` |
+| Geste                                              | Ce qu'il fait hors ligne                | Pourquoi                                                                                                               |
+| -------------------------------------------------- | --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Tourner une page                                   | **Fonctionne**                          | Les pages sont en mémoire (`OpenResource.pages`) ; noter la page est un effet de bord dont l'échec est avalé depuis I3 |
+| Régler le confort (taille, police dys, interligne) | **Fonctionne**                          | L'écran suit tout de suite, la base enregistre ensuite ; l'échec est avalé                                             |
+| L'illustration                                     | Reste absente, sans message             | État `failed` du lot I8 : un échec n'empêche pas de lire le texte                                                      |
+| Revenir à la bibliothèque                          | La liste **déjà reçue** est toujours là | `entries` n'est affecté qu'en cas de succès ; la panne ne vide rien                                                    |
+| Ouvrir un autre texte                              | Message + bouton                        | Le texte n'est jamais arrivé ; c'est **ce texte** qu'on propose de redemander                                          |
+| Recharger la bibliothèque                          | Message + bouton                        | C'est la bibliothèque qu'on propose de redemander                                                                      |
+| L'accueil de l'enfant                              | Message + bouton                        | Tout ou rien : quatre appels dans un seul `run`                                                                        |
 
 Autrement dit : **une panne survenue en cours de lecture ne retire rien**. Elle
 ne peut que refuser d'apporter la suite.
