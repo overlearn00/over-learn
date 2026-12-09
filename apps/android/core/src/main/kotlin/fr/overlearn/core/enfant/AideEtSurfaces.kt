@@ -58,6 +58,12 @@ public enum class SurfaceEnfant {
     ACCUEIL,
     CHOIX_DE_MATIERE,
     SERIE,
+
+    /** La bibliothèque de l'onglet « Cours » : textes et leçons. */
+    COURS,
+
+    /** Une ressource ouverte, page après page. */
+    LECTURE,
     AIDE,
     ;
 
@@ -72,8 +78,15 @@ public enum class SurfaceEnfant {
             aideOuverte: Boolean,
             choixOuvert: Boolean,
             serieOuverte: Boolean = false,
+            coursOuverts: Boolean = false,
+            lectureOuverte: Boolean = false,
         ): SurfaceEnfant = when {
             aideOuverte -> AIDE
+            // LA LECTURE PASSE DEVANT LA BIBLIOTHÈQUE, parce qu'elle en vient :
+            // la liste reste ouverte DERRIÈRE la ressource, et le retour y
+            // ramène sans la relire.
+            lectureOuverte -> LECTURE
+            coursOuverts -> COURS
             serieOuverte -> SERIE
             choixOuvert -> CHOIX_DE_MATIERE
             else -> ACCUEIL
@@ -97,6 +110,15 @@ public enum class EffetDuRetour {
     /** Revenir à l'accueil de l'élève. */
     REVENIR_A_L_ACCUEIL,
 
+    /**
+     * Revenir à la bibliothèque.
+     *
+     * Depuis une ressource ouverte, le retour ramène à la LISTE et non à
+     * l'accueil : un enfant qui ferme un texte veut presque toujours en ouvrir
+     * un autre, et le renvoyer à l'accueil lui ferait refaire deux gestes.
+     */
+    REVENIR_AUX_COURS,
+
     /** Mettre la tâche en arrière-plan : il n'y a rien derrière l'accueil. */
     METTRE_EN_ARRIERE_PLAN,
     ;
@@ -104,8 +126,10 @@ public enum class EffetDuRetour {
     public companion object {
         public fun depuis(surface: SurfaceEnfant): EffetDuRetour = when (surface) {
             SurfaceEnfant.ACCUEIL -> METTRE_EN_ARRIERE_PLAN
+            SurfaceEnfant.LECTURE -> REVENIR_AUX_COURS
             SurfaceEnfant.CHOIX_DE_MATIERE,
             SurfaceEnfant.SERIE,
+            SurfaceEnfant.COURS,
             SurfaceEnfant.AIDE,
             -> REVENIR_A_L_ACCUEIL
         }

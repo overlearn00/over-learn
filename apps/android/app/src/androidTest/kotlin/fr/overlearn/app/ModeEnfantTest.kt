@@ -102,6 +102,7 @@ class ModeEnfantTest {
                 etat = EtatModeEnfant(chargement = false, cleDErreur = "error.generic"),
                 onEntrainement = {},
                 onCommencerLaSerie = {},
+                onCours = {},
                 onAide = { aideDemandee = true },
                 onSortir = {},
             )
@@ -127,7 +128,8 @@ class ModeEnfantTest {
                     ),
                     matieres = listOf(francais),
                 ),
-                onEntrainement = {}, onCommencerLaSerie = {}, onAide = {}, onSortir = {},
+                onEntrainement = {}, onCommencerLaSerie = {}, onCours = {},
+                onAide = {}, onSortir = {},
             )
         }
 
@@ -143,7 +145,8 @@ class ModeEnfantTest {
                     chargement = false,
                     exerciceDuJour = ExerciceDuJour(disponible = false),
                 ),
-                onEntrainement = {}, onCommencerLaSerie = {}, onAide = {}, onSortir = {},
+                onEntrainement = {}, onCommencerLaSerie = {}, onCours = {},
+                onAide = {}, onSortir = {},
             )
         }
 
@@ -167,6 +170,7 @@ class ModeEnfantTest {
                     matieres = listOf(francais),
                 ),
                 onEntrainement = {}, onCommencerLaSerie = { demandee = it },
+                onCours = {},
                 onAide = {}, onSortir = {},
             )
         }
@@ -306,7 +310,8 @@ class ModeEnfantTest {
                     ),
                     matieres = listOf(francais, anglais),
                 ),
-                onEntrainement = {}, onCommencerLaSerie = {}, onAide = {}, onSortir = {},
+                onEntrainement = {}, onCommencerLaSerie = {}, onCours = {},
+                onAide = {}, onSortir = {},
             )
         }
 

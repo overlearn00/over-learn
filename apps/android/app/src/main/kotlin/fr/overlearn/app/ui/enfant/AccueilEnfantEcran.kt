@@ -55,6 +55,8 @@ public fun AccueilEnfantEcran(
      * matières », elles, mènent bien au choix : là, rien n'est encore décidé.
      */
     onCommencerLaSerie: (codeDeMatiere: String?) -> Unit,
+    /** Ouvrir l'onglet « Cours » : la bibliothèque de textes et de leçons. */
+    onCours: () -> Unit,
     onAide: () -> Unit,
     onSortir: () -> Unit,
 ) {
@@ -92,6 +94,37 @@ public fun AccueilEnfantEcran(
             nomDeMatiere = etat::nomDeMatiere,
             onCommencer = onCommencerLaSerie,
         )
+
+        /*
+          L'ENTRÉE DES COURS EST UNE CARTE, PAS UN BOUTON CORAIL.
+
+          La charte ne tolère qu'un accent par écran, et sur l'accueil il
+          habille déjà « Commencer » : c'est l'exercice du jour qui fait
+          avancer. Lire un cours est une autre proposition, offerte et non
+          poussée — une seconde carte corail aurait mis les deux à égalité et
+          l'œil n'aurait plus su où aller.
+        */
+        Card(
+            onClick = onCours,
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = OverLearnSize.touchTarget)
+                .testTag(EtiquettesEnfant.COURS_OUVRIR),
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(OverLearnComponent.cardPadding),
+                verticalArrangement = Arrangement.spacedBy(OverLearnSpace.stackXs),
+            ) {
+                Text(
+                    text = texte("courses.title"),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                Text(
+                    text = texte("courses.intro"),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+        }
 
         if (etat.matieres.isNotEmpty()) {
             Text(

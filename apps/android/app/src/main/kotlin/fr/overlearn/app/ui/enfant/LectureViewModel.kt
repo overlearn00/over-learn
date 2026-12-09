@@ -1,0 +1,313 @@
+package fr.overlearn.app.ui.enfant
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import fr.overlearn.app.donnees.PasserelleEnfant
+import fr.overlearn.app.donnees.RefusDuServeur
+import fr.overlearn.core.enfant.ConfortDeLecture
+import fr.overlearn.core.enfant.EntreeDeBibliotheque
+import fr.overlearn.core.enfant.PageDeRessource
+import fr.overlearn.core.enfant.TypeDeRessource
+import fr.overlearn.core.i18n.OverlearnLocale
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+/**
+ * UNE RESSOURCE OUVERTE : ses pages, et celle qu'on lit.
+ *
+ * Les pages arrivent DÉJÀ DÉCOUPÉES et déjà traduites. `page` est un numéro
+ * d'AFFICHAGE, de 1 à `total` — le même numéro que celui enregistré, pour que
+ * « page 2 sur 3 » désigne le même passage sur le web, sur iOS et ici.
+ */
+public data class RessourceOuverte(
+    val entree: EntreeDeBibliotheque,
+    val pages: List<PageDeRessource>,
+    val page: Int,
+    /**
+     * Les pages déjà notées PENDANT CETTE VISITE. On ne réécrit pas la même
+     * page à chaque aller-retour ; la base, elle, garde le compte.
+     */
+    val notees: Set<Int> = emptySet(),
+) {
+    val total: Int get() = maxOf(pages.size, 1)
+    val courante: PageDeRessource? get() = pages.getOrNull(page - 1)
+    val premiere: Boolean get() = page <= 1
+    val derniere: Boolean get() = page >= total
+}
+
+/**
+ * L'ÉTAT DE L'ONGLET « COURS ».
+ *
+ * `bibliothequeLue` existe pour une raison précise : tant que la liste n'a pas
+ * été lue une première fois, l'écran ATTEND au lieu d'annoncer « rien pour ton
+ * niveau ». Annoncer le vide pendant un chargement, c'est mentir à un enfant
+ * une seconde sur deux.
+ */
+public data class EtatDeLecture(
+    val entrees: List<EntreeDeBibliotheque> = emptyList(),
+    val aReprendre: List<EntreeDeBibliotheque> = emptyList(),
+    val filtreDeType: TypeDeRessource? = null,
+    val filtreDeMatiere: String? = null,
+    val bibliothequeLue: Boolean = false,
+    val ouverte: RessourceOuverte? = null,
+    val confort: ConfortDeLecture = ConfortDeLecture.DEFAUT,
+    val reglagesOuverts: Boolean = false,
+    val cleDErreur: String? = null,
+    val enCoursDAppel: Boolean = false,
+)
+
+/**
+ * LA LECTURE — et elle ne conclut rien non plus.
+ *
+ * CE QU'ELLE NE FAIT PAS, parce que la base le fait : elle ne découpe aucun
+ * texte en pages, ne compte pas les pages lues, ne borne aucun réglage de
+ * confort, ne trie ni ne filtre la bibliothèque sur l'appareil.
+ *
+ * CE QU'ELLE FAIT, et qui est de la présentation : la page affichée, le repli
+ * sur les défauts quand rien n'est enregistré, et le fait de ne noter une page
+ * qu'UNE FOIS par visite.
+ */
+public class LectureViewModel(
+    private val passerelle: PasserelleEnfant,
+    private val idDeLEnfant: String,
+    private val locale: OverlearnLocale,
+) : ViewModel() {
+
+    private val _etat = MutableStateFlow(EtatDeLecture())
+    public val etat: StateFlow<EtatDeLecture> = _etat.asStateFlow()
+
+    /**
+     * OUVRIR L'ONGLET : la liste, les lectures à reprendre, et le confort.
+     *
+     * Les trois lectures partent ensemble, et un échec du confort N'EMPORTE PAS
+     * la bibliothèque : un confort perdu laisse les défauts et l'écran reste
+     * lisible, parce que c'est une préférence, pas le contenu.
+     */
+    public fun ouvrir() {
+        viewModelScope.launch {
+            val confort = async { confortOuDefaut() }
+            val reprises = async { reprisesOuRien() }
+            lireLaBibliotheque()
+            _etat.update { it.copy(confort = confort.await(), aReprendre = reprises.await()) }
+        }
+    }
+
+    /**
+     * CHANGER DE FILTRE RELIT LA BIBLIOTHÈQUE : la base refiltre. L'appareil ne
+     * garde pas une liste entière pour en cacher une partie — ce serait filtrer
+     * deux fois, une fois bien et une fois autrement.
+     */
+    public fun filtrer(type: TypeDeRessource?, codeDeMatiere: String?) {
+        _etat.update { it.copy(filtreDeType = type, filtreDeMatiere = codeDeMatiere) }
+        viewModelScope.launch { lireLaBibliotheque() }
+    }
+
+    private suspend fun lireLaBibliotheque() {
+        val etat = _etat.value
+        appel {
+            val entrees = passerelle.bibliotheque(
+                idDeLEnfant = idDeLEnfant,
+                type = etat.filtreDeType,
+                codeDeMatiere = etat.filtreDeMatiere,
+                locale = locale,
+            )
+            _etat.update { it.copy(entrees = entrees, bibliothequeLue = true) }
+        }
+    }
+
+    /**
+     * OUVRIR UNE RESSOURCE, LÀ OÙ L'ENFANT S'ÉTAIT ARRÊTÉ.
+     *
+     * La page de reprise est `last_page`, et elle vient de la base : un numéro
+     * gardé sur l'appareil ne suivrait pas l'enfant d'un écran à l'autre, et
+     * c'est précisément ce qu'une famille attend d'un compte.
+     *
+     * Le dernier geste est de NOTER la page affichée : elle est lue dès qu'elle
+     * est à l'écran.
+     */
+    public fun ouvrirLaRessource(entree: EntreeDeBibliotheque) {
+        viewModelScope.launch {
+            val ouverte = appel {
+                val pages = passerelle.pages(entree.type, entree.idDeLaRessource, locale)
+                // Une ressource sans page n'est pas lisible : on le dit, au
+                // lieu d'ouvrir un écran vide avec « Page 1 sur 1 ».
+                if (pages.isEmpty()) {
+                    _etat.update { it.copy(cleDErreur = "error.notFound") }
+                    return@appel
+                }
+                val depart = entree.dernierePage.coerceIn(1, pages.size)
+                _etat.update {
+                    it.copy(ouverte = RessourceOuverte(entree, pages, depart))
+                }
+            }
+            if (ouverte) noterLaPage()
+        }
+    }
+
+    /** Fermer le lecteur. La bibliothèque est RELUE : l'avancement a bougé. */
+    public fun fermerLaRessource() {
+        _etat.update { it.copy(ouverte = null, reglagesOuverts = false) }
+        viewModelScope.launch { lireLaBibliotheque() }
+    }
+
+    /**
+     * Tourner la page. Le numéro est RAMENÉ dans les bornes de la ressource :
+     * c'est un geste d'affichage, et la base refuserait de toute façon une page
+     * qui n'existe pas.
+     */
+    public fun allerALaPage(page: Int) {
+        val ouverte = _etat.value.ouverte ?: return
+        val voulue = page.coerceIn(1, ouverte.total)
+        if (voulue == ouverte.page) return
+        _etat.update { it.copy(ouverte = ouverte.copy(page = voulue)) }
+        viewModelScope.launch { noterLaPage() }
+    }
+
+    public fun pageSuivante() {
+        _etat.value.ouverte?.let { allerALaPage(it.page + 1) }
+    }
+
+    public fun pagePrecedente() {
+        _etat.value.ouverte?.let { allerALaPage(it.page - 1) }
+    }
+
+    /**
+     * NOTER LA PAGE AFFICHÉE — une fois par page et par visite.
+     *
+     * L'ÉCHEC EST AVALÉ, et c'est le raisonnement du web repris tel quel :
+     * noter une page est un effet de bord de la lecture, pas le but de
+     * l'enfant. Une barre d'avancement qui ne bouge pas est un petit défaut ;
+     * une erreur au milieu d'un texte est une interruption. La base garde le
+     * compte qu'elle a.
+     */
+    private suspend fun noterLaPage() {
+        val ouverte = _etat.value.ouverte ?: return
+        if (ouverte.page in ouverte.notees) return
+        _etat.update { it.copy(ouverte = ouverte.copy(notees = ouverte.notees + ouverte.page)) }
+        try {
+            passerelle.noterLaPage(
+                idDeLEnfant = idDeLEnfant,
+                type = ouverte.entree.type,
+                idDeLaRessource = ouverte.entree.idDeLaRessource,
+                page = ouverte.page,
+                locale = locale,
+            )
+        } catch (annulation: CancellationException) {
+            throw annulation
+        } catch (ignore: RefusDuServeur) {
+            // Volontairement muet : voir l'en-tête de cette fonction.
+        }
+    }
+
+    // ------------------------------------------------------------- le confort
+
+    public fun ouvrirLesReglages() {
+        _etat.update { it.copy(reglagesOuverts = true) }
+    }
+
+    public fun fermerLesReglages() {
+        _etat.update { it.copy(reglagesOuverts = false) }
+    }
+
+    /**
+     * RÉGLER LE CONFORT : l'écran suit tout de suite, la base tranche ensuite.
+     *
+     * L'affichage n'attend pas le réseau — un enfant qui agrandit le texte doit
+     * le voir grandir. Puis `set_reading_preferences` rend CE QU'ELLE A RETENU,
+     * et c'est cette valeur-là que l'écran garde : si la demande sortait des
+     * bornes, l'enfant voit où elle s'arrête, sans qu'une seule borne soit
+     * écrite ici.
+     *
+     * Un enregistrement perdu ne pose pas d'erreur au milieu d'une lecture : le
+     * réglage vaut pour cette séance, et la base le reprendra au prochain
+     * geste.
+     */
+    public fun appliquerLeConfort(confort: ConfortDeLecture) {
+        _etat.update { it.copy(confort = confort) }
+        viewModelScope.launch {
+            try {
+                passerelle.enregistrerLeConfort(idDeLEnfant, confort)?.let { retenu ->
+                    _etat.update { it.copy(confort = retenu) }
+                }
+            } catch (annulation: CancellationException) {
+                throw annulation
+            } catch (ignore: RefusDuServeur) {
+                // Muet, comme l'avancement : voir `noterLaPage`.
+            }
+        }
+    }
+
+    public fun plusGrand(): Unit = appliquerLeConfort(_etat.value.confort.plusGrand())
+
+    public fun plusPetit(): Unit = appliquerLeConfort(_etat.value.confort.plusPetit())
+
+    public fun interligne(pas: Double): Unit =
+        appliquerLeConfort(_etat.value.confort.avecInterligne(pas))
+
+    public fun lettres(pas: Double): Unit =
+        appliquerLeConfort(_etat.value.confort.avecLettres(pas))
+
+    public fun vitesse(pas: Double): Unit =
+        appliquerLeConfort(_etat.value.confort.avecVitesse(pas))
+
+    public fun basculerLaPoliceDys(): Unit =
+        appliquerLeConfort(_etat.value.confort.policeBasculee())
+
+    // ------------------------------------------------------------- mécanique
+
+    private suspend fun confortOuDefaut(): ConfortDeLecture =
+        try {
+            passerelle.confortDeLecture(idDeLEnfant)
+        } catch (annulation: CancellationException) {
+            throw annulation
+        } catch (ignore: RefusDuServeur) {
+            ConfortDeLecture.DEFAUT
+        }
+
+    /**
+     * Les lectures à reprendre sont un CONFORT, pas le contenu : si
+     * `resume_reading` refuse, la bibliothèque reste entière et l'enfant y
+     * retrouve ses textes. On ne pose donc pas d'erreur pour ça.
+     */
+    private suspend fun reprisesOuRien(): List<EntreeDeBibliotheque> =
+        try {
+            passerelle.reprendreLaLecture(idDeLEnfant, locale)
+        } catch (annulation: CancellationException) {
+            throw annulation
+        } catch (ignore: RefusDuServeur) {
+            emptyList()
+        }
+
+    /** Même forme que `SerieViewModel`, et pour les mêmes raisons. */
+    private suspend fun appel(bloc: suspend () -> Unit): Boolean {
+        _etat.update { it.copy(enCoursDAppel = true) }
+        return try {
+            bloc()
+            _etat.update { it.copy(cleDErreur = null, enCoursDAppel = false) }
+            true
+        } catch (annulation: CancellationException) {
+            throw annulation
+        } catch (refus: RefusDuServeur) {
+            _etat.update { it.copy(cleDErreur = refus.cle, enCoursDAppel = false) }
+            false
+        }
+    }
+
+    public companion object {
+        public fun fabrique(
+            passerelle: PasserelleEnfant,
+            idDeLEnfant: String,
+            locale: OverlearnLocale,
+        ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
+            @Suppress("UNCHECKED_CAST")
+            override fun <T : ViewModel> create(modelClass: Class<T>): T =
+                LectureViewModel(passerelle, idDeLEnfant, locale) as T
+        }
+    }
+}

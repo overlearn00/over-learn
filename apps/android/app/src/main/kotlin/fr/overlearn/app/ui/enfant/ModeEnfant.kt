@@ -110,7 +110,26 @@ public fun ModeEnfantComplet(
         serieOuverte = true
     }
 
-    val surface = SurfaceEnfant.depuis(aideOuverte, etat.choixOuvert, serieOuverte)
+    /*
+      L'ONGLET « COURS », ET LA RESSOURCE OUVERTE PAR SON IDENTIFIANT.
+
+      Même raisonnement que pour la série, et né du même défaut : une
+      recréation de l'activité (thème sombre, rotation, retour après que le
+      système a tué l'application) recompose l'écran à neuf alors que le modèle
+      survit. On retient donc l'identifiant composé de la ressource — et le
+      lecteur la ROUVRE, à la page que la base garde (`last_page`), au lieu de
+      renvoyer l'enfant à la bibliothèque.
+    */
+    var coursOuverts by rememberSaveable { mutableStateOf(false) }
+    var idDeLaRessource by rememberSaveable { mutableStateOf<String?>(null) }
+
+    val surface = SurfaceEnfant.depuis(
+        aideOuverte = aideOuverte,
+        choixOuvert = etat.choixOuvert,
+        serieOuverte = serieOuverte,
+        coursOuverts = coursOuverts,
+        lectureOuverte = coursOuverts && idDeLaRessource != null,
+    )
     val activite = LocalContext.current as? Activity
 
     if (porteDuCode) {
@@ -138,6 +157,10 @@ public fun ModeEnfantComplet(
 
     BackHandler {
         when (EffetDuRetour.depuis(surface)) {
+            // Fermer la ressource, PAS l'onglet : l'enfant revient à sa
+            // bibliothèque, où il en ouvrira peut-être une autre.
+            EffetDuRetour.REVENIR_AUX_COURS -> { idDeLaRessource = null }
+
             EffetDuRetour.REVENIR_A_L_ACCUEIL -> {
                 aideOuverte = false
                 // Quitter une série la REFERME : une série laissée ouverte
@@ -147,6 +170,8 @@ public fun ModeEnfantComplet(
                     serieOuverte = false
                     idDeLaSerie = null
                 }
+                coursOuverts = false
+                idDeLaRessource = null
                 modele.fermerLeChoix()
             }
             // `moveTaskToBack(true)` et non `finish()` : voir l'en-tête.
@@ -156,6 +181,19 @@ public fun ModeEnfantComplet(
 
     when (surface) {
         SurfaceEnfant.AIDE -> AideEcran(onFermer = { aideOuverte = false })
+
+        SurfaceEnfant.COURS,
+        SurfaceEnfant.LECTURE,
+        -> LectureComplete(
+            passerelle = passerelle,
+            idDeLEnfant = enfant.id,
+            locale = OverlearnLocale.resolve(langue),
+            matieres = etat.matieres.map { it.code },
+            nomDeMatiere = etat::nomDeMatiere,
+            idDeLaRessource = idDeLaRessource,
+            onRessource = { id -> idDeLaRessource = id },
+            onFermerLesCours = { coursOuverts = false; idDeLaRessource = null },
+        )
 
         SurfaceEnfant.SERIE -> SerieComplete(
             passerelle = passerelle,
@@ -179,8 +217,98 @@ public fun ModeEnfantComplet(
             etat = etat,
             onEntrainement = modele::ouvrirLeChoix,
             onCommencerLaSerie = { matiere -> demanderUneSerie("practice", matiere) },
+            onCours = { coursOuverts = true; idDeLaRessource = null },
             onAide = { aideOuverte = true },
             onSortir = { porteDuCode = true },
+        )
+    }
+}
+
+/**
+ * L'ONGLET « COURS » EN ENTIER : la bibliothèque, le lecteur, les réglages.
+ *
+ * LE MODÈLE EST ICI ET PAS DANS `ModeEnfantComplet`, pour qu'il meure avec
+ * l'onglet : garder une bibliothèque lue en mémoire pendant une série
+ * afficherait, au retour, un avancement d'avant la lecture.
+ *
+ * LA RESSOURCE EST ROUVERTE APRÈS UNE RECRÉATION D'ACTIVITÉ. `idDeLaRessource`
+ * survit (il est `rememberSaveable` chez l'appelant) ; l'état du modèle, lui,
+ * disparaît si le système a tué l'application. On rouvre donc dès que la liste
+ * est relue, à la page que la base garde — c'est le défaut corrigé en A3b sur
+ * la série, repris ici avant qu'il ne se reproduise.
+ */
+@Composable
+private fun LectureComplete(
+    passerelle: PasserelleEnfant,
+    idDeLEnfant: String,
+    locale: OverlearnLocale,
+    matieres: List<String>,
+    nomDeMatiere: (String?) -> String,
+    idDeLaRessource: String?,
+    onRessource: (String?) -> Unit,
+    onFermerLesCours: () -> Unit,
+) {
+    val modele: LectureViewModel = viewModel(
+        factory = LectureViewModel.fabrique(passerelle, idDeLEnfant, locale),
+    )
+    val etat by modele.etat.collectAsStateWithLifecycle()
+
+    LaunchedEffect(Unit) { modele.ouvrir() }
+
+    // L'identifiant remonte à l'appelant : c'est lui qui décide de la surface,
+    // et donc de ce que fait le retour arrière.
+    val idEnCours = etat.ouverte?.entree?.id
+    LaunchedEffect(idEnCours) { if (idEnCours != null) onRessource(idEnCours) }
+
+    // La reprise après recréation : la ressource retenue, retrouvée dans la
+    // liste que la base vient de rendre.
+    LaunchedEffect(etat.bibliothequeLue, idDeLaRessource) {
+        if (idDeLaRessource != null && etat.ouverte == null && etat.bibliothequeLue) {
+            val entree = (etat.aReprendre + etat.entrees).firstOrNull { it.id == idDeLaRessource }
+            if (entree != null) {
+                modele.ouvrirLaRessource(entree)
+            } else {
+                // La ressource a été dépubliée entre-temps : on revient à la
+                // bibliothèque plutôt que d'ouvrir un lecteur vide.
+                onRessource(null)
+            }
+        }
+    }
+
+    when {
+        etat.reglagesOuverts && etat.ouverte != null -> ReglagesDeLectureEcran(
+            confort = etat.confort,
+            onPlusGrand = modele::plusGrand,
+            onPlusPetit = modele::plusPetit,
+            onInterligne = modele::interligne,
+            onLettres = modele::lettres,
+            onVitesse = modele::vitesse,
+            onPoliceDys = modele::basculerLaPoliceDys,
+            onFermer = modele::fermerLesReglages,
+        )
+
+        etat.ouverte != null -> LecteurEcran(
+            etat = etat,
+            onPagePrecedente = modele::pagePrecedente,
+            onPageSuivante = modele::pageSuivante,
+            // LA VOIX N'EST PAS DE CE LOT : toucher un mot ne lit rien pour
+            // l'instant. Le rendu mot à mot et les rangs sont là, le moteur de
+            // synthèse viendra avec son propre lot.
+            onMot = {},
+            onReglages = modele::ouvrirLesReglages,
+            onFermer = {
+                modele.fermerLaRessource()
+                onRessource(null)
+            },
+        )
+
+        else -> CoursEcran(
+            etat = etat,
+            nomDeMatiere = nomDeMatiere,
+            matieres = matieres,
+            onFiltrer = modele::filtrer,
+            onOuvrir = modele::ouvrirLaRessource,
+            onFermer = onFermerLesCours,
         )
     }
 }

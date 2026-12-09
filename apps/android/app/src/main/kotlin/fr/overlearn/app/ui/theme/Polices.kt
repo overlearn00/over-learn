@@ -69,6 +69,33 @@ private fun lexend(graisse: FontWeight): Font = Font(
 )
 
 /**
+ * LES DEUX POLICES DE CONFORT DE LECTURE (ADR 0034), ET ELLES NE SONT PAS
+ * VARIABLES.
+ *
+ * Atkinson Hyperlegible et OpenDyslexic arrivent en deux fichiers — régulier et
+ * gras —, donc pas d'axe à régler : c'est la graisse du fichier qui compte, et
+ * Compose choisit le bon. Aucune des deux n'est présentée comme un remède :
+ * il n'existe pas de police qui soigne la dyslexie, et ce qui aide, c'est de
+ * pouvoir essayer.
+ *
+ * Elles n'écrivent QUE le corps d'un texte de lecture, jamais l'interface. Les
+ * signes qui leur manquent (Ÿ et l'espace fine insécable pour Atkinson,
+ * l'insécable ordinaire pour OpenDyslexic) sont rendus par Android avec le
+ * glyphe de la police système, caractère par caractère :
+ * `scripts/polices-android.py` les ÉCRIT à la conversion plutôt que de les
+ * laisser découvrir à l'écran.
+ */
+private val FamilleAtkinson: FontFamily = FontFamily(
+    Font(R.font.overlearn_atkinson, weight = FontWeight.Normal),
+    Font(R.font.overlearn_atkinson_bold, weight = FontWeight.Bold),
+)
+
+private val FamilleOpenDyslexic: FontFamily = FontFamily(
+    Font(R.font.overlearn_opendyslexic, weight = FontWeight.Normal),
+    Font(R.font.overlearn_opendyslexic_bold, weight = FontWeight.Bold),
+)
+
+/**
  * Lexend : une seule famille pour toute l'interface, avec les trois graisses de
  * la charte. Lexend n'a pas d'axe optique — rien à faire suivre.
  */
@@ -99,11 +126,8 @@ public fun familleDe(token: OverLearnFontFamily): FontFamily = when (token) {
     OverLearnFontFamily.FRAUNCES -> familleFraunces(OverLearnTypography.textTitle.sp)
     // Celle-ci est bien la bonne : le token DIT « monospace du système ».
     OverLearnFontFamily.SYSTEMMONOSPACED -> FontFamily.Monospace
-    // DETTE ÉCRITE : les deux polices de confort de lecture (ADR 0034) sont
-    // dans le dépôt en WOFF2 et se convertiraient de la même façon. Elles ne
-    // servent qu'aux réglages de lecture, qui n'existent pas encore sur
-    // Android — les embarquer aujourd'hui, ce serait 230 Kio d'APK pour un
-    // écran qui n'est pas écrit. À faire avec cet écran.
-    OverLearnFontFamily.ATKINSON -> FamilleLexend
-    OverLearnFontFamily.OPENDYSLEXIC -> FamilleLexend
+    // La dette écrite en A1 est payée avec l'écran qui l'emploie (lot A4) :
+    // les deux polices de confort sont embarquées.
+    OverLearnFontFamily.ATKINSON -> FamilleAtkinson
+    OverLearnFontFamily.OPENDYSLEXIC -> FamilleOpenDyslexic
 }
