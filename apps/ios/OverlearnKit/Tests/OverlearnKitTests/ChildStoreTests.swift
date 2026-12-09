@@ -37,13 +37,17 @@ private final class FakeChildGateway: ChildGateway, @unchecked Sendable {
     var sessionValue: AttemptSession? = AttemptSession(
         id: "serie-1", childId: "enfant-1", kind: .practice, subjectCode: "francais",
         levelCode: "cm1")
-    var stateValue = AttemptSessionState(maxTries: 2, items: [])
+    var stateValue = FakeSeriesState()
     var settledAnswerValue: String?
     var metricsValue = ChildMetrics(
         bySubject: [:], exercisesAttempted: 2, solved: 2)
     var outcomeValue = AttemptOutcome(
         isCorrect: true, triesLeft: 1, outcome: "answered", autoSkipped: false)
     var startedSessionId = "serie-1"
+    /// Pour forcer la question que la BASE désigne, même si ce n'est pas la
+    /// première non réglée : c'est elle qui décide, pas l'app.
+    var currentOverride: String?
+    var lastSeriesLocale: OverlearnLocale?
 
     // ----------------------------------------------------- de quoi faire échouer
     var failure: OverlearnRequestFailure?
@@ -99,10 +103,38 @@ private final class FakeChildGateway: ChildGateway, @unchecked Sendable {
         try check()
         return sessionValue
     }
-    func sessionState(id: String) async throws -> AttemptSessionState {
+    /**
+     LA SÉRIE, COMME `practice_session_view` LA REND.
+
+     L'imitation conclut — réglée, en cours — parce que c'est la BASE qui
+     conclut depuis la migration `20261209120000`. Si cette fausse passerelle
+     se contentait de rendre des faits, les épreuves du modèle vérifieraient une
+     dérivation que le modèle ne fait plus.
+     */
+    func practiceSeries(id: String, locale: OverlearnLocale) async throws -> PracticeSeries {
         try check()
         stateCalls += 1
-        return stateValue
+        let maxTries = stateValue.maxTries
+        let items = exercisesValue.map { exercise -> PracticeItem in
+            let etat = stateValue.items.first { $0.exerciseId == exercise.id }
+            let tries = etat?.tries ?? 0
+            let correct = etat?.correct ?? false
+            let skipped = etat?.skipped ?? false
+            return PracticeItem(
+                exercise: exercise, tries: tries, correct: correct, skipped: skipped,
+                settled: correct || skipped || tries >= maxTries)
+        }
+        let session =
+            sessionValue
+            ?? AttemptSession(
+                id: id, childId: "enfant-1", kind: .practice, subjectCode: "francais",
+                levelCode: "cm1")
+        lastSeriesLocale = locale
+        let current =
+            currentOverride ?? (session.hasEnded ? nil : items.first { !$0.settled }?.exercise.id)
+        return PracticeSeries(
+            session: session, maxTries: maxTries, items: items,
+            settledCount: items.filter(\.settled).count, currentExerciseId: current)
     }
     func settledAnswer(sessionId: String, exerciseId: String) async throws -> String? {
         try check()
@@ -136,6 +168,22 @@ private final class FakeChildGateway: ChildGateway, @unchecked Sendable {
     }
 }
 
+/// Ce qu'une question porte en base, tel que l'imitation le décrit. Ce n'est
+/// PAS un modèle de l'app : plus aucun écran ne lit l'état brut d'une série.
+struct FakeItem: Sendable {
+    let exerciseId: String
+    var tries = 0
+    var correct = false
+    var skipped = false
+}
+
+/// L'état d'une série du point de vue du serveur imité : le plafond d'essais
+/// d'`app_settings`, et ce qui a été répondu.
+struct FakeSeriesState: Sendable {
+    var maxTries = 2
+    var items: [FakeItem] = []
+}
+
 @MainActor
 @Suite("Modèle du mode enfant")
 struct ChildStoreTests {
@@ -147,11 +195,10 @@ struct ChildStoreTests {
         ChildStore(gateway: gateway, child: child, locale: .fr, clock: clock)
     }
 
-    /// Un état de série où une question porte déjà des essais.
-    private func state(
-        _ maxTries: Int = 2, _ items: [AttemptItemState] = []
-    ) -> AttemptSessionState {
-        AttemptSessionState(maxTries: maxTries, items: items)
+    /// Ce que la base aurait à conclure : des essais sur une question, et le
+    /// plafond en vigueur.
+    private func state(_ maxTries: Int = 2, _ items: [FakeItem] = []) -> FakeSeriesState {
+        FakeSeriesState(maxTries: maxTries, items: items)
     }
 
     // --------------------------------------------------------------- l'accueil
@@ -200,21 +247,32 @@ struct ChildStoreTests {
         #expect(gateway.lastStart?.childId == "enfant-1")
         #expect(gateway.lastStart?.kind == .practice)
         #expect(gateway.lastStart?.subjectCode == "francais")
-        // Le niveau n'est pas un paramètre de l'appel : OL069 refuserait un
-        // désaccord, et le client n'a rien à proposer.
-        #expect(gateway.lastExercisesQuery?.levelCode == "cm1")
+        // Le niveau n'est PAS un paramètre : ni de l'ouverture, ni de la
+        // lecture. `start_attempt_session` le lit chez l'enfant (OL069 refuse
+        // un désaccord), et `practice_session_view` le lit sur la série.
+        #expect(gateway.lastExercisesQuery == nil)
     }
 
-    @Test("le filtre de type est posé côté SERVEUR, et dépend du genre de la série")
-    func typesGoToTheServer() async {
+    @Test("ouvrir une série ne demande PAS la liste des questions : la vue la porte")
+    func openSeriesAsksTheViewOnly() async {
+        /*
+          LE TEST QUI TIENT LE LOT « LA SÉRIE SE LIT PAR UNE FONCTION ».
+
+          Avant, ouvrir une série faisait trois lectures et un filtre de type
+          calculé ici : `kind == .placement` donnait `[.positioning]`. Ce filtre
+          est dans la fonction SQL. Si une prochaine version revient interroger
+          `exercises` pour construire la série, ce test tombe — c'est exactement
+          ce qu'il garde.
+        */
         let gateway = FakeChildGateway()
         gateway.sessionValue = AttemptSession(
             id: "serie-1", childId: "enfant-1", kind: .placement, subjectCode: nil,
             levelCode: "cm1")
         let store = store(gateway)
         await store.openSeries(id: "serie-1")
-        #expect(gateway.lastExercisesQuery?.types == [.positioning])
-        #expect(gateway.lastExercisesQuery?.subjectCode == nil)
+        #expect(gateway.stateCalls == 1)
+        #expect(gateway.lastExercisesQuery == nil)
+        #expect(store.series?.session.kind == .placement)
     }
 
     @Test("OL010 : le profil a disparu, et c'est une navigation, pas un message d'exercice")
@@ -228,20 +286,73 @@ struct ChildStoreTests {
         #expect(store.stage == nil)
     }
 
-    @Test("une série introuvable échoue, et ne montre pas une série vide")
-    func missingSessionFails() async {
+    @Test("une série devinée est « introuvable », et ne fait pas sortir du profil")
+    func guessedSessionIsNotFound() async {
+        /*
+          La fonction refuse par OL010 la série d'une autre famille comme une
+          série inexistante — on ne distingue pas les deux, et c'est voulu. Mais
+          `childIsGone` lit ce même code pour renvoyer à « qui joue ? » : sans
+          traduction, une série devinée aurait éjecté l'enfant de son profil.
+        */
         let gateway = FakeChildGateway()
-        gateway.sessionValue = nil
+        gateway.failure = OverlearnRequestFailure(errorKey: "error.OL010")
         let store = store(gateway)
         await store.openSeries(id: "serie-devinee")
         #expect(store.stage == .failed("error.notFound"))
         #expect(store.series == nil)
     }
 
+    @Test("la question posée est celle que la BASE désigne, pas la première non réglée")
+    func questionFollowsTheServer() async {
+        /*
+          La base désigne la deuxième question alors que la première n'est pas
+          réglée. L'app suit. Avant ce lot, elle aurait « corrigé » le serveur
+          en reprenant la première — et le jour où la fonction SQL choisira
+          autrement (une reprise, une révision, un ordre), aucun client n'aura
+          à bouger.
+        */
+        let gateway = FakeChildGateway()
+        gateway.currentOverride = "ex-2"
+        let store = store(gateway)
+        await store.openSeries(id: "serie-1")
+        #expect(store.stage == .question(gateway.exercisesValue[1], triesLeft: nil))
+    }
+
+    @Test("la série est relue EN ENTIER après une réponse, les questions comprises")
+    func reloadReadsQuestionsToo() async {
+        /*
+          Une question dépubliée pendant la série sort de la liste que la
+          fonction rend. L'app doit la voir sortir : avant, les questions
+          étaient gardées de la première lecture et seul l'état était relu, donc
+          l'enfant pouvait rester devant une question qu'Aïda venait de retirer
+          jusqu'à ce que `record_attempt` la saute pour lui.
+        */
+        let gateway = FakeChildGateway()
+        let store = store(gateway)
+        await store.openSeries(id: "serie-1")
+        #expect(store.series?.total == 2)
+
+        // Aïda dépublie la première question pendant la série.
+        gateway.exercisesValue = [gateway.exercisesValue[1]]
+        gateway.stateValue = state(2, [FakeItem(exerciseId: "ex-1", correct: true)])
+        await store.answer(exerciseId: "ex-1", choiceId: "a")
+
+        #expect(store.series?.total == 1)
+        #expect(store.series?.item(id: "ex-1") == nil)
+    }
+
+    @Test("la langue demandée est celle du modèle : la base traduit, l'app ne devine pas")
+    func viewIsReadInTheStoreLocale() async {
+        let gateway = FakeChildGateway()
+        let store = store(gateway)
+        await store.openSeries(id: "serie-1")
+        #expect(gateway.lastSeriesLocale == .fr)
+    }
+
     @Test("la première question posée est celle que la base n'a pas réglée")
     func firstQuestionComesFromState() async {
         let gateway = FakeChildGateway()
-        gateway.stateValue = state(2, [AttemptItemState(exerciseId: "ex-1", correct: true)])
+        gateway.stateValue = state(2, [FakeItem(exerciseId: "ex-1", correct: true)])
         let store = store(gateway)
         await store.openSeries(id: "serie-1")
         guard case .question(let exercise, let triesLeft) = store.stage else {
@@ -260,7 +371,7 @@ struct ChildStoreTests {
         let gateway = FakeChildGateway()
         let store = store(gateway)
         await store.openSeries(id: "serie-1")
-        gateway.stateValue = state(2, [AttemptItemState(exerciseId: "ex-1", correct: true)])
+        gateway.stateValue = state(2, [FakeItem(exerciseId: "ex-1", correct: true)])
         await store.answer(exerciseId: "ex-1", choiceId: "b")
         #expect(gateway.lastAttempt?.sessionId == "serie-1")
         #expect(gateway.lastAttempt?.exerciseId == "ex-1")
@@ -283,7 +394,7 @@ struct ChildStoreTests {
         let store = store(gateway)
         await store.openSeries(id: "serie-1")
         let apresOuverture = gateway.stateCalls
-        gateway.stateValue = state(2, [AttemptItemState(exerciseId: "ex-1", correct: true)])
+        gateway.stateValue = state(2, [FakeItem(exerciseId: "ex-1", correct: true)])
         await store.answer(exerciseId: "ex-1", choiceId: "a")
         // Une lecture de plus, au minimum : c'est la base qui dit où on en est,
         // et non l'arithmétique du retour de `record_attempt`.
@@ -298,7 +409,7 @@ struct ChildStoreTests {
         await store.openSeries(id: "serie-1")
         gateway.outcomeValue = AttemptOutcome(
             isCorrect: false, triesLeft: 0, outcome: "answered")
-        gateway.stateValue = state(2, [AttemptItemState(exerciseId: "ex-1", tries: 2)])
+        gateway.stateValue = state(2, [FakeItem(exerciseId: "ex-1", tries: 2)])
         await store.answer(exerciseId: "ex-1", choiceId: "a")
 
         guard case .feedback(let feedback) = store.stage else {
@@ -322,7 +433,7 @@ struct ChildStoreTests {
         await store.openSeries(id: "serie-1")
         gateway.outcomeValue = AttemptOutcome(
             isCorrect: false, triesLeft: 1, outcome: "answered")
-        gateway.stateValue = state(2, [AttemptItemState(exerciseId: "ex-1", tries: 1)])
+        gateway.stateValue = state(2, [FakeItem(exerciseId: "ex-1", tries: 1)])
         await store.answer(exerciseId: "ex-1", choiceId: "a")
 
         guard case .question(let exercise, let triesLeft) = store.stage else {
@@ -343,7 +454,7 @@ struct ChildStoreTests {
         let store = store(gateway)
         await store.openSeries(id: "serie-1")
         gateway.outcomeValue = AttemptOutcome(isCorrect: true, triesLeft: 1, outcome: "answered")
-        gateway.stateValue = state(2, [AttemptItemState(exerciseId: "ex-1", correct: true)])
+        gateway.stateValue = state(2, [FakeItem(exerciseId: "ex-1", correct: true)])
         await store.answer(exerciseId: "ex-1", choiceId: "b")
 
         guard case .feedback(let feedback) = store.stage else {
@@ -360,7 +471,7 @@ struct ChildStoreTests {
         await store.openSeries(id: "serie-1")
         gateway.outcomeValue = AttemptOutcome(
             isCorrect: false, triesLeft: 0, outcome: "skipped", autoSkipped: true)
-        gateway.stateValue = state(2, [AttemptItemState(exerciseId: "ex-1", skipped: true)])
+        gateway.stateValue = state(2, [FakeItem(exerciseId: "ex-1", skipped: true)])
         await store.answer(exerciseId: "ex-1", choiceId: "a")
 
         // Ce n'est ni une panne ni une faute de l'enfant : une information, et
@@ -388,7 +499,7 @@ struct ChildStoreTests {
         let index = Counter()
         let store = store(gateway, clock: { instants[min(index.next(), instants.count - 1)] })
         await store.openSeries(id: "serie-1")
-        gateway.stateValue = state(2, [AttemptItemState(exerciseId: "ex-1", correct: true)])
+        gateway.stateValue = state(2, [FakeItem(exerciseId: "ex-1", correct: true)])
         await store.answer(exerciseId: "ex-1", choiceId: "b")
         #expect(gateway.lastAttempt?.elapsedMs == 3_000)
     }
@@ -401,8 +512,8 @@ struct ChildStoreTests {
         gateway.stateValue = state(
             2,
             [
-                AttemptItemState(exerciseId: "ex-1", correct: true),
-                AttemptItemState(exerciseId: "ex-2", correct: true),
+                FakeItem(exerciseId: "ex-1", correct: true),
+                FakeItem(exerciseId: "ex-2", correct: true),
             ])
         gateway.metricsValue = ChildMetrics(bySubject: [:], exercisesAttempted: 2, solved: 2)
         let store = store(gateway)
@@ -439,7 +550,7 @@ struct ChildStoreTests {
     func summarySurvivesMetricsFailure() async {
         let gateway = FakeChildGateway()
         gateway.metricsFailure = OverlearnRequestFailure(errorKey: "error.generic")
-        gateway.stateValue = state(2, [AttemptItemState(exerciseId: "ex-1", correct: true)])
+        gateway.stateValue = state(2, [FakeItem(exerciseId: "ex-1", correct: true)])
         gateway.exercisesValue = [gateway.exercisesValue[0]]
         let store = store(gateway)
         await store.openSeries(id: "serie-1")

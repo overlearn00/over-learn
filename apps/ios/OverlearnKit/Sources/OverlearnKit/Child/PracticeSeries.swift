@@ -1,108 +1,119 @@
 import Foundation
 
 /**
- LA SÉRIE, ASSEMBLÉE — ET LE SEUL ENDROIT OÙ ELLE L'EST.
+ LA SÉRIE, TELLE QUE LA BASE LA REND — ET PLUS TELLE QUE CE FICHIER LA DÉDUIT.
 
- ⚠️ CE FICHIER EST UNE DEUXIÈME IMPLÉMENTATION, ET IL FAUT LE DIRE EN TÊTE.
+ Ce fichier portait l'avertissement inverse : il était la DEUXIÈME
+ implémentation de trois conclusions qui vivaient aussi dans
+ `apps/web/app/enfant/serie/[id]/page.tsx`, en TypeScript —
 
- Trois choses y sont dérivées de ce que la base rend :
+   1. quelles questions une série pose, selon son genre et son texte ;
+   2. si une question est réglée : trouvée, écartée, ou essais épuisés ;
+   3. laquelle est en cours : la première qui ne l'est pas.
 
-   1. **quelles questions** une série pose, à partir de son genre et de son
-      texte (`attempt_sessions.kind`, `text_id`) ;
-   2. **si une question est RÉGLÉE** : trouvée, écartée, ou essais épuisés ;
-   3. **laquelle est en cours** : la première qui ne l'est pas.
+ Elles sont parties en SQL (`practice_session_view`, migration
+ `20261209120000`). Ce qui reste ici est un DÉCODEUR : il lit la réponse, et il
+ choisit la langue. Rien d'autre.
 
- Aucune des trois n'existe en SQL aujourd'hui. Elles vivent dans
- `apps/web/app/enfant/serie/[id]/page.tsx`, en TypeScript, et le relevé de la
- phase I0 (`docs/ios/logique-a-deplacer.md`) ne les a pas vues : il a inventorié
- les ACTIONS serveur, pas le rendu des pages. Les porter ici, c'est donc écrire
- la deuxième des trois copies — exactement ce que `CLAUDE.md` refuse.
+ Pourquoi c'était à faire avant Android : le web et iOS donnaient la même
+ réponse, et des tests le tenaient de chaque côté. La troisième copie est celle
+ qui aurait divergé, parce que personne ne relit les deux autres en l'écrivant.
 
- POURQUOI ELLES SONT ÉCRITES ICI QUAND MÊME, et ce que ça coûte :
-
-   - la base expose déjà TOUTES les données nécessaires
-     (`attempt_session_state` rend essais, réussite, saut et `max_tries`) : il
-     ne manque pas une donnée, il manque une FONCTION qui conclue ;
-   - sans cette dérivation, l'écran de série n'existe pas, et I3 ne livre rien ;
-   - la parité exige le même résultat que le web pour un même profil, donc la
-     même conclusion, à la ligne.
-
- Ce qui est donc tenu, en attendant le lot SQL : **un seul endroit**, pur,
- testé, sans réseau et sans vue. Pas une ligne de cette dérivation dans un
- écran. Le jour où une fonction `practice_session_view(p_session_id)` rendra la
- liste ordonnée, la question en cours et l'état de chacune, ce fichier devient
- un décodeur et les trois clients perdent trois occasions de diverger. Le besoin
- exact est écrit dans le rapport de la phase I3 et dans
- `docs/ios/logique-a-deplacer.md`.
+ CE QUE CE FICHIER NE FAIT PLUS, ET QUI LE FAIT MAINTENANT :
+   - `practiceTypes(kind:hasText:)` a disparu. Le filtre de type est dans la
+     fonction SQL, qui sait qu'un positionnement ne pose que des `positioning` ;
+   - `isSettled(_:)` a disparu. Chaque question arrive avec son `settled`, conclu
+     par la base avec le plafond d'`app_settings` ;
+   - la question en cours n'est plus CHERCHÉE : la base en donne
+     l'identifiant, et `current` ne fait que le retrouver dans la liste.
  */
 
-/// Les types de questions qu'une série pose, décidés par son genre.
-///
-/// PARITÉ MOT POUR MOT avec le web : une série de POSITIONNEMENT ne pose que
-/// des exercices de ce type, toutes matières confondues — sans ce filtre, le
-/// test servirait les mêmes questions que l'entraînement et ne positionnerait
-/// rien. Une série rattachée à un TEXTE ne pose que la compréhension de ce
-/// texte. Le reste est de l'entraînement ordinaire.
-public func practiceTypes(kind: AttemptSessionKind, hasText: Bool) -> [ExerciseType] {
-    if kind == .placement { return [.positioning] }
-    if hasText { return [.comprehension] }
-    return [.reformulation, .comprehension]
+/// Une question de la série, avec l'état que la base vient de rendre.
+public struct PracticeItem: Sendable, Equatable, Identifiable {
+    public let exercise: Exercise
+    /// Les RÉPONSES, pas les lignes : un saut n'est pas un essai.
+    public let tries: Int
+    public let correct: Bool
+    /// La question a été écartée : elle est réglée, on ne la repose pas.
+    public let skipped: Bool
+    /**
+     RÉGLÉE — et c'est la base qui le dit.
+
+     Trouvée, écartée, ou essais épuisés : les trois comptent, et le plafond
+     vient d'`app_settings`. Ce booléen n'est pas recalculé ici, et c'est tout
+     l'objet du lot : le jour où Aïda change le plafond, les trois clients
+     changent ensemble.
+     */
+    public let settled: Bool
+
+    public var id: String { exercise.id }
+
+    public init(exercise: Exercise, tries: Int, correct: Bool, skipped: Bool, settled: Bool) {
+        self.exercise = exercise
+        self.tries = tries
+        self.correct = correct
+        self.skipped = skipped
+        self.settled = settled
+    }
 }
 
 /**
- Une série vue d'un écran : ses questions dans l'ordre de la base, et l'état
- que la base vient de rendre.
+ Une série vue d'un écran : ses questions dans l'ordre de la base, leur état, et
+ celle qui est en cours.
 
  ELLE NE GARDE RIEN. Chaque instance est fabriquée à partir d'une réponse
- fraîche de `attempt_session_state` : le modèle en reconstruit une après chaque
+ fraîche de `practice_session_view` : le modèle en reconstruit une après chaque
  réponse, au lieu de modifier celle qu'il tient. Un état local modifié est un
  état qu'on finit par croire.
  */
 public struct PracticeSeries: Sendable, Equatable {
     public let session: AttemptSession
-    public let state: AttemptSessionState
-    /// Les questions, dans l'ordre rendu par la base (`created_at`).
-    public let exercises: [Exercise]
+    public let maxTries: Int
+    public let showTimer: Bool
+    /// Les questions publiées de la série, dans l'ordre de la base.
+    public let items: [PracticeItem]
+    /// Combien sont réglées — le numérateur de « Question 3 sur 5 ». Compté par
+    /// la base, pas ici.
+    public let settledCount: Int
+    /// La question en cours, DÉSIGNÉE par la base. `nil` sur une série close.
+    public let currentExerciseId: String?
 
-    public init(session: AttemptSession, state: AttemptSessionState, exercises: [Exercise]) {
+    public init(
+        session: AttemptSession,
+        maxTries: Int,
+        showTimer: Bool = false,
+        items: [PracticeItem],
+        settledCount: Int,
+        currentExerciseId: String?
+    ) {
         self.session = session
-        self.state = state
-        self.exercises = exercises
+        self.maxTries = maxTries
+        self.showTimer = showTimer
+        self.items = items
+        self.settledCount = settledCount
+        self.currentExerciseId = currentExerciseId
+    }
+
+    /// La question en cours : une RECHERCHE de l'identifiant que la base a
+    /// donné, et non la première non réglée recalculée ici.
+    public var current: PracticeItem? {
+        guard let currentExerciseId else { return nil }
+        return items.first { $0.exercise.id == currentExerciseId }
     }
 
     /**
-     LA QUESTION EST-ELLE RÉGLÉE ?
+     Le DÉNOMINATEUR de « Question 3 sur 5 » : les questions affichables.
 
-     Trois façons de l'être, et elles comptent toutes les trois :
-       - elle a été TROUVÉE (`correct`) ;
-       - elle a été ÉCARTÉE (`skipped`) — sauter vaut régler : on ne la repose
-         pas, et elle n'entre dans aucun chiffre ;
-       - les ESSAIS sont épuisés (`tries >= max_tries`), et `tries` ne compte que
-         les RÉPONSES, un saut n'en étant pas une (migration `20261111141600`).
-
-     Le plafond vient d'`app_settings`, par la base : jamais d'un nombre écrit
-     ici.
+     Il compte les questions localisées, pas le `total` de la base, parce
+     qu'une question sans contenu dans aucune langue est écartée au décodage.
+     Afficher « sur 5 » en n'ayant que quatre questions à poser serait un
+     compte qui ne tombe jamais juste. Le web fait le même choix, et pour la
+     même raison (`view.items.length`).
      */
-    public func isSettled(_ exercise: Exercise) -> Bool {
-        guard let item = state.item(for: exercise.id) else { return false }
-        return item.correct || item.skipped || item.tries >= state.maxTries
-    }
+    public var total: Int { items.count }
 
-    /// La question en cours : la première qui n'est pas réglée.
-    public var current: Exercise? {
-        exercises.first { !isSettled($0) }
-    }
-
-    /// Combien de questions sont réglées — le numérateur de « Question 3 sur 5 »
-    /// et la barre d'avancement.
-    public var settledCount: Int {
-        exercises.filter(isSettled).count
-    }
-
-    public var total: Int { exercises.count }
-
-    /// La série est-elle finie ? Soit la base l'a close, soit plus rien n'est à
-    /// poser.
+    /// La série est-elle finie ? Soit la base l'a close, soit elle ne désigne
+    /// plus de question en cours.
     public var isOver: Bool { session.hasEnded || current == nil }
 
     /// La part réglée, entre 0 et 1, pour la barre. Une série vide ne divise pas
@@ -114,8 +125,102 @@ public struct PracticeSeries: Sendable, Equatable {
 
     /// Une question par son identifiant : c'est ainsi que le retour sur la
     /// réponse retrouve CELLE qu'on vient de quitter.
-    public func exercise(id: String) -> Exercise? {
-        exercises.first { $0.id == id }
+    public func item(id: String) -> PracticeItem? {
+        items.first { $0.exercise.id == id }
+    }
+}
+
+/**
+ LA RÉPONSE BRUTE DE `practice_session_view`, avant le choix de la langue.
+
+ Chaque question y arrive dans la forme de la table `exercises` — mêmes noms de
+ champs, jointure `texts` comprise — ce qui laisse `ExerciseRow` la décoder
+ telle quelle. Une forme à part aurait demandé un second décodeur, donc un
+ second endroit où la lecture du contenu peut diverger.
+ */
+struct PracticeViewRow: Decodable, Sendable {
+    struct ItemRow: Decodable, Sendable {
+        let exercise: ExerciseRow
+        let tries: Int
+        let correct: Bool
+        let skipped: Bool
+        let settled: Bool
+
+        private enum CodingKeys: String, CodingKey {
+            case tries, correct, skipped, settled
+        }
+
+        init(from decoder: any Decoder) throws {
+            // La question est décodée depuis le MÊME objet : la vue l'y rend à
+            // plat, comme la table.
+            exercise = try ExerciseRow(from: decoder)
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            tries = try container.decodeIfPresent(Int.self, forKey: .tries) ?? 0
+            correct = try container.decodeIfPresent(Bool.self, forKey: .correct) ?? false
+            skipped = try container.decodeIfPresent(Bool.self, forKey: .skipped) ?? false
+            /*
+              `settled` N'A PAS DE REPLI, ET C'EST VOULU.
+
+              C'est la conclusion que ce lot a déplacée en SQL. Un repli écrit
+              ici (« faux si le champ manque ») reposerait une question déjà
+              réglée, et surtout il recréerait une règle côté client — celle
+              qu'on vient d'enlever. Une réponse sans ce champ est une réponse
+              qu'on ne sait pas lire, et le décodeur le dira.
+            */
+            settled = try container.decode(Bool.self, forKey: .settled)
+        }
+    }
+
+    let session: AttemptSession
+    let maxTries: Int
+    let showTimer: Bool
+    let items: [ItemRow]
+    let settledCount: Int
+    let currentExerciseId: String?
+
+    private enum CodingKeys: String, CodingKey {
+        case session
+        case maxTries = "max_tries"
+        case showTimer = "show_timer"
+        case items
+        case settledCount = "settled_count"
+        case currentExerciseId = "current_exercise_id"
+    }
+
+    init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        session = try container.decode(AttemptSession.self, forKey: .session)
+        /*
+          LE PLAFOND N'A PAS DE VALEUR DE REPLI INVENTÉE, ET C'EST VOULU.
+
+          `app_setting_int('attempts_max_tries_per_item', 2)` répond toujours :
+          la fonction porte elle-même son défaut. Un repli écrit ici serait un
+          SECOND réglage, qui divergerait le jour où Aïda change le premier.
+        */
+        maxTries = try container.decode(Int.self, forKey: .maxTries)
+        showTimer = try container.decodeIfPresent(Bool.self, forKey: .showTimer) ?? false
+        items = try container.decodeIfPresent([ItemRow].self, forKey: .items) ?? []
+        settledCount = try container.decodeIfPresent(Int.self, forKey: .settledCount) ?? 0
+        currentExerciseId = try container.decodeIfPresent(
+            String.self, forKey: .currentExerciseId)
+    }
+
+    /// La série dans une langue. Une question sans contenu montrable est
+    /// écartée, comme ailleurs : une question sans réponse n'est pas une
+    /// question.
+    func localised(_ locale: OverlearnLocale) -> PracticeSeries {
+        PracticeSeries(
+            session: session,
+            maxTries: maxTries,
+            showTimer: showTimer,
+            items: items.compactMap { row in
+                guard let exercise = row.exercise.localised(locale) else { return nil }
+                return PracticeItem(
+                    exercise: exercise, tries: row.tries, correct: row.correct,
+                    skipped: row.skipped, settled: row.settled)
+            },
+            settledCount: settledCount,
+            currentExerciseId: currentExerciseId)
     }
 }
 
@@ -128,9 +233,8 @@ public struct PracticeSeries: Sendable, Equatable {
  bon réflexe est de NOMMER l'état.
 
  Pourquoi il ne peut pas être déduit : la question qui vient d'être réglée n'est
- plus la question « en cours » — l'état recalculé désigne déjà la suivante. Sans
- ce transport, l'explication disparaîtrait au moment précis où elle doit être
- lue.
+ plus la question « en cours » — l'état relu désigne déjà la suivante. Sans ce
+ transport, l'explication disparaîtrait au moment précis où elle doit être lue.
  */
 public struct PracticeFeedback: Sendable, Equatable {
     public let exercise: Exercise
@@ -139,9 +243,10 @@ public struct PracticeFeedback: Sendable, Equatable {
      Le LIBELLÉ de la bonne réponse, ou `nil`.
 
      Il ne vient pas d'une colonne — un client ne peut pas lire
-     `correct_choice_id` — mais de `settled_exercise_answer`, qui ne répond que
-     sur une question déjà réglée dans cette série. `nil` est donc un cas
-     normal : la base a refusé de dire, et l'écran n'a rien à afficher.
+     `correct_choice_id`, et `practice_session_view` ne le rend pas davantage —
+     mais de `settled_exercise_answer`, qui ne répond que sur une question déjà
+     réglée dans cette série. `nil` est donc un cas normal : la base a refusé de
+     dire, et l'écran n'a rien à afficher.
      */
     public let correctLabel: String?
     /// Reste-t-il une question après celle-ci ? Décide du libellé du bouton

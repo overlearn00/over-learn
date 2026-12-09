@@ -53,7 +53,9 @@ public protocol ChildGateway: Sendable {
     /// enfants de ce compte.
     func session(id: String) async throws -> AttemptSession?
     /// Où en est la série, selon la base. Redemandé après chaque réponse.
-    func sessionState(id: String) async throws -> AttemptSessionState
+    /// La série vue par la base : ses questions, leur état, celle qui est en
+    /// cours. Une seule lecture, et aucune conclusion à tirer ici.
+    func practiceSeries(id: String, locale: OverlearnLocale) async throws -> PracticeSeries
     /**
      La bonne réponse d'une question DÉJÀ RÉGLÉE, ou `nil`.
 
@@ -246,8 +248,13 @@ public final class SupabaseChildGateway: ChildGateway {
 
     private struct SessionParam: Encodable, Sendable { let p_session_id: String }
 
-    public func sessionState(id: String) async throws -> AttemptSessionState {
-        try await rpcValue("attempt_session_state", SessionParam(p_session_id: id))
+    public func practiceSeries(id: String, locale: OverlearnLocale) async throws
+        -> PracticeSeries
+    {
+        let row: PracticeViewRow = try await rpcValue(
+            "practice_session_view", SessionParam(p_session_id: id))
+        // La langue est le SEUL choix qui reste au client.
+        return row.localised(locale)
     }
 
     private struct SettledParam: Encodable, Sendable {
