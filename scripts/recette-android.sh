@@ -610,6 +610,112 @@ comparer_les_jumelles() {
   fi
 }
 
+# ===========================================================================
+# LA PREUVE PAR LES PIXELS — AJOUTÉE PAR LE LOT M
+# ===========================================================================
+#
+# LE PROBLÈME QUE NI `comparer_les_jumelles` NI L'OEIL NE RÈGLENT. Un avatar
+# est un `Canvas` : il n'a aucun texte, et il est muet pour le lecteur d'écran
+# par décision de produit. La hiérarchie d'UiAutomator ne dit donc RIEN de lui,
+# et une capture de carte « avec avatar » est indistinguable, pour ce script,
+# d'une capture de carte sans — tant qu'on ne regarde pas les pixels.
+#
+# CE QU'ON MESURE : le nombre de couleurs DISTINCTES du rectangle de chaque
+# carte, lu par `scripts/compter-les-couleurs.py`. Les deux cartes sont sur le
+# MÊME écran, dans le même thème, avec la même structure et les mêmes styles de
+# texte : la seule différence entre elles est l'avatar. La comparaison est donc
+# RELATIVE, et c'est ce qui la rend solide — un seuil absolu dépendrait de la
+# densité de l'appareil et de l'anticrénelage des polices, qui peignent à eux
+# seuls près de deux cents couleurs sur un carré de texte en 1080 points.
+#
+# LA PREUVE EXACTE, AU RECTANGLE DE L'AVATAR PRÈS, EST AILLEURS :
+# `CarteDEnfantTest` capture le rectangle de l'avatar lui-même (par l'arbre non
+# fusionné, que seuls les tests Compose voient) et exige des bornes serrées —
+# au moins vingt couleurs pour un portrait, au plus douze pour un rond. Ce
+# script-ci prouve la même chose sur un VRAI écran, avec de VRAIES données de
+# Recette, ce qu'un test instrumenté ne fait pas.
+ECART_DE_COULEURS_ATTENDU=24
+
+prouver_l_avatar() {
+  local base="$1" avec="$2" sans="$3"
+  local releve="$captures/$base-couleurs.txt"
+  local bornes_avec bornes_sans theme fichier n_avec n_sans ecart
+  bornes_avec="$(bornes_de "$avec")"
+  bornes_sans="$(bornes_de "$sans")"
+  if [ -z "$bornes_avec" ] || [ -z "$bornes_sans" ]; then
+    echo "  ÉCHEC : les bornes des deux cartes ne sont pas lisibles ($avec / $sans)." >&2
+    exit 1
+  fi
+
+  mkdir -p "$captures"
+  {
+    echo "# Couleurs distinctes par carte — $base"
+    echo "#"
+    echo "# Les deux cartes sont sur le même écran, dans le même thème, avec la"
+    echo "# même structure : la seule différence entre elles est l'avatar."
+    echo "# Carte AVEC avatar : $avec"
+    echo "# Carte SANS avatar : $sans"
+    echo "# Écart minimal exigé : $ECART_DE_COULEURS_ATTENDU couleurs."
+    echo "#"
+  } > "$releve"
+
+  for theme in clair sombre; do
+    fichier="$captures/$base-$theme.png"
+    if [ ! -f "$fichier" ]; then
+      echo "  ÉCHEC : la capture « $base-$theme.png » n'existe pas." >&2
+      exit 1
+    fi
+    n_avec="$(compter_les_couleurs "$fichier" "$bornes_avec")"
+    n_sans="$(compter_les_couleurs "$fichier" "$bornes_sans")"
+    ecart=$(( n_avec - n_sans ))
+    printf '%-8s avec avatar : %5d couleurs | sans : %5d | écart : %+d\n' \
+      "$theme" "$n_avec" "$n_sans" "$ecart" | tee -a "$releve"
+    if [ "$ecart" -lt "$ECART_DE_COULEURS_ATTENDU" ]; then
+      echo "  ÉCHEC : en thème $theme, la carte avec avatar ne peint que $ecart couleurs" >&2
+      echo "  de plus que celle sans ($n_avec contre $n_sans). L'avatar n'est pas dessiné," >&2
+      echo "  ou l'écran n'avait pas fini de charger. Relevé : $releve" >&2
+      exit 1
+    fi
+  done
+  echo "  relevé des couleurs : docs/screens/android/$lot/$base-couleurs.txt"
+  empreintes_distinctes "$base-clair" "$base-sombre"
+}
+
+# Le compte de couleurs d'un rectangle donné en bornes UiAutomator.
+compter_les_couleurs() {
+  local fichier="$1" x1 y1 x2 y2
+  read -r x1 y1 x2 y2 <<EOF
+$2
+EOF
+  python3 -I "$racine/scripts/compter-les-couleurs.py" \
+    "$fichier" "$x1" "$y1" "$(( x2 - x1 ))" "$(( y2 - y1 ))" |
+    sed -n 's/^\([0-9]*\) couleurs.*/\1/p'
+}
+
+# DEUX CAPTURES D'ÉCRANS DIFFÉRENTS NE PEUVENT PAS ÊTRE LE MÊME FICHIER.
+#
+# C'est arrivé le 2026-12-09 côté iOS : deux noms, un seul écran, identiques à
+# l'octet près, et la revue ne l'a pas vu. Le thème clair et le thème sombre
+# d'un même écran ne peuvent pas l'être non plus — s'ils le sont, le changement
+# de thème n'a pas pris et l'une des deux captures porte un nom faux.
+empreintes_distinctes() {
+  local nom empreinte vues='' doublon=''
+  for nom in "$@"; do
+    [ -f "$captures/$nom.png" ] || continue
+    empreinte="$(shasum -a 256 "$captures/$nom.png" | cut -d' ' -f1)"
+    case "$vues" in
+      *"$empreinte"*) doublon="$nom" ;;
+    esac
+    vues="$vues$empreinte"
+  done
+  if [ -n "$doublon" ]; then
+    echo "  ÉCHEC : « $doublon.png » a la même empreinte qu'une autre capture du lot." >&2
+    echo "  Deux noms pour une seule image : l'une des deux montre autre chose que" >&2
+    echo "  ce que son nom annonce." >&2
+    exit 1
+  fi
+}
+
 # CHANGER DE THÈME RECRÉE L'ACTIVITÉ, ET L'ÉCRAN RELIT LA BASE.
 #
 # Deux secondes d'attente ne suffisent donc pas : la capture sombre attrapait
@@ -1736,6 +1842,105 @@ echo '  espace parent ouvert.'
 
 echo 'Espace parent…'
 capturer_du_lot a2 'espace-parent'
+
+# ---------------------------------------------------------------------------
+# M — L'AVATAR SUR LES CARTES, PROUVÉ PAR LES PIXELS
+# ---------------------------------------------------------------------------
+#
+# CE BLOC NE TOURNE QUE POUR SON LOT, et c'est volontaire : il CRÉE un second
+# profil enfant, donc il change ce que les écrans suivants montrent. Les autres
+# lots voient un parcours inchangé, au profil près.
+#
+# POURQUOI DEUX ENFANTS. À ce point du parcours, le seul enfant a composé son
+# avatar (le lot A5 l'a fait passer par l'éditeur). Il faut donc un second
+# profil, qui n'est passé par aucun éditeur, pour qu'une MÊME image porte une
+# carte avec avatar et une carte sans. Les deux états côte à côte sont la seule
+# preuve qui montre à la fois que l'avatar se dessine et que le repli reste
+# soigné.
+#
+# L'ORDRE EST CELUI DE LA BASE : `children_for_device()` trie par `created_at`,
+# donc le premier profil — celui qui a l'avatar — est la première carte.
+if [ "$lot" = m ]; then
+  echo 'M — un second profil, sans avatar…'
+  if ! taper_sur 'parent.enfants.ajouter' 2>/dev/null; then
+    capturer "$lot-echec-ajouter-absent"
+    echo "Le bouton « Ajouter » est absent : le compte est peut-être déjà au maximum." >&2
+    echo "Le lot M a besoin de DEUX profils pour montrer les deux états sur une image." >&2
+    exit 1
+  fi
+  if ! centre_de 'parent.enfant.formulaire' >/dev/null; then
+    capturer "$lot-echec-second-formulaire"
+    echo "« Ajouter » n'ouvre pas le formulaire d'un profil." >&2
+    exit 1
+  fi
+  taper_sur 'parent.enfant.prenom'
+  shell_discret 'input text Noé'
+  adb shell input keyevent 111 >/dev/null
+  sleep 1
+  fermer_le_clavier
+  # N'IMPORTE QUEL NIVEAU CONVIENT ICI, et c'est la différence avec le premier
+  # profil : celui-là devait avoir du contenu publié pour que le lecteur
+  # d'exercice soit ouvert. Ce second profil n'existe que pour montrer le
+  # repli d'une carte sans avatar — il ne joue à rien.
+  niveau_du_second="$(premier_niveau)"
+  if [ -z "$niveau_du_second" ]; then
+    capturer "$lot-echec-niveaux-second"
+    echo "Aucun niveau scolaire n'est affiché dans le formulaire du second profil." >&2
+    exit 1
+  fi
+  taper_sur "$niveau_du_second"
+  taper_sur 'parent.enfant.envoyer'
+  sleep 2
+  if ! centre_de 'parent.espace' >/dev/null; then
+    capturer "$lot-echec-second-enfant"
+    echo "La création du second profil n'a pas ramené à l'espace parent." >&2
+    exit 1
+  fi
+  echo '  second profil créé : il n'"'"'a composé aucun avatar.'
+
+  # LES DEUX CARTES DOIVENT ÊTRE LÀ, ET LEURS DEUX AVATARS AVEC.
+  #
+  # On EXIGE ce qu'on prétend montrer : une capture d'un écran à une seule
+  # carte, ou d'un écran encore en chargement, échoue ici au lieu de passer
+  # pour une preuve.
+  cartes="$(vidage |
+    sed -n 's/.*resource-id="\(parent\.carte\.[0-9a-f-]\{36\}\)".*/\1/p' | head -2)"
+  if [ "$(printf '%s\n' "$cartes" | grep -c .)" -lt 2 ]; then
+    capturer "$lot-echec-une-seule-carte"
+    echo "L'espace parent ne montre pas deux cartes d'enfant." >&2
+    exit 1
+  fi
+  carte_avec="$(printf '%s\n' "$cartes" | sed -n 1p)"
+  carte_sans="$(printf '%s\n' "$cartes" | sed -n 2p)"
+  echo "  cartes mesurées : $carte_avec (avec avatar) et $carte_sans (sans)"
+  capturer_les_deux 'espace-parent-deux-enfants'
+  prouver_l_avatar "$lot-espace-parent-deux-enfants" "$carte_avec" "$carte_sans"
+
+  # « QUI JOUE ? », LE MÊME COUPLE SUR L'AUTRE ÉCRAN. Deux formes différentes
+  # pour la même carte seraient deux dessinateurs à tenir.
+  adb shell input keyevent 4 >/dev/null
+  sleep 2
+  if ! centre_de 'parent.quiJoue' >/dev/null; then
+    capturer "$lot-echec-retour-qui-joue"
+    echo "Le retour depuis l'espace parent ne ramène pas à « Qui joue ? »." >&2
+    exit 1
+  fi
+  enfants_affiches="$(vidage |
+    sed -n 's/.*resource-id="\(parent\.enfant\.[0-9a-f-]\{36\}\)".*/\1/p' | head -2)"
+  if [ "$(printf '%s\n' "$enfants_affiches" | grep -c .)" -lt 2 ]; then
+    capturer "$lot-echec-qui-joue-un-seul"
+    echo "« Qui joue ? » ne montre pas les deux profils." >&2
+    exit 1
+  fi
+  capturer_les_deux 'qui-joue-deux-enfants'
+  prouver_l_avatar "$lot-qui-joue-deux-enfants" \
+    "$(printf '%s\n' "$enfants_affiches" | sed -n 1p)" \
+    "$(printf '%s\n' "$enfants_affiches" | sed -n 2p)"
+
+  # On remet le parcours là où il était : la suite ouvre les réglages depuis
+  # l'espace parent.
+  ouvrir_l_espace_parent
+fi
 
 echo 'Réglages…'
 taper_sur 'parent.reglages.ouvrir'

@@ -43,6 +43,37 @@ public object EtiquettesParent {
     public const val ESPACE_OUVRIR: String = "parent.espace.ouvrir"
     public fun niveau(code: String): String = "parent.niveau.$code"
     public fun enfant(id: String): String = "parent.enfant.$id"
+
+    /**
+     * LA CARTE D'UN ENFANT DANS L'ESPACE PARENT.
+     *
+     * Elle n'est pas touchable — les deux liens le sont — donc elle n'avait
+     * besoin d'aucun nom jusqu'ici. Le lot M lui en donne un pour que la
+     * recette sache sur QUEL RECTANGLE recadrer une capture avant d'y compter
+     * les couleurs : sans bornes lues à l'écran, un script compterait les
+     * couleurs d'un rectangle calculé à partir de marges écrites en dur, qui
+     * mentirait au premier changement de charte.
+     *
+     * Le nom diffère de [enfant], qui désigne la carte TOUCHABLE de
+     * « Qui joue ? » : deux écrans, deux rectangles, et la recette doit pouvoir
+     * dire lequel elle a mesuré.
+     */
+    public fun carteDeLEnfant(id: String): String = "parent.carte.$id"
+
+    /**
+     * L'AVATAR D'UN ENFANT SUR UNE CARTE — l'étiquette qui rend le dessin
+     * EXIGIBLE par un test.
+     *
+     * Un `Canvas` n'a aucun texte à chercher et il est muet pour TalkBack : un
+     * test d'interface ne pouvait donc rien exiger de lui, et c'est exactement
+     * ainsi qu'une capture montrant une roue de chargement sur fond vide a été
+     * livrée et revue sur ce dépôt. Les tests instrumentés capturent ce
+     * rectangle et comptent ses couleurs distinctes.
+     *
+     * Elle est posée sur une enveloppe `hideFromAccessibility` : un nœud sans
+     * texte ni rôle n'est annoncé par rien, et le sous-arbre est sauté.
+     */
+    public fun avatarDeLEnfant(id: String): String = "parent.avatar.$id"
     public fun modifierLEnfant(id: String): String = "parent.enfant.modifier.$id"
     public fun supprimerLEnfant(id: String): String = "parent.enfant.supprimer.$id"
 
