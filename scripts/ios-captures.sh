@@ -29,6 +29,20 @@ udid="$(xcrun simctl list devices available -j \
 xcrun simctl bootstatus "$udid" -b >/dev/null 2>&1 || xcrun simctl boot "$udid" || true
 
 mkdir -p "$sortie"
+
+# LE CONTENEUR DU LANCEUR EST VIDÉ AVANT DE COMMENCER.
+#
+# Il survit d'une exécution à l'autre : une capture renommée ou supprimée dans
+# le code restait là, et `cp` la recopiait dans le dépôt à chaque passage comme
+# si elle venait d'être prise. C'est ainsi que « mode-enfant-light.png » est
+# revenu deux fois après le renommage du 2026-12-09. Une capture doit venir de
+# CETTE exécution, sinon elle ment sur ce que l'écran montre aujourd'hui.
+conteneur_initial="$(xcrun simctl get_app_container "$udid" \
+  fr.overlearn.famille.uitests.xctrunner data 2>/dev/null || true)"
+if [ -n "$conteneur_initial" ] && [ -d "$conteneur_initial/Documents/captures" ]; then
+  rm -f "$conteneur_initial/Documents/captures/"*.png
+fi
+
 cd "$racine/apps/ios"
 
 for theme in light dark; do
