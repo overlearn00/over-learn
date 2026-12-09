@@ -279,3 +279,48 @@ deux fois sur une touche qui est là, sur chaque écran, depuis toujours.
   enfant se restaure-t-il tout seul ?** (sortie de l'espace parent, application
   tenue au premier plan plus de trente minutes). Elle se tranchera une fois, pour
   les deux plateformes.
+
+## Amendement du 2026-12-09 (lot A3a) — le mode enfant est un état de l'appareil
+
+Le lot A3a a mis le retour arrière à l'épreuve sur un vrai appareil, et il a
+trouvé une porte que cet ADR n'avait pas vue.
+
+**Ce qui s'est passé.** À la racine du mode enfant, le bouton retour appelle
+`moveTaskToBack(true)` : l'application passe en arrière-plan, exactement comme
+le bouton d'accueil, et elle ne se termine pas. C'est la règle 2, et elle est
+tenue. Mais Android tue les applications en arrière-plan dès qu'il a besoin de
+mémoire. Au relancement, le mode enfant vivait dans la composition
+(`rememberSaveable`) : il n'avait pas survécu, et l'enfant retrouvait
+« Qui joue ? ».
+
+**Pourquoi c'est une faille et pas une gêne.** L'enfant était SORTI du mode
+enfant sans jamais taper le code parental. Le geste qui l'en fait sortir n'est
+pas un code à quatre chiffres : c'est le bouton retour, puis deux minutes de
+patience. Et c'est précisément le geste d'un enfant.
+
+**La décision.** Qui joue n'est plus un état d'écran : c'est un **état de
+l'appareil**, enregistré dans `DataStore` et relu à chaque lancement. Le mode
+enfant se referme sur trois gestes seulement — le bon code parental, la
+déconnexion, la suppression du compte — et sur rien d'autre.
+
+**Ce qui est enregistré : l'identifiant du profil, et rien de plus.** Ni le
+prénom, ni le niveau. Le profil est relu auprès du serveur, qui reste seul à
+savoir qui est cet enfant, et qui ne le rend plus s'il a été supprimé depuis un
+autre appareil. Quand cette lecture échoue — hors ligne, par exemple — on
+retombe sur « Qui joue ? », jamais sur l'espace parent : c'est l'écran neutre,
+celui qui ne montre ni réglages ni suppression de compte.
+
+**Ce que cela ajoute à la liste des trois entrées** : une quatrième, `qui joue`,
+sans durée de validité — elle n'expire pas toute seule, puisqu'elle n'ouvre
+aucune porte ; elle en ferme une. Elle s'efface avec les autres à la
+déconnexion et à la suppression du compte.
+
+**Ce que cela ne tranche pas** : la question ouverte ci-dessus reste ouverte.
+Savoir si le mode enfant se RESTAURE tout seul au bout de trente minutes au
+premier plan est une autre question que celle-ci, qui ne porte que sur le fait
+de ne pas en sortir par accident.
+
+**La sortie du mode enfant ramène à « Qui joue ? », jamais à l'espace parent.**
+L'enfant qui a vu le code se taper arriverait sinon sur les réglages du compte
+et sur sa suppression. L'espace parent garde son propre verrou, qui se
+redemande.

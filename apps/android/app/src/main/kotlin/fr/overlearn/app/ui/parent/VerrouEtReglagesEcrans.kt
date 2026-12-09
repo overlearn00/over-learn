@@ -60,6 +60,15 @@ public fun VerrouEcran(
     onOuvrir: (String) -> Unit,
     onReinitialiser: (nouveau: String, confirmation: String) -> Unit,
     onSeReconnecter: () -> Unit,
+    /**
+     * CE QUE CETTE PORTE OUVRE, dit à celui qui tape le code.
+     *
+     * Le même écran tient deux portes : l'entrée dans l'espace parent, et la
+     * SORTIE du mode enfant. Ce ne sont pas les mêmes mots, et ce n'est pas
+     * cosmétique — « Vous ouvrez l'espace parent » devant un enfant qui veut
+     * rendre le téléphone à son parent ne décrit pas ce qui se passe.
+     */
+    cleDeContexte: String = "pin.gate.context.parent",
 ) {
     var saisie by remember { mutableStateOf("") }
     var oublie by remember { mutableStateOf(false) }
@@ -76,7 +85,7 @@ public fun VerrouEcran(
     ) {
         Text(text = texte("pin.gate.title"), style = MaterialTheme.typography.displayMedium)
         Text(text = texte("pin.gate.intro"), style = MaterialTheme.typography.bodyLarge)
-        Text(text = texte("pin.gate.context.parent"), style = MaterialTheme.typography.bodyMedium)
+        Text(text = texte(cleDeContexte), style = MaterialTheme.typography.bodyMedium)
 
         if (!oublie) {
             ChampDeTexte(

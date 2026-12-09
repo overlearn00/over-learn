@@ -1,0 +1,98 @@
+package fr.overlearn.core.enfant
+
+/**
+ * LES NUMÉROS D'AIDE, ET LEUR ORDRE EST UNE DÉCISION.
+ *
+ * L'enfance en danger d'abord, la prévention du suicide ensuite, les urgences
+ * médicales en dernier. Ils sont écrits l'un après l'autre plutôt que produits
+ * par une boucle, pour que cet ordre se lise dans le code et qu'aucune clé ne
+ * soit fabriquée à l'exécution.
+ *
+ * AUCUNE PORTE PARENTALE DEVANT CES NUMÉROS, et c'est le web qui l'a tranché
+ * (`apps/web/app/enfant/aide/page.tsx`) : demander un code à un enfant qui veut
+ * appeler le 119, ce serait lui opposer l'adulte dont il cherche peut-être à
+ * parler. Rien n'est journalisé, aucune tentative n'est stockée, personne n'est
+ * prévenu. L'application ne détecte pas la détresse d'un enfant, parce que
+ * détecter sans personne pour lire serait une promesse qu'on ne tient pas.
+ *
+ * Le numéro et sa description sont DEUX CLÉS distinctes : `tel:` ne supporte ni
+ * espace ni tiret, et le libellé doit rester lisible et traduisible. Une seule
+ * chaîne découpée par un `split` ferait dépendre un numéro d'urgence de la
+ * ponctuation d'une traduction.
+ */
+public data class LigneDAide(
+    val cleDuNumero: String,
+    val cleDeLIntitule: String,
+    val etiquetteDeTest: String,
+)
+
+public val LIGNES_DAIDE: List<LigneDAide> = listOf(
+    LigneDAide("help.line.119.number", "help.line.119.what", "aide.numero.119"),
+    LigneDAide("help.line.3114.number", "help.line.3114.what", "aide.numero.3114"),
+    LigneDAide("help.line.15.number", "help.line.15.what", "aide.numero.15"),
+)
+
+/**
+ * UN NUMÉRO COMPOSABLE, OU RIEN.
+ *
+ * Un numéro d'urgence ne contient que des chiffres. Si une traduction y met
+ * autre chose, on ne compose pas un numéro approximatif : la carte garde son
+ * texte, qui reste lisible et recopiable. C'est la règle d'iOS, mot pour mot.
+ */
+public fun numeroComposable(texte: String): String? =
+    texte.takeIf { it.isNotEmpty() && it.all { c -> c in '0'..'9' } }
+
+/**
+ * LES SURFACES DU MODE ENFANT, ET CELLE QUI PASSE DEVANT.
+ *
+ * L'aide d'abord, le choix d'une matière ensuite, l'accueil sinon. L'ordre
+ * n'est pas cosmétique : si un enfant demande l'aide pendant qu'un autre écran
+ * est ouvert, l'autre écran attend.
+ *
+ * L'AIDE EST UN ÉTAT DE VUE, PAS UN ÉTAT DE MODÈLE, et c'est le seul du mode
+ * enfant. Elle ne lit rien : elle doit s'ouvrir même quand le modèle est en
+ * erreur ou l'appareil hors ligne. Un enfant qui cherche un numéro ne doit pas
+ * dépendre d'un appel réseau qui vient d'échouer.
+ */
+public enum class SurfaceEnfant {
+    ACCUEIL,
+    CHOIX_DE_MATIERE,
+    AIDE,
+    ;
+
+    public companion object {
+        public fun depuis(aideOuverte: Boolean, choixOuvert: Boolean): SurfaceEnfant = when {
+            aideOuverte -> AIDE
+            choixOuvert -> CHOIX_DE_MATIERE
+            else -> ACCUEIL
+        }
+    }
+}
+
+/**
+ * CE QUE LE RETOUR ARRIÈRE SYSTÈME FAIT, SURFACE PAR SURFACE (ADR 0072).
+ *
+ * La règle qui compte : **le retour ne fait jamais sortir du mode enfant**. À
+ * la racine du mode enfant il met l'application en arrière-plan, comme le
+ * bouton d'accueil — pas `finish()`, parce qu'un enfant qui appuie par réflexe
+ * pendant une lecture perdrait sa page, et parce qu'au relancement la machine
+ * d'aiguillage le ramènera de toute façon en mode enfant.
+ *
+ * Et depuis la porte du code (la sortie), le retour ramène EN MODE ENFANT,
+ * jamais au-delà : la porte est une destination, pas un passage.
+ */
+public enum class EffetDuRetour {
+    /** Revenir à l'accueil de l'élève. */
+    REVENIR_A_L_ACCUEIL,
+
+    /** Mettre la tâche en arrière-plan : il n'y a rien derrière l'accueil. */
+    METTRE_EN_ARRIERE_PLAN,
+    ;
+
+    public companion object {
+        public fun depuis(surface: SurfaceEnfant): EffetDuRetour = when (surface) {
+            SurfaceEnfant.ACCUEIL -> METTRE_EN_ARRIERE_PLAN
+            SurfaceEnfant.CHOIX_DE_MATIERE, SurfaceEnfant.AIDE -> REVENIR_A_L_ACCUEIL
+        }
+    }
+}

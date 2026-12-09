@@ -1,0 +1,185 @@
+package fr.overlearn.core
+
+import fr.overlearn.core.enfant.ChoixDEntrainement
+import fr.overlearn.core.enfant.EffetDuRetour
+import fr.overlearn.core.enfant.ExerciceDuJour
+import fr.overlearn.core.enfant.LIGNES_DAIDE
+import fr.overlearn.core.enfant.LigneDExercice
+import fr.overlearn.core.enfant.Matiere
+import fr.overlearn.core.enfant.OffreDeMatiere
+import fr.overlearn.core.enfant.SurfaceEnfant
+import fr.overlearn.core.enfant.TypeDExercice
+import fr.overlearn.core.enfant.numeroComposable
+import kotlinx.serialization.json.Json
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+
+/**
+ * CE QUE LE MODE ENFANT PROMET, VÉRIFIÉ SANS APPAREIL.
+ *
+ * Les règles dangereuses sont ici parce qu'elles ne se voient pas à l'écran :
+ * l'ordre des numéros d'aide, le fait que le retour arrière ne sorte jamais du
+ * mode enfant, et le fait qu'une question sans réponse ne soit pas comptée.
+ */
+class EnfantTest {
+    private val json = Json { ignoreUnknownKeys = true }
+
+    // ------------------------------------------------------- l'exercice du jour
+
+    @Test
+    fun une_reponse_tronquee_vaut_rien_aujourd_hui_et_non_une_serie_vide() {
+        val vide = json.decodeFromString<ExerciceDuJour>("{}")
+        assertFalse(vide.disponible)
+        assertFalse(vide.faitAujourdHui)
+        assertNull(vide.nombreDeQuestions)
+    }
+
+    @Test
+    fun l_exercice_du_jour_se_lit_avec_les_noms_de_la_base() {
+        val lu = json.decodeFromString<ExerciceDuJour>(
+            """{"available":true,"done_today":true,"subject_code":"french",
+               "item_count":5,"minutes":7}""",
+        )
+        assertTrue(lu.disponible)
+        assertTrue(lu.faitAujourdHui)
+        assertEquals("french", lu.codeDeMatiere)
+        assertEquals(5, lu.nombreDeQuestions)
+        assertEquals(7, lu.minutes)
+    }
+
+    @Test
+    fun aucun_zero_n_est_invente_quand_rien_n_est_publie() {
+        val rien = json.decodeFromString<ExerciceDuJour>("""{"available":false,"done_today":false}""")
+        // Un zéro ici ferait écrire « 0 question · environ 0 min » à l'écran.
+        assertNull(rien.nombreDeQuestions)
+        assertNull(rien.minutes)
+    }
+
+    // ------------------------------------------------------------ les matières
+
+    @Test
+    fun une_matiere_se_nomme_dans_la_langue_et_retombe_sur_le_francais() {
+        val matiere = json.decodeFromString<Matiere>(
+            """{"code":"french","label":{"fr":"Français"},"short_label":{"fr":"Fr"}}""",
+        )
+        assertEquals("Français", matiere.nom("fr"))
+        assertEquals("Français", matiere.nom("en"))
+        assertEquals("Fr", matiere.nomCourt("fr"))
+    }
+
+    @Test
+    fun un_nom_court_absent_retombe_sur_le_nom_long_et_jamais_sur_le_code() {
+        val matiere = Matiere(code = "maths", label = null, etiquetteCourte = null)
+        assertEquals("maths", matiere.nomCourt("fr"))
+    }
+
+    @Test
+    fun une_matiere_sans_question_est_montree_mais_n_est_pas_jouable() {
+        val offre = OffreDeMatiere(Matiere(code = "english"), nombre = 0)
+        assertFalse(offre.jouable)
+        // Elle reste dans la liste : la cacher laisserait croire que l'anglais
+        // n'existe pas dans le produit.
+        val choix = ChoixDEntrainement(offres = listOf(offre), positionnementDisponible = false)
+        assertEquals(1, choix.offres.size)
+    }
+
+    // --------------------------------------------------- ce qui est montrable
+
+    @Test
+    fun une_question_sans_reponse_n_est_pas_comptee() {
+        val sansChoix = json.decodeFromString<LigneDExercice>(
+            """{"id":"x","content":{"fr":{"prompt":"Pourquoi ?","choices":[]}}}""",
+        )
+        assertFalse(sansChoix.montrable("fr"))
+
+        val sansConsigne = json.decodeFromString<LigneDExercice>(
+            """{"id":"y","content":{"fr":{"prompt":"","choices":[{"id":"a","label":"A"}]}}}""",
+        )
+        assertFalse(sansConsigne.montrable("fr"))
+    }
+
+    @Test
+    fun la_langue_manquante_retombe_sur_le_francais_en_entier() {
+        val ligne = json.decodeFromString<LigneDExercice>(
+            """{"id":"z","content":{"fr":{"prompt":"Pourquoi ?",
+               "choices":[{"id":"a","label":"Parce que"}]}}}""",
+        )
+        // Tout ou rien : la consigne ET les réponses viennent du français.
+        assertTrue(ligne.montrable("en"))
+    }
+
+    @Test
+    fun une_ligne_sans_contenu_n_est_jamais_montrable() {
+        assertFalse(LigneDExercice(id = "vide", content = null).montrable("fr"))
+    }
+
+    @Test
+    fun l_entrainement_ne_demande_pas_le_positionnement() {
+        // Le test de positionnement ne dépend d'aucune matière : il est lu à
+        // part, et il ne doit pas gonfler le compte d'une matière.
+        assertEquals(
+            listOf(TypeDExercice.REFORMULATION, TypeDExercice.COMPREHENSION),
+            TypeDExercice.ENTRAINEMENT,
+        )
+        assertFalse(TypeDExercice.POSITIONNEMENT in TypeDExercice.ENTRAINEMENT)
+    }
+
+    // ---------------------------------------------------------------- l'aide
+
+    @Test
+    fun l_enfance_en_danger_est_en_premier() {
+        assertEquals("help.line.119.number", LIGNES_DAIDE.first().cleDuNumero)
+        assertEquals(
+            listOf("help.line.119.number", "help.line.3114.number", "help.line.15.number"),
+            LIGNES_DAIDE.map { it.cleDuNumero },
+        )
+    }
+
+    @Test
+    fun un_numero_qui_n_est_pas_fait_que_de_chiffres_n_est_pas_compose() {
+        assertEquals("119", numeroComposable("119"))
+        // Une traduction fantaisiste ne doit pas faire composer n'importe quoi.
+        assertNull(numeroComposable("1 19"))
+        assertNull(numeroComposable("01 19 ou 15"))
+        assertNull(numeroComposable(""))
+    }
+
+    // ------------------------------------------------- les surfaces et le retour
+
+    @Test
+    fun l_aide_passe_devant_tout() {
+        assertEquals(
+            SurfaceEnfant.AIDE,
+            SurfaceEnfant.depuis(aideOuverte = true, choixOuvert = true),
+        )
+        assertEquals(
+            SurfaceEnfant.CHOIX_DE_MATIERE,
+            SurfaceEnfant.depuis(aideOuverte = false, choixOuvert = true),
+        )
+        assertEquals(
+            SurfaceEnfant.ACCUEIL,
+            SurfaceEnfant.depuis(aideOuverte = false, choixOuvert = false),
+        )
+    }
+
+    @Test
+    fun le_retour_ne_fait_jamais_sortir_du_mode_enfant() {
+        // C'est LA règle du mode enfant sur Android, et elle n'a pas
+        // d'équivalent iOS : aucune surface ne rend « sortir ».
+        assertEquals(
+            EffetDuRetour.METTRE_EN_ARRIERE_PLAN,
+            EffetDuRetour.depuis(SurfaceEnfant.ACCUEIL),
+        )
+        for (surface in listOf(SurfaceEnfant.CHOIX_DE_MATIERE, SurfaceEnfant.AIDE)) {
+            assertEquals(EffetDuRetour.REVENIR_A_L_ACCUEIL, EffetDuRetour.depuis(surface))
+        }
+        // Et aucune surface ne produit autre chose que ces deux effets.
+        assertEquals(
+            setOf(EffetDuRetour.METTRE_EN_ARRIERE_PLAN, EffetDuRetour.REVENIR_A_L_ACCUEIL),
+            SurfaceEnfant.entries.map { EffetDuRetour.depuis(it) }.toSet(),
+        )
+    }
+}

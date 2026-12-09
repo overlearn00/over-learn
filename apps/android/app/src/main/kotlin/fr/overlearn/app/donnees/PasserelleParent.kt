@@ -125,23 +125,8 @@ public class PasserelleParentSupabase(
      * vient simplement d'appuyer sur Retour — et casserait l'annulation, que
      * Kotlin propage par cette exception.
      */
-    private suspend fun <T> appel(nom: String, bloc: suspend () -> T): T = try {
-        bloc()
-    } catch (annulation: CancellationException) {
-        throw annulation
-    } catch (refus: PostgrestRestException) {
-        throw RefusDuServeur(
-            cle = ErrorKeys.dbErrorKey(refus.code),
-            diagnostic = "$nom → ${refus.code ?: "sans code"}",
-        )
-    } catch (panne: Exception) {
-        // Réseau coupé, transport, réponse illisible : ce n'est pas la faute du
-        // parent et ce n'est pas un refus. Clé générique, détail au journal.
-        throw RefusDuServeur(
-            cle = ErrorKeys.GENERIC,
-            diagnostic = "$nom → ${panne::class.simpleName}",
-        )
-    }
+    private suspend fun <T> appel(nom: String, bloc: suspend () -> T): T =
+        executerOuRefuser(nom, bloc)
 
     /** Les paramètres d'une fonction SQL, `null` compris (`p_current_pin`). */
     private fun parametres(vararg paires: Pair<String, String?>): JsonObject =
@@ -333,4 +318,36 @@ public class PasserelleParentSupabase(
             ),
         )
     }
+}
+
+/**
+ * UN APPEL À LA BASE, ET SON REFUS TRADUIT EN CLÉ — pour les deux passerelles.
+ *
+ * Le SQLSTATE devient la clé, et nos codes OL001…OL071 arrivent intacts. Cette
+ * fonction est partagée par l'espace parent et le mode enfant : deux copies
+ * auraient fini par diverger, et c'est le seul endroit du client qui décide ce
+ * qu'un refus du serveur DEVIENT à l'écran.
+ *
+ * [CancellationException] N'EST PAS UNE ERREUR : c'est une coroutine qu'on
+ * annule (l'écran quitté, par exemple). L'attraper et la traduire en message
+ * afficherait « Quelque chose n'a pas fonctionné » à quelqu'un qui vient
+ * simplement d'appuyer sur Retour — et casserait l'annulation, que Kotlin
+ * propage par cette exception.
+ */
+internal suspend fun <T> executerOuRefuser(nom: String, bloc: suspend () -> T): T = try {
+    bloc()
+} catch (annulation: CancellationException) {
+    throw annulation
+} catch (refus: PostgrestRestException) {
+    throw RefusDuServeur(
+        cle = ErrorKeys.dbErrorKey(refus.code),
+        diagnostic = "$nom → ${refus.code ?: "sans code"}",
+    )
+} catch (panne: Exception) {
+    // Réseau coupé, transport, réponse illisible : ce n'est la faute de
+    // personne et ce n'est pas un refus. Clé générique, détail au journal.
+    throw RefusDuServeur(
+        cle = ErrorKeys.GENERIC,
+        diagnostic = "$nom → ${panne::class.simpleName}",
+    )
 }

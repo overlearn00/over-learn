@@ -42,6 +42,7 @@ public class Reglages(private val contexte: Context) {
     private companion object {
         val CLE_THEME = stringPreferencesKey("theme")
         val CLE_LANGUE = stringPreferencesKey("langue")
+        val CLE_ENFANT_QUI_JOUE = stringPreferencesKey("enfantQuiJoue")
     }
 
     public val theme: Flow<ModeDeTheme> =
@@ -62,5 +63,30 @@ public class Reglages(private val contexte: Context) {
 
     public suspend fun retenirLaLangue(code: String) {
         contexte.reglagesStore.edit { it[CLE_LANGUE] = code }
+    }
+
+    /**
+     * QUI JOUE EN CE MOMENT — et pourquoi ça survit à l'application elle-même.
+     *
+     * Le mode enfant ne peut pas vivre dans la composition. Android tue les
+     * applications en arrière-plan quand il a besoin de mémoire : un enfant qui
+     * met le jeu de côté deux minutes retrouvait « Qui joue ? » — c'est-à-dire
+     * qu'il SORTAIT du mode enfant sans jamais taper le code. Vu sur l'émulateur
+     * le 2026-12-09, avec le bouton retour, qui est exactement le geste d'un
+     * enfant. Le mode enfant n'est donc pas un écran, c'est un ÉTAT DE
+     * L'APPAREIL, et il se relit au lancement.
+     *
+     * ON N'ENREGISTRE QUE L'IDENTIFIANT, pas le prénom ni le niveau : le
+     * minimum nécessaire, et rien qui décrive l'enfant. Le profil est relu
+     * auprès du serveur, qui reste seul à savoir qui il est — et qui ne le rend
+     * plus s'il a été supprimé entre-temps.
+     */
+    public val enfantQuiJoue: Flow<String?> =
+        contexte.reglagesStore.data.map { it[CLE_ENFANT_QUI_JOUE] }
+
+    public suspend fun retenirLEnfantQuiJoue(id: String?) {
+        contexte.reglagesStore.edit { reglages ->
+            if (id == null) reglages.remove(CLE_ENFANT_QUI_JOUE) else reglages[CLE_ENFANT_QUI_JOUE] = id
+        }
     }
 }

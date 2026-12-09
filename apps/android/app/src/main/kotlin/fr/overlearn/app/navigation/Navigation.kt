@@ -25,6 +25,14 @@ import fr.overlearn.app.AppViewModel
 import fr.overlearn.app.EtatApplication
 import fr.overlearn.app.i18n.LocalTextes
 import fr.overlearn.app.i18n.texte
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import fr.overlearn.app.donnees.RefusDuServeur
+import fr.overlearn.app.donnees.ModeDeTheme
+import fr.overlearn.app.ui.enfant.ModeEnfantComplet
+import fr.overlearn.core.parent.ProfilEnfant
 import fr.overlearn.app.ui.parent.EspaceParentComplet
 import fr.overlearn.app.ui.connexion.ConnexionEcran
 import fr.overlearn.app.ui.connexion.ConnexionViewModel
@@ -57,6 +65,7 @@ public fun RacineOverLearn(conteneur: AppContainer) {
     val etat by modele.etat.collectAsStateWithLifecycle()
     val theme by modele.theme.collectAsStateWithLifecycle()
     val textes by modele.textes.collectAsStateWithLifecycle()
+    val enfantQuiJoue by modele.enfantQuiJoue.collectAsStateWithLifecycle()
 
     ThemeOverLearn(mode = theme) {
         CompositionLocalProvider(LocalTextes provides textes) {
@@ -100,10 +109,13 @@ public fun RacineOverLearn(conteneur: AppContainer) {
                     // L'écran d'accueil d'A1 a disparu : son contenu — adresse,
                     // thème, déconnexion — vit maintenant dans les réglages,
                     // qui sont son vrai endroit.
-                    is EtatApplication.Connecte -> EspaceParentComplet(
+                    is EtatApplication.Connecte -> SurfaceFamille(
                         conteneur = conteneur,
                         adresse = courant.adresse,
                         theme = theme,
+                        langue = textes.locale.code,
+                        idEnfantQuiJoue = enfantQuiJoue,
+                        onEnfantQuiJoue = modele::choisirLEnfantQuiJoue,
                         onTheme = modele::choisirLeTheme,
                         onSeDeconnecter = modele::seDeconnecter,
                     )
@@ -111,6 +123,89 @@ public fun RacineOverLearn(conteneur: AppContainer) {
             }
         }
     }
+}
+
+/**
+ * DEUX SURFACES, ET LE PASSAGE DE L'UNE À L'AUTRE N'EST PAS UNE NAVIGATION.
+ *
+ * La famille, c'est l'espace parent (avec « Qui joue ? », son verrou et sa
+ * pile), ou le mode enfant. Entrer en mode enfant REMPLACE la surface : rien
+ * n'est empilé, donc le bouton retour du système n'a rien où revenir — c'est la
+ * règle 1 de l'ADR 0072, et c'est elle qui tient toutes les autres.
+ *
+ * SORTIR DU MODE ENFANT RAMÈNE À « QUI JOUE ? », jamais à l'espace parent.
+ * L'enfant qui a vu le code se taper arriverait sinon sur les réglages du
+ * compte et sur sa suppression. L'espace parent reste derrière son propre
+ * verrou, qui se redemande.
+ *
+ * L'enfant choisi est gardé par son IDENTIFIANT, et le profil est relu dans la
+ * liste du modèle parent : un profil supprimé depuis un autre appareil ramène
+ * à « Qui joue ? » au lieu d'ouvrir un accueil au nom de quelqu'un qui n'existe
+ * plus.
+ */
+@Composable
+private fun SurfaceFamille(
+    conteneur: AppContainer,
+    adresse: String,
+    theme: ModeDeTheme,
+    langue: String,
+    idEnfantQuiJoue: String?,
+    onEnfantQuiJoue: (String?) -> Unit,
+    onTheme: (ModeDeTheme) -> Unit,
+    onSeDeconnecter: () -> Unit,
+) {
+    // LE PROFIL DÉJÀ CONNU, pour ne pas relire ce qu'on vient de lire.
+    //
+    // À l'entrée, « Qui joue ? » nous tend le profil complet : on le garde le
+    // temps de la composition et on n'appelle pas le serveur. Après une mort du
+    // processus il n'y en a plus, et c'est seulement là qu'on le relit.
+    var profilConnu by remember { mutableStateOf<ProfilEnfant?>(null) }
+
+    if (idEnfantQuiJoue == null) {
+        EspaceParentComplet(
+            conteneur = conteneur,
+            adresse = adresse,
+            theme = theme,
+            onTheme = onTheme,
+            onSeDeconnecter = onSeDeconnecter,
+            onEnfantChoisi = { enfant ->
+                profilConnu = enfant
+                onEnfantQuiJoue(enfant.id)
+            },
+        )
+        return
+    }
+
+    val connu = profilConnu?.takeIf { it.id == idEnfantQuiJoue }
+    if (connu != null) {
+        ModeEnfantComplet(
+            conteneur = conteneur,
+            enfant = connu,
+            langue = langue,
+            onSortie = { profilConnu = null; onEnfantQuiJoue(null) },
+        )
+        return
+    }
+
+    // RELECTURE APRÈS UNE MORT DU PROCESSUS.
+    //
+    // On redemande au serveur QUI est cet enfant : son prénom et son niveau ne
+    // sont pas enregistrés sur l'appareil, et un profil supprimé depuis un
+    // autre téléphone ne doit pas rouvrir un accueil à son nom.
+    //
+    // Si la lecture échoue — hors ligne, par exemple —, on retombe sur
+    // « Qui joue ? », jamais sur l'espace parent : c'est l'écran neutre, celui
+    // qui ne montre ni réglages ni suppression de compte.
+    val passerelle = conteneur.passerelleParent
+    LaunchedEffect(idEnfantQuiJoue, passerelle) {
+        val retrouve = try {
+            passerelle?.enfants()?.firstOrNull { it.id == idEnfantQuiJoue }
+        } catch (refus: RefusDuServeur) {
+            null
+        }
+        if (retrouve == null) onEnfantQuiJoue(null) else profilConnu = retrouve
+    }
+    Attente()
 }
 
 @Composable
