@@ -1,7 +1,6 @@
 import type { SupabaseClient } from '@over-learn/db';
 import { applyTypography, DEFAULT_LOCALE, type Locale } from '@over-learn/i18n';
 import type { AvatarChoice } from '@/components/avatar';
-import { PUBLISH_WINDOW, PUBLISHED } from '@/lib/content';
 
 /**
  * RESSOURCES DE LECTURE : textes et leçons, vus comme une seule chose.
@@ -9,7 +8,13 @@ import { PUBLISH_WINDOW, PUBLISHED } from '@/lib/content';
  * L'onglet « Cours » ne distingue pas les deux, la carte « Reprendre une
  * ressource » non plus, et l'écran de lecture est le même. Ce fichier ne fait
  * donc que LIRE ce que la base calcule déjà : `child_library`, `resume_reading`,
- * `resource_pages`, `daily_exercise`, `child_streak`.
+ * `resource_detail`, `daily_exercise`, `child_streak`.
+ *
+ * CE FICHIER N'IMPORTE PLUS `PUBLISH_WINDOW` NI `PUBLISHED` (lot H), et c'est
+ * la preuve la plus courte que la fenêtre de publication a quitté le
+ * TypeScript : il ne reste plus un seul endroit, ici, où elle pourrait
+ * diverger de la base. `lib/content.ts` les garde pour l'ADMINISTRATION, qui
+ * lit les brouillons et les tris d'Aïda — un autre besoin, un autre public.
  *
  * Aucune règle ici. Le niveau de l'enfant, le filtrage du publié, le découpage
  * en pages et l'avancement vivent en base, parce qu'iOS et Android liront les
@@ -102,23 +107,33 @@ export interface ResourcePage {
   kind: string | null;
 }
 
-export async function getResourcePages(
-  client: SupabaseClient,
+/*
+  `getResourcePages` A DISPARU AVEC LE LOT H, et son absence se raconte.
+
+  Elle appelait `resource_pages` pour obtenir les pages seules. Depuis que
+  `resource_detail` rend la fiche ET les pages en un appel, l'écran de lecture
+  n'a plus besoin des deux, et aucun autre écran ne lisait des pages sans leur
+  fiche. La laisser exportée aurait donné une seconde porte vers la même chose,
+  qu'on aurait fini par employer pour « ne lire que les pages » — c'est-à-dire
+  en refaisant la fenêtre de publication quelque part.
+
+  La fonction SQL `resource_pages`, elle, reste : iOS et Android l'appellent
+  encore, et c'est `resource_detail` qui s'en sert pour découper.
+*/
+
+/**
+ * Les pages rendues par la base, composées pour l'écran.
+ *
+ * La typographie française est posée ICI, sur la prose la plus lue du produit :
+ * c'est sur une page de lecture qu'un guillemet fermant seul en début de ligne
+ * se voit le plus, et c'est là qu'un lecteur dys trébuche. Écrite une fois,
+ * parce que deux portes mènent aux mêmes pages — la fiche complète
+ * (`resource_detail`) et les pages seules (`resource_pages`).
+ */
+function composePages(
+  pages: { heading?: string | null; body?: string; kind?: string | null }[],
   locale: Locale,
-  type: ResourceType,
-  id: string,
-): Promise<ResourcePage[]> {
-  const { data } = await client.rpc('resource_pages', {
-    p_resource_type: type,
-    p_resource_id: id,
-    p_lang: locale,
-  });
-
-  const pages = (data ?? []) as { heading?: string | null; body?: string; kind?: string | null }[];
-
-  // La typographie française est posée ICI, sur la prose la plus lue du
-  // produit : c'est sur une page de lecture qu'un guillemet fermant seul en
-  // début de ligne se voit le plus, et c'est là qu'un lecteur dys trébuche.
+): ResourcePage[] {
   return pages.map((page) => ({
     heading:
       page.heading === null || page.heading === undefined
@@ -399,68 +414,61 @@ export interface ResourceDetail {
 }
 
 /**
- * Une ressource par son type et son identifiant d'adresse.
+ * Une ressource par son type et son adresse, AVEC SES PAGES, en un seul appel.
  *
- * La porte de publication est posée explicitement, comme dans
- * `lib/content.ts` : un compte de l'équipe qui ouvre le mode enfant voit les
- * brouillons par la RLS d'écriture, et un enfant ne doit pas lire une leçon
- * selon qui tient l'appareil. La RLS reste la barrière ; ce filtre dit la règle
- * de produit.
+ * LA JOINTURE EST DESCENDUE EN BASE (lot H). Cette fonction lisait `texts` et
+ * `lessons` directement et posait elle-même, en TypeScript, deux règles de
+ * produit : la fenêtre de publication, et la jointure `media` qui ne rend
+ * l'image que si SA fiche est publiée. Trois clients, trois copies à tenir —
+ * et c'est pour ne pas en écrire une troisième que l'onglet « Cours » d'Android
+ * a été livré sans illustration.
  *
- * La jointure sur `media` ne rend l'image que si sa fiche est publiée : un
- * texte publié dont l'image est en brouillon s'affiche donc sans image, et non
- * avec une image cassée.
+ * `resource_detail` rend maintenant les deux, plus les pages : un seul appel
+ * pour un écran, et la même réponse pour le web, iOS et Android.
+ *
+ * Ce qui reste ICI, et c'est de la plomberie, pas une règle : la cascade de
+ * langue sur les champs traduisibles, et la typographie française appliquée
+ * aux pages — la base rend le texte, l'écran le compose.
  */
 export async function getResourceBySlug(
   client: SupabaseClient,
   locale: Locale,
   type: ResourceType,
   slug: string,
-): Promise<ResourceDetail | null> {
-  if (type === 'text') {
-    const { data } = await client
-      .from('texts')
-      .select('id, slug, title, subject_code, level_code, media(path, alt)')
-      .eq('status', PUBLISHED)
-      .or(PUBLISH_WINDOW)
-      .eq('slug', slug)
-      .maybeSingle();
-
-    if (!data) return null;
-    const media = data.media as { path: string; alt: unknown } | null;
-
-    return {
-      type,
-      id: data.id,
-      slug: data.slug,
-      title: pick(data.title, locale, data.slug),
-      subjectCode: data.subject_code,
-      levelCode: data.level_code,
-      mediaPath: media?.path ?? null,
-      mediaAlt: media ? pick(media.alt, locale) : '',
-    };
-  }
-
-  const { data } = await client
-    .from('lessons')
-    .select('id, slug, title, subject_code, level_code, media(path, alt)')
-    .eq('status', PUBLISHED)
-    .or(PUBLISH_WINDOW)
-    .eq('slug', slug)
-    .maybeSingle();
+): Promise<(ResourceDetail & { pages: ResourcePage[] }) | null> {
+  const { data } = await client.rpc('resource_detail', {
+    p_resource_type: type,
+    p_slug: slug,
+    p_lang: locale,
+  });
 
   if (!data) return null;
-  const media = data.media as { path: string; alt: unknown } | null;
+
+  const row = data as {
+    resource_id: string;
+    slug: string;
+    title: unknown;
+    subject_code: string;
+    level_code: string;
+    media_path: string | null;
+    media_alt: unknown;
+    pages: { heading?: string | null; body?: string; kind?: string | null }[] | null;
+  };
 
   return {
     type,
-    id: data.id,
-    slug: data.slug,
-    title: pick(data.title, locale, data.slug),
-    subjectCode: data.subject_code,
-    levelCode: data.level_code,
-    mediaPath: media?.path ?? null,
-    mediaAlt: media ? pick(media.alt, locale) : '',
+    id: row.resource_id,
+    slug: row.slug,
+    title: pick(row.title, locale, row.slug),
+    subjectCode: row.subject_code,
+    levelCode: row.level_code,
+    mediaPath: row.media_path,
+    // Pas d'image, pas de texte de remplacement : la base rend `null` dans les
+    // deux cas qui se ressemblent — aucune illustration, ou une illustration
+    // dont la fiche n'est pas publiée — et l'écran n'affiche rien plutôt
+    // qu'une image cassée.
+    mediaAlt: row.media_alt ? pick(row.media_alt, locale) : '',
+    pages: composePages(row.pages ?? [], locale),
   };
 }
 
