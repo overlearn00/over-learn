@@ -58,6 +58,18 @@
       ]
     },
     {
+      "prefixe": "avatar.category.",
+      "fabriquePar": "AvatarCategory.labelKey",
+      "pourquoi": "Les cinq categories de pieces d'avatar (avatar_items.category en base, type avatar_category). L'editeur fait une section par categorie, et son titre est traduit : la cle se construit par interpolation. Les valeurs sont celles de l'enumeration SQL, et le web construit la meme cle.",
+      "valeurs": [
+        "skin",
+        "hair",
+        "outfit",
+        "accessory",
+        "background"
+      ]
+    },
+    {
       "prefixe": "lesson.kind.",
       "fabriquePar": "ReadingView, depuis ResourcePage.kind",
       "pourquoi": "L'etiquette d'une section de lecon, rendue par resource_pages : la valeur vient de la base, donc aucun litteral ne peut etre ecrit dans l'ecran. Les trois valeurs possibles sont celles du contenu d'Aida, et le web construit la meme cle (components/reading-screen.tsx, sectionKinds).",
@@ -178,6 +190,22 @@
       "identifiant": "statusKey",
       "produitPar": "SubscriptionAccess.statusKey",
       "pourquoi": "C'est l'interpolation 'billing.status.<statut>', deja declaree plus haut AVEC SES SIX VALEURS, qui sont celles de l'enum subscription_status plus 'none'."
+    },
+    {
+      "identifiant": "key",
+      "produitPar": "AvatarMessage.key, rendu par la fonction avatar_message_today",
+      "pourquoi": "Le message du jour de l'avatar est une CLE DE TEXTE choisie en base (avatar_messages.message_key), pour que la formulation reste modifiable par l'administration sans migration. Deux valeurs existent aujourd'hui : 'avatar.badge.earned', ecrite par le declencheur des badges, et 'avatar.message.neutral', le repli de la fonction — les deux sont dans le repli francais. Le decodage ne laisse jamais la cle vide : sans cle, c'est le message neutre.",
+      "verifieEn": "supabase/migrations/20261111090000_avatar_message_today.sql"
+    },
+    {
+      "identifiant": "neutralKey",
+      "produitPar": "AvatarMessage.neutralKey",
+      "pourquoi": "Litteral 'avatar.message.neutral' ecrit dans RewardModels.swift, verifie par la passe de forme la ou il est ecrit. C'est le repli quand la base ne rend pas de cle : une bulle vide ne doit pas apparaitre, meme en cas de panne."
+    },
+    {
+      "identifiant": "successKey",
+      "produitPar": "RewardsStore.successKey",
+      "pourquoi": "Un message de SUCCES, jamais un refus : le store ne lui affecte que le litteral 'avatar.saved' (l'avatar a bien ete enregistre), verifie par la passe de forme la ou il est ecrit. Tenu a part d'errorKey pour que ce message ne porte ni le ton ni la couleur d'une erreur."
     },
     {
       "identifiant": "self",

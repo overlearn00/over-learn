@@ -56,6 +56,11 @@ public final class ReadingStore {
     /// bannière (constats C6 et C7).
     public private(set) var messageTick = 0
 
+    /// Combien de questions de compréhension sont rattachées au texte ouvert.
+    /// Zéro pour une leçon, et zéro tant que la lecture n'a pas répondu : le
+    /// bouton « Passer aux questions » ne paraît qu'au-dessus de zéro.
+    public private(set) var questionCount = 0
+
     #if DEBUG
         public private(set) var lastDiagnostic: String?
     #endif
@@ -152,11 +157,45 @@ public final class ReadingStore {
             let start = min(max(entry.lastPage, 1), pages.count)
             self.reading = OpenResource(entry: entry, pages: pages, page: start, noted: [])
         }
-        if opened { await notePage() }
+        if opened {
+            await notePage()
+            await countQuestions(for: entry)
+        }
     }
 
     public func closeReader() {
         reading = nil
+        questionCount = 0
+    }
+
+    /**
+     COMBIEN DE QUESTIONS CE TEXTE PORTE — et pourquoi on le demande.
+
+     « Passer aux questions » ne doit paraître que s'il y a des questions :
+     un bouton qui ouvrirait une série vide est pire qu'un bouton absent, et
+     c'est ce que le web évite en lisant la même liste
+     (`listExercises(textId:, types: ['comprehension'])`).
+
+     SEULS LES TEXTES en ont. Une leçon n'a pas encore de questions rattachées,
+     c'est voulu, et l'écran ne promet donc rien : on ne demande même pas.
+
+     LA FENÊTRE DE PUBLICATION ET LE NIVEAU SONT POSÉS PAR LA BASE, comme
+     partout : cette lecture ne sert qu'à SAVOIR S'IL Y EN A, et la série, elle,
+     est construite par `start_attempt_session` puis `practice_session_view` —
+     jamais par cette liste.
+     */
+    private func countQuestions(for entry: LibraryEntry) async {
+        guard entry.resourceType == .text else {
+            questionCount = 0
+            return
+        }
+        // Un échec laisse le compte à zéro et NE POSE PAS DE REFUS : ne pas
+        // savoir s'il y a des questions n'empêche pas de lire la page, et un
+        // message d'erreur au bas d'un texte serait du bruit.
+        questionCount =
+            (try? await gateway.exercises(
+                levelCode: entry.levelCode, subjectCode: entry.subjectCode,
+                textId: entry.resourceId, types: [.comprehension], locale: locale))?.count ?? 0
     }
 
     /// Tourner la page. Le numéro est RAMENÉ dans les bornes de la ressource :

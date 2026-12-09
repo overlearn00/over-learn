@@ -59,6 +59,23 @@ const ICONES = {
   billing: 'credit-card',
   settings: 'settings',
   signOut: 'log-out',
+  // LES ICÔNES DE BADGE (I5). Celles-là ne sont pas choisies par le code : la
+  // colonne `badges.icon_name` est une DONNÉE qu'Aïda remplit depuis
+  // l'administration, et le nom qu'elle choisit est un nom lucide. Les six
+  // d'ici sont celles des badges publiés, et `award` est le repli du registre
+  // web pour un nom qui n'a pas encore de dessin — un badge s'affiche toujours
+  // avec une image, c'est tout l'objet d'un badge.
+  //
+  // Le nom iOS est ICI le nom lucide lui-même, et non un nom d'idée comme
+  // `children` : c'est `icon_name` qui arrive de la base, et une seconde table
+  // de correspondance serait une chose de plus à tenir à jour (ADR 0051).
+  sprout: 'sprout',
+  target: 'target',
+  compass: 'compass',
+  flame: 'flame',
+  book: 'book',
+  medal: 'medal',
+  award: 'award',
 };
 
 /** Le paquet lucide installé, quelle que soit sa version résolue par pnpm. */

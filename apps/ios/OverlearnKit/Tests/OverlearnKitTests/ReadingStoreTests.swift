@@ -31,6 +31,11 @@ private final class FakeReadingGateway: ChildGateway, @unchecked Sendable {
     var stored = ReadingPreferences.fallback
     var failLibrary = false
     var failPages = false
+    /// Les questions rattachées au texte, pour « Passer aux questions ». Vide
+    /// par défaut : un texte sans question ne doit pas faire paraître le
+    /// bouton.
+    var questions: [Exercise] = []
+    var failQuestions = false
 
     /// Le journal des appels, PROTÉGÉ : les lectures de `openLibrary` partent
     /// ensemble, donc deux tâches y écrivent en même temps.
@@ -39,6 +44,9 @@ private final class FakeReadingGateway: ChildGateway, @unchecked Sendable {
     private(set) var progressCalls: [(resourceId: String, page: Int)] = []
     private(set) var savedPreferences: [ReadingPreferences] = []
     private(set) var preferencesReads = 0
+    /// Ce qui a été demandé à `exercises` : le modèle ne doit chercher des
+    /// questions QUE pour un texte, et seulement celles de CE texte.
+    private(set) var questionQueries: [(textId: String?, types: [ExerciseType])] = []
 
     func library(
         childId: String, type: ResourceType?, subjectCode: String?, locale: OverlearnLocale
@@ -72,14 +80,21 @@ private final class FakeReadingGateway: ChildGateway, @unchecked Sendable {
         stored = preferences
     }
 
+    /// Appelé par le lecteur, et par lui seul : savoir s'il y a des questions
+    /// est une lecture de la LECTURE, pas l'ouverture d'une série.
+    func exercises(
+        levelCode: String, subjectCode: String?, textId: String?, types: [ExerciseType],
+        locale: OverlearnLocale
+    ) async throws -> [Exercise] {
+        journal.withLock { questionQueries.append((textId, types)) }
+        if failQuestions { throw OverlearnRequestFailure(errorKey: "error.network") }
+        return questions
+    }
+
     // ------------------------------------------------- jamais appelé d'ici
     func accessState() async throws -> AccessState { throw NotUsed() }
     func subjects() async throws -> [Subject] { throw NotUsed() }
     func dailyExercise(childId: String) async throws -> DailyExercise { throw NotUsed() }
-    func exercises(
-        levelCode: String, subjectCode: String?, textId: String?, types: [ExerciseType],
-        locale: OverlearnLocale
-    ) async throws -> [Exercise] { throw NotUsed() }
     func session(id: String) async throws -> AttemptSession? { throw NotUsed() }
     func practiceSeries(id: String, locale: OverlearnLocale) async throws -> PracticeSeries {
         throw NotUsed()
@@ -90,9 +105,21 @@ private final class FakeReadingGateway: ChildGateway, @unchecked Sendable {
     func metrics(childId: String, sessionId: String?) async throws -> ChildMetrics {
         throw NotUsed()
     }
-    func startSession(childId: String, kind: AttemptSessionKind, subjectCode: String?)
-        async throws -> String
-    { throw NotUsed() }
+    func startSession(
+        childId: String, kind: AttemptSessionKind, subjectCode: String?, textId: String?
+    ) async throws -> String { throw NotUsed() }
+    func streak(childId: String) async throws -> Int { throw NotUsed() }
+    func badges(childId: String, locale: OverlearnLocale) async throws -> [ChildBadge] {
+        throw NotUsed()
+    }
+    func toReview(childId: String, limit: Int) async throws -> [ReviewItem] { throw NotUsed() }
+    func avatarShapes() async throws -> [String: String] { throw NotUsed() }
+    func avatarItems(childId: String, locale: OverlearnLocale) async throws -> [AvatarItem] {
+        throw NotUsed()
+    }
+    func avatarChoice(childId: String) async throws -> AvatarChoice { throw NotUsed() }
+    func avatarMessage(childId: String) async throws -> AvatarMessage { throw NotUsed() }
+    func saveAvatar(childId: String, choice: AvatarChoice) async throws { throw NotUsed() }
     func recordAttempt(
         sessionId: String, exerciseId: String, choiceId: String, elapsedMs: Int?
     ) async throws -> AttemptOutcome { throw NotUsed() }
@@ -132,6 +159,66 @@ struct ReadingStoreTests {
         // cacher la moitié.
         #expect(gateway.libraryQueries.last?.type == .lesson)
         #expect(gateway.libraryQueries.last?.subject == "maths")
+    }
+
+    /**
+     LE PONT VERS LES QUESTIONS NE PARAÎT QUE S'IL MÈNE QUELQUE PART.
+
+     Trois cas, et chacun a produit un défaut dans un produit ou un autre : un
+     bouton qui ouvre une série vide, un bouton proposé au bas d'une leçon qui
+     n'a pas de questions, et un bouton qui disparaît parce qu'une lecture a
+     échoué — le dernier étant le seul acceptable, puisqu'on ne promet rien
+     qu'on ne sait pas tenir.
+     */
+    @Test("« Passer aux questions » ne paraît que si le TEXTE en porte")
+    func questionsOnlyWhenTheTextHasThem() async {
+        let gateway = FakeReadingGateway()
+        gateway.entries = [entry("texte-1")]
+        gateway.questions = [
+            Exercise(
+                id: "ex-1", type: .comprehension, subjectCode: "francais", prompt: "Pourquoi ?",
+                explanation: "Parce que.", choices: [ExerciseChoice(id: "a", label: "A")],
+                textId: "texte-1")
+        ]
+        let modèle = store(gateway)
+
+        await modèle.open(entry("texte-1"))
+        #expect(modèle.questionCount == 1)
+        // La demande est CELLE DU WEB : ce texte, et le type compréhension.
+        #expect(gateway.questionQueries.last?.textId == "texte-1")
+        #expect(gateway.questionQueries.last?.types == [.comprehension])
+
+        // Refermer le lecteur remet le compte à zéro : le bouton ne doit pas
+        // survivre à la ressource qui le justifiait.
+        modèle.closeReader()
+        #expect(modèle.questionCount == 0)
+    }
+
+    @Test("une leçon ne demande même pas ses questions")
+    func lessonsAskNothing() async {
+        let gateway = FakeReadingGateway()
+        let modèle = store(gateway)
+
+        await modèle.open(entry("lecon-1", type: .lesson))
+        #expect(modèle.questionCount == 0)
+        // Aucune lecture inutile : une leçon n'a pas de questions rattachées,
+        // et un appel pour l'apprendre serait un aller-retour de plus sur le
+        // réseau d'un téléphone.
+        #expect(gateway.questionQueries.isEmpty)
+    }
+
+    @Test("une lecture perdue cache le pont, elle n'interrompt pas la lecture")
+    func failedQuestionsHideTheBridge() async {
+        let gateway = FakeReadingGateway()
+        gateway.failQuestions = true
+        let modèle = store(gateway)
+
+        await modèle.open(entry("texte-1"))
+        // La page est lisible, aucun refus n'est affiché, et le bouton n'est
+        // pas proposé : on ne promet pas une série qu'on ne sait pas ouvrir.
+        #expect(modèle.reading != nil)
+        #expect(modèle.questionCount == 0)
+        #expect(modèle.errorKey == nil)
     }
 
     @Test("un confort de lecture perdu n'emporte pas la bibliothèque")

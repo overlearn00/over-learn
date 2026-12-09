@@ -39,6 +39,10 @@ struct ParentFlowView: View {
     /// elle n'a pas besoin d'exister pour un enfant qui ne fait que son
     /// exercice du jour.
     let makeReadingStore: (ChildProfile, OverlearnLocale) -> ReadingStore?
+    /// Le modèle de la progression, des badges et de l'avatar. Fabriqué AVEC le
+    /// mode enfant, et jeté avec lui : l'accueil l'affiche dès son premier
+    /// rendu, et aucun badge n'a le droit de survivre à une sortie.
+    let makeRewardsStore: (ChildProfile, OverlearnLocale) -> RewardsStore?
 
     @Environment(\.colorScheme) private var scheme
     @Environment(\.scenePhase) private var scenePhase
@@ -54,6 +58,10 @@ struct ParentFlowView: View {
      série du premier.
      */
     @State private var childStore: ChildStore?
+    /// Le modèle des récompenses, né et jeté avec le mode enfant. Gardé ici et
+    /// non refabriqué à chaque rendu : un modèle neuf à chaque passage perdrait
+    /// ce qui est chargé, et relirait les badges à chaque aller-retour.
+    @State private var rewardsStore: RewardsStore?
 
     /// Où l'on est, et — pour la porte du code — où l'on va ensuite.
     private enum Surface: Equatable {
@@ -170,7 +178,10 @@ struct ParentFlowView: View {
             store.screenChanged()
             // Quitter le mode enfant jette son modèle : une série en cours ne
             // doit pas attendre derrière la porte du code.
-            if nouvelle != .childMode { childStore = nil }
+            if nouvelle != .childMode {
+                childStore = nil
+                rewardsStore = nil
+            }
         }
     }
 
@@ -191,6 +202,7 @@ struct ParentFlowView: View {
                     // modèle du mode enfant.
                     guard let child = store.activeChild else { return }
                     childStore = makeChildStore(child, translations.translator.locale)
+                    rewardsStore = makeRewardsStore(child, translations.translator.locale)
                     surface = .childMode
                 } openParentArea: {
                     openParentArea()
@@ -209,13 +221,15 @@ struct ParentFlowView: View {
                     },
                     makeReadingStore: {
                         makeReadingStore(childStore.child, translations.translator.locale)
-                    }
+                    },
+                    rewards: rewardsStore
                 ) {
                     // Le profil a disparu depuis que cet appareil l'a choisi
                     // (supprimé ailleurs) : la base répond OL010, et la bonne
                     // suite n'est pas un message d'erreur sur un écran
                     // d'exercices — c'est « qui joue ? ».
                     self.childStore = nil
+                    self.rewardsStore = nil
                     surface = .picker
                 }
             } else {
@@ -277,6 +291,7 @@ struct ParentFlowView: View {
         // dès qu'on quitte le mode enfant, et l'ordre inverse le jetterait au
         // moment même où on y entre.
         childStore = makeChildStore(child, translations.translator.locale)
+        rewardsStore = makeRewardsStore(child, translations.translator.locale)
         surface = .childMode
     }
 

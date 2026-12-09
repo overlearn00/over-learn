@@ -23,6 +23,10 @@ struct ChildModeView: View {
     /// passerelle, pour la même raison que `ChildStore` l'est : un écran ne
     /// construit pas une passerelle, il reçoit celle de la session.
     let makeReadingStore: () -> ReadingStore?
+    /// Le modèle de la progression, des badges et de l'avatar. `nil` si la
+    /// composition n'a pas de passerelle : l'accueil se passe alors de sa
+    /// colonne de côté, et garde son exercice du jour.
+    let rewards: RewardsStore?
     /**
      L'AIDE EST OUVERTE, OU ELLE NE L'EST PAS — et c'est le seul état de vue
      de tout le mode enfant.
@@ -38,6 +42,21 @@ struct ChildModeView: View {
     /// surface à part, avec ses propres lectures, et l'entraînement n'a pas à
     /// porter son état.
     @State private var reading: ReadingStore?
+    /**
+     LES TROIS SURFACES DES RÉCOMPENSES, et pourquoi elles sont ici.
+
+     Progression, badges, avatar : elles ne lisent rien que l'accueil n'ait
+     déjà, elles ne décident rien, et elles ne survivent pas à une sortie. Comme
+     l'aide, ce sont des états de VUE — le modèle `RewardsStore`, lui, est
+     partagé, et c'est ce qui évite de relire les badges à chaque passage.
+     */
+    @State private var surface: RewardSurface?
+
+    private enum RewardSurface: Equatable {
+        case progress
+        case badges
+        case avatar
+    }
     /// Le profil a disparu depuis que cet appareil l'a choisi : on retourne à
     /// « qui joue ? ». Ce n'est pas une règle, c'est une navigation.
     let childIsGone: () -> Void
@@ -48,6 +67,29 @@ struct ChildModeView: View {
                 // L'AIDE PASSE DEVANT TOUT, série comprise : si un enfant la
                 // demande au milieu d'un exercice, l'exercice attend.
                 ChildHelpView(translations: translations) { showsHelp = false }
+            } else if let rewards, let surface {
+                // Les écrans de récompense passent AVANT la série : on n'y
+                // entre que depuis l'accueil, donc aucune série n'est ouverte,
+                // et l'ordre ne fait que rendre cette impossibilité explicite.
+                switch surface {
+                case .progress:
+                    ChildProgressView(
+                        rewards: rewards, subjects: store.subjects,
+                        translations: translations,
+                        close: { self.surface = nil },
+                        practice: {
+                            self.surface = nil
+                            Task { await store.openChooser() }
+                        })
+                case .badges:
+                    BadgesView(rewards: rewards, translations: translations) {
+                        self.surface = nil
+                    }
+                case .avatar:
+                    AvatarEditorView(rewards: rewards, translations: translations) {
+                        self.surface = nil
+                    }
+                }
             } else if store.stage != nil {
                 PracticeView(store: store, translations: translations)
             } else if store.showsChooser {
@@ -64,7 +106,28 @@ struct ChildModeView: View {
                 if let opened = reading.reading {
                     ReadingView(
                         reading: reading, opened: opened, translations: translations,
-                        subjectName: subjectName(opened.entry.subjectCode))
+                        subjectName: subjectName(opened.entry.subjectCode),
+                        startQuestions: {
+                            /*
+                              LE PONT ENTRE LA LECTURE ET L'ENTRAÎNEMENT.
+
+                              La série est rattachée au TEXTE (`p_text_id`) :
+                              c'est ce qui fait que les questions posées sont
+                              celles de ce texte, et que l'enfant peut le
+                              relire pendant la série. Le lecteur se referme
+                              d'abord — sinon la série s'ouvrirait derrière lui,
+                              et le retour tomberait sur une page de texte au
+                              milieu d'un exercice.
+                            */
+                            let entry = opened.entry
+                            reading.closeReader()
+                            self.reading = nil
+                            Task {
+                                await store.startSeries(
+                                    kind: .practice, subjectCode: entry.subjectCode,
+                                    textId: entry.resourceId)
+                            }
+                        })
                 } else {
                     CoursesView(
                         reading: reading, child: store, translations: translations,
@@ -72,12 +135,22 @@ struct ChildModeView: View {
                 }
             } else {
                 ChildHomeView(
-                    store: store, translations: translations, exitChildMode: exitChildMode,
+                    store: store, rewards: rewards, translations: translations,
+                    exitChildMode: exitChildMode,
                     openHelp: { showsHelp = true },
-                    openCourses: { reading = makeReadingStore() })
+                    openCourses: { reading = makeReadingStore() },
+                    openProgress: { surface = .progress },
+                    openBadges: { surface = .badges },
+                    openAvatar: { surface = .avatar })
             }
         }
         .onChange(of: store.childIsGone) { _, parti in
+            if parti { childIsGone() }
+        }
+        .onChange(of: rewards?.childIsGone ?? false) { _, parti in
+            // Le profil peut aussi disparaître pendant qu'on regarde ses
+            // badges : OL010 veut dire la même chose là qu'ailleurs, et la
+            // suite est la même — « qui joue ? », pas un message d'erreur.
             if parti { childIsGone() }
         }
     }
@@ -105,16 +178,28 @@ struct ChildModeView: View {
  série. La sortie du mode enfant est au contour — sur l'écran d'un enfant, rien
  ne doit attirer l'œil vers la sortie.
 
+ L'AVATAR, SA BULLE, LA SÉRIE ET LES BADGES SONT APRÈS L'EXERCICE DU JOUR, et
+ c'est la même correction : sur un téléphone, le web les range APRÈS le contenu
+ (`ol-child-rail` vient après la colonne principale, et ne se range à droite
+ qu'au-delà de 1024 px). L'ordre du document porte donc une décision
+ d'accessibilité, et la reproduire sur iPhone veut dire : d'abord ce que l'élève
+ vient faire.
+
  CE QUI N'Y EST PAS ENCORE, et qui est écrit plutôt que subi :
-   - l'avatar et sa bulle, les badges, la série de jours : phase I5 (l'avatar est
-     dessiné dans le code React, ADR 0020 et 0051) ;
-   - « Reprendre une ressource » et l'onglet « Cours » : phase I4 ;
-   - le menu de profil du web (six sorties derrière l'avatar) : il tient à
-     l'avatar, donc à la phase I5. En attendant, la sortie du mode enfant est
-     un bouton au contour, en bas.
+   - « Reprendre une ressource » sur l'accueil : l'onglet « Cours » le porte
+     (`resume_reading` n'est pas encore lu par l'accueil) ;
+   - le menu de profil du web (six sorties derrière l'avatar) : sur iOS, les
+     sorties sont des boutons de l'accueil, et un menu caché derrière un dessin
+     serait moins trouvable, pas plus ;
+   - la réponse à la bulle (`record_avatar_reply`) : le web ne l'affiche pas
+     non plus, et un bouton sans destinataire ne se justifie sur aucune des
+     deux plateformes.
  */
 struct ChildHomeView: View {
     let store: ChildStore
+    /// Les récompenses, s'il y a une passerelle. `nil` ne vide pas l'accueil :
+    /// l'exercice du jour reste, et c'est lui qu'on vient chercher.
+    let rewards: RewardsStore?
     let translations: TranslationStore
     let exitChildMode: () -> Void
     let openHelp: () -> Void
@@ -122,6 +207,9 @@ struct ChildHomeView: View {
     /// iOS n'en a pas encore, et l'entrée est donc un bouton de l'accueil
     /// (parité d'ACCÈS, pas de chrome : voir `docs/ios/parite.md`).
     let openCourses: () -> Void
+    let openProgress: () -> Void
+    let openBadges: () -> Void
+    let openAvatar: () -> Void
 
     @Environment(\.colorScheme) private var scheme
 
@@ -157,6 +245,12 @@ struct ChildHomeView: View {
 
             subjectsRow
 
+            avatarPanel
+
+            streakChip
+
+            badgeRail
+
             /*
               L'AIDE RESTE SUR L'ÉCRAN, hors de tout menu.
 
@@ -177,6 +271,18 @@ struct ChildHomeView: View {
             .buttonStyle(SecondaryButtonStyle(scheme: scheme))
             .accessibilityIdentifier("bouton-cours")
 
+            Button(action: openProgress) {
+                Text(translator("progress.see"))
+            }
+            .buttonStyle(SecondaryButtonStyle(scheme: scheme))
+            .accessibilityIdentifier("bouton-progres")
+
+            Button(action: openAvatar) {
+                Text(translator("avatar.menu"))
+            }
+            .buttonStyle(SecondaryButtonStyle(scheme: scheme))
+            .accessibilityIdentifier("bouton-avatar")
+
             Button(action: openHelp) {
                 Text(translator("help.menu"))
             }
@@ -190,7 +296,127 @@ struct ChildHomeView: View {
             .buttonStyle(SecondaryButtonStyle(scheme: scheme))
             .accessibilityIdentifier("bouton-sortir-mode-enfant")
         }
-        .task { await store.loadHome() }
+        .task {
+            // Deux chargements, et ils sont INDÉPENDANTS : l'exercice du jour
+            // est tout ou rien (sans lui, pas de carte), tandis qu'un badge non
+            // lu laisse seulement une colonne incomplète. Les lancer ensemble
+            // évite d'attendre l'un pour voir l'autre.
+            async let accueil: Void = store.loadHome()
+            async let recompenses: Void = rewards?.loadAvatarAndBadges() ?? ()
+            _ = await (accueil, recompenses)
+        }
+    }
+
+    /**
+     L'AVATAR ET SA BULLE.
+
+     Le message est CHOISI PAR LA BASE (`avatar_message_today`) : celui du jour
+     de la famille, sinon un message neutre. L'écran affiche, il ne décide pas —
+     « Bravo ! Tu viens de gagner un badge » ne reste donc plus affiché le
+     lendemain, et c'est exactement le défaut que la fonction a corrigé.
+
+     Toucher l'avatar ouvre l'éditeur : c'est le geste du web (l'avatar y est le
+     bouton du menu de profil), et c'est celui qu'un enfant essaie en premier.
+     Le bouton « Mon avatar » reste plus bas, parce qu'un dessin cliquable sans
+     libellé ne s'annonce pas.
+     */
+    @ViewBuilder private var avatarPanel: some View {
+        if let rewards {
+            Button(action: openAvatar) {
+                HStack(alignment: .top, spacing: OverLearnSpace.stackSm) {
+                    AvatarPortrait(
+                        choice: rewards.avatarChoice, shapes: rewards.avatarShapes,
+                        size: .large)
+
+                    Text(
+                        translator(
+                            rewards.avatarMessage.key,
+                            rewards.avatarMessage.params.mapValues { .text($0) })
+                    )
+                    .font(.overlearnBody(OverLearnTypography.textBody))
+                    .foregroundStyle(
+                        OverLearnTheme.color(OverLearnComponent.bubbleFg, scheme)
+                    )
+                    .overlearnLeading(
+                        OverLearnTypography.leadingBody, size: OverLearnTypography.textBody)
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(OverLearnSpace.stackSm)
+                    .background(
+                        RoundedRectangle(cornerRadius: OverLearnComponent.bubbleRadius)
+                            .fill(
+                                OverLearnTheme.color(OverLearnComponent.bubbleBg, scheme))
+                    )
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .buttonStyle(.plain)
+            // Le dessin est décoratif ; ce qui est annoncé, c'est le message et
+            // le fait que toucher ouvre l'éditeur.
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel(
+                translator(
+                    rewards.avatarMessage.key,
+                    rewards.avatarMessage.params.mapValues { .text($0) }))
+            .accessibilityHint(translator("avatar.menu"))
+            .accessibilityIdentifier("panneau-avatar")
+        }
+    }
+
+    /// La série de jours. La pastille n'apparaît QUE s'il y en a une : « Série :
+    /// 0 jour » n'encourage personne, et l'or est réservé aux réussites.
+    @ViewBuilder private var streakChip: some View {
+        if let jours = rewards?.streak, jours > 0 {
+            Text(translator("child.home.streak", ["days": .number(Double(jours))]))
+                .font(
+                    .overlearnBody(
+                        OverLearnTypography.textLabel, OverLearnTypography.weightMedium)
+                )
+                .foregroundStyle(OverLearnTheme.color(OverLearnComponent.celebrateFg, scheme))
+                .padding(.vertical, OverLearnComponent.chipPaddingBlock)
+                .padding(.horizontal, OverLearnComponent.chipPaddingInline)
+                .background(
+                    Capsule()
+                        .fill(OverLearnTheme.color(OverLearnComponent.celebrateBg, scheme))
+                )
+                .accessibilityIdentifier("pastille-serie")
+        }
+    }
+
+    /**
+     LE RAIL DES BADGES, ET LE CHEMIN VERS TOUS LES AUTRES.
+
+     LES TROIS PREMIERS DE LA LISTE RANGÉE, comme le rail du web : les gagnés
+     d'abord (la carte annonçait « À gagner » alors que « Premier pas » venait
+     d'être gagné), puis ceux qui restent, chacun avec son état en mots. Ne
+     montrer que les gagnés cacherait l'objectif, et c'est l'objectif qui fait
+     travailler.
+
+     `badges.rail.none` sert quand la base ne publie AUCUN badge — ce que dit
+     son texte, et rien d'autre.
+     */
+    @ViewBuilder private var badgeRail: some View {
+        if let rewards, rewards.badgesWereRead {
+            VStack(alignment: .leading, spacing: OverLearnSpace.stackSm) {
+                Eyebrow(key: "badges.menu", translator: translator, scheme: scheme)
+
+                if rewards.badges.isEmpty {
+                    ChildProse(
+                        text: translator("badges.rail.none"), scheme: scheme,
+                        size: OverLearnTypography.textBodySmall, color: .textSecondary)
+                } else {
+                    ForEach(rewards.badges.prefix(3)) { badge in
+                        BadgeChip(badge: badge, translator: translator)
+                    }
+                }
+
+                Button(action: openBadges) {
+                    Text(translator("badges.see.all"))
+                }
+                .buttonStyle(SecondaryButtonStyle(scheme: scheme))
+                .accessibilityIdentifier("bouton-badges")
+            }
+        }
     }
 
     /**

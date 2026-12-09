@@ -386,6 +386,12 @@
         /// questions de français — le défaut exact qu'on cherche à empêcher.
         private var kind: AttemptSessionKind = .practice
         private var subject: String? = "francais"
+        /// L'avatar enregistré. Le montage le GARDE, comme `children.avatar` :
+        /// un enregistrement qui ne changerait rien ferait passer un écran
+        /// cassé pour un écran qui marche.
+        private var avatar = AvatarChoice(
+            skin: "teint-3", hair: "cheveux-longs", outfit: "tenue-streetwear",
+            background: "fond-cercles")
 
         /// Trois questions, dans l'ordre : deux de français, une de maths.
         private var questions: [Exercise] {
@@ -400,6 +406,10 @@
                         ExerciseChoice(id: "b", label: "Lina se rend au magasin."),
                         ExerciseChoice(id: "c", label: "Lina appelle le magasin."),
                     ]),
+                // LES DEUX QUESTIONS DE COMPRÉHENSION SONT RATTACHÉES AU TEXTE
+                // « Au marché » (`res-texte-1`), comme en base : c'est ce
+                // rattachement qui fait paraître « Passer aux questions » à la
+                // fin de ce texte-là, et qui laisse une leçon sans questions.
                 Exercise(
                     id: "ex-2", type: .comprehension, subjectCode: "francais",
                     prompt: "Pourquoi Lina compare-t-elle les prix ?",
@@ -408,7 +418,8 @@
                     choices: [
                         ExerciseChoice(id: "a", label: "Pour ne pas dépasser son budget."),
                         ExerciseChoice(id: "b", label: "Pour aller plus vite."),
-                    ]),
+                    ],
+                    textId: "res-texte-1", textSlug: "au-marche"),
                 Exercise(
                     id: "ex-3", type: .comprehension, subjectCode: "francais",
                     prompt: "Combien lui reste-t-il après vingt-deux euros de courses ?",
@@ -417,7 +428,8 @@
                         ExerciseChoice(id: "a", label: "Douze euros."),
                         ExerciseChoice(id: "b", label: "Deux euros."),
                         ExerciseChoice(id: "c", label: "Huit euros."),
-                    ]),
+                    ],
+                    textId: "res-texte-1", textSlug: "au-marche"),
                 // UNE QUESTION DE POSITIONNEMENT, et une seule : elle n'existe
                 // que pour que l'écran de choix montre la carte du test. La
                 // base la rendrait sous le même filtre de type, et elle ne
@@ -461,6 +473,10 @@
             questions.filter { question in
                 (types.isEmpty || types.contains(question.type))
                     && (subjectCode == nil || question.subjectCode == subjectCode)
+                    // LE TEXTE AUSSI est filtré en base : une question
+                    // rattachée à un autre texte ne doit pas faire paraître
+                    // « Passer aux questions » au bas d'une leçon.
+                    && (textId == nil || question.textId == textId)
             }
         }
 
@@ -523,18 +539,176 @@
             }
         }
 
+        /**
+         LES CHIFFRES, ET LA DIFFÉRENCE ENTRE LES DEUX LECTURES.
+
+         `child_metrics` répond à deux questions avec la même fonction, et le
+         montage doit répondre aux deux :
+
+         - AVEC une série (`sessionId`) : ce que CETTE série a donné, et rien
+           d'autre — c'est l'écran de fin ;
+         - SANS série : tout ce que l'enfant a fait depuis le début, l'écran de
+           progression.
+
+         Le montage garde donc un PASSÉ (`passe`) : un enfant de recette a déjà
+         travaillé, sinon l'écran de progression montrerait sa phrase d'accueil
+         et aucune capture ne prouverait quoi que ce soit. Ce passé est fictif et
+         stable, comme le reste du montage.
+         */
+        private static let passe = (attempted: 12, solved: 9, sansAide: 7)
+
         func metrics(childId: String, sessionId: String?) async throws -> ChildMetrics {
             lock.withLock {
-                ChildMetrics(
-                    bySubject: [:],
-                    exercisesAttempted: reponses.count,
-                    solved: reponses.values.filter(\.correct).count)
+                let trouvees = reponses.values.filter(\.correct).count
+                guard sessionId == nil else {
+                    return ChildMetrics(
+                        bySubject: [
+                            "francais": SubjectProgress(
+                                attempted: reponses.count, solved: trouvees)
+                        ],
+                        exercisesAttempted: reponses.count,
+                        solved: trouvees,
+                        solvedWithoutHints: trouvees)
+                }
+                let passe = Self.passe
+                return ChildMetrics(
+                    // UNE MATIÈRE AU MOINS : l'écran de progression montre une
+                    // barre par matière, et une capture de recette sur un
+                    // montage sans `by_subject` ne montrerait pas la section
+                    // qu'on vient vérifier.
+                    bySubject: [
+                        "francais": SubjectProgress(
+                            attempted: passe.attempted - 4 + reponses.count,
+                            solved: passe.solved - 3 + trouvees),
+                        // Une deuxième matière, moins avancée : l'écran montre
+                        // une barre par matière, et deux barres identiques ne
+                        // prouveraient pas que chacune lit SES chiffres.
+                        "maths": SubjectProgress(attempted: 4, solved: 3),
+                    ],
+                    exercisesAttempted: passe.attempted + reponses.count,
+                    solved: passe.solved + trouvees,
+                    // Sans aide : le montage n'a pas d'indice, donc toute
+                    // question trouvée l'a été sans aide. La base, elle, ne
+                    // regarde que la PREMIÈRE série où la question a été posée.
+                    solvedWithoutHints: passe.sansAide + trouvees)
             }
         }
 
-        func startSession(childId: String, kind: AttemptSessionKind, subjectCode: String?)
-            async throws -> String
+        // ------------------------------------------- progression et récompenses
+
+        /// Trois jours : assez pour que la pastille paraisse, pas assez pour
+        /// que le badge des sept jours soit gagné.
+        func streak(childId: String) async throws -> Int { 3 }
+
+        /**
+         DEUX BADGES GAGNÉS, TROIS À GAGNER — et l'ordre est celui de la base.
+
+         Le montage rend la liste DÉJÀ RANGÉE, comme `SupabaseChildGateway` :
+         les gagnés d'abord, les plus récents en tête. Les deux états doivent
+         paraître sur la même capture, sinon la recette ne voit jamais la
+         vignette au contour.
+         */
+        func badges(childId: String, locale: OverlearnLocale) async throws -> [ChildBadge] {
+            let hier = Date().addingTimeInterval(-86_400)
+            return [
+                ChildBadge(
+                    code: "dix-bonnes-reponses", label: "Dix sur dix",
+                    description: "Dix bonnes réponses, toutes matières confondues.",
+                    iconName: "target", isEarned: true, awardedAt: Date()),
+                ChildBadge(
+                    code: "premier-exercice", label: "Premier pas",
+                    description: "Ta première bonne réponse.",
+                    iconName: "sprout", isEarned: true, awardedAt: hier),
+                ChildBadge(
+                    code: "dix-sans-aide", label: "Sans filet",
+                    description: "Dix bonnes réponses trouvées sans indice.",
+                    iconName: "compass", isEarned: false),
+                ChildBadge(
+                    code: "trois-jours", label: "Trois jours de suite",
+                    description: "Trois jours d'affilée avec au moins une réponse.",
+                    iconName: "flame", isEarned: false),
+                ChildBadge(
+                    code: "sept-jours", label: "Une semaine entière",
+                    description: "Sept jours d'affilée avec au moins une réponse.",
+                    iconName: "medal", isEarned: false),
+            ]
+        }
+
+        /// Une question qui a résisté : c'est ce qui fait paraître la section
+        /// « À revoir », et elle n'existe que si une question a été manquée.
+        func toReview(childId: String, limit: Int) async throws -> [ReviewItem] {
+            [
+                ReviewItem(
+                    exerciseId: "ex-3", subjectCode: "francais",
+                    prompt: "Combien lui reste-t-il après vingt-deux euros de courses ?")
+            ]
+        }
+
+        // ------------------------------------------------------------- l'avatar
+
+        /// Le catalogue : une pièce par catégorie au moins, et une pièce
+        /// VERROUILLÉE — l'état désactivé doit paraître sur la capture, avec le
+        /// badge qui l'ouvre.
+        /// Les formes seules, comme l'accueil les lit : le montage les tire de
+        /// SON catalogue, pour qu'une pièce ajoutée ici ne soit pas dessinée
+        /// d'un côté et absente de l'autre.
+        func avatarShapes() async throws -> [String: String] {
+            let pieces = try await avatarItems(childId: "", locale: .default)
+            return Dictionary(
+                pieces.map { ($0.itemKey, $0.shapeKey) }, uniquingKeysWith: { g, _ in g })
+        }
+
+        func avatarItems(childId: String, locale: OverlearnLocale) async throws
+            -> [AvatarItem]
         {
+            [
+                AvatarItem(
+                    itemKey: "teint-3", category: .skin, label: "Teint 3", shapeKey: "skin-3"),
+                AvatarItem(
+                    itemKey: "teint-6", category: .skin, label: "Teint 6", shapeKey: "skin-6"),
+                AvatarItem(
+                    itemKey: "cheveux-longs", category: .hair, label: "Cheveux longs",
+                    shapeKey: "hair-long-t2"),
+                AvatarItem(
+                    itemKey: "cheveux-tresses", category: .hair, label: "Tresses",
+                    shapeKey: "hair-tresses"),
+                AvatarItem(
+                    itemKey: "tenue-streetwear", category: .outfit, label: "Streetwear",
+                    shapeKey: "outfit-streetwear"),
+                AvatarItem(
+                    itemKey: "tenue-boheme", category: .outfit, label: "Bohème",
+                    shapeKey: "outfit-boheme"),
+                AvatarItem(
+                    itemKey: "lunettes", category: .accessory, label: "Lunettes",
+                    shapeKey: "acc-lunettes"),
+                AvatarItem(
+                    itemKey: "medaille", category: .accessory, label: "Médaille",
+                    shapeKey: "acc-medaille", unlockBadgeCode: "sept-jours",
+                    isUnlocked: false, unlockBadgeLabel: "Une semaine entière"),
+                AvatarItem(
+                    itemKey: "fond-cercles", category: .background, label: "Cercles",
+                    shapeKey: "bg-cercles"),
+            ]
+        }
+
+        func avatarChoice(childId: String) async throws -> AvatarChoice {
+            lock.withLock { avatar }
+        }
+
+        /// Le message du jour. Le montage rend celui du badge : c'est le seul
+        /// message automatique du produit, et c'est celui qu'une capture doit
+        /// montrer.
+        func avatarMessage(childId: String) async throws -> AvatarMessage {
+            AvatarMessage(key: "avatar.badge.earned")
+        }
+
+        func saveAvatar(childId: String, choice: AvatarChoice) async throws {
+            lock.withLock { avatar = choice }
+        }
+
+        func startSession(
+            childId: String, kind: AttemptSessionKind, subjectCode: String?, textId: String?
+        ) async throws -> String {
             lock.withLock {
                 reponses = [:]
                 ended = false

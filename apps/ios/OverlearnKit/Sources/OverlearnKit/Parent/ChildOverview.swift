@@ -105,19 +105,35 @@ public struct ChildMetrics: Decodable, Sendable, Equatable {
     public let exercisesAttempted: Int
     /// Questions trouvées.
     public let solved: Int
+    /**
+     QUESTIONS TROUVÉES SANS AIDE, et le « sans aide » est précis.
+
+     `child_metrics` ne regarde que la PREMIÈRE série où la question a été posée.
+     Comptée sur toutes les séries, cette valeur mentait : une question ratée
+     deux fois — dont la bonne réponse est alors révélée — puis refaite juste
+     plus tard comptait comme trouvée sans aide. Elle l'était, après qu'on lui
+     avait donné la réponse (audit de la PR 18, point 5).
+
+     L'écran de l'élève en fait son troisième chiffre. Il ne le recalcule pas :
+     la définition est en SQL, et elle est la même que celle de « à revoir ».
+     */
+    public let solvedWithoutHints: Int
 
     enum CodingKeys: String, CodingKey {
         case bySubject = "by_subject"
         case exercisesAttempted = "exercises_attempted"
         case solved
+        case solvedWithoutHints = "solved_without_hints"
     }
 
     public init(
-        bySubject: [String: SubjectProgress], exercisesAttempted: Int = 0, solved: Int = 0
+        bySubject: [String: SubjectProgress], exercisesAttempted: Int = 0, solved: Int = 0,
+        solvedWithoutHints: Int = 0
     ) {
         self.bySubject = bySubject
         self.exercisesAttempted = exercisesAttempted
         self.solved = solved
+        self.solvedWithoutHints = solvedWithoutHints
     }
 
     public init(from decoder: any Decoder) throws {
@@ -128,6 +144,8 @@ public struct ChildMetrics: Decodable, Sendable, Equatable {
         exercisesAttempted =
             try container.decodeIfPresent(Int.self, forKey: .exercisesAttempted) ?? 0
         solved = try container.decodeIfPresent(Int.self, forKey: .solved) ?? 0
+        solvedWithoutHints =
+            try container.decodeIfPresent(Int.self, forKey: .solvedWithoutHints) ?? 0
     }
 
     /**

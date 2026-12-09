@@ -34,6 +34,7 @@ struct OverlearnApp: App {
                     makeParentStore: composition.makeParentStore,
                     makeChildStore: composition.makeChildStore,
                     makeReadingStore: composition.makeReadingStore,
+                    makeRewardsStore: composition.makeRewardsStore,
                     afterRestore: composition.afterRestore
                 )
                 .environment(composition.theme)
@@ -172,6 +173,19 @@ final class Composition {
     func makeReadingStore(for child: ChildProfile, locale: OverlearnLocale) -> ReadingStore? {
         guard let gateway = self.child else { return nil }
         return ReadingStore(gateway: gateway, child: child, locale: locale)
+    }
+
+    /**
+     Le modèle de la progression, des badges et de l'avatar — même passerelle.
+
+     Il est fabriqué AVEC le mode enfant et non à l'entrée d'un écran, à la
+     différence de la lecture : l'accueil en a besoin tout de suite (l'avatar,
+     sa bulle, les badges gagnés), et le refabriquer à chaque aller-retour
+     relirait les badges pour afficher les mêmes.
+     */
+    func makeRewardsStore(for child: ChildProfile, locale: OverlearnLocale) -> RewardsStore? {
+        guard let gateway = self.child else { return nil }
+        return RewardsStore(gateway: gateway, child: child, locale: locale)
     }
 
     /// Le modèle de l'espace parent, fabriqué une fois par compte connecté :
