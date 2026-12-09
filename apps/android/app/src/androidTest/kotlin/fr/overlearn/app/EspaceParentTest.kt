@@ -458,6 +458,7 @@ class EspaceParentTest {
                 onTheme = {},
                 onChangerLeCode = {},
                 onSupprimerLeCompte = {},
+                onLicences = {},
                 onDeconnexion = {},
             )
         }

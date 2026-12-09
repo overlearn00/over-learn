@@ -417,10 +417,20 @@ fermer_le_clavier() {
 # du clavier même ouvert, et dans la zone qui défile quelle que soit la taille
 # de l'appareil.
 defiler_vers_le_bas() {
-  local depart arrivee
+  local depart arrivee avant apres
   depart=$(( hauteur_ecran * 2 / 3 ))
   arrivee=$(( hauteur_ecran / 3 ))
+  if [ "${OVERLEARN_TRACE:-}" = 1 ]; then
+    avant="$(vidage | grep -F 'resource-id="enfant.cours.ouvrir"' |
+      sed -n 's/.*bounds="\[[0-9]*,\([0-9]*\)\].*/\1/p' | head -1)"
+  fi
   adb shell input swipe 540 "$depart" 540 "$arrivee" 300 >/dev/null
+  if [ "${OVERLEARN_TRACE:-}" = 1 ]; then
+    sleep 1
+    apres="$(vidage | grep -F 'resource-id="enfant.cours.ouvrir"' |
+      sed -n 's/.*bounds="\[[0-9]*,\([0-9]*\)\].*/\1/p' | head -1)"
+    echo "  [trace] défilement : « Cours » passe de ${avant:-absent} à ${apres:-absent}" >&2
+  fi
 }
 
 # FAIRE APPARAÎTRE UN ÉLÉMENT SANS LE TOUCHER.
@@ -460,6 +470,23 @@ taper_sur() {
     fi
   fi
   if [ -z "${position:-}" ]; then return 1; fi
+
+  # LA LISTE GLISSE ENCORE APRÈS LE GESTE, ET LA FRAPPE TOMBE À CÔTÉ.
+  #
+  # `input swipe` lance un mouvement avec inertie : la colonne continue de
+  # défiler après le relâchement, donc la position lue dans le vidage n'est
+  # plus la bonne une seconde plus tard. On ne frappe qu'une position STABLE —
+  # deux lectures identiques. Sans cela, le `tap` atterrit sur ce qui a pris
+  # la place de l'élément, et l'écran attendu ne s'ouvre jamais : relevé le
+  # 2026-12-09 sur « Cours », quand l'accueil s'est allongé de la bande
+  # d'avatar et a commencé à défiler pour de bon.
+  local precedente essai_stable
+  for essai_stable in 1 2 3 4 5 6; do
+    precedente="$position"
+    sleep 1
+    if ! position="$(centre_de "$1")"; then return 1; fi
+    if [ "$position" = "$precedente" ]; then break; fi
+  done
   y="${position##* }"
   # Un élément sous le bas de l'écran — une liste longue, un clavier ouvert —
   # se remonte avant d'être touché. Sans cela, `input tap` réussit sur une
@@ -472,9 +499,22 @@ taper_sur() {
     if ! position="$(centre_de "$1")"; then return 1; fi
     y="${position##* }"
   done
+  # UNE TRACE, À LA DEMANDE. `OVERLEARN_TRACE=1` fait dire au script OÙ il
+  # frappe et ce que l'arbre dit de l'élément : sans cela, un `tap` qui part
+  # dans le vide ne laisse aucune trace, et on en est réduit aux hypothèses.
+  if [ "${OVERLEARN_TRACE:-}" = 1 ]; then
+    echo "  [trace] frappe « $1 » en ($position), écran de $hauteur_ecran" >&2
+    vidage | grep -F "resource-id=\"$1\"" |
+      sed -n 's/.*\(bounds="[^"]*"\).*/    [trace] \1/p' >&2 || true
+  fi
   # shellcheck disable=SC2086
   adb shell input tap $position
   sleep 1
+  if [ "${OVERLEARN_TRACE:-}" = 1 ]; then
+    echo "  [trace] après la frappe, racines visibles :" >&2
+    vidage | grep -oE 'resource-id="(enfant\.accueil|cours|progres|badges|avatar)"' |
+      sort -u | sed 's/^/    [trace] /' >&2 || true
+  fi
 }
 
 capturer() {
@@ -634,11 +674,27 @@ tous_les_niveaux() {
 # Les codes de matière viennent de `subjects` : les écrire ici en ferait une
 # seconde liste, qui se tairait le jour où la base change. La recette a mis dix
 # secondes à ne pas trouver « french » le 2026-12-09 — la base dit autre chose.
+# ON FAIT DÉFILER AVANT DE CONCLURE QU'IL N'Y A PAS DE MATIÈRE.
+#
+# Compose ne publie pas ce qui n'est pas composé : une pastille sous le bas de
+# l'écran est ABSENTE du vidage, pas simplement mal placée. Un vidage unique a
+# donc fait dire « aucune matière n'est affichée » le 2026-12-09, alors que
+# l'accueil venait seulement de grandir d'une bande d'avatar. Le défaut
+# d'ordre a été corrigé côté application ; cette fonction, elle, ne doit plus
+# pouvoir se tromper pour une raison de hauteur.
 premiere_matiere() {
-  local vidage
-  vidage="$(command adb -s "$appareil" exec-out uiautomator dump /dev/tty 2>/dev/null || true)"
-  printf '%s' "$vidage" | tr '>' '\n' |
-    sed -n 's/.*resource-id="\(enfant\.matiere\.[a-z0-9_-]*\)".*/\1/p' | head -1
+  local essai trouvee
+  for essai in 1 2 3 4 5 6 7 8; do
+    trouvee="$(vidage |
+      sed -n 's/.*resource-id="\(enfant\.matiere\.[a-z0-9_-]*\)".*/\1/p' | head -1)"
+    if [ -n "$trouvee" ]; then
+      printf '%s\n' "$trouvee"
+      return 0
+    fi
+    defiler_vers_le_bas
+    sleep 1
+  done
+  return 0
 }
 
 # LA PREMIÈRE OFFRE DE MATIÈRE AFFICHÉE, et le PREMIER CHOIX d'une question :

@@ -155,6 +155,7 @@ class EcransTest {
                 onTheme = { choisi = it },
                 onChangerLeCode = {},
                 onSupprimerLeCompte = {},
+                onLicences = {},
                 onDeconnexion = {},
             )
         }
@@ -178,6 +179,7 @@ class EcransTest {
                 onTheme = {},
                 onChangerLeCode = {},
                 onSupprimerLeCompte = {},
+                onLicences = {},
                 onDeconnexion = { demandee = true },
             )
         }
@@ -209,6 +211,7 @@ class EcransTest {
                 onTheme = {},
                 onChangerLeCode = {},
                 onSupprimerLeCompte = {},
+                onLicences = {},
                 onDeconnexion = {},
             )
         }
@@ -245,7 +248,8 @@ class EcransTest {
                         onTheme = { mode = it },
                         onChangerLeCode = {},
                         onSupprimerLeCompte = {},
-                        onDeconnexion = {},
+                        onLicences = {},
+                onDeconnexion = {},
                     )
                 }
             }

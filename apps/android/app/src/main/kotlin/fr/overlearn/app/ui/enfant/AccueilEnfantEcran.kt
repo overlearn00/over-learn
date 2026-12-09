@@ -106,16 +106,37 @@ public fun AccueilEnfantEcran(
             Encart(texte(it), etiquetteDeTest = EtiquettesEnfant.ERREUR)
         }
 
-        BandeDAvatar(
-            recompenses = recompenses,
-            onAvatar = onAvatar,
-            onBadges = onBadges,
-        )
-
         CarteDuJour(
             duJour = etat.exerciceDuJour,
             nomDeMatiere = etat::nomDeMatiere,
             onCommencer = onCommencerLaSerie,
+        )
+
+        if (etat.matieres.isNotEmpty()) {
+            Text(
+                text = texte("child.home.subjects"),
+                style = MaterialTheme.typography.titleMedium,
+            )
+            PastillesDeMatieres(
+                matieres = etat.matieres,
+                langue = etat.langue,
+                onMatiere = onEntrainement,
+            )
+        }
+
+        /*
+          LA BANDE D'AVATAR VIENT APRÈS CE QU'UN ENFANT VIENT FAIRE.
+
+          Même ordre qu'iOS (`ChildHomeView` : carte du jour, matières, puis
+          l'avatar) : la série du jour et les matières sont le but de la
+          visite, l'avatar est la récompense qu'on regarde ensuite. Mise en
+          tête, elle repoussait le choix des matières sous le bas de l'écran —
+          relevé en recette A5 le 2026-12-09, où le script ne les voyait plus.
+        */
+        BandeDAvatar(
+            recompenses = recompenses,
+            onAvatar = onAvatar,
+            onBadges = onBadges,
         )
 
         /*
@@ -175,18 +196,6 @@ public fun AccueilEnfantEcran(
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
-        }
-
-        if (etat.matieres.isNotEmpty()) {
-            Text(
-                text = texte("child.home.subjects"),
-                style = MaterialTheme.typography.titleMedium,
-            )
-            PastillesDeMatieres(
-                matieres = etat.matieres,
-                langue = etat.langue,
-                onMatiere = onEntrainement,
-            )
         }
     }
 }

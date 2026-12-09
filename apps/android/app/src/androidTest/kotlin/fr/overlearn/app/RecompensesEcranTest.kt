@@ -8,16 +8,20 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import fr.overlearn.app.donnees.ModeDeTheme
 import fr.overlearn.app.i18n.LocalTextes
+import fr.overlearn.app.ui.enfant.AccueilEnfantEcran
 import fr.overlearn.app.ui.enfant.AvatarEcran
 import fr.overlearn.app.ui.enfant.BadgesEcran
 import fr.overlearn.app.ui.enfant.EtatDesRecompenses
+import fr.overlearn.app.ui.enfant.EtatModeEnfant
 import fr.overlearn.app.ui.enfant.EtiquettesEnfant
 import fr.overlearn.app.ui.enfant.ProgresEcran
 import fr.overlearn.app.ui.theme.ThemeOverLearn
 import fr.overlearn.core.enfant.BadgeDeLEnfant
 import fr.overlearn.core.enfant.CategorieDAvatar
+import fr.overlearn.core.enfant.MessageDAvatar
 import fr.overlearn.core.enfant.ChiffresDeLEnfant
 import fr.overlearn.core.enfant.ChiffresParMatiere
 import fr.overlearn.core.enfant.ChoixDAvatar
@@ -335,5 +339,55 @@ class RecompensesEcranTest {
 
         regle.onNodeWithTag(EtiquettesEnfant.AVATAR_APERCU).assertIsDisplayed()
         regle.onNodeWithTag(EtiquettesEnfant.AVATAR_ENREGISTRER).assertIsNotEnabled()
+    }
+
+    // ------------------------------------- l'accueil reste parcourable
+
+    @Test
+    fun l_accueil_laisse_atteindre_les_cours_sous_la_bande_d_avatar() {
+        /*
+          A5 A ALLONGÉ L'ACCUEIL, et c'est là que ça se joue : la bande
+          d'avatar, la série et les badges poussent « Cours » et « Mes
+          progrès » sous le bas de l'écran. Si le cadre ne défilait pas, un
+          enfant sur un petit téléphone ne les verrait JAMAIS — et la recette
+          du 2026-12-09, qui n'a pas réussi à ouvrir « Cours », ne disait pas
+          si le fautif était l'écran ou son propre geste.
+
+          Ce test répond à cette question sans émulateur piloté à la main :
+          il fait défiler jusqu'à la carte, la touche, et vérifie que le
+          rappel part. Il échoue si l'écran cesse de défiler.
+        */
+        var coursDemandes = false
+        poser {
+            AccueilEnfantEcran(
+                prenom = "Lina",
+                niveau = "Quatrième",
+                etat = EtatModeEnfant(chargement = false),
+                recompenses = EtatDesRecompenses(
+                    badges = listOf(badgeGagne, badgeAGagner),
+                    serie = 3,
+                    choixPorte = ChoixDAvatar(),
+                    message = MessageDAvatar("avatar.message.hello", emptyMap()),
+                ),
+                onEntrainement = {},
+                onCommencerLaSerie = {},
+                onCours = { coursDemandes = true },
+                onProgres = {},
+                onBadges = {},
+                onAvatar = {},
+                onAide = {},
+                onSortir = {},
+            )
+        }
+
+        regle.onNodeWithTag(EtiquettesEnfant.COURS_OUVRIR)
+            .performScrollTo()
+            .assertIsDisplayed()
+            .performClick()
+        assertTrue("La carte « Cours » doit rester atteignable.", coursDemandes)
+
+        regle.onNodeWithTag(EtiquettesEnfant.PROGRES_OUVRIR)
+            .performScrollTo()
+            .assertIsDisplayed()
     }
 }

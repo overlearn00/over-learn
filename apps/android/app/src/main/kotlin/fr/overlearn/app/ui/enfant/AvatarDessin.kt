@@ -166,16 +166,14 @@ private fun DrawScope.buste(cle: String?, palette: PaletteOverLearn) {
         style = Stroke(width = 5f, cap = androidx.compose.ui.graphics.StrokeCap.Round),
     )
 
-    decorDeTenue(style, etoffe, col, accent, palette)
+    decorDeTenue(style, col, accent)
 }
 
 /** Ce qui distingue un style d'un autre, par-dessus la même construction. */
 private fun DrawScope.decorDeTenue(
     style: StyleDeTenue,
-    @Suppress("UNUSED_PARAMETER") etoffe: Color,
     col: Color,
     accent: Color,
-    palette: PaletteOverLearn,
 ) {
     when (style) {
         StyleDeTenue.STREETWEAR -> drawPath(
@@ -228,15 +226,12 @@ private fun DrawScope.decorDeTenue(
         // La cape est déjà posée derrière le buste : rien de plus devant.
         StyleDeTenue.BOHEME -> Unit
     }
-    // `palette` reste dans la signature pour que les cinq styles se lisent de
-    // la même façon ; quatre n'en ont pas besoin.
-    @Suppress("UNUSED_EXPRESSION") palette
 }
 
 // -------------------------------------------------------- le cou et la tête
 
 private fun DrawScope.tete(cle: String?, palette: PaletteOverLearn) {
-    // Teint 1 par défaut : il faut bien un visage, et le défaut est un choix
+    // Teint 1 par défaut : il faut bien une tête, et le défaut est un choix
     // explicite plutôt qu'un hasard d'ordre de table. Même règle que le web.
     val nuance = FormeDAvatar.teint(cle) ?: 1
     val teint = palette.teints.getOrElse(nuance - 1) { palette.teints.first() }
