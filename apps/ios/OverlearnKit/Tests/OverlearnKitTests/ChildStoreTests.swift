@@ -77,12 +77,22 @@ private final class FakeChildGateway: ChildGateway, @unchecked Sendable {
         try check()
         return dailyValue
     }
+    /// Ce que la base rend par MATIÈRE, quand le test le précise. Sans entrée,
+    /// c'est `exercisesValue` : le cas ordinaire d'une série.
+    var exercisesBySubject: [String: [Exercise]] = [:]
+    /// Les exercices de positionnement publiés pour ce niveau.
+    var positioningValue: [Exercise] = []
+    var exercisesQueries: [(subjectCode: String?, types: [ExerciseType])] = []
+
     func exercises(
         levelCode: String, subjectCode: String?, textId: String?, types: [ExerciseType],
         locale: OverlearnLocale
     ) async throws -> [Exercise] {
         try check()
         lastExercisesQuery = (levelCode, subjectCode, textId, types)
+        exercisesQueries.append((subjectCode, types))
+        if types == [.positioning] { return positioningValue }
+        if let subjectCode, let listed = exercisesBySubject[subjectCode] { return listed }
         return exercisesValue
     }
     func session(id: String) async throws -> AttemptSession? {
@@ -482,6 +492,133 @@ struct ChildStoreTests {
         await store.openSeries(id: "serie-1")
         await store.returnHome()
         #expect(gateway.endCalls == 0)
+    }
+
+    // ------------------------------------------------------ le choix de matière
+
+    private func question(_ id: String, _ type: ExerciseType, _ subject: String) -> Exercise {
+        Exercise(
+            id: id, type: type, subjectCode: subject, prompt: "Consigne", explanation: "",
+            choices: [ExerciseChoice(id: "a", label: "A")])
+    }
+
+    @Test("le choix compte ce que la BASE publie pour ce niveau, matière par matière")
+    func chooserCountsWhatIsPublished() async {
+        let gateway = FakeChildGateway()
+        gateway.subjectsValue = [
+            Subject(code: "francais", label: ["fr": "Français"], shortLabel: ["fr": "Français"]),
+            Subject(code: "maths", label: ["fr": "Maths"], shortLabel: ["fr": "Maths"]),
+        ]
+        gateway.exercisesBySubject = [
+            "francais": [question("ex-1", .reformulation, "francais")],
+            "maths": [],
+        ]
+        let store = store(gateway)
+        await store.loadHome()
+        await store.openChooser()
+
+        #expect(store.showsChooser)
+        let offers = try? #require(store.chooser?.offers)
+        #expect(offers?.count == 2)
+        #expect(offers?.first(where: { $0.id == "francais" })?.isPlayable == true)
+        // UNE MATIÈRE VIDE EST MONTRÉE, et elle n'est pas jouable : la cacher
+        // laisserait croire qu'elle n'existe pas dans le produit.
+        #expect(offers?.first(where: { $0.id == "maths" })?.isPlayable == false)
+        #expect(offers?.first(where: { $0.id == "maths" })?.count == 0)
+    }
+
+    @Test("le niveau n'est pas choisi par l'écran : c'est celui de l'enfant")
+    func chooserAsksForTheChildLevel() async {
+        let gateway = FakeChildGateway()
+        let store = store(gateway)
+        await store.loadHome()
+        await store.openChooser()
+        #expect(gateway.lastExercisesQuery?.levelCode == "cm1")
+    }
+
+    @Test("le test de positionnement paraît quand la base en publie un, pas avant")
+    func placementAppearsOnlyWhenPublished() async {
+        let vide = FakeChildGateway()
+        let sansTest = store(vide)
+        await sansTest.loadHome()
+        await sansTest.openChooser()
+        #expect(sansTest.chooser?.placementAvailable == false)
+
+        let publie = FakeChildGateway()
+        publie.positioningValue = [question("pos-1", .positioning, "francais")]
+        let avecTest = store(publie)
+        await avecTest.loadHome()
+        await avecTest.openChooser()
+        #expect(avecTest.chooser?.placementAvailable == true)
+        // Et il est demandé À PART, par son type : un exercice de positionnement
+        // ne doit jamais tomber dans une série d'entraînement.
+        #expect(publie.exercisesQueries.contains { $0.types == [.positioning] })
+        #expect(
+            publie.exercisesQueries.allSatisfy {
+                $0.types == [.positioning] || !$0.types.contains(.positioning)
+            })
+    }
+
+    @Test("une matière demandée depuis l'accueil n'est pas à rechoisir")
+    func chooserKeepsTheRequestedSubject() async {
+        let gateway = FakeChildGateway()
+        gateway.subjectsValue = [
+            Subject(code: "francais", label: ["fr": "Français"]),
+            Subject(code: "maths", label: ["fr": "Maths"]),
+        ]
+        let store = store(gateway)
+        await store.loadHome()
+        await store.openChooser(subjectCode: "maths")
+        #expect(store.chooser?.offers.map(\.id) == ["maths"])
+        #expect(store.chooser?.filteredTo == "maths")
+    }
+
+    @Test("le test de positionnement ouvre une série de POSITIONNEMENT, sans matière")
+    func placementStartsItsOwnKind() async {
+        let gateway = FakeChildGateway()
+        gateway.sessionValue = AttemptSession(
+            id: "serie-1", childId: "enfant-1", kind: .placement, levelCode: "cm1")
+        gateway.exercisesValue = []
+        let store = store(gateway)
+        _ = await store.startSeries(kind: .placement, subjectCode: nil)
+        #expect(gateway.lastStart?.kind == .placement)
+        #expect(gateway.lastStart?.subjectCode == nil)
+    }
+
+    @Test("refermer le choix ne relit rien et ramène à l'accueil")
+    func closingTheChooserKeepsTheHome() async {
+        let gateway = FakeChildGateway()
+        let store = store(gateway)
+        await store.loadHome()
+        await store.openChooser()
+        store.closeChooser()
+        #expect(store.showsChooser == false)
+        #expect(store.chooser == nil)
+        #expect(store.daily != nil)
+    }
+
+    @Test("l'accès fermé est LU, jamais déduit d'une liste vide")
+    func accessComesFromTheBase() async {
+        let gateway = FakeChildGateway()
+        gateway.accessValue = AccessState(hasAccess: false, status: "canceled")
+        let store = store(gateway)
+        await store.loadHome()
+        #expect(store.accessIsClosed)
+        // Rien n'est caché pour autant : c'est l'écran qui montre le mur, et
+        // `start_attempt_session` qui refuserait de toute façon.
+        #expect(store.daily != nil)
+    }
+
+    @Test("revenir à l'accueil depuis une série partie du choix referme le choix")
+    func returningHomeClosesTheChooser() async {
+        let gateway = FakeChildGateway()
+        let store = store(gateway)
+        await store.loadHome()
+        await store.openChooser()
+        _ = await store.startSeries(kind: .practice, subjectCode: "francais")
+        await store.returnHome()
+        #expect(store.showsChooser == false)
+        #expect(store.stage == nil)
     }
 
     @Test("une fermeture qui échoue ne retient pas l'enfant sur l'écran de fin")

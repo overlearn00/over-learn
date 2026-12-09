@@ -24,11 +24,13 @@ struct ChildModeView: View {
 
     var body: some View {
         Group {
-            if store.stage == nil {
+            if store.stage != nil {
+                PracticeView(store: store, translations: translations)
+            } else if store.showsChooser {
+                PracticeChooserView(store: store, translations: translations)
+            } else {
                 ChildHomeView(
                     store: store, translations: translations, exitChildMode: exitChildMode)
-            } else {
-                PracticeView(store: store, translations: translations)
             }
         }
         .onChange(of: store.childIsGone) { _, parti in
@@ -56,9 +58,9 @@ struct ChildModeView: View {
    - l'avatar et sa bulle, les badges, la série de jours : phase I5 (l'avatar est
      dessiné dans le code React, ADR 0020 et 0051) ;
    - « Reprendre une ressource » et l'onglet « Cours » : phase I4 ;
-   - « Mes matières », et l'écran de choix de matière avec le mur d'accès : lot
-     suivant de la phase I3, avec l'écran vers lequel ces boutons mènent. Les
-     poser ici avant leur destination ferait trois boutons qui ne font rien.
+   - le menu de profil du web (six sorties derrière l'avatar) : il tient à
+     l'avatar, donc à la phase I5. En attendant, la sortie du mode enfant est
+     un bouton au contour, en bas.
  */
 struct ChildHomeView: View {
     let store: ChildStore
@@ -96,6 +98,8 @@ struct ChildHomeView: View {
                 identifier: "message-info")
 
             dailyCard
+
+            subjectsRow
 
             // SORTIR DU MODE ENFANT : secondaire, et en bas.
             Button(action: exitChildMode) {
@@ -210,6 +214,38 @@ struct ChildHomeView: View {
           Ce qui doit être nommé pour les tests est donc nommé sur une FEUILLE :
           le bouton, la pastille. La carte se reconnaît par eux.
         */
+    }
+
+    /**
+     MES MATIÈRES — trois raccourcis, et le même écran derrière.
+
+     Toucher « Français » ouvre le choix de matière DÉJÀ filtré : l'enfant qui
+     vient de choisir sa matière ne doit pas la rechoisir. C'est ce que fait le
+     web avec `?matiere=`, et c'est la seule raison d'être de ces pastilles.
+
+     Elles sont au contour, comme sur le web : l'accent de l'écran est au bouton
+     qui commence la série du jour. La couleur par matière de la maquette
+     (`subject-tone`) n'est pas encore dans les tokens exportés vers Swift —
+     elle viendra avec la décision d'Aïda, et la pastille écrit son nom de toute
+     façon, parce qu'une couleur ne dit rien seule.
+     */
+    @ViewBuilder private var subjectsRow: some View {
+        if !store.subjects.isEmpty {
+            VStack(alignment: .leading, spacing: OverLearnSpace.stackSm) {
+                Eyebrow(key: "child.home.subjects", translator: translator, scheme: scheme)
+
+                ForEach(store.subjects) { subject in
+                    Button {
+                        Task { await store.openChooser(subjectCode: subject.code) }
+                    } label: {
+                        Text(subject.shortName(locale))
+                    }
+                    .buttonStyle(SecondaryButtonStyle(scheme: scheme))
+                    .disabled(store.isWorking)
+                    .accessibilityIdentifier("matiere-\(subject.code)")
+                }
+            }
+        }
     }
 
     /// « Fait aujourd'hui ». Une pastille de token, sans icône : les icônes du

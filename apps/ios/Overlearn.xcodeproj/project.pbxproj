@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		01781C210F13841D75308083 /* PracticeChooserView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C5F46FBE60DE9265ED08D1F /* PracticeChooserView.swift */; };
 		041354AE336D7BE4D4E71D29 /* PracticeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83934AD7696A380D5212A6C0 /* PracticeView.swift */; };
 		0EFF902730E062978A3A031B /* ChildPickerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E3858639039FA67FA0D0D53 /* ChildPickerView.swift */; };
 		1E929CE696989980DB1774F4 /* PinGateView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CFA9ED2DA79AFCDEB7AE40F5 /* PinGateView.swift */; };
@@ -58,6 +59,7 @@
 		645B45CE22669CBA2B90A809 /* Overlearn.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Overlearn.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		6694A875B85B1751704BF75D /* SettingsViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsViews.swift; sourceTree = "<group>"; };
 		83934AD7696A380D5212A6C0 /* PracticeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PracticeView.swift; sourceTree = "<group>"; };
+		8C5F46FBE60DE9265ED08D1F /* PracticeChooserView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PracticeChooserView.swift; sourceTree = "<group>"; };
 		949ADF69CD80F6BE01210EB7 /* Components.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components.swift; sourceTree = "<group>"; };
 		94B4170B4A51F73593884C7D /* ParentAreaUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ParentAreaUITests.swift; sourceTree = "<group>"; };
 		9976129127FA5FD25C09BDCD /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
@@ -92,6 +94,7 @@
 			children = (
 				143FCBE3DA0F5EFDD8F0D3DE /* ChildComponents.swift */,
 				3F2B8DDA766E13D868DE6150 /* ChildHomeView.swift */,
+				8C5F46FBE60DE9265ED08D1F /* PracticeChooserView.swift */,
 				83934AD7696A380D5212A6C0 /* PracticeView.swift */,
 			);
 			path = Child;
@@ -290,6 +293,7 @@
 				BEA6743F2A9A7CEF747E47D0 /* ParentAreaView.swift in Sources */,
 				E3056F50EA2C52577AF2BC42 /* ParentFlowView.swift in Sources */,
 				1E929CE696989980DB1774F4 /* PinGateView.swift in Sources */,
+				01781C210F13841D75308083 /* PracticeChooserView.swift in Sources */,
 				041354AE336D7BE4D4E71D29 /* PracticeView.swift in Sources */,
 				D6EF7478D5E20FF109DA1F7A /* RootView.swift in Sources */,
 				32B8B6FB2EEB36FCC72E32A9 /* SettingsViews.swift in Sources */,

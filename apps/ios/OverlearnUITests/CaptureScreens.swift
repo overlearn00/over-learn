@@ -480,6 +480,61 @@ final class CaptureScreens: XCTestCase {
         shoot("accueil-enfant")
     }
 
+    // ------------------------------------- le choix de matière et le positionnement
+
+    /**
+     CE QU'UN ENFANT VOIT QUAND IL CHOISIT LUI-MÊME.
+
+     Trois états sur le même écran, et chacun vaut une capture : une matière
+     jouable, une matière publiée mais vide pour ce niveau (elle est montrée,
+     et elle le dit), et le test de positionnement, proposé dès qu'un exercice
+     de ce type existe.
+
+     La dernière capture est le test lui-même : une série de positionnement ne
+     pose QUE des questions de ce type, et c'est ce que l'image prouve.
+     */
+    func testCapturesDuChoixDeMatiere() throws {
+        let app = launch()
+        _ = waitFor(app, "ecran-qui-joue")
+        waitFor(app, "profil-11111111-1111-1111-1111-111111111111").tap()
+        _ = waitFor(app, "ecran-accueil-enfant")
+
+        // Les pastilles « Mes matières » de l'accueil.
+        scrollTo(app, element(app, "matiere-maths"))
+        shoot("accueil-enfant-mes-matieres")
+
+        // Une matière SANS exercice publié pour ce niveau : l'écran le dit.
+        element(app, "matiere-maths").tap()
+        _ = waitFor(app, "ecran-choix-matiere")
+        _ = waitFor(app, "matiere-vide-maths", 20)
+        shoot("choix-matiere-vide")
+
+        // Retour, puis le français : jouable, et le test de positionnement
+        // au-dessus.
+        element(app, "bouton-retour-accueil").tap()
+        _ = waitFor(app, "ecran-accueil-enfant")
+        scrollTo(app, element(app, "matiere-francais"))
+        element(app, "matiere-francais").tap()
+        _ = waitFor(app, "ecran-choix-matiere")
+        _ = waitFor(app, "bouton-commencer-francais", 20)
+        shoot("choix-matiere")
+
+        // LE TEST DE POSITIONNEMENT, et sa première question.
+        element(app, "bouton-commencer-positionnement").tap()
+        _ = waitFor(app, "ecran-serie")
+        _ = waitFor(app, "consigne", 20)
+        shoot("positionnement-question")
+
+        element(app, "reponse-a").tap()
+        element(app, "bouton-valider-reponse").tap()
+        _ = waitFor(app, "verdict", 15)
+        element(app, "bouton-suivant").tap()
+
+        // L'écran de fin d'un positionnement dit ce qui NE CHANGE PAS.
+        _ = waitFor(app, "positionnement-sans-effet", 20)
+        shoot("positionnement-fin")
+    }
+
     // ------------------------------------------------- la série de l'enfant (I3)
 
     /**

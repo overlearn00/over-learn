@@ -45,6 +45,15 @@ public final class ChildStore {
     public private(set) var subjects: [Subject] = []
     public private(set) var access: AccessState?
 
+    // ------------------------------------------------------- le choix de matière
+    /// L'écran de choix est-il demandé ? Il est posé AVANT la lecture, pour que
+    /// l'écran s'affiche en attente plutôt que de rester sur l'accueil pendant
+    /// qu'on compte les exercices.
+    public private(set) var showsChooser = false
+    /// Ce que la base propose : les matières avec leur compte, et le test de
+    /// positionnement s'il existe pour ce niveau.
+    public private(set) var chooser: PracticeChooser?
+
     // ------------------------------------------------------------- la série
     /// La série ouverte, et l'état de l'écran. `nil` tant qu'aucune série n'est
     /// ouverte : l'accueil n'en a pas besoin.
@@ -128,6 +137,82 @@ public final class ChildStore {
             return ""
         }
         return subject.name(locale)
+    }
+
+    // ------------------------------------------------------- le choix de matière
+
+    /**
+     OUVRIR LE CHOIX D'UNE MATIÈRE — et compter ce qui est réellement jouable.
+
+     Une lecture par matière, plus une pour le positionnement, toutes ENSEMBLE.
+     C'est ce que fait le web (`Promise.all` sur trois matières), et c'est la
+     seule façon de savoir ce qui existe AU NIVEAU DE L'ENFANT : la base filtre
+     par niveau, par statut de publication et par fenêtre de publication, et
+     aucun de ces trois filtres n'est refait ici.
+
+     `subjectCode` vient des pastilles « Mes matières » de l'accueil : l'enfant
+     qui vient de toucher « Français » ne doit pas rechoisir sa matière. Le test
+     de positionnement reste proposé dans les deux cas — il ne dépend d'aucune
+     matière, et un enfant qui arrive doit pouvoir le trouver.
+
+     LE DROIT D'ACCÈS N'EST PAS DÉCIDÉ ICI : `access_state` a déjà répondu à
+     l'accueil, et c'est `start_attempt_session` qui refuserait de toute façon.
+     L'écran s'en sert pour ne pas promettre une série qu'il ne peut pas tenir.
+     */
+    public func openChooser(subjectCode: String? = nil) async {
+        showsChooser = true
+        chooser = nil
+        infoKey = nil
+
+        let gateway = self.gateway
+        let level = child.levelCode
+        let locale = self.locale
+        var wanted = subjects
+        if let subjectCode {
+            wanted = wanted.filter { $0.code == subjectCode }
+        }
+
+        await run {
+            // Les matières n'ont pas encore été lues (entrée directe sur cet
+            // écran) : on les lit d'abord, sinon il n'y aurait rien à compter.
+            if wanted.isEmpty {
+                let all = try await gateway.subjects()
+                self.subjects = all
+                wanted = subjectCode.map { code in all.filter { $0.code == code } } ?? all
+            }
+
+            async let placement = gateway.exercises(
+                levelCode: level, subjectCode: nil, textId: nil, types: [.positioning],
+                locale: locale)
+
+            let counts = try await withThrowingTaskGroup(of: (String, Int).self) { group in
+                for subject in wanted {
+                    let code = subject.code
+                    group.addTask {
+                        let list = try await gateway.exercises(
+                            levelCode: level, subjectCode: code, textId: nil,
+                            types: [.reformulation, .comprehension], locale: locale)
+                        return (code, list.count)
+                    }
+                }
+                var found: [String: Int] = [:]
+                for try await (code, count) in group { found[code] = count }
+                return found
+            }
+
+            let positioning = try await placement
+            self.chooser = PracticeChooser(
+                offers: wanted.map { SubjectOffer(subject: $0, count: counts[$0.code] ?? 0) },
+                placementAvailable: !positioning.isEmpty,
+                filteredTo: subjectCode)
+        }
+    }
+
+    /// Refermer le choix : on revient à l'accueil, sans rien relire — l'accueil
+    /// n'a pas bougé pendant qu'on regardait la liste.
+    public func closeChooser() {
+        showsChooser = false
+        chooser = nil
     }
 
     // ------------------------------------------------------------- la série
@@ -317,6 +402,10 @@ public final class ChildStore {
         self.series = nil
         questionShownAt = nil
         infoKey = nil
+        // On rentre à l'ACCUEIL, et pas sur l'écran de choix d'où la série est
+        // peut-être partie : c'est ce que dit le bouton, et c'est ce que fait
+        // « Retour à l'accueil » sur le web.
+        closeChooser()
         await loadHome()
     }
 
