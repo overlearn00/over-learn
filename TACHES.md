@@ -27,6 +27,25 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       enfant ne peut donc ouvrir une série. La recette le dit à chaque
       exécution au lieu de passer sous silence. Couvert par 16 tests `:core` et
       13 tests Compose.
+- [ ] **Correctif PR G — l'ordre des questions ne se tire plus au sort**
+      (branche `fix/pr-g-ordre-des-questions`, PR #64). **En attente d'audit.**
+      `practice_session_view` départageait par `id`, c'est-à-dire par un
+      `gen_random_uuid()` : des questions écrites dans la même transaction —
+      ce que fait `content_import` pour tout un lot — étaient servies dans
+      l'ordre d'un tirage. L'ancien chemin du web triait sans départage et
+      Postgres rendait l'ordre d'insertion : l'ordre voulu tenait par accident,
+      et PR G a remplacé l'accident par un tirage. `main` est devenu rouge à la
+      fusion d'A3a (exécution 48258593405, « 2 failed, 166 passed » dans
+      `14b-revue-phase-d`), sur une arborescence web inchangée.
+      Nouvelle migration `20261209150000` (on ne modifie pas une migration
+      appliquée) : `order by created_at, code, id`, `code` étant la clé
+      éditoriale d'Aïda. `listExercises` suit le même ordre, le semis donne à
+      chaque exercice son instant et son code, et `C6_question_order.sql`
+      oppose les deux clés — uuids à contre-sens des codes, le code doit
+      gagner. CI verte, **168 passed**.
+      **Décision laissée à Aïda** : un ordre qu'elle rangerait elle-même (une
+      colonne de position dans l'admin) est un choix de produit, pas une
+      réparation.
 
 - [x] **A3a Android — mode enfant** (fait le 2026-12-09) (branche
       `claude/android-a3a-mode-enfant`, brief recopié dans

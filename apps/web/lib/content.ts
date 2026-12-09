@@ -253,7 +253,15 @@ export async function listExercises(
     .eq('status', PUBLISHED)
     .or(PUBLISH_WINDOW)
     .eq('level_code', filters.levelCode)
-    .order('created_at');
+    // LE MÊME ORDRE QUE LA BASE, et le même départage : un import écrit tout un
+    // lot dans le même instant, donc `created_at` seul ne décide de rien et
+    // Postgres rendait alors les lignes dans leur ordre physique — stable par
+    // accident, jusqu'au jour où il ne l'est plus. `code` est la clé éditoriale
+    // d'Aïda ; c'est elle qui tranche, ici comme dans
+    // `practice_session_view` (migration `20261209150000`).
+    .order('created_at')
+    .order('code')
+    .order('id');
 
   if (filters.subjectCode) query = query.eq('subject_code', filters.subjectCode);
   if (filters.textId) query = query.eq('text_id', filters.textId);
