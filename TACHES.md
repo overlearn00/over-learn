@@ -9,6 +9,82 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
 
 ## En cours
 
+### Nuit du 2026-12-10, fin — la vidéo pour Aïda, et trois lignes de ce fichier qui mentaient
+
+- [x] **Un film muet de 4 min 01 traverse l'app iOS** (PR #109, lot V1). Dix
+      moments du produit dans l'ordre : connexion, consentement, code parental,
+      ajout d'un enfant, accueil, onglet Cours et lecture paginée, taille du
+      texte et thème sombre, série d'exercices avec le « Pourquoi » tenu à
+      l'écran, sortie par le code, espace parent. Le film vit hors du dépôt
+      (`~/ClaudeScratch/over-learn/2026-12-10/overlearn-ios-demo.mp4`, 3,8 Mo) :
+      un binaire de démonstration n'a rien à faire dans l'historique. Ce qui
+      est versionné est l'instrument — `scripts/demo-video-ios.sh` et
+      `apps/ios/OverlearnUITests/DemoVideo.swift`.
+
+- [x] **La durée a été tranchée par Ibrahima, pas subie : 4 min 01, aucun
+      écran retiré.** Le brief visait 2 min. Sur 241,6 s mesurées, 78 s sont des
+      respirations volontaires (46 pauses) et **163 s du temps mécanique** de
+      l'app — lancement, frappe, réseau, animations, défilements. En supprimant
+      toutes les respirations, donc en rendant le film illisible, il resterait
+      2 min 43 : tenir la cible imposait de retirer des écrans. Les deux coupes
+      chiffrées restent notées dans `docs/brief-v1-video-demo.md` pour le jour
+      où un film plus court sera demandé.
+
+- [x] **UN FILM QUI TIENT LA DURÉE VOULUE N'EST PAS UNE PREUVE QU'IL EST
+      JUSTE.** Une marche de 258 s a rendu un fichier de 136 s, **sans une
+      seule erreur** : `simctl` perd des images sous charge et le ré-encodage
+      les repose à cadence régulière. Le film paraissait parfait et respectait
+      même la cible de 2 min ; il était deux fois trop rapide. La durée
+      attendue était donc le **symptôme** de l'avarie, pas son démenti. Le
+      script compare désormais la durée du fichier à la durée réellement
+      écoulée pendant la marche, et le dit.
+
+- [ ] **`ComfortPanel` recouvre les identifiants de ses propres boutons.** Le
+      panneau pose `confort-de-lecture` sur son conteneur
+      (`apps/ios/Overlearn/Child/ComfortPanel.swift:43` et `:57`) ; à
+      l'exécution, les huit éléments répondent `confort-de-lecture`, et
+      `bouton-taille-plus` n'existe pour personne. **La même erreur a déjà été
+      rencontrée, comprise et commentée** dans
+      `apps/ios/Overlearn/ThemePickerView.swift:59` — « les trois boutons
+      étaient à l'écran, et `theme-dark` n'existait pour personne ». La leçon
+      est écrite dans un fichier et pas appliquée dans l'autre : c'est le
+      défaut à corriger, plus que l'identifiant lui-même.
+
+- [ ] **`apps/ios/Config/Local.xcconfig` disparaît sans que git s'en
+      aperçoive.** Il vit hors du dépôt, donc le nettoyage des worktrees des
+      recettes I3 et I4 l'a emporté. Recréé à la main pour cette PR. Le script
+      doit le reconstruire depuis le ref versionné au lieu de supposer qu'il
+      existe — et cela se reproduira plus souvent maintenant que les sessions
+      finies sont archivées.
+
+- [ ] **Deux défauts d'écran vus en traversant l'app** : la boîte iOS
+      « Enregistrer le mot de passe ? » se pose sur l'écran de consentement, et
+      « Lire le texte complet : » s'affiche sans lien au premier rendu.
+
+- [ ] **PR #81 et #82 reportées, sur décision d'Ibrahima du 2026-12-10** :
+      « on publie comme ça, on y revient plus tard ». Les deux sont écrites,
+      relues, et en **conflit** avec `main` sur `scripts/recette-android.sh` —
+      #82 pose l'illustration sur l'écran de lecture Android, #81 l'avatar sur
+      la carte de l'enfant. Elles restent ouvertes. **#82 a un second blocage
+      qui n'est pas du code** : la Recette n'a aucune ressource illustrée, donc
+      sa capture montrerait l'absence d'illustration et non l'illustration.
+
+#### Trois lignes de ce fichier étaient fausses, recoupées avec `main`
+
+Ce fichier avait huit PR de retard, et le retard ne se voyait pas : les lignes
+périmées disaient « non fait » pour du travail fusionné. Un plan qui se trompe
+dans ce sens-là fait refaire, ou fait renoncer à ce qu'on a déjà.
+
+- [x] **A10 (réglages de l'enfant) et A11 (états vides nommés)** étaient notés
+      « briefs écrits, non lancés ». Ils sont **fusionnés** : PR #102 et #105.
+- [x] **« L'app Android ne branche aucune icône de lancement »** : branchée,
+      PR #101 (lot O2).
+- [x] **L'export de l'admin rend un vrai `.xlsx`** (PR #92, lot N1) :
+      `apps/web/lib/xlsx.ts` écrit le classeur à la main, sans bibliothèque.
+      La ligne « du CSV déguisé » ne vaut plus que pour **l'import**, qui reste
+      en CSV — et c'est voulu, dit à l'écran avant le clic : « le CSV est celui
+      qui se réimporte ».
+
 ### Nuit du 2026-12-10, seconde moitié — cinq lots fusionnés, cinq recettes vertes
 
 - [x] **Le logo « la bulle qui parle »** (PR #98, `06ef34f`). La troisième des
@@ -70,13 +146,15 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       qu'un **instant**, pas une durée : il exige désormais dix minutes
       consécutives de machine libre.
 
-- [ ] **L'app Android ne branche aucune icône de lancement.** Le lot logo a
-      généré `ic_launcher_background/foreground/monochrome.xml` dans
-      `packages/brand/generated/android/`, mais rien ne les pose dans
-      `apps/android/app/src/main/res/`, et le manifeste n'a pas d'`android:icon`.
-      L'app s'installerait avec l'icône par défaut d'Android. Trouvé par C1
-      sans appareil, et confirmé à la main. **Le contrôle de l'icône iOS a été
-      fait, celui d'Android oublié.**
+- [x] 2026-12-10 — **L'icône de lancement Android est branchée** (PR #101,
+      lot O2). Elle ne l'était pas : le lot logo avait généré
+      `ic_launcher_background/foreground/monochrome.xml` dans
+      `packages/brand/generated/android/`, mais rien ne les posait dans
+      `apps/android/app/src/main/res/` et le manifeste n'avait pas
+      d'`android:icon` — l'app se serait installée avec l'icône par défaut
+      d'Android. Trouvé par C1 **sans appareil**. Ce qui reste à retenir :
+      **le contrôle de l'icône iOS avait été fait, celui d'Android oublié** ;
+      une parité n'est acquise que là où on l'a vérifiée des deux côtés.
 
 - [ ] **La Recette n'a aucune ressource illustrée**, donc la capture de la
       PR #82 montrerait l'absence d'illustration et non l'illustration. Les
@@ -84,8 +162,9 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
 
 - [ ] **PR #82 est en conflit avec `main`** sur `scripts/recette-android.sh`.
 
-- [ ] **A10 (réglages de l'enfant) et A11 (états vides nommés)** : briefs
-      écrits, non lancés. Quatrième manque de parité toujours ouvert.
+- [x] 2026-12-10 — **A10 (réglages de l'enfant) et A11 (états vides nommés)**
+      sont fusionnés, PR #102 et #105. Cette ligne a dit « non lancés » pendant
+      huit PR.
 
 ### Nuit du 2026-12-10 — six lots fusionnés, six recettes vertes
 
@@ -2554,10 +2633,13 @@ uppercase`). Elle ne lit ni `fallback.fr.json` ni les migrations
       donc du code. À rouvrir si Aïda veut en ajouter seule.
 - [x] 2026-11-07 — **Médias livrés en phase 3d** : seau privé, EXIF retiré,
       description obligatoire, sélecteur dans l'éditeur de textes.
-- [ ] **Vraies images Excel (.xlsx)** : l'import et l'export passent par du
-      CSV, qu'Excel ouvre et enregistre. Un vrai fichier `.xlsx` demanderait
-      une bibliothèque de lecture de classeurs ; à faire seulement si Aïda
-      trouve le CSV pénible à l'usage.
+- [x] 2026-12-10 — **L'export rend un vrai `.xlsx`** (PR #92, lot N1) :
+      `apps/web/lib/xlsx.ts` écrit le classeur à la main, sans bibliothèque,
+      parce qu'un CSV ne porte ni son séparateur, ni son encodage, ni le type
+      de ses colonnes, et qu'Excel en français devine mal les trois (ADR 0082).
+      **L'import reste en CSV**, et c'est voulu : relire des classeurs
+      demanderait la bibliothèque que l'écriture a permis d'éviter. Le choix
+      est dit à Aïda avant le clic — « le CSV est celui qui se réimporte ».
 - [x] **Colonne « correct » à l'export** : laissée vide, parce que
       `correct_choice_id` n'est pas lisible dans la table depuis l'audit de la
       phase 2. La remplir demande un appel de fonction par ligne.
