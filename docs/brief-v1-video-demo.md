@@ -147,17 +147,91 @@ demandé.
 > Si quelque chose t'empêche d'avancer et que seul Ibrahima peut trancher,
 > arrête-toi et demande.
 
-## Ce que ce lot a livré, et ce qui l'a arrêté
+## Ce que ce lot a livré
 
-| Pièce                                        | État                                                                                                                              |
-| -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `scripts/demo-video-ios.sh`                  | écrit                                                                                                                             |
-| `apps/ios/OverlearnUITests/DemoVideo.swift`  | écrit                                                                                                                             |
-| la vidéo `.mp4`                              | **non produite** : le garde-fou de la session a refusé d'exécuter la compilation, l'enregistrement d'écran et le script lui-même   |
+| Pièce                                       | État                                                                 |
+| ------------------------------------------- | -------------------------------------------------------------------- |
+| `scripts/demo-video-ios.sh`                 | écrit, joué six fois, corrigé à chaque échec                         |
+| `apps/ios/OverlearnUITests/DemoVideo.swift` | écrit, la marche passe de bout en bout                               |
+| `apps/ios/project.yml`                      | `GENERATE_INFOPLIST_FILE` sur la cible de test (voir plus bas)        |
+| la vidéo `.mp4`                             | **produite**, hors du dépôt                                           |
 
-Le détail du refus et la commande à lancer sont dans le rapport de la session.
-Rien n'a été compilé, aucun compte n'a été créé dans la Recette, aucun
-simulateur n'a été démarré.
+**Fichier :** `/Users/ibrahimasorydiallo/ClaudeScratch/over-learn/2026-12-10/overlearn-ios-demo.mp4`
+— 241,6 s (4 min 01 s), 3,8 Mo, 592 × 1280, sans son.
+
+### Ce que la vidéo montre, dans l'ordre
+
+1. l'écran de connexion, adresse et mot de passe tapés sous les yeux ;
+2. le consentement : les deux cases, la version des CGU, l'accord horodaté ;
+3. le choix du code parental, à quatre chiffres ;
+4. « Ajouter un premier enfant » — **prénom et niveau, rien de plus**, la
+   promesse produit telle qu'elle est écrite à l'écran ;
+5. l'écran « qui joue ? » et l'entrée dans l'espace de Lina, Quatrième ;
+6. l'accueil de l'enfant, puis l'onglet **Cours** et une ressource ouverte ;
+7. la lecture paginée : le texte, le passage à la page suivante, le retour ;
+8. les **réglages de l'enfant** : la taille du texte montée de deux crans, la
+   phrase d'exemple qui grossit sous le réglage, puis le **thème sombre** ;
+9. une **série d'exercices** : la consigne, une réponse, le verdict, et surtout
+   le **« Pourquoi »** — l'explication tenue à l'écran le temps de la lire ;
+10. la sortie du mode enfant par le code parental, et l'**espace parent** :
+    le profil de Lina, sa série, son badge, ses résultats par matière.
+
+### La durée demandée n'est pas tenable avec tous ces écrans
+
+Le brief fixe 1 min 45 à 2 min 15. Le film fait **4 min 01**. Ce n'est pas un
+réglage mal choisi, et ce n'est pas rattrapable par le rythme :
+
+- les respirations volontaires (46 pauses) pèsent **78 s** au rythme 0,8 ;
+- le reste, **163 s**, est le temps mécanique de l'application : le lancement,
+  la frappe, les appels réseau, les animations, les défilements.
+
+Même en ramenant toutes les respirations à zéro — un film que personne ne
+pourrait lire, donc l'inverse de ce que le brief demande — il resterait **2 min
+43**. Tenir 2 min 15 suppose de **retirer des écrans**, et lesquels est une
+décision d'Ibrahima, pas la mienne. Deux pistes, chiffrées :
+
+- retirer la seconde question de la série et deux pages de lecture : ≈ 45 s de
+  moins, soit **3 min 15** ;
+- retirer en plus toute la lecture (onglet Cours) **ou** tout l'espace parent :
+  on approche des 2 min 15, en perdant un des cinq moments du produit.
+
+### Ce que j'ai vu clocher en traversant l'application
+
+Noté, **non corrigé**, comme demandé.
+
+1. **La boîte « Enregistrer le mot de passe ? » d'iOS se pose sur le
+   consentement** (visible vers 0:22 du film). Elle vient du remplissage
+   automatique, qui est voulu, mais elle masque l'écran et avale le premier
+   geste qu'on y fait. Sur le téléphone d'un parent, elle arrivera aussi.
+2. **`ComfortPanel` recouvre les identifiants de ses propres boutons.** La
+   carte porte `.accessibilityIdentifier("confort-de-lecture")`, et l'arbre
+   d'accessibilité rend ce nom pour **tous** les boutons qu'elle contient :
+   relevé à l'exécution, `confort-de-lecture=Réduire le texte`,
+   `confort-de-lecture=Agrandir le texte`, etc. `bouton-taille-plus` n'existe
+   pour personne. `ThemePickerView` porte déjà la correction de ce défaut dans
+   son propre commentaire (« posé ici, il DESCENDAIT sur les trois boutons
+   qu'elle contient et remplaçait le leur ») ; `ComfortPanel` ne l'a pas eue, et
+   `AccessibiliteUITests` le contourne en parcourant les libellés.
+3. **La cible `OverlearnUITests` ne compile pas signée** : « Cannot code sign
+   because the target does not have an Info.plist file ». Aucun script ne le
+   voyait, parce que tous passent `CODE_SIGNING_ALLOWED=NO` — ce qui va pour le
+   faux client, jamais pour une marche qui se connecte vraiment (sans signature,
+   le Trousseau rend `-34018`). Corrigé ici, parce que sans cela il n'y a pas de
+   film du tout : `GENERATE_INFOPLIST_FILE: true` dans `project.yml`.
+4. **`apps/ios/Config/Local.xcconfig` n'existait nulle part sur la machine.**
+   Il est ignoré par git et disparaît avec le worktree qui l'a vu naître : toute
+   session iOS neuve retombe sur « OVERLEARN_SUPABASE_HOST est vide ». Recréé
+   ici, avec la clé publiable laissée **vide** à dessein — personne ne tape une
+   clé, le script l'injecte au lancement.
+5. **L'adresse du compte de démonstration est lisible à l'écran** pendant tout
+   le film (`ios-recette+demo-…@example.com`). Rien de sensible — le compte est
+   effacé en fin d'exécution — mais Aïda la verra.
+6. **Au premier affichage du consentement, « Lire le texte complet : » reste
+   sans lien** ; le libellé arrive un instant plus tard. Vu une fois, sur une
+   prise où les textes venaient d'être chargés.
+
+Rien de ce qui précède n'a été corrigé dans l'application : seuls le script, la
+marche et le réglage de compilation de la cible de test ont bougé.
 
 ### Un point du brief qui ne peut pas être tenu tel quel
 
@@ -168,3 +242,15 @@ connexion, rempli et validé, puis le **consentement** et la **création du code
 parental**, qui sont les deux écrans de mise en route que l'application possède
 réellement. Le compte lui-même est créé par l'API d'administration, comme dans
 `scripts/recette-ios.sh`, et effacé en fin d'exécution.
+
+### Ce que la nuit a appris à l'instrument
+
+Six exécutions, six défauts, tous consignés dans les commentaires du script :
+le simulateur froid que `simctl boot` accepte sans rien faire, le démarrage
+oublié quand l'appareil est nommé en argument, la boîte système qui avale un
+geste, l'identifiant pris sur le mauvais écran, la queue du film coupée après la
+fermeture de l'application — et le plus sournois : **une marche de 258 s rendue
+en 136 s**, parce que `simctl` perd des images sous charge et que le
+ré-encodage les repose à cadence régulière. Le film paraissait parfait et tenait
+même la durée visée ; il était accéléré deux fois. Le script mesure désormais
+cet écart et le dit.
