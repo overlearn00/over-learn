@@ -531,16 +531,38 @@ else
   demarre_ici='oui'
 fi
 
+# ---------------------------------------------------------------------------
+# ATTENDRE LE DÉMARRAGE — TROIS MINUTES, ET NON UNE
+#
 # `list devices booted` MESURE, là où `bootstatus` ATTEND : on veut savoir, pas
-# patienter sur une commande qui rend la main quand elle veut.
-for _ in $(seq 1 60); do
+# patienter sur une commande qui rend la main quand elle veut. Un appareil en
+# cours d'amorçage est à l'état « Booting », que cette liste ne montre pas.
+#
+# MESURÉ LE 2026-12-10 : soixante secondes ne suffisent pas. Le premier
+# démarrage d'un iPhone 17 Pro Max qui n'avait jamais servi a dépassé la minute
+# sur une machine encore chargée, le script a renoncé — et son `trap` a effacé
+# le compte éphémère, ce qui est son travail, mais la marche était perdue pour
+# une attente trop courte. Un appareil déjà démarré dix fois répond en vingt
+# secondes ; un appareil froid prépare son disque de données.
+#
+# Trois minutes, donc, avec un mot toutes les trente secondes : sans cela,
+# l'attente ressemble à un blocage et quelqu'un coupe.
+# ---------------------------------------------------------------------------
+attente_max=180
+for seconde in $(seq 1 "$attente_max"); do
   if xcrun simctl list devices booted | grep -q "$simulateur"; then break; fi
+  if [ $((seconde % 30)) -eq 0 ]; then
+    echo "  … toujours en amorçage après ${seconde} s (jusqu'à ${attente_max} s)"
+  fi
   sleep 1
 done
 if ! xcrun simctl list devices booted | grep -q "$simulateur"; then
-  echo "Le simulateur $simulateur n'est pas démarré après 60 s." >&2
+  echo "Le simulateur $simulateur n'est pas démarré après ${attente_max} s." >&2
+  echo "État rendu par simctl :" >&2
+  xcrun simctl list devices | grep "$simulateur" >&2 || true
   exit 1
 fi
+echo "Simulateur démarré."
 
 # ---------------------------------------------------------------------------
 # LA COMPILATION, SIGNÉE — surtout pas `CODE_SIGNING_ALLOWED=NO` : sans
