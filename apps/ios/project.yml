@@ -90,13 +90,14 @@ targets:
         # Les ressources de confidentialité sont déclarées par
         # PrivacyInfo.xcprivacy, pas par un réglage.
         ENABLE_PREVIEWS: true
-        # PAS D'ICÔNE D'APPLICATION POUR L'INSTANT, ET C'EST DIT PLUTÔT QUE SUBI.
-        # Dès qu'un catalogue d'assets existe (les icônes d'interface, ADR
-        # 0051), Xcode cherche un jeu nommé « AppIcon » et échoue s'il manque.
-        # L'icône de l'application est un dessin d'Aïda, pas un pictogramme
-        # d'interface : elle arrivera avec la soumission (I7). La ligne vide dit
-        # qu'il n'y en a pas, au lieu de laisser la construction casser.
-        ASSETCATALOG_COMPILER_APPICON_NAME: ''
+        # L'ICÔNE DE L'APPLICATION, ENFIN BRANCHÉE (ADR 0088). Elle vient de la
+        # charte v2 d'Aïda : `packages/brand/generated/ios/AppIcon-1024.png`,
+        # recopiée à l'octet près dans `Assets.xcassets/AppIcon.appiconset`
+        # parce qu'un catalogue d'assets ne lit pas hors de son dossier. La
+        # barrière `scripts/check-ios-icone.mjs` empêche les deux copies de
+        # diverger. Sans cette ligne, le catalogue contenait le dessin et
+        # l'application s'installait avec un carré blanc.
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
 
   OverlearnUITests:
     type: bundle.ui-testing
