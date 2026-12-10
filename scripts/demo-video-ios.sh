@@ -84,6 +84,8 @@
 #   OL_DEMO_SAUTER_COMPILATION=1    rejouer la marche sur le binaire déjà bâti
 #   OL_DEMO_DERIVE=<chemin>         où bâtir (par défaut : le dossier du jour)
 #   OL_DEMO_SORTIE=<dossier>        où déposer la vidéo
+#   OL_DEMO_PLANCHER_GO=18          disque libre minimum, en gigaoctets
+#   OL_DEMO_PLANCHER_MEMOIRE=18     mémoire libre minimum, en pour-cent
 set -Eeuo pipefail
 
 racine="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -98,9 +100,27 @@ rythme="${OL_DEMO_RYTHME:-1}"
 prenom="${OL_DEMO_PRENOM:-Lina}"
 niveau="${OL_DEMO_NIVEAU:-Quatrième}"
 
-# Le plancher du projet, en gigaoctets. Sous ce seuil, macOS ne ralentit pas :
-# il tue des processus, parce que le swap vit sur ce disque.
-plancher_go=25
+# ---------------------------------------------------------------------------
+# LES DEUX PLANCHERS, ET POURQUOI CELUI DU DISQUE EST À 18 ET NON À 25
+#
+# Le plancher ordinaire du projet est de 25 Go. Ibrahima l'a DESSERRÉ le
+# 2026-12-10, chiffres en main (26 Go libres, 29 % de mémoire, swap presque
+# plein), pour que cette vidéo puisse se faire ce soir-là : « tu peux lancer
+# exceptionnellement ». Le seuil n'a pas été supprimé, il a été REMPLACÉ — 18 Go
+# de disque, 18 % de mémoire — et c'est pour cela qu'il est écrit ici plutôt que
+# contourné à la main.
+#
+# LE SWAP VIT SUR CE DISQUE. Quand macOS n'a plus de place pour l'agrandir, il
+# ne ralentit pas : il tue des processus, et une compilation Xcode est la plus
+# grosse cible de la machine. `DerivedData` grossit sans prévenir, d'où une
+# mesure JUSTE AVANT la compilation et une autre juste après.
+#
+# AUCUN CACHE N'EST PURGÉ POUR SE FAIRE DE LA PLACE. Les gros postes de ce
+# disque appartiennent à Ibrahima ou à l'autre projet : sous le plancher, ce
+# script s'arrête et le dit. Il ne nettoie pas chez les autres.
+# ---------------------------------------------------------------------------
+plancher_go="${OL_DEMO_PLANCHER_GO:-18}"
+plancher_memoire="${OL_DEMO_PLANCHER_MEMOIRE:-18}"
 
 maintenant() { perl -MTime::HiRes=time -e 'printf "%.3f", time'; }
 
@@ -108,17 +128,42 @@ go_libres() {
   df -g /System/Volumes/Data | awk 'NR==2 {print $4}'
 }
 
-exige_du_disque() {
-  local libres
-  libres="$(go_libres)"
-  echo "Disque : ${libres} Go libres (plancher ${plancher_go} Go) — $1"
-  if [ "$libres" -lt "$plancher_go" ]; then
+# `memory_pressure` rend « System-wide memory free percentage: 29% ». C'est la
+# jauge du système, et non une soustraction faite ici sur `vm_stat` : une page
+# « inactive » n'est pas libre de la même façon qu'une page libre, et un calcul
+# maison se tromperait dans le sens rassurant.
+pourcent_memoire_libre() {
+  memory_pressure 2>/dev/null |
+    sed -n 's/.*free percentage: \([0-9]*\)%.*/\1/p' | tail -1
+}
+
+exige_la_machine() {
+  local disque memoire swap
+  disque="$(go_libres)"
+  memoire="$(pourcent_memoire_libre)"
+  swap="$(sysctl -n vm.swapusage 2>/dev/null | sed -n 's/.*free = \([0-9.]*\)M.*/\1/p')"
+  echo "Machine : ${disque} Go libres, ${memoire:-?} % de mémoire, ${swap:-?} Mo de swap libre — $1"
+
+  if [ "$disque" -lt "$plancher_go" ]; then
     echo '' >&2
-    echo "ARRÊT : ${libres} Go libres, sous le plancher de ${plancher_go} Go ($1)." >&2
-    echo "Rien n'a été filmé. Faire de la place avant de relancer." >&2
+    echo "ARRÊT : ${disque} Go libres, sous le plancher de ${plancher_go} Go ($1)." >&2
+    echo "Rien de plus n'a été filmé. Le dire plutôt que de continuer : le swap vit" >&2
+    echo "sur ce disque, et sans place macOS tue des processus." >&2
+    exit 1
+  fi
+  # Une jauge illisible ne vaut pas un feu vert, mais elle ne vaut pas non plus
+  # un arrêt : on le dit, et on continue sur le disque, qui est mesurable.
+  if [ -z "$memoire" ]; then
+    echo "  (mémoire illisible : seul le disque a été vérifié)" >&2
+  elif [ "$memoire" -lt "$plancher_memoire" ]; then
+    echo '' >&2
+    echo "ARRÊT : ${memoire} % de mémoire libre, sous le plancher de ${plancher_memoire} % ($1)." >&2
     exit 1
   fi
 }
+
+# Le nom d'avant, gardé pour que les appels se lisent comme des phrases.
+exige_du_disque() { exige_la_machine "$1"; }
 
 # UN SEUL APPAREIL À LA FOIS SUR CETTE MACHINE. Un autre projet partage ce Mac
 # et son émulateur Android a déjà gelé la machine : vérifié avant ET entre les
@@ -468,6 +513,12 @@ xcrun simctl keychain "$simulateur" reset >/dev/null 2>&1 || true
 # ---------------------------------------------------------------------------
 # LE TOURNAGE
 # ---------------------------------------------------------------------------
+# Une dernière mesure avant le tournage : la compilation vient de passer, c'est
+# le moment où le disque a le plus bougé — et un émulateur peut être apparu
+# pendant qu'elle tournait.
+exige_pas_d_emulateur 'avant le tournage'
+exige_la_machine 'avant le tournage'
+
 brut="$sortie/brut-$(date +%H%M%S).mp4"
 echo "Enregistrement : $brut"
 xcrun simctl io "$simulateur" recordVideo --codec h264 --force "$brut" \
