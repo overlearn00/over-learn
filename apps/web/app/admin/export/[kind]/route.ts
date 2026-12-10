@@ -1,7 +1,10 @@
 import { redirect } from 'next/navigation';
 import { readExerciseBody, readLessonBody } from '@/lib/admin';
 import { buildCsv, csvHeaders } from '@/lib/csv';
+import { buildCsvRows, buildExportSheet, type ExportValue } from '@/lib/export-sheet';
+import { getPage } from '@/lib/i18n';
 import { requireStaff } from '@/lib/staff';
+import { buildXlsx, xlsxHeaders } from '@/lib/xlsx';
 
 /**
  * EXPORT.
@@ -29,6 +32,17 @@ import { requireStaff } from '@/lib/staff';
  * c'est elle qui permet à un réimport de reconnaître ce qu'il a déjà vu, au
  * lieu de dédoubler deux cents exercices en silence.
  *
+ * DEUX FORMATS DEPUIS LE LOT N1, ET UN SEUL CHEMIN DE DONNÉES.
+ *
+ * `?format=xlsx` rend un vrai classeur ; sans ce paramètre, le CSV d'avant,
+ * octet pour octet. Le choix est EXPLICITE : aucune adresse existante ne change
+ * de sens, et une valeur inconnue (`?format=ods`) retombe sur le CSV plutôt que
+ * de refuser un téléchargement pour une faute de frappe.
+ *
+ * Les lignes sont construites UNE fois, en valeurs (`ExportValue`), et chaque
+ * format les met en forme à sa façon — voir `lib/export-sheet.ts`. Deux
+ * constructions de lignes auraient dérivé au premier ajout de colonne.
+ *
  * TROIS BRANCHES, PAS DEUX. La recette du 11 novembre 2026 a trouvé une
  * confusion de genre : le code testait `kind === 'text'` et traitait TOUT LE
  * RESTE comme des exercices. `/admin/export/lesson` rendait donc un fichier
@@ -40,18 +54,19 @@ import { requireStaff } from '@/lib/staff';
 export const dynamic = 'force-dynamic';
 
 export async function GET(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ kind: string }> },
 ): Promise<Response> {
   const { kind } = await params;
+  const asWorkbook = new URL(request.url).searchParams.get('format') === 'xlsx';
 
-  const { client } = await requireStaff();
+  const { client, state } = await requireStaff();
 
   const { data: columns } = await client.rpc('content_import_columns', { p_kind: kind });
   const header = (columns as string[] | null) ?? null;
   if (!header) redirect('/admin/export?e=error.OL035');
 
-  const rows: string[][] = [header];
+  const rows: ExportValue[][] = [];
 
   if (kind === 'text') {
     const { data } = await client
@@ -127,13 +142,30 @@ export async function GET(
         attached?.slug ?? '',
         parsed?.prompt ?? '',
         ...labels,
-        correct ? String(correct) : '',
+        // UN NOMBRE, pas la chaîne « 1 ». Dans le classeur, la colonne est
+        // alors une colonne de nombres ; dans le CSV, `String()` rend la même
+        // chose qu'avant. `null` quand la réponse manque : une absence n'est
+        // pas un zéro.
+        typeof correct === 'number' && correct > 0 ? correct : null,
         parsed?.explanation ?? '',
       ]);
     }
   }
 
-  return new Response(buildCsv(rows), {
+  if (asWorkbook) {
+    /*
+      LE TRADUCTEUR N'EST LU QUE POUR LE CLASSEUR : c'est une requête de plus
+      sur `ui_strings`, et le CSV n'a pas d'en-tête à traduire. Le chemin
+      existant ne paie donc rien pour ce lot.
+    */
+    const { t } = await getPage(client, state.locale);
+    const sheet = buildExportSheet({ t, kind, columns: header, rows });
+    return new Response(buildXlsx(sheet), {
+      headers: xlsxHeaders(`overlearn-export-${kind}.xlsx`),
+    });
+  }
+
+  return new Response(buildCsv(buildCsvRows(header, rows)), {
     headers: csvHeaders(`overlearn-export-${kind}.csv`),
   });
 }

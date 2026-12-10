@@ -103,6 +103,23 @@ export default async function AdminImportPage({
         <h2>{t('admin.export.title')}</h2>
         <p className="ol-muted">{t('admin.export.intro')}</p>
         <p className="ol-hint">{t('admin.export.answerColumn')}</p>
+        {/* DEUX FORMATS, ET LE CHOIX EST DIT AVANT LE CLIC (lot N1).
+            Le classeur s'ouvre sans rien demander ; le CSV est celui qui se
+            réimporte. Un seul bouton par famille obligerait Aïda à savoir
+            laquelle des deux choses elle fait — et le jour où elle se trompe,
+            c'est une demi-journée perdue à réparer des accents. */}
+        <p className="ol-muted">{t('admin.export.formats')}</p>
+        <nav className="ol-row">
+          <Link className="ol-button" href="/admin/export/text?format=xlsx">
+            {t('admin.export.xlsx.text')}
+          </Link>
+          <Link className="ol-button" href="/admin/export/exercise?format=xlsx">
+            {t('admin.export.xlsx.exercise')}
+          </Link>
+          <Link className="ol-button" href="/admin/export/lesson?format=xlsx">
+            {t('admin.export.xlsx.lesson')}
+          </Link>
+        </nav>
         <nav className="ol-row">
           <Link className="ol-button" href="/admin/export/text">
             {t('admin.export.text')}
