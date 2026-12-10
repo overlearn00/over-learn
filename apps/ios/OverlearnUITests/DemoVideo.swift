@@ -402,12 +402,25 @@ final class DemoVideo: XCTestCase {
         _ = attends(app, "ecran-reglages-enfant", 30)
         respire(2.8)
 
-        let plusGrand = element(app, "bouton-texte-plus-grand")
+        // `bouton-taille-plus`, ET NON `bouton-texte-plus-grand` : les deux
+        // existent, sur deux écrans différents, et j'avais pris celui du
+        // lecteur (`ReadingView`, la barre du haut). Celui-ci est le pas de
+        // `ComfortPanel` (« un réglage, deux boutons »), le seul présent ici.
+        //
+        // La phrase d'exemple est amenée à l'écran EN MÊME TEMPS que le
+        // bouton : c'est elle qui rend le réglage visible — grossir un texte
+        // qu'on ne voit pas ne montre rien. C'est d'ailleurs ce que l'écran
+        // dit de lui-même : « juger un interligne sans rien lire est
+        // impossible ».
+        let plusGrand = element(app, "bouton-taille-plus")
         amene(app, plusGrand)
         plusGrand.tap()
         respire(1.3)
         plusGrand.tap()
-        respire(2.2)
+        respire(1.0)
+        let exemple = element(app, "exemple-de-lecture")
+        if exemple.exists { amene(app, exemple) }
+        respire(2.6)
 
         let sombre = element(app, "theme-dark")
         amene(app, sombre)
