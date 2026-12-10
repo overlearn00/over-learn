@@ -18,8 +18,8 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       `error`, et l'exception levée avant qu'un objet de réponse existe (URL
       absente, client mal construit). La valeur de retour porte `degraded`,
       pour qu'un appelant ne confonde pas une panne avec une base vide.
-      Son premier test est celui qui donne leur valeur aux autres : *le repli
-      embarqué n'est pas la valeur de la base, sinon ces cas ne prouvent rien*.
+      Son premier test est celui qui donne leur valeur aux autres : _le repli
+      embarqué n'est pas la valeur de la base, sinon ces cas ne prouvent rien_.
 
 - [x] **Une barrière refuse un secret avant qu'il n'entre dans le dépôt**
       (PR #87, `96f5453`, ADR 0080). Posée le soir où le dépôt est devenu
@@ -55,7 +55,7 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       son épreuve montrée rouge puis verte.
       **D4, la seule qui touchait un enfant** : la reprise du mode enfant ne
       menait jamais à l'espace parent — c'était tenu — mais son repli était
-      « Qui joue ? », *précisément* l'écran que l'ADR 0076 avait fermé. La fuite
+      « Qui joue ? », _précisément_ l'écran que l'ADR 0076 avait fermé. La fuite
       s'ouvrait dans l'entre-deux : `child_for_device` qui n'aboutit pas pendant
       que la liste répond, l'ordinaire d'un téléphone qui entre en tunnel —
       l'enfant voyait la fratrie et jouait sous un autre prénom, sans code.
