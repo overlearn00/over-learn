@@ -66,6 +66,36 @@ l'émulateur de l'autre projet. Il y a été désinstallé dans la même session
 (`adb -s emulator-5560 uninstall fr.overlearn.app.dev`). La prochaine marche
 posera `ANDROID_SERIAL` pour ne jamais recommencer.
 
+### Troisième tentative — lot M, 15 h 34
+
+Machine mesurée **sur une durée** cette fois, et non sur un instant : aucun
+appareil tiers, 50 % de mémoire libre, 44 Go de disque. `Pixel7_36` démarré,
+compte éphémère créé, APK compilée et installée sur **un seul** appareil
+(`ANDROID_SERIAL` posé par le script depuis cette passe).
+
+Le parcours est allé jusqu'à « Choix d'une matière » — soit environ les deux
+tiers du chemin, et **une dizaine de minutes avant la ligne 1863**, où le bloc
+`if [ "$lot" = m ]` crée le second profil et prend les deux captures de cartes.
+
+**Arrêt à 15 h 43 : un simulateur iOS tiers est apparu** (`iPhone 17 Pro Max`,
+démarré par l'autre projet). Un émulateur Android et un simulateur iOS ensemble
+sont interdits sur cette machine. Le script a reçu un `TERM`, son `trap` a
+effacé le compte éphémère en cascade, puis **seul** `Pixel7_36` a été éteint. Le
+simulateur de l'autre projet n'a pas été touché : « abandonné » serait une
+déduction, pas un fait, et la décision n'est pas la mienne.
+
+Zéro capture, pour la troisième fois — mais pour la première fois l'arrêt est
+venu d'un appareil tiers et non d'une jauge mal lue.
+
+#### Ce que ce tour a appris sur l'instrument
+
+`capturer_du_lot m` n'apparaît nulle part dans le script : j'en ai d'abord
+conclu que le lot M n'avait aucun point de capture. **C'était faux.** Le lot M
+n'emploie pas ce raccourci : il a son propre bloc `if [ "$lot" = m ]`, qui
+appelle `capturer_les_deux` directement, parce qu'il doit d'abord **créer** un
+second profil pour montrer les deux états — avec avatar et sans — sur une seule
+image. Chercher la forme au lieu de l'effet mène à la mauvaise conclusion.
+
 ## Trois constats qui n'ont pas eu besoin de l'appareil
 
 ### 1. L'icône de lancement — RÉGLÉ depuis, par la PR #101
@@ -149,11 +179,43 @@ L'instrument est en place dans `scripts/recette-android.sh`, sous
 | `c1-reglages-enfant-interligne-pousse-{clair,sombre}` | la phrase d'exemple après quatre crans d'interligne — et le relevé dit de combien de pixels elle a grandi |
 | `c1-reglages-enfant-taille-maximale-{clair,sombre}` | **le plus gros réglage que l'écran propose lui-même**, poussé jusqu'à la borne de la base |
 | `c1-reglages-enfant-theme-sombre-choisi` | le thème sombre choisi **dans l'écran**, sans toucher aux réglages d'Android |
+| `c1-accueil-sans-rien-{clair,sombre}` | l'accueil d'un élève à un niveau sans contenu : deux vides nommés sur le même écran |
+| `c1-vide-carte-du-jour-{clair,sombre}` | la carte du jour qui dit qu'il n'y a rien (`enfant.duJour.vide`) |
+| `c1-vide-reprendre-{clair,sombre}` | la bande « Reprendre » vide (`enfant.reprendre.vide`) |
+| `c1-vide-bibliotheque-{clair,sombre}` | la bibliothèque de l'onglet Cours sans ressource (`cours.vide`) |
+| `c1-vide-progression-{clair,sombre}` | la progression sans aucune donnée (`progres.vide`) |
+| `c1-vide-rail-de-badges-{clair,sombre}` | le rail de badges de la progression, encore vide (`badges.rail.vide`) |
+| `c1-vide-galerie-de-badges-{clair,sombre}` | la galerie de badges encore vide (`badges.vide`) |
+| `c1-vide-matiere-sans-exercice-{clair,sombre}` | une matière proposée, mais sans exercice à ce niveau (`enfant.offre.<code>.vide`) |
+| `c1-vide-espace-parent-sans-enfant-{clair,sombre}` | l'espace parent après suppression de tous les profils (`parent.espace.sansEnfant`) |
+| `c1-vide-qui-joue-sans-enfant-{clair,sombre}` | « Qui joue ? » sans aucun enfant (`parent.quiJoue.sansEnfant`) |
 | `c1-releve.txt` | les mesures que les images ne portent pas (voir ci-dessous) |
 
 Restent à prendre hors du script, à la main sur l'appareil : **l'icône de
 lancement sur un vrai lanceur**, et la même **sous l'icône thématisée
 d'Android 13+**, qui emploie la couche `monochrome`.
+
+### Un vide se provoque, il ne s'attend pas (A11)
+
+Le compte de cette recette a du contenu, exprès : son enfant est créé au niveau
+qui en a, pour que le lecteur et la série soient exercés. **Aucun de ses écrans
+n'est donc vide**, et attendre qu'il le devienne serait attendre pour rien.
+
+Le lot `c1` crée donc un **second profil à un niveau sans rien de publié**. Ce
+niveau est **calculé** — tous ceux que l'écran propose, moins ceux dont la base
+dit qu'ils ont des questions ou de la lecture. L'écrire en dur (« CP ») ferait
+une seconde vérité, qui mentirait le jour où Aïda publierait pour le CP.
+
+Sept vides tombent alors en une entrée en mode enfant comme ce profil. Les deux
+derniers — l'espace parent et « Qui joue ? » sans aucun enfant — demandent de
+**supprimer** les profils, ce qui change l'aiguillage de `account_state()` : ils
+se prennent donc à la toute fin, juste avant la suppression du compte. La
+suppression d'un profil passe par la boîte qui redemande le code parental
+(`delete_child` est le seul chemin, ADR 0055).
+
+**L'étiquette est la preuve.** Un écran nu ne porte aucune étiquette ; un vide
+nommé en porte une. Le relevé dit, pour chacun des neuf, si l'écran a dit son
+vide ou s'il est resté muet.
 
 ### Ce qu'une capture ne peut pas dire, et qui est donc mesuré
 

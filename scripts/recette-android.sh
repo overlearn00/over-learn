@@ -970,6 +970,249 @@ c1_les_reglages_de_l_enfant() {
 }
 
 # ---------------------------------------------------------------------------
+# C1 — LES NEUF VIDES NOMMÉS (A11), PROVOQUÉS PLUTÔT QU'ATTENDUS
+#
+# UN VIDE NE SE CAPTURE QU'EN LE PROVOQUANT. Le compte de cette recette a du
+# contenu : son enfant est créé au niveau qui en a, exprès, pour que le lecteur
+# et la série soient exercés. Aucun de ses écrans n'est donc vide, et attendre
+# qu'il le devienne serait attendre pour rien.
+#
+# ON CRÉE DONC UN SECOND ENFANT À UN NIVEAU SANS RIEN DE PUBLIÉ. Le niveau est
+# CALCULÉ : tous ceux que l'écran propose, moins ceux dont la base dit qu'ils
+# ont des questions ou de la lecture. L'écrire en dur (« CP ») ferait une
+# seconde vérité, qui mentirait le jour où Aïda publierait pour le CP.
+#
+# Six vides tombent alors sur le même profil, en une entrée en mode enfant :
+# la carte du jour, la bande « Reprendre », la bibliothèque, la progression, la
+# galerie de badges et son rail. Un septième, la matière sans exercice, est sur
+# l'écran de choix. Les deux derniers — l'espace parent et « Qui joue ? » sans
+# aucun enfant — demandent de SUPPRIMER les profils, et se prennent donc à la
+# toute fin, juste avant la suppression du compte.
+niveau_sans_contenu() {
+  local avec code
+  avec="$(niveaux_par_interet)"
+  for code in $(tous_les_niveaux); do
+    case "$(printf '%s\n' "$avec" | grep -c "^${code##*.}$" || true)" in
+      0) printf '%s\n' "$code"; return 0 ;;
+    esac
+  done
+  return 1
+}
+
+# UN VIDE, SA CAPTURE ET SON RELEVÉ. L'étiquette est la preuve que l'écran DIT
+# le vide au lieu de le montrer : un écran nu n'en porte aucune.
+capturer_un_vide() {
+  local etiquette="$1" nom="$2"
+  if faire_apparaitre "$etiquette"; then
+    capturer_les_deux "vide-$nom"
+    noter "vide nommé « $nom » : l'écran le dit (étiquette $etiquette)."
+    return 0
+  fi
+  noter "vide « $nom » NON OBTENU : $etiquette n'est pas à l'écran (contenu présent, ou vide muet)."
+  return 1
+}
+
+c1_les_vides_nommes() {
+  local niveau second matiere_vide
+  [ "$lot" = c1 ] || return 0
+
+  if ! taper_sur 'parent.enfants.ajouter' 2>/dev/null; then
+    noter 'le bouton « Ajouter » est absent : le second profil n'"'"'a pas pu être créé.'
+    return 0
+  fi
+  if ! centre_de 'parent.enfant.formulaire' >/dev/null; then
+    capturer "$lot-echec-formulaire-second"
+    echo "« Ajouter » n'ouvre pas le formulaire d'un profil." >&2
+    return 1
+  fi
+
+  # LE NIVEAU SE CALCULE ICI, ET PAS PLUS TÔT : `tous_les_niveaux` LIT L'ÉCRAN,
+  # et les niveaux ne sont à l'écran qu'une fois le formulaire ouvert.
+  niveau="$(niveau_sans_contenu || true)"
+  if [ -z "$niveau" ]; then
+    noter 'aucun niveau sans contenu publié : les vides de l'"'"'élève ne sont pas provocables.'
+    adb shell input keyevent 4 >/dev/null
+    sleep 2
+    return 0
+  fi
+  echo "  niveau sans contenu retenu : $niveau"
+  taper_sur 'parent.enfant.prenom'
+  shell_discret 'input text Sans'
+  adb shell input keyevent 111 >/dev/null
+  sleep 1
+  fermer_le_clavier
+  taper_sur "$niveau"
+  taper_sur 'parent.enfant.envoyer'
+  sleep 2
+  if ! centre_de 'parent.espace' >/dev/null; then
+    capturer "$lot-echec-second-profil"
+    echo "La création du second profil n'a pas ramené à l'espace parent." >&2
+    return 1
+  fi
+  echo '  second profil créé, à un niveau sans contenu.'
+
+  # ------------------------------------- ENTRER EN MODE ENFANT COMME CE PROFIL
+  adb shell input keyevent 4 >/dev/null
+  sleep 2
+  if ! centre_de 'parent.quiJoue' >/dev/null; then
+    capturer "$lot-echec-qui-joue-vides"
+    echo "Le retour depuis l'espace parent n'a pas ramené à « Qui joue ? »." >&2
+    return 1
+  fi
+  # LE SECOND, ET NON LE PREMIER : c'est lui qui n'a rien. On prend donc la
+  # DERNIÈRE carte affichée, et non la première.
+  second="$(vidage | sed -n 's/.*resource-id="\(parent\.enfant\.[0-9a-f-]\{36\}\)".*/\1/p' | tail -1)"
+  if [ -z "$second" ]; then
+    capturer "$lot-echec-aucune-carte-vides"
+    echo "« Qui joue ? » n'affiche aucun profil." >&2
+    return 1
+  fi
+  taper_sur "$second"
+  if ! centre_de 'enfant.accueil' >/dev/null; then
+    capturer "$lot-echec-accueil-vides"
+    echo "Le second profil n'ouvre pas le mode enfant." >&2
+    return 1
+  fi
+  attendre_la_fin_du_chargement
+
+  # 1 et 2 — l'accueil : la carte du jour et la bande « Reprendre »
+  capturer_les_deux 'accueil-sans-rien'
+  capturer_un_vide 'enfant.duJour.vide' 'carte-du-jour' || true
+  capturer_un_vide 'enfant.reprendre.vide' 'reprendre' || true
+
+  # 3 — la bibliothèque
+  if taper_sur 'enfant.cours.ouvrir' 2>/dev/null && centre_de 'cours' >/dev/null 2>&1; then
+    attendre_la_fin_du_chargement
+    capturer_un_vide 'cours.vide' 'bibliotheque' || true
+    adb shell input keyevent 4 >/dev/null
+    sleep 2
+  else
+    noter 'la bibliothèque ne s'"'"'ouvre pas pour ce profil : vide « bibliothèque » non pris.'
+  fi
+
+  # 4 — la progression
+  if taper_sur 'enfant.progres.ouvrir' 2>/dev/null && centre_de 'progres' >/dev/null 2>&1; then
+    attendre_la_fin_du_chargement
+    capturer_un_vide 'progres.vide' 'progression' || true
+    # 5 et 6 — la galerie de badges, et son rail sur la progression
+    capturer_un_vide 'badges.rail.vide' 'rail-de-badges' || true
+    if taper_sur 'enfant.badges.ouvrir' 2>/dev/null && centre_de 'badges' >/dev/null 2>&1; then
+      attendre_la_fin_du_chargement
+      capturer_un_vide 'badges.vide' 'galerie-de-badges' || true
+      adb shell input keyevent 4 >/dev/null
+      sleep 2
+    fi
+    adb shell input keyevent 4 >/dev/null
+    sleep 2
+  else
+    noter 'la progression ne s'"'"'ouvre pas pour ce profil : vides « progression » non pris.'
+  fi
+
+  # 7 — une matière proposée, mais sans aucun exercice à ce niveau
+  if ! centre_de 'enfant.accueil' >/dev/null 2>&1; then
+    adb shell input keyevent 4 >/dev/null
+    sleep 2
+  fi
+  matiere_vide="$(premiere_matiere)"
+  if [ -n "$matiere_vide" ] && taper_sur "$matiere_vide" 2>/dev/null &&
+    centre_de 'enfant.choix' >/dev/null 2>&1; then
+    attendre_la_fin_du_chargement
+    capturer_un_vide "enfant.offre.${matiere_vide##*.}.vide" 'matiere-sans-exercice' || true
+    taper_sur 'enfant.choix.fermer' >/dev/null 2>&1 || true
+  else
+    noter 'aucune matière ouvrable pour ce profil : vide « matière sans exercice » non pris.'
+  fi
+
+  # ------------------------------------------- RESSORTIR PAR LA PORTE PRÉVUE
+  if ! centre_de 'enfant.accueil' >/dev/null 2>&1; then
+    adb shell input keyevent 4 >/dev/null
+    sleep 2
+  fi
+  taper_sur 'enfant.sortir'
+  if centre_de 'parent.verrou.champ' >/dev/null 2>&1; then
+    taper_sur 'parent.verrou.champ'
+    shell_discret "input text $code_parental"
+    adb shell input keyevent 111 >/dev/null
+    sleep 1
+    taper_sur 'parent.verrou.envoyer'
+  fi
+  if ! centre_de 'parent.quiJoue' >/dev/null; then
+    capturer "$lot-echec-sortie-vides"
+    echo "La sortie du mode enfant n'a pas ramené à « Qui joue ? »." >&2
+    return 1
+  fi
+  if ! ouvrir_l_espace_parent; then
+    capturer "$lot-echec-espace-apres-vides"
+    echo "L'espace parent ne se rouvre pas après la passe des vides." >&2
+    return 1
+  fi
+  return 0
+}
+
+# LES DEUX DERNIERS VIDES : UN COMPTE SANS AUCUN ENFANT.
+#
+# Ils demandent de SUPPRIMER les profils, donc ils se prennent à la toute fin :
+# un compte sans enfant change l'aiguillage de `account_state()`, et tout ce qui
+# précède a besoin d'un enfant pour exister.
+c1_les_vides_sans_enfant() {
+  local id reste
+  [ "$lot" = c1 ] || return 0
+
+  # LA SUPPRESSION D'UN PROFIL DEMANDE LE CODE PARENTAL (ADR 0055 : `delete_child`
+  # est le seul chemin, et un code faux revient en STATUT, pas en exception). La
+  # boîte porte donc le même champ que le verrou, et son bouton est
+  # `parent.suppression.confirmer`. On relit la liste à chaque tour : elle
+  # change sous nos pieds à chaque suppression.
+  while :; do
+    id="$(vidage | sed -n 's/.*resource-id="parent\.enfant\.supprimer\.\([0-9a-f-]\{36\}\)".*/\1/p' | head -1)"
+    [ -n "$id" ] || break
+    taper_sur "parent.enfant.supprimer.$id" || break
+    if ! centre_de 'parent.verrou.champ' >/dev/null; then
+      capturer "$lot-echec-boite-suppression-enfant"
+      noter 'la boîte de suppression d'"'"'un profil ne s'"'"'ouvre pas : vides « sans enfant » non pris.'
+      return 0
+    fi
+    taper_sur 'parent.verrou.champ'
+    shell_discret "input text $code_parental"
+    adb shell input keyevent 111 >/dev/null
+    sleep 1
+    fermer_le_clavier
+    taper_sur 'parent.suppression.confirmer'
+    sleep 3
+    reste="$(vidage | grep -c "parent\.enfant\.supprimer\.$id" || true)"
+    case "$reste" in
+      0) : ;;
+      *)
+        capturer "$lot-echec-profil-non-supprime"
+        noter "le profil $id est encore là après confirmation : vides « sans enfant » non pris."
+        return 0
+        ;;
+    esac
+  done
+
+  if faire_apparaitre 'parent.espace.sansEnfant'; then
+    capturer_les_deux 'vide-espace-parent-sans-enfant'
+    noter 'vide nommé « espace parent sans enfant » : l'"'"'écran le dit.'
+  else
+    capturer "$lot-echec-vide-espace-parent"
+    noter 'vide « espace parent sans enfant » NON OBTENU alors que plus aucun profil n'"'"'est listé.'
+    return 0
+  fi
+
+  # « QUI JOUE ? » SANS ENFANT : on y revient par la porte de l'espace parent.
+  adb shell input keyevent 4 >/dev/null
+  sleep 3
+  if faire_apparaitre 'parent.quiJoue.sansEnfant'; then
+    capturer_les_deux 'vide-qui-joue-sans-enfant'
+    noter 'vide nommé « Qui joue ? sans enfant » : l'"'"'écran le dit.'
+  else
+    capturer "$lot-vide-qui-joue-introuvable"
+    noter 'vide « Qui joue ? sans enfant » NON OBTENU : l'"'"'aiguillage mène ailleurs (capture gardée).'
+  fi
+  return 0
+}
+
+# ---------------------------------------------------------------------------
 # C1 — « RELIRE LE TEXTE » (A9), SUR UNE QUESTION PUIS SUR UNE AUTRE
 #
 # L'ABSENCE EST LA PREUVE, ET ELLE NE SE PHOTOGRAPHIE PAS TOUTE SEULE. Un
@@ -2393,6 +2636,11 @@ echo '  espace parent ouvert.'
 echo 'Espace parent…'
 capturer_du_lot a2 'espace-parent'
 
+# C1 : les vides nommés (A11), provoqués par un second profil sans contenu.
+if [ "$lot" = c1 ]; then
+  c1_les_vides_nommes || exit 1
+fi
+
 echo 'Réglages…'
 taper_sur 'parent.reglages.ouvrir'
 if ! centre_de 'parent.reglages' >/dev/null; then
@@ -2476,6 +2724,11 @@ if ! centre_de 'parent.reglages' >/dev/null; then
   capturer "$lot-echec-reglages-apres-reconnexion"
   echo "Les réglages ne s'ouvrent pas après la reconnexion." >&2
   exit 1
+fi
+
+# C1 : les deux derniers vides, qui demandent un compte sans aucun enfant.
+if [ "$lot" = c1 ]; then
+  c1_les_vides_sans_enfant || exit 1
 fi
 
 echo 'Suppression du compte…'
