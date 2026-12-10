@@ -621,6 +621,9 @@ object OverLearnComponent {
     val titleWeight = OverLearnTypography.weightHeading
     val titleTracking = OverLearnTypography.trackingTitleEm
     val logoMark = OverLearnTheme.ColorToken.BRANDACCENT
+    val logoBubble = OverLearnTheme.ColorToken.BRANDACCENT
+    val logoOnBubble = OverLearnTheme.ColorToken.BRANDONACCENT
+    val logoTile = OverLearnTheme.ColorToken.SURFACEPAGE
     val pageMeasure = OverLearnSize.pageMeasure
     val childMeasure = OverLearnSize.childMeasure
     val formMeasure = OverLearnSize.formMeasure

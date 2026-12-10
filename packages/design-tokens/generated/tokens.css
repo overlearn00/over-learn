@@ -244,6 +244,9 @@
     --ol-title-weight: var(--ol-weight-heading);
     --ol-title-tracking: var(--ol-tracking-title);
     --ol-logo-mark: var(--color-brand-accent);
+    --ol-logo-bubble: var(--color-brand-accent);
+    --ol-logo-on-bubble: var(--color-brand-on-accent);
+    --ol-logo-tile: var(--color-surface-page);
     --ol-page-measure: var(--ol-size-page-measure);
     --ol-child-measure: var(--ol-size-child-measure);
     --ol-form-measure: var(--ol-size-form-measure);
