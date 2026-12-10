@@ -19,6 +19,7 @@ import fr.overlearn.app.AppContainer
 import fr.overlearn.app.ui.parent.EtatDuFormulaire
 import fr.overlearn.app.ui.parent.VerrouEcran
 import fr.overlearn.core.enfant.EffetDuRetour
+import fr.overlearn.core.enfant.SaisieDeSerie
 import fr.overlearn.core.enfant.SurfaceEnfant
 import fr.overlearn.core.enfant.motsDeLecture
 import fr.overlearn.core.parent.ProfilEnfant
@@ -105,9 +106,26 @@ public fun ModeEnfantComplet(
       première, déjà terminée. Vu le 2026-12-09 sur l'émulateur.
     */
     var idDeLaSerie by rememberSaveable { mutableStateOf<String?>(null) }
+
+    /*
+      LE TEXTE QU'ON EST ALLÉ RELIRE, PAR SON `slug` (lot A9).
+
+      Il vit ICI, à côté de la série, et non dans l'écran de série : c'est cet
+      hôte qui tient le retour arrière système, et le retour depuis un texte
+      relu doit faire EXACTEMENT ce que fait le bouton « Revenir aux
+      questions ». Deux endroits auraient fini par ne plus dire la même chose.
+
+      Enregistré comme le reste : un enfant peut tourner son téléphone pendant
+      qu'il relit, et il doit retrouver sa page de texte, puis sa question.
+    */
+    var slugARelire by rememberSaveable { mutableStateOf<String?>(null) }
+
     val demanderUneSerie: (String, String?) -> Unit = { genre, matiere ->
         demarrage = DemarrageDeSerie(genre, matiere)
         idDeLaSerie = null
+        // Une série neuve ne garde pas le texte de l'ancienne : sans cela, la
+        // première question de la nouvelle série s'ouvrirait sur un lecteur.
+        slugARelire = null
         serieOuverte = true
     }
 
@@ -145,6 +163,7 @@ public fun ModeEnfantComplet(
         progresOuverts = progresOuverts,
         badgesOuverts = badgesOuverts,
         avatarOuvert = avatarOuvert,
+        relectureOuverte = slugARelire != null,
     )
     val activite = LocalContext.current as? Activity
 
@@ -166,6 +185,7 @@ public fun ModeEnfantComplet(
     val fermerLaSerie: () -> Unit = {
         serieOuverte = false
         idDeLaSerie = null
+        slugARelire = null
         modele.fermerLeChoix()
         // L'accueil est RELU : l'exercice du jour vient peut-être d'être fait.
         modele.chargerLAccueil()
@@ -181,6 +201,18 @@ public fun ModeEnfantComplet(
             // vient de là, et le retour refait le chemin à l'envers.
             EffetDuRetour.REVENIR_AUX_PROGRES -> { badgesOuverts = false }
 
+            /*
+              REFERMER LE TEXTE RELU, ET RIEN D'AUTRE.
+
+              La série n'est ni close ni relancée : `serieOuverte` et
+              `idDeLaSerie` ne bougent pas, le modèle de série n'a rien à
+              redemander, et la réponse cochée est toujours cochée. Le geste
+              système fait donc la MÊME chose que le bouton « Revenir aux
+              questions » — et c'est un défaut que seule une vraie main aurait
+              trouvé si les deux chemins avaient divergé.
+            */
+            EffetDuRetour.REVENIR_AUX_QUESTIONS -> { slugARelire = null }
+
             EffetDuRetour.REVENIR_A_L_ACCUEIL -> {
                 aideOuverte = false
                 // Quitter une série la REFERME : une série laissée ouverte
@@ -189,6 +221,7 @@ public fun ModeEnfantComplet(
                 if (surface == SurfaceEnfant.SERIE) {
                     serieOuverte = false
                     idDeLaSerie = null
+                    slugARelire = null
                 }
                 coursOuverts = false
                 idDeLaRessource = null
@@ -248,7 +281,20 @@ public fun ModeEnfantComplet(
             },
         )
 
-        SurfaceEnfant.SERIE -> SerieComplete(
+        /*
+          LA SÉRIE ET LA RELECTURE PARTAGENT UN SEUL APPEL, et ce n'est pas une
+          économie de lignes : c'est la condition pour que la série NE BOUGE
+          PAS pendant qu'on relit.
+
+          Deux branches auraient fait deux emplacements de composition, donc un
+          `SerieComplete` démonté puis remonté — et avec lui le modèle de série,
+          la question en cours et la réponse cochée. Un seul appel garde le même
+          emplacement : le lecteur se pose DEVANT la série, dedans. C'est
+          exactement ce que font déjà `COURS` et `LECTURE` pour la bibliothèque.
+        */
+        SurfaceEnfant.SERIE,
+        SurfaceEnfant.RELECTURE,
+        -> SerieComplete(
             passerelle = passerelle,
             idDeLEnfant = enfant.id,
             locale = OverlearnLocale.resolve(langue),
@@ -256,6 +302,9 @@ public fun ModeEnfantComplet(
             idDeLaSerie = idDeLaSerie,
             onSerieOuverte = { id -> idDeLaSerie = id },
             onRetourAccueil = fermerLaSerie,
+            slugARelire = slugARelire,
+            onRelire = { slug -> slugARelire = slug },
+            onRetourAuxQuestions = { slugARelire = null },
         )
 
         SurfaceEnfant.CHOIX_DE_MATIERE -> ChoixDeMatiereEcran(
@@ -475,6 +524,13 @@ private val SAUVEGARDE_DU_DEMARRAGE: Saver<DemarrageDeSerie, Any> = listSaver(
  * quand l'enfant vient de demander une série, et porte son identifiant une
  * fois la base l'ayant ouverte. Le premier cas ouvre, le second reprend. La
  * décision de l'oublier appartient au mode enfant, pas à cet écran.
+ *
+ * LE TEXTE RELU SE POSE DEVANT, ICI MÊME (lot A9). Tant que `slugARelire` porte
+ * un texte, c'est le lecteur qui s'affiche — mais cette fonction, elle, reste
+ * composée : le modèle de série garde sa question, son avancement et son
+ * horloge, et la SAISIE (le choix coché) est tenue ici, au-dessus de l'écran,
+ * pour la même raison. Rien n'est redemandé à la base au retour, parce que rien
+ * n'a été abandonné.
  */
 @Composable
 private fun SerieComplete(
@@ -485,11 +541,30 @@ private fun SerieComplete(
     idDeLaSerie: String?,
     onSerieOuverte: (String) -> Unit,
     onRetourAccueil: () -> Unit,
+    slugARelire: String?,
+    onRelire: (String) -> Unit,
+    onRetourAuxQuestions: () -> Unit,
 ) {
     val modele: SerieViewModel = viewModel(
         factory = SerieViewModel.fabrique(passerelle, idDeLEnfant, locale),
     )
     val etat by modele.etat.collectAsStateWithLifecycle()
+
+    /*
+      LE CHOIX COCHÉ, AU-DESSUS DE L'ÉCRAN DE SÉRIE.
+
+      Il vivait DANS `SerieEcran`, dans un `rememberSaveable` dont la clé était
+      l'identifiant de la question. Depuis qu'on peut aller relire, cet écran
+      sort de la composition le temps de la lecture — et un `rememberSaveable`
+      qui sort de la composition meurt. L'enfant revenait sur sa question avec sa
+      réponse décochée.
+      La remise à zéro quand la question change n'est pas perdue pour autant :
+      elle est devenue la règle de `SaisieDeSerie`, qui porte l'identifiant de
+      la question avec le choix — et elle se vérifie en JVM.
+    */
+    var saisie by rememberSaveable(stateSaver = SAUVEGARDE_DE_LA_SAISIE) {
+        mutableStateOf(SaisieDeSerie.VIDE)
+    }
 
     val idEnCours = etat.serie?.session?.id
     LaunchedEffect(idEnCours) { if (idEnCours != null) onSerieOuverte(idEnCours) }
@@ -502,12 +577,123 @@ private fun SerieComplete(
         }
     }
 
+    if (slugARelire != null) {
+        RelectureDuTexte(
+            passerelle = passerelle,
+            idDeLEnfant = idDeLEnfant,
+            locale = locale,
+            slug = slugARelire,
+            onRetourAuxQuestions = onRetourAuxQuestions,
+        )
+        return
+    }
+
     SerieEcran(
         etat = etat,
+        saisie = saisie,
+        onCocher = { saisie = it },
         onRepondre = modele::repondre,
         onContinuer = modele::continuer,
         onTerminer = modele::terminer,
         onRetourAccueil = { modele.quitter(onRetourAccueil) },
+        onRelire = onRelire,
+    )
+}
+
+/** Le choix coché, enregistré. La FORME est décrite dans `:core`, où elle se
+ *  vérifie sans appareil — un champ oublié ici ne se verrait qu'après avoir
+ *  tourné un téléphone. */
+private val SAUVEGARDE_DE_LA_SAISIE: Saver<SaisieDeSerie, Any> = listSaver(
+    save = { it.aEnregistrer() },
+    restore = { SaisieDeSerie.depuisLEnregistrement(it.map(Any::toString)) },
+)
+
+/**
+ * LE TEXTE D'UNE QUESTION, RELU PENDANT LA SÉRIE.
+ *
+ * SON PROPRE MODÈLE DE LECTURE, SOUS UNE CLÉ À PART (`relecture`). Sans clé,
+ * `viewModel()` rendrait LE MÊME modèle que l'onglet « Cours » — même classe,
+ * même magasin — et les deux lectures se marcheraient dessus : refermer le texte
+ * relu relirait la bibliothèque de l'onglet, et la ressource ouverte dans
+ * l'onglet s'afficherait au milieu d'une série.
+ *
+ * LE MÊME LECTEUR QUE L'ONGLET « COURS », et c'est une décision produit : un
+ * enfant n'a pas à apprendre deux façons de lire. Seule la SORTIE change — elle
+ * ramène aux questions, et le dit.
+ *
+ * LA VOIX SUIT L'ENFANT ICI (lot A8 branché par A9). Un enfant qui demande à
+ * relire est précisément celui qui bute sur le texte : lui retirer la voix au
+ * moment où il en a le plus besoin n'aurait eu d'autre raison qu'un découpage
+ * en lots.
+ *
+ * ELLE EST CRÉÉE DANS CETTE FONCTION, et c'est la décision qui compte. Quand
+ * l'enfant revient aux questions, `RelectureDuTexte` quitte la composition :
+ * `rememberVoix` rend alors le moteur (`onDispose` → `liberer()`), ce qui
+ * l'arrête. Un moteur de synthèse n'est donc lié que pendant qu'un texte est
+ * ouvert, jamais pendant qu'une question est posée. La hisser d'un cran —
+ * dans `SerieComplete`, qui reste composée derrière — ferait exactement le
+ * défaut inverse : une voix qui continue de lire par-dessus la question.
+ */
+@Composable
+private fun RelectureDuTexte(
+    passerelle: PasserelleEnfant,
+    idDeLEnfant: String,
+    locale: OverlearnLocale,
+    slug: String,
+    onRetourAuxQuestions: () -> Unit,
+) {
+    val modele: LectureViewModel = viewModel(
+        key = "relecture",
+        factory = LectureViewModel.fabrique(passerelle, idDeLEnfant, locale),
+    )
+    val etat by modele.etat.collectAsStateWithLifecycle()
+
+    val voix = rememberVoix(locale)
+    val etatDeLaVoix by voix.etat.collectAsStateWithLifecycle()
+
+    // `slug` et non `Unit` : relire un AUTRE texte dans la même série rouvre, et
+    // relire le même après une rotation ne relance pas un second appel.
+    LaunchedEffect(slug) { modele.relire(slug) }
+
+    // Tourner la page fait taire la voix de la page précédente — même raison
+    // que dans l'onglet « Cours » : sans cela, l'enfant voit une page et en
+    // entend une autre, et le surlignage tombe sur des mots absents.
+    LaunchedEffect(etat.ouverte?.entree?.id, etat.ouverte?.page) { voix.arreter() }
+
+    if (etat.reglagesOuverts && etat.ouverte != null) {
+        ReglagesDeLectureEcran(
+            confort = etat.confort,
+            voixDisponible = etatDeLaVoix.disponible,
+            onPlusGrand = modele::plusGrand,
+            onPlusPetit = modele::plusPetit,
+            onInterligne = modele::interligne,
+            onLettres = modele::lettres,
+            onVitesse = modele::vitesse,
+            onPoliceDys = modele::basculerLaPoliceDys,
+            onFermer = modele::fermerLesReglages,
+        )
+        return
+    }
+
+    LecteurEcran(
+        etat = etat,
+        voix = etatDeLaVoix,
+        onPagePrecedente = modele::pagePrecedente,
+        onPageSuivante = modele::pageSuivante,
+        onMot = { mot -> voix.lireUnMot(mot, etat.confort.vitesse) },
+        onEcouter = {
+            etat.ouverte?.courante?.let { page ->
+                voix.lireLaPage(page.corps, motsDeLecture(page.corps), etat.confort.vitesse)
+            }
+        },
+        onArreterLaVoix = voix::arreter,
+        onReglages = modele::ouvrirLesReglages,
+        // LA SÉRIE N'EST PAS TOUCHÉE : on referme le texte, c'est tout. Le
+        // modèle de lecture, lui, est laissé tel quel — la page où l'enfant
+        // s'est arrêté est déjà enregistrée par la base, et il n'y a pas de
+        // bibliothèque à relire derrière.
+        onFermer = onRetourAuxQuestions,
+        retourAuxQuestions = true,
     )
 }
 

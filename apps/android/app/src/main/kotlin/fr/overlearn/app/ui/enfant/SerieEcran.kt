@@ -19,10 +19,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -35,6 +31,8 @@ import fr.overlearn.app.ui.composants.Encart
 import fr.overlearn.app.ui.composants.LienSecondaire
 import fr.overlearn.app.ui.theme.LocalPalette
 import fr.overlearn.core.enfant.QuestionDExercice
+import fr.overlearn.core.enfant.SaisieDeSerie
+import fr.overlearn.core.enfant.texteARelire
 import fr.overlearn.designtokens.OverLearnComponent
 import fr.overlearn.designtokens.OverLearnShape
 import fr.overlearn.designtokens.OverLearnSize
@@ -52,28 +50,35 @@ import fr.overlearn.designtokens.OverLearnSpace
  * mesurerait plus rien. La règle du produit — « chaque exercice s'explique » —
  * est tenue : aucune question ne se termine sans son explication.
  *
- * CET ÉCRAN NE TIENT QU'UNE CHOSE, ET C'EST DE LA SAISIE : le choix coché, qui
- * n'existe pas encore pour la base. Tout le reste est redemandé à la base après
- * chaque réponse.
+ * CET ÉCRAN NE TIENT RIEN DU TOUT, PAS MÊME LA SAISIE — et c'est le lot A9 qui
+ * l'a changé. Le choix coché vivait ici, dans un `rememberSaveable` remis à zéro
+ * par une clé de composition. Depuis qu'on peut aller RELIRE LE TEXTE d'une
+ * question, cet écran sort de la composition le temps de la lecture, et un
+ * `rememberSaveable` qui sort de la composition meurt : l'enfant revenait sur sa
+ * question avec sa réponse décochée, c'est-à-dire puni d'avoir relu. La saisie
+ * est donc portée au-dessus, par [SaisieDeSerie], qui dit elle-même à quelle
+ * question le choix appartient.
  */
 @Composable
 public fun SerieEcran(
     etat: EtatDeSerie,
+    saisie: SaisieDeSerie,
+    onCocher: (SaisieDeSerie) -> Unit,
     onRepondre: (idDeLaQuestion: String, idDuChoix: String) -> Unit,
     onContinuer: () -> Unit,
     onTerminer: () -> Unit,
     onRetourAccueil: () -> Unit,
+    /**
+     * ALLER RELIRE LE TEXTE DE LA QUESTION, par son `slug`.
+     *
+     * Le `slug` vient de la question, donc de la base (`exercises.texts(slug)`) :
+     * cet écran ne devine pas quel texte va avec quelle question, et il ne sait
+     * pas non plus si le texte est encore publié — la jointure ne le rend que
+     * s'il l'est, et l'ouverture le revérifie dans la bibliothèque.
+     */
+    onRelire: (slug: String) -> Unit = {},
 ) {
-    /*
-      LE CHOIX COCHÉ, ET RIEN D'AUTRE.
-
-      Il est remis à zéro quand la question CHANGE — pas à chaque essai : sans
-      cela, la réponse « b » de la question précédente resterait cochée sur la
-      suivante, et l'enfant validerait sans avoir choisi. C'est l'identifiant de
-      la question qui dit qu'on a changé, et non le compteur, qui ne bouge pas
-      entre deux essais sur la même.
-    */
-    var choixCoche by rememberSaveable(idDeLaQuestionPosee(etat.etape)) { mutableStateOf("") }
+    val choixCoche = saisie.choixPour(idDeLaQuestionPosee(etat.etape))
 
     when (val etape = etat.etape) {
         is EtapeDeSerie.Chargement -> CadreDEcran(
@@ -88,12 +93,13 @@ public fun SerieEcran(
             etape = etape,
             etat = etat,
             choixCoche = choixCoche,
-            onChoix = { choixCoche = it },
+            onChoix = { onCocher(saisie.cocher(etape.question.id, it)) },
             onValider = { onRepondre(etape.question.id, choixCoche) },
             onTerminer = onTerminer,
+            onRelire = onRelire,
         )
 
-        is EtapeDeSerie.Retour -> RetourSurLaReponse(etape, etat, onContinuer)
+        is EtapeDeSerie.Retour -> RetourSurLaReponse(etape, etat, onContinuer, onRelire)
 
         is EtapeDeSerie.Finie -> FinDeSerie(etape, etat, onRetourAccueil)
 
@@ -126,6 +132,7 @@ private fun QuestionPosee(
     onChoix: (String) -> Unit,
     onValider: () -> Unit,
     onTerminer: () -> Unit,
+    onRelire: (String) -> Unit,
 ) {
     val serie = etat.serie
     CadreDEcran(
@@ -138,6 +145,13 @@ private fun QuestionPosee(
                 onClick = onValider,
                 actif = !etat.enCoursDAppel,
                 etiquetteDeTest = EtiquettesEnfant.SERIE_VALIDER,
+            )
+            // Le lien de relecture est PLACÉ AVANT « Terminer » : on relit pour
+            // continuer, pas pour s'arrêter.
+            LienDeRelecture(
+                question = etape.question,
+                actif = !etat.enCoursDAppel,
+                onRelire = onRelire,
             )
             /*
               ARRÊTER EN COURS DE ROUTE MÈNE AU MÊME ÉCRAN DE FIN qu'une série
@@ -213,6 +227,38 @@ private fun QuestionPosee(
             }
         }
     }
+}
+
+/**
+ * « RELIRE LE TEXTE » — SEULEMENT QUAND IL Y A UN TEXTE À RELIRE.
+ *
+ * [texteARelire] lit ce que la base a joint à la question (`exercises.texts(slug)`)
+ * et rien d'autre : une reformulation n'a pas de texte, un texte dépublié ne
+ * revient pas de la jointure, et dans les deux cas il n'y a pas de lien. Un lien
+ * mort serait pire que pas de lien — l'enfant appuie, rien ne bouge, il croit
+ * l'application cassée.
+ *
+ * AU CONTOUR, JAMAIS EN CORAIL. L'accent de cet écran appartient au bouton qui
+ * fait avancer — « Valider » sur la question, « Question suivante » sur le
+ * retour. Relire est un détour, utile, mais ce n'est pas ce qu'on attend de
+ * l'enfant, et un second aplat d'accent serait une régression de la passe A6.
+ *
+ * DÉSACTIVÉ PENDANT UN ENVOI, comme les autres actions : ouvrir un texte au
+ * moment où la question change sous les doigts n'aiderait personne.
+ */
+@Composable
+private fun LienDeRelecture(
+    question: QuestionDExercice,
+    actif: Boolean,
+    onRelire: (String) -> Unit,
+) {
+    val slug = texteARelire(question) ?: return
+    LienSecondaire(
+        libelle = texte("practice.reread"),
+        onClick = { onRelire(slug) },
+        etiquetteDeTest = EtiquettesEnfant.SERIE_RELIRE,
+        actif = actif,
+    )
 }
 
 /**
@@ -296,6 +342,7 @@ private fun RetourSurLaReponse(
     etape: EtapeDeSerie.Retour,
     etat: EtatDeSerie,
     onContinuer: () -> Unit,
+    onRelire: (String) -> Unit,
 ) {
     val palette = LocalPalette.current
     CadreDEcran(
@@ -310,6 +357,17 @@ private fun RetourSurLaReponse(
                 onClick = onContinuer,
                 actif = !etat.enCoursDAppel,
                 etiquetteDeTest = EtiquettesEnfant.SERIE_SUIVANT,
+            )
+            /*
+              LE LIEN EST AUSSI ICI, et c'est le choix du web et d'iOS : on
+              relit aussi bien AVANT de répondre qu'APRÈS s'être trompé. Un
+              enfant qui vient de lire son explication est justement celui qui a
+              le plus de raisons de retourner voir le passage.
+            */
+            LienDeRelecture(
+                question = etape.question,
+                actif = !etat.enCoursDAppel,
+                onRelire = onRelire,
             )
         },
     ) {

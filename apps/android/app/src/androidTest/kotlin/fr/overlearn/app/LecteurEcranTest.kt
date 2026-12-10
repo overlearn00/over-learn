@@ -1,6 +1,7 @@
 package fr.overlearn.app
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -695,5 +696,185 @@ class LecteurEcranTest {
         }
         regle.onNodeWithTag(EtiquettesEnfant.REGLAGE_VITESSE_MOINS).performClick()
         assertEquals(-1.0, pas)
+    }
+
+    // ------------------------- la relecture pendant une série (lot A9)
+
+    /**
+     * VENU D'UNE SÉRIE, LE LECTEUR DIT OÙ L'ON REVIENT.
+     *
+     * « Retour » ne le dit pas — c'est le défaut D1 de `docs/ios/audit-i4.md`,
+     * qu'on ne refait pas ici. La sortie s'appelle donc « Revenir aux
+     * questions », elle porte sa propre étiquette, et le lien vers la
+     * bibliothèque n'existe pas : il n'y a pas de bibliothèque ouverte
+     * derrière.
+     */
+    @Test
+    fun venuDUneSerieLaSortieRamenAuxQuestionsEtPasAuxCours() {
+        var revenu = false
+        poser {
+            LecteurEcran(
+                etat = EtatDeLecture(
+                    bibliothequeLue = true,
+                    ouverte = RessourceOuverte(
+                        entree = entree(),
+                        pages = listOf(
+                            PageDeRessource(null, "Lina attend.", null),
+                            PageDeRessource(null, "Elle hésite.", null),
+                        ),
+                        page = 1,
+                    ),
+                ),
+                voix = EtatDeLaVoix(disponible = true),
+                onPagePrecedente = {},
+                onPageSuivante = {},
+                onMot = {},
+                onEcouter = {},
+                onArreterLaVoix = {},
+                onReglages = {},
+                onFermer = { revenu = true },
+                retourAuxQuestions = true,
+            )
+        }
+
+        regle.onNodeWithTag(EtiquettesEnfant.LECTURE_FERMER).assertDoesNotExist()
+        regle.onNodeWithTag(EtiquettesEnfant.LECTURE_RETOUR_AUX_QUESTIONS).performClick()
+        assertEquals(true, revenu)
+    }
+
+    /**
+     * LE RETOUR EST OFFERT À CHAQUE PAGE, pas seulement à la dernière.
+     *
+     * L'enfant relit le passage qui lui manquait, puis revient répondre. Lui
+     * faire d'abord tourner les pages jusqu'au bout serait le punir d'avoir
+     * relu.
+     */
+    @Test
+    fun leRetourAuxQuestionsExisteDesLaPremierePage() {
+        poser {
+            LecteurEcran(
+                etat = EtatDeLecture(
+                    bibliothequeLue = true,
+                    ouverte = RessourceOuverte(
+                        entree = entree(pagesEnTout = 3),
+                        pages = listOf(
+                            PageDeRessource(null, "Une.", null),
+                            PageDeRessource(null, "Deux.", null),
+                            PageDeRessource(null, "Trois.", null),
+                        ),
+                        page = 1,
+                    ),
+                ),
+                voix = EtatDeLaVoix(disponible = true),
+                onPagePrecedente = {},
+                onPageSuivante = {},
+                onMot = {},
+                onEcouter = {},
+                onArreterLaVoix = {},
+                onReglages = {},
+                onFermer = {},
+                retourAuxQuestions = true,
+            )
+        }
+        regle.onNodeWithTag(EtiquettesEnfant.LECTURE_RETOUR_AUX_QUESTIONS).assertIsDisplayed()
+        // Tourner la page reste possible, mais ce n'est plus l'accent.
+        regle.onNodeWithTag(EtiquettesEnfant.LECTURE_SUIVANTE).assertIsDisplayed()
+    }
+
+    /** Hors série, rien ne change : la sortie reste le lien vers les cours. */
+    @Test
+    fun horsSerieLaSortieResteLeRetourAuxCours() {
+        poser {
+            LecteurEcran(
+                etat = EtatDeLecture(
+                    bibliothequeLue = true,
+                    ouverte = RessourceOuverte(
+                        entree = entree(),
+                        pages = listOf(PageDeRessource(null, "Lina attend.", null)),
+                        page = 1,
+                    ),
+                ),
+                voix = EtatDeLaVoix(disponible = true),
+                onPagePrecedente = {},
+                onPageSuivante = {},
+                onMot = {},
+                onEcouter = {},
+                onArreterLaVoix = {},
+                onReglages = {},
+                onFermer = {},
+            )
+        }
+        regle.onNodeWithTag(EtiquettesEnfant.LECTURE_FERMER).assertIsDisplayed()
+        regle.onNodeWithTag(EtiquettesEnfant.LECTURE_RETOUR_AUX_QUESTIONS).assertDoesNotExist()
+    }
+
+    /**
+     * UN TEXTE DÉPUBLIÉ PENDANT LA SÉRIE : L'ÉCRAN LE DIT, ET IL RAMÈNE.
+     *
+     * Aïda peut dépublier un texte alors qu'un enfant répond à une question qui
+     * en parle. La ressource sort de `child_library`, donc rien ne s'ouvre, et
+     * le modèle pose `error.notFound`. Pas de page blanche, pas d'erreur
+     * générique sans issue : le message, et le chemin vers la question.
+     */
+    @Test
+    fun unTexteDepublieDitPourquoiEtRamenAuxQuestions() {
+        var revenu = false
+        poser {
+            LecteurEcran(
+                etat = EtatDeLecture(
+                    bibliothequeLue = true,
+                    ouverte = null,
+                    cleDErreur = "error.notFound",
+                ),
+                voix = EtatDeLaVoix(disponible = true),
+                onPagePrecedente = {},
+                onPageSuivante = {},
+                onMot = {},
+                onEcouter = {},
+                onArreterLaVoix = {},
+                onReglages = {},
+                onFermer = { revenu = true },
+                retourAuxQuestions = true,
+            )
+        }
+
+        regle.onNodeWithTag(EtiquettesEnfant.ERREUR).assertIsDisplayed()
+        regle.onNodeWithTag(EtiquettesEnfant.LECTURE_RETOUR_AUX_QUESTIONS).performClick()
+        assertEquals(true, revenu)
+    }
+
+    /**
+     * LA VOIX EST OFFERTE DANS LA RELECTURE, et l'accent ne se dédouble pas.
+     *
+     * Décision produit : un enfant qui demande à relire est précisément celui
+     * qui bute sur le texte. Lui retirer la lecture à voix haute au moment où
+     * il en a le plus besoin n'aurait eu d'autre raison qu'un découpage en
+     * lots. « Écouter » est donc là, et c'est un LIEN — l'unique corail de
+     * l'écran habille « Revenir aux questions », ce qu'on attend de l'enfant.
+     * Le corail lui-même se compte dans la structure (un seul
+     * `BoutonPrincipal` par branche) et par `scripts/check-android-accent.mjs`
+     * : la composition ne sait pas lire une couleur.
+     */
+    @Test
+    fun laRelectureOffreLaVoixSansDoublerLAccent() {
+        poser {
+            LecteurEcran(
+                etat = EtatDeLecture(bibliothequeLue = true, ouverte = ouverte()),
+                voix = EtatDeLaVoix(disponible = true),
+                onPagePrecedente = {},
+                onPageSuivante = {},
+                onMot = {},
+                onEcouter = {},
+                onArreterLaVoix = {},
+                onReglages = {},
+                onFermer = {},
+                retourAuxQuestions = true,
+            )
+        }
+
+        regle.onAllNodesWithTag(EtiquettesEnfant.LECTURE_VOIX).assertCountEquals(1)
+        regle.onAllNodesWithTag(EtiquettesEnfant.LECTURE_RETOUR_AUX_QUESTIONS)
+            .assertCountEquals(1)
+        regle.onNodeWithTag(EtiquettesEnfant.LECTURE_VOIX_ABSENTE).assertDoesNotExist()
     }
 }

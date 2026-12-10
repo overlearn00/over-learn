@@ -71,19 +71,57 @@ public fun LecteurEcran(
     onArreterLaVoix: () -> Unit,
     onReglages: () -> Unit,
     onFermer: () -> Unit,
+    /**
+     * ON VIENT D'UNE SÉRIE (lot A9), et la sortie RAMÈNE À LA QUESTION.
+     *
+     * `false` est le lecteur de l'onglet « Cours » : la sortie est un lien
+     * « Retour » vers la bibliothèque, et l'accent appartient à « Page
+     * suivante ».
+     *
+     * `true` est la relecture pendant une série : l'accent passe à « Revenir
+     * aux questions », et « Page suivante » devient un lien. L'enfant doit
+     * savoir OÙ IL REVIENT — « Retour » ne le dit pas, et c'est le défaut D1 de
+     * `docs/ios/audit-i4.md` qu'on ne refait pas ici. Le retour est offert à
+     * CHAQUE PAGE, pas seulement à la dernière : faire tourner les pages
+     * jusqu'au bout avant de pouvoir répondre serait punir l'enfant d'avoir
+     * relu.
+     *
+     * Et il n'y a qu'UN SEUL ACCENT dans les deux cas : le mode ne l'ajoute
+     * pas, il le déplace.
+     */
+    retourAuxQuestions: Boolean = false,
 ) {
+    val cleDeLaSortie = if (retourAuxQuestions) {
+        "reading.back.to.questions"
+    } else {
+        "common.back"
+    }
+    val etiquetteDeLaSortie = if (retourAuxQuestions) {
+        EtiquettesEnfant.LECTURE_RETOUR_AUX_QUESTIONS
+    } else {
+        EtiquettesEnfant.LECTURE_FERMER
+    }
     val ouverte = etat.ouverte
     if (ouverte == null) {
-        // L'écran ne doit pas exister sans ressource ouverte ; s'il arrive là,
-        // il le dit et ramène, plutôt que d'afficher une page blanche.
+        /*
+          L'écran ne doit pas exister sans ressource ouverte ; s'il arrive là,
+          il le dit et ramène, plutôt que d'afficher une page blanche.
+
+          C'EST AUSSI LE CHEMIN DU TEXTE DÉPUBLIÉ PENDANT UNE SÉRIE (lot A9).
+          Aïda peut dépublier un texte alors qu'un enfant répond à une question
+          qui en parle : la ressource sort de `child_library`, donc rien ne
+          s'ouvre, et `cleDErreur` porte `error.notFound`. La question, elle,
+          reste posée — la série vit dans son modèle, pas ici — et la sortie
+          ramène aux questions.
+        */
         CadreDEcran(
             titre = texte("courses.title"),
             etiquette = EtiquettesEnfant.LECTURE,
             action = {
                 LienSecondaire(
-                    libelle = texte("common.back"),
+                    libelle = texte(cleDeLaSortie),
                     onClick = onFermer,
-                    etiquetteDeTest = EtiquettesEnfant.LECTURE_FERMER,
+                    etiquetteDeTest = etiquetteDeLaSortie,
                 )
             },
         ) {
@@ -100,20 +138,40 @@ public fun LecteurEcran(
         etiquette = EtiquettesEnfant.LECTURE,
         action = {
             /*
-              UN SEUL ACCENT : « Page suivante » est le seul bouton corail de
-              cet écran — c'est lui qui fait avancer. Le retour, les réglages et
-              la page précédente sont des liens.
+              UN SEUL ACCENT, ET IL VA À CE QU'ON ATTEND DE L'ENFANT.
+
+              Dans l'onglet « Cours », c'est « Page suivante » : l'enfant est
+              venu lire. Venu d'une série, c'est « Revenir aux questions » : il
+              est venu relire un passage, et ce qu'on attend de lui est de
+              retourner répondre. Le second accent n'est pas ajouté, il est
+              DÉPLACÉ — le reste devient des liens.
             */
-            BoutonPrincipal(
-                libelle = texte("reading.page.next"),
-                onClick = onPageSuivante,
-                actif = !ouverte.derniere,
-                etiquetteDeTest = EtiquettesEnfant.LECTURE_SUIVANTE,
-            )
+            if (retourAuxQuestions) {
+                BoutonPrincipal(
+                    libelle = texte(cleDeLaSortie),
+                    onClick = onFermer,
+                    etiquetteDeTest = etiquetteDeLaSortie,
+                )
+            } else {
+                BoutonPrincipal(
+                    libelle = texte("reading.page.next"),
+                    onClick = onPageSuivante,
+                    actif = !ouverte.derniere,
+                    etiquetteDeTest = EtiquettesEnfant.LECTURE_SUIVANTE,
+                )
+            }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(OverLearnSpace.inlineMd),
             ) {
+                if (retourAuxQuestions) {
+                    LienSecondaire(
+                        libelle = texte("reading.page.next"),
+                        onClick = onPageSuivante,
+                        etiquetteDeTest = EtiquettesEnfant.LECTURE_SUIVANTE,
+                        actif = !ouverte.derniere,
+                    )
+                }
                 if (!ouverte.premiere) {
                     LienSecondaire(
                         libelle = texte("reading.page.previous"),
@@ -126,11 +184,15 @@ public fun LecteurEcran(
                     onClick = onReglages,
                     etiquetteDeTest = EtiquettesEnfant.LECTURE_REGLAGES,
                 )
-                LienSecondaire(
-                    libelle = texte("common.back"),
-                    onClick = onFermer,
-                    etiquetteDeTest = EtiquettesEnfant.LECTURE_FERMER,
-                )
+                // La sortie est déjà l'accent quand on vient d'une série : la
+                // répéter en lien donnerait deux chemins pour le même geste.
+                if (!retourAuxQuestions) {
+                    LienSecondaire(
+                        libelle = texte(cleDeLaSortie),
+                        onClick = onFermer,
+                        etiquetteDeTest = etiquetteDeLaSortie,
+                    )
+                }
             }
         },
     ) {
