@@ -12,9 +12,15 @@
   jeton de session recopié dans la sauvegarde Google d'un parent, puis restauré
   sur un autre téléphone, serait une session volée sans effraction.
 
-  PAS D'`android:icon` : l'icône de lancement est un travail de charte, décidé
-  avec Aïda en A7 avec la fiche de la boutique. Inventer une icône ici
-  reviendrait à inventer une couleur, ce que le projet interdit.
+  L'ICÔNE DE LANCEMENT EXISTE DEPUIS LE LOT DU LOGO (PR #98). Elle n'est pas
+  dessinée ici : `mipmap-anydpi-v26/ic_launcher.xml` assemble trois couches
+  générées depuis la charte v2 d'Aïda. La condition que ce commentaire posait
+  — ne pas inventer d'icône, comme on n'invente pas une couleur — est donc
+  tenue : rien n'est inventé, tout est généré et vérifié par une barrière.
+
+  PAS D'`android:roundIcon` : avec une icône adaptative, c'est le lanceur qui
+  applique son masque, rond ou non. Déclarer les deux ferait croire à deux
+  dessins là où il n'y en a qu'un.
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
@@ -45,6 +51,7 @@
         android:name=".OverlearnApplication"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/regles_extraction"
+        android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">

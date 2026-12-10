@@ -28,6 +28,13 @@ const IGNORED_DIRS = new Set([
   // code d'un tiers avec nos règles, et la barrière échouerait sur un dossier
   // que personne n'édite et que git ignore.
   '.build',
+  // `.claude/worktrees/` : les copies de travail des AUTRES branches. Les
+  // relire revient à juger du code qui n'est pas dans la branche contrôlée —
+  // la barrière échouait sur les tests SQL d'un lot déjà fusionné, et le
+  // message accusait un fichier que `git diff` ne montre pas. La CI n'a pas
+  // de worktree, donc le défaut ne se voyait QUE sur la machine d'Ibrahima,
+  // là où la barrière doit justement servir avant de pousser.
+  '.claude',
   '.swiftpm',
   'DerivedData',
   // Sorties de Gradle. `build/` porte les rapports HTML de JUnit, qui ont leur

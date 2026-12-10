@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  L'ICÔNE DE LANCEMENT, et pourquoi elle n'existe qu'ici.
+
+  `minSdk` est 26 (Android 8.0), la version qui a introduit les icônes
+  adaptatives. Il n'y a donc AUCUN repli PNG à fournir : tous les appareils
+  que cette application accepte savent lire ce fichier. Un jeu de
+  `mipmap-hdpi/ic_launcher.png` serait du poids mort que personne ne lirait.
+
+  LES TROIS COUCHES SONT GÉNÉRÉES, PAS DESSINÉES ICI. Elles viennent de
+  `packages/brand/generated/android/`, écrites par `packages/brand/scripts/
+  build.mjs` depuis la charte v2 d'Aïda. `scripts/check-android-icone.mjs`
+  vérifie que les copies de `res/drawable/` sont identiques à leur source :
+  une couleur changée dans la charte et pas ici ferait échouer la CI.
+
+  `monochrome` est fournie pour les icônes thématisées d'Android 13+, qui
+  reprennent la couleur du fond d'écran. Sans elle, le lanceur garde l'icône
+  en couleur au milieu d'icônes thématisées — visible, et laid.
+-->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@drawable/ic_launcher_background" />
+    <foreground android:drawable="@drawable/ic_launcher_foreground" />
+    <monochrome android:drawable="@drawable/ic_launcher_monochrome" />
+</adaptive-icon>
