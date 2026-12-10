@@ -7,8 +7,10 @@ import fr.overlearn.app.donnees.PasserelleEnfant
 import fr.overlearn.app.donnees.RefusDuServeur
 import fr.overlearn.core.enfant.CLE_TEXTE_INTROUVABLE
 import fr.overlearn.core.enfant.ConfortDeLecture
+import fr.overlearn.core.enfant.CranDeConfort
 import fr.overlearn.core.enfant.EntreeDeBibliotheque
 import fr.overlearn.core.enfant.PageDeRessource
+import fr.overlearn.core.enfant.PoliceDeLecture
 import fr.overlearn.core.enfant.TypeDeRessource
 import fr.overlearn.core.enfant.entreeDuTexte
 import fr.overlearn.core.i18n.OverlearnLocale
@@ -97,6 +99,27 @@ public class LectureViewModel(
             val reprises = async { reprisesOuRien() }
             lireLaBibliotheque()
             _etat.update { it.copy(confort = confort.await(), aReprendre = reprises.await()) }
+        }
+    }
+
+    /**
+     * OUVRIR LE SEUL CONFORT (lot A10) — sans la bibliothèque.
+     *
+     * L'écran de réglages de l'enfant n'affiche aucune ressource : lui faire
+     * lire `child_library` et `resume_reading` serait deux appels pour rien, au
+     * moment où un enfant veut juste grossir son texte. Il lit donc le confort,
+     * et lui seul.
+     *
+     * UN ÉCHEC LAISSE LES DÉFAUTS, sans message : le confort est une
+     * préférence, pas le contenu, et les défauts de `ConfortDeLecture` sont une
+     * copie de ceux de la fonction SQL. Un enfant hors ligne règle donc sa
+     * lecture pour cette séance, et la base reprendra la main au prochain
+     * geste réussi.
+     */
+    public fun ouvrirLeConfort() {
+        viewModelScope.launch {
+            val confort = confortOuDefaut()
+            _etat.update { it.copy(confort = confort) }
         }
     }
 
@@ -295,6 +318,27 @@ public class LectureViewModel(
         }
     }
 
+    /**
+     * UN CRAN, DEMANDÉ PAR SON NOM (lot A10).
+     *
+     * LA CORRESPONDANCE CRAN → CHAMP EST ICI, UNE SEULE FOIS, pour les deux
+     * écrans de confort : celui du lecteur et celui de l'enfant. Chacun avec
+     * son propre `when` aurait donné deux traductions du même geste — et le
+     * jour où un cran s'ajoute, un seul des deux écrans l'aurait enregistré.
+     *
+     * `pas` vaut −1 ou +1 : c'est un GESTE, pas une valeur. Ce que le geste
+     * vaut est dans `ConfortDeLecture` (`PAS_INTERLIGNE`, …), et ce que la base
+     * en retient est dans `set_reading_preferences`.
+     */
+    public fun regler(cran: CranDeConfort, pas: Double) {
+        when (cran) {
+            CranDeConfort.TAILLE -> if (pas < 0) plusPetit() else plusGrand()
+            CranDeConfort.INTERLIGNE -> interligne(pas)
+            CranDeConfort.LETTRES -> lettres(pas)
+            CranDeConfort.VITESSE -> vitesse(pas)
+        }
+    }
+
     public fun plusGrand(): Unit = appliquerLeConfort(_etat.value.confort.plusGrand())
 
     public fun plusPetit(): Unit = appliquerLeConfort(_etat.value.confort.plusPetit())
@@ -310,6 +354,15 @@ public class LectureViewModel(
 
     public fun basculerLaPoliceDys(): Unit =
         appliquerLeConfort(_etat.value.confort.policeBasculee())
+
+    /**
+     * UNE POLICE CHOISIE DANS LA LISTE (lot A10) — l'écran de réglages de
+     * l'enfant propose les trois, là où le lecteur BASCULE. Aucune liste n'est
+     * vérifiée ici : le type l'est, et `set_reading_preferences` refuse de
+     * toute façon une police hors liste.
+     */
+    public fun choisirLaPolice(police: PoliceDeLecture): Unit =
+        appliquerLeConfort(_etat.value.confort.avecPolice(police))
 
     // ------------------------------------------------------------- mécanique
 

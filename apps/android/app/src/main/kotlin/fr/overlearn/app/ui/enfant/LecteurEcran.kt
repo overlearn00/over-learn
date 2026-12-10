@@ -18,26 +18,21 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.em
-import androidx.compose.ui.unit.sp
 import fr.overlearn.app.i18n.texte
 import fr.overlearn.app.ui.composants.BoutonPrincipal
 import fr.overlearn.app.ui.composants.CadreDEcran
 import fr.overlearn.app.ui.composants.Encart
 import fr.overlearn.app.ui.composants.LienSecondaire
 import fr.overlearn.app.ui.theme.LocalPalette
-import fr.overlearn.app.ui.theme.familleDe
 import fr.overlearn.core.enfant.CLE_VOIX_ABSENTE
 import fr.overlearn.core.enfant.CLE_VOIX_LIRE_UN_MOT
 import fr.overlearn.core.enfant.ConfortDeLecture
+import fr.overlearn.core.enfant.CranDeConfort
 import fr.overlearn.core.enfant.EtatDeLaVoix
 import fr.overlearn.core.enfant.MotDeLecture
 import fr.overlearn.core.enfant.PoliceDeLecture
 import fr.overlearn.core.enfant.motsDeLecture
 import fr.overlearn.designtokens.OverLearnComponent
-import fr.overlearn.designtokens.OverLearnFontFamily
 import fr.overlearn.designtokens.OverLearnShape
 import fr.overlearn.designtokens.OverLearnSize
 import fr.overlearn.designtokens.OverLearnSpace
@@ -261,11 +256,18 @@ public fun LecteurEcran(
                 )
             }
 
-            PageDeTexte(
+            /*
+              LE RENDU EST CELUI DE `TexteDeLecture.kt`, PARTAGÉ AVEC LA PHRASE
+              D'EXEMPLE de l'écran de réglages de l'enfant (lot A10). Un rendu
+              propre à cet écran aurait fait de l'aperçu une approximation, et
+              l'enfant aurait réglé sur une chose pour lire une autre.
+            */
+            TexteDeLecture(
                 corps = page.corps,
                 confort = etat.confort,
                 motPrononce = voix.motPrononce,
                 onMot = onMot,
+                etiquetteDeTest = EtiquettesEnfant.LECTURE_TEXTE,
             )
         }
 
@@ -285,112 +287,6 @@ public fun LecteurEcran(
         }
     }
 }
-
-/**
- * LE CORPS D'UNE PAGE, MOT À MOT.
- *
- * `FlowRow` passe à la ligne toute seule, et c'est exactement pourquoi la
- * coupure de paragraphe doit être un ÉLÉMENT et non un blanc : une rangée qui
- * passe à la ligne ne sait pas lire un `\n`. Un morceau marqué
- * `estUneCoupure` remplit donc la largeur restante, ce qui ferme la ligne et
- * ouvre un paragraphe.
- *
- * LA MESURE EST BORNÉE (`readingMeasure`, un token) : une ligne de texte trop
- * longue se perd à la lecture, et la charte dys le dit avant nous.
- *
- * TAILLE, INTERLIGNE, ESPACEMENT ET POLICE VIENNENT DU CONFORT, qui vient de la
- * base. Rien n'est écrit en dur : la taille est un FACTEUR appliqué au style du
- * thème, l'interligne un multiple, l'espacement un `em`.
- *
- * LE MOT PRONONCÉ EST SURLIGNÉ (A8), et il vient de la PROGRESSION DU MOTEUR,
- * pas d'une minuterie : suivre une voix à l'oreille seule demande exactement ce
- * qu'un lecteur dys n'a pas. La couleur est `chipBg`, celle qu'iOS emploie au
- * même endroit (`ReadingView.highlight`) — aucune couleur n'est inventée, et
- * hors surlignage rien n'est peint, faute d'un token « transparent ».
- */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun PageDeTexte(
-    corps: String,
-    confort: ConfortDeLecture,
-    motPrononce: Int?,
-    onMot: (MotDeLecture) -> Unit,
-) {
-    val palette = LocalPalette.current
-    // L'étiquette d'accessibilité de l'appui, lue par TalkBack : « Lire à voix
-    // haute ». Elle est lue UNE fois, hors de la boucle — un enfant peut avoir
-    // deux cents mots sur une page.
-    val libelleDeLAppui = texte(CLE_VOIX_LIRE_UN_MOT)
-    val base = MaterialTheme.typography.bodyLarge
-    val style = base.copy(
-        fontSize = base.fontSize * confort.taille.toFloat(),
-        lineHeight = base.fontSize * confort.taille.toFloat() * confort.interligne.toFloat(),
-        letterSpacing = confort.lettres.em,
-        fontFamily = familleDeLecture(confort.police),
-        // La charte dys interdit le texte justifié : le drapeau à gauche garde
-        // des espaces réguliers, et une rivière blanche en moins.
-        textAlign = TextAlign.Start,
-    )
-
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .widthIn(max = OverLearnSize.readingMeasure)
-            .testTag(EtiquettesEnfant.LECTURE_TEXTE),
-    ) {
-        FlowRow(
-            modifier = Modifier.fillMaxWidth().padding(OverLearnComponent.cardPadding),
-            verticalArrangement = Arrangement.spacedBy(OverLearnSpace.stackXs),
-        ) {
-            motsDeLecture(corps).forEach { mot ->
-                when {
-                    mot.estUneCoupure -> Text(
-                        text = "",
-                        style = style,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag(EtiquettesEnfant.LECTURE_COUPURE),
-                    )
-
-                    mot.estUnMot -> Text(
-                        text = mot.texte,
-                        style = style,
-                        modifier = Modifier
-                            .heightIn(min = OverLearnSize.touchTarget)
-                            .then(
-                                if (mot.rang == motPrononce) {
-                                    Modifier.background(
-                                        color = palette.chipBg,
-                                        shape = RoundedCornerShape(OverLearnShape.radiusSmall),
-                                    )
-                                } else {
-                                    Modifier
-                                },
-                            )
-                            .clickable(onClickLabel = libelleDeLAppui) { onMot(mot) }
-                            .testTag(EtiquettesEnfant.mot(mot.rang)),
-                    )
-
-                    else -> Text(text = mot.texte, style = style)
-                }
-            }
-        }
-    }
-}
-
-/**
- * La famille Compose d'une police de lecture. Les trois sont EMBARQUÉES
- * (`res/font`), jamais appelées sur un réseau : c'est l'adresse d'un enfant qui
- * partirait sinon.
- */
-@Composable
-private fun familleDeLecture(police: PoliceDeLecture): FontFamily = familleDe(
-    when (police) {
-        PoliceDeLecture.LEXEND -> OverLearnFontFamily.LEXEND
-        PoliceDeLecture.ATKINSON -> OverLearnFontFamily.ATKINSON
-        PoliceDeLecture.OPENDYSLEXIC -> OverLearnFontFamily.OPENDYSLEXIC
-    },
-)
 
 /**
  * LE CONFORT DE LECTURE : des boutons, et non des curseurs.
@@ -427,62 +323,35 @@ public fun ReglagesDeLectureEcran(
             )
         },
     ) {
-        Reglage(
-            titre = texte("reading.text.size"),
-            moins = texte("reading.size.smaller"),
-            plus = texte("reading.size.bigger"),
-            etiquetteMoins = EtiquettesEnfant.REGLAGE_TAILLE_MOINS,
-            etiquettePlus = EtiquettesEnfant.REGLAGE_TAILLE_PLUS,
-            onMoins = onPlusPetit,
-            onPlus = onPlusGrand,
-        )
-        Reglage(
-            titre = texte("reading.line.height"),
-            moins = texte("reading.size.smaller"),
-            plus = texte("reading.size.bigger"),
-            etiquetteMoins = EtiquettesEnfant.REGLAGE_INTERLIGNE_MOINS,
-            etiquettePlus = EtiquettesEnfant.REGLAGE_INTERLIGNE_PLUS,
-            onMoins = { onInterligne(-1.0) },
-            onPlus = { onInterligne(1.0) },
-        )
-        Reglage(
-            titre = texte("reading.letter.spacing"),
-            moins = texte("reading.size.smaller"),
-            plus = texte("reading.size.bigger"),
-            etiquetteMoins = EtiquettesEnfant.REGLAGE_LETTRES_MOINS,
-            etiquettePlus = EtiquettesEnfant.REGLAGE_LETTRES_PLUS,
-            onMoins = { onLettres(-1.0) },
-            onPlus = { onLettres(1.0) },
-        )
         /*
-          LA VITESSE DE LA VOIX — AFFICHÉE SEULEMENT S'IL Y A UNE VOIX (A8).
+          LES CRANS VIENNENT DE `CranDeConfort` (dans `:core`) ET LES RANGÉES DE
+          `PanneauDeConfort.kt` (lot A10) : le même panneau sert à l'écran de
+          réglages de l'enfant. Deux listes écrites à la main auraient fini par
+          ne plus proposer les mêmes crans, et c'est l'enfant qui l'aurait
+          découvert en ne retrouvant pas d'un écran à l'autre ce qu'il venait
+          de régler.
 
-          Ce réglage était MASQUÉ sur Android tant qu'aucun moteur ne parlait :
-          régler la vitesse d'une voix muette fait croire à une application
-          cassée. Il revient avec la voix — mais la condition reste, parce que
-          le cas qui l'avait fait masquer existe toujours, appareil par
-          appareil : un téléphone sans moteur dans la langue d'affichage
-          n'affiche ni le bouton « Écouter », ni ce réglage.
+          LA VITESSE N'EST OFFERTE QUE S'IL Y A UNE VOIX, et la condition vit
+          désormais dans `CranDeConfort.offerts` : régler la vitesse d'une voix
+          muette fait croire à une application cassée, et le cas existe
+          toujours, appareil par appareil.
 
-          AUCUNE BORNE ICI, comme pour les autres crans :
-          `set_reading_preferences` ramène la valeur entre 0,5 et 1,4 pour les
-          trois clients (ADR 0059), et c'est celle qu'elle retient que l'écran
-          affiche ensuite. Le facteur est traduit vers l'échelle du moteur au
-          moment de parler, par `vitesseDuMoteur`.
+          AUCUNE BORNE ICI : `set_reading_preferences` ramène la valeur et
+          l'écran affiche celle qu'elle retient (ADR 0059).
         */
-        if (voixDisponible) {
-            Reglage(
-                titre = texte("speech.rate"),
-                moins = texte("reading.size.smaller"),
-                plus = texte("reading.size.bigger"),
-                etiquetteMoins = EtiquettesEnfant.REGLAGE_VITESSE_MOINS,
-                etiquettePlus = EtiquettesEnfant.REGLAGE_VITESSE_PLUS,
-                onMoins = { onVitesse(-1.0) },
-                onPlus = { onVitesse(1.0) },
-            )
+        ColumnCransDeConfort(voixDisponible = voixDisponible) { cran, pas ->
+            when (cran) {
+                CranDeConfort.TAILLE -> if (pas < 0) onPlusPetit() else onPlusGrand()
+                CranDeConfort.INTERLIGNE -> onInterligne(pas)
+                CranDeConfort.LETTRES -> onLettres(pas)
+                CranDeConfort.VITESSE -> onVitesse(pas)
+            }
         }
 
-        Text(text = texte("reading.font"), style = MaterialTheme.typography.titleMedium)
+        // Un titre de section annoncé COMME un titre : c'est ce qui permet à
+        // TalkBack de sauter de réglage en réglage au lieu de les parcourir
+        // bouton par bouton (`PanneauDeConfort.kt`).
+        TitreDeSection("reading.font")
         Text(
             text = texte(confort.police.cleDuNom),
             style = MaterialTheme.typography.bodyMedium,
@@ -503,25 +372,5 @@ public fun ReglagesDeLectureEcran(
             onClick = onPoliceDys,
             etiquetteDeTest = EtiquettesEnfant.REGLAGE_POLICE_DYS,
         )
-    }
-}
-
-@Composable
-private fun Reglage(
-    titre: String,
-    moins: String,
-    plus: String,
-    etiquetteMoins: String,
-    etiquettePlus: String,
-    onMoins: () -> Unit,
-    onPlus: () -> Unit,
-) {
-    Text(text = titre, style = MaterialTheme.typography.titleMedium)
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(OverLearnSpace.inlineMd),
-    ) {
-        LienSecondaire(libelle = moins, onClick = onMoins, etiquetteDeTest = etiquetteMoins)
-        LienSecondaire(libelle = plus, onClick = onPlus, etiquetteDeTest = etiquettePlus)
     }
 }

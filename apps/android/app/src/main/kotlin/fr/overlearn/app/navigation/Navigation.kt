@@ -193,6 +193,12 @@ private fun SurfaceFamille(
             conteneur = conteneur,
             enfant = connu,
             langue = langue,
+            // LE THÈME DESCEND EN MODE ENFANT (lot A10) : l'enfant le règle
+            // depuis son écran de confort. Il reste le réglage de CET appareil
+            // (ADR 0044), donc le même objet que celui du parent — l'écran
+            // change, pas le réglage.
+            theme = theme,
+            onTheme = onTheme,
             onSortie = { profilConnu = null; onEnfantQuiJoue(null) },
         )
         return

@@ -41,9 +41,25 @@
  *     migrations ont écrit, et seul le workflow de déploiement y écrit
  *     (ADR 0064) — la lecture du fichier est donc fidèle tant que personne
  *     n'écrit à la main dans la base, ce que le projet interdit déjà ;
- *   - Android. L'écran de lecture n'existe pas encore côté Compose. Le jour où
- *     il arrive, il s'ajoute ici — et c'est pour cela que les sources sont
- *     listées dans une table plutôt qu'écrites en ligne.
+ *   - le RENDU. Elle compare des nombres déclarés, pas des pixels. Deux clients
+ *     peuvent porter les mêmes crans et les dessiner différemment ; cela se
+ *     juge sur des captures, et nulle part ailleurs.
+ *
+ * ANDROID EST ENTRÉ ICI AU LOT A10. L'en-tête disait, au lot I4 : « Android.
+ * L'écran de lecture n'existe pas encore côté Compose. Le jour où il arrive, il
+ * s'ajoute ici. » Il est arrivé au lot A4, et il est resté hors de cette
+ * barrière six lots de plus — c'est-à-dire qu'un troisième jeu de crans vivait
+ * dans le dépôt sans que rien ne le compare aux deux autres.
+ *
+ * Ce qui est comparé côté Android, et c'est volontairement AUTRE CHOSE que pour
+ * iOS : les quatre crans de taille, les trois pas et les cinq défauts, oui —
+ * mais PAS les bornes, parce qu'Android n'en a aucune, par décision. Là où iOS
+ * désactive le bouton au bout de course, Android laisse partir la valeur et
+ * affiche CELLE QUE LA BASE RETIENT (ADR 0059). La barrière vérifie donc
+ * l'inverse : qu'aucun bornage ne s'est glissé dans le confort en Kotlin. Un
+ * `coerceIn` ajouté là par bonne volonté serait la quatrième écriture de la
+ * même règle, et la première à mentir en silence le jour où Aïda élargit une
+ * borne en base.
  *
  * Usage : node scripts/check-lecture-parite.mjs
  */
@@ -55,6 +71,8 @@ const SWIFT_ECRAN = 'apps/ios/Overlearn/Child/ReadingView.swift';
 const WEB_LIB = 'apps/web/lib/reading.ts';
 const WEB_REGLAGES = 'apps/web/components/reading-settings.tsx';
 const WEB_ECRAN = 'apps/web/app/enfant/lire/[type]/[slug]/page.tsx';
+const KOTLIN_MODELES =
+  'apps/android/core/src/main/kotlin/fr/overlearn/core/enfant/LectureModels.kt';
 
 const erreurs = [];
 
@@ -219,6 +237,75 @@ function memeValeur(quoi, source, copies) {
 }
 
 // ---------------------------------------------------------------------------
+// LES VALEURS CÔTÉ ANDROID (lot A10)
+// ---------------------------------------------------------------------------
+
+/** `public const val PAS_INTERLIGNE: Double = 0.2` → `0.2`. */
+function nombreKotlin(texte, nom) {
+  const trouve = new RegExp(`${nom}:\\s*Double\\s*=\\s*([0-9.]+)`).exec(texte);
+  if (!trouve) {
+    erreurs.push(`${KOTLIN_MODELES} : la constante ${nom} est absente — barrière à relire.`);
+    return null;
+  }
+  return Number(trouve[1]);
+}
+
+/**
+ * LES DÉFAUTS DE `ConfortDeLecture`, lus dans les valeurs par défaut de ses
+ * paramètres — c'est là qu'ils vivent en Kotlin, et le fichier dit déjà qu'ils
+ * sont « une COPIE des défauts de la fonction SQL ».
+ *
+ * `police` rend le CODE de la police (`lexend`) et non le nom de la constante
+ * (`LEXEND`) : c'est le code que la base porte, et la correspondance est lue
+ * dans l'énumération du même fichier plutôt que devinée par un `toLowerCase`.
+ */
+function defautKotlin(texte, champ) {
+  const bloc = /data class ConfortDeLecture\(([\s\S]*?)\n\) \{/.exec(texte);
+  if (!bloc) {
+    erreurs.push(`${KOTLIN_MODELES} : ConfortDeLecture a changé de forme — barrière à relire.`);
+    return null;
+  }
+  const trouve = new RegExp(`val ${champ}: \\w+ = ([A-Za-z0-9_.]+)`).exec(bloc[1]);
+  if (!trouve) {
+    erreurs.push(`${KOTLIN_MODELES} : le défaut de « ${champ} » est absent — barrière à relire.`);
+    return null;
+  }
+  const brut = trouve[1];
+  if (/^[0-9.]+$/.test(brut)) return Number(brut);
+  const constante = brut.split('.').pop();
+  const code = new RegExp(`${constante}\\("([a-z]+)"\\)`).exec(texte);
+  if (!code) {
+    erreurs.push(
+      `${KOTLIN_MODELES} : la police par défaut est ${brut}, dont le code est introuvable.`,
+    );
+    return null;
+  }
+  return code[1];
+}
+
+/**
+ * AUCUN BORNAGE DANS LE CONFORT EN KOTLIN, et c'est une décision (ADR 0059 et
+ * l'en-tête de `LectureModels.kt`, « LES BORNES NE SONT PAS ICI »).
+ *
+ * Elle se perd facilement : borner une valeur avant de l'envoyer paraît
+ * prudent. Ce que cela produit vraiment, c'est un écran qui affiche une valeur
+ * que la base n'a pas retenue — et, le jour où une borne s'élargit en base,
+ * un « A+ » qui ne fait plus rien sans que personne ne sache pourquoi.
+ */
+function bornageKotlin(texte) {
+  const bloc = /data class ConfortDeLecture\(([\s\S]*?)\n\}\n/.exec(texte);
+  if (!bloc) return;
+  const fautifs = [...bloc[1].matchAll(/\b(coerceIn|coerceAtLeast|coerceAtMost|clamp)\b/g)];
+  for (const faute of fautifs) {
+    erreurs.push(
+      `${KOTLIN_MODELES} : \`${faute[1]}\` dans ConfortDeLecture. Le confort N'EST PAS borné ` +
+        "côté client : `set_reading_preferences` ramène la valeur et rend celle qu'elle " +
+        "retient (ADR 0059). Borner ici afficherait un réglage que la base n'a pas gardé.",
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
 // 1. LES BORNES DU CONFORT : la fonction SQL décide, le web et iOS recopient.
 // ---------------------------------------------------------------------------
 
@@ -226,6 +313,9 @@ const migration = migrationDeLaFonction();
 const swiftModeles = lire(SWIFT_MODELES);
 const webLib = lire(WEB_LIB);
 const webReglages = lire(WEB_REGLAGES);
+const kotlinModeles = lire(KOTLIN_MODELES);
+
+bornageKotlin(kotlinModeles);
 
 if (migration) {
   const ou = `${MIGRATIONS}/${migration.nom}`;
@@ -260,10 +350,17 @@ if (migration) {
   const cransHTML = [...webReglages.matchAll(/<option value="([0-9.]+)">\{labels\.sizes\./g)].map(
     (m) => Number(m[1]),
   );
+  const cransKotlin = liste(
+    kotlinModeles,
+    /val TAILLES: List<Double> = listOf\(([^)]*)\)/,
+    KOTLIN_MODELES,
+    'ConfortDeLecture.TAILLES',
+  );
   if (cransSwift && cransWeb) {
     memeValeur('les quatre crans de taille', cransWeb, [
       [`${SWIFT_MODELES} (ReadingPreferences.sizes)`, cransSwift],
       ...(cransHTML.length > 0 ? [[`${WEB_REGLAGES} (<option>)`, cransHTML]] : []),
+      ...(cransKotlin ? [[`${KOTLIN_MODELES} (ConfortDeLecture.TAILLES)`, cransKotlin]] : []),
     ]);
   }
   if (sqlTaille && cransSwift && cransSwift.length > 0) {
@@ -285,25 +382,45 @@ if (migration) {
   for (const champ of ['size', 'line', 'letter', 'rate', 'font']) {
     const sql = defautSQL(migration.texte, champ, ou);
     if (sql === null) continue;
+    const champKotlin = {
+      size: 'taille',
+      line: 'interligne',
+      letter: 'lettres',
+      rate: 'vitesse',
+      font: 'police',
+    }[champ];
     memeValeur(`défaut « ${champ} »`, sql, [
       [`${SWIFT_MODELES} (ReadingPreferences.init)`, defautSwift(swiftModeles, champ)],
+      [
+        `${KOTLIN_MODELES} (ConfortDeLecture.${champKotlin})`,
+        defautKotlin(kotlinModeles, champKotlin),
+      ],
     ]);
   }
 
   // Le PAS d'un geste n'est pas dans la fonction SQL — elle ne connaît que les
   // bornes. Il doit quand même être le même des deux côtés, sinon le même
   // nombre d'appuis ne donne pas le même réglage.
-  for (const [champ, nom] of [
-    ['line', 'lineStep'],
-    ['letter', 'letterStep'],
-    ['rate', 'rateStep'],
+  for (const [champ, nom, nomKotlin] of [
+    ['line', 'lineStep', 'PAS_INTERLIGNE'],
+    ['letter', 'letterStep', 'PAS_LETTRES'],
+    ['rate', 'rateStep', 'PAS_VITESSE'],
   ]) {
     const web = bornesWeb(webReglages, champ);
     const swift = nombreSwift(swiftModeles, nom, SWIFT_MODELES);
+    const kotlin = nombreKotlin(kotlinModeles, nomKotlin);
     if (web && web.step !== null && swift !== null && web.step !== swift) {
       erreurs.push(
         `pas de « ${champ} » : ${SWIFT_MODELES} dit ${swift}, ${WEB_REGLAGES} dit ${web.step}. ` +
           'Le même nombre de gestes doit donner le même confort sur les deux clients.',
+      );
+    }
+    if (web && web.step !== null && kotlin !== null && web.step !== kotlin) {
+      erreurs.push(
+        `pas de « ${champ} » : ${KOTLIN_MODELES} dit ${kotlin}, ${WEB_REGLAGES} dit ${web.step}. ` +
+          'Le même nombre de gestes doit donner le même confort sur les trois clients — ' +
+          "sinon six appuis sur « A+ » ne donnent pas la même lecture d'un appareil à " +
+          "l'autre, et l'enfant le ressent sans pouvoir le nommer.",
       );
     }
   }
@@ -379,5 +496,6 @@ if (erreurs.length > 0) {
   process.exit(1);
 }
 
-console.log('Barrière « lecture-parité » : les bornes, les crans, les défauts et la clé du');
-console.log('bouton de fin de lecture concordent entre la fonction SQL, le web et iOS.');
+console.log('Barrière « lecture-parité » : les bornes, les crans, les pas, les défauts et la');
+console.log('clé du bouton de fin de lecture concordent entre la fonction SQL, le web, iOS et');
+console.log("Android — qui, lui, ne borne rien, et c'est vérifié aussi.");

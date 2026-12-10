@@ -124,6 +124,7 @@ class CiblesTactilesTest {
                 onProgres = {},
                 onBadges = {},
                 onAvatar = {},
+                onConfort = {},
                 onAide = {},
                 onSortir = {},
             )

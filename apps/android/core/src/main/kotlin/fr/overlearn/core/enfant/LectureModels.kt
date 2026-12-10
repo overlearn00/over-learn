@@ -285,6 +285,21 @@ public data class ConfortDeLecture(
     public fun avecVitesse(pas: Double): ConfortDeLecture =
         copy(vitesse = vitesse + pas * PAS_VITESSE)
 
+    /**
+     * UNE POLICE CHOISIE DANS LA LISTE (lot A10).
+     *
+     * L'écran de réglages de l'enfant propose les TROIS polices, comme le
+     * panneau non replié d'iOS (`ComfortPanel`) et comme le web : aucune n'est
+     * présentée comme un remède, et ce qui aide est de pouvoir essayer
+     * (ADR 0034). Le lecteur, lui, garde la BASCULE ci-dessous — un geste
+     * unique au milieu d'une lecture.
+     *
+     * Aucune liste n'est vérifiée ici : le type l'est déjà, et
+     * `set_reading_preferences` refuse de toute façon une police hors liste.
+     */
+    public fun avecPolice(police: PoliceDeLecture): ConfortDeLecture =
+        copy(police = police)
+
     /** Le bouton « Police dys » BASCULE, et il annonce ce qu'il propose. */
     public fun policeBasculee(): ConfortDeLecture =
         copy(
