@@ -330,8 +330,19 @@ select throws_ok(
 );
 
 -- ================================================ les images
+--
+-- LE COMPTE EST BORNÉ AUX DEUX FICHES DE CE FICHIER, et il a fallu une CI
+-- rouge pour l'écrire. Ces deux assertions comptaient TOUTE la table : elles
+-- supposaient que `public.media` ne contienne jamais que leurs propres
+-- fixtures. La migration `20261211030000` a posé trois images de
+-- démonstration, et les deux comptes sont passés à 5 et 4 — alors que rien de
+-- ce que ces épreuves vérifient n'avait bougé. Ce qui est vérifié ici, c'est
+-- que l'équipe voit le BROUILLON et qu'un parent ne le voit pas ; le nombre de
+-- lignes du catalogue n'y est pour rien.
 select is(
-  (select count(*)::int from public.media),
+  (select count(*)::int from public.media
+    where id in ('00000000-0000-4000-8000-00000009f001'::uuid,
+                 '00000000-0000-4000-8000-00000009f002'::uuid)),
   2,
   'L''équipe voit les images, brouillons compris'
 );
@@ -405,7 +416,9 @@ select set_config(
 );
 
 select is(
-  (select count(*)::int from public.media),
+  (select count(*)::int from public.media
+    where id in ('00000000-0000-4000-8000-00000009f001'::uuid,
+                 '00000000-0000-4000-8000-00000009f002'::uuid)),
   1,
   'Un parent ne voit que l''image publiée : le brouillon reste invisible, même par son identifiant'
 );
