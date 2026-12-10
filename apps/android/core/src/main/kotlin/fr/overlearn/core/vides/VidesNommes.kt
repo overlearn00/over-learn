@@ -1,0 +1,200 @@
+package fr.overlearn.core.vides
+
+/**
+ * LES VIDES QUI SE NOMMENT — l'inventaire, en Kotlin, et non en commentaires.
+ *
+ * Un écran sans contenu n'est jamais une page blanche : il dit POURQUOI il est
+ * vide et CE QUI VA SE PASSER. Ce fichier tient la liste de ces phrases, pour
+ * trois raisons qu'un commentaire ne tiendrait pas :
+ *
+ * 1. **Trois états, pas deux.** Un vide n'est ni un chargement ni un échec, et
+ *    les trois doivent se distinguer à l'écran. `etatDuContenu` est la seule
+ *    fonction qui tranche, et elle ne peut PAS annoncer un vide avant que la
+ *    réponse soit arrivée — c'est une propriété, prouvée en JVM, pas une
+ *    intention écrite au-dessus d'un `if`.
+ * 2. **Un vide, une phrase.** Trois vides différents — rien n'est publié, rien
+ *    n'est encore commencé, il n'y a rien à faire ici — ne se disent pas
+ *    pareil. Déclarer les phrases ensemble rend leur DOUBLON visible : une
+ *    épreuve refuse deux zones qui partageraient le même texte.
+ * 3. **Aucune phrase n'est une erreur.** Les clés d'erreur du produit sont
+ *    préfixées `error.` ; une épreuve refuse qu'un vide en emprunte une, et la
+ *    barrière `scripts/check-android-vides.mjs` refuse qu'un vide passe par
+ *    `Encart`, l'encart de retour qui porte la couleur d'échec.
+ *
+ * AUCUNE DÉCISION MÉTIER ICI. « Vide » n'est jamais deviné : c'est la base qui
+ * rend une liste sans ligne, et `lu` dit seulement si la réponse est arrivée.
+ * Rien ne se calcule, rien ne se borne, rien ne s'invente.
+ *
+ * AUCUNE PHRASE NEUVE NON PLUS. Les neuf clés ci-dessous existent toutes dans
+ * `ui_strings`, donc dans le repli français, et ce sont celles que le web et
+ * iOS emploient déjà aux mêmes endroits. Deux clés pour la même phrase finissent
+ * par diverger : le jour où Aïda change « Aucun badge publié pour l'instant »,
+ * elle le change pour les trois clients.
+ */
+
+/** Les trois états d'une zone qui peut n'avoir rien à montrer. */
+public enum class EtatDuContenu {
+    /** La réponse n'est pas arrivée. Un voyant, et rien d'autre. */
+    CHARGEMENT,
+
+    /** La réponse est arrivée, et elle est vide. La phrase qui le nomme. */
+    VIDE,
+
+    /** Il y a quelque chose à montrer. */
+    GARNI,
+}
+
+/**
+ * L'ÉTAT D'UNE ZONE, ET L'ORDRE DES DEUX QUESTIONS COMPTE.
+ *
+ * `lu` d'abord : tant que la lecture n'a pas répondu, une liste vide est
+ * l'absence de réponse, pas l'absence de contenu. L'inverse — regarder la
+ * liste d'abord — est le défaut que ce lot corrige : la galerie de badges
+ * annonçait « Aucun badge pour l'instant. Le premier arrive vite. » pendant le
+ * chargement, à un enfant qui en avait peut-être cinq.
+ *
+ * @param lu la lecture a répondu (même par une liste sans ligne)
+ * @param garni il y a au moins une chose à montrer
+ */
+public fun etatDuContenu(lu: Boolean, garni: Boolean): EtatDuContenu = when {
+    !lu -> EtatDuContenu.CHARGEMENT
+    !garni -> EtatDuContenu.VIDE
+    else -> EtatDuContenu.GARNI
+}
+
+/**
+ * POURQUOI C'EST VIDE — et les trois raisons ne se disent pas de la même façon.
+ *
+ * Elles ne changent rien à l'écran : elles sont là pour qu'un lot suivant qui
+ * ajoute un vide se demande DUQUEL il s'agit avant de recopier la phrase du
+ * voisin.
+ */
+public enum class FamilleDeVide {
+    /** Aïda n'a encore rien publié pour ce niveau. L'enfant n'y est pour rien. */
+    RIEN_DE_PUBLIE,
+
+    /** Il y a du contenu, l'enfant ne l'a pas encore touché. Ça viendra. */
+    PAS_ENCORE_COMMENCE,
+
+    /** Le compte n'a pas encore ce qu'il faut pour que l'écran ait un sens. */
+    RIEN_A_METTRE_ENCORE,
+}
+
+/**
+ * UN VIDE NOMMÉ : sa phrase, son titre quand il en a un, et sa famille.
+ *
+ * LE TITRE N'EST PAS TOUJOURS LÀ, et c'est le choix du web et d'iOS repris
+ * tel quel : une zone À L'INTÉRIEUR d'un écran garni (le rail des badges, la
+ * bande « Reprendre ») n'a qu'une phrase, parce que l'écran a déjà son titre.
+ * Un ÉCRAN entier qui n'a rien à montrer en a deux : un titre qui nomme la
+ * situation, une phrase qui dit quoi faire.
+ *
+ * `fichier` est le chemin de la composition qui porte ce vide, et il est là
+ * pour la barrière : `scripts/check-android-vides.mjs` vérifie que CE fichier
+ * mentionne bien `VideNomme.<NOM>`. Déplacer ou supprimer un vide sans mettre
+ * l'inventaire à jour fait donc échouer la CI — c'est ce qui empêche
+ * l'inventaire de devenir une liste de souhaits.
+ */
+public enum class VideNomme(
+    public val cleDuTitre: String?,
+    public val cleDuTexte: String,
+    public val famille: FamilleDeVide,
+    public val fichier: String,
+) {
+    // ------------------------------------------------- côté enfant
+
+    /**
+     * LE RAIL DES BADGES DE L'ACCUEIL, quand la base ne publie AUCUN badge.
+     * Posé par ce lot (A11) : le rail s'effaçait, et avec lui le chemin vers la
+     * galerie. Mêmes mots qu'iOS (`ChildHomeView.badgeRail`).
+     */
+    BADGES_RAIL(
+        cleDuTitre = null,
+        cleDuTexte = "badges.rail.none",
+        famille = FamilleDeVide.RIEN_DE_PUBLIE,
+        fichier = "apps/android/app/src/main/kotlin/fr/overlearn/app/ui/enfant/AccueilEnfantEcran.kt",
+    ),
+
+    /**
+     * LA GALERIE DES BADGES. La phrase est plus longue que celle du rail parce
+     * que l'écran entier est vide : elle dit aussi que ça vient.
+     */
+    BADGES_GALERIE(
+        cleDuTitre = null,
+        cleDuTexte = "badges.empty",
+        famille = FamilleDeVide.RIEN_DE_PUBLIE,
+        fichier = "apps/android/app/src/main/kotlin/fr/overlearn/app/ui/enfant/BadgesEcran.kt",
+    ),
+
+    /** L'ONGLET « COURS » avant qu'Aïda ait publié pour ce niveau. */
+    COURS_BIBLIOTHEQUE(
+        cleDuTitre = null,
+        cleDuTexte = "courses.empty",
+        famille = FamilleDeVide.RIEN_DE_PUBLIE,
+        fichier = "apps/android/app/src/main/kotlin/fr/overlearn/app/ui/enfant/CoursEcran.kt",
+    ),
+
+    /** UNE MATIÈRE SANS EXERCICE MONTRABLE au niveau de l'enfant. */
+    MATIERE_SANS_EXERCICE(
+        cleDuTitre = null,
+        cleDuTexte = "practice.empty",
+        famille = FamilleDeVide.RIEN_DE_PUBLIE,
+        fichier = "apps/android/app/src/main/kotlin/fr/overlearn/app/ui/enfant/ChoixEtMurEcrans.kt",
+    ),
+
+    /** LA BANDE « REPRENDRE » : il y a des cours, l'enfant n'en a ouvert aucun. */
+    ACCUEIL_REPRENDRE(
+        cleDuTitre = null,
+        cleDuTexte = "child.home.resume.empty",
+        famille = FamilleDeVide.PAS_ENCORE_COMMENCE,
+        fichier = "apps/android/app/src/main/kotlin/fr/overlearn/app/ui/enfant/AccueilEnfantEcran.kt",
+    ),
+
+    /** LA SÉRIE DU JOUR DÉJÀ FAITE : un vide « pour aujourd'hui », pas un manque. */
+    ACCUEIL_DU_JOUR(
+        cleDuTitre = null,
+        cleDuTexte = "child.home.daily.empty",
+        famille = FamilleDeVide.PAS_ENCORE_COMMENCE,
+        fichier = "apps/android/app/src/main/kotlin/fr/overlearn/app/ui/enfant/AccueilEnfantEcran.kt",
+    ),
+
+    /** « MES PROGRÈS » avant la première question répondue. */
+    PROGRES(
+        cleDuTitre = null,
+        cleDuTexte = "progress.empty",
+        famille = FamilleDeVide.PAS_ENCORE_COMMENCE,
+        fichier = "apps/android/app/src/main/kotlin/fr/overlearn/app/ui/enfant/ProgresEcran.kt",
+    ),
+
+    // ------------------------------------------------- côté parent
+
+    /**
+     * L'ESPACE PARENT SANS PROFIL. Titre et phrase, comme le web
+     * (`/espace-parent`, `EmptyState`) : la phrase dit quoi faire, et le bouton
+     * corail « Ajouter un profil enfant » est juste en dessous.
+     */
+    ESPACE_PARENT_SANS_ENFANT(
+        cleDuTitre = "parent.overview.noChildren.title",
+        cleDuTexte = "parent.overview.noChildren",
+        famille = FamilleDeVide.RIEN_A_METTRE_ENCORE,
+        fichier = "apps/android/app/src/main/kotlin/fr/overlearn/app/ui/parent/EnfantsEcrans.kt",
+    ),
+
+    /**
+     * « QUI JOUE ? » SANS PROFIL. Même titre, AUTRE phrase — c'est le couple
+     * d'iOS (`ChildrenViews`) : ici l'adulte n'ajoute pas depuis cet écran, donc
+     * la phrase constate au lieu de demander.
+     */
+    QUI_JOUE_SANS_ENFANT(
+        cleDuTitre = "parent.overview.noChildren.title",
+        cleDuTexte = "children.empty",
+        famille = FamilleDeVide.RIEN_A_METTRE_ENCORE,
+        fichier = "apps/android/app/src/main/kotlin/fr/overlearn/app/ui/parent/EnfantsEcrans.kt",
+    ),
+    ;
+
+    public companion object {
+        /** Le préfixe des clés d'erreur du produit : un vide n'en emprunte aucune. */
+        public const val PREFIXE_DERREUR: String = "error."
+    }
+}

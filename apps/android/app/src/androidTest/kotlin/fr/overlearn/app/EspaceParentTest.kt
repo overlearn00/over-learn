@@ -273,6 +273,64 @@ class EspaceParentTest {
         assertTrue(demande)
     }
 
+    /**
+     * AUCUN PROFIL : UN TITRE ET UNE PHRASE, PAS UN BLANC (lot A11).
+     *
+     * Le compteur et la liste viennent de deux lectures différentes
+     * (`account_state` et `children_for_device`), donc elles peuvent se
+     * contredire — et l'écran affichait alors « 0 profil sur 3 possibles »,
+     * puis rien, puis le bouton d'ajout. Un blanc entre deux lignes ressemble
+     * à un chargement sans fin.
+     *
+     * LA SORTIE RESTE LE BOUTON CORAIL : le vide ne porte aucun accent, il
+     * explique. C'est ce que vérifie la dernière ligne.
+     */
+    @Test
+    fun un_espace_parent_sans_profil_dit_pourquoi_il_est_vide() {
+        poser {
+            EspaceParentEcran(
+                compte = EtatDuCompte(
+                    nombreDEnfants = 0,
+                    enfantsAuMaximum = 3,
+                    peutAjouterUnEnfant = true,
+                ),
+                enfants = emptyList(),
+                langue = "fr",
+                onAjouter = {},
+                onModifier = {},
+                onSupprimer = {},
+                onReglages = {},
+                onAbonnement = {},
+            )
+        }
+
+        regle.onNodeWithTag(EtiquettesParent.ESPACE_SANS_ENFANT).assertIsDisplayed()
+        regle.onNodeWithTag(EtiquettesParent.ENFANTS_AJOUTER).assertIsDisplayed()
+    }
+
+    /** Un profil présent fait disparaître le vide : il n'est pas décoratif. */
+    @Test
+    fun un_espace_parent_garni_ne_montre_aucun_vide() {
+        poser {
+            EspaceParentEcran(
+                compte = EtatDuCompte(
+                    nombreDEnfants = 1,
+                    enfantsAuMaximum = 3,
+                    peutAjouterUnEnfant = true,
+                ),
+                enfants = enfants.take(1),
+                langue = "fr",
+                onAjouter = {},
+                onModifier = {},
+                onSupprimer = {},
+                onReglages = {},
+                onAbonnement = {},
+            )
+        }
+
+        regle.onNodeWithTag(EtiquettesParent.ESPACE_SANS_ENFANT).assertDoesNotExist()
+    }
+
     @Test
     fun le_formulaire_d_enfant_remonte_le_prenom_et_le_niveau_choisi() {
         var prenom: String? = null

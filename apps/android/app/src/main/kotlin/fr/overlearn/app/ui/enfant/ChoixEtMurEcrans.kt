@@ -14,9 +14,11 @@ import androidx.compose.ui.platform.testTag
 import fr.overlearn.app.i18n.texte
 import fr.overlearn.app.ui.composants.CadreDEcran
 import fr.overlearn.app.ui.composants.Encart
+import fr.overlearn.app.ui.composants.EtatVide
 import fr.overlearn.app.ui.composants.LienSecondaire
 import fr.overlearn.core.enfant.ChoixDEntrainement
 import fr.overlearn.core.enfant.OffreDeMatiere
+import fr.overlearn.core.vides.VideNomme
 import fr.overlearn.designtokens.OverLearnComponent
 import androidx.compose.foundation.layout.heightIn
 import fr.overlearn.designtokens.OverLearnSize
@@ -171,9 +173,12 @@ private fun CarteDOffre(offre: OffreDeMatiere, langue: String, onCommencer: () -
                     style = MaterialTheme.typography.labelLarge,
                 )
             } else {
-                Text(
-                    text = texte("practice.empty"),
-                    style = MaterialTheme.typography.bodyMedium,
+                // LA MATIÈRE EST LÀ, ET ELLE EST VIDE. On le dit, parce qu'un
+                // enfant qui ne voit rien conclut que c'est cassé — même
+                // phrase et même place qu'iOS (`PracticeChooserView`).
+                EtatVide(
+                    vide = VideNomme.MATIERE_SANS_EXERCICE,
+                    etiquetteDeTest = EtiquettesEnfant.offreVide(offre.matiere.code),
                 )
             }
         }

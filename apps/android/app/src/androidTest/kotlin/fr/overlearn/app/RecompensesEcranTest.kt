@@ -182,7 +182,10 @@ class RecompensesEcranTest {
     fun la_galerie_montre_les_gagnes_et_les_autres_avec_leur_etat_en_mots() {
         poser {
             BadgesEcran(
-                etat = EtatDesRecompenses(badges = listOf(badgeGagne, badgeAGagner)),
+                etat = EtatDesRecompenses(
+                    badges = listOf(badgeGagne, badgeAGagner),
+                    badgesLus = true,
+                ),
                 onFermer = {},
             )
         }
@@ -194,9 +197,62 @@ class RecompensesEcranTest {
 
     @Test
     fun une_galerie_vide_le_dit_au_lieu_de_rester_blanche() {
-        poser { BadgesEcran(etat = EtatDesRecompenses(badges = emptyList()), onFermer = {}) }
+        poser {
+            BadgesEcran(
+                etat = EtatDesRecompenses(badges = emptyList(), badgesLus = true),
+                onFermer = {},
+            )
+        }
 
         regle.onNodeWithTag(EtiquettesEnfant.BADGES_VIDE).assertIsDisplayed()
+    }
+
+    /**
+     * LES TROIS ÉTATS DE LA GALERIE, CÔTE À CÔTE (lot A11).
+     *
+     * `badgesLus = true` ci-dessus n'est pas un détail d'écriture : sans lui,
+     * ce test passait AVANT le lot pour la mauvaise raison — la galerie disait
+     * « Aucun badge pour l'instant » parce que la liste était vide, et elle le
+     * disait aussi pendant le chargement. Les deux tests qui suivent sont ceux
+     * qui distinguent les trois états, et c'est la preuve du lot.
+     */
+    @Test
+    fun la_galerie_attend_la_base_avant_d_annoncer_le_vide() {
+        poser {
+            BadgesEcran(
+                etat = EtatDesRecompenses(badges = emptyList(), badgesLus = false),
+                onFermer = {},
+            )
+        }
+
+        regle.onNodeWithTag(EtiquettesEnfant.CHARGEMENT).assertIsDisplayed()
+        regle.onNodeWithTag(EtiquettesEnfant.BADGES_VIDE).assertDoesNotExist()
+    }
+
+    /**
+     * UN REFUS N'EST PAS UN VIDE, ET IL N'A PAS L'AIR D'UN VIDE.
+     *
+     * C'est la distinction que le brief A11 demande de prouver par une épreuve
+     * et non par un commentaire : l'écran montre l'encart de retour, et AUCUNE
+     * phrase de vide — sinon l'enfant lirait « il n'y a rien » là où la vraie
+     * réponse est « on n'a pas pu savoir ».
+     */
+    @Test
+    fun un_refus_montre_l_erreur_et_pas_le_vide() {
+        poser {
+            BadgesEcran(
+                etat = EtatDesRecompenses(
+                    badges = emptyList(),
+                    badgesLus = false,
+                    cleDErreur = "error.OL001",
+                ),
+                onFermer = {},
+            )
+        }
+
+        regle.onNodeWithTag(EtiquettesEnfant.ERREUR).assertIsDisplayed()
+        regle.onNodeWithTag(EtiquettesEnfant.BADGES_VIDE).assertDoesNotExist()
+        regle.onNodeWithTag(EtiquettesEnfant.CHARGEMENT).assertDoesNotExist()
     }
 
     @Test

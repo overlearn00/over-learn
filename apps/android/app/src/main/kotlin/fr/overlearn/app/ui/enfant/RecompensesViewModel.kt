@@ -33,6 +33,19 @@ public data class EtatDesRecompenses(
     val chiffres: ChiffresDeLEnfant? = null,
     val serie: Int = 0,
     val badges: List<BadgeDeLEnfant> = emptyList(),
+    /**
+     * LA LECTURE DES BADGES A RÉPONDU — et c'est la même raison que `chiffres`.
+     *
+     * `badges` part à vide, et une liste vide ne dit PAS si la base ne publie
+     * aucun badge ou si `student_badges` n'a pas encore répondu. La galerie
+     * annonçait donc « Aucun badge pour l'instant. Le premier arrive vite. »
+     * pendant le chargement, à un enfant qui en avait peut-être cinq (lot A11).
+     *
+     * Le drapeau ne passe à vrai que sur une réponse REÇUE : une lecture
+     * refusée laisse l'écran en attente et son refus s'affiche, au lieu de se
+     * faire passer pour un vide.
+     */
+    val badgesLus: Boolean = false,
     val aRevoir: List<QuestionARevoir> = emptyList(),
     val formes: Map<String, String> = emptyMap(),
     val choixPorte: ChoixDAvatar = ChoixDAvatar(),
@@ -88,13 +101,15 @@ public class RecompensesViewModel(
             val jours = async { sansBruit { passerelle.joursDeSerie(idDeLEnfant) } }
             val gagnes = async { sansBruit { passerelle.badges(idDeLEnfant, locale) } }
 
+            val lus = gagnes.await()
             _etat.update { etat ->
                 etat.copy(
                     formes = formes.await() ?: etat.formes,
                     choixPorte = porte.await() ?: etat.choixPorte,
                     message = bulle.await() ?: etat.message,
                     serie = jours.await() ?: etat.serie,
-                    badges = gagnes.await() ?: etat.badges,
+                    badges = lus ?: etat.badges,
+                    badgesLus = etat.badgesLus || lus != null,
                 )
             }
         }
@@ -117,11 +132,13 @@ public class RecompensesViewModel(
             val revoir = async { sansBruit { passerelle.aRevoir(idDeLEnfant, A_REVOIR) } }
 
             val chiffres = comptes.await()
+            val lus = gagnes.await()
             _etat.update { etat ->
                 etat.copy(
                     chiffres = chiffres ?: etat.chiffres,
                     serie = jours.await() ?: etat.serie,
-                    badges = gagnes.await() ?: etat.badges,
+                    badges = lus ?: etat.badges,
+                    badgesLus = etat.badgesLus || lus != null,
                     aRevoir = revoir.await() ?: etat.aRevoir,
                     // Les chiffres sont le SUJET de cet écran : s'ils
                     // manquent, l'erreur se dit. Les autres morceaux se
@@ -139,6 +156,7 @@ public class RecompensesViewModel(
             _etat.update {
                 it.copy(
                     badges = gagnes ?: it.badges,
+                    badgesLus = it.badgesLus || gagnes != null,
                     cleDErreur = if (gagnes == null) dernierRefus else null,
                 )
             }

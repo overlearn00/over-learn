@@ -98,9 +98,17 @@ val racineDeBuild: File? = when {
         // Un nom stable et propre à CE dossier : deux arbres de travail
         // (`.claude/worktrees/...`) ne doivent pas se marcher dessus.
         val empreinte = Integer.toHexString(rootDir.absolutePath.hashCode())
+        // ET LE NOM DU DOSSIER DE SECOURS EST ASSAINI, sinon l'évasion ne mène
+        // nulle part : le nom du dépôt est `Over'Learn`, donc le chemin de
+        // secours portait l'apostrophe qu'il fuyait et les 185 épreuves de
+        // `:core` échouaient encore, toutes en `ClassNotFoundException`
+        // (relevé au lot A11, le 2026-12-10). Les deux caractères de citation
+        // du lecteur de fichiers d'arguments disparaissent du nom ;
+        // l'empreinte, elle, garde deux dossiers distincts.
+        val nom = rootDir.parentFile.parentFile.name.filterNot { it == '\'' || it == '"' }
         File(
             File(System.getProperty("user.home"), ".overlearn/build-android"),
-            "${rootDir.parentFile.parentFile.name}-$empreinte",
+            "$nom-$empreinte",
         )
     }
     else -> null

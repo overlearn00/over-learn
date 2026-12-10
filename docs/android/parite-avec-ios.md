@@ -37,13 +37,19 @@ Les trente écarts sont classés ci-dessous. Aucun n'est laissé sans verdict :
 ## 3. Manques réels — à combler, hors du périmètre d'A6
 
 A6 est une passe de design : **elle n'ajoute aucune fonction** (brief du lot).
-Ces trois manques en sont, et chacun mérite son propre lot.
+Ces **quatre** manques en sont, et chacun mérite son propre lot.
 
-**État au 2026-12-10, fin de journée** : **les trois sont comblés** — la lecture
+**État au 2026-12-10, fin de journée** : **les quatre sont comblés** — la lecture
 à voix haute par le lot A8, « Relire le texte » par le lot A9, les réglages de
-l'enfant par le lot A10. Les sections closes restent écrites plutôt qu'effacées :
-savoir ce qui manquait, et par quoi cela a été comblé, est ce qui permet de
-relire une décision six mois plus tard.
+l'enfant par le lot A10, les vides qui se nomment par le lot A11. Les sections
+closes restent écrites plutôt qu'effacées : savoir ce qui manquait, et par quoi
+cela a été comblé, est ce qui permet de relire une décision six mois plus tard.
+
+Le titre de cette section dit « trois manques » depuis A6, puis « les trois sont
+comblés » : il en manquait un. Les vides nommés étaient relégués en fin de
+section, sous « Et quelques vides nommés », comme une queue de liste — alors que
+c'était un manque comme les autres, avec son lot. Le compte est donc à quatre, et
+la dernière sous-section ci-dessous n'est plus une remarque mais un manque clos.
 
 **Ce qui n'est pour autant pas prouvé** : rien de ce qui se voit ni de ce qui
 s'entend. Les trois lots ont été écrits sans appareil — l'émulateur de la
@@ -191,13 +197,100 @@ d'exemple à deux interlignes et à deux tailles, et `ReglagesEnfantViewModelTes
 regarde ce qui part vers la base ; **les deux demandent un appareil et n'ont pas
 été joués**.
 
-### Et quelques vides nommés
+### ~~Les vides qui ne se nomment pas~~ — COMBLÉ PAR LE LOT A11, le 2026-12-10
 
-`badges.rail.none`, `parent.overview.noActivity`, `parent.overview.noChildren.title`,
-`parent.overview.subject.none`, `avatar.badge.earned`, `practice.done.badges` :
-des phrases qu'iOS affiche quand il n'y a rien à montrer. Android laisse ces
-endroits vides. Ce n'est pas faux, mais c'est moins bon — un vide qui ne se
-nomme pas laisse croire à un chargement sans fin.
+> `badges.rail.none`, `parent.overview.noActivity`, `parent.overview.noChildren.title`,
+> `parent.overview.subject.none`, `avatar.badge.earned`, `practice.done.badges` :
+> des phrases qu'iOS affiche quand il n'y a rien à montrer. Android laisse ces
+> endroits vides. Ce n'est pas faux, mais c'est moins bon — un vide qui ne se
+> nomme pas laisse croire à un chargement sans fin.
+
+**Le relevé d'A6 comptait six clés ; le code en a rendu trois d'un autre genre.**
+C'est la leçon de méthode du lot : un relevé de CLÉS voit qu'une phrase manque
+d'un côté, il ne voit pas pourquoi. Les trois cas sont écrits plus bas, parce
+qu'une PR qui dit « six clés, trois posées » sans dire ce que sont les trois
+autres se relit comme un travail à moitié fait.
+
+#### Ce que le lot a posé
+
+Un INVENTAIRE, en Kotlin et non en commentaires —
+`apps/android/core/.../vides/VidesNommes.kt` :
+
+- `EtatDuContenu` et `etatDuContenu(lu, garni)` : **les trois états, et la seule
+  fonction qui tranche**. Un chargement n'est pas un vide, un vide n'est pas un
+  échec. La fonction regarde `lu` AVANT la liste, et c'est prouvé en JVM comme
+  une propriété et non comme un exemple : tant que la lecture n'a pas répondu,
+  aucune entrée ne peut mener à un vide ;
+- `VideNomme` : les neuf vides de l'application, chacun avec sa phrase, son
+  titre quand il en a un, la famille de vide dont il relève
+  (`RIEN_DE_PUBLIE` / `PAS_ENCORE_COMMENCE` / `RIEN_A_METTRE_ENCORE`) et **le
+  fichier qui le porte**. Aucune phrase neuve : les neuf clés existaient déjà
+  dans `ui_strings`, et ce sont celles que le web et iOS emploient aux mêmes
+  endroits.
+
+Et un composant, `apps/android/app/.../ui/composants/EtatVide.kt` : le titre
+annoncé comme un titre (`heading()`, la règle d'A10), la phrase en
+`textSecondary`, **aucun accent**, et surtout **pas un `Encart`** — l'encart de
+retour porte `feedbackErrorFg`, et un vide habillé en erreur transforme une
+attente en panne.
+
+#### Le défaut que le lot a trouvé en route, et qui n'était pas dans le relevé
+
+**La galerie de badges annonçait le vide pendant le chargement.** `badges` part à
+vide, une liste vide ne dit pas si la base ne publie rien ou si `student_badges`
+n'a pas répondu, et l'écran écrivait donc « Aucun badge pour l'instant. Le
+premier arrive vite. » à un enfant qui en avait peut-être cinq. C'est le même
+défaut que `chiffresLus` et `bibliothequeLue` avaient déjà corrigé ailleurs : le
+drapeau manquait ici. `badgesLus` l'a comblé, et il ne passe à vrai que sur une
+réponse REÇUE — une lecture refusée laisse l'écran en attente et montre son
+refus, au lieu de se faire passer pour un vide.
+
+#### Les trois clés du relevé qui ne sont PAS un manque d'Android
+
+| clé                                                          | ce que le code dit                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `avatar.badge.earned`                                        | **Ce n'en est pas un.** Cette clé ne s'écrit pas dans un client : elle vient de `avatar_message_today`, et Android l'affiche déjà — `texte(etat.message.cle)` dans la bande d'avatar. Elle est absente du Kotlin parce que c'est la BASE qui la nomme. Un relevé de clés littérales ne pouvait pas le voir.                                                                                                                                       |
+| `parent.overview.noActivity`, `parent.overview.subject.none` | **Elles n'ont aucun écran d'accueil sur Android.** La carte par enfant d'iOS (`ChildCards` : dernière activité, anneau par matière) n'existe pas côté Compose — l'espace parent Android liste les profils, il ne montre pas leur avancement. Ces deux phrases sont donc les états vides d'un écran à écrire, et c'est une FONCTION, pas un vide à nommer.                                                                                         |
+| `practice.done.badges`                                       | **Le piège du brief, et il était déjà évité.** iOS titre « Gagné pendant cette série » au-dessus des badges tombés ; Android ne montre pas ces badges du tout, et son commentaire l'écrit depuis A5. Le cas vide est donc DÉJÀ juste — un en-tête de liste vide est pire que tout cacher. Montrer la liste quand elle n'est pas vide demande que `SerieViewModel` lise les badges depuis l'heure de début de la série : une fonction, pas ce lot. |
+
+#### Les vides encore muets, et pourquoi ils le restent
+
+Trois endroits peuvent se retrouver sans rien à montrer et **aucune clé
+existante ne les dit**. Le lot ne les a donc pas comblés, parce qu'une phrase
+neuve est une décision d'Aïda et une migration :
+
+1. **L'écran de choix de matière sans aucune matière.** `practice.empty` dit
+   « dans cette matière » : la réemployer pour « rien pour ton niveau » serait
+   un faux. Le web et iOS sont muets au même endroit, donc ce n'est pas un
+   écart de parité.
+2. **L'éditeur d'avatar sans aucune pièce publiée.** L'aperçu et
+   « Enregistrer » restent, le catalogue est absent et rien ne le dit. Muet sur
+   iOS aussi.
+3. **Le consentement sans document légal publié.** Le parent accepte des CGU
+   qui ne sont nommées nulle part. Muet sur les trois clients.
+
+#### Ce qui n'est pas prouvé
+
+**Le rendu.** Les épreuves tiennent les CLÉS, les ÉTATS et le BRANCHEMENT ;
+qu'une phrase soit lisible et assez contrastée en clair comme en sombre, et
+qu'elle ne ressemble pas à l'écran d'erreur à l'œil, demande un appareil. A11 a
+été écrit sans appareil (l'émulateur de la machine appartenait à un autre
+projet), donc **aucune capture et aucun `connectedDebugAndroidTest`** — les
+quatre épreuves Compose ajoutées au lot n'ont pas été jouées. La liste de ce
+qu'une session avec appareil doit regarder, écran par écran, est dans la PR du
+lot.
+
+Deux barrières, et ce que chacune peut dire :
+
+- `scripts/check-android-vides.mjs` (dans `pnpm guards`) — l'inventaire ne
+  mente pas (chaque vide déclaré est posé dans le fichier qu'il déclare), une
+  phrase ne vit qu'à un endroit (une clé de vide recopiée dans un écran est
+  refusée), un vide n'emprunte aucune couleur de retour, et `lu = true` en dur
+  est refusé. Montrée rouge par les quatre mutations correspondantes ;
+- `VidesNommesTest` (JVM, `:core`) — les quatre cas de `etatDuContenu`, la
+  propriété « rien n'est vide avant la réponse », l'absence de clé `error.*`
+  parmi les phrases, l'absence de doublon, et le fait que **les neuf clés
+  existent vraiment dans le repli français**. Montrée rouge par deux mutations.
 
 ## Ce que cette comparaison ne voit pas
 

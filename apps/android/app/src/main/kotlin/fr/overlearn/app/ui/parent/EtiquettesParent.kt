@@ -39,6 +39,17 @@ public object EtiquettesParent {
     public const val ENFANT_ENVOYER: String = "parent.enfant.envoyer"
     public const val ENFANTS_AJOUTER: String = "parent.enfants.ajouter"
     public const val QUI_JOUE: String = "parent.quiJoue"
+
+    /**
+     * LES DEUX VIDES DU CÔTÉ PARENT (lot A11), et ils sont DEUX.
+     *
+     * Le même titre, deux phrases : l'espace parent demande d'ajouter un
+     * profil parce que son bouton est juste dessous ; « Qui joue ? » constate,
+     * parce qu'on n'y ajoute rien. Une étiquette par vide, pour que la recette
+     * ne confonde pas deux écrans qui se ressemblent.
+     */
+    public const val ESPACE_SANS_ENFANT: String = "parent.espace.sansEnfant"
+    public const val QUI_JOUE_SANS_ENFANT: String = "parent.quiJoue.sansEnfant"
     public const val ESPACE_PARENT: String = "parent.espace"
     public const val ESPACE_OUVRIR: String = "parent.espace.ouvrir"
     public fun niveau(code: String): String = "parent.niveau.$code"

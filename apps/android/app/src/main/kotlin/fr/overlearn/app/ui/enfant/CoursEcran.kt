@@ -21,8 +21,12 @@ import fr.overlearn.app.i18n.texte
 import fr.overlearn.app.ui.theme.LocalPalette
 import fr.overlearn.app.ui.composants.CadreDEcran
 import fr.overlearn.app.ui.composants.Encart
+import fr.overlearn.app.ui.composants.EtatVide
 import fr.overlearn.app.ui.composants.LienSecondaire
 import fr.overlearn.core.enfant.EntreeDeBibliotheque
+import fr.overlearn.core.vides.EtatDuContenu
+import fr.overlearn.core.vides.VideNomme
+import fr.overlearn.core.vides.etatDuContenu
 import fr.overlearn.core.enfant.TypeDeRessource
 import fr.overlearn.designtokens.OverLearnComponent
 import fr.overlearn.designtokens.OverLearnSize
@@ -87,18 +91,21 @@ public fun CoursEcran(
           de son titre le disait depuis le début : `child.home.resume`.
 
         */
-        when {
-            !etat.bibliothequeLue -> CircularProgressIndicator(
+        when (etatDuContenu(lu = etat.bibliothequeLue, garni = etat.entrees.isNotEmpty())) {
+            // `bibliothequeLue` existe depuis A4 : annoncer le vide pendant un
+            // chargement, c'est mentir à un enfant.
+            EtatDuContenu.CHARGEMENT -> CircularProgressIndicator(
                 modifier = Modifier.testTag(EtiquettesEnfant.CHARGEMENT),
             )
 
-            etat.entrees.isEmpty() -> Text(
-                text = texte("courses.empty"),
-                style = MaterialTheme.typography.bodyLarge,
-                modifier = Modifier.testTag(EtiquettesEnfant.COURS_VIDE),
+            // RIEN DE PUBLIÉ POUR SON NIVEAU, et la phrase dit que ça arrive :
+            // ce n'est pas l'enfant qui a mal fait.
+            EtatDuContenu.VIDE -> EtatVide(
+                vide = VideNomme.COURS_BIBLIOTHEQUE,
+                etiquetteDeTest = EtiquettesEnfant.COURS_VIDE,
             )
 
-            else -> etat.entrees.forEach { entree ->
+            EtatDuContenu.GARNI -> etat.entrees.forEach { entree ->
                 CarteDeRessource(entree, nomDeMatiere, onOuvrir)
             }
         }
