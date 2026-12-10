@@ -22,7 +22,7 @@ on:
   workflow_dispatch:
     inputs:
       lot:
-        description: "Le lot dont on veut les captures (OVERLEARN_LOT)"
+        description: 'Le lot dont on veut les captures (OVERLEARN_LOT)'
         type: choice
         required: true
         default: a2
@@ -136,7 +136,7 @@ jobs:
           # L'API 36 est celle de l'AVD du poste (`Pixel7_36`) : on photographie
           # la même version d'Android que la recette locale, sinon les captures
           # de deux passages ne se comparent pas.
-          NIVEAU: "36"
+          NIVEAU: '36'
           # OÙ VIT L'AVD, ÉCRIT PLUTÔT QUE DEVINÉ. `avdmanager` range son AVD
           # sous `$HOME/.android/avd` — sauf quand `ANDROID_PREFS_ROOT` ou
           # `XDG_CONFIG_HOME` disent autrement, ce qui a fait échouer la

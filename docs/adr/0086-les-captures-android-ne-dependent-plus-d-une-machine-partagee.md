@@ -77,11 +77,11 @@ Trois choses, et pas une de plus :
 Le brief n'en nommait qu'un : le trousseau. La première exécution en aurait
 trouvé trois autres, chacun fatal en une ligne, aucun visible à la lecture :
 
-| Forme                             | macOS           | Linux                   |
-| --------------------------------- | --------------- | ----------------------- |
-| `mktemp -t gabarit-sans-X`        | ajoute le `.XXXX` | « too few X's in template » |
-| l'empreinte d'un fichier          | `shasum -a 256` | `sha256sum`             |
-| le poids d'un fichier             | `stat -f %z`    | `stat -c %s`            |
+| Forme                      | macOS             | Linux                       |
+| -------------------------- | ----------------- | --------------------------- |
+| `mktemp -t gabarit-sans-X` | ajoute le `.XXXX` | « too few X's in template » |
+| l'empreinte d'un fichier   | `shasum -a 256`   | `sha256sum`                 |
+| le poids d'un fichier      | `stat -f %z`      | `stat -c %s`                |
 
 Le poids se lit maintenant avec `wc -c`, qui compte pareil partout, et
 l'empreinte avec celui des deux outils qui est là. C'est la leçon à retenir de
@@ -172,14 +172,14 @@ Cet ADR ne serait pas honnête sans cette section.
 
 Mesuré sur l'exécution verte du 2026-12-10 (lot A2, cache Gradle froid) :
 
-| Étape                                         | Durée      |
-| --------------------------------------------- | ---------- |
-| Image système, AVD, démarrage de l'émulateur  | ~2 min     |
-| Appareil prêt (`sys.boot_completed` + `pm`)   | **56 s**   |
-| Passage en français, redémarrage et remesure  | ~2 min     |
-| Compilation et installation de l'APK           | ~7 min     |
-| Le parcours complet, 24 captures               | ~37 min    |
-| **Total du job**                               | **51 min** |
+| Étape                                        | Durée      |
+| -------------------------------------------- | ---------- |
+| Image système, AVD, démarrage de l'émulateur | ~2 min     |
+| Appareil prêt (`sys.boot_completed` + `pm`)  | **56 s**   |
+| Passage en français, redémarrage et remesure | ~2 min     |
+| Compilation et installation de l'APK         | ~7 min     |
+| Le parcours complet, 24 captures             | ~37 min    |
+| **Total du job**                             | **51 min** |
 
 C'est long, et c'est précisément pourquoi ce workflow ne se déclenche ni sur
 `push` ni sur `pull_request`. Le parcours est le même qu'en local : il va de la
