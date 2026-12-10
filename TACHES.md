@@ -272,7 +272,7 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       par matière jouées jusqu'à l'écran de fin, captures claires et sombres
       dans `docs/screens/android/a3b/`. 85 tests `:core`, 50 tests Compose.
 
-- [x] **I4 iOS — lecture** (branche `feat/i4-lecture`, brief recopié dans
+- [ ] **I4 iOS — lecture** (branche `feat/i4-lecture`, brief recopié dans
       `docs/brief-i4-lecture.md`). **En attente d'audit.**
       Onglet « Cours » (`child_library`, filtres rendus à la base), lecteur
       paginé pour les **deux** types de ressource dans le même écran
@@ -301,7 +301,10 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       ligne dans la rangée qui passe à la ligne. Corrigé dans le lot. **Ni la
       voix ni le surlignage ne sont prouvés** : une session pilotée n'entend
       pas le simulateur.
-      — vérifié le 2026-12-10 : PR #62 fusionnée le 2026-12-09.
+      — au 2026-12-10, il reste : l'audit lui-même. La PR #62 est bien fusionnée
+      le 2026-12-09, mais elle porte **zéro revue et zéro commentaire**, et aucune
+      entrée de ce fichier ne consigne un audit I4 : la fusion ne prouve pas la
+      relecture. La voix et le surlignage restent non prouvés, comme dit ci-dessus.
 
 - [x] 2026-12-09 — **Correctif PR G : l'ordre des questions ne se tire plus
       au sort** (branche `fix/pr-g-ordre-des-questions`, PR #64, fusionnée).
