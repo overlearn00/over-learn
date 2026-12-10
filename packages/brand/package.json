@@ -1,0 +1,19 @@
+{
+  "name": "@over-learn/brand",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./logo.svg": "./generated/logo.svg",
+    "./logo-sombre.svg": "./generated/logo-sombre.svg",
+    "./logo-mono.svg": "./generated/logo-mono.svg",
+    "./icone.svg": "./generated/icone.svg",
+    "./icone-sombre.svg": "./generated/icone-sombre.svg"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "rendus": "node scripts/rendus.mjs",
+    "lint": "echo \"(pas de source TS dans ce paquet)\"",
+    "typecheck": "echo \"(pas de source TS dans ce paquet)\""
+  }
+}

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="108" height="108" role="img">
+<!-- Icône adaptative Android — arrière-plan (plein bord, aucun motif)
+     GÉNÉRÉ par packages/brand/scripts/build.mjs — ne pas éditer à la main.
+     Géométrie : packages/brand/geometrie.mjs · Couleurs : packages/design-tokens/tokens.json
+     Lettres « OL » : contours de Fraunces (SIL OFL 1.1), voir packages/brand/contours-ol.json. -->
+  <rect width="108" height="108" fill="#FAF7F2" />
+</svg>

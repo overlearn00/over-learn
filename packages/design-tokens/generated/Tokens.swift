@@ -682,6 +682,9 @@ public enum OverLearnComponent {
     public static let titleWeight = OverLearnTypography.weightHeading
     public static let titleTracking = OverLearnTypography.trackingTitleEm
     public static let logoMark = OverLearnTheme.ColorToken.brandAccent
+    public static let logoBubble = OverLearnTheme.ColorToken.brandAccent
+    public static let logoOnBubble = OverLearnTheme.ColorToken.brandOnAccent
+    public static let logoTile = OverLearnTheme.ColorToken.surfacePage
     public static let pageMeasure = OverLearnSize.pageMeasure
     public static let childMeasure = OverLearnSize.childMeasure
     public static let formMeasure = OverLearnSize.formMeasure

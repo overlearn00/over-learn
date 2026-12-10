@@ -1254,6 +1254,18 @@ export const componentTokens = [
     "cssVar": "--ol-logo-mark"
   },
   {
+    "token": "logo.bubble",
+    "cssVar": "--ol-logo-bubble"
+  },
+  {
+    "token": "logo.on-bubble",
+    "cssVar": "--ol-logo-on-bubble"
+  },
+  {
+    "token": "logo.tile",
+    "cssVar": "--ol-logo-tile"
+  },
+  {
     "token": "page.measure",
     "cssVar": "--ol-page-measure"
   },
