@@ -385,7 +385,7 @@
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = 497DDF80A1D23BA25844D3AE /* Overlearn.xcconfig */;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = "";
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = Overlearn/Overlearn.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CURRENT_PROJECT_VERSION = "$(OVERLEARN_BUILD)";
@@ -513,7 +513,7 @@
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = 497DDF80A1D23BA25844D3AE /* Overlearn.xcconfig */;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = "";
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = Overlearn/Overlearn.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CURRENT_PROJECT_VERSION = "$(OVERLEARN_BUILD)";
