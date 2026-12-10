@@ -199,6 +199,18 @@ public struct ReadingPreferences: Sendable, Equatable {
  proposent pas l'impossible, et les valeurs sont celles de la fonction SQL et du
  réglage web (`components/reading-settings.tsx`) — à l'identique, sinon le même
  geste ne donnerait pas le même confort d'un écran à l'autre.
+
+ CE QUI TIENT CETTE COPIE : la barrière `scripts/check-lecture-parite.mjs`, dans
+ `pnpm guards`. Elle lit les `least(greatest(…))` de la migration la plus
+ récente qui définit `set_reading_preferences` et les compare à ces constantes
+ ET à celles du web — bornes, crans, défauts, et le pas d'un geste. Avant elle,
+ rien ne tenait la copie : l'épreuve qui s'en réclamait comparait
+ `ReadingComfort` à `ReadingComfort` (défaut D5 de `docs/ios/audit-i4.md`), donc
+ une borne élargie en base laissait l'enfant d'iOS devant un « A+ » désactivé
+ sans explication, et personne ne le voyait avant une capture.
+
+ SI UNE VALEUR DOIT CHANGER, ELLE CHANGE D'ABORD EN BASE, par une migration ;
+ les trois copies suivent dans la même PR, sinon la barrière refuse.
  */
 public enum ReadingComfort {
     public static let size: ClosedRange<Double> = 1...1.6

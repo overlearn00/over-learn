@@ -1038,6 +1038,77 @@ et une vraie `PostgrestError` décodée depuis le corps que PostgREST renvoie :
 `OfflineDistinctionTests` (6), `ExpectedKeyTests` (5), `ReadingOfflineTests`
 (8), `ChildHomeOfflineTests` (3).
 
+## 6 quinquies. N4 — les défauts d'I4 fermés sans appareil, le 2026-12-10
+
+Trois défauts de [l'audit rétroactif d'I4](audit-i4.md) refermés. Les deux
+autres (D2, l'état d'« Écouter » sur deux lectures enchaînées ; D3, les mots
+inatteignables par VoiceOver) demandent une oreille et un lecteur d'écran, et
+restent ouverts.
+
+### D1 — le bouton de fin de lecture ne porte plus un titre d'écran
+
+Le grand bouton corail de la dernière page affichait `courses.title`
+(« Cours »), c'est-à-dire le titre de l'onglet et l'étiquette du bouton
+d'entrée sur l'accueil. Il affiche désormais **`common.back`**, qui est la clé
+que le web emploie **aux deux mêmes endroits** de cet écran
+(`components/reading-screen.tsx` : la barre d'outils, ligne 312, et l'action
+principale, ligne 485) et que l'en-tête d'iOS portait déjà
+(`bouton-retour-cours`). **L'écart de clé est donc refermé, pas déplacé**, et la
+barrière « lecture-parité » refuse qu'il revienne.
+
+Reste une proposition pour Aïda, qui n'est pas un écart mais un progrès
+possible : une clé propre à cette sortie, `reading.back.to.courses`
+(« Revenir aux cours »), sur le modèle de `reading.back.to.questions`, à écrire
+en base puis à employer **sur les deux clients à la fois**. Ce lot ne l'a pas
+inventée — un agent ne crée pas de clé `ui_strings`.
+
+### D4 — une reprise qui n'aboutit pas ne redescend plus à « Qui joue ? »
+
+Nouvelle surface **sans équivalent web** : `childResumeWaiting`
+([ADR 0083](../adr/0083-une-reprise-qui-n-aboutit-pas-reste-en-mode-enfant.md)).
+Le motif affiché est celui d'I9 et rien d'autre : `StatusMessage` avec son
+message et son bouton « Réessayer », **aucune nouvelle clé**. Depuis le lot N2,
+`error.offline` **existe en base** (« Pas de connexion pour l'instant. ») et
+n'est plus une clé attendue ; `common.retry` l'est encore, et son emprunt
+(`site.sample.again`) tient toujours.
+
+**ET CE N'EST PAS UN ÉCART ASSUMÉ : C'EST UNE AVANCE SUR LE WEB, QUI PORTE LE
+MÊME DÉFAUT.** Trouvé en vérifiant cette ligne au lieu de la supposer :
+
+```ts
+// apps/web/lib/session.ts, activeChild(…)
+const { data } = await client.rpc('child_for_device', { p_child_id: childId });
+if (!data) return null;
+// apps/web/app/enfant/page.tsx:67
+if (!child) redirect('/qui-joue');
+```
+
+`supabase-js` ne lève pas : il rend `{ data, error }`. Une lecture qui
+n'aboutit pas — délai dépassé, 503 — donne donc `data` nul **exactement comme
+un refus**, l'`error` est jetée, et la page redirige vers `/qui-joue`. C'est
+mot pour mot le défaut D4, sur le client qui sert le plus d'enfants
+aujourd'hui.
+
+Ce lot ne l'a pas corrigé : il porte sur iOS, et `apps/web/` est tenu par une
+autre session au même moment. **C'est un chantier à ouvrir**, et il demande
+plus qu'un `if` : une page server-side n'a pas d'état d'attente, donc il faut
+décider ce que `/enfant` rend quand la lecture échoue sans refus (un écran
+d'attente sur la même adresse, avec un rechargement, plutôt qu'une
+redirection).
+
+### D5 — les bornes du confort ont une barrière
+
+`scripts/check-lecture-parite.mjs`, dans `pnpm guards`. Elle lit les
+`least(greatest(…))` de la migration la plus récente qui définit
+`set_reading_preferences` et les compare aux constantes **Swift et web** :
+bornes, les quatre crans de taille, les défauts, et le pas d'un geste. Avant
+elle, l'épreuve qui s'en réclamait comparait `ReadingComfort` à
+`ReadingComfort` ; son titre a été corrigé pour dire ce qu'elle prouve
+réellement.
+
+Elle tient aussi la clé du bouton de D1 : c'est le même écran, et la même
+sorte de dérive.
+
 ## 7. Les décisions prises par la phase I0
 
 | ADR                                                                   | Décision                                                |

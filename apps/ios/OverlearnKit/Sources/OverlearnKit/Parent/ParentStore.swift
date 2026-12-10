@@ -578,19 +578,24 @@ public final class ParentStore {
      l'appartenance. Un prénom gardé sur l'appareil serait une donnée
      personnelle déposée là, lisible par qui ouvre le téléphone.
 
-     QUAND LA RELECTURE ÉCHOUE, ON VA À « QUI JOUE ? », JAMAIS À L'ESPACE
-     PARENT. Un profil supprimé ailleurs, ou un réseau absent, ne doit pas
-     ouvrir ce que le code protège.
+     UN ÉCHEC NE MÈNE JAMAIS À L'ESPACE PARENT, et il ne mène pas non plus
+     tout seul à « Qui joue ? » : le défaut D4 de l'audit d'I4 est exactement
+     là. Ce que répond cette fonction n'est donc pas « ça a marché ou non »
+     mais LEQUEL DES QUATRE CAS s'est produit — c'est la vue qui en tire un
+     écran, et `ChildModeResume.destination` nomme lequel.
      */
-    public func resumeChildMode() async -> Bool {
-        guard childModeShouldResume, let id = activeChildId else { return false }
-        let resumed = await selectChild(id: id)
+    public func resumeChildMode() async -> ChildModeResume {
+        guard childModeShouldResume, let id = activeChildId else { return .notEngaged }
+        if await selectChild(id: id) { return .resumed }
         // Un profil que la base REFUSE ne reviendra pas : le drapeau est
         // effacé, sinon chaque lancement retenterait la même lecture perdue.
         // Un réseau absent, lui, laisse le drapeau — l'enfant reprendra sa
         // partie quand la connexion reviendra.
-        if !resumed, errorKey == "error.forbidden" { flags.clearActiveChild() }
-        return resumed
+        if errorKey == "error.forbidden" {
+            flags.clearActiveChild()
+            return .refused
+        }
+        return .unreachable
     }
 
     /**

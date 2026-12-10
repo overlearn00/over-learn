@@ -544,11 +544,28 @@ struct ReadingComfortTests {
         )
     }
 
-    @Test("LES CRANS SONT CEUX DE LA FONCTION SQL, et le bout est un mur")
-    func stepsMatchTheSqlBounds() async {
-        // Les bornes viennent de `set_reading_preferences` (migration
-        // 20261129120000) : les recopier autrement ici donnerait un geste qui
-        // ne produit pas le même confort que sur le web.
+    @Test("UN CRAN S'ARRÊTE AU BOUT DE LA BORNE, et le bout est un mur")
+    func stepsStopAtTheBound() async {
+        /*
+          CE QUE CETTE ÉPREUVE PROUVE, ET CE QU'ELLE NE PROUVE PAS.
+
+          Elle prouve que `stepLine` BORNE : dix appuis vers le haut
+          s'arrêtent, vingt vers le bas s'arrêtent. Elle échouerait si le code
+          Swift cessait de borner.
+
+          Elle ne prouve RIEN sur la valeur des bornes. Elle compare
+          `ReadingComfort` à `ReadingComfort` : elle resterait verte le jour où
+          `set_reading_preferences` changerait de bornes et où le confort d'iOS
+          diviserait de celui du web. Son titre affirmait le contraire — « LES
+          CRANS SONT CEUX DE LA FONCTION SQL » —, et c'est le défaut D5 de
+          `docs/ios/audit-i4.md`.
+
+          Ce que la fonction SQL décide est tenu par la barrière
+          `scripts/check-lecture-parite.mjs`, qui lit les `least(greatest(…))`
+          de la migration et les compare aux constantes Swift ET à celles du
+          web. Une épreuve unitaire ne peut pas lire une migration ; une
+          barrière, oui.
+        */
         let (modèle, _) = store()
 
         await modèle.stepLine(1)

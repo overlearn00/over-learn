@@ -29,6 +29,16 @@ private final class FakeParentGateway: ParentGateway, @unchecked Sendable {
     /// Ce que la base répondra, statuts compris.
     var nextPinOutcome: PinOutcome = .ok
     var failure: OverlearnRequestFailure?
+    /**
+     DE QUOI FAIRE ÉCHOUER LA SEULE LECTURE DU PROFIL.
+
+     `failure` fait échouer TOUT, et c'est la panne totale de réseau : dans ce
+     cas « Qui joue ? » ne peut afficher aucun prénom, donc aucune fuite. Le cas
+     qui compte est l'ENTRE-DEUX — `child_for_device` qui n'aboutit pas pendant
+     que la liste, elle, répond — et il ne se joue qu'avec un échec visant cette
+     lecture-là.
+     */
+    var childFailure: OverlearnRequestFailure?
     /// Ce que le modèle a VRAIMENT envoyé, pour vérifier qu'il n'invente rien.
     var lastConsent: (terms: String, privacy: String)?
     var lastSetPin: (newPin: String, currentPin: String?)?
@@ -72,6 +82,7 @@ private final class FakeParentGateway: ParentGateway, @unchecked Sendable {
         return lock.withLock { profiles }
     }
     func child(id: String) async throws -> ChildProfile? {
+        if let childFailure { throw childFailure }
         try check()
         return lock.withLock { profiles.first { $0.id == id } }
     }
@@ -510,7 +521,9 @@ struct ParentStoreTests {
             flags: store.flags)
 
         #expect(relance.childModeShouldResume)
-        #expect(await relance.resumeChildMode())
+        let reprise = await relance.resumeChildMode()
+        #expect(reprise == .resumed)
+        #expect(reprise.destination == .childMode)
         // Le prénom vient de la BASE, pas du trousseau : celui-ci ne garde que
         // l'identifiant.
         #expect(relance.activeChild?.firstName == "Lina")
@@ -527,7 +540,7 @@ struct ParentStoreTests {
         #expect(await store.verifyPin("1234"))
 
         #expect(store.childModeShouldResume == false)
-        #expect(await store.resumeChildMode() == false)
+        #expect(await store.resumeChildMode() == .notEngaged)
     }
 
     @Test("un profil supprimé ailleurs ne retient pas l'appareil en mode enfant")
@@ -546,12 +559,78 @@ struct ParentStoreTests {
             gateway: gateway, auth: StubAuthGateway(), accountId: "compte-1",
             flags: store.flags)
 
-        #expect(await relance.resumeChildMode() == false)
+        #expect(await relance.resumeChildMode() == .refused)
         #expect(relance.errorKey == "error.forbidden")
         // Le drapeau est effacé : sans cela, chaque lancement retenterait la
         // même lecture perdue.
         #expect(relance.activeChildId == nil)
         #expect(!relance.parentIsUnlocked)
+    }
+
+    @Test("UNE LECTURE DE PROFIL QUI N'ABOUTIT PAS NE REDESCEND JAMAIS À « QUI JOUE ? »")
+    func unreachableProfileNeverReachesThePicker() async {
+        /*
+          LE DÉFAUT D4 DE L'AUDIT D'I4 (`docs/ios/audit-i4.md`).
+
+          La reprise ne menait jamais à l'espace parent — c'était déjà tenu —
+          mais son repli était « Qui joue ? », c'est-à-dire PRÉCISÉMENT l'écran
+          que l'ADR 0076 est venu fermer : un enfant y voit les prénoms de sa
+          fratrie et peut jouer sous un autre profil, sans code.
+
+          Le cas qui ouvre la fuite n'est ni un refus ni une panne totale : un
+          refus efface le marqueur et n'a plus rien à reprendre, et sans réseau
+          du tout le sélecteur n'affiche aucun prénom. C'est l'ENTRE-DEUX —
+          `child_for_device` qui n'aboutit pas pendant que la liste répond — et
+          c'est l'ordinaire d'un téléphone qui entre en tunnel.
+
+          Ce que cette épreuve refuse, donc : que la destination soit « Qui
+          joue ? ». Elle vérifie aussi que le marqueur SURVIT, sinon la
+          correction se paierait d'un autre défaut — un enfant sorti du mode
+          enfant par une seule seconde de réseau perdu.
+        */
+        let (store, _, _) = makeStore()
+        #expect(await store.selectChild(id: "enfant-1"))
+
+        // L'application est relancée. La LISTE répond (le profil est toujours
+        // dans `profiles`), mais la lecture du profil n'aboutit pas : un délai
+        // dépassé, pas un refus.
+        let gateway = FakeParentGateway()
+        gateway.childFailure = OverlearnRequestFailure(
+            errorKey: OverlearnErrorKeys.offline, isOffline: true)
+        let relance = ParentStore(
+            gateway: gateway, auth: StubAuthGateway(), accountId: "compte-1",
+            flags: store.flags)
+
+        let reprise = await relance.resumeChildMode()
+        #expect(reprise == .unreachable)
+        #expect(reprise.destination != .picker)
+        #expect(reprise.destination == .waiting)
+        // Ni l'espace parent — ce qui était déjà vrai — ni le sélecteur.
+        #expect(!relance.parentIsUnlocked)
+        // LE MARQUEUR SURVIT : l'enfant jouait, et rien n'a prouvé le
+        // contraire. Sans cette ligne, la correction d'une fuite en ouvrirait
+        // une autre.
+        #expect(relance.activeChildId == "enfant-1")
+        #expect(relance.childModeShouldResume)
+    }
+
+    @Test("une panne de réseau TOTALE reste un échec qui garde le marqueur")
+    func totalOutageKeepsTheMarker() async {
+        // Dit ici pour que personne ne croie que seule la lecture du profil
+        // compte : quand tout échoue, la destination est la même, et c'est le
+        // sélecteur qui, lui, n'aurait rien à montrer.
+        let (store, _, _) = makeStore()
+        #expect(await store.selectChild(id: "enfant-1"))
+
+        let gateway = FakeParentGateway()
+        gateway.failure = OverlearnRequestFailure(
+            errorKey: OverlearnErrorKeys.offline, isOffline: true)
+        let relance = ParentStore(
+            gateway: gateway, auth: StubAuthGateway(), accountId: "compte-1",
+            flags: store.flags)
+
+        #expect(await relance.resumeChildMode() == .unreachable)
+        #expect(relance.activeChildId == "enfant-1")
     }
 
     @Test("UN PROFIL D'UNE AUTRE FAMILLE EST REFUSÉ PAR LA BASE, et rien n'est posé")
