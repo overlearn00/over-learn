@@ -20,6 +20,27 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!--
+      POUVOIR VOIR LE MOTEUR DE SYNTHÈSE VOCALE (A8).
+
+      Ce n'est PAS une permission : depuis Android 11, une application ne voit
+      plus les autres paquets installés, et `TextToSpeech` est un service rendu
+      par un paquet tiers (celui de Google, de Samsung, ou un autre). Sans cette
+      déclaration, la liaison échoue en silence sur tout appareil récent et
+      `speech.unavailable` s'afficherait partout — y compris là où une voix
+      française est bel et bien installée.
+
+      Elle ne donne accès à rien : elle rend visible les paquets qui déclarent
+      CE service, et aucun autre. Le formulaire Data safety de Google n'en
+      demande pas de déclaration, puisque aucune donnée n'est collectée — le
+      texte lu ne quitte pas l'appareil.
+    -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+    </queries>
+
     <application
         android:name=".OverlearnApplication"
         android:allowBackup="false"

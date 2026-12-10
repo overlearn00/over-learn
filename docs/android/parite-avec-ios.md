@@ -25,25 +25,49 @@ Les trente écarts sont classés ci-dessous. Aucun n'est laissé sans verdict :
 
 ## 2. Décisions écrites — l'écart est voulu
 
-| écart                                                                                                              | décision                                                                                                                                                                                                                                                                                            |
-| ------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| iOS dessine sa propre marque de réponse ; Android garde un `RadioButton`                                           | le contrôle de la plateforme est annoncé par TalkBack sans qu'on le lui apprenne, et l'enfant le reconnaît du reste de son téléphone. Rien de ce qui part à la base ne change.                                                                                                                      |
-| `speech.listen`, `speech.stop`, `speech.unavailable`, et le réglage `speech.rate`                                  | **Android n'a pas de voix** : aucun `TextToSpeech` dans le module, et toucher un mot ne mène nulle part. Le réglage de vitesse est donc MASQUÉ sur Android — régler la vitesse d'une voix qui ne parle pas fait croire à une application cassée. Le réglage reste en base et sert au web. Voir § 3. |
-| `common.continue`, `common.passwordHint`, `onboarding.pin.submit`, `pin.change.submit`, `settings.password.submit` | même geste, autre mot : Android réemploie `common.save` et `common.next` là où iOS a une clé par écran. Aucune phrase ne manque à l'écran.                                                                                                                                                          |
-| `error.OL002`, `error.OL004`                                                                                       | ces codes ne remontent pas aux écrans Android : le chemin qui les produit sur iOS (reprise d'un achat) n'existe pas encore ici. Ils reviendront avec l'abonnement.                                                                                                                                  |
-| `nav.childMode`, `avatar.menu`, `badges.menu`                                                                      | des entrées de menu d'iOS ; Android mène aux mêmes écrans par des cartes nommées autrement (`child.menu.progress`, `courses.title`).                                                                                                                                                                |
+| écart                                                                                                                             | décision                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| --------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| iOS dessine sa propre marque de réponse ; Android garde un `RadioButton`                                                          | le contrôle de la plateforme est annoncé par TalkBack sans qu'on le lui apprenne, et l'enfant le reconnaît du reste de son téléphone. Rien de ce qui part à la base ne change.                                                                                                                                                                                                                                                                                                                                                                                                    |
+| ~~`speech.listen`, `speech.stop`, `speech.unavailable`, et le réglage `speech.rate`~~ — **écart clos par le lot A8 (2026-12-10)** | Cet écart n'en est plus un. Android avait cette ligne parce qu'il n'avait pas de voix : aucun `TextToSpeech` dans le module, `onMot` sur une lambda vide, et le réglage de vitesse masqué — régler la vitesse d'une voix qui ne parle pas fait croire à une application cassée. A8 a posé la voix du téléphone, le surlignage sur la progression du moteur, l'appui sur un mot, et le réglage de vitesse est revenu. `speech.unavailable` sert désormais à ce qu'elle nomme : un appareil sans moteur dans la langue d'affichage n'affiche ni le bouton, ni le réglage. Voir § 3. |
+| `common.continue`, `common.passwordHint`, `onboarding.pin.submit`, `pin.change.submit`, `settings.password.submit`                | même geste, autre mot : Android réemploie `common.save` et `common.next` là où iOS a une clé par écran. Aucune phrase ne manque à l'écran.                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `error.OL002`, `error.OL004`                                                                                                      | ces codes ne remontent pas aux écrans Android : le chemin qui les produit sur iOS (reprise d'un achat) n'existe pas encore ici. Ils reviendront avec l'abonnement.                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `nav.childMode`, `avatar.menu`, `badges.menu`                                                                                     | des entrées de menu d'iOS ; Android mène aux mêmes écrans par des cartes nommées autrement (`child.menu.progress`, `courses.title`).                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 
 ## 3. Manques réels — à combler, hors du périmètre d'A6
 
 A6 est une passe de design : **elle n'ajoute aucune fonction** (brief du lot).
 Ces trois manques en sont, et chacun mérite son propre lot.
 
-### La lecture à voix haute
+**État au 2026-12-10** : le premier est comblé (lot A8), les deux autres
+attendent. Les sections closes restent écrites plutôt qu'effacées — savoir ce
+qui manquait, et par quoi cela a été comblé, est ce qui permet de relire une
+décision six mois plus tard.
 
-Le web et iOS lisent un mot quand l'enfant le touche. Android rend déjà le texte
-**mot à mot** — tout est prêt côté affichage — mais `onMot` ne mène nulle part.
-C'est le plus gros manque de parité, et il touche directement les enfants dys,
-pour qui la charte entière est écrite.
+### ~~La lecture à voix haute~~ — comblée par le lot A8, le 2026-12-10
+
+Ce manque est fermé. Il se lisait ainsi au lot A6 : « Le web et iOS lisent un mot
+quand l'enfant le touche. Android rend déjà le texte **mot à mot** — tout est
+prêt côté affichage — mais `onMot` ne mène nulle part. »
+
+Ce que A8 a posé, et où :
+
+- `apps/android/core/.../enfant/VoixDeLecture.kt` : la part qui RAISONNE, en
+  Kotlin pur — la traduction du réglage de vitesse vers l'échelle d'Android et
+  son bornage à ce que le moteur sait faire, le mot à surligner d'après la
+  position annoncée par le moteur, et l'état du bouton. Prouvée en JVM par
+  `VoixTest`, sans appareil ;
+- `apps/android/app/.../ui/enfant/VoixDuTelephone.kt` : la part qui PARLE — un
+  `TextToSpeech` hors ligne, le focus audio en atténuation, et l'arrêt sur
+  `ON_STOP` et à la destruction de l'écran ;
+- `LecteurEcran.kt` : « Écouter » / « Arrêter » en LIEN (le corail reste au
+  bouton qui fait avancer), le mot prononcé surligné avec `chipBg` — le token
+  qu'iOS emploie au même endroit —, l'appui sur un mot, et `speech.unavailable`
+  quand aucun moteur n'est installé.
+
+**Ce qui n'est pas encore prouvé** : rien de ce qui s'entend. A8 a été écrit sans
+appareil (l'émulateur de la machine appartenait à un autre projet), donc aucune
+capture claire/sombre et aucun `connectedDebugAndroidTest` n'ont été pris. La
+liste de ce qu'une session avec appareil doit écouter est dans la PR du lot.
 
 ### « Relire le texte » pendant une série
 

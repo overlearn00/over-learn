@@ -20,6 +20,7 @@ import fr.overlearn.app.ui.parent.EtatDuFormulaire
 import fr.overlearn.app.ui.parent.VerrouEcran
 import fr.overlearn.core.enfant.EffetDuRetour
 import fr.overlearn.core.enfant.SurfaceEnfant
+import fr.overlearn.core.enfant.motsDeLecture
 import fr.overlearn.core.parent.ProfilEnfant
 import fr.overlearn.core.parent.VerdictDuCode
 
@@ -317,7 +318,33 @@ private fun LectureComplete(
     )
     val etat by modele.etat.collectAsStateWithLifecycle()
 
+    /*
+      LA VOIX VIT AVEC L'ONGLET (A8).
+
+      Elle est créée ici et rendue quand l'onglet se ferme : aucun moteur de
+      synthèse n'est lié pendant qu'un enfant fait une série. `rememberVoix`
+      l'arrête aussi quand l'écran passe en arrière-plan — verrouillage, appel
+      entrant, bascule d'application — parce qu'une voix qui continue dans la
+      poche est un défaut, pas un détail.
+
+      Elle est ici plutôt que dans la branche du lecteur parce que l'écran de
+      confort en a besoin lui aussi : il n'affiche le réglage de vitesse que
+      s'il y a une voix à régler.
+    */
+    val voix = rememberVoix(locale)
+    val etatDeLaVoix by voix.etat.collectAsStateWithLifecycle()
+
     LaunchedEffect(Unit) { modele.ouvrir() }
+
+    /*
+      TOURNER LA PAGE, OU CHANGER DE RESSOURCE, FAIT TAIRE LA VOIX.
+
+      Sans cela, la voix de la page précédente continuerait sur le texte
+      suivant : l'enfant verrait une page et en entendrait une autre, et le
+      surlignage tomberait sur des mots qui ne sont plus là. C'est ce que le
+      web fait depuis toujours (`goTo` appelle `stop`).
+    */
+    LaunchedEffect(etat.ouverte?.entree?.id, etat.ouverte?.page) { voix.arreter() }
 
     // L'identifiant remonte à l'appelant : c'est lui qui décide de la surface,
     // et donc de ce que fait le retour arrière.
@@ -342,22 +369,37 @@ private fun LectureComplete(
     when {
         etat.reglagesOuverts && etat.ouverte != null -> ReglagesDeLectureEcran(
             confort = etat.confort,
+            voixDisponible = etatDeLaVoix.disponible,
             onPlusGrand = modele::plusGrand,
             onPlusPetit = modele::plusPetit,
             onInterligne = modele::interligne,
             onLettres = modele::lettres,
+            onVitesse = modele::vitesse,
             onPoliceDys = modele::basculerLaPoliceDys,
             onFermer = modele::fermerLesReglages,
         )
 
         etat.ouverte != null -> LecteurEcran(
             etat = etat,
+            voix = etatDeLaVoix,
             onPagePrecedente = modele::pagePrecedente,
             onPageSuivante = modele::pageSuivante,
-            // LA VOIX N'EST PAS DE CE LOT : toucher un mot ne lit rien pour
-            // l'instant. Le rendu mot à mot et les rangs sont là, le moteur de
-            // synthèse viendra avec son propre lot.
-            onMot = {},
+            /*
+              TOUCHER UN MOT LE FAIT LIRE (A8) — c'est ce qu'`onMot` attendait.
+
+              LA VITESSE VIENT DE LA BASE et non d'une constante : c'est la
+              préférence du profil (`set_reading_preferences`, ADR 0059),
+              partagée par les trois clients. Elle est un facteur autour de 1 ;
+              `vitesseDuMoteur` la traduit dans l'échelle d'Android et la borne
+              à ce que le moteur sait faire.
+            */
+            onMot = { mot -> voix.lireUnMot(mot, etat.confort.vitesse) },
+            onEcouter = {
+                etat.ouverte?.courante?.let { page ->
+                    voix.lireLaPage(page.corps, motsDeLecture(page.corps), etat.confort.vitesse)
+                }
+            },
+            onArreterLaVoix = voix::arreter,
             onReglages = modele::ouvrirLesReglages,
             onFermer = {
                 modele.fermerLaRessource()

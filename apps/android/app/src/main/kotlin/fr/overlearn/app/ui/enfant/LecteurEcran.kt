@@ -1,5 +1,7 @@
 package fr.overlearn.app.ui.enfant
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -9,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -24,13 +27,18 @@ import fr.overlearn.app.ui.composants.BoutonPrincipal
 import fr.overlearn.app.ui.composants.CadreDEcran
 import fr.overlearn.app.ui.composants.Encart
 import fr.overlearn.app.ui.composants.LienSecondaire
+import fr.overlearn.app.ui.theme.LocalPalette
 import fr.overlearn.app.ui.theme.familleDe
+import fr.overlearn.core.enfant.CLE_VOIX_ABSENTE
+import fr.overlearn.core.enfant.CLE_VOIX_LIRE_UN_MOT
 import fr.overlearn.core.enfant.ConfortDeLecture
+import fr.overlearn.core.enfant.EtatDeLaVoix
 import fr.overlearn.core.enfant.MotDeLecture
 import fr.overlearn.core.enfant.PoliceDeLecture
 import fr.overlearn.core.enfant.motsDeLecture
 import fr.overlearn.designtokens.OverLearnComponent
 import fr.overlearn.designtokens.OverLearnFontFamily
+import fr.overlearn.designtokens.OverLearnShape
 import fr.overlearn.designtokens.OverLearnSize
 import fr.overlearn.designtokens.OverLearnSpace
 
@@ -45,7 +53,9 @@ import fr.overlearn.designtokens.OverLearnSpace
  * « Page 2 sur 3 » désigne le même passage que sur le web et sur iOS.
  *
  * LE TEXTE EST RENDU MOT À MOT, pour qu'un mot puisse être touché et lu à voix
- * haute. C'est ce rendu qui recolle les paragraphes si on n'y prend pas garde :
+ * haute — depuis A8, la voix du téléphone le prononce vraiment, et le mot
+ * prononcé est surligné (`VoixDuTelephone`). C'est ce rendu qui recolle les
+ * paragraphes si on n'y prend pas garde :
  * `MotDeLecture.estUneCoupure` ferme la ligne sur un `\n`, faute de quoi
  * « longtemps. » et « Au rayon » se touchent (relevé en recette iOS le
  * 2026-12-09).
@@ -53,9 +63,12 @@ import fr.overlearn.designtokens.OverLearnSpace
 @Composable
 public fun LecteurEcran(
     etat: EtatDeLecture,
+    voix: EtatDeLaVoix,
     onPagePrecedente: () -> Unit,
     onPageSuivante: () -> Unit,
     onMot: (MotDeLecture) -> Unit,
+    onEcouter: () -> Unit,
+    onArreterLaVoix: () -> Unit,
     onReglages: () -> Unit,
     onFermer: () -> Unit,
 ) {
@@ -146,7 +159,52 @@ public fun LecteurEcran(
             page.titre?.let { titre ->
                 Text(text = titre, style = MaterialTheme.typography.titleMedium)
             }
-            PageDeTexte(corps = page.corps, confort = etat.confort, onMot = onMot)
+            /*
+              « ÉCOUTER » EST UN LIEN, PAS LE CORAIL DE CET ÉCRAN.
+
+              La charte ne tolère qu'un seul accent par écran, et il habille le
+              bouton qui fait AVANCER : « Page suivante ». Écouter la page ne
+              fait pas avancer la lecture, elle l'accompagne — et deux aplats
+              corail sur le même écran, c'est exactement ce que la barrière
+              `check-android-accent.mjs` a été écrite pour empêcher.
+
+              LE LIBELLÉ DIT CE QUE LE GESTE FERA (`speech.listen` /
+              `speech.stop`), et il ne change PAS quand l'enfant touche un
+              mot : un bouton qui annonce arrêter ce qu'il n'a pas lancé
+              trompe sur ce qu'il arrêterait (décision du web, reprise par
+              `EtatDeLaVoix.cleDuBouton`).
+            */
+            if (voix.disponible) {
+                LienSecondaire(
+                    libelle = texte(voix.cleDuBouton),
+                    onClick = if (voix.litLaPage) onArreterLaVoix else onEcouter,
+                    etiquetteDeTest = EtiquettesEnfant.LECTURE_VOIX,
+                )
+            } else {
+                /*
+                  AUCUNE VOIX INSTALLÉE : ON LE DIT, ET LE RESTE CONTINUE.
+
+                  Tous les téléphones n'ont pas de moteur dans la langue
+                  d'affichage. Un bouton muet est pire qu'un bouton absent :
+                  l'enfant appuie, n'entend rien, et conclut que l'application
+                  est cassée. La phrase existe en base (`speech.unavailable`)
+                  et sert déjà au web et à iOS. Tout le reste de la lecture —
+                  les pages, le confort, la police dys — ne dépend pas de la
+                  voix et reste entier.
+                */
+                Text(
+                    text = texte(CLE_VOIX_ABSENTE),
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.testTag(EtiquettesEnfant.LECTURE_VOIX_ABSENTE),
+                )
+            }
+
+            PageDeTexte(
+                corps = page.corps,
+                confort = etat.confort,
+                motPrononce = voix.motPrononce,
+                onMot = onMot,
+            )
         }
 
         if (ouverte.derniere) {
@@ -181,14 +239,26 @@ public fun LecteurEcran(
  * TAILLE, INTERLIGNE, ESPACEMENT ET POLICE VIENNENT DU CONFORT, qui vient de la
  * base. Rien n'est écrit en dur : la taille est un FACTEUR appliqué au style du
  * thème, l'interligne un multiple, l'espacement un `em`.
+ *
+ * LE MOT PRONONCÉ EST SURLIGNÉ (A8), et il vient de la PROGRESSION DU MOTEUR,
+ * pas d'une minuterie : suivre une voix à l'oreille seule demande exactement ce
+ * qu'un lecteur dys n'a pas. La couleur est `chipBg`, celle qu'iOS emploie au
+ * même endroit (`ReadingView.highlight`) — aucune couleur n'est inventée, et
+ * hors surlignage rien n'est peint, faute d'un token « transparent ».
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PageDeTexte(
     corps: String,
     confort: ConfortDeLecture,
+    motPrononce: Int?,
     onMot: (MotDeLecture) -> Unit,
 ) {
+    val palette = LocalPalette.current
+    // L'étiquette d'accessibilité de l'appui, lue par TalkBack : « Lire à voix
+    // haute ». Elle est lue UNE fois, hors de la boucle — un enfant peut avoir
+    // deux cents mots sur une page.
+    val libelleDeLAppui = texte(CLE_VOIX_LIRE_UN_MOT)
     val base = MaterialTheme.typography.bodyLarge
     val style = base.copy(
         fontSize = base.fontSize * confort.taille.toFloat(),
@@ -225,6 +295,17 @@ private fun PageDeTexte(
                         style = style,
                         modifier = Modifier
                             .heightIn(min = OverLearnSize.touchTarget)
+                            .then(
+                                if (mot.rang == motPrononce) {
+                                    Modifier.background(
+                                        color = palette.chipBg,
+                                        shape = RoundedCornerShape(OverLearnShape.radiusSmall),
+                                    )
+                                } else {
+                                    Modifier
+                                },
+                            )
+                            .clickable(onClickLabel = libelleDeLAppui) { onMot(mot) }
                             .testTag(EtiquettesEnfant.mot(mot.rang)),
                     )
 
@@ -264,10 +345,12 @@ private fun familleDeLecture(police: PoliceDeLecture): FontFamily = familleDe(
 @Composable
 public fun ReglagesDeLectureEcran(
     confort: ConfortDeLecture,
+    voixDisponible: Boolean,
     onPlusGrand: () -> Unit,
     onPlusPetit: () -> Unit,
     onInterligne: (Double) -> Unit,
     onLettres: (Double) -> Unit,
+    onVitesse: (Double) -> Unit,
     onPoliceDys: () -> Unit,
     onFermer: () -> Unit,
 ) {
@@ -310,18 +393,32 @@ public fun ReglagesDeLectureEcran(
             onPlus = { onLettres(1.0) },
         )
         /*
-          PAS DE RÉGLAGE DE VITESSE TANT QU'IL N'Y A PAS DE VOIX.
+          LA VITESSE DE LA VOIX — AFFICHÉE SEULEMENT S'IL Y A UNE VOIX (A8).
 
-          Le web et iOS lisent un mot à voix haute quand on le touche ; Android
-          ne le fait pas encore (aucun `TextToSpeech` dans ce module, et
-          `onMot` ne mène nulle part). Afficher « vitesse de lecture » ici
-          réglait donc une voix qui ne parle pas : l'enfant touche un mot,
-          n'entend rien, et conclut que l'application est cassée.
+          Ce réglage était MASQUÉ sur Android tant qu'aucun moteur ne parlait :
+          régler la vitesse d'une voix muette fait croire à une application
+          cassée. Il revient avec la voix — mais la condition reste, parce que
+          le cas qui l'avait fait masquer existe toujours, appareil par
+          appareil : un téléphone sans moteur dans la langue d'affichage
+          n'affiche ni le bouton « Écouter », ni ce réglage.
 
-          Le réglage reste EN BASE et continue de servir au web : le masquer
-          ici n'efface rien. Il revient le jour où Android aura sa voix — c'est
-          un écart noté dans `docs/android/parite-avec-ios.md`, pas un oubli.
+          AUCUNE BORNE ICI, comme pour les autres crans :
+          `set_reading_preferences` ramène la valeur entre 0,5 et 1,4 pour les
+          trois clients (ADR 0059), et c'est celle qu'elle retient que l'écran
+          affiche ensuite. Le facteur est traduit vers l'échelle du moteur au
+          moment de parler, par `vitesseDuMoteur`.
         */
+        if (voixDisponible) {
+            Reglage(
+                titre = texte("speech.rate"),
+                moins = texte("reading.size.smaller"),
+                plus = texte("reading.size.bigger"),
+                etiquetteMoins = EtiquettesEnfant.REGLAGE_VITESSE_MOINS,
+                etiquettePlus = EtiquettesEnfant.REGLAGE_VITESSE_PLUS,
+                onMoins = { onVitesse(-1.0) },
+                onPlus = { onVitesse(1.0) },
+            )
+        }
 
         Text(text = texte("reading.font"), style = MaterialTheme.typography.titleMedium)
         Text(
