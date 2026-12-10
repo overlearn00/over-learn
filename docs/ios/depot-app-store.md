@@ -80,19 +80,19 @@ valeur initiale : Aïda la reformule depuis l'administration.
 
 ## 1. Ce que l'application dit d'elle-même, vérifié dans le code
 
-| Élément             | Valeur                                           | Où elle vit                                                      |
-| ------------------- | ------------------------------------------------ | ---------------------------------------------------------------- |
-| Identifiant         | `fr.overlearn.famille`                           | `apps/ios/Config/Overlearn.xcconfig:71`                          |
-| Nom affiché         | `Over'learn`                                     | `apps/ios/Overlearn/Info.plist`                                  |
-| Version             | `0.1.0`                                          | `OVERLEARN_MARKETING_VERSION`, décidée à la main                 |
-| Numéro de build     | **calculé** (`375` au 2026-12-09)                | `git rev-list --count HEAD`, posé par `scripts/ios-archive.sh`   |
-| Cible               | iOS / iPadOS 17                                  | `apps/ios/project.yml` (ADR 0046)                                |
-| Appareils           | iPhone **et** iPad                               | `TARGETED_DEVICE_FAMILY: '1,2'` (ADR 0047)                       |
-| Chiffrement         | exempt (`ITSAppUsesNonExemptEncryption = false`) | `Info.plist`                                                     |
-| Équipe de signature | **vide**                                         | `Overlearn.xcconfig:67` — c'est Ibrahima qui la remplit          |
-| Icône d'application | **absente**                                      | `ASSETCATALOG_COMPILER_APPICON_NAME: ''` — dessin d'Aïda attendu |
-| Options d'export    | `app-store-connect`, signature automatique       | `apps/ios/ExportOptions.plist`                                   |
-| Capacités           | **une seule** : accès au Trousseau               | `apps/ios/Overlearn/Overlearn.entitlements`                      |
+| Élément             | Valeur                                           | Où elle vit                                                              |
+| ------------------- | ------------------------------------------------ | ------------------------------------------------------------------------ |
+| Identifiant         | `fr.overlearn.famille`                           | `apps/ios/Config/Overlearn.xcconfig:71`                                  |
+| Nom affiché         | `Over'learn`                                     | `apps/ios/Overlearn/Info.plist`                                          |
+| Version             | `0.1.0`                                          | `OVERLEARN_MARKETING_VERSION`, décidée à la main                         |
+| Numéro de build     | **calculé** (`375` au 2026-12-09)                | `git rev-list --count HEAD`, posé par `scripts/ios-archive.sh`           |
+| Cible               | iOS / iPadOS 17                                  | `apps/ios/project.yml` (ADR 0046)                                        |
+| Appareils           | iPhone **et** iPad                               | `TARGETED_DEVICE_FAMILY: '1,2'` (ADR 0047)                               |
+| Chiffrement         | exempt (`ITSAppUsesNonExemptEncryption = false`) | `Info.plist`                                                             |
+| Équipe de signature | **vide**                                         | `Overlearn.xcconfig:67` — c'est Ibrahima qui la remplit                  |
+| Icône d'application | **posée** (1024 × 1024, sans canal alpha)        | `AppIcon.appiconset`, copie de `packages/brand/generated/ios` (ADR 0088) |
+| Options d'export    | `app-store-connect`, signature automatique       | `apps/ios/ExportOptions.plist`                                           |
+| Capacités           | **une seule** : accès au Trousseau               | `apps/ios/Overlearn/Overlearn.entitlements`                              |
 
 **D'où vient le numéro de build, et pourquoi pas un nombre tapé.** App Store
 Connect exige `CFBundleVersion` strictement croissant pour une même version
@@ -235,7 +235,9 @@ ce qui décide du texte de la fiche.
 
 ### d. L'icône, les captures et le texte de la fiche
 
-- **Icône** : un dessin d'Aïda. Le réglage est volontairement vide aujourd'hui.
+- **Icône** : **faite**. Le dessin d'Aïda est engendré par le paquet `brand`
+  depuis la charte v2 et posé dans `AppIcon.appiconset` (ADR 0088) ; App Store
+  Connect la prend dans le binaire, il n'y a rien à téléverser à part.
 - **Captures** : au format de chaque taille d'appareil demandée par Apple. Les
   captures d'I5 et d'I6 (`docs/screens/ios/`) montrent les écrans réels et
   peuvent servir de base, mais elles sont faites pour la revue de code, pas pour
@@ -359,10 +361,12 @@ toute façon) → **Next** → **Automatically manage signing** → **Upload**.
 > trente minutes plus tard, un courriel d'Apple ou la ligne du build qui passe
 > de « Processing » à une version prête dans **TestFlight**.
 
-Un build refusé à ce moment l'est pour une raison écrite dans le courriel. Les
-deux plus probables ici : **icône d'application manquante** (décision 5 du § 0,
-Apple exige un 1024 × 1024), et **numéro de build déjà utilisé** — ce second cas
-n'arrive pas si l'archive passe par le script, qui le calcule.
+Un build refusé à ce moment l'est pour une raison écrite dans le courriel. Le
+cas le plus probable ici est **un numéro de build déjà utilisé** — et il
+n'arrive pas si l'archive passe par le script, qui le calcule. L'autre motif
+classique, **l'icône d'application manquante**, ne s'applique plus : le
+1024 × 1024 qu'Apple exige est dans le catalogue depuis l'ADR 0088, et la
+barrière `scripts/check-ios-icone.mjs` empêche qu'il en sorte.
 
 ### Étape 7 — Répondre aux questions de conformité à l'export
 
