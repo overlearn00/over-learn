@@ -13,6 +13,7 @@ import {
   FileText,
   FlaskConical,
   Globe,
+  GraduationCap,
   House,
   Image,
   Languages,
@@ -81,6 +82,10 @@ const ICONS = {
   lessons: BookOpen,
   themes: Tags,
   subjects: Shapes,
+  // Les niveaux scolaires : la toque des remises de diplôme. Pas une échelle
+  // ni un escalier — l'un et l'autre sont directionnels, et se retourneraient
+  // mal en arabe.
+  levels: GraduationCap,
   strings: Languages,
   legal: Scale,
   team: Users,

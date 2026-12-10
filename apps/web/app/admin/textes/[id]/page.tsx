@@ -21,7 +21,7 @@ import { getActiveSubjects } from '@/lib/content';
 import { noticeFrom } from '@/lib/form-state';
 import { getPage } from '@/lib/i18n';
 import { toLocalInput } from '@/lib/publish-at';
-import { getActiveLevels } from '@/lib/reference';
+import { getStaffLevels } from '@/lib/reference';
 import { listMedia, mediaAlt } from '@/lib/media';
 import { requireStaff } from '@/lib/staff';
 
@@ -66,7 +66,7 @@ export default async function EditTextPage({
     listAdminThemes(client),
     listMedia(client),
     getActiveSubjects(client, locale),
-    getActiveLevels(client, locale),
+    getStaffLevels(client, locale, t),
   ]);
 
   const heading = lineFor(text.title, lang);

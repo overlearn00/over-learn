@@ -3,7 +3,7 @@ import { AdminShell } from '@/components/admin-shell';
 import { Card, Field, FormStatus, Submit } from '@/components/ui';
 import { getPage } from '@/lib/i18n';
 import { findFamily } from '@/lib/pilotage';
-import { getActiveLevels } from '@/lib/reference';
+import { getStaffLevels } from '@/lib/reference';
 import { requireStaff } from '@/lib/staff';
 
 /**
@@ -41,7 +41,7 @@ export default async function AdminFamiliesPage({
 
   const [family, levels] = await Promise.all([
     email.length > 0 ? findFamily(client, email) : Promise.resolve(null),
-    getActiveLevels(client, locale),
+    getStaffLevels(client, locale, t),
   ]);
 
   const levelLabel = new Map(levels.map((level) => [level.value, level.label]));

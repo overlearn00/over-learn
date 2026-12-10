@@ -23,7 +23,7 @@ import {
 import { withFilters } from '@/lib/admin-urls';
 import { getActiveSubjects } from '@/lib/content';
 import { getPage } from '@/lib/i18n';
-import { getActiveLevels } from '@/lib/reference';
+import { getStaffLevels } from '@/lib/reference';
 import { requireStaff } from '@/lib/staff';
 
 /** Liste des leçons, tous statuts confondus. Même écran que les textes. */
@@ -50,7 +50,7 @@ export default async function AdminLessonsPage({
 
   const [subjects, levels, settings, lessons] = await Promise.all([
     getActiveSubjects(client, locale),
-    getActiveLevels(client, locale),
+    getStaffLevels(client, locale, t),
     getWorkflowSettings(client),
     listAdminLessons(client, { status, subjectCode, levelCode }),
   ]);

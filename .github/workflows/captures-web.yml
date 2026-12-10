@@ -1,0 +1,159 @@
+# LES CAPTURES DU WEB SE PRENNENT ICI, PARCE QU'ELLES DEMANDENT UNE BASE.
+#
+# POURQUOI CE FICHIER EXISTE. Une capture d'un écran d'administration n'est pas
+# une image d'une maquette : c'est la page rendue par Next.js, contre une base
+# Postgres portant les migrations et la semence, avec une session d'équipe qui a
+# franchi un second facteur. `pnpm screens` sait tout faire — à une condition :
+# `supabase start`, c'est-à-dire Docker.
+#
+# Sur le Mac d'Ibrahima (M4, 16 Go, disque régulièrement sous 25 Go), lancer la
+# pile Supabase locale est interdit par les règles du projet, et la machine est
+# partagée avec un autre projet. Une session de lot ne peut donc PAS produire
+# les captures que son brief exige. Le même raisonnement, et la même réponse,
+# que pour Android : le poste sort de l'équation (ADR 0086).
+#
+# CE WORKFLOW NE SE SUBIT PAS, IL SE DEMANDE. `workflow_dispatch` seul : il
+# monte une base, construit l'application et ouvre un navigateur — plusieurs
+# minutes facturées. Ni `push`, ni `pull_request` : le travail `e2e` de
+# `ci.yml` couvre déjà ce qui doit tourner à chaque PR.
+#
+# CE QU'IL NE FAIT PAS : il ne commite rien. Les images sortent en ARTEFACT, et
+# c'est voulu — « tout passe par une pull request, la documentation comprise ».
+# Une CI qui pousse sur une branche contourne cette règle sans rencontrer la
+# moindre barrière. On télécharge l'artefact, et on commite à la main, par PR.
+name: Captures web
+
+on:
+  workflow_dispatch:
+    inputs:
+      filtre:
+        description: 'Le fichier de captures à jouer (filtre Playwright)'
+        type: string
+        required: true
+        default: screens-n5
+      dossier:
+        description: 'Le dossier de docs/screens/ où le fichier écrit'
+        type: string
+        required: true
+        default: n5
+
+# Le jeton ne sert qu'à lire le dépôt : ce workflow n'écrit ni commit, ni
+# statut, ni check.
+permissions:
+  contents: read
+
+# Une exécution à la fois, et pas d'annulation automatique : une base locale
+# arrêtée au milieu laisse des conteneurs derrière elle.
+concurrency:
+  group: captures-web
+  cancel-in-progress: false
+
+jobs:
+  captures:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 12.16.1
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - uses: supabase/setup-cli@v3
+        with:
+          version: 3.0.0
+
+      - name: Base locale + migrations + seed
+        run: supabase start
+
+      # Les mêmes briques que le travail `e2e` de `ci.yml`, et pour les mêmes
+      # raisons : les clés viennent du CLI (les recopier les ferait diverger),
+      # et `next start` tourne en production, donc le secret de signature des
+      # cookies est obligatoire — jetable, régénéré à chaque exécution.
+      - name: Variables d'environnement locales
+        run: |
+          set -euo pipefail
+          eval "$(supabase status -o env | grep -E '^[A-Z_]+=')"
+          {
+            printf 'NEXT_PUBLIC_SUPABASE_URL=%s\n' "$API_URL"
+            printf 'NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=%s\n' "$PUBLISHABLE_KEY"
+            printf 'SUPABASE_SECRET_KEY=%s\n' "$SECRET_KEY"
+            printf 'OVERLEARN_APP_URL=http://127.0.0.1:3000\n'
+            printf 'OVERLEARN_COOKIE_SECRET=%s\n' "$(openssl rand -base64 48)"
+          } > apps/web/.env.local
+
+      - name: Navigateur de test
+        run: pnpm --filter @over-learn/web exec playwright install --with-deps chromium
+
+      - name: Build web
+        run: pnpm --filter @over-learn/web run build
+
+      # `docs/screens/<dossier>/` est VERSIONNÉ : la copie de travail du runner
+      # arrive donc avec les captures des passages précédents. Sans ce ménage,
+      # une capture supprimée du parcours resterait dans l'artefact, et on
+      # publierait une image que plus aucun code ne produit.
+      - name: Dossier de sortie, vidé
+        env:
+          DOSSIER: ${{ inputs.dossier }}
+        run: |
+          set -euo pipefail
+          case "$DOSSIER" in
+            */*|''|.|..) echo "::error::Nom de dossier refusé : $DOSSIER"; exit 1 ;;
+          esac
+          rm -rf "docs/screens/$DOSSIER"
+          mkdir -p "docs/screens/$DOSSIER"
+
+      - name: Captures
+        env:
+          FILTRE: ${{ inputs.filtre }}
+        run: |
+          set -euo pipefail
+          pnpm --filter @over-learn/web exec playwright test \
+            --config playwright.screens.config.ts "$FILTRE"
+
+      # Ce que l'artefact contient doit être exactement ce qu'on croit : des
+      # images. Un fichier d'un autre genre serait soit une trace, soit une
+      # fuite — dans les deux cas, on ne le publie pas sans l'avoir vu.
+      - name: Rien d'autre que des images
+        env:
+          DOSSIER: ${{ inputs.dossier }}
+        run: |
+          set -euo pipefail
+          dossier="docs/screens/$DOSSIER"
+          intrus="$(find "$dossier" -type f ! -name '*.png' -print)"
+          if [ -n "$intrus" ]; then
+            echo "::error::Des fichiers qui ne sont pas des captures :"
+            echo "$intrus"
+            exit 1
+          fi
+          nombre="$(find "$dossier" -type f -name '*.png' | wc -l | tr -d ' ')"
+          if [ "$nombre" -eq 0 ]; then
+            echo "::error::Aucune capture produite."
+            exit 1
+          fi
+          echo "$nombre capture(s), et rien d'autre."
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: captures-web-${{ inputs.dossier }}-execution-${{ github.run_id }}-${{ github.run_attempt }}
+          path: docs/screens/${{ inputs.dossier }}/*.png
+          retention-days: 7
+          if-no-files-found: error
+
+      - name: Rapport Playwright (en cas d'échec)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rapport-playwright-captures
+          path: apps/web/playwright-report
+          retention-days: 3
+
+      - name: Arrêt de la base
+        if: always()
+        run: supabase stop

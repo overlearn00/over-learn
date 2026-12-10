@@ -10,7 +10,7 @@ import {
 import { AdminShell } from '@/components/admin-shell';
 import { Card, Field, FormStatus, SelectField, Submit } from '@/components/ui';
 import { getPage } from '@/lib/i18n';
-import { getActiveLevels, getAppSettingInt } from '@/lib/reference';
+import { getAppSettingInt, getStaffLevels } from '@/lib/reference';
 import { getSimulationState, listTestFamilies, SECONDS_PER_DAY } from '@/lib/simulation';
 import { requireStaff } from '@/lib/staff';
 import { pageMetadata } from '@/lib/metadata';
@@ -97,7 +97,7 @@ export default async function AdminSimulationPage({
 
   const [families, levels] = await Promise.all([
     listTestFamilies(client),
-    getActiveLevels(client, locale),
+    getStaffLevels(client, locale, t),
   ]);
 
   const levelLabel = new Map(levels.map((level) => [level.value, level.label]));

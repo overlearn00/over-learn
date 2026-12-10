@@ -55,8 +55,26 @@ function label(byLang: Record<string, string> | null, locale: Locale, fallback: 
   return byLang?.[locale] ?? byLang?.[DEFAULT_LOCALE] ?? fallback;
 }
 
-export async function getCoverage(client: SupabaseClient, locale: Locale): Promise<Coverage> {
-  const { data, error } = await client.rpc('content_coverage');
+/**
+ * `includeClosed` : ajouter les niveaux FERMÉS à la grille.
+ *
+ * Le tableau de bord ne les veut pas — on y regarde ce qu'on sert aujourd'hui.
+ * L'écran qui ouvre et ferme les niveaux, lui, en a besoin : sans la case d'un
+ * niveau fermé, rien ne dit s'il a du contenu, donc personne ne peut décider
+ * de le rouvrir. Le comptage reste le MÊME, en base : un second comptage à
+ * côté aurait dérivé du premier.
+ *
+ * La RLS décide quand même : seuls `admin` et `editor` voient les lignes des
+ * niveaux fermés (`school_levels_write_staff` est `for all`).
+ */
+export async function getCoverage(
+  client: SupabaseClient,
+  locale: Locale,
+  includeClosed = false,
+): Promise<Coverage> {
+  const { data, error } = await client.rpc('content_coverage', {
+    p_include_closed: includeClosed,
+  });
 
   if (error) {
     return { levels: [], rows: [], gaps: 0, unavailable: true };

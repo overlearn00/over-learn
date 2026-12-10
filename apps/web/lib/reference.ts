@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@over-learn/db';
-import { DEFAULT_LOCALE, type Locale } from '@over-learn/i18n';
+import { DEFAULT_LOCALE, type Locale, type Translator } from '@over-learn/i18n';
 
 /**
  * Référentiels lus en base, jamais écrits dans le code : ouvrir ou fermer un
@@ -24,6 +24,93 @@ export async function getActiveLevels(
       label: label?.[locale] ?? label?.[DEFAULT_LOCALE] ?? row.code,
     };
   });
+}
+
+/**
+ * LES NIVEAUX TELS QUE L'ÉQUIPE DOIT LES VOIR : les fermés compris, marqués.
+ *
+ * Onze écrans d'administration filtrent par niveau avec la liste des niveaux
+ * ACTIFS. Si fermer la Cinquième la retirait de ces filtres, le contenu
+ * qu'Aïda y écrit deviendrait introuvable dans l'outil même qui sert à
+ * l'écrire — alors que le but de la fermeture est précisément de PRÉPARER
+ * l'ouverture. On prépare un niveau fermé ; on ne peut donc pas le cacher à
+ * qui le prépare.
+ *
+ * Ce n'est pas une entorse à la règle du dessus : la politique
+ * `school_levels_write_staff` est `for all`, donc `admin` et `editor` ont déjà
+ * le droit de LIRE les niveaux fermés — et eux seuls. Cette fonction ne
+ * contourne rien ; elle n'ajoute pas le filtre `is_active` que la RLS
+ * n'impose pas à l'équipe. Un compte `support` ou `tutor`, lui, ne verra que
+ * les niveaux actifs : c'est la RLS qui le décide, pas cette ligne.
+ *
+ * Le marquage passe par `ui_strings` (`admin.level.closedOption`) : un niveau
+ * fermé qui s'afficherait comme les autres ferait écrire du contenu pour un
+ * niveau qu'aucune famille ne voit, sans que rien ne le dise.
+ */
+export async function getStaffLevels(
+  client: SupabaseClient,
+  locale: Locale,
+  t: Translator,
+): Promise<{ value: string; label: string }[]> {
+  const { data } = await client
+    .from('school_levels')
+    .select('code, label, is_active')
+    .order('sort_order');
+
+  return (data ?? []).map((row) => {
+    const label = row.label as Record<string, string> | null;
+    const text = label?.[locale] ?? label?.[DEFAULT_LOCALE] ?? row.code;
+    return {
+      value: row.code,
+      label: row.is_active ? text : t('admin.level.closedOption', { label: text }),
+    };
+  });
+}
+
+/**
+ * LES NIVEAUX PROPOSÉS DANS LA FICHE D'UN ENFANT DÉJÀ INSCRIT.
+ *
+ * Le défaut que cette fonction existe pour empêcher, et il est grave : fermer
+ * la Seconde pendant qu'un enfant y est inscrit retirait SON niveau du menu de
+ * sa fiche. Le champ désignait alors un autre niveau que celui que la base
+ * contient, et un simple « Enregistrer » — par exemple après avoir corrigé le
+ * prénom — changeait le niveau de l'enfant sans que personne ne l'ait demandé.
+ *
+ * Le niveau de l'enfant reste donc dans la liste, à sa place dans l'ordre
+ * scolaire, et sélectionné. La lecture d'un niveau fermé par son parent est un
+ * droit posé en base (`school_levels_read_own_child`), pas une exception
+ * écrite ici : iOS et Android lisent la même chose par le même chemin.
+ *
+ * `closed` dit à l'écran d'expliquer la situation au parent. Sans phrase, un
+ * niveau qui n'existe plus ailleurs dans le produit n'aurait aucune raison
+ * d'apparaître ici.
+ */
+export async function getLevelsForChild(
+  client: SupabaseClient,
+  locale: Locale,
+  childLevelCode: string,
+): Promise<{ options: { value: string; label: string }[]; closed: boolean }> {
+  const { data } = await client
+    .from('school_levels')
+    .select('code, label, is_active')
+    .order('sort_order');
+
+  const rows = data ?? [];
+  // Un parent peut voir un niveau fermé qui est celui d'un AUTRE de ses
+  // enfants : il n'a pas à devenir un choix pour celui-ci. Seul le niveau de
+  // cet enfant survit à sa fermeture, dans sa propre fiche.
+  const kept = rows.filter((row) => row.is_active || row.code === childLevelCode);
+
+  return {
+    options: kept.map((row) => {
+      const label = row.label as Record<string, string> | null;
+      return {
+        value: row.code,
+        label: label?.[locale] ?? label?.[DEFAULT_LOCALE] ?? row.code,
+      };
+    }),
+    closed: kept.some((row) => row.code === childLevelCode && !row.is_active),
+  };
 }
 
 /**
