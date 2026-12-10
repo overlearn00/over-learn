@@ -45,6 +45,15 @@ import fr.overlearn.designtokens.OverLearnSpace
  * d'adresse, pas de photo : un champ qui n'existe pas ne se remplit pas « juste
  * pour voir ».
  *
+ * L'AVATAR EST SUR LES DEUX CARTES, ET IL ARRIVE AVEC ELLES (lot M). Il a
+ * longtemps manqué, et la raison était en base : `children_for_device()` ne
+ * rendait pas `children.avatar`, donc une carte qui l'aurait dessiné aurait eu
+ * un second appel à faire. Le lot J rend maintenant le CHOIX de l'enfant et la
+ * table des formes de ses pièces publiées dans la MÊME réponse. Le dessin est
+ * confié à [AvatarDeLaCarte], qui réemploie le dessinateur de l'éditeur
+ * d'avatar — voir `CarteDEnfant.kt` pour le repli et la décision
+ * d'accessibilité.
+ *
  * LA LIMITE DE PROFILS NE SE CALCULE PAS ICI. `peutAjouterUnEnfant` est un
  * champ rendu par `account_state()`, qu'un trigger tient (OL002). L'écran
  * cache le bouton quand le serveur dit non — et si un chemin l'atteignait
@@ -150,17 +159,28 @@ public fun QuiJoueEcran(
                     .clickable { onEnfantChoisi(enfant) }
                     .testTag(EtiquettesParent.enfant(enfant.id)),
             ) {
-                Column(
+                // L'AVATAR D'ABORD, LE PRÉNOM ENSUITE : c'est l'ordre du web et
+                // d'iOS, et c'est aussi l'ordre de lecture d'un enfant qui ne
+                // lit pas encore. Il reconnaît son portrait avant son prénom.
+                Row(
                     modifier = Modifier.padding(
                         horizontal = OverLearnSpace.cardPaddingInline,
                         vertical = OverLearnSpace.cardPaddingBlock,
                     ),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(OverLearnSpace.inlineSm),
                 ) {
-                    Text(text = enfant.prenom, style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        text = texte("child.home.level", mapOf("level" to enfant.niveau(langue))),
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
+                    AvatarDeLaCarte(enfant = enfant)
+                    Column {
+                        Text(text = enfant.prenom, style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            text = texte(
+                                "child.home.level",
+                                mapOf("level" to enfant.niveau(langue)),
+                            ),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
                 }
             }
         }
@@ -213,30 +233,45 @@ public fun EspaceParentEcran(
             style = MaterialTheme.typography.bodyLarge,
         )
         enfants.forEach { enfant ->
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag(EtiquettesParent.carteDeLEnfant(enfant.id)),
+            ) {
+                Row(
                     modifier = Modifier.padding(
                         horizontal = OverLearnSpace.cardPaddingInline,
                         vertical = OverLearnSpace.cardPaddingBlock,
                     ),
-                    verticalArrangement = Arrangement.spacedBy(OverLearnSpace.stackXs),
+                    horizontalArrangement = Arrangement.spacedBy(OverLearnSpace.inlineSm),
                 ) {
-                    Text(text = enfant.prenom, style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        text = enfant.niveau(langue),
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(OverLearnSpace.inlineSm)) {
-                        LienSecondaire(
-                            libelle = texte("common.edit"),
-                            onClick = { onModifier(enfant) },
-                            etiquetteDeTest = EtiquettesParent.modifierLEnfant(enfant.id),
+                    // L'avatar NE S'ALIGNE PAS sur le centre ici, contrairement
+                    // à « Qui joue ? » : la carte de l'espace parent porte deux
+                    // liens sous le niveau, donc elle est haute. Un portrait
+                    // centré verticalement flotterait à côté du vide.
+                    AvatarDeLaCarte(enfant = enfant)
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(OverLearnSpace.stackXs),
+                    ) {
+                        Text(text = enfant.prenom, style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            text = enfant.niveau(langue),
+                            style = MaterialTheme.typography.bodyMedium,
                         )
-                        LienSecondaire(
-                            libelle = texte("common.delete"),
-                            onClick = { onSupprimer(enfant) },
-                            etiquetteDeTest = EtiquettesParent.supprimerLEnfant(enfant.id),
-                        )
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(OverLearnSpace.inlineSm),
+                        ) {
+                            LienSecondaire(
+                                libelle = texte("common.edit"),
+                                onClick = { onModifier(enfant) },
+                                etiquetteDeTest = EtiquettesParent.modifierLEnfant(enfant.id),
+                            )
+                            LienSecondaire(
+                                libelle = texte("common.delete"),
+                                onClick = { onSupprimer(enfant) },
+                                etiquetteDeTest = EtiquettesParent.supprimerLEnfant(enfant.id),
+                            )
+                        }
                     }
                 }
             }

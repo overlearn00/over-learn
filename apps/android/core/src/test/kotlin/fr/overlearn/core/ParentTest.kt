@@ -1,6 +1,10 @@
 package fr.overlearn.core
 
 import fr.overlearn.core.api.ErrorKeys
+import fr.overlearn.core.enfant.AccessoireDAvatar
+import fr.overlearn.core.enfant.FormeDAvatar
+import fr.overlearn.core.enfant.FormeDeCheveux
+import fr.overlearn.core.enfant.StyleDeTenue
 import fr.overlearn.core.parent.CodeParental
 import fr.overlearn.core.parent.EtatDAcces
 import fr.overlearn.core.parent.EtatDuCodeParental
@@ -217,6 +221,196 @@ class ParentTest {
         assertEquals("cm1", enfant.niveau("fr"))
         assertEquals("", traduire(null, "fr"))
         assertEquals("repli", traduire(mapOf("en" to ""), "en", defaut = "repli"))
+    }
+
+    // ------------------------------------------------ l'avatar sur une carte
+
+    /**
+     * LES VECTEURS VIENNENT DU pgTAP DU LOT J, PAS D'UNE SUPPOSITION.
+     *
+     * `supabase/tests/J1_children_avatar.sql` sème Lina avec ses cinq pièces
+     * par `set_child_avatar`, puis fait retirer `fond-cercles` par l'éditrice.
+     * Chaque valeur ci-dessous est celle que ce fichier affirme, caractère pour
+     * caractère : `teint-4 -> skin-4`, `cheveux-longs-brun -> hair-long-t2`,
+     * `tenue-simple -> outfit-classique`, `lunettes -> acc-lunettes`.
+     *
+     * LA RAISON D'ÊTRE DE CE BLOC. Un écran Android a déjà été livré cassé avec
+     * des tests verts, parce que ses tests encodaient la forme SUPPOSÉE au lieu
+     * de celle que SQL rend. Le piège est ici que `avatar_shapes` est indexée
+     * par CLÉ DE PIÈCE et non par catégorie : un décodeur qui lirait
+     * `{"skin": "skin-4"}` compilerait, et ne dessinerait rien.
+     *
+     * `reading_preferences` est laissé dans le vecteur bien qu'il ne soit pas
+     * décodé : c'est ce que la fonction rend, et un vecteur qui l'omettrait ne
+     * vérifierait pas que l'inconnu reste inoffensif.
+     */
+    private val linaDeLaBase = """
+        {
+          "id": "00000000-0000-4000-8000-00000000bc01",
+          "first_name": "Lina",
+          "level_code": "ce2",
+          "level_label": {"fr": "CE2"},
+          "reading_preferences": {"font": "lexend", "size": "m"},
+          "avatar": {
+            "skin": "teint-4",
+            "hair": "cheveux-longs-brun",
+            "outfit": "tenue-simple",
+            "accessory": "lunettes",
+            "background": "fond-cercles"
+          },
+          "avatar_shapes": {
+            "teint-4": "skin-4",
+            "cheveux-longs-brun": "hair-long-t2",
+            "tenue-simple": "outfit-classique",
+            "lunettes": "acc-lunettes"
+          }
+        }
+    """.trimIndent()
+
+    @Test
+    fun `le couple avatar et formes se decode tel que la base le rend`() {
+        val enfant = json.decodeFromString(ProfilEnfant.serializer(), linaDeLaBase)
+
+        // 1. LE CHOIX, par catégorie.
+        assertEquals("teint-4", enfant.avatar?.skin)
+        assertEquals("cheveux-longs-brun", enfant.avatar?.hair)
+        assertEquals("tenue-simple", enfant.avatar?.outfit)
+        assertEquals("lunettes", enfant.avatar?.accessory)
+        assertEquals("fond-cercles", enfant.avatar?.background)
+
+        // 2. LA TABLE DES FORMES, par CLÉ DE PIÈCE. C'est le piège : les deux
+        // noms d'une même pièce diffèrent, et la catégorie n'y apparaît pas.
+        assertEquals("skin-4", enfant.formesADessiner["teint-4"])
+        assertEquals("hair-long-t2", enfant.formesADessiner["cheveux-longs-brun"])
+        assertEquals("outfit-classique", enfant.formesADessiner["tenue-simple"])
+        assertEquals("acc-lunettes", enfant.formesADessiner["lunettes"])
+        // Et la catégorie n'est PAS une clé de cette table.
+        assertNull(enfant.formesADessiner["skin"])
+        assertNull(enfant.formesADessiner["hair"])
+
+        // 3. LE CHEMIN COMPLET, celui que le dessinateur suit : catégorie ->
+        // clé de pièce -> clé de forme, puis la forme lue par `FormeDAvatar`.
+        assertEquals(4, FormeDAvatar.teint(enfant.formesADessiner[enfant.avatar?.skin]))
+        val coiffure = FormeDAvatar.cheveux(enfant.formesADessiner[enfant.avatar?.hair])
+        assertEquals(FormeDeCheveux.LONG, coiffure?.forme)
+        assertEquals(2, coiffure?.nuance)
+        assertEquals(
+            StyleDeTenue.CLASSIQUE,
+            FormeDAvatar.tenue(enfant.formesADessiner[enfant.avatar?.outfit]),
+        )
+        assertEquals(
+            AccessoireDAvatar.LUNETTES,
+            FormeDAvatar.accessoire(enfant.formesADessiner[enfant.avatar?.accessory]),
+        )
+
+        // 4. LE REPLI D'UNE PIÈCE RETIRÉE. `fond-cercles` est repassé en
+        // brouillon : la base le garde dans le CHOIX et le retire des FORMES.
+        // Le fond ne se dessine donc pas, et le reste de l'avatar s'affiche.
+        assertNull(enfant.formesADessiner["fond-cercles"])
+        assertNull(FormeDAvatar.fond(enfant.formesADessiner[enfant.avatar?.background]))
+    }
+
+    @Test
+    fun `un enfant sans avatar rend deux null, et ce n'est pas une erreur`() {
+        // Ce que J affirme de Noé : `jsonb_typeof` vaut `null` pour les DEUX
+        // clés. Un null JSON n'est pas une clé absente, et c'est bien le null
+        // explicite qu'on décode ici.
+        val noe = json.decodeFromString(
+            ProfilEnfant.serializer(),
+            """
+            {
+              "id": "00000000-0000-4000-8000-00000000bc02",
+              "first_name": "Noé",
+              "level_code": "cm1",
+              "level_label": {"fr": "CM1"},
+              "reading_preferences": {},
+              "avatar": null,
+              "avatar_shapes": null
+            }
+            """.trimIndent(),
+        )
+
+        assertNull(noe.avatar)
+        assertNull(noe.formesDeLAvatar)
+        // Le reste du profil arrive normalement : l'absence d'avatar n'abîme
+        // rien. C'est la carte qui choisira le rond.
+        assertEquals("Noé", noe.prenom)
+        assertEquals("CM1", noe.niveau("fr"))
+        assertTrue(noe.formesADessiner.isEmpty())
+    }
+
+    @Test
+    fun `un avatar dont aucune piece n'est plus publiee reste un avatar`() {
+        // L'ÉTAT QUE J DÉCRIT ET QU'IL FAUT DISTINGUER DU PRÉCÉDENT : l'enfant
+        // A composé quelque chose, mais plus rien de ce qu'il porte n'est
+        // publié. `jsonb_object_agg` ne rend alors aucune ligne, donc `null` —
+        // jamais `{}`.
+        //
+        // La carte ne doit PAS retomber sur le rond : le choix existe, et
+        // l'effacer de l'écran effacerait un fait. Le dessinateur reçoit une
+        // table vide et retombe sur ses défauts, comme sur le web et sur iOS.
+        val sacha = json.decodeFromString(
+            ProfilEnfant.serializer(),
+            """
+            {
+              "id": "00000000-0000-4000-8000-00000000bc04",
+              "first_name": "Sacha",
+              "level_code": "ce2",
+              "level_label": {"fr": "CE2"},
+              "avatar": {"skin": "teint-4", "background": "fond-cercles"},
+              "avatar_shapes": null
+            }
+            """.trimIndent(),
+        )
+
+        assertEquals("teint-4", sacha.avatar?.skin)
+        assertNull(sacha.formesDeLAvatar)
+        assertTrue(sacha.formesADessiner.isEmpty())
+        // Aucune forme à dessiner pour sa pièce : le dessinateur n'inventera
+        // rien, et c'est son défaut (teint 1) qui s'appliquera.
+        assertNull(FormeDAvatar.teint(sacha.formesADessiner[sacha.avatar?.skin]))
+    }
+
+    @Test
+    fun `une piece inconnue du client laisse un trou et ne casse rien`() {
+        // Aïda publie une pièce sans migration (ADR 0020) : sa clé de forme
+        // peut être une que cette version de l'application ne sait pas
+        // dessiner. La barrière `avatar-vocabulaire` le signale en CI, mais
+        // l'application installée, elle, doit tenir.
+        val enfant = json.decodeFromString(
+            ProfilEnfant.serializer(),
+            """
+            {
+              "id": "c9", "first_name": "Tao", "level_code": "6e",
+              "avatar": {"skin": "teint-neuf", "hair": "coupe-inedite"},
+              "avatar_shapes": {"teint-neuf": "skin-42", "coupe-inedite": "hair-mohawk"}
+            }
+            """.trimIndent(),
+        )
+
+        // La forme arrive bien, elle est juste hors du vocabulaire dessiné.
+        assertEquals("skin-42", enfant.formesADessiner["teint-neuf"])
+        assertFalse(FormeDAvatar.estDessinee("skin-42"))
+        assertFalse(FormeDAvatar.estDessinee("hair-mohawk"))
+        // Hors bornes et forme inconnue rendent `null` : un trou, pas une
+        // exception, et pas une tête transparente.
+        assertNull(FormeDAvatar.teint("skin-42"))
+        assertNull(FormeDAvatar.cheveux("hair-mohawk"))
+    }
+
+    @Test
+    fun `une reponse d'avant le lot J se decode encore`() {
+        // Les deux clés sont ABSENTES, et non nulles : c'est ce que rendaient
+        // `children_for_device()` et `child_for_device()` avant J, et c'est ce
+        // qu'une application installée reçoit si elle parle à un projet dont la
+        // migration n'est pas encore appliquée. Elle doit montrer le rond, pas
+        // refuser de décoder la liste des profils.
+        val avant = json.decodeFromString(
+            ProfilEnfant.serializer(),
+            """{"id": "c1", "first_name": "Lina", "level_code": "ce2"}""",
+        )
+        assertNull(avant.avatar)
+        assertNull(avant.formesDeLAvatar)
     }
 
     @Test
