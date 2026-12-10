@@ -33,6 +33,21 @@
 -- existe pour faire. L'exception est donc écrite ici, nommée et motivée, et
 -- non obtenue en ne regardant qu'une partie du corpus.
 --
+-- LA SORTIE EXPLICITE. La règle du projet est que `fr` est obligatoire et qu'un
+-- anglais manquant retombe sur le français : ces épreuves vont donc PLUS LOIN
+-- que la règle. Sans porte de sortie, elles forceraient quelqu'un à inventer un
+-- anglais pour passer au vert, et une traduction inventée pour satisfaire une
+-- barrière est pire qu'une absence : elle a l'air décidée. Une clé dont
+-- l'anglais attend Aïda entre donc avec la marque `[anglais en attente]` dans
+-- le `context` de sa ligne française — le champ destiné à la personne qui
+-- traduit, jamais affiché.
+--
+-- LA MARQUE VIT DANS LA BASE, et c'est le point : la barrière hors ligne lit la
+-- MÊME marque dans les migrations. Une sortie déclarée d'un seul côté laisserait
+-- l'une refuser ce que l'autre accepte. Et elle se referme toute seule —
+-- l'épreuve 3 fait échouer une clé qui porte la marque ALORS QUE son anglais
+-- existe, pour qu'une marque oubliée ne couvre pas cette clé pour toujours.
+--
 -- La même vérification tourne hors ligne dans `pnpm guards`
 -- (`scripts/check-i18n-en.mjs`), qui relit les migrations et la semence en une
 -- seconde sans Postgres. Ce n'est pas un doublon : celle-là attrape l'oubli
@@ -40,7 +55,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(7);
+select plan(8);
 
 -- ------------------------------------------------- aucune clé sans anglais
 select is(
@@ -49,6 +64,7 @@ select is(
       from public.ui_strings as fr
      where fr.lang = 'fr'
        and fr.key <> 'foundations.missingDemo'
+       and coalesce(fr.context, '') not like '%[anglais en attente]%'
        and not exists (
              select 1
                from public.ui_strings as en
@@ -57,7 +73,25 @@ select is(
            )
   ),
   '',
-  'Aucune clé d''interface n''est privée de son anglais'
+  'Aucune clé d''interface n''est privée de son anglais, hors marque explicite'
+);
+
+-- ------------------------------------------------- la marque se referme seule
+select is(
+  (
+    select coalesce(string_agg(fr.key, ', ' order by fr.key), '')
+      from public.ui_strings as fr
+     where fr.lang = 'fr'
+       and coalesce(fr.context, '') like '%[anglais en attente]%'
+       and exists (
+             select 1
+               from public.ui_strings as en
+              where en.key = fr.key
+                and en.lang = 'en'
+           )
+  ),
+  '',
+  'Aucune clé ne garde la marque « anglais en attente » après l''arrivée de son anglais'
 );
 
 -- -------------------------------------------------- aucune clé sans français

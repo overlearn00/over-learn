@@ -770,9 +770,13 @@ réparé est une décision écrite, avec sa raison — jamais un oubli silencieu
 4. **`record_avatar_reply` n'est appelée par personne**, ni sur le web ni sur
    iOS : vérifié en I5. Son absence côté iOS n'est donc **pas** un écart de
    parité, et l'écrire serait livrer une fonction que personne n'emploie.
-5. **Pas de message propre quand le réseau manque.** Une panne tombe sur
-   `error.generic`. La clé n'existe pas en base, et seule la base peut la créer
-   (`error.offline` proposée) : voir `depot-app-store.md`, § 5.
+5. **Pas de message propre quand le réseau manque.** ~~Une panne tombe sur
+   `error.generic`.~~ **Refermé côté iOS le 2026-12-10** : `error.offline` est
+   posée par la migration
+   `20261210020000_ui_strings_english_parity_and_offline.sql`, et l'écran
+   l'affiche sans changement de code. **Reste ouvert côté web** : personne ne
+   lit encore l'indicateur `degraded` de `packages/i18n/src/load.ts`, donc le
+   site sert le français embarqué sans le dire.
 
 ### Écarts refermés, et par quoi
 
@@ -981,6 +985,16 @@ bouton sans savoir ce qui était saisi. C'est un choix de périmètre, écrit da
 `ParentStore.isOffline`.
 
 ### Deux clés attendues, et une notion nouvelle dans la barrière
+
+> **Mise à jour du 2026-12-10 :** il n'en reste qu'UNE. `error.offline` est
+> posée par la migration
+> `20261210020000_ui_strings_english_parity_and_offline.sql`, en français et en
+> anglais, sur décision de la session de tête — le repli du site savait
+> survivre à une base injoignable, mais aucun texte ne pouvait le dire. La clé a
+> donc quitté `OverlearnErrorKeys.awaited` et `cles-dynamiques.json` : c'est
+> une clé ordinaire, rendue par le traducteur. La valeur posée est une valeur
+> INITIALE, qu'Aïda reformule depuis l'administration. Seule `common.retry`
+> reste attendue. Le paragraphe ci-dessous décrit l'état d'avant.
 
 `error.offline` et `common.retry` n'existent pas en base : c'est Aïda qui les
 pose depuis l'administration, et aucune session n'écrit dans `ui_strings`

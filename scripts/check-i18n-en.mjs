@@ -31,6 +31,27 @@
  * 1 099 dans les migrations) ; leur anglais est l'affaire de l'administration,
  * pas celle de la CI.
  *
+ * LA SORTIE EXPLICITE, ET POURQUOI ELLE EST OBLIGATOIRE. La règle du projet
+ * est que `fr` est obligatoire et qu'un anglais manquant retombe sur le
+ * français : cette barrière va donc PLUS LOIN que la règle. Sans porte de
+ * sortie, elle forcerait quelqu'un à inventer un anglais pour passer au vert —
+ * et une traduction inventée pour satisfaire une barrière est pire qu'une
+ * absence, parce qu'elle a l'air décidée. Une clé dont l'anglais attend Aïda
+ * entre donc avec une MARQUE, `[anglais en attente]`, écrite dans le
+ * `context` de sa ligne française.
+ *
+ * LA MARQUE VIT DANS LA BASE, pas dans ce script, et c'est le point. Les deux
+ * barrières lisent la MÊME marque : celle-ci dans les migrations, l'épreuve
+ * pgTAP dans la table. Une sortie déclarée ici seulement laisserait l'épreuve
+ * pgTAP refuser ce que ce script accepte — une porte qui n'ouvre que d'un
+ * côté n'est pas une porte. Elle est aussi visible là où la décision se
+ * prend : dans la ligne de la migration en relecture, et dans le champ que
+ * voit la personne qui traduit.
+ *
+ * ET ELLE SE REFERME TOUTE SEULE : une clé qui porte la marque ET un anglais
+ * fait ÉCHOUER la barrière. Une marque oubliée couvrirait la clé pour
+ * toujours.
+ *
  * Usage : node scripts/check-i18n-en.mjs [--json]
  */
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
@@ -55,6 +76,16 @@ const LANGUES_ATTENDUES = ['fr', 'en'];
  * l'air de dire. Toute autre clé sans anglais fait échouer ce script, y
  * compris dans la semence.
  */
+/**
+ * LA MARQUE QU'UNE CLÉ PORTE QUAND SON ANGLAIS N'EST PAS ENCORE TRANCHÉ.
+ *
+ * Écrite dans le `context` de la ligne française — un champ jamais affiché,
+ * destiné à la personne qui traduit, donc exactement le bon endroit pour lui
+ * dire « celle-ci attend une décision ». Reconnue à l'identique par
+ * `supabase/tests/N2_corpus_anglais.sql`.
+ */
+const MARQUE_ATTENTE = '[anglais en attente]';
+
 const SANS_ANGLAIS_VOULU = new Map([
   [
     'foundations.missingDemo',
@@ -190,14 +221,18 @@ const SUPPRESSION = /delete\s+from\s+public\.ui_strings([\s\S]*?);/gi;
 
 const corpus = new Map(); // clé → Set(langues)
 const origine = new Map(); // clé → fichier qui l'a posée la première fois
+const contexteFr = new Map(); // clé → `context` de sa ligne française
 const problemes = [];
 
-function pose(cle, langue, fichier) {
+function pose(cle, langue, fichier, contexte) {
   if (!corpus.has(cle)) {
     corpus.set(cle, new Set());
     origine.set(cle, fichier);
   }
   corpus.get(cle).add(langue);
+  // Le dernier `insert` gagne, comme dans la base : une migration plus récente
+  // qui repose la ligne porte le contexte qui compte.
+  if (langue === 'fr' && contexte !== undefined) contexteFr.set(cle, contexte);
 }
 
 function lis(fichier, etiquette) {
@@ -208,9 +243,9 @@ function lis(fichier, etiquette) {
   while ((m = INSERT.exec(sql)) !== null) {
     const reste = sql.slice(m.index + m[0].length);
     for (const tuple of tuples(reste)) {
-      const [cle, langue] = champs(tuple);
+      const [cle, langue, , contexte] = champs(tuple);
       if (!cle || !langue) continue;
-      pose(cle, langue, etiquette);
+      pose(cle, langue, etiquette, contexte);
     }
   }
 
@@ -234,6 +269,7 @@ function lis(fichier, etiquette) {
       if (rx.test(cle)) {
         corpus.delete(cle);
         origine.delete(cle);
+        contexteFr.delete(cle);
       }
     }
   }
@@ -248,11 +284,28 @@ if (existsSync(SEMENCE)) lis(SEMENCE, 'seed.sql');
 
 const manques = [];
 const tolerees = [];
+const enAttente = [];
 for (const [cle, langues] of [...corpus.entries()].sort(([a], [b]) => a.localeCompare(b))) {
+  const marquee = (contexteFr.get(cle) ?? '').includes(MARQUE_ATTENTE);
+
+  // La marque se referme toute seule : portée par une clé QUI A son anglais,
+  // elle ne couvre plus rien et doit disparaître.
+  if (marquee && langues.has('en')) {
+    problemes.push(
+      `${cle} porte « ${MARQUE_ATTENTE} » alors que son anglais existe (posée par ` +
+        `${origine.get(cle)}). Retirer la marque du contexte français dans une ` +
+        `nouvelle migration : une marque oubliée couvrirait cette clé pour toujours.`,
+    );
+  }
+
   for (const langue of LANGUES_ATTENDUES) {
     if (langues.has(langue)) continue;
     if (langue === 'en' && SANS_ANGLAIS_VOULU.has(cle)) {
       tolerees.push({ cle, raison: SANS_ANGLAIS_VOULU.get(cle) });
+      continue;
+    }
+    if (langue === 'en' && marquee) {
+      enAttente.push({ cle, fichier: origine.get(cle), contexte: contexteFr.get(cle) });
       continue;
     }
     manques.push({ cle, langue, fichier: origine.get(cle) });
@@ -276,6 +329,7 @@ if (process.argv.includes('--json')) {
         lignes: [...corpus.values()].reduce((n, l) => n + l.size, 0),
         manques,
         tolerees,
+        enAttente,
         problemes,
       },
       null,
@@ -288,7 +342,7 @@ const total = corpus.size;
 const lignes = [...corpus.values()].reduce((n, l) => n + l.size, 0);
 
 if (problemes.length > 0) {
-  console.error('BARRIÈRE i18n : le corpus n’est plus lisible par ce script.\n');
+  console.error('BARRIÈRE i18n : une marque ou une suppression ne dit plus ce qu’elle devrait.\n');
   for (const p of problemes) console.error(`  - ${p}`);
   process.exit(1);
 }
@@ -308,9 +362,21 @@ if (manques.length > 0) {
   process.exit(1);
 }
 
+// LES CLÉS EN ATTENTE SONT DITES À CHAQUE EXÉCUTION, et non comptées en
+// silence : une sortie qu'on ne voit pas finit par couvrir le corpus entier.
+if (enAttente.length > 0) {
+  console.log(
+    `i18n : ${enAttente.length} clé(s) dont l'anglais attend Aïda, marquée(s) ` +
+      `« ${MARQUE_ATTENTE} » :`,
+  );
+  for (const { cle, fichier } of enAttente) console.log(`  - ${cle} (posée par ${fichier})`);
+}
+
 console.log(
   `i18n : ${total} clés ui_strings, ${lignes} lignes, ${LANGUES_ATTENDUES.join(' + ')} au complet` +
     (tolerees.length > 0
-      ? ` (${tolerees.length} exception déclarée : ${tolerees.map((t) => t.cle).join(', ')}).`
-      : '.'),
+      ? ` (${tolerees.length} exception déclarée : ${tolerees.map((t) => t.cle).join(', ')}`
+      : '') +
+    (tolerees.length > 0 && enAttente.length > 0 ? ' ; ' : tolerees.length > 0 ? ').' : '') +
+    (enAttente.length > 0 ? `${enAttente.length} en attente d'Aïda).` : ''),
 );

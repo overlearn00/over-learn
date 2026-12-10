@@ -94,11 +94,14 @@ public enum OverlearnErrorKeys {
      fonctionné. Réessayez. » —, c'est-à-dire sur un texte qui invite à refaire ce qui vient
      d'échouer sans dire que le problème est ailleurs.
 
-     CETTE CLÉ N'EXISTE PAS ENCORE EN BASE, et aucun agent ne l'y écrit : c'est
-     Aïda qui la pose depuis l'administration. Le code la demande donc avec un
-     repli explicite (`Translator.callAsFunction(_:orElse:_:)`), et l'écran
-     affiche `error.generic` tant qu'elle manque — jamais une clé brute, jamais
-     un écran muet. Le jour où Aïda l'écrit, le texte change sans redéploiement.
+     CETTE CLÉ EXISTE EN BASE DEPUIS LE 2026-12-10 (migration
+     `20261210020000_ui_strings_english_parity_and_offline.sql`) : elle n'est
+     donc plus une clé attendue, et le traducteur ordinaire la rend. La valeur
+     posée est une valeur INITIALE — Aïda la reformule depuis l'administration,
+     sans migration et sans déploiement. Le texte du dépôt ne dit plus
+     « L'application n'arrive pas à joindre Internet » : la clé est partagée
+     avec le site, où cette phrase serait fausse, et elle paraît dans les deux
+     modes, où « vous » et « tu » seraient tous deux déplacés.
      */
     public static let offline = "error.offline"
 
@@ -129,7 +132,6 @@ public enum OverlearnErrorKeys {
      échoue, et l'inverse aussi.
      */
     public static let awaited: [String: String] = [
-        "error.offline": "error.generic",
         "common.retry": "site.sample.again",
     ]
 

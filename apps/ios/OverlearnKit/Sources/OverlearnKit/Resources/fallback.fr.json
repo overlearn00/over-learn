@@ -735,6 +735,7 @@
   "error.generic": "Quelque chose n'a pas fonctionné. Réessayez.",
   "error.lastAdmin": "Dernier administrateur : nommez son successeur avant de le retirer.",
   "error.notFound": "Cette page n'existe pas.",
+  "error.offline": "Pas de connexion pour l'instant.",
   "error.OL001": "Trop d'essais. Le code est bloqué pour quinze minutes.",
   "error.OL002": "Vous avez atteint le nombre maximal de profils enfants.",
   "error.OL003": "Votre accord est nécessaire avant de créer un profil enfant.",

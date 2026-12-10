@@ -144,10 +144,11 @@ struct OfflineDistinctionTests {
     /**
      LA CLÉ ATTENDUE NE LAISSE PAS L'ÉCRAN MUET — aujourd'hui comme demain.
 
-     Écrite pour tenir des DEUX côtés de l'événement : tant qu'Aïda n'a pas posé
-     `error.offline`, le texte servi est celui d'`error.generic` ; le jour où
-     elle la pose, c'est le sien. Dans les deux cas, ce n'est jamais la clé
-     brute, et jamais le vide.
+     Écrite pour tenir des DEUX côtés de l'événement : tant que la clé n'est pas
+     en base, le texte servi est celui de son repli ; le jour où elle y entre,
+     c'est le sien. Dans les deux cas, ce n'est jamais la clé brute, et jamais
+     le vide. `error.offline` a fait ce trajet le 2026-12-10 : elle est en base,
+     donc elle a quitté cette table — il n'en reste qu'une, `common.retry`.
      */
     @Test("chaque clé attendue a un repli qui EXISTE dans le corpus")
     func expectedKeysHaveFallback() {
@@ -157,7 +158,7 @@ struct OfflineDistinctionTests {
         for (clé, repli) in OverlearnErrorKeys.awaited {
             #expect(BundledFallback.french[repli] != nil, "repli absent pour \(clé) : \(repli)")
         }
-        #expect(OverlearnErrorKeys.awaited.count == 2)
+        #expect(OverlearnErrorKeys.awaited.count == 1)
     }
 
     @Test("une clé attendue ne sort JAMAIS brute ni vide à l'écran")
@@ -178,6 +179,13 @@ struct OfflineDistinctionTests {
     @Test("le repli d'une clé ORDINAIRE est elle-même : les écrans n'ont rien à savoir")
     func fallbackOfAnOrdinaryKey() {
         #expect(OverlearnErrorKeys.fallback(for: "error.forbidden") == "error.forbidden")
-        #expect(OverlearnErrorKeys.fallback(for: OverlearnErrorKeys.offline) == "error.generic")
+        // `error.offline` EST EN BASE depuis le 2026-12-10 : elle a quitté la
+        // table des clés attendues, elle est redevenue une clé ordinaire, et
+        // son repli est donc elle-même. Cette ligne tenait l'inverse jusque-là.
+        #expect(
+            OverlearnErrorKeys.fallback(for: OverlearnErrorKeys.offline)
+                == OverlearnErrorKeys.offline)
+        // Le contraste reste tenu, par la seule clé qui attend encore la base.
+        #expect(OverlearnErrorKeys.fallback(for: OverlearnErrorKeys.retry) == "site.sample.again")
     }
 }

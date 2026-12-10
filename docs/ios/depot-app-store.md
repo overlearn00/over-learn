@@ -74,7 +74,9 @@ c'est précisément ce qui la rend dangereuse. Les données des premières famil
 atterrissent là où les tests écrivent et effacent.
 
 Une sixième ligne, pour Aïda seule et sans rapport avec Apple : la clé
-`error.offline` manque dans `ui_strings` (§ 5).
+`error.offline` manque dans `ui_strings` (§ 5). **Posée le 2026-12-10** par la
+migration `20261210020000_ui_strings_english_parity_and_offline.sql`, en
+valeur initiale : Aïda la reformule depuis l'administration.
 
 ## 1. Ce que l'application dit d'elle-même, vérifié dans le code
 
@@ -251,13 +253,18 @@ dans `Config/Local.xcconfig`, qui n'est pas suivi par git.
 
 ## 5. Ce qui reste ouvert côté technique, et qui n'attend personne
 
-- **Pas de message « hors ligne » propre.** Une panne de réseau tombe
-  aujourd'hui sur `error.generic` (« Quelque chose n'a pas fonctionné.
-  Réessayez. ») : c'est vrai, mais ça ne dit pas à l'enfant de vérifier sa
-  connexion. La clé manque dans `ui_strings`, et seule la base peut l'ajouter —
-  donc Aïda l'écrit, le workflow de déploiement la publie, et l'application la
-  lira sans changement de code une fois la clé en place. Proposition de clé :
-  `error.offline`.
+- ~~**Pas de message « hors ligne » propre.**~~ **Refermé le 2026-12-10.** La
+  clé `error.offline` est posée par la migration
+  `20261210020000_ui_strings_english_parity_and_offline.sql`, en français
+  (« Pas de connexion pour l'instant. ») et en anglais (« No connection right
+  now. »). Ce sont des valeurs INITIALES : Aïda tranche le texte final depuis
+  l'administration, sans migration et sans déploiement. Le texte n'adresse
+  personne — la clé paraît en mode parent ET en mode enfant, où « vous » et
+  « tu » seraient tous deux déplacés ; une consigne adressée demanderait deux
+  clés, une par mode, et c'est une décision de produit. L'application l'affiche
+  sans changement de code, et la clé a quitté `OverlearnErrorKeys.awaited`.
+  **Il reste à l'afficher sur le site** : personne ne lit encore l'indicateur
+  `degraded` de `packages/i18n/src/load.ts`.
 - **Pas de barre d'onglets.** Le web a quatre onglets ; iOS navigue par l'accueil
   (`docs/ios/parite.md`, ligne 454). Écart assumé, écrit là-bas.
 - **`children_for_device` ne rend pas l'avatar** : les cartes de l'espace parent
