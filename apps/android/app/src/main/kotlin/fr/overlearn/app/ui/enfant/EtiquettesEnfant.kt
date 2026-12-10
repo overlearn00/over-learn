@@ -30,6 +30,13 @@ public object EtiquettesEnfant {
     public fun matiere(code: String): String = "enfant.matiere.$code"
     public fun offre(code: String): String = "enfant.offre.$code"
 
+    /**
+     * UNE MATIÈRE SANS EXERCICE MONTRABLE, par son code. La carte existe —
+     * cacher l'anglais ferait croire que l'anglais n'est pas dans le produit —
+     * et c'est sa PHRASE qui dit le vide.
+     */
+    public fun offreVide(code: String): String = "enfant.offre.$code.vide"
+
     public const val AIDE: String = "enfant.aide"
     public const val AIDE_FERMER: String = "enfant.aide.fermer"
 
@@ -221,6 +228,17 @@ public object EtiquettesEnfant {
     public const val BADGES: String = "badges"
     public const val BADGES_FERMER: String = "badges.fermer"
     public const val BADGES_VIDE: String = "badges.vide"
+
+    /**
+     * LES VIDES QUI SE NOMMENT ONT CHACUN LEUR ÉTIQUETTE (lot A11).
+     *
+     * Deux captures de vides différents se ressemblent beaucoup — un rail sans
+     * badge et une galerie sans badge sont deux phrases grises sur un fond
+     * chaud. La recette doit pouvoir les distinguer par le CONTENU de l'arbre
+     * et non par le poids d'une image, et c'est ce que ces étiquettes donnent.
+     */
+    public const val BADGES_RAIL_VIDE: String = "badges.rail.vide"
+    public const val CARTE_DU_JOUR_VIDE: String = "enfant.duJour.vide"
     public const val BADGES_COMPTE: String = "badges.compte"
     public fun badge(code: String): String = "badges.badge.$code"
 

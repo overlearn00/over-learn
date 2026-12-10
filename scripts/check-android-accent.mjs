@@ -61,6 +61,20 @@ const SANS_ACCENT = [
       ' désignerait un geste principal inexistant — et le seul candidat, « Retour »,' +
       " mettrait l'accent sur la SORTIE d'un écran.",
   },
+  {
+    chemin: 'apps/android/app/src/main/kotlin/fr/overlearn/app/ui/enfant/BadgesEcran.kt',
+    pourquoi:
+      'La galerie des badges SE REGARDE : elle ne fait rien avancer, ni garnie, ni' +
+      " vide. Le lot A11 y a posé un état vide — « Aucun badge pour l'instant. Le" +
+      " premier arrive vite. » — et s'est posé la question du corail, parce qu'un" +
+      ' état vide propose souvent une sortie. La réponse est non, pour deux raisons :' +
+      " la sortie d'un écran n'est pas un geste qui fait avancer, et le vide de cet" +
+      " écran ne se règle par AUCUN geste de l'enfant — il tient à ce qu'Aïda a" +
+      " publié. Un bouton corail y promettrait une action qui n'existe pas." +
+      " L'écran de progression est le contre-exemple utile : son vide — « Rien" +
+      ' encore. Fais un exercice, et ça se remplira. » — SE règle par un geste, et' +
+      " c'est « S'entraîner » qui porte l'accent.",
+  },
 ];
 
 const fautes = [];

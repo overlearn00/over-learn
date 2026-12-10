@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -16,9 +17,13 @@ import androidx.compose.ui.platform.testTag
 import fr.overlearn.app.i18n.texte
 import fr.overlearn.app.ui.composants.CadreDEcran
 import fr.overlearn.app.ui.composants.Encart
+import fr.overlearn.app.ui.composants.EtatVide
 import fr.overlearn.app.ui.composants.LienSecondaire
 import fr.overlearn.app.ui.theme.LocalPalette
 import fr.overlearn.core.enfant.BadgeDeLEnfant
+import fr.overlearn.core.vides.EtatDuContenu
+import fr.overlearn.core.vides.VideNomme
+import fr.overlearn.core.vides.etatDuContenu
 import fr.overlearn.designtokens.OverLearnSize
 import fr.overlearn.designtokens.OverLearnSpace
 
@@ -53,30 +58,50 @@ public fun BadgesEcran(
             )
         },
     ) {
-        etat.cleDErreur?.let { Encart(texte(it), etiquetteDeTest = EtiquettesEnfant.ERREUR) }
+        /*
+          TROIS ÉTATS, ET ILS NE DISENT PAS LA MÊME CHOSE (lot A11).
 
-        if (etat.badges.isEmpty()) {
-            Text(
-                text = texte("badges.empty"),
-                style = MaterialTheme.typography.bodyLarge,
-                modifier = Modifier.testTag(EtiquettesEnfant.BADGES_VIDE),
-            )
+          L'ÉCHEC d'abord, parce qu'il est le seul à exclure les deux autres :
+          sans réponse, on ne sait pas s'il y a des badges. Puis le CHARGEMENT,
+          un voyant et rien d'autre. Puis le VIDE, qui se nomme.
+
+          L'ORDRE EST LA CORRECTION. Avant ce lot, cet écran écrivait « Aucun
+          badge pour l'instant. Le premier arrive vite. » dès que la liste était
+          vide — c'est-à-dire AUSSI pendant le chargement, et aussi après un
+          refus. Un enfant qui en avait cinq lisait qu'il n'en avait aucun.
+        */
+        val refus = etat.cleDErreur
+        if (refus != null) {
+            Encart(texte(refus), etiquetteDeTest = EtiquettesEnfant.ERREUR)
             return@CadreDEcran
         }
 
-        Text(
-            text = texte(
-                "badges.count",
-                mapOf(
-                    "earned" to etat.badgesGagnes.size,
-                    "total" to etat.badges.size,
-                ),
-            ),
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.testTag(EtiquettesEnfant.BADGES_COMPTE),
-        )
+        when (etatDuContenu(lu = etat.badgesLus, garni = etat.badges.isNotEmpty())) {
+            EtatDuContenu.CHARGEMENT -> CircularProgressIndicator(
+                modifier = Modifier.testTag(EtiquettesEnfant.CHARGEMENT),
+            )
 
-        etat.badges.forEach { CarteDeBadge(it) }
+            EtatDuContenu.VIDE -> EtatVide(
+                vide = VideNomme.BADGES_GALERIE,
+                etiquetteDeTest = EtiquettesEnfant.BADGES_VIDE,
+            )
+
+            EtatDuContenu.GARNI -> {
+                Text(
+                    text = texte(
+                        "badges.count",
+                        mapOf(
+                            "earned" to etat.badgesGagnes.size,
+                            "total" to etat.badges.size,
+                        ),
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.testTag(EtiquettesEnfant.BADGES_COMPTE),
+                )
+
+                etat.badges.forEach { CarteDeBadge(it) }
+            }
+        }
     }
 }
 

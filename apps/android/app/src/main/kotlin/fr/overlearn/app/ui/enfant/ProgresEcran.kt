@@ -26,6 +26,8 @@ import fr.overlearn.app.i18n.texte
 import fr.overlearn.app.ui.composants.BoutonPrincipal
 import fr.overlearn.app.ui.composants.CadreDEcran
 import fr.overlearn.app.ui.composants.Encart
+import fr.overlearn.app.ui.composants.EtatVide
+import fr.overlearn.core.vides.VideNomme
 import fr.overlearn.app.ui.composants.LienSecondaire
 import fr.overlearn.app.ui.theme.LocalPalette
 import fr.overlearn.core.enfant.BadgeDeLEnfant
@@ -102,10 +104,15 @@ public fun ProgresEcran(
                 modifier = Modifier.testTag(EtiquettesEnfant.CHARGEMENT),
             )
 
-            chiffres.questionsCommencees == 0 -> Text(
-                text = texte("progress.empty"),
-                style = MaterialTheme.typography.bodyLarge,
-                modifier = Modifier.testTag(EtiquettesEnfant.PROGRES_VIDE),
+            /*
+              RIEN ENCORE, ET LA SORTIE EST DÉJÀ LÀ. Le vide ne porte aucun
+              accent : « S'entraîner » en bas de l'écran EST le geste qui fait
+              avancer, et c'est lui qui a le corail. Un second accent sur la
+              phrase du vide mettrait les deux au même rang.
+            */
+            chiffres.questionsCommencees == 0 -> EtatVide(
+                vide = VideNomme.PROGRES,
+                etiquetteDeTest = EtiquettesEnfant.PROGRES_VIDE,
             )
 
             else -> {

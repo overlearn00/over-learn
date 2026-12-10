@@ -30,10 +30,12 @@ import fr.overlearn.app.ui.composants.BoutonPrincipal
 import fr.overlearn.app.ui.composants.CadreDEcran
 import fr.overlearn.app.ui.composants.ChampDeTexte
 import fr.overlearn.app.ui.composants.Encart
+import fr.overlearn.app.ui.composants.EtatVide
 import fr.overlearn.app.ui.composants.LienSecondaire
 import fr.overlearn.core.parent.EtatDuCompte
 import fr.overlearn.core.parent.NiveauScolaire
 import fr.overlearn.core.parent.ProfilEnfant
+import fr.overlearn.core.vides.VideNomme
 import fr.overlearn.designtokens.OverLearnSize
 import fr.overlearn.designtokens.OverLearnSpace
 
@@ -164,8 +166,27 @@ public fun QuiJoueEcran(
                 }
             }
         }
+        /*
+          AUCUN PROFIL — ET POURTANT CET ÉCRAN EST ATTEIGNABLE (lot A11).
+
+          `RouteParent.depuis` envoie un compte sans enfant vers « Ajouter un
+          premier enfant », donc ce vide n'est pas celui du premier jour. Il
+          arrive quand les DEUX LECTURES SE CONTREDISENT : `account_state` dit
+          `children_count > 0` et `children_for_device` ne rend aucune ligne
+          — un profil supprimé depuis un autre appareil, le temps d'un
+          rechargement. L'écran disait alors « Aucun profil pour l'instant. »
+          sans titre, et le web comme iOS posent les DEUX : un titre qui nomme
+          la situation, une phrase qui la raconte.
+
+          LA PHRASE N'EST PAS CELLE DE L'ESPACE PARENT, et c'est le couple
+          d'iOS (`ChildrenViews`) : ici l'adulte n'ajoute pas de profil, il
+          passe par l'espace parent. Constater, donc, au lieu de demander.
+        */
         if (enfants.isEmpty()) {
-            Text(text = texte("children.empty"), style = MaterialTheme.typography.bodyLarge)
+            EtatVide(
+                vide = VideNomme.QUI_JOUE_SANS_ENFANT,
+                etiquetteDeTest = EtiquettesParent.QUI_JOUE_SANS_ENFANT,
+            )
         }
         BoutonPrincipal(
             libelle = texte("nav.parentArea"),
@@ -212,6 +233,27 @@ public fun EspaceParentEcran(
             ),
             style = MaterialTheme.typography.bodyLarge,
         )
+        /*
+          AUCUN PROFIL : UN TITRE ET UNE PHRASE, PAS UNE PAGE BLANCHE (lot A11).
+
+          Cet écran ne disait RIEN quand la liste était vide : le parent lisait
+          « 0 profil sur 3 possibles », puis un blanc, puis « Ajouter un profil
+          enfant ». Le compteur et la liste viennent de deux lectures
+          différentes (`account_state` et `children_for_device`), donc ils
+          peuvent se contredire — et le blanc ressemblait alors à un
+          chargement sans fin.
+
+          LA SORTIE EST LE BOUTON CORAIL JUSTE EN DESSOUS, pas un second accent
+          posé dans le vide : c'est exactement ce que fait le web
+          (`EmptyState` avec `action`), et c'est pourquoi `EtatVide` n'a pas
+          de bouton à lui.
+        */
+        if (enfants.isEmpty()) {
+            EtatVide(
+                vide = VideNomme.ESPACE_PARENT_SANS_ENFANT,
+                etiquetteDeTest = EtiquettesParent.ESPACE_SANS_ENFANT,
+            )
+        }
         enfants.forEach { enfant ->
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(

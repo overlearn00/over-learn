@@ -21,10 +21,14 @@ import fr.overlearn.app.i18n.texte
 import fr.overlearn.app.ui.composants.BoutonPrincipal
 import fr.overlearn.app.ui.composants.CadreDEcran
 import fr.overlearn.app.ui.composants.Encart
+import fr.overlearn.app.ui.composants.EtatVide
 import fr.overlearn.app.ui.composants.LienSecondaire
 import fr.overlearn.core.enfant.ExerciceDuJour
 import fr.overlearn.app.ui.theme.LocalPalette
 import fr.overlearn.core.enfant.Matiere
+import fr.overlearn.core.vides.EtatDuContenu
+import fr.overlearn.core.vides.VideNomme
+import fr.overlearn.core.vides.etatDuContenu
 import fr.overlearn.designtokens.OverLearnComponent
 import fr.overlearn.designtokens.OverLearnSize
 import fr.overlearn.designtokens.OverLearnSpace
@@ -170,10 +174,12 @@ public fun AccueilEnfantEcran(
             modifier = Modifier.testTag(EtiquettesEnfant.ACCUEIL_REPRENDRE),
         )
         if (etat.aReprendre.isEmpty()) {
-            Text(
-                text = texte("child.home.resume.empty"),
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.testTag(EtiquettesEnfant.ACCUEIL_REPRENDRE_VIDE),
+            // UN VIDE « PAS ENCORE », et non « rien de publié » : les cours
+            // existent, l'enfant n'en a simplement ouvert aucun. La phrase le
+            // dit en tutoyant, et elle invite.
+            EtatVide(
+                vide = VideNomme.ACCUEIL_REPRENDRE,
+                etiquetteDeTest = EtiquettesEnfant.ACCUEIL_REPRENDRE_VIDE,
             )
         } else {
             etat.aReprendre.forEach { entree ->
@@ -307,9 +313,15 @@ private fun CarteDuJour(
             when {
                 duJour == null -> Unit
 
-                !duJour.disponible -> Text(
-                    text = texte("child.home.daily.empty"),
-                    style = MaterialTheme.typography.bodyLarge,
+                /*
+                  RIEN DE PUBLIÉ POUR CE NIVEAU AUJOURD'HUI — et ce n'est pas
+                  le même vide que « tu as déjà fait ta série » juste en
+                  dessous. L'un dit qu'Aïda n'a pas encore publié, l'autre que
+                  l'enfant a fini pour aujourd'hui. Deux vides, deux phrases.
+                */
+                !duJour.disponible -> EtatVide(
+                    vide = VideNomme.ACCUEIL_DU_JOUR,
+                    etiquetteDeTest = EtiquettesEnfant.CARTE_DU_JOUR_VIDE,
                 )
 
                 duJour.faitAujourdHui -> {
@@ -458,13 +470,43 @@ private fun BandeDAvatar(
                 PastilleDeSerieDAccueil(etat.serie)
             }
 
-            if (etat.badges.isNotEmpty()) {
-                etat.badges.take(3).forEach { PastilleDeBadge(it) }
-                LienSecondaire(
-                    libelle = texte("badges.see.all"),
-                    onClick = onBadges,
-                    etiquetteDeTest = EtiquettesEnfant.BADGES_OUVRIR,
-                )
+            /*
+              LE RAIL, ET SON VIDE QUI SE NOMME (lot A11).
+
+              Avant, le rail entier s'effaçait quand la base ne publiait aucun
+              badge — et avec lui « Voir tous les badges », le seul chemin vers
+              la galerie. L'enfant ne voyait rien et n'avait rien à toucher :
+              un vide muet, qui ressemble à un chargement sans fin.
+
+              LE VIDE N'EST DIT QU'APRÈS LA RÉPONSE. Tant que
+              `student_badges` n'a pas répondu, le rail se TAIT — ni voyant ni
+              phrase : c'est une bande à l'intérieur d'un écran garni, et un
+              voyant de plus sur l'accueil ne dirait rien à personne. C'est le
+              choix d'iOS (`badgesWereRead` dans `ChildHomeView`).
+            */
+            when (etatDuContenu(lu = etat.badgesLus, garni = etat.badges.isNotEmpty())) {
+                EtatDuContenu.CHARGEMENT -> Unit
+
+                EtatDuContenu.VIDE -> {
+                    EtatVide(
+                        vide = VideNomme.BADGES_RAIL,
+                        etiquetteDeTest = EtiquettesEnfant.BADGES_RAIL_VIDE,
+                    )
+                    LienSecondaire(
+                        libelle = texte("badges.see.all"),
+                        onClick = onBadges,
+                        etiquetteDeTest = EtiquettesEnfant.BADGES_OUVRIR,
+                    )
+                }
+
+                EtatDuContenu.GARNI -> {
+                    etat.badges.take(3).forEach { PastilleDeBadge(it) }
+                    LienSecondaire(
+                        libelle = texte("badges.see.all"),
+                        onClick = onBadges,
+                        etiquetteDeTest = EtiquettesEnfant.BADGES_OUVRIR,
+                    )
+                }
             }
         }
     }
