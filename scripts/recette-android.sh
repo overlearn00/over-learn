@@ -323,6 +323,51 @@ degeler_la_barre_du_systeme() {
   esac
 }
 
+# ---------------------------------------------------------------------------
+# C1 — LE MOTEUR VOCAL, RETIRÉ PUIS RENDU
+#
+# LE CAS « AUCUNE VOIX INSTALLÉE » NE S'OBSERVE QU'EN RETIRANT LE MOTEUR.
+# Aucun test ne peut le couvrir : la CI Android tourne sans émulateur (ADR
+# 0074), et sur l'appareil le moteur est toujours là. C'est donc la recette qui
+# le retire, le temps d'une capture, et qui le REND.
+#
+# CETTE FONCTION VIT AVANT `nettoyer`, POUR LA MÊME RAISON QUE
+# `degeler_la_barre_du_systeme` : bash exécute les définitions dans l'ordre, et
+# une sortie précoce déclencherait le nettoyage alors que la fonction n'existe
+# pas encore. Le moteur resterait alors désactivé sur l'appareil — pour toutes
+# les sessions suivantes, et pour l'autre projet qui partage cette machine.
+paquet_de_la_voix='com.google.android.tts'
+voix_retiree='non'
+
+reactiver_la_voix() {
+  [ "${voix_retiree:-non}" = 'oui' ] || return 0
+  [ -n "${appareil:-}" ] || return 0
+  command adb -s "$appareil" shell pm enable "$paquet_de_la_voix" >/dev/null 2>&1 || true
+  voix_retiree='non'
+  echo "  moteur vocal « $paquet_de_la_voix » rendu à l'appareil."
+}
+
+# LE RÉGLAGE DE TAILLE DE TEXTE, RENDU LUI AUSSI. Un `font_scale` à 2 laissé
+# derrière nous ferait croire au prochain passage que l'application déborde.
+echelle_avant=''
+echelle_posee='non'
+
+rendre_l_echelle_de_texte() {
+  [ "${echelle_posee:-non}" = 'oui' ] || return 0
+  [ -n "${appareil:-}" ] || return 0
+  case "${echelle_avant:-}" in
+    '' | null)
+      command adb -s "$appareil" shell settings delete system font_scale >/dev/null 2>&1 || true
+      ;;
+    *)
+      command adb -s "$appareil" shell settings put system font_scale "$echelle_avant" \
+        >/dev/null 2>&1 || true
+      ;;
+  esac
+  echelle_posee='non'
+  echo '  taille de texte rendue à sa valeur d'"'"'avant.'
+}
+
 nettoyer() {
   local etat=$?
   trap - EXIT INT TERM HUP
@@ -331,6 +376,8 @@ nettoyer() {
   # ligne, l'émulateur resterait figé à 9:41 pour toutes les sessions suivantes.
   degeler_la_barre_du_systeme
   rm -f "$empreintes"
+  reactiver_la_voix
+  rendre_l_echelle_de_texte
 
   echo ''
   echo 'Effacement du compte éphémère…'
@@ -722,6 +769,345 @@ attendre_la_fin_du_chargement() {
     sleep 1
   done
   echo '  (l'"'"'écran charge encore : la capture risque de montrer la roue.)' >&2
+}
+
+# ---------------------------------------------------------------------------
+# C1 — CE QUE LA VOIX FAIT VRAIMENT, LU AU SERVICE AUDIO
+#
+# UNE CAPTURE NE DIT PAS SI LA VOIX S'EST TUE. Un écran quitté pendant qu'elle
+# parle a exactement la même image selon qu'elle s'arrête ou qu'elle continue
+# dans la poche — et c'est précisément ce qu'on vient vérifier. On demande donc
+# au service audio, qui le sait :
+#
+#   - LA PILE DE FOCUS nomme l'application qui tient le focus audio. Elle est
+#     vide au repos : `VoixDuTelephone` prend le focus avant de parler et le
+#     rend dès que plus rien ne parle.
+#   - LES LECTEURS `state:started` disent qu'un flux sort réellement. Le nôtre
+#     porte `USAGE_ASSISTANCE_ACCESSIBILITY` — de l'accessibilité et non du
+#     média, ce qui le distingue de tout le reste de l'appareil.
+#
+# Les deux sont écrits dans un relevé versionné à côté des captures : une
+# mesure qu'on ne peut pas relire n'est pas une preuve, et une commande qui
+# attend ne mesure pas (ADR 0078).
+releve="$captures/c1-releve.txt"
+relire_vu='non'
+sans_relire_vu='non'
+
+noter() {
+  mkdir -p "$captures"
+  printf '%s\n' "$1" >> "$releve"
+  echo "  $1"
+}
+
+pile_de_focus() {
+  adb shell dumpsys audio 2>/dev/null | tr -d '\r' |
+    sed -n '/Audio Focus stack entries/,/No external focus policy/p' |
+    sed '1d;$d' | grep -v '^[[:space:]]*$' || true
+}
+
+flux_d_accessibilite() {
+  adb shell dumpsys audio 2>/dev/null | tr -d '\r' |
+    sed -n '/players:/,/^[[:space:]]*$/p' |
+    grep 'state:started' | grep -c 'USAGE_ASSISTANCE_ACCESSIBILITY' || true
+}
+
+# L'ÉTAT DE LA VOIX, EN UNE LIGNE DE RELEVÉ — et la valeur rendue est le nombre
+# de flux d'accessibilité en cours, pour que l'appelant puisse en conclure.
+etat_de_la_voix() {
+  local parle focus
+  parle="$(flux_d_accessibilite)"
+  focus="$(pile_de_focus | grep -c "$paquet" || true)"
+  noter "$1 — flux d'accessibilité en cours : $parle · focus tenu par l'application : $focus"
+  printf '%s\n' "$parle"
+}
+
+# ---------------------------------------------------------------------------
+# C1 — « RELIRE LE TEXTE » (A9), SUR UNE QUESTION PUIS SUR UNE AUTRE
+#
+# L'ABSENCE EST LA PREUVE, ET ELLE NE SE PHOTOGRAPHIE PAS TOUTE SEULE. Un
+# bouton absent d'une image peut l'être parce qu'il a été rogné, parce que
+# l'écran défilait, ou parce qu'il n'existe pas. Le vidage d'UiAutomator est la
+# seule source qui distingue « pas là » de « pas visible » : on relève donc le
+# constat dans le texte, et la capture se lit à côté de lui.
+#
+# APPELÉE SUR CHAQUE QUESTION RENCONTRÉE, et chaque cas n'est pris qu'une fois :
+# la Recette ne garantit pas qu'une même série porte les deux.
+c1_relire_sur_la_question() {
+  [ "$lot" = c1 ] || return 0
+  if centre_de 'serie.relire' >/dev/null 2>&1; then
+    [ "$relire_vu" = 'non' ] || return 0
+    noter 'question AVEC texte : « Relire le texte » est posé par la question.'
+    capturer_les_deux 'serie-avec-relire'
+    taper_sur 'serie.relire'
+    if ! centre_de 'lecture.texte' >/dev/null; then
+      capturer "$lot-echec-relecture"
+      echo "« Relire le texte » n'ouvre pas le texte." >&2
+      return 1
+    fi
+    # LA SORTIE N'EST PAS CELLE DU LECTEUR ORDINAIRE : « Revenir aux questions »
+    # ramène à la question, là où « Fermer » ramène à la bibliothèque. Deux
+    # étiquettes pour deux sorties, et c'est celle-ci qu'on exige ici.
+    if ! centre_de 'lecture.retourAuxQuestions' >/dev/null; then
+      capturer "$lot-echec-sortie-relecture"
+      echo "La relecture ne propose pas de revenir aux questions." >&2
+      return 1
+    fi
+    capturer_les_deux 'relecture-depuis-serie'
+
+    # LA VOIX EST BRANCHÉE DANS LA RELECTURE, ET ELLE SE TAIT AU RETOUR.
+    # Ni l'une ni l'autre ne se voit sur une image : on les mesure.
+    if centre_de 'lecture.voix' >/dev/null 2>&1; then
+      taper_sur 'lecture.voix'
+      sleep 2
+      capturer "$lot-relecture-voix-clair"
+      etat_de_la_voix 'la voix parle dans la relecture ouverte depuis la série' >/dev/null
+      taper_sur 'lecture.retourAuxQuestions'
+      sleep 3
+      etat_de_la_voix 'retour aux questions, la voix devait se taire' >/dev/null
+    else
+      noter 'la relecture n'"'"'offre aucun bouton « Écouter » (voir le relevé du moteur).'
+      taper_sur 'lecture.retourAuxQuestions'
+    fi
+
+    if ! centre_de 'serie.consigne' >/dev/null; then
+      capturer "$lot-echec-retour-question"
+      echo "Le retour depuis la relecture n'a pas ramené à la question." >&2
+      return 1
+    fi
+    # LE RETOUR NE COÛTE RIEN : la question est toujours posée, et aucune
+    # réponse n'a été consommée. Un essai perdu pour avoir relu serait une
+    # punition, et c'est ce que cette capture montre ne pas arriver.
+    capturer_les_deux 'retour-a-la-question'
+    relire_vu='oui'
+  else
+    [ "$sans_relire_vu" = 'non' ] || return 0
+    noter 'question SANS texte : « Relire le texte » est ABSENT du vidage, et c'"'"'est juste.'
+    capturer_les_deux 'serie-sans-relire'
+    sans_relire_vu='oui'
+  fi
+  return 0
+}
+
+# ---------------------------------------------------------------------------
+# C1 — LA VOIX DANS LE LECTEUR (A8), DU BOUTON AU SILENCE
+#
+# APPELÉE DEPUIS LA BIBLIOTHÈQUE, et elle y revient : le parcours qui suit
+# attend « Cours » à l'écran.
+c1_la_voix_dans_le_lecteur() {
+  local ressource="$1" mot parle
+  [ "$lot" = c1 ] || return 0
+
+  if ! centre_de 'cours' >/dev/null 2>&1; then taper_sur 'lecture.fermer' || true; fi
+  taper_sur "$ressource"
+  if ! centre_de 'lecture.texte' >/dev/null; then
+    capturer "$lot-echec-lecteur-voix"
+    echo "La ressource ne s'ouvre pas pour la passe de voix." >&2
+    return 1
+  fi
+
+  # ------------------------------------------------------- LE BOUTON AU REPOS
+  if ! centre_de 'lecture.voix' >/dev/null 2>&1; then
+    if centre_de 'lecture.voix.absente' >/dev/null 2>&1; then
+      capturer_les_deux 'voix-absente-alors-que-le-moteur-est-la'
+      noter 'DÉFAUT : le lecteur annonce « pas de voix » alors que le moteur est installé.'
+      return 1
+    fi
+    capturer "$lot-echec-ni-bouton-ni-phrase"
+    echo "Le lecteur n'offre ni bouton « Écouter » ni phrase d'absence." >&2
+    return 1
+  fi
+  capturer_les_deux 'lecteur-voix-au-repos'
+  etat_de_la_voix 'au repos, avant toute lecture' >/dev/null
+
+  # ------------------------------------- LA PAGE LUE, ET LE MOT QUI SE DÉPLACE
+  #
+  # DEUX CAPTURES À DEUX INSTANTS, ET C'EST TOUT LE SUJET : un surlignage qui
+  # ne bouge pas serait une image, pas un suivi. Les deux fichiers doivent donc
+  # différer — la barrière d'empreintes du script le dira toute seule.
+  #
+  # AUCUN CHANGEMENT DE THÈME ICI, ET CE N'EST PAS UN OUBLI : il recrée
+  # l'activité, donc il rend le moteur (`onDispose` → `liberer`) et la voix se
+  # tait. Une « jumelle sombre » d'une voix en cours montrerait un écran muet
+  # sous un nom qui promet le contraire.
+  taper_sur 'lecture.voix'
+  sleep 2
+  capturer "$lot-voix-surlignage-1-clair"
+  parle="$(etat_de_la_voix 'pendant que la page est lue (première capture)')"
+  if [ "$parle" = '0' ]; then
+    noter 'ATTENTION : aucun flux d'"'"'accessibilité pendant la lecture de la page.'
+  fi
+  sleep 4
+  capturer "$lot-voix-surlignage-2-clair"
+  etat_de_la_voix 'pendant que la page est lue (seconde capture)' >/dev/null
+
+  # ------------------------------------------- DEUX LECTURES ENCHAÎNÉES
+  #
+  # Toucher un mot pendant que la page est lue coupe l'énoncé en cours
+  # (`QUEUE_FLUSH`) et en lance un autre. Le bouton ne doit alors PLUS annoncer
+  # « Arrêter » : il n'a pas lancé ce qui parle. C'est la décision du web,
+  # tenue par `EtatDeLaVoix.cleDuBouton`, et elle ne se voit que là.
+  mot="$(vidage | sed -n 's/.*resource-id="\(lecture\.mot\.[0-9]*\)".*/\1/p' | head -1)"
+  if [ -n "$mot" ]; then
+    taper_sur "$mot"
+    sleep 1
+    capturer "$lot-voix-mot-touche-clair"
+    etat_de_la_voix "après avoir touché « $mot » pendant la lecture de la page" >/dev/null
+  else
+    noter 'aucun mot touchable dans le vidage : l'"'"'enchaînement n'"'"'a pas été exercé.'
+  fi
+
+  # --------------------------------------- L'ÉCRAN SE VERROUILLE, LA VOIX SE TAIT
+  #
+  # `ON_STOP` doit faire taire la voix : une voix qui continue dans la poche est
+  # un défaut, pas un détail. Le constat est une MESURE, parce qu'un écran
+  # éteint ne se photographie pas.
+  taper_sur 'lecture.voix' || true
+  sleep 2
+  etat_de_la_voix 'la page est lue, juste avant le verrouillage' >/dev/null
+  adb shell input keyevent 26 >/dev/null
+  sleep 3
+  etat_de_la_voix 'écran verrouillé' >/dev/null
+  adb shell input keyevent 224 >/dev/null
+  sleep 2
+  adb shell input swipe 540 1800 540 600 300 >/dev/null
+  sleep 2
+  if ! centre_de 'lecture.texte' >/dev/null; then
+    capturer "$lot-echec-reveil"
+    echo "Après le réveil, le lecteur n'est plus affiché." >&2
+    return 1
+  fi
+  capturer_les_deux 'lecteur-apres-reveil'
+
+  # ------------------------------------ LE PLUS GROS RÉGLAGE DE TEXTE DU SYSTÈME
+  #
+  # Ce n'est pas le confort de lecture de l'application (qui a ses bornes en
+  # base) : c'est l'échelle du SYSTÈME, celle qu'un parent dys pousse dans les
+  # réglages d'Android. Elle multiplie tous les `sp` de l'écran d'un coup, et
+  # elle recrée l'activité au passage.
+  echelle_avant="$(adb shell settings get system font_scale 2>/dev/null | tr -d '\r')"
+  adb shell settings put system font_scale 2.0 >/dev/null
+  echelle_posee='oui'
+  sleep 3
+  attendre_la_fin_du_chargement
+  if ! centre_de 'lecture.texte' >/dev/null; then
+    capturer "$lot-echec-grand-texte-lecteur"
+    noter 'DÉFAUT : au plus gros réglage de texte, le lecteur n'"'"'affiche plus son corps.'
+  else
+    capturer_les_deux 'lecteur-grand-texte'
+    if centre_de 'lecture.voix' >/dev/null 2>&1; then
+      noter 'au plus gros réglage de texte, le bouton « Écouter » est encore atteignable.'
+    else
+      noter 'DÉFAUT : au plus gros réglage de texte, le bouton « Écouter » n'"'"'est plus là.'
+    fi
+  fi
+  rendre_l_echelle_de_texte
+  sleep 3
+
+  # ------------------------------- QUITTER LE LECTEUR PENDANT QU'ELLE PARLE
+  if ! centre_de 'lecture.voix' >/dev/null 2>&1; then
+    taper_sur 'lecture.fermer' || true
+  else
+    taper_sur 'lecture.voix'
+    sleep 2
+    etat_de_la_voix 'la page est lue, juste avant de fermer le lecteur' >/dev/null
+    taper_sur 'lecture.fermer'
+    sleep 3
+    etat_de_la_voix 'lecteur fermé, la voix devait se taire' >/dev/null
+  fi
+  if ! centre_de 'cours' >/dev/null; then
+    capturer "$lot-echec-retour-cours-apres-voix"
+    echo "Fermer le lecteur après la passe de voix n'a pas ramené à la bibliothèque." >&2
+    return 1
+  fi
+  return 0
+}
+
+# ---------------------------------------------------------------------------
+# C1 — L'APPAREIL SANS AUCUN MOTEUR VOCAL
+#
+# LE SEUL CHEMIN QU'AUCUN TEST NE PEUT COUVRIR. On retire le moteur, on sort de
+# l'onglet « Cours » et on y revient : `rememberVoix` construit alors un nouveau
+# `VoixDuTelephone`, dont la liaison échoue, et l'écran doit DIRE qu'il n'a pas
+# de voix au lieu d'offrir un bouton mort.
+#
+# CE QUE CE PASSAGE EXERCE EXACTEMENT : `statut != TextToSpeech.SUCCESS` dans le
+# rappel d'initialisation — aucun moteur n'est installé du tout. Le second
+# chemin, `LANG_MISSING_DATA` (un moteur présent mais sans voix française), n'est
+# pas atteignable sur cet AVD : il n'y porte qu'un seul moteur, et retirer les
+# données d'une seule langue ne s'y commande pas. Les deux mènent au même écran,
+# par `disponible = faux`, mais il faut le dire plutôt que le laisser croire.
+c1_l_appareil_sans_voix() {
+  local ressource="$1"
+  [ "$lot" = c1 ] || return 0
+
+  adb shell pm disable-user --user 0 "$paquet_de_la_voix" >/dev/null 2>&1 || {
+    noter 'le moteur vocal ne peut pas être désactivé sur cet appareil : cas non couvert.'
+    return 0
+  }
+  voix_retiree='oui'
+  if adb shell pm list packages -e 2>/dev/null | tr -d '\r' | grep -q "$paquet_de_la_voix"; then
+    noter 'le moteur est toujours actif après la désactivation : cas non couvert.'
+    reactiver_la_voix
+    return 0
+  fi
+  noter 'moteur vocal retiré de l'"'"'appareil : plus aucun service de synthèse.'
+
+  # SORTIR DE « COURS » ET Y REVENIR : la voix naît avec l'onglet et meurt avec
+  # lui, donc c'est ce geste — et non un redémarrage — qui reconstruit l'objet.
+  adb shell input keyevent 4 >/dev/null
+  sleep 2
+  if ! centre_de 'enfant.accueil' >/dev/null; then
+    capturer "$lot-echec-accueil-sans-voix"
+    echo "Le retour depuis la bibliothèque n'a pas ramené à l'accueil." >&2
+    reactiver_la_voix
+    return 1
+  fi
+  taper_sur 'enfant.cours.ouvrir'
+  if ! centre_de 'cours' >/dev/null; then
+    capturer "$lot-echec-cours-sans-voix"
+    echo "« Cours » ne se rouvre pas après le retrait du moteur." >&2
+    reactiver_la_voix
+    return 1
+  fi
+  taper_sur "$ressource"
+  if ! centre_de 'lecture.texte' >/dev/null; then
+    capturer "$lot-echec-lecteur-sans-voix"
+    echo "La ressource ne se rouvre pas après le retrait du moteur." >&2
+    reactiver_la_voix
+    return 1
+  fi
+
+  if centre_de 'lecture.voix' >/dev/null 2>&1; then
+    capturer_les_deux 'bouton-ecouter-sans-moteur'
+    noter 'DÉFAUT : sans aucun moteur, le lecteur offre encore le bouton « Écouter ».'
+  elif centre_de 'lecture.voix.absente' >/dev/null 2>&1; then
+    capturer_les_deux 'voix-absente'
+    noter 'sans moteur : le bouton a disparu et l'"'"'écran dit pourquoi (`speech.unavailable`).'
+  else
+    capturer_les_deux 'voix-ni-bouton-ni-phrase'
+    noter 'DÉFAUT : sans moteur, ni bouton « Écouter » ni phrase d'"'"'absence.'
+  fi
+
+  # LE RÉGLAGE DE VITESSE SUIT LA VOIX : sans voix, régler la vitesse d'un
+  # silence ferait croire à une application cassée (décision d'A8).
+  taper_sur 'lecture.reglages'
+  if centre_de 'lecture.confort' >/dev/null 2>&1; then
+    capturer_les_deux 'confort-sans-voix'
+    if vidage | grep -q 'resource-id="lecture.confort.vitesse'; then
+      noter 'DÉFAUT : le réglage de vitesse est affiché sur un appareil sans voix.'
+    else
+      noter 'sans voix, le réglage de vitesse n'"'"'est pas affiché : c'"'"'est la règle d'"'"'A8.'
+    fi
+    taper_sur 'lecture.confort.fermer' || true
+  fi
+  taper_sur 'lecture.fermer' || true
+  reactiver_la_voix
+  if ! centre_de 'cours' >/dev/null; then
+    capturer "$lot-echec-retour-cours-sans-voix"
+    echo "Fermer le lecteur n'a pas ramené à la bibliothèque." >&2
+    return 1
+  fi
+  return 0
 }
 
 # LE PREMIER NIVEAU SCOLAIRE AFFICHÉ, LU À L'ÉCRAN.
@@ -1136,6 +1522,9 @@ parcours_de_serie() {
   # A6 : les réponses sont des cartes espacées — avant, elles se touchaient.
   capturer_du_lot a6 'serie-question'
 
+  # C1 : « Relire le texte » est là, ou il n'y est pas — et les deux se prouvent.
+  c1_relire_sur_la_question || return 1
+
   local choix
   choix="$(premier_choix)"
   if [ -z "$choix" ]; then
@@ -1199,6 +1588,12 @@ parcours_de_serie() {
   if centre_de 'serie.suivant' >/dev/null 2>&1; then
     taper_sur 'serie.suivant'
     sleep 2
+    # C1 : LA QUESTION SUIVANTE EST UNE AUTRE OCCASION. La Recette ne garantit
+    # pas qu'une même série porte une question avec texte ET une sans : chaque
+    # question rencontrée est donc regardée, et chaque cas n'est pris qu'une fois.
+    if centre_de 'serie.consigne' >/dev/null 2>&1; then
+      c1_relire_sur_la_question || return 1
+    fi
   elif centre_de 'serie.consigne' >/dev/null 2>&1; then
     echo '  la série a repris sur la question en cours.'
   fi
@@ -1504,6 +1899,17 @@ capturer_du_lot a6 'confort'
     taper_sur 'lecture.fermer'
   else
     echo '  aucune leçon publiée à ce niveau : le lecteur n'"'"'a été exercé que sur un texte.'
+  fi
+
+  # ------------------------------------------------------ C1 : LA VOIX (A8)
+  #
+  # ICI ET PAS PLUS HAUT : la passe de voix ouvre, ferme et rouvre le lecteur,
+  # et elle verrouille l'écran. La placer au milieu du parcours A4 aurait rendu
+  # les captures d'A4 dépendantes de la voix — deux lots dans une même marche,
+  # et aucun des deux lisible.
+  if [ "$lot" = c1 ]; then
+    c1_la_voix_dans_le_lecteur "${un_texte:-$ressource}" || exit 1
+    c1_l_appareil_sans_voix "${un_texte:-$ressource}" || exit 1
   fi
 fi
 
