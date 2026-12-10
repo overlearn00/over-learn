@@ -502,6 +502,48 @@ else
   exige_du_disque 'après la compilation'
 fi
 
+# ---------------------------------------------------------------------------
+# NE PAS REMETTRE À PLAT L'APPAREIL DE QUELQU'UN D'AUTRE
+#
+# RELEVÉ LE 2026-12-10, ET C'EST POUR CELA QUE CE CONTRÔLE EXISTE. La session
+# du projet DIPTV a arrêté son émulateur Android puis démarré, trois minutes
+# plus tard, l'iPhone 17 Pro — c'est-à-dire l'appareil de référence des
+# recettes de ce dépôt — et y a lancé son application. Ce script, qui
+# RÉUTILISE volontiers un simulateur déjà démarré, s'apprêtait donc à faire
+# deux gestes destructeurs sur le téléphone d'un autre projet : `simctl
+# uninstall` et surtout `simctl keychain reset`, qui ne vide pas le trousseau
+# de notre paquet mais celui de l'APPAREIL — donc aussi la session, les jetons
+# et les comptes de l'application voisine.
+#
+# « Un seul appareil à la fois » protège la mémoire de la machine. Ce
+# contrôle-ci protège le travail d'autrui, ce qui n'est pas la même chose et ne
+# se déduit pas de l'autre.
+#
+# LA PREUVE EST LUE SUR LES PROCESSUS, pas sur une intention : une application
+# qui tourne dans ce simulateur s'exécute depuis
+# `Devices/<udid>/data/Containers/Bundle/…/<Nom>.app`, et son nom est dans
+# `argv`. Tout ce qui n'est pas `Overlearn.app` appartient à quelqu'un d'autre.
+# `OL_DEMO_PARTAGER=1` passe outre, pour le cas où l'on SAIT que l'appareil est
+# à nous — un drapeau qu'on tape à la main, jamais un défaut.
+# ---------------------------------------------------------------------------
+applications_etrangeres() {
+  ps -Ao args= |
+    sed -n "s|.*/Devices/$simulateur/data/Containers/Bundle/Application/[^/]*/\([^/]*\.app\)/.*|\1|p" |
+    sort -u | grep -v '^Overlearn\.app$' || true
+}
+etrangeres="$(applications_etrangeres)"
+if [ -n "$etrangeres" ] && [ "${OL_DEMO_PARTAGER:-}" != '1' ]; then
+  echo '' >&2
+  echo "REFUS : une application étrangère tourne sur le simulateur $simulateur :" >&2
+  printf '  %s\n' $etrangeres >&2
+  echo "La remise à plat de cet appareil effacerait son trousseau, donc la session" >&2
+  echo "d'un autre projet. Éteindre cet appareil n'est pas à nous non plus : le dire" >&2
+  echo "à son propriétaire, ou filmer sur un autre iPhone —" >&2
+  echo "  scripts/demo-video-ios.sh 'iPhone 17 Pro Max'" >&2
+  echo "Rien n'a été filmé, rien n'a été effacé." >&2
+  exit 1
+fi
+
 # Remise à plat de l'appareil : un jeton laissé dans le trousseau du simulateur
 # par une exécution précédente est relu au démarrage, et la marche s'ouvrirait
 # sur un écran déjà connecté — c'est-à-dire sans son premier écran.
