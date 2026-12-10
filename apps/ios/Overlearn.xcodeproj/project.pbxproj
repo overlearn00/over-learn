@@ -38,6 +38,7 @@
 		D441F339D25EE9E5414A6DE6 /* ChildCards.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EAA718E7642A83753FEF3FD /* ChildCards.swift */; };
 		D452147B0BA3D73E12842C55 /* SignInUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7D2C60F9467B6996D9CF5A3 /* SignInUITests.swift */; };
 		D6EF7478D5E20FF109DA1F7A /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 341ABDCBC35FBDF6B4D24124 /* RootView.swift */; };
+		DF096D8FA6E3DFA442E55F64 /* DemoVideo.swift in Sources */ = {isa = PBXBuildFile; fileRef = F84DA40D56C25CAAEDBC9B24 /* DemoVideo.swift */; };
 		E3056F50EA2C52577AF2BC42 /* ParentFlowView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0404D7821E19F875F1627B48 /* ParentFlowView.swift */; };
 		E3E30EB4C86330E3B46E85E6 /* CaptureScreens.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC92EAEC19BC59C2A4EE9E1A /* CaptureScreens.swift */; };
 		EF4B4D76D7480407384B9DA8 /* ChildrenViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B473FDF98716670206FC725 /* ChildrenViews.swift */; };
@@ -101,6 +102,7 @@
 		DDF050E3D9F52A24953715C3 /* SpeechReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeechReader.swift; sourceTree = "<group>"; };
 		E5B2EF3C1D720B42367830CF /* OverlearnUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = OverlearnUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		E7D2C60F9467B6996D9CF5A3 /* SignInUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignInUITests.swift; sourceTree = "<group>"; };
+		F84DA40D56C25CAAEDBC9B24 /* DemoVideo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DemoVideo.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -214,6 +216,7 @@
 			children = (
 				829C3686CFD23F46E571DAB9 /* AccessibiliteUITests.swift */,
 				BC92EAEC19BC59C2A4EE9E1A /* CaptureScreens.swift */,
+				F84DA40D56C25CAAEDBC9B24 /* DemoVideo.swift */,
 				94B4170B4A51F73593884C7D /* ParentAreaUITests.swift */,
 				E7D2C60F9467B6996D9CF5A3 /* SignInUITests.swift */,
 			);
@@ -361,6 +364,7 @@
 			files = (
 				88CB619A294674D9669DFF08 /* AccessibiliteUITests.swift in Sources */,
 				E3E30EB4C86330E3B46E85E6 /* CaptureScreens.swift in Sources */,
+				DF096D8FA6E3DFA442E55F64 /* DemoVideo.swift in Sources */,
 				C534FE67E447EE36EEA45995 /* ParentAreaUITests.swift in Sources */,
 				D452147B0BA3D73E12842C55 /* SignInUITests.swift in Sources */,
 			);
