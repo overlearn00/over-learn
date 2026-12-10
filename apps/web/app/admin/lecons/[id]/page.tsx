@@ -20,7 +20,7 @@ import { getActiveSubjects } from '@/lib/content';
 import { noticeFrom } from '@/lib/form-state';
 import { getPage } from '@/lib/i18n';
 import { toLocalInput } from '@/lib/publish-at';
-import { getActiveLevels } from '@/lib/reference';
+import { getStaffLevels } from '@/lib/reference';
 import { requireStaff } from '@/lib/staff';
 
 /** Modification d'une leçon, une langue à la fois (ADR 0025). */
@@ -62,7 +62,7 @@ export default async function EditLessonPage({
     deleteBlocker(client, 'lesson', id),
     getWorkflowSettings(client),
     getActiveSubjects(client, locale),
-    getActiveLevels(client, locale),
+    getStaffLevels(client, locale, t),
   ]);
 
   const here = `/admin/lecons/${id}`;

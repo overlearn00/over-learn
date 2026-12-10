@@ -21,7 +21,7 @@ import {
 } from '@/lib/admin';
 import { getActiveSubjects } from '@/lib/content';
 import { getPage } from '@/lib/i18n';
-import { getActiveLevels } from '@/lib/reference';
+import { getStaffLevels } from '@/lib/reference';
 import { withFilters } from '@/lib/admin-urls';
 import { requireStaff } from '@/lib/staff';
 
@@ -66,7 +66,7 @@ export default async function AdminExercisesPage({
 
   const [subjects, levels, settings, exercises] = await Promise.all([
     getActiveSubjects(client, locale),
-    getActiveLevels(client, locale),
+    getStaffLevels(client, locale, t),
     getWorkflowSettings(client),
     listExercises(client, { status, subjectCode, levelCode }),
   ]);

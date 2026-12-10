@@ -7,7 +7,7 @@ import { textFormLabels } from '@/lib/admin-labels';
 import { getActiveSubjects } from '@/lib/content';
 import { noticeFrom } from '@/lib/form-state';
 import { getPage } from '@/lib/i18n';
-import { getActiveLevels } from '@/lib/reference';
+import { getStaffLevels } from '@/lib/reference';
 import { requireStaff } from '@/lib/staff';
 
 /**
@@ -31,7 +31,7 @@ export default async function NewTextPage({
 
   const [subjects, levels, themes] = await Promise.all([
     getActiveSubjects(client, locale),
-    getActiveLevels(client, locale),
+    getStaffLevels(client, locale, t),
     listAdminThemes(client),
   ]);
 

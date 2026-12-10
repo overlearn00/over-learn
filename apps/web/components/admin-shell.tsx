@@ -35,6 +35,7 @@ export type AdminSection =
   | 'import'
   | 'themes'
   | 'subjects'
+  | 'levels'
   | 'strings'
   | 'faq'
   | 'site'
@@ -162,6 +163,16 @@ const GROUPS: readonly AdminGroup[] = [
         href: '/admin/matieres',
         labelKey: 'admin.nav.subjects',
         icon: 'subjects',
+        roles: EDITORIAL,
+      },
+      {
+        // LES NIVEAUX, juste après les matières : ce sont les deux
+        // référentiels dont tout le contenu dépend, et on les règle le même
+        // jour — « qu'est-ce qu'on sert, et à qui ».
+        section: 'levels',
+        href: '/admin/niveaux',
+        labelKey: 'admin.nav.levels',
+        icon: 'levels',
         roles: EDITORIAL,
       },
       {

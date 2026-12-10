@@ -23,7 +23,7 @@ import { getActiveSubjects } from '@/lib/content';
 import { noticeFrom } from '@/lib/form-state';
 import { getPage } from '@/lib/i18n';
 import { toLocalInput } from '@/lib/publish-at';
-import { getActiveLevels } from '@/lib/reference';
+import { getStaffLevels } from '@/lib/reference';
 import { requireStaff } from '@/lib/staff';
 
 /**
@@ -70,7 +70,7 @@ export default async function EditExercisePage({
       exerciseIsUntouched(client, id),
       getWorkflowSettings(client),
       getActiveSubjects(client, locale),
-      getActiveLevels(client, locale),
+      getStaffLevels(client, locale, t),
       listAdminTexts(client, {}),
     ]);
 

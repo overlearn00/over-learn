@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation';
 import { ParentShell } from '@/components/parent-shell';
 import { Card, Field, FormStatus, SelectField, Submit } from '@/components/ui';
 import { getPage } from '@/lib/i18n';
-import { getActiveLevels } from '@/lib/reference';
+import { getLevelsForChild } from '@/lib/reference';
 import { type DeviceChild, requireUnlockedParent, toChildProfile } from '@/lib/session';
 import { deleteChildAction, updateChildAction } from '@/app/espace-parent/enfants/actions';
 
@@ -36,7 +36,14 @@ export default async function EditChildPage({
   if (!data) notFound();
   const child = toChildProfile(data as unknown as DeviceChild, locale);
 
-  const levels = await getActiveLevels(client, locale);
+  // PAS `getActiveLevels` ICI, et c'est le point délicat de ce lot.
+  //
+  // Fermer un niveau le retire de la liste des niveaux actifs. Si cette page
+  // construisait son menu avec cette liste, l'enfant inscrit au niveau fermé
+  // verrait sa fiche désigner un AUTRE niveau que celui que la base contient —
+  // et « Enregistrer », après une simple correction de prénom, l'y
+  // déplacerait sans que personne ne l'ait demandé.
+  const { options: levels, closed } = await getLevelsForChild(client, locale, child.level_code);
 
   return (
     <ParentShell
@@ -66,6 +73,7 @@ export default async function EditChildPage({
           label={t('common.level')}
           name="level_code"
           options={levels}
+          {...(closed ? { hint: t('children.level.closed.hint') } : {})}
         />
         <Submit label={t('common.save')} variant="primary" />
       </form>

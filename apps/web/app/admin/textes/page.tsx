@@ -23,7 +23,7 @@ import {
 } from '@/lib/admin';
 import { getActiveSubjects } from '@/lib/content';
 import { getPage } from '@/lib/i18n';
-import { getActiveLevels } from '@/lib/reference';
+import { getStaffLevels } from '@/lib/reference';
 import { withFilters } from '@/lib/admin-urls';
 import { requireStaff } from '@/lib/staff';
 
@@ -56,7 +56,7 @@ export default async function AdminTextsPage({
 
   const [subjects, levels, themes, settings, texts] = await Promise.all([
     getActiveSubjects(client, locale),
-    getActiveLevels(client, locale),
+    getStaffLevels(client, locale, t),
     listAdminThemes(client),
     getWorkflowSettings(client),
     listAdminTexts(client, { status, subjectCode, levelCode }),

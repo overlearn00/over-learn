@@ -732,6 +732,11 @@ isOneToOne: false
 "child_to_review":
 { Args: { "p_child_id": string,"p_limit"?: number }; Returns: Json
                            },
+"children_count_by_level":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "children": number,"level_code": string
+            }[]
+                           },
 "children_for_device":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
@@ -745,7 +750,7 @@ isOneToOne: false
 { Args: { "p_parent_id": string }; Returns: boolean
                            },
 "content_coverage":
-{ Args: Record<PropertyKey, never>; Returns: {
+{ Args: { "p_include_closed"?: boolean }; Returns: {
               "draft_exercises": number,"draft_resources": number,"level_code": string,"level_label": Json,"published_exercises": number,"published_resources": number,"sort_order": number,"subject_code": string,"subject_label": Json
             }[]
                            },

@@ -1,0 +1,196 @@
+# LES CAPTURES DU WEB SE PRENNENT ICI, PARCE QU'ELLES DEMANDENT UNE BASE.
+#
+# POURQUOI CE FICHIER EXISTE. Une capture d'un écran d'administration n'est pas
+# une image d'une maquette : c'est la page rendue par Next.js, contre une base
+# Postgres portant les migrations et la semence, avec une session d'équipe qui a
+# franchi un second facteur. `pnpm screens` sait tout faire — à une condition :
+# `supabase start`, c'est-à-dire Docker.
+#
+# Sur le Mac d'Ibrahima (M4, 16 Go, disque régulièrement sous 25 Go), lancer la
+# pile Supabase locale est interdit par les règles du projet, et la machine est
+# partagée avec un autre projet. Une session de lot ne peut donc PAS produire
+# les captures que son brief exige. Le même raisonnement, et la même réponse,
+# que pour Android : le poste sort de l'équation (ADR 0086).
+#
+# CE WORKFLOW SE DEMANDE. `workflow_dispatch` : il monte une base, construit
+# l'application et ouvre un navigateur — plusieurs minutes facturées. Pas sur
+# `push` : le travail `e2e` de `ci.yml` couvre déjà ce qui doit tourner à
+# chaque poussée.
+#
+# ET UNE SECONDE PORTE, ÉTROITE, QUI EXISTE POUR UNE RAISON PRÉCISE. GitHub
+# refuse de dispatcher un workflow qui n'est pas encore sur la branche par
+# défaut (HTTP 404, « not found on the default branch ») : le premier lot qui
+# écrit ce fichier ne peut donc PAS s'en servir pour produire les captures que
+# son brief exige — il faudrait fusionner avant de pouvoir prouver, c'est-à-dire
+# fusionner sans preuve.
+#
+# Le déclenchement `pull_request` est donc là, mais DOUBLEMENT fermé :
+#
+#   * il est borné aux deux fichiers qui font les captures — ce workflow, et le
+#     parcours qu'il joue ;
+#   * et le job ne tourne que si la pull request porte l'étiquette
+#     « captures ». Sans ce second verrou, le filtre de chemins ferait tourner
+#     dix minutes d'émulation À CHAQUE poussée de la PR qui ajoute ces
+#     fichiers : le filtre de `pull_request` compare le DIFF COMPLET de la
+#     branche, pas la dernière poussée. Relevé le 2026-12-10, trois exécutions
+#     en file pour trois commits.
+#
+# On pose l'étiquette quand on veut les images, on la retire après.
+#
+# CE QU'IL NE FAIT PAS : il ne commite rien. Les images sortent en ARTEFACT, et
+# c'est voulu — « tout passe par une pull request, la documentation comprise ».
+# Une CI qui pousse sur une branche contourne cette règle sans rencontrer la
+# moindre barrière. On télécharge l'artefact, et on commite à la main, par PR.
+name: Captures web
+
+on:
+  workflow_dispatch:
+    inputs:
+      filtre:
+        description: 'Le fichier de captures à jouer (filtre Playwright)'
+        type: string
+        required: true
+        default: screens-n5
+      dossier:
+        description: 'Le dossier de docs/screens/ où le fichier écrit'
+        type: string
+        required: true
+        default: n5
+  # Écrit en séquence « en ligne » et non en liste à tirets : la forme des
+  # workflows est contrôlée par `.github/forme-des-workflows.test.sh`, qui lit
+  # un `- quelque chose` comme une ÉTAPE de job et réclamerait un `run`.
+  pull_request:
+    paths: ['.github/workflows/captures-web.yml', 'apps/web/e2e-screens/screens-n5.spec.ts']
+
+# Le jeton ne sert qu'à lire le dépôt : ce workflow n'écrit ni commit, ni
+# statut, ni check.
+permissions:
+  contents: read
+
+# Une exécution à la fois. Sur une pull request, la DERNIÈRE demande gagne :
+# une exécution annulée au milieu ne laisse rien derrière elle (la base vit
+# dans le runner, le compte de test aussi), et deux captures du même code n'ont
+# aucun intérêt. Un `workflow_dispatch`, lui, a été demandé : il attend son tour.
+concurrency:
+  group: captures-web-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  captures:
+    if: >-
+      ${{ github.event_name == 'workflow_dispatch'
+      || contains(github.event.pull_request.labels.*.name, 'captures') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 12.16.1
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - uses: supabase/setup-cli@v3
+        with:
+          version: 3.0.0
+
+      - name: Base locale + migrations + seed
+        run: supabase start
+
+      # Les mêmes briques que le travail `e2e` de `ci.yml`, et pour les mêmes
+      # raisons : les clés viennent du CLI (les recopier les ferait diverger),
+      # et `next start` tourne en production, donc le secret de signature des
+      # cookies est obligatoire — jetable, régénéré à chaque exécution.
+      - name: Variables d'environnement locales
+        run: |
+          set -euo pipefail
+          eval "$(supabase status -o env | grep -E '^[A-Z_]+=')"
+          {
+            printf 'NEXT_PUBLIC_SUPABASE_URL=%s\n' "$API_URL"
+            printf 'NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=%s\n' "$PUBLISHABLE_KEY"
+            printf 'SUPABASE_SECRET_KEY=%s\n' "$SECRET_KEY"
+            printf 'OVERLEARN_APP_URL=http://127.0.0.1:3000\n'
+            printf 'OVERLEARN_COOKIE_SECRET=%s\n' "$(openssl rand -base64 48)"
+          } > apps/web/.env.local
+
+      - name: Navigateur de test
+        run: pnpm --filter @over-learn/web exec playwright install --with-deps chromium
+
+      - name: Build web
+        run: pnpm --filter @over-learn/web run build
+
+      # `docs/screens/<dossier>/` est VERSIONNÉ : la copie de travail du runner
+      # arrive donc avec les captures des passages précédents. Sans ce ménage,
+      # une capture supprimée du parcours resterait dans l'artefact, et on
+      # publierait une image que plus aucun code ne produit.
+      - name: Dossier de sortie, vidé
+        env:
+          DOSSIER: ${{ inputs.dossier || 'n5' }}
+        run: |
+          set -euo pipefail
+          case "$DOSSIER" in
+            */*|''|.|..) echo "::error::Nom de dossier refusé : $DOSSIER"; exit 1 ;;
+          esac
+          rm -rf "docs/screens/$DOSSIER"
+          mkdir -p "docs/screens/$DOSSIER"
+
+      - name: Captures
+        env:
+          FILTRE: ${{ inputs.filtre || 'screens-n5' }}
+        run: |
+          set -euo pipefail
+          pnpm --filter @over-learn/web exec playwright test \
+            --config playwright.screens.config.ts "$FILTRE"
+
+      # Ce que l'artefact contient doit être exactement ce qu'on croit : des
+      # images. Un fichier d'un autre genre serait soit une trace, soit une
+      # fuite — dans les deux cas, on ne le publie pas sans l'avoir vu.
+      - name: Rien d'autre que des images
+        if: always()
+        env:
+          DOSSIER: ${{ inputs.dossier || 'n5' }}
+        run: |
+          set -euo pipefail
+          dossier="docs/screens/$DOSSIER"
+          intrus="$(find "$dossier" -type f ! -name '*.png' -print)"
+          if [ -n "$intrus" ]; then
+            echo "::error::Des fichiers qui ne sont pas des captures :"
+            echo "$intrus"
+            exit 1
+          fi
+          nombre="$(find "$dossier" -type f -name '*.png' | wc -l | tr -d ' ')"
+          if [ "$nombre" -eq 0 ]; then
+            echo "::error::Aucune capture produite."
+            exit 1
+          fi
+          echo "$nombre capture(s), et rien d'autre."
+
+      # `always()` sur les DEUX dernières étapes de publication : une marche
+      # qui échoue à sa dernière capture a quand même pris les premières, et
+      # c'est précisément dans ce cas qu'on veut les regarder. Sans cela, un
+      # échec en fin de parcours jette aussi le travail qui a réussi (relevé à
+      # l'exécution 48665196128 : deux captures prises, zéro publiée).
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: captures-web-${{ inputs.dossier || 'n5' }}-execution-${{ github.run_id }}-${{ github.run_attempt }}
+          path: docs/screens/${{ inputs.dossier || 'n5' }}/*.png
+          retention-days: 7
+          if-no-files-found: error
+
+      - name: Rapport Playwright (en cas d'échec)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rapport-playwright-captures
+          path: apps/web/playwright-report
+          retention-days: 3
+
+      - name: Arrêt de la base
+        if: always()
+        run: supabase stop
