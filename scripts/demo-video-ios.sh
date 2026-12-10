@@ -96,7 +96,21 @@ derive="${OL_DEMO_DERIVE:-$sortie/derive}"
 journal="$sortie/xcodebuild-$(date +%H%M%S).log"
 mkdir -p "$sortie"
 
-rythme="${OL_DEMO_RYTHME:-1}"
+# ---------------------------------------------------------------------------
+# POURQUOI LE RYTHME PAR DÉFAUT EST 0,9 ET NON 1
+#
+# Les pauses de lecture de la marche font environ 112 secondes bout à bout à
+# rythme 1 (comptées dans `DemoVideo.swift`). S'y ajoute ce qui ne se règle
+# pas : la frappe, les attentes de la base, les animations, et les glissements
+# lents — de l'ordre de trente secondes. Le total visé étant 1 min 45 – 2 min 15,
+# rythme 1 pointe vers le haut de la fourchette et peut la dépasser.
+#
+# 0,9 vise le milieu. CE N'EST PAS UN RÉGLAGE FIN, c'est un point de départ
+# raisonné : la seule mesure qui tranche est la durée du fichier rendu, et le
+# second passage se fait sans recompiler. On ne rattrape pas une vidéo trop
+# longue en coupant la fin — ce serait couper l'espace parent.
+# ---------------------------------------------------------------------------
+rythme="${OL_DEMO_RYTHME:-0.9}"
 prenom="${OL_DEMO_PRENOM:-Lina}"
 niveau="${OL_DEMO_NIVEAU:-Quatrième}"
 
@@ -160,6 +174,59 @@ exige_la_machine() {
     echo "ARRÊT : ${memoire} % de mémoire libre, sous le plancher de ${plancher_memoire} % ($1)." >&2
     exit 1
   fi
+}
+
+# ---------------------------------------------------------------------------
+# LA PENTE, ET PAS SEULEMENT L'INSTANTANÉ
+#
+# RELEVÉ LE 2026-12-10, ET C'EST CE QUI A FAILLI COÛTER LE FILM. Le disque est
+# passé de 26 à 19 Go en dix minutes — environ 0,7 Go par minute — parce que la
+# session d'un autre projet faisait tourner son `xcodebuild test` sur le même
+# disque. Un instantané à 19 Go passe le plancher de 18 et autorise la
+# compilation ; une minute plus tard, le plancher est franchi, et macOS tue le
+# plus gros processus de la machine — c'est-à-dire la nôtre, au milieu du film.
+#
+# Un seuil répond donc à « y a-t-il la place ? », jamais à « la place tient-elle
+# le temps qu'il faut ? ». D'où cette seconde lecture, à une minute d'écart :
+#
+#   - elle n'est faite QUE si la marge est mince (le plancher plus 6 Go), pour
+#     ne pas ajouter une minute à chaque exécution ;
+#   - un disque qui DESCEND refuse, même s'il est encore au-dessus du plancher.
+#     La projection est explicite : à cette pente, dans combien de minutes
+#     touche-t-on le plancher ? Sous cinq, on ne part pas.
+#   - un disque STABLE ou qui remonte laisse passer. « Remonte » veut souvent
+#     dire qu'un build voisin vient de finir, ce qui est exactement le moment
+#     qu'on attendait.
+# ---------------------------------------------------------------------------
+exige_une_pente_tenable() {
+  local depart arrivee marge pente minutes
+  depart="$(go_libres)"
+  marge=$((plancher_go + 6))
+  if [ "$depart" -ge "$marge" ]; then
+    echo "Pente : non mesurée, ${depart} Go laissent plus de ${marge} Go de marge."
+    return 0
+  fi
+
+  echo "Marge mince (${depart} Go) : seconde mesure dans 60 s pour lire la pente…"
+  sleep 60
+  arrivee="$(go_libres)"
+  pente=$((depart - arrivee))
+  echo "Pente : ${depart} → ${arrivee} Go en une minute (${pente} Go/min)."
+
+  if [ "$pente" -le 0 ]; then
+    echo '  stable ou en hausse : on peut compiler.'
+    return 0
+  fi
+  minutes=$(((arrivee - plancher_go) / pente))
+  if [ "$minutes" -lt 5 ]; then
+    echo '' >&2
+    echo "ARRÊT : à ${pente} Go par minute, le plancher de ${plancher_go} Go est atteint" >&2
+    echo "dans ${minutes} minute(s). Une compilation Xcode dure plus longtemps que cela :" >&2
+    echo "elle serait tuée en cours de film, et il ne resterait ni vidéo ni disque." >&2
+    echo "Quelqu'un d'autre écrit sur ce disque — attendre qu'il ait fini." >&2
+    exit 1
+  fi
+  echo "  ${minutes} minutes avant le plancher à cette pente : on peut compiler."
 }
 
 # Le nom d'avant, gardé pour que les appels se lisent comme des phrases.
@@ -485,6 +552,7 @@ if [ "${OL_DEMO_SAUTER_COMPILATION:-}" = '1' ]; then
 else
   exige_du_disque 'avant la compilation'
   exige_pas_d_emulateur 'avant la compilation'
+  exige_une_pente_tenable
   echo 'Génération du projet Xcode…'
   (cd "$racine/apps/ios" && xcodegen generate >/dev/null)
   echo 'Compilation de la marche (build-for-testing)…'
