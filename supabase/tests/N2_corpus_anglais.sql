@@ -1,5 +1,13 @@
 -- LE CORPUS ANGLAIS EST COMPLET, ET IL DOIT LE RESTER.
 --
+-- DEUX DÉFAUTS DIFFÉRENTS SONT TENUS ICI, et il ne faut pas les confondre :
+-- six clés qui EXISTAIENT sans anglais, et une — `error.offline` — qui
+-- n'existait DANS AUCUNE LANGUE, alors que l'écran iOS la demande depuis la
+-- phase I9. La première série est une traduction qui manquait ; la seconde est
+-- une phrase qui n'avait jamais été écrite, et qui laissait un écran dire
+-- « Quelque chose n'a pas fonctionné. Réessayez. » à quelqu'un dont le réseau
+-- est coupé.
+--
 -- Au 2026-12-10, six clés sur 1 099 n'avaient pas de ligne `en` :
 -- `billing.ios.readOnly`, les trois `licences.*`, les deux `staff.onWeb.*`.
 -- Le défaut ne se voyait pas : la règle de repli fait retomber une traduction
@@ -32,7 +40,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(5);
+select plan(7);
 
 -- ------------------------------------------------- aucune clé sans anglais
 select is(
@@ -106,6 +114,38 @@ select is(
   ),
   0::bigint,
   'Le texte d''abonnement iOS ne porte ni lien, ni prix (App Store 3.1.1)'
+);
+
+-- ------------------------------------------- la clé absente, dans ses deux langues
+select is(
+  (
+    select count(*)
+      from public.ui_strings
+     where key = 'error.offline'
+       and lang in ('fr', 'en')
+  ),
+  2::bigint,
+  'Le message « hors ligne » existe, en français et en anglais'
+);
+
+-- IL NE DIT NI CODE, NI TABLE, NI « SUPABASE », et n'adresse personne. Cette
+-- clé paraît dans les deux modes : le corpus tutoie l'enfant et vouvoie le
+-- parent, donc un texte qui s'adresse au lecteur sera juste pour l'un et faux
+-- pour l'autre. L'épreuve ne juge pas le style — elle attrape ce qu'une
+-- reformulation pressée y glisserait : un identifiant technique sous les yeux
+-- d'un enfant de huit ans, ou un délai promis que personne ne tient.
+select is(
+  (
+    select count(*)
+      from public.ui_strings
+     where key = 'error.offline'
+       and (
+             value ~* 'supabase|postgres|ui_strings|http|[0-9]{3}|OL[0-9]'
+             or value ~* '\m(vous|votre|vos|tu|ton|ta|tes)\M'
+           )
+  ),
+  0::bigint,
+  'Le message « hors ligne » ne dit ni code, ni table, et n''adresse personne'
 );
 
 -- ------------------------------------------- l'exception existe toujours

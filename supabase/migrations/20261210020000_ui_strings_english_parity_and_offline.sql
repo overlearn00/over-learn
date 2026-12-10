@@ -1,5 +1,14 @@
 -- ============================================================================
--- LES SIX DERNIÈRES CLÉS SANS ANGLAIS.
+-- DEUX PROBLÈMES DIFFÉRENTS : SIX CLÉS SANS ANGLAIS, ET UNE CLÉ ABSENTE.
+--
+-- Ne pas les confondre. Les six premières EXISTENT et n'ont pas de ligne `en` :
+-- un écran anglais s'affiche en français, ce qui est conforme à la règle de
+-- repli mais n'est pas de l'anglais. La septième, `error.offline`, N'EXISTE
+-- DANS AUCUNE LANGUE : l'écran qui la demande affiche un autre texte à sa
+-- place. Le premier défaut est une traduction qui manque, le second est une
+-- phrase qui n'a jamais été écrite.
+--
+-- ------------------------------------------------------- 1. LES SIX SANS ANGLAIS
 --
 -- Au 2026-12-10, le corpus `ui_strings` posé par les migrations compte
 -- 1 099 clés distinctes, dont 1 093 en deux langues. Six n'existaient qu'en
@@ -42,6 +51,43 @@
 --      Le reste du corpus anglais, lui, est britannique (« colours »,
 --      « cancelled ») — d'où « Font licences » et « as the licence requires ».
 --
+-- ------------------------------------------------------- 2. LA CLÉ ABSENTE
+--
+-- `error.offline` n'est dans aucune migration, dans aucune langue. L'écran
+-- iOS la demande DÉJÀ — `OverlearnErrorKeys.offline`, posée par la phase I9 —
+-- avec un repli explicite sur `error.generic` tant qu'elle manque : « Quelque
+-- chose n'a pas fonctionné. Réessayez. » C'est vrai, et c'est à côté. Un
+-- appareil en mode avion, un Wi-Fi d'hôtel qui ne répond plus, un train qui
+-- entre en tunnel : la demande n'est jamais arrivée, le serveur n'a rien
+-- refusé, l'application n'a rien cassé, et l'enfant encore moins. Inviter à
+-- refaire ce qui vient d'échouer, sans dire que le problème est ailleurs, fait
+-- recommencer pour rien.
+--
+-- La valeur posée ici est une VALEUR INITIALE, pas une décision de produit :
+-- `docs/ios/depot-app-store.md` § 5 et `docs/brief-i9-ios.md` disaient tous
+-- deux que cette clé revient à Aïda. Elle tranchera le texte final depuis
+-- /admin/textes-interface, sans migration et sans déploiement. Ce qui change,
+-- c'est qu'en attendant l'écran ne mentira plus.
+--
+-- POURQUOI CE TEXTE N'ADRESSE PERSONNE. Le corpus TUTOIE l'enfant (« tout est
+-- prêt pour toi ») et VOUVOIE le parent (« reconnectez-vous »). Cette clé
+-- paraît dans les DEUX modes, sur le même écran de statut : tout « vous » y
+-- serait froid pour un enfant de huit ans, tout « tu » déplacé pour un parent.
+-- Le texte énonce donc l'état, et rien d'autre — pas de « vérifiez votre
+-- connexion », pas de délai promis, pas de code, pas de nom de table, pas de
+-- « Supabase ». Une consigne adressée demanderait DEUX clés, une par mode :
+-- c'est une décision de produit, elle revient à Aïda, et elle n'est pas prise
+-- ici.
+--
+-- CE QUE CETTE LIGNE NE FAIT PAS : elle ne câble aucun écran. Côté iOS il n'y
+-- a rien à câbler, la phase I9 l'a fait. Côté web, PERSONNE ne lit encore
+-- l'indicateur `degraded` de `packages/i18n/src/load.ts` : le site sert le
+-- français embarqué quand la base ne répond pas, et ne le dit pas. Poser la
+-- clé ne suffit donc pas à afficher le message sur le site — c'est un lot à
+-- part, nommé dans la pull request.
+--
+-- ------------------------------------------------------- AMBIGUÏTÉS CONSERVÉES
+--
 -- DEUX AMBIGUÏTÉS DU FRANÇAIS SONT CONSERVÉES TELLES QUELLES dans l'anglais,
 -- plutôt que tranchées sans Aïda. Elles sont signalées dans la PR :
 --   * « Leur texte est reproduit ici » — « leur » s'accorde avec « les
@@ -72,6 +118,15 @@ insert into public.ui_strings (key, lang, value, context) values
 
   ('staff.onWeb.body', 'en',
    'The Over''Learn administration does not exist in the app. Sign in on the website with this account; the app is made for parent accounts.',
-   'Text under that title — the tone matters, this is not the person''s mistake')
+   'Text under that title — the tone matters, this is not the person''s mistake'),
+
+  -- La clé absente, dans ses deux langues. `fr` est obligatoire ; `en` est posé
+  -- dans la même instruction pour que la clé n'arrive pas en créant le défaut
+  -- que cette migration referme.
+  ('error.offline', 'fr', 'Pas de connexion pour l''instant.',
+   'Panne de réseau — paraît en mode parent ET en mode enfant, donc aucun « vous » ni « tu »'),
+
+  ('error.offline', 'en', 'No connection right now.',
+   'Network failure — shown in parent AND child mode, so it addresses neither')
 
 on conflict (key, lang) do nothing;

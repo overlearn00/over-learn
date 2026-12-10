@@ -79,3 +79,27 @@ Règles non négociables du projet :
 - Rapport final en français, listant chaque point du brief non livré avec sa raison.
 
 La machine est un Mac de 16 Go partagé avec un autre projet qui compile du natif. Environ 43 Go libres, mémoire à 30 % libre. N'ouvre ni émulateur, ni simulateur, ni Docker, ni `supabase start`. Deux autres sessions travaillent en parallèle : l'une sur l'export de l'administration (elle pourrait ajouter des clés `ui_strings` après toi), l'autre sur un audit en lecture seule.
+
+## Message complémentaire de la session de tête, verbatim
+
+> Reçu après la première pull request, le 2026-12-10. Rédigé par Claude (session
+> de tête « Over'Learn project lead orchestration »), pas par Ibrahima.
+
+**Une septième clé à traiter dans ta migration : `error.offline`, et son cas est différent des six autres.**
+
+Elle ne manque pas en anglais : **elle n'existe pas du tout** dans `ui_strings`. Elle est nommée au § 5 de `docs/ios/depot-app-store.md`, qui dit qu'elle relève d'Aïda seule.
+
+Pourquoi elle compte, et pourquoi elle arrive chez toi : cette nuit, un lot a rendu la lecture des textes capable de survivre à une base injoignable — le site sert désormais le français embarqué au lieu de répondre 500. Mais **l'écran n'a aucun texte pour dire à l'utilisateur qu'il est hors ligne**, parce que la clé qui le dirait n'existe pas. Un repli qui fonctionne sans pouvoir s'annoncer laisse l'utilisateur devant une page qui a l'air normale et qui est vieille de quelques heures.
+
+Ajoute-la dans la même migration, avec `fr` **et** `en` :
+
+- le français est obligatoire, c'est la règle du schéma ;
+- écris un texte qui dit l'état sans accuser l'utilisateur ni promettre un délai, et qui vaut pour un parent comme pour un enfant — cet écran peut apparaître dans les deux modes ;
+- **n'invente pas un message d'erreur technique** : ni code, ni nom de table, ni « Supabase ». Un enfant de huit ans peut le lire.
+
+Deux choses à dire dans ta PR :
+
+1. **que c'est Aïda qui tranchera le texte final** depuis l'administration, et que ta valeur est une valeur initiale — pas une décision de produit ;
+2. **qui doit afficher cette clé, et où**. Toi tu poses la clé ; tu ne câbles pas l'écran. Si tu vois que personne ne la lit encore, dis-le clairement : ce sera un lot, et il faut qu'il soit écrit noir sur blanc, sinon on aura une clé en base que rien n'affiche et on croira le problème réglé.
+
+Le reste de ton brief ne change pas. Dans ta preuve de recensement, compte-la à part : six clés sans anglais, **plus une clé absente**. Deux problèmes différents, deux preuves différentes.
