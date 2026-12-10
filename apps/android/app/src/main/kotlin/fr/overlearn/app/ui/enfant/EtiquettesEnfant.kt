@@ -90,6 +90,18 @@ public object EtiquettesEnfant {
     public const val LECTURE_FIN: String = "lecture.fin"
 
     /**
+     * LA COMMANDE DE VOIX, ET SON ABSENCE (A8).
+     *
+     * Deux étiquettes et non une : « le bouton Écouter est absent » et « la
+     * phrase qui explique pourquoi » sont deux constats différents, et c'est
+     * justement le chemin sans moteur vocal qu'une recette oublie de regarder.
+     * Un seul nom ne permettrait pas de distinguer un écran qui a perdu son
+     * bouton d'un écran qui dit franchement qu'il n'a pas de voix.
+     */
+    public const val LECTURE_VOIX: String = "lecture.voix"
+    public const val LECTURE_VOIX_ABSENTE: String = "lecture.voix.absente"
+
+    /**
      * LA COUPURE DE PARAGRAPHE PORTE UNE ÉTIQUETTE, et c'est volontaire : le
      * défaut relevé en recette iOS (« longtemps.Au rayon ») ne se voit pas dans
      * un test qui ne lit que du texte. Un test instrumenté compte ces

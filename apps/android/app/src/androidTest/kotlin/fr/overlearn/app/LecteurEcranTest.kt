@@ -19,6 +19,9 @@ import fr.overlearn.app.ui.enfant.RessourceOuverte
 import fr.overlearn.app.ui.theme.ThemeOverLearn
 import fr.overlearn.core.enfant.ConfortDeLecture
 import fr.overlearn.core.enfant.EntreeDeBibliotheque
+import fr.overlearn.core.enfant.CeQueLaVoixLit
+import fr.overlearn.core.enfant.EtatDeLaVoix
+import fr.overlearn.core.enfant.MotDeLecture
 import fr.overlearn.core.enfant.PageDeRessource
 import fr.overlearn.core.enfant.PoliceDeLecture
 import fr.overlearn.core.enfant.TypeDeRessource
@@ -105,9 +108,14 @@ class LecteurEcranTest {
                         page = 1,
                     ),
                 ),
+                // Les épreuves de rendu posent un appareil QUI A UNE VOIX :
+                // le chemin sans moteur a ses propres épreuves, plus bas.
+                voix = EtatDeLaVoix(disponible = true),
                 onPagePrecedente = {},
                 onPageSuivante = {},
                 onMot = {},
+                onEcouter = {},
+                onArreterLaVoix = {},
                 onReglages = {},
                 onFermer = {},
             )
@@ -132,9 +140,14 @@ class LecteurEcranTest {
                         page = 1,
                     ),
                 ),
+                // Les épreuves de rendu posent un appareil QUI A UNE VOIX :
+                // le chemin sans moteur a ses propres épreuves, plus bas.
+                voix = EtatDeLaVoix(disponible = true),
                 onPagePrecedente = {},
                 onPageSuivante = {},
                 onMot = {},
+                onEcouter = {},
+                onArreterLaVoix = {},
                 onReglages = {},
                 onFermer = {},
             )
@@ -159,9 +172,14 @@ class LecteurEcranTest {
                         page = 2,
                     ),
                 ),
+                // Les épreuves de rendu posent un appareil QUI A UNE VOIX :
+                // le chemin sans moteur a ses propres épreuves, plus bas.
+                voix = EtatDeLaVoix(disponible = true),
                 onPagePrecedente = {},
                 onPageSuivante = {},
                 onMot = {},
+                onEcouter = {},
+                onArreterLaVoix = {},
                 onReglages = {},
                 onFermer = {},
             )
@@ -187,9 +205,14 @@ class LecteurEcranTest {
                         page = 1,
                     ),
                 ),
+                // Les épreuves de rendu posent un appareil QUI A UNE VOIX :
+                // le chemin sans moteur a ses propres épreuves, plus bas.
+                voix = EtatDeLaVoix(disponible = true),
                 onPagePrecedente = {},
                 onPageSuivante = { suivantes += 1 },
                 onMot = {},
+                onEcouter = {},
+                onArreterLaVoix = {},
                 onReglages = {},
                 onFermer = {},
             )
@@ -214,9 +237,14 @@ class LecteurEcranTest {
                         page = 1,
                     ),
                 ),
+                // Les épreuves de rendu posent un appareil QUI A UNE VOIX :
+                // le chemin sans moteur a ses propres épreuves, plus bas.
+                voix = EtatDeLaVoix(disponible = true),
                 onPagePrecedente = {},
                 onPageSuivante = {},
                 onMot = {},
+                onEcouter = {},
+                onArreterLaVoix = {},
                 onReglages = {},
                 onFermer = {},
             )
@@ -237,9 +265,14 @@ class LecteurEcranTest {
                         page = 1,
                     ),
                 ),
+                // Les épreuves de rendu posent un appareil QUI A UNE VOIX :
+                // le chemin sans moteur a ses propres épreuves, plus bas.
+                voix = EtatDeLaVoix(disponible = true),
                 onPagePrecedente = {},
                 onPageSuivante = {},
                 onMot = {},
+                onEcouter = {},
+                onArreterLaVoix = {},
                 onReglages = {},
                 onFermer = {},
             )
@@ -379,10 +412,12 @@ class LecteurEcranTest {
         poser {
             ReglagesDeLectureEcran(
                 confort = ConfortDeLecture.DEFAUT,
+                voixDisponible = true,
                 onPlusGrand = {},
                 onPlusPetit = {},
                 onInterligne = {},
                 onLettres = {},
+                onVitesse = {},
                 onPoliceDys = {},
                 onFermer = {},
             )
@@ -395,10 +430,12 @@ class LecteurEcranTest {
         poser {
             ReglagesDeLectureEcran(
                 confort = ConfortDeLecture.DEFAUT.copy(police = PoliceDeLecture.DYS),
+                voixDisponible = true,
                 onPlusGrand = {},
                 onPlusPetit = {},
                 onInterligne = {},
                 onLettres = {},
+                onVitesse = {},
                 onPoliceDys = {},
                 onFermer = {},
             )
@@ -413,10 +450,12 @@ class LecteurEcranTest {
         poser {
             ReglagesDeLectureEcran(
                 confort = ConfortDeLecture.DEFAUT,
+                voixDisponible = true,
                 onPlusGrand = {},
                 onPlusPetit = {},
                 onInterligne = { pas = it },
                 onLettres = {},
+                onVitesse = {},
                 onPoliceDys = {},
                 onFermer = {},
             )
@@ -424,5 +463,237 @@ class LecteurEcranTest {
         regle.onNodeWithTag(EtiquettesEnfant.REGLAGE_INTERLIGNE_PLUS).performClick()
         // Un CRAN, pas une valeur : la base dira ce qu'elle retient.
         assertEquals(1.0, pas)
+    }
+
+    // --------------------------------------------------------- la voix (A8)
+
+    /** Une page ouverte, pour les épreuves de voix. */
+    private fun ouverte(corps: String = "Lina choisit des pâtes.") = RessourceOuverte(
+        entree = entree(),
+        pages = listOf(PageDeRessource(null, corps, null)),
+        page = 1,
+    )
+
+    @Test
+    fun avecUneVoixLeBoutonProposeDEcouter() {
+        poser {
+            LecteurEcran(
+                etat = EtatDeLecture(bibliothequeLue = true, ouverte = ouverte()),
+                voix = EtatDeLaVoix(disponible = true),
+                onPagePrecedente = {},
+                onPageSuivante = {},
+                onMot = {},
+                onEcouter = {},
+                onArreterLaVoix = {},
+                onReglages = {},
+                onFermer = {},
+            )
+        }
+        regle.onNodeWithText("[[speech.listen]]").assertIsDisplayed()
+        assertEquals(
+            0,
+            regle.onAllNodesWithTag(EtiquettesEnfant.LECTURE_VOIX_ABSENTE)
+                .fetchSemanticsNodes().size,
+        )
+    }
+
+    /**
+     * PENDANT LA LECTURE DE LA PAGE, LE BOUTON PROPOSE D'ARRÊTER — et c'est le
+     * même bouton, pas un second ajouté à côté.
+     */
+    @Test
+    fun pendantLaLectureLeBoutonProposeDArreter() {
+        poser {
+            LecteurEcran(
+                etat = EtatDeLecture(bibliothequeLue = true, ouverte = ouverte()),
+                voix = EtatDeLaVoix(
+                    disponible = true,
+                    enonce = "1",
+                    lu = CeQueLaVoixLit.LaPage,
+                ),
+                onPagePrecedente = {},
+                onPageSuivante = {},
+                onMot = {},
+                onEcouter = {},
+                onArreterLaVoix = {},
+                onReglages = {},
+                onFermer = {},
+            )
+        }
+        regle.onNodeWithText("[[speech.stop]]").assertIsDisplayed()
+    }
+
+    /**
+     * UN MOT LU SEUL NE CHANGE PAS LE BOUTON DE LA PAGE.
+     *
+     * Décision du web (revue de la phase D), portée par
+     * `EtatDeLaVoix.cleDuBouton` : annoncer « Arrêter » quand on n'a pas lancé
+     * la lecture de la page trompe sur ce que le bouton arrêterait.
+     */
+    @Test
+    fun unMotLuSeulNeChangePasLeBoutonDeLaPage() {
+        poser {
+            LecteurEcran(
+                etat = EtatDeLecture(bibliothequeLue = true, ouverte = ouverte()),
+                voix = EtatDeLaVoix(
+                    disponible = true,
+                    enonce = "1",
+                    lu = CeQueLaVoixLit.UnMot(1),
+                    motPrononce = 1,
+                ),
+                onPagePrecedente = {},
+                onPageSuivante = {},
+                onMot = {},
+                onEcouter = {},
+                onArreterLaVoix = {},
+                onReglages = {},
+                onFermer = {},
+            )
+        }
+        regle.onNodeWithText("[[speech.listen]]").assertIsDisplayed()
+    }
+
+    /**
+     * SANS MOTEUR VOCAL : PAS DE BOUTON MORT, UNE PHRASE — ET LE TEXTE RESTE
+     * ENTIER.
+     *
+     * C'est le chemin que la recette oublie, et il est au moins aussi probable
+     * que l'autre sur l'appareil d'un enfant.
+     */
+    @Test
+    fun sansMoteurVocalLEcranLeDitEtLeTexteResteLisible() {
+        poser {
+            LecteurEcran(
+                etat = EtatDeLecture(bibliothequeLue = true, ouverte = ouverte()),
+                voix = EtatDeLaVoix(disponible = false),
+                onPagePrecedente = {},
+                onPageSuivante = {},
+                onMot = {},
+                onEcouter = {},
+                onArreterLaVoix = {},
+                onReglages = {},
+                onFermer = {},
+            )
+        }
+        regle.onNodeWithTag(EtiquettesEnfant.LECTURE_VOIX_ABSENTE).assertIsDisplayed()
+        assertEquals(
+            0,
+            regle.onAllNodesWithTag(EtiquettesEnfant.LECTURE_VOIX).fetchSemanticsNodes().size,
+        )
+        // Le reste de la lecture ne dépend pas de la voix.
+        regle.onNodeWithText("Lina").assertIsDisplayed()
+        regle.onNodeWithTag(EtiquettesEnfant.LECTURE_TEXTE).assertIsDisplayed()
+    }
+
+    /** TOUCHER UN MOT REMONTE CE MOT, avec son rang et son texte. */
+    @Test
+    fun toucherUnMotRemonteLeMot() {
+        var touche: MotDeLecture? = null
+        poser {
+            LecteurEcran(
+                etat = EtatDeLecture(bibliothequeLue = true, ouverte = ouverte()),
+                voix = EtatDeLaVoix(disponible = true),
+                onPagePrecedente = {},
+                onPageSuivante = {},
+                onMot = { touche = it },
+                onEcouter = {},
+                onArreterLaVoix = {},
+                onReglages = {},
+                onFermer = {},
+            )
+        }
+        regle.onNodeWithTag(EtiquettesEnfant.mot(1)).performClick()
+        assertEquals("choisit", touche?.texte)
+        assertEquals(1, touche?.rang)
+    }
+
+    /** « Écouter » lance la lecture de la page, et rien d'autre. */
+    @Test
+    fun ecouterLanceLaLectureDeLaPage() {
+        var demande = 0
+        poser {
+            LecteurEcran(
+                etat = EtatDeLecture(bibliothequeLue = true, ouverte = ouverte()),
+                voix = EtatDeLaVoix(disponible = true),
+                onPagePrecedente = {},
+                onPageSuivante = {},
+                onMot = {},
+                onEcouter = { demande += 1 },
+                onArreterLaVoix = {},
+                onReglages = {},
+                onFermer = {},
+            )
+        }
+        regle.onNodeWithTag(EtiquettesEnfant.LECTURE_VOIX).performClick()
+        assertEquals(1, demande)
+    }
+
+    /**
+     * LE RÉGLAGE DE VITESSE SUIT LA VOIX : présent quand il y a un moteur,
+     * absent quand il n'y en a pas. Régler la vitesse d'une voix muette fait
+     * croire à une application cassée — c'est ce qui l'avait fait masquer.
+     */
+    @Test
+    fun leReglageDeVitesseNApparaitQueSiLaVoixExiste() {
+        poser {
+            ReglagesDeLectureEcran(
+                confort = ConfortDeLecture.DEFAUT,
+                voixDisponible = true,
+                onPlusGrand = {},
+                onPlusPetit = {},
+                onInterligne = {},
+                onLettres = {},
+                onVitesse = {},
+                onPoliceDys = {},
+                onFermer = {},
+            )
+        }
+        regle.onNodeWithText("[[speech.rate]]").assertIsDisplayed()
+        regle.onNodeWithTag(EtiquettesEnfant.REGLAGE_VITESSE_PLUS).assertIsDisplayed()
+    }
+
+    @Test
+    fun sansVoixLeReglageDeVitesseEstAbsent() {
+        poser {
+            ReglagesDeLectureEcran(
+                confort = ConfortDeLecture.DEFAUT,
+                voixDisponible = false,
+                onPlusGrand = {},
+                onPlusPetit = {},
+                onInterligne = {},
+                onLettres = {},
+                onVitesse = {},
+                onPoliceDys = {},
+                onFermer = {},
+            )
+        }
+        assertEquals(
+            0,
+            regle.onAllNodesWithTag(EtiquettesEnfant.REGLAGE_VITESSE_PLUS)
+                .fetchSemanticsNodes().size,
+        )
+        // Les autres réglages, eux, restent : la voix n'en commande aucun.
+        regle.onNodeWithTag(EtiquettesEnfant.REGLAGE_INTERLIGNE_PLUS).assertIsDisplayed()
+    }
+
+    /** UN CRAN DE VITESSE, PAS UNE VALEUR : la base dit ce qu'elle retient. */
+    @Test
+    fun unCranDeVitesseNeFixeAucuneValeur() {
+        var pas: Double? = null
+        poser {
+            ReglagesDeLectureEcran(
+                confort = ConfortDeLecture.DEFAUT,
+                voixDisponible = true,
+                onPlusGrand = {},
+                onPlusPetit = {},
+                onInterligne = {},
+                onLettres = {},
+                onVitesse = { pas = it },
+                onPoliceDys = {},
+                onFermer = {},
+            )
+        }
+        regle.onNodeWithTag(EtiquettesEnfant.REGLAGE_VITESSE_MOINS).performClick()
+        assertEquals(-1.0, pas)
     }
 }
