@@ -8,12 +8,13 @@
     "./logo-sombre.svg": "./generated/logo-sombre.svg",
     "./logo-mono.svg": "./generated/logo-mono.svg",
     "./icone.svg": "./generated/icone.svg",
-    "./icone-sombre.svg": "./generated/icone-sombre.svg"
+    "./icone-sombre.svg": "./generated/icone-sombre.svg",
+    "./web/marque": "./generated/web/marque.ts"
   },
   "scripts": {
     "build": "node scripts/build.mjs",
     "rendus": "node scripts/rendus.mjs",
     "lint": "echo \"(pas de source TS dans ce paquet)\"",
-    "typecheck": "echo \"(pas de source TS dans ce paquet)\""
+    "typecheck": "echo \"(sortie générée, typée côté consommateur)\""
   }
 }

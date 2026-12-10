@@ -10,9 +10,11 @@ import { Logo } from '@/components/logo';
  *
  * Ce qui a changé au design v2, et pourquoi :
  *
- *  - LE LOGOTYPE UNE SEULE FOIS PAR ÉCRAN. Il était à la fois ici et dans le
- *    titre de plusieurs pages. Deux fois le même nom à dix centimètres d'écart
- *    ne renforce pas une marque, il encombre le haut de l'écran.
+ *  - LE VERROU DE MARQUE UNE SEULE FOIS PAR ÉCRAN. Il était à la fois ici et
+ *    dans le titre de plusieurs pages. Deux fois le même nom à dix centimètres
+ *    d'écart ne renforce pas une marque, il encombre le haut de l'écran. Depuis
+ *    le lot O3, ce verrou porte aussi le SYMBOLE : la même règle vaut, et elle
+ *    compte double — une bulle répétée se voit plus qu'un mot répété.
  *
  *  - LE CHOIX DE LANGUE EST COMPACT : un globe et une liste qui s'applique à la
  *    sélection, sans bouton « Enregistrer ». Ce bouton entrait en concurrence
@@ -52,8 +54,10 @@ export function TopBar({
 }) {
   return (
     <header className="ol-topbar">
-      {/* Le logotype de la charte : « Over’learn » en Fraunces, apostrophe en
-          corail. Le nom lui-même vient de `ui_strings` — il reste à valider
+      {/* Le verrou de marque : la bulle, puis « Over’learn » en Fraunces,
+          apostrophe en corail. La bulle est MONOCHROME — de l'encre du mot —
+          parce que le corail de l'écran est celui du bouton qui fait avancer
+          (ADR 0085). Le nom lui-même vient de `ui_strings` : il reste à valider
           (INPI, domaine, stores), et la charte dit qu'en cas de changement
           « seuls le logotype et les textes sont à modifier ». */}
       <Link href={locked ? '/espace-parent/verrou' : signedIn ? '/espace-parent' : '/'}>

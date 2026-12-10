@@ -192,6 +192,48 @@ ${ENTETE('Logo Over’learn — variante monochrome (une seule encre)')}
 }
 
 /**
+ * LE SYMBOLE POUR LE WEB — la géométrie seule, aucune couleur.
+ *
+ * POURQUOI UN MODULE ET NON LE SVG. `apps/web` est du React : pour qu'un
+ * lecteur d'écran ne lise pas le nom du produit deux fois, le symbole doit
+ * porter `aria-hidden` — et un `<img src="logo-mono.svg">` ne laisse pas
+ * décider cela depuis la page. Un `<svg>` écrit dans le composant, lui, oui.
+ *
+ * Mais écrire le CHEMIN à la main dans `apps/web/components/logo.tsx` créerait
+ * une seconde vérité : le jour où la géométrie bouge, le site garderait
+ * l'ancien dessin EN SILENCE — exactement le défaut que `build.mjs` existe pour
+ * empêcher (voir l'en-tête de ce fichier). Le chemin est donc GÉNÉRÉ ici, et la
+ * barrière `scripts/check-logo-tokens.mjs` le recalcule et le compare comme les
+ * dix autres fichiers de marque.
+ *
+ * Le module ne porte AUCUNE couleur, et c'est volontaire : le tracé unique de
+ * la coupe monochrome (`fill-rule="evenodd"`, lettres et sourire découpés dans
+ * la bulle) prend l'encre du texte autour de lui. C'est la page qui décide de
+ * cette encre, avec ses tokens.
+ */
+function moduleWeb() {
+  return `/* Symbole Over’learn pour le web — la géométrie seule, sans couleur.
+   GÉNÉRÉ par packages/brand/scripts/build.mjs — ne pas éditer à la main.
+   Géométrie : packages/brand/geometrie.mjs
+   Lettres « OL » : contours de Fraunces (SIL OFL 1.1), voir packages/brand/contours-ol.json.
+
+   Un seul contour, « evenodd » : les lettres et le sourire sont DÉCOUPÉS dans
+   la bulle, donc le symbole n'a qu'une encre, et il la prend du texte autour de
+   lui — c'est la page qui pose \`currentColor\` sur le remplissage. */
+
+/** Le repère du dessin, tel que la géométrie le définit. */
+export const MARQUE_REPERE = { largeur: ${REPERE.largeur}, hauteur: ${REPERE.hauteur} } as const;
+
+/** La valeur de \`viewBox\` à poser sur le \`<svg>\`. */
+export const MARQUE_VIEWBOX = '0 0 ${REPERE.largeur} ${REPERE.hauteur}';
+
+/** Le contour unique de la marque, à poser sur un \`<path>\` en « evenodd ». */
+export const MARQUE_TRACE =
+  '${marqueDecoupee('affiche')}';
+`;
+}
+
+/**
  * LA TUILE CARRÉE : une icône d'application ou une favicon.
  *
  * La marque est posée sur un fond plein (`logo.tile`, le papier chaud — jamais
@@ -360,6 +402,7 @@ export function fichiersDuLogo() {
       svgMarque('dark', 'Logo Over’learn — « la bulle qui parle », thème sombre'),
     ],
     [path.join(GENERE, 'logo-mono.svg'), svgMonochrome()],
+    [path.join(GENERE, 'web/marque.ts'), moduleWeb()],
     [
       path.join(GENERE, 'icone.svg'),
       svgTuile('light', { quoi: 'Icône d’application — coupe compacte, thème clair' }),

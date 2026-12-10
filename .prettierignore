@@ -1,5 +1,12 @@
 pnpm-lock.yaml
 packages/design-tokens/generated/
+# La sortie de `packages/brand/scripts/build.mjs`. Elle contient désormais un
+# module TypeScript (`generated/web/marque.ts`) que Prettier saurait lire — et
+# reformaterait. Le fichier serait alors différent de ce que le script produit,
+# et la barrière `scripts/check-logo-tokens.mjs`, qui compare octet par octet,
+# échouerait sur un fichier que personne n'a édité. Même raison que pour les
+# tokens, juste au-dessus.
+packages/brand/generated/
 packages/db/src/database.types.ts
 packages/i18n/fallback.fr.json
 # Les gabarits d'assemblage des comparaisons : RÉÉCRITS par Playwright à chaque
