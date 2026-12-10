@@ -488,6 +488,16 @@
      jamais écrit ici : il vient de `ui_strings` (clé `app.name`), parce qu'il
      reste à valider (INPI, domaine, stores) et qu'un nom en dur se retrouverait
      dans trente fichiers le jour du changement. */
+  /* ----------------------------------------------------- verrou de marque
+     Le symbole « la bulle qui parle », puis le mot. Les deux de la MÊME encre :
+     le tracé prend `currentColor`, donc la couleur du logotype.
+
+     Le symbole n'est JAMAIS corail dans l'interface. La bulle est corail dans
+     ses fichiers de marque (favicon, icônes), mais le corail de l'interface est
+     réservé au bouton qui fait avancer, et tous les écrans qui portent ce
+     verrou portent aussi un tel bouton. La barrière
+     `scripts/check-logo-accent.mjs` fait échouer la CI si une encre de ce
+     verrou se met à valoir le corail. */
   .ol-logo {
     font-family: var(--font-heading);
     font-weight: var(--ol-weight-bold);
@@ -495,7 +505,32 @@
     font-size: var(--text-card-title);
     color: var(--color-text-brand);
     text-decoration: none;
-    display: inline-block;
+    display: inline-flex;
+    align-items: baseline;
+    gap: var(--spacing-inline-xs);
+  }
+
+  .ol-logo__symbol {
+    /* AUCUN PIXEL : la bulle vaut un cadratin, donc la hauteur du mot, donc le
+       token de taille — et donc elle suit le réglage de taille de texte
+       (`--ol-text-scale`) sans qu'une valeur soit à reprendre.
+
+       1,232 et non 1 parce que le repère du dessin (1000 × 1010) contient la
+       POINTE sous le corps de la bulle : le corps fait 820 de haut, et
+       1010 / 820 = 1,232. Régler le repère à 1 em rapetisserait la bulle de
+       19 % par rapport au mot. */
+    block-size: 1.232em;
+    inline-size: auto;
+    flex: none;
+    /* Aligné sur la ligne de base du mot : la pointe de la bulle descend sous
+       la ligne, comme une hampe, et le corps monte à la hauteur des capitales.
+       Le décalage vaut la pointe elle-même — 190 sur 1010 du repère, soit
+       0,188 fois la hauteur du symbole. */
+    transform: translateY(calc(1.232em * 0.188));
+  }
+
+  .ol-logo__word {
+    white-space: nowrap;
   }
 
   .ol-logo__mark {

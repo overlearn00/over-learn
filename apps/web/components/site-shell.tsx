@@ -155,8 +155,14 @@ export async function SiteShell({
 
       <footer aria-label={t('site.footer.label')} className="ol-site-footer">
         <div className="ol-container ol-site-footer__inner">
+          {/* LE SYMBOLE N'EST PAS RÉPÉTÉ ICI. Le verrou complet est en haut de
+              la même page ; le remontrer en bas ne renforce rien — c'est la
+              même chose dite deux fois, à deux écrans de distance. Le pied de
+              page garde donc le logotype seul. Cet emploi de `symbol={false}`
+              est déclaré, avec sa raison, dans `scripts/check-logo-accent.mjs`
+              — sinon le lot suivant le lirait comme un oubli. */}
           <p className="ol-stack ol-stack--pair">
-            <Logo name={t('app.name')} surface="inverse" />
+            <Logo name={t('app.name')} surface="inverse" symbol={false} />
             <span>{t('site.footer.tagline')}</span>
           </p>
 

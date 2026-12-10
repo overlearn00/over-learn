@@ -16,6 +16,7 @@
     "e2e:lighthouse": "playwright test --config playwright.lighthouse.config.ts"
   },
   "dependencies": {
+    "@over-learn/brand": "workspace:*",
     "@over-learn/db": "workspace:*",
     "@over-learn/design-tokens": "workspace:*",
     "@over-learn/i18n": "workspace:*",

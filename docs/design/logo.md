@@ -107,6 +107,73 @@ Trois choses à savoir, et la troisième est pour Aïda :
 3. Aucune paire du logo n'a été ajoutée à `a11yPairs` : `brand.on-accent` sur
    `brand.accent` y est **déjà**, et c'est exactement la paire du logo.
 
+## Où le logo s'emploie sur le web
+
+Tranché par le lot O3 le 2026-12-10, raisonnement complet dans
+[`docs/adr/0085`](../adr/0085-le-logo-dans-l-interface-ne-porte-pas-l-accent.md),
+tenu par la barrière `scripts/check-logo-accent.mjs` (dans `pnpm guards`).
+
+### La règle, en une phrase
+
+**Dans l'interface, le symbole est MONOCHROME, et il vit dans la coquille, pas
+dans le contenu.**
+
+Monochrome ne veut pas dire gris : le contour prend `currentColor`, donc l'encre
+du mot à côté de lui — indigo sur le papier, papier sur l'indigo. Le symbole et
+le logotype sont toujours de la même encre.
+
+La bulle **en couleur** continue de vivre là où rien ne lui dispute l'œil : la
+favicon, les icônes d'application, les documents, l'impression.
+
+### Où il apparaît, et où il n'apparaît pas
+
+| Endroit                                           | Symbole | Pourquoi                                                                   |
+| ------------------------------------------------- | ------- | -------------------------------------------------------------------------- |
+| En-tête du site public (`site-shell.tsx`)         | **oui** | la porte d'entrée, en haut de page, une fois                               |
+| Barre du haut de l'application (`top-bar.tsx`)    | **oui** | la seule ancre permanente de l'application, présente à toutes les largeurs |
+| Pied de page du site public (`site-shell.tsx`)    | non     | l'en-tête de la MÊME page le porte déjà                                    |
+| Panneau de marque de connexion (`auth-panel.tsx`) | non     | la barre du haut le porte ; et sous 1 024 px ce panneau n'existe pas       |
+| Favicon, icônes iOS / Android                     | couleur | aucun bouton ne leur dispute l'accent                                      |
+
+Chaque « non » est **déclaré avec sa raison** dans la liste `SANS_SYMBOLE` de
+`scripts/check-logo-accent.mjs` : une absence non déclarée se lit comme un
+oubli, et le lot suivant la comble.
+
+### Comment le web lit le dessin
+
+`apps/web/components/logo.tsx` importe
+**`@over-learn/brand/web/marque`** — un module TypeScript **généré** par
+`packages/brand/scripts/build.mjs`, au même titre que les SVG, et recalculé par
+`scripts/check-logo-tokens.mjs`. Il n'expose que de la géométrie
+(`MARQUE_VIEWBOX`, `MARQUE_TRACE`) : aucune couleur, puisque l'encre vient de la
+page.
+
+Pourquoi un module et non `<img src="logo-mono.svg">` : le symbole doit porter
+`aria-hidden`, et une image ne laisse pas la page en décider. **Un seul nom
+accessible** — c'est le MOT qui porte le nom du produit, lu depuis `ui_strings`
+(`app.name`) ; le symbole est muet. Sans cela un lecteur d'écran annoncerait le
+nom deux fois sur chaque en-tête.
+
+### Le contraste du symbole, mesuré
+
+Un symbole est un **objet graphique** (WCAG 1.4.11) : seuil 3 : 1. Mesuré avec
+`packages/design-tokens/scripts/lib.mjs`.
+
+| Fond                                      | Clair         | Sombre       |
+| ----------------------------------------- | ------------- | ------------ |
+| en-tête et barre du haut (`surface.card`) | **12,03 : 1** | **8,50 : 1** |
+| page (`surface.page`)                     | 11,26 : 1     | 9,59 : 1     |
+| indigo (`nav.bg`)                         | 11,26 : 1     | 14,62 : 1    |
+
+Pour comparaison, la bulle **corail** au même endroit aurait donné **2,99 : 1**
+en clair sur l'en-tête — sous le seuil.
+
+### Les captures
+
+[`docs/screens/logo-o3/`](../screens/logo-o3/) : l'accueil et la connexion, en
+clair et en sombre, à 1 280 et 375 px, le verrou grossi dans la barre, et le
+même au plus gros réglage de taille de texte du site (`--ol-text-scale` = 1,5).
+
 ## Les zones de protection
 
 ### Autour du logo
