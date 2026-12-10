@@ -284,21 +284,22 @@ if [ -z "$hote_court" ]; then
   echo "OVERLEARN_SUPABASE_HOST est vide : compléter apps/ios/Config/Local.xcconfig." >&2
   exit 1
 fi
-hote="https://$hote_court"
-projet="${hote_court%%.*}"
 
-attendu="$(lire_cle_xcconfig OVERLEARN_RECETTE_PROJECT_REF)"
-if [ -z "$attendu" ]; then
-  echo "OVERLEARN_RECETTE_PROJECT_REF est vide : sans référence attendue, rien ne dit" >&2
-  echo "devant quel projet on se trouve. Refus." >&2
+# Le garde-fou vit dans `scripts/lib/cible-de-recette.sh`, en UN exemplaire
+# pour les trois marches de recette, et il est plus strict qu'avant le lot P1 :
+# la référence attendue ne se lit QUE dans le fichier versionné, `Local.xcconfig`
+# n'a plus le droit de la redéfinir, et l'hôte est comparé EN ENTIER. Il tombe
+# avant la moindre lecture de clé, donc avant tout appel.
+. "$racine/scripts/lib/cible-de-recette.sh"
+if ! ol_exiger_hote_de_recette "$racine/apps/ios/Config" "$hote_court"; then
   exit 1
 fi
-if [ "$projet" != "$attendu" ]; then
-  echo "REFUS : l'application est configurée pour « $projet », et cette marche n'a le" >&2
-  echo "droit de s'exécuter que contre « $attendu ». Aucune clé lue, aucun compte créé." >&2
-  exit 1
-fi
-echo "Projet : $projet, qui est bien la référence de recette attendue."
+attendu="$(ol_reference_de_recette "$racine/apps/ios/Config")"
+
+# L'hôte employé ensuite est DÉDUIT de la référence versionnée, et non recopié
+# depuis `Local.xcconfig`. Les deux valent la même chose, puisque le garde-fou
+# vient de l'exiger — mais aucune forme bricolée ne peut plus atteindre `curl`.
+hote="https://$attendu.supabase.co"
 
 choisir_cle() {
   jq -r --arg genre "$1" '
