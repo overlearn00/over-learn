@@ -1,0 +1,418 @@
+# LES CAPTURES ANDROID SE PRENNENT ICI, ET PLUS SUR LE MAC D'IBRAHIMA.
+#
+# POURQUOI CE FICHIER EXISTE (ADR 0086). `scripts/recette-android.sh` sait
+# produire les captures depuis quatre itérations. Il ne lui a jamais manqué du
+# code : il lui manquait un émulateur disponible. Le Mac est partagé avec un
+# autre projet qui démarre et redémarre le sien sans arbitre, deux émulateurs
+# Android simultanés ont déjà gelé cette machine, et la recette s'est arrêtée
+# CINQ FOIS pour ZÉRO image. Une recette qui dépend d'une ressource qu'un tiers
+# peut reprendre à tout moment n'est pas une recette, c'est un pari.
+#
+# CE WORKFLOW NE SE SUBIT PAS, IL SE DEMANDE. `workflow_dispatch` seul : un
+# travail d'émulateur dure un quart d'heure et la consommation d'Actions est un
+# sujet sur ce dépôt. Ni `push`, ni `pull_request`.
+#
+# CE QU'IL NE FAIT PAS : il ne commite rien. Les images sortent en ARTEFACT, et
+# c'est voulu — « tout passe par une pull request, la documentation comprise ».
+# Une CI qui pousse sur une branche contourne cette règle sans rencontrer la
+# moindre barrière. On télécharge l'artefact, et on commite à la main, par PR.
+name: Captures Android
+
+on:
+  workflow_dispatch:
+    inputs:
+      lot:
+        description: "Le lot dont on veut les captures (OVERLEARN_LOT)"
+        type: choice
+        required: true
+        default: a2
+        # `l` et `m` N'EXISTENT PAS SUR `main` : le script ne les connaît que
+        # sur les branches de #82 (lot L, l'illustration dans le lecteur) et
+        # #81 (lot M, l'avatar sur les cartes). Pour ces deux-là, il faut
+        # dispatcher ce workflow AVEC LA RÉF DE LA BRANCHE — qui doit donc
+        # porter ce fichier, c'est-à-dire avoir été rebasée sur `main`.
+        options: [a2, a3a, a3b, a4, a5, a6, c1, l, m]
+      trace:
+        description: "Tracer où le script frappe (journal seulement, jamais dans l'artefact)"
+        type: boolean
+        required: false
+        default: false
+
+# Le jeton du workflow ne sert à rien d'autre que lire le dépôt : ce workflow
+# n'écrit ni commit, ni statut, ni check.
+permissions:
+  contents: read
+
+# PAS DEUX EXÉCUTIONS À LA FOIS, ET SURTOUT PAS D'ANNULATION AUTOMATIQUE.
+#
+# `cancel-in-progress: false` est une mesure de ménage, pas de confort : une
+# exécution annulée au milieu de son parcours doit avoir le temps d'effacer son
+# compte éphémère. Une nouvelle demande attend son tour.
+concurrency:
+  group: captures-android
+  cancel-in-progress: false
+
+jobs:
+  captures:
+    # `ubuntu-latest`, parce que c'est là qu'est KVM. Les runners macOS n'ont
+    # pas de virtualisation imbriquée fiable, et un émulateur sans accélération
+    # met une éternité — on aurait déplacé le problème, pas résolu.
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    # LE LOT, RÉSOLU UNE FOIS POUR TOUT LE JOB. Le nom de l'artefact, le chemin
+    # des images et la variable lue par le script doivent désigner le MÊME lot :
+    # trois écritures de `inputs.lot` finiraient par diverger.
+    env:
+      LOT: ${{ inputs.lot || 'a2' }}
+    steps:
+      # Les quatre briques suivantes sont celles du job `android` de `ci.yml`,
+      # reprises telles quelles : elles ont déjà été réfléchies là-bas.
+      - uses: actions/checkout@v7
+
+      # LE DOSSIER DU LOT EST VIDÉ AVANT LA RECETTE, ET C'EST UNE BARRIÈRE.
+      #
+      # `docs/screens/android/<lot>/` est VERSIONNÉ : la copie de travail du
+      # runner arrive donc avec les captures des passages précédents. Sans cette
+      # étape, un parcours qui s'arrête avant sa première capture publierait
+      # quand même un artefact plein — les images du dépôt, datées du jour,
+      # qu'on prendrait pour la preuve d'une exécution qui n'a rien pris.
+      # Relevé sur la toute première exécution de ce workflow : seize captures
+      # publiées par un job dont l'émulateur n'avait même pas démarré.
+      #
+      # ELLE VIENT JUSTE APRÈS LE CHECKOUT, ET PAS PLUS LOIN : placée après les
+      # étapes de l'émulateur, elle était SAUTÉE quand le démarrage échouait —
+      # et l'artefact repartait plein. C'est ce qu'a montré la deuxième
+      # exécution. Une barrière qui dépend du succès de ce qu'elle garde n'en
+      # est pas une.
+      #
+      # Rien n'est perdu : ce dossier n'existe que dans la copie de travail d'un
+      # runner jeté ensuite, et ce workflow ne commite rien.
+      - name: Ne garder que ce que CETTE exécution prendra
+        run: |
+          set -euo pipefail
+          dossier="docs/screens/android/$LOT"
+          if [ -d "$dossier" ]; then
+            compte="$(find "$dossier" -type f -name '*.png' | wc -l | tr -d '[:space:]')"
+            find "$dossier" -type f -name '*.png' -delete
+            echo "$compte capture(s) du dépôt écartée(s) de « $dossier »."
+          fi
+          mkdir -p "$dossier"
+          # Une MESURE, pas une intention.
+          echo "images restantes : $(find "$dossier" -type f | wc -l | tr -d '[:space:]')"
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          # Le cache n'est ÉCRIT que depuis la branche par défaut.
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+          build-scan-publish: false
+
+      # KVM N'EST PAS DONNÉ : IL EST AUTORISÉ.
+      #
+      # Le périphérique existe sur ces runners, mais il appartient au groupe
+      # `kvm` dont l'utilisateur du runner n'est pas membre. Sans cette règle
+      # udev, l'émulateur démarre en émulation logicielle — vingt minutes de
+      # démarrage au lieu d'une, et des captures prises sur un appareil si lent
+      # que les attentes du script expirent avant lui.
+      - name: Ouvrir KVM à l'utilisateur du runner
+        run: |
+          set -euo pipefail
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' |
+            sudo tee /etc/udev/rules.d/99-kvm-pour-tous.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          # Une MESURE, pas une intention : si le périphérique n'est pas
+          # lisible, autant le dire ici plutôt que de le découvrir à travers un
+          # émulateur qui rampe.
+          ls -l /dev/kvm
+          test -w /dev/kvm
+
+      - name: Image système et AVD
+        env:
+          # L'API 36 est celle de l'AVD du poste (`Pixel7_36`) : on photographie
+          # la même version d'Android que la recette locale, sinon les captures
+          # de deux passages ne se comparent pas.
+          NIVEAU: "36"
+          # OÙ VIT L'AVD, ÉCRIT PLUTÔT QUE DEVINÉ. `avdmanager` range son AVD
+          # sous `$HOME/.android/avd` — sauf quand `ANDROID_PREFS_ROOT` ou
+          # `XDG_CONFIG_HOME` disent autrement, ce qui a fait échouer la
+          # première exécution de ce workflow sur un `config.ini` introuvable.
+          # On fixe donc le dossier, pour cette étape et pour l'émulateur.
+          ANDROID_AVD_HOME: /home/runner/.android/avd
+        run: |
+          set -euo pipefail
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
+          image="system-images;android-$NIVEAU;google_apis;x86_64"
+          mkdir -p "$ANDROID_AVD_HOME"
+          yes | "$sdk/sdkmanager" --licenses >/dev/null 2>&1 || true
+          "$sdk/sdkmanager" --install 'platform-tools' 'emulator' "$image" > /dev/null
+          printf 'no\n' | "$sdk/avdmanager" create avd \
+            --force --name recette --package "$image"
+          # `adb` SUR LE CHEMIN : le script de recette l'appelle par son nom,
+          # et `platform-tools` vient d'être installé.
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          # LA GÉOMÉTRIE EST ÉCRITE, PAS SUBIE. Le script fait défiler en
+          # partant de x=540 : sur un appareil plus étroit, le geste tombe
+          # hors de la colonne et la recette croit la liste vide. 1080x2400,
+          # comme le Pixel 7 du poste.
+          config="$ANDROID_AVD_HOME/recette.avd/config.ini"
+          if [ ! -f "$config" ]; then
+            echo "::error::AVD créé mais « $config » est absent."
+            find /home/runner -maxdepth 5 -name 'config.ini' -path '*avd*' || true
+            exit 1
+          fi
+          {
+            echo 'hw.lcd.width=1080'
+            echo 'hw.lcd.height=2400'
+            echo 'hw.lcd.density=420'
+            echo 'disk.dataPartition.size=6G'
+          } >> "$config"
+          cat "$config"
+
+      - name: Démarrer l'émulateur
+        env:
+          ANDROID_AVD_HOME: /home/runner/.android/avd
+        run: |
+          set -euo pipefail
+          # `persist.sys.locale` est posée AU DÉMARRAGE : l'application met en
+          # forme ses dates et ses nombres avec la locale de l'appareil
+          # (`Intl`), et une capture en anglais ne prouve rien d'un écran
+          # français.
+          nohup "$ANDROID_HOME/emulator/emulator" -avd recette \
+            -no-window -no-audio -no-boot-anim -no-snapshot \
+            -gpu swiftshader_indirect -camera-back none -camera-front none \
+            -accel on -prop persist.sys.locale=fr-FR \
+            > "$RUNNER_TEMP/emulateur.log" 2>&1 &
+          echo "émulateur lancé, journal dans $RUNNER_TEMP/emulateur.log"
+
+      # ON NE « WAIT-FOR-DEVICE » PAS : UNE COMMANDE QUI ATTEND NE MESURE PAS.
+      #
+      # `adb wait-for-device` rend la main dès que `adbd` répond, bien avant que
+      # le système soit utilisable, et `adb shell ... bootstatus` attend sans
+      # rien dire de ce qu'il attend. On interroge donc ce qui répond VRAIMENT à
+      # la question, et on l'écrit à chaque tour : un démarrage qui n'aboutit
+      # pas laisse alors une trace lisible.
+      #
+      # ET SURTOUT PAS `init.svc.bootanim`. C'était la première mesure de ce
+      # workflow, et elle ne pouvait pas aboutir : l'émulateur est lancé avec
+      # `-no-boot-anim`, donc le service d'animation n'existe jamais et la
+      # propriété reste VIDE. L'appareil était prêt en 56 secondes ; le job a
+      # attendu dix minutes une valeur que sa propre ligne de commande avait
+      # supprimée. On interroge donc le gestionnaire de paquets, dont le script
+      # a besoin tout de suite après pour installer l'APK.
+      - name: Attendre un appareil réellement démarré
+        run: |
+          # `set +e` EST LE POINT DE CETTE ÉTAPE, ET IL A COÛTÉ UNE EXÉCUTION.
+          #
+          # GitHub lance tout `run:` avec `bash -e`. Une SONDE qui échoue — un
+          # `adb` qui redémarre son démon pendant qu'on l'interroge — tuait donc
+          # la boucle au quatrième tour, « exit code 20 », alors que l'émulateur
+          # démarrait normalement. Une boucle d'attente doit survivre à ce
+          # qu'elle interroge : elle échoue à la fin, sur sa propre conclusion,
+          # et nulle part ailleurs.
+          set -uo pipefail
+          set +e
+          pret='non'
+          for essai in $(seq 1 120); do
+            adb devices > "$RUNNER_TEMP/appareils.txt" 2>&1
+            etat_adb=$?
+            serie="$(awk '/emulator-[0-9]+\tdevice/ {print $1; exit}' "$RUNNER_TEMP/appareils.txt")"
+            if [ -n "${serie:-}" ]; then
+              demarre="$(adb -s "$serie" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')"
+              paquets="$(adb -s "$serie" shell pm path android 2>/dev/null | tr -d '\r')"
+              echo "  $essai : $serie · sys.boot_completed=${demarre:-vide} · pm=${paquets:-muet}"
+              case "${paquets:-}" in
+                package:*)
+                  if [ "${demarre:-}" = '1' ]; then
+                    pret='oui'
+                    break
+                  fi
+                  ;;
+              esac
+            else
+              # L'ÉTAT ET LA SORTIE D'`adb`, PAS SEULEMENT « rien vu » : c'est
+              # ce qui manquait pour comprendre l'échec précédent.
+              echo "  $essai : adb=$etat_adb · $(tr '\n' ' ' < "$RUNNER_TEMP/appareils.txt")"
+            fi
+            sleep 5
+          done
+          if [ "$pret" != 'oui' ]; then
+            echo '::error::Aucun appareil démarré après dix minutes.'
+            tail -50 "$RUNNER_TEMP/emulateur.log" || true
+            exit 1
+          fi
+          adb shell wm size
+          adb shell wm density
+
+      # L'APPAREIL PARLE FRANÇAIS, SINON LES CAPTURES MENTENT SUR UN DÉTAIL.
+      #
+      # L'application prend sa langue d'interface dans son propre réglage, pas
+      # dans celle du téléphone : les textes sortent en français quoi qu'il
+      # arrive. MAIS les dates, les nombres et les prix passent par `Intl` avec
+      # la LOCALE DE L'APPAREIL — un écran de progrès photographié sur un
+      # appareil en `en-US` afficherait « December 10 » dans une interface
+      # française, et la capture donnerait une fausse idée du produit.
+      #
+      # `emulator -prop persist.sys.locale=fr-FR` NE SUFFIT PAS : mesuré sur
+      # l'exécution verte du 2026-12-10, la propriété ressortait VIDE. On la
+      # pose donc depuis l'appareil, et on REDÉMARRE — `ctl.restart zygote`
+      # relancerait le framework sans que rien ne dise quand il est revenu,
+      # alors qu'un redémarrage se mesure avec les mêmes sondes qu'au départ.
+      #
+      # Rien ici n'est fatal : un appareil qui refuse `adb root` rend des
+      # captures en anglais sur les écrans datés, ce qui se voit, plutôt qu'un
+      # job rouge qui ne rend rien.
+      - name: Mettre l'appareil en français
+        run: |
+          set -uo pipefail
+          set +e
+          echo "avant : persist.sys.locale=$(adb shell getprop persist.sys.locale | tr -d '\r')" \
+            "· ro.product.locale=$(adb shell getprop ro.product.locale | tr -d '\r')"
+          adb root > /dev/null 2>&1
+          for essai in $(seq 1 15); do
+            adb shell true > /dev/null 2>&1 && break
+            sleep 2
+          done
+          adb shell setprop persist.sys.locale fr-FR
+          pose="$(adb shell getprop persist.sys.locale | tr -d '\r')"
+          if [ "$pose" != 'fr-FR' ]; then
+            echo "::warning::La locale n'a pas pu être posée (lue : ${pose:-vide})."
+            echo 'Les écrans datés sortiront en anglais ; les textes restent français.'
+            exit 0
+          fi
+          adb reboot
+          pret='non'
+          for essai in $(seq 1 120); do
+            adb devices > "$RUNNER_TEMP/appareils.txt" 2>&1
+            etat_adb=$?
+            serie="$(awk '/emulator-[0-9]+\tdevice/ {print $1; exit}' "$RUNNER_TEMP/appareils.txt")"
+            if [ -n "${serie:-}" ]; then
+              demarre="$(adb -s "$serie" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')"
+              paquets="$(adb -s "$serie" shell pm path android 2>/dev/null | tr -d '\r')"
+              langue="$(adb -s "$serie" shell getprop persist.sys.locale 2>/dev/null | tr -d '\r')"
+              echo "  $essai : $serie · sys.boot_completed=${demarre:-vide}" \
+                "· pm=${paquets:-muet} · locale=${langue:-vide}"
+              case "${paquets:-}" in
+                package:*)
+                  if [ "${demarre:-}" = '1' ]; then
+                    pret='oui'
+                    break
+                  fi
+                  ;;
+              esac
+            else
+              echo "  $essai : adb=$etat_adb · $(tr '\n' ' ' < "$RUNNER_TEMP/appareils.txt")"
+            fi
+            sleep 5
+          done
+          if [ "$pret" != 'oui' ]; then
+            echo '::error::L'"'"'appareil n'"'"'est pas revenu de son redémarrage.'
+            exit 1
+          fi
+          adb shell wm dismiss-keyguard > /dev/null 2>&1
+          # LES ANIMATIONS SONT COUPÉES : une capture prise pendant une
+          # transition montre deux écrans à la fois, et un `tap` envoyé pendant
+          # une animation part dans le vide. L'AVD est jetable, ce réglage part
+          # avec lui.
+          for echelle in window_animation_scale transition_animation_scale animator_duration_scale; do
+            adb shell settings put global "$echelle" 0 > /dev/null 2>&1
+          done
+          echo "locale de l'appareil : $(adb shell getprop persist.sys.locale | tr -d '\r')"
+          adb shell wm size
+          adb shell wm density
+          exit 0
+
+      # CE QUE CET ÉMULATEUR N'A PEUT-ÊTRE PAS, DIT AVANT LA RECETTE.
+      #
+      # Le lot C1 photographie l'écran « aucune voix installée » en RETIRANT le
+      # moteur de synthèse de l'appareil. Une image système de CI n'en porte pas
+      # forcément un : on le relève ici, en clair, pour que l'absence se lise
+      # dans le journal au lieu de se deviner dans un « cas non couvert ».
+      - name: Relever ce que porte l'appareil
+        run: |
+          set -euo pipefail
+          echo 'Moteurs de synthèse vocale présents :'
+          adb shell pm list packages 2>/dev/null | tr -d '\r' | grep -i 'tts\|speech' ||
+            echo '  AUCUN — le lot C1 ne pourra pas exercer « appareil sans voix ».'
+
+      # L'UNIQUE ÉTAPE QUI TIENT LE JETON (ADR 0065).
+      #
+      # `SUPABASE_ACCESS_TOKEN` n'est posée QUE dans ce shell, et surtout PAS
+      # par `GITHUB_ENV` : une valeur qui passe par là devient visible dans
+      # toutes les étapes suivantes, y compris celles qui n'ont rien à en faire.
+      # Le script lit la clé du projet à la demande par l'API Management, la
+      # masque dans le journal dès qu'il la tient, crée son compte éphémère,
+      # prend les captures et EFFACE le compte — y compris s'il échoue, y
+      # compris si ce job est annulé (son `trap` couvre INT, TERM et HUP).
+      #
+      # La référence du projet n'est PAS lue dans un secret : le script la
+      # prend dans `apps/ios/Config/Overlearn.xcconfig`, versionnée et visible
+      # en revue. Il n'y a donc aucune façon de pointer cette recette sur la
+      # production sans changer un fichier du dépôt.
+      - name: Recette Android et captures
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          OVERLEARN_LOT: ${{ env.LOT }}
+          OVERLEARN_TRACE: ${{ inputs.trace && '1' || '' }}
+        run: bash scripts/recette-android.sh
+
+      # AUCUNE CLÉ NE SORT DANS L'ARTEFACT, ET ON LE VÉRIFIE AU LIEU DE LE DIRE.
+      #
+      # Cette étape ne détient aucun secret : elle trie par FORME, comme le
+      # script trie ses clés par préfixe. Elle refuse aussi tout fichier qui ne
+      # soit pas une image — un journal, un vidage d'interface, une réponse
+      # d'API glissée là par erreur emporterait bien plus qu'une capture.
+      - name: Ce qui part dans l'artefact, et rien d'autre
+        if: always()
+        run: |
+          set -euo pipefail
+          dossier="docs/screens/android/$LOT"
+          if [ ! -d "$dossier" ] || [ -z "$(find "$dossier" -type f -print -quit)" ]; then
+            echo "::warning::« $dossier » est vide : la recette n'a produit aucune capture."
+            exit 0
+          fi
+          echo 'Contenu :'
+          ls -l "$dossier"
+          intrus="$(find "$dossier" -type f ! -name '*.png' -print)"
+          if [ -n "$intrus" ]; then
+            echo "::error::Des fichiers qui ne sont pas des captures :"
+            # shellcheck disable=SC2086  # un nom par ligne, c'est le but
+            printf '  %s\n' $intrus
+            exit 1
+          fi
+          # Les formes qu'on refuse de publier : les deux préfixes de clé
+          # Supabase, celui d'un jeton Management, et l'entête d'un JWT.
+          if LC_ALL=C grep -rlaE 'sb_secret_|sb_publishable_|sbp_[0-9a-f]{8}|eyJ[A-Za-z0-9_-]{12,}' "$dossier"; then
+            echo '::error::Une forme de clé apparaît dans les octets d'"'"'une capture. Rien ne sera publié.'
+            exit 1
+          fi
+          echo 'Aucune forme de clé dans les octets des captures.'
+
+      # LE NOM DIT L'EXÉCUTION ET LE LOT : on sait d'où vient un dossier
+      # d'images sans l'ouvrir, et deux lots ne se recouvrent pas.
+      - name: Captures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: captures-android-${{ env.LOT }}-execution-${{ github.run_id }}-${{ github.run_attempt }}
+          path: docs/screens/android/${{ env.LOT }}/*.png
+          # UN VERT SANS IMAGE EST UN MENSONGE : sans cette ligne, un parcours
+          # qui s'arrête avant la première capture publierait un artefact vide
+          # et le job serait vert.
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Journal de l'émulateur (en cas d'échec)
+        if: failure()
+        run: tail -200 "$RUNNER_TEMP/emulateur.log" || true
+
+      # L'ÉMULATEUR EST ARRÊTÉ MÊME QUAND TOUT VA MAL : un runner est jeté
+      # ensuite, mais un job qui laisse son émulateur vivant tient sa place
+      # jusqu'au bout de son `timeout-minutes`.
+      - name: Arrêter l'émulateur
+        if: always()
+        run: adb emu kill || true

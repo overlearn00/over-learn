@@ -61,25 +61,40 @@ lot="${OVERLEARN_LOT:-a2}"
 captures="$racine/docs/screens/android/$lot"
 # Les empreintes du passage EN COURS, hors du dépôt, effacées avec le dossier
 # temporaire. Elles ne servent qu'à `comparer_les_empreintes`.
-empreintes="$(mktemp -t overlearn-empreintes)"
+empreintes="$(mktemp "${TMPDIR:-/tmp}/overlearn-empreintes.XXXXXX")"
 export ANDROID_HOME="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
 export JAVA_HOME="${JAVA_HOME:-/Applications/Android Studio.app/Contents/jbr/Contents/Home}"
 
 # ---------------------------------------------------------------------------
-# LE JETON MANAGEMENT, S'IL EST DANS LE TROUSSEAU — ET IL N'EST PAS EXIGÉ
+# LE JETON MANAGEMENT, D'OÙ QU'IL VIENNE — ET IL N'EST PAS EXIGÉ
 #
 # Même ordre qu'iOS : l'élément de trousseau dédié d'abord, la CLI Supabase
 # ensuite, qui détient déjà le jeton d'Ibrahima dans son propre trousseau.
 # Rien à déposer, rien à taper.
+#
+# LA SOURCE EST ENFICHABLE, ET C'EST TOUT CE QUI SÉPARE CE SCRIPT D'UN RUNNER
+# (ADR 0086). Sur un runner Linux il n'y a pas de trousseau : `security`
+# n'existe même pas, et le jeton arrive par `SUPABASE_ACCESS_TOKEN`, lue depuis
+# le secret du dépôt dans la seule étape qui en a besoin.
+#
+# LE TROUSSEAU PASSE D'ABORD, EXPRÈS : sur le Mac d'Ibrahima, ce script se
+# comporte EXACTEMENT comme avant ce lot. Une variable d'environnement traînant
+# dans un shell ne peut pas détourner une recette locale vers un autre jeton.
 # ---------------------------------------------------------------------------
 service_du_jeton='overlearn-supabase-token'
 jeton_management=''
-if jeton_management="$(security find-generic-password -w -s "$service_du_jeton" 2>/dev/null)"; then
-  if [ -z "$jeton_management" ]; then
-    echo "Le trousseau porte « $service_du_jeton » avec une valeur VIDE : on l'ignore." >&2
+if command -v security >/dev/null 2>&1; then
+  if jeton_management="$(security find-generic-password -w -s "$service_du_jeton" 2>/dev/null)"; then
+    if [ -z "$jeton_management" ]; then
+      echo "Le trousseau porte « $service_du_jeton » avec une valeur VIDE : on l'ignore." >&2
+    fi
+  else
+    jeton_management=''
   fi
-else
-  jeton_management=''
+fi
+if [ -z "$jeton_management" ] && [ -n "${SUPABASE_ACCESS_TOKEN:-}" ]; then
+  jeton_management="$SUPABASE_ACCESS_TOKEN"
+  echo 'Jeton Management : variable SUPABASE_ACCESS_TOKEN (aucun trousseau ici).'
 fi
 
 # ---------------------------------------------------------------------------
@@ -180,6 +195,22 @@ epreuves_extraction() {
 cle_secrete=''
 cle_publiable=''
 
+# LE MASQUE DU JOURNAL, POSÉ DÈS QUE LA VALEUR EST EN MAIN (ADR 0065).
+#
+# Sur le Mac, cette fonction ne fait rien : le journal est le terminal
+# d'Ibrahima. Dans un runner, `::add-mask::` fait remplacer la valeur PARTOUT
+# dans le journal, y compris dans un message d'erreur que nous n'avons pas
+# écrit — `curl` qui recopie une en-tête, Gradle qui affiche son environnement.
+# Elle est appelée AVANT tout usage, et jamais après.
+masquer_dans_le_journal() {
+  [ "${GITHUB_ACTIONS:-}" = 'true' ] || return 0
+  local valeur
+  for valeur in "$@"; do
+    [ -n "$valeur" ] || continue
+    echo "::add-mask::$valeur"
+  done
+}
+
 lire_les_cles() {
   local brut='' reponse='' journal=''
   if [ -n "$jeton_management" ]; then
@@ -203,6 +234,8 @@ DEUX FAÇONS D'EN SORTIR :
   2. ou déposer un jeton Management dans le trousseau, UNE FOIS :
        security add-generic-password -a "\$USER" -s $service_du_jeton -w
      (la commande demande la valeur sans l'afficher)
+  3. ou poser SUPABASE_ACCESS_TOKEN dans l'environnement — c'est par là que
+     passe le runner de CI, qui n'a pas de trousseau (ADR 0086).
 AIDE
       rm -f "$journal"
       return 1
@@ -227,6 +260,7 @@ AIDE
     echo "Les deux clés lues sont IDENTIQUES : le tri a échoué. Refus d'agir." >&2
     return 1
   fi
+  masquer_dans_le_journal "$cle_secrete" "$cle_publiable"
 }
 
 if ! epreuves_extraction; then exit 1; fi
@@ -241,6 +275,7 @@ echo "Clés du projet lues (aucune n'est affichée)."
 # par la RFC 2606 : il ne reçoit rien.
 # ---------------------------------------------------------------------------
 mot_de_passe="$(openssl rand -hex 24)"
+masquer_dans_le_journal "$mot_de_passe"
 adresse="android-recette+$(date -u +%Y%m%d%H%M%S)-$$@example.com"
 identifiant=''
 
@@ -676,6 +711,17 @@ taper_sur() {
   fi
 }
 
+# L'EMPREINTE, ET L'OUTIL QUI LA CALCULE N'A PAS LE MÊME NOM PARTOUT.
+# macOS porte `shasum` (Perl), Linux `sha256sum` (coreutils) : on prend celui
+# qui est là, parce que ce script tourne désormais sur les deux (ADR 0086).
+empreinte_de() {
+  if command -v shasum >/dev/null 2>&1; then
+    shasum -a 256 "$1" | cut -d' ' -f1
+  else
+    sha256sum "$1" | cut -d' ' -f1
+  fi
+}
+
 capturer() {
   mkdir -p "$captures"
   command adb -s "$appareil" exec-out screencap -p > "$captures/$1.png"
@@ -683,7 +729,7 @@ capturer() {
   # L'empreinte est relevée ICI, à la prise, et seulement pour ce passage :
   # une capture périmée laissée dans le dépôt par une marche renommée ne peut
   # donc pas faire échouer un lot qui ne l'a jamais produite.
-  printf '%s\t%s\n' "$(shasum -a 256 "$captures/$1.png" | cut -d' ' -f1)" "$1" \
+  printf '%s\t%s\n' "$(empreinte_de "$captures/$1.png")" "$1" \
     >> "$empreintes"
 }
 
@@ -751,7 +797,10 @@ comparer_les_jumelles() {
   clair="$captures/$1-clair.png"
   sombre="$captures/$1-sombre.png"
   [ -f "$clair" ] && [ -f "$sombre" ] || return 0
-  petite=$(stat -f %z "$clair"); grande=$(stat -f %z "$sombre")
+  # `wc -c` plutôt que `stat` : `-f %z` est du BSD, `-c %s` du GNU, et ce
+  # script tourne sur les deux (ADR 0086). `wc` compte pareil partout.
+  petite=$(wc -c < "$clair" | tr -d '[:space:]')
+  grande=$(wc -c < "$sombre" | tr -d '[:space:]')
   if [ "$grande" -lt "$petite" ]; then
     local echange="$petite"; petite="$grande"; grande="$echange"
   fi
