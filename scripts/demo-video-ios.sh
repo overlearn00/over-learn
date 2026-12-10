@@ -753,10 +753,15 @@ if [ -z "$t_debut" ] || [ -z "$t_fin" ]; then
 fi
 
 final="$sortie/overlearn-ios-demo.mp4"
+# LA QUEUE EST COUPÉE AVANT LE MARQUEUR, PAS APRÈS (le `- 2.0` ci-dessous).
+# Mesuré le 2026-12-10 : le film finissait sur l'écran d'accueil d'iOS. `fin`
+# est imprimé par le test, mais sa ligne traverse le relais de xcodebuild avant
+# d'être horodatée ici ; pendant ce temps, XCTest a déjà fermé l'application.
+# Deux secondes de moins : on perd la dernière respiration, jamais un écran.
 decoupe="$(
   awk -v d="$depart" -v a="$t_debut" -v b="$t_fin" 'BEGIN {
     debut = a - d - 0.6; if (debut < 0) debut = 0
-    printf "%.3f %.3f", debut, (b - d + 0.8) - debut
+    printf "%.3f %.3f", debut, (b - d - 2.0) - debut
   }'
 )"
 avance="${decoupe% *}"
@@ -773,6 +778,30 @@ ffmpeg -y -hide_banner -loglevel error \
 
 duree_reelle="$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$final")"
 poids="$(du -h "$final" | cut -f1)"
+
+# ---------------------------------------------------------------------------
+# LE FILM EST-IL À LA BONNE VITESSE ? — LA SEULE QUESTION QUI NE SE VOIT PAS
+#
+# MESURÉ LE 2026-12-10, ET C'EST LE PIÈGE LE PLUS SOURNOIS DE CE SCRIPT. Une
+# marche de 258 secondes a rendu un fichier de 136 secondes, sans une erreur
+# nulle part : `simctl recordVideo` perd des images quand la machine est
+# chargée, le ré-encodage les recompose à cadence régulière, et le film sort
+# ACCÉLÉRÉ — deux fois trop vite. Il avait l'air parfait, et il tenait même
+# dans la durée visée. Un écran que personne n'a le temps de lire n'a pas été
+# montré : ce film-là ne montrait rien, et rien ne le disait.
+#
+# La vitesse ne se voit pas sur une image, elle se mesure : la durée rendue
+# doit valoir la durée demandée. Au-delà de 5 % d'écart, on le dit en toutes
+# lettres, avec la seule parade utile — refaire la prise sur une machine moins
+# chargée, puisque les images perdues ne se rattrapent pas.
+# ---------------------------------------------------------------------------
+ecart="$(awk -v r="$duree_reelle" -v v="$duree" 'BEGIN { printf "%d", (v - r) * 100 / v }')"
+if [ "${ecart#-}" -gt 5 ]; then
+  echo
+  echo "ATTENTION : le film dure ${duree_reelle} s pour ${duree} s filmées (${ecart} % d'écart)."
+  echo "  simctl a perdu des images : le film est ACCÉLÉRÉ et ne se lit pas."
+  echo "  Refaire la prise quand la machine est moins chargée."
+fi
 
 # La vidéo brute part : elle pèse plusieurs fois le film et ne sert plus.
 rm -f "$brut"
