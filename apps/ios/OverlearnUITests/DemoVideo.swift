@@ -50,6 +50,8 @@ final class DemoVideo: XCTestCase {
     private var code = ""
     private var prenom = "Lina"
     private var niveau = "Quatrième"
+    private var adresseDeLaBase = ""
+    private var clePubliable = ""
 
     override func setUpWithError() throws {
         let env = ProcessInfo.processInfo.environment
@@ -62,6 +64,8 @@ final class DemoVideo: XCTestCase {
         code = env["OL_DEMO_PIN"] ?? ""
         prenom = env["OL_DEMO_PRENOM"] ?? prenom
         niveau = env["OL_DEMO_NIVEAU"] ?? niveau
+        adresseDeLaBase = env["OL_DEMO_URL"] ?? ""
+        clePubliable = env["OL_DEMO_CLE"] ?? ""
 
         // Un manque est une erreur, jamais un saut : sans l'un des trois, la
         // marche s'arrêterait à l'écran suivant sans dire pourquoi.
@@ -178,6 +182,33 @@ final class DemoVideo: XCTestCase {
     func testLaMarcheFilmee() throws {
         let app = XCUIApplication()
         app.launchArguments += ["-AppleLanguages", "(fr)", "-AppleLocale", "fr_FR"]
+
+        /*
+         LA BASE EST DÉSIGNÉE AU LANCEMENT, ET LA CLÉ N'EST ÉCRITE NULLE PART.
+
+         L'application lit `OLSupabaseURL` et `OLSupabasePublishableKey` dans son
+         `Info.plist`, alimentés par l'`xcconfig`. Or `Local.xcconfig` vit hors du
+         dépôt : il manquait sur cette machine le 2026-12-10, et son champ de clé
+         reste VOLONTAIREMENT VIDE — un fichier où un humain colle une clé est
+         exactement celui qu'on retrouve un mois plus tard avec une clé dedans.
+
+         `OverlearnConfig.fromBundle` écoute, EN DEBUG SEULEMENT, un
+         remplacement par `UserDefaults`, donc par les arguments de lancement, et
+         il passe AVANT l'`Info.plist` (une valeur vide y compte pour absente).
+         Son propre commentaire dit que ce chemin existe pour la suite XCUITest :
+         c'est celui-ci. En Release la porte est fermée, et une application
+         installée ne peut pas être pointée ailleurs.
+
+         La clé arrive donc du script, qui la demande à Supabase au moment où il
+         en a besoin et la jette avec son processus. Elle est PUBLIABLE — elle
+         voyage dans chaque binaire installé — et ne touche aucun fichier.
+         */
+        XCTAssertFalse(adresseDeLaBase.isEmpty, "OL_DEMO_URL manque")
+        XCTAssertFalse(clePubliable.isEmpty, "OL_DEMO_CLE manque")
+        app.launchArguments += [
+            "-OLSupabaseURL", adresseDeLaBase,
+            "-OLSupabasePublishableKey", clePubliable,
+        ]
         app.launch()
 
         // ------------------------------------------------- 1. l'arrivée

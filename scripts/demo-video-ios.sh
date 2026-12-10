@@ -652,6 +652,8 @@ set +e
       TEST_RUNNER_OL_DEMO_PIN="$code" \
       TEST_RUNNER_OL_DEMO_PRENOM="$prenom" \
       TEST_RUNNER_OL_DEMO_NIVEAU="$niveau" \
+      TEST_RUNNER_OL_DEMO_URL="$hote" \
+      TEST_RUNNER_OL_DEMO_CLE="$cle_publiable" \
       xcodebuild test-without-building \
       -project Overlearn.xcodeproj \
       -scheme Overlearn \
