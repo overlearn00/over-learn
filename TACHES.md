@@ -272,7 +272,7 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       par matière jouées jusqu'à l'écran de fin, captures claires et sombres
       dans `docs/screens/android/a3b/`. 85 tests `:core`, 50 tests Compose.
 
-- [ ] **I4 iOS — lecture** (branche `feat/i4-lecture`, brief recopié dans
+- [x] **I4 iOS — lecture** (branche `feat/i4-lecture`, brief recopié dans
       `docs/brief-i4-lecture.md`). **En attente d'audit.**
       Onglet « Cours » (`child_library`, filtres rendus à la base), lecteur
       paginé pour les **deux** types de ressource dans le même écran
@@ -301,6 +301,7 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       ligne dans la rangée qui passe à la ligne. Corrigé dans le lot. **Ni la
       voix ni le surlignage ne sont prouvés** : une session pilotée n'entend
       pas le simulateur.
+      — vérifié le 2026-12-10 : PR #62 fusionnée le 2026-12-09.
 
 - [x] 2026-12-09 — **Correctif PR G : l'ordre des questions ne se tire plus
       au sort** (branche `fix/pr-g-ordre-des-questions`, PR #64, fusionnée).
@@ -534,6 +535,7 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       `docs/test-familles.md` dit comment (local ou préversion, ce qu'il faut
       observer, le questionnaire). Rien n'est déployé : le choix de
       l'environnement est à trancher
+      — demande la base, un tiers ou Ibrahima : non vérifiable depuis le dépôt
 - [x] 2026-11-08 — **Migrations appliquées sur Paris** : les 76 migrations des
       phases 0 à 4 et de design v1 sont en place (`supabase db push --linked`,
       lancé par Ibrahima), et `main` est déployé. Le blocage venait du plan
@@ -574,14 +576,17 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       (`/qui-joue`, verrou parental). Le CLI Vercel de cette machine est
       connecté à `ibou1003`, pas au compte propriétaire du projet : la
       vérification se fait depuis le tableau de bord
+      — demande la base, un tiers ou Ibrahima : non vérifiable depuis le dépôt
 - [ ] **Régler le modèle de courriel d'invitation sur le projet distant**
       (Authentication → Email Templates → Invite user) : le lien doit porter
       `token_hash`, pas `{{ .ConfirmationURL }}` — sinon la session arrive dans
       le fragment de l'URL, que le serveur ne voit pas, et l'invitation tombe
       sur « ce lien n'est plus valable »
+      — demande la base, un tiers ou Ibrahima : non vérifiable depuis le dépôt
 - [ ] **Créer le compte Brevo** (Ibrahima) puis brancher le SMTP dédié :
       sans lui, le serveur intégré de Supabase plafonne à quelques courriels par
       heure, donc trois invitations d'affilée suffisent à bloquer la quatrième
+      — demande la base, un tiers ou Ibrahima : non vérifiable depuis le dépôt
 - [x] 2026-11-08 — **Contenu de démonstration chargé sur Paris** (Ibrahima) :
       4 exercices, 2 textes, 1 leçon, tous `is_demo` — donc supprimables d'un
       clic depuis `/admin/simulation`
@@ -592,6 +597,7 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       `simulation_enabled` à faux** — c'est sa valeur de migration, donc rien à
       faire, mais c'est à vérifier après coup : ouvert, il donnerait accès au
       travail des enfants des comptes de test et à leur horloge
+      — demande la base, un tiers ou Ibrahima : non vérifiable depuis le dépôt
 - [x] 2026-11-08 — **Premier administrateur nommé sur Paris** (Ibrahima) :
       connexion à `https://over-learn.vercel.app/admin` avec second facteur, et
       le contenu s'affiche. **Phase A terminée.** Reste à inviter Aïda en
@@ -600,10 +606,15 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
 - [ ] **Publier du contenu réel** : la base de recette ne porte pour l'instant
       que le contenu de démonstration (4 exercices, 2 textes, 1 leçon). Le vrai
       contenu est le travail d'Aïda, depuis `/admin`
+      — demande la base, un tiers ou Ibrahima : non vérifiable depuis le dépôt
 - [ ] **Classer les codes de récupération Vercel** dans un gestionnaire de mots
       de passe, puis supprimer
       `~/ClaudeScratch/over-learn/2026-11-08/vercel-recovery-codes-*.txt`
       (sorti de la racine du dépôt le 2026-11-08, jamais suivi par git)
+      — au 2026-12-10, il reste : le fichier
+      `vercel-recovery-codes-overlearn00@gmail.com.txt` est toujours dans
+      `~/ClaudeScratch/over-learn/2026-11-08/`, à côté d'un
+      `acces-admin-local.txt`.
 - [x] 2026-11-08 — ~~**Design v0 — choisir un des trois thèmes**~~ —
       **abandonné** : Aïda a livré la charte graphique v2 et les maquettes. Les
       trois directions provisoires, la page `/dev/themes`, le cookie de thème
@@ -859,6 +870,7 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       répondre faux à « qui a regardé ce dossier ». Deux options écrites avec
       leurs conséquences ; recommandation : retirer les trois politiques et
       passer par des fonctions journalisées, dans une PR à elle seule
+      — demande la base, un tiers ou Ibrahima : non vérifiable depuis le dépôt
 - [ ] **À trancher par Ibrahima : deux essais gratuits qui peuvent
       s'additionner.** L'essai Stripe d'une formule (`plans.trial_days`, appliqué
       à l'abonnement payant) et l'essai gratuit du produit (réglage
@@ -867,6 +879,7 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       gratuit, s'abonner, puis recevoir encore l'essai Stripe de la formule. Il
       faut en garder un seul — ou décider explicitement qu'ils se cumulent — et
       que le site l'annonce de la même façon
+      — demande la base, un tiers ou Ibrahima : non vérifiable depuis le dépôt
 - [x] 2026-11-10 — **`supabase/migrations/20261110170000_plans_and_pricing.sql`
       mis à la corbeille** (fichier non suivi laissé par une autre session,
       branche `feat/formules-et-tarifs` sans commit) : la PR 21 le remplace, il
@@ -874,6 +887,7 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       migrations ne pouvaient pas coexister
 - [ ] **Créer le compte Stripe en mode test** (Ibrahima) : seul parcours qui
       n'est pas vérifié de bout en bout — voir « phase 2, finitions »
+      — demande la base, un tiers ou Ibrahima : non vérifiable depuis le dépôt
 - [x] 2026-11-11 — **Recette manuelle de bout en bout sur la Recette en ligne**
       (`docs/recette-manuelle-2026-11-11.md`, brief recopié dans
       `docs/brief-recette-manuelle.md`). 65 vérifications, 25 constats :
@@ -881,22 +895,35 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       dix archivés, la famille de test supprimée, deux restés faute de moyen de
       les retirer depuis l'administration. `simulation_enabled`, ouvert pour la
       section C sur accord d'Ibrahima, a été remis à faux
-- [ ] **Corriger le bloquant : un exercice refusé par la base arrête la série
+- [x] **Corriger le bloquant : un exercice refusé par la base arrête la série
       d'un enfant.** Quand la validation d'une réponse échoue (`OL012`), l'écran
       dit « Cet exercice n'est pas disponible. » et ne propose que « Terminer »,
       qui abandonne toute la série. Il faut passer la question et continuer.
       Chemin atteignable par une vraie famille dès qu'un exercice est dépublié
       ou archivé pendant qu'un enfant y répond
-- [ ] **Corriger la fuite de brouillons en mode enfant pour l'équipe.**
+      — vérifié le 2026-12-10 : la règle est passée en base —
+      `supabase/migrations/20261129110000_skip_unpublished_and_level_from_child.sql:137`
+      (`p_skip_if_unpublished`), appelée par
+      `apps/web/app/enfant/serie/[id]/actions.ts:51`.
+- [x] **Corriger la fuite de brouillons en mode enfant pour l'équipe.**
       `listExercises` (`apps/web/lib/content.ts`) ne filtre pas sur `status` et
       s'en remet à la RLS ; or `exercises_write_staff` est déclarée `for all`,
       donc un `admin` ou un `editor` lit tous les exercices, y compris depuis
       les écrans de l'enfant. Les écrans clients doivent filtrer eux-mêmes
-- [ ] **Une seule source pour la limite d'enfants.** Le site et la page
+      — vérifié le 2026-12-10 : `listExercises` filtre lui-même, en
+      `apps/web/lib/content.ts:253` ; les trois autres lectures clientes le font
+      aussi, l. 108, 142 et 285.
+- [x] **Une seule source pour la limite d'enfants.** Le site et la page
       d'abonnement disent « Jusqu'à 2 enfants par compte » ; un troisième profil
       se crée sans résistance, parce que `app_settings.max_children_per_account`
       vaut 6. Le réglage passe à 2, tenu en SQL à la création, et c'est lui que
       lisent le site et la page d'abonnement
+      — vérifié le 2026-12-10 :
+      `supabase/migrations/20261111140300_one_child_limit.sql` pose le réglage à 2
+      (l. 29), passe le repli du garde-fou de 6 à 2 (l. 52), efface le doublon
+      `subscription_tier_child_count` (l. 38) et aligne `account_state` et
+      `access_state` sur la clé `max_children` ; l'accueil le lit en
+      `apps/web/app/page.tsx:325`.
 - [ ] **Rendre l'onboarding d'une famille neuve rejouable.** Un compte créé
       depuis `/admin/simulation` naît avec son consentement et son code déjà
       posés, et les inscriptions publiques sont fermées : le consentement
@@ -905,6 +932,10 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
 - [ ] **Compléter le corpus anglais.** Plusieurs chaînes retombent sur le
       français : conforme à la règle de repli, mais à finir avant d'annoncer
       l'anglais. Reporté explicitement par Ibrahima le 2026-11-11
+      — au 2026-12-10, il reste : six clés sur 1 111 n'ont pas d'anglais dans les
+      migrations — `billing.ios.readOnly`, `licences.title`, `licences.intro`,
+      `licences.menu`, `staff.onWeb.title`, `staff.onWeb.body` : exactement les
+      six que nomme « I2 — ce qui attend Ibrahima ».
 - [x] 2026-11-11 — **Corrections de la recette, PR 25 (`fix/recette-ui`)** :
       les onze numéros qui ne demandaient aucune migration. Le plus important
       est le n° 2 — la porte de publication est désormais écrite
@@ -1039,22 +1070,27 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       `parents.id references auth.users (id) on delete cascade`.
       `scripts/fumee-setup.sh`, écrit une heure plus tôt pour qu'Ibrahima pose
       ces secrets lui-même, est supprimé : il demandait encore une frappe
-- [ ] **Le test de fumée n'a jamais tourné pour de vrai** : les trois
+- [x] **Le test de fumée n'a jamais tourné pour de vrai** : les trois
       garde-fous de la configuration sont vérifiés (adresse absente, adresse
       refusée, test découvert sur l'adresse autorisée), et `lint`, `typecheck`,
       `guards` et `format:check` passent. Mais le parcours lui-même n'a été joué
       ni en ligne (pas d'identifiants) ni en local (`supabase start` demande
       l'accord d'Ibrahima, et le disque est sous le seuil). Ses sélecteurs sont
       lus dans les écrans et repris des parcours existants, pas exécutés
+      — vérifié le 2026-12-10 : `fumee` a tourné pour de vrai le 2026-12-09,
+      exécution 48208298873 verte (PR #50) — c'est l'entrée cochée de
+      `TACHES.md:437`, qui contredit celle-ci.
 - [ ] **Recette manuelle de la PR 39, en ligne** : il reste à vérifier à la main
       les deux parcours cassés par le décalage (supprimer un enfant `[QA]` avec
       le code parental, et changer un réglage de lecture puis recharger). Il
       faut l'adresse, le mot de passe et le code parental de la famille de test
       jetable — `docs/brief-recette-manuelle.md` interdit de taper un mot de
       passe sans Ibrahima
-- [ ] **PR 37 (I1 — fondations iOS) repassée en brouillon le 2026-12-02** :
+      — demande la base, un tiers ou Ibrahima : non vérifiable depuis le dépôt
+- [x] **PR 37 (I1 — fondations iOS) repassée en brouillon le 2026-12-02** :
       aucun `xcodebuild test` joué, le dernier résultat consigné dans sa
       description est `** TEST FAILED **`. La PR 36 était déjà en brouillon
+      — vérifié le 2026-12-10 : PR #37 fusionnée le 2026-12-03.
 - [ ] **Trois couleurs à décider avec Aïda** (`/dev/couleurs`, fermée par
       défaut, `OVERLEARN_COLOUR_PREVIEW=enabled`) : l'or porte à la fois une
       matière et la réussite ; le mode sombre n'a qu'une seule surface teintée,
@@ -1062,6 +1098,7 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       familles, et il n'est pas entièrement réparable sans elle ; un lilas plus
       foncé permettrait au lilas de devenir une couleur de texte (4,32:1
       aujourd'hui, 4,5 exigé)
+      — demande la base, un tiers ou Ibrahima : non vérifiable depuis le dépôt
 
 ### Phase 5 — iOS (plan : `docs/plan-ios.md`, reçu et recopié le 2026-11-29)
 
@@ -1314,6 +1351,7 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
       pas une ligne d'implémentation, et la PR 41 porte déjà cinq correctifs de
       sécurité. On ne glisse pas une décision de produit dans une PR de
       sécurité à une heure du matin.
+      — demande la base, un tiers ou Ibrahima : non vérifiable depuis le dépôt
 - [ ] **iOS — 414 avertissements de concurrence noient la suite d'interface. Hygiène, pas échéance.**
       `xcodebuild test` sort **416 avertissements**, dont **414 de la même
       famille** : les méthodes XCUITest sont isolées au `MainActor`, les
@@ -1584,13 +1622,17 @@ application-identifier nor keychain-access-groups entitlements"`.
       session** : le workflow de déploiement l'applique après fusion (ADR 0064).
       Détail dans `docs/ios/logique-a-deplacer.md`, section « PR G ».
 
-- [ ] **A3 Android, partie lecteur : appeler `practice_session_view`.** La
+- [x] **A3 Android, partie lecteur : appeler `practice_session_view`.** La
       fonction existe depuis PR G et rend la liste ordonnée, l'état de chaque
       question et celle qui est en cours. Kotlin n'a donc **aucune** de ces
       trois règles à écrire : un décodeur, et c'est tout. `attempt_session_state`
       reste en base pour ce qu'Android en fait aujourd'hui, mais le lecteur
       d'exercice ne doit pas être construit dessus. _Relevé par la session iOS
       en livrant PR G, le 2026-12-09._
+      — vérifié le 2026-12-10 :
+      `apps/android/app/src/main/kotlin/fr/overlearn/app/donnees/PasserelleEnfant.kt:282`
+      appelle `practice_session_view` ; le décodeur est
+      `apps/android/core/src/main/kotlin/fr/overlearn/core/enfant/SerieModels.kt:236`.
 
 - [ ] **I2 — LA SESSION QUI S'EFFACE TROIS MINUTES APRÈS AVOIR ÉTÉ ÉCRITE.**
       Troisième tentative de suppression de compte, le 2026-12-08 à 5:18, après
@@ -1630,6 +1672,7 @@ authorised() raison=aucun jeton d'accès (session absente)`.
       **Toujours pas établi, et toujours pas inventé** : ce qui a déclenché les
       quatre `SecItemDelete`. L'instrumentation nommera l'appel ; elle n'a
       encore jamais écrit une ligne contre la Recette.
+      — demande la base, un tiers ou Ibrahima : non vérifiable depuis le dépôt
 - [ ] **I2 — finir la suppression du compte jetable.** Les quatre garde-fous du
       client passent ; la base refuse avec **OL004 (« connexion de moins de 300
       secondes »)**, ce qui est le bon comportement. Reprendre demande de
@@ -1656,6 +1699,7 @@ authorised() raison=aucun jeton d'accès (session absente)`.
       peuplée. Relevé fait à cette occasion : les seules références sans
       cascade sont **sept colonnes d'auteur** en `on delete set null`, toutes
       sur du contenu ou de l'audit, et sans effet pour un compte famille.
+      — demande la base, un tiers ou Ibrahima : non vérifiable depuis le dépôt
 - [ ] **Décisions d'Aïda issues de la recette I2** (rien ne bouge sans elle) :
       (a) ~~il manque une **troisième teinte de piste**~~ — **le défaut est
       corrigé le 2026-12-08 sans attendre Aïda** : `subject.c` reprend la paire
@@ -1686,6 +1730,7 @@ uppercase`). Elle ne lit ni `fallback.fr.json` ni les migrations
       sont légitimes et nombreux), ou la poser **à l'écriture, dans
       l'administration**, là où la syntaxe ICU est déjà vérifiée (OL061 à
       OL063).
+      — demande la base, un tiers ou Ibrahima : non vérifiable depuis le dépôt
 - [x] 2026-12-08 — **`ParentAreaUITests` : 13 tests, 0 échec**, vérifié dans le
       bundle de résultats (`Test-Overlearn-2026.12.08_3-37-32.xcresult`) et non
       sur la seule sortie console. La classe ENTIÈRE a tourné, et c'était le
@@ -1705,6 +1750,12 @@ uppercase`). Elle ne lit ni `fallback.fr.json` ni les migrations
       vérité.
       **La cause, une seule ligne**, lue dans `tokens.json` et dans le fichier
       généré, pas supposée :
+      — au 2026-12-10, il reste : le défaut est corrigé —
+      `packages/design-tokens/tokens.json` fait reprendre à `subject.c.track-bg`
+      et `subject.c.track-fill` la paire de `subject.a`, donc plus aucun anneau
+      plein sur une matière jamais commencée. Seule la troisième teinte de piste
+      claire reste à Aïda. Même défaut que le point (a) de « Décisions d'Aïda
+      issues de la recette I2 ».
 
       ```
       subject.a.track-bg  →  {semantic.color.track.bg}         ← un ton de PISTE
@@ -1766,6 +1817,7 @@ uppercase`). Elle ne lit ni `fallback.fr.json` ni les migrations
       saute tout, et le job iOS prévu par l'**ADR 0054** n'existe toujours pas —
       la sortie `ios` du filtre n'est consommée par personne. Les suites iOS ne
       tournent donc que sur le Mac d'Ibrahima. À traiter hors I2.
+      — demande la base, un tiers ou Ibrahima : non vérifiable depuis le dépôt
 - [ ] **Deux choses qui demandent Ibrahima, à la fin de I1** : 1. **le Team ID** (dix caractères, App Store Connect -> Membership) —
       la clé `DEVELOPMENT_TEAM` est posée et vide dans
       `apps/ios/Config/Overlearn.xcconfig` ; ce n'est pas un secret, mais
@@ -1776,10 +1828,12 @@ uppercase`). Elle ne lit ni `fallback.fr.json` ni les migrations
       `errSecMissingEntitlement`), donc aucune session n'est conservée. Une
       recette se fait sur une compilation signée « Sign to Run Locally », qui
       ne demande aucun Team ID. Le Team ID reste nécessaire à partir de I7
+      — demande la base, un tiers ou Ibrahima : non vérifiable depuis le dépôt
 - [ ] **Brancher Xcode Cloud sur le dépôt ?** Cela donne à Apple un accès en
       **lecture** à `overlearn00/over-learn` par l'application GitHub d'Xcode
       Cloud. **C'est la décision d'Ibrahima, pas une étape de I1** (ADR 0054),
       et il y a maintenant un projet qui compile à lui montrer
+      — demande la base, un tiers ou Ibrahima : non vérifiable depuis le dépôt
 - [ ] **L'adresse du projet Supabase de recette et la clé publiable** ne sont
       pas dans le dépôt : `OVERLEARN_SUPABASE_HOST` et
       `OVERLEARN_SUPABASE_PUBLISHABLE_KEY` sont vides dans l'`xcconfig`. Les
@@ -1788,7 +1842,8 @@ uppercase`). Elle ne lit ni `fallback.fr.json` ni les migrations
       être essayée**. L'application a bien démarré dans le simulateur et
       affiché son écran de connexion (captures dans `docs/screens/ios/i1/`),
       mais l'aller-retour avec GoTrue n'a pas été joué
-- [ ] **Avant I2** : PR **D** (`children_for_device` / `child_for_device`) et
+      — demande la base, un tiers ou Ibrahima : non vérifiable depuis le dépôt
+- [x] **Avant I2** : PR **D** (`children_for_device` / `child_for_device`) et
       PR **E** (`delete_account` vérifie le mot de confirmation) —
       `docs/ios/logique-a-deplacer.md`. **PR 32 écrite et auditée le
       2026-11-29, EN ATTENTE DE FUSION** : rien ne sera fusionné avant que la
@@ -1802,11 +1857,12 @@ uppercase`). Elle ne lit ni `fallback.fr.json` ni les migrations
       et OL068 ; ADR 0055. Vérifié sur base fraîche : 654 pgTAP, 143 parcours,
       3 webhook, aucune dérive, `typecheck` vert — les sorties réelles sont
       collées sur la PR
+      — vérifié le 2026-12-10 : PR #32 fusionnée le 2026-12-02.
 - [x] 2026-11-29 — **Brief « mode gratuit et compte Apple » reçu et recopié
       verbatim** dans `docs/brief-mode-gratuit-et-apple.md` : le projet reste
       sur le quota gratuit d'Actions, toute PR s'ouvre en brouillon, iOS se
       compile en local, et le compte Apple Developer payant existe déjà
-- [ ] **Réduire la consommation d'Actions** (PR 33, branche
+- [x] **Réduire la consommation d'Actions** (PR 33, branche
       `claude/ci-moins-de-minutes-1a3b3b`, **brouillon, en attente de
       fusion**) : la CI ne se rejoue plus sur `main` quand l'arbre fusionné
       porte déjà un marqueur de passage complet (comparaison d'ARBRES Git, pas
@@ -1820,7 +1876,8 @@ uppercase`). Elle ne lit ni `fallback.fr.json` ni les migrations
       `docs/environnements.md` gagne une section « Budget de minutes ».
       **Rien n'y est vérifié par une exécution d'Actions** : à relire à la main,
       et à faire passer la CI EN PREMIER quand le quota repart
-- [ ] **Quota gratuit d'Actions** : aucune PR n'est vérifiée par GitHub tant
+      — vérifié le 2026-12-10 : PR #33 fusionnée le 2026-12-02.
+- [x] **Quota gratuit d'Actions** : aucune PR n'est vérifiée par GitHub tant
       qu'il n'est pas revenu. Décision d'Ibrahima : on travaille en local, suite
       complète jouée à la main et collée dans la PR, **aucune fusion** avant que
       la CI reparte. **L'ordre à tenir quand il repart**, sinon la PR 32 n'aura
@@ -1830,6 +1887,10 @@ uppercase`). Elle ne lit ni `fallback.fr.json` ni les migrations
       mécanisme ; (2) fusionner en local, pousser `main` ; (3) fusionner `main`
       dans la branche de la **PR 32** ; (4) la marquer prête → une exécution ;
       (5) fusionner en local
+      — vérifié le 2026-12-10 : l'ordre a été tenu — PR #33 fusionnée le
+      2026-12-02, puis PR #32 — et le quota ne borne plus rien depuis le passage
+      du dépôt en public ; exécution `CI` 48435582602 verte sur une PR le
+      2026-12-09.
 - [x] 2026-11-29 (fusionnée, vérifié le 2026-12-09) — **Avant I3** : PR **B** (`record_attempt` gagne
       `p_skip_if_unpublished`) et PR **C** (`start_attempt_session` lit le
       niveau de l'enfant). **PR 34 écrite et auditée le 2026-11-29, BROUILLON,
@@ -1850,7 +1911,7 @@ uppercase`). Elle ne lit ni `fallback.fr.json` ni les migrations
       positionnement refuse aussi un niveau différent — le jour où « essayer le
       niveau suivant » sera décidé, OL069 devra faire une exception pour
       `kind = 'placement'`
-- [ ] **Avant I4** : PR **A** (`set_reading_preferences`, bornes et fusion en
+- [x] **Avant I4** : PR **A** (`set_reading_preferences`, bornes et fusion en
       base). SQL, **arrêt pour audit**. **Écrite le 2026-11-29** (branche
       `claude/sql-preferences-de-lecture-41f790`) : les cinq `clamp` et la
       liste des polices quittent `apps/web` pour une fonction
@@ -1894,6 +1955,7 @@ uppercase`). Elle ne lit ni `fallback.fr.json` ni les migrations
       rejoués APRÈS la révocation du privilège** (11,4 s), ce qui est le
       point : la révocation était exactement ce qui pouvait casser ce chemin
       à l'exécution sans qu'aucun test SQL ne le voie
+      — vérifié le 2026-12-10 : PR #35 fusionnée le 2026-12-02 ; ADR 0059.
 - [ ] **À confirmer au début de I1** (et non supposé dans l'ADR 0046) : la part
       réelle du parc sous iOS 17+ dans App Store Connect, et la liste
       d'appareils d'iPadOS 18 dans Xcode. L'argument retenu est l'iPad de 6ᵉ
@@ -1902,13 +1964,19 @@ uppercase`). Elle ne lit ni `fallback.fr.json` ni les migrations
       poste n'a **aucun simulateur iOS 17 ou 18** installé (seulement iOS 27),
       donc I1 a vérifié la compilation contre la cible 17.0, mais n'a exécuté
       que sur iOS 27
+      — demande la base, un tiers ou Ibrahima : non vérifiable depuis le dépôt
 - [x] 2026-11-29 — **Compte Apple Developer payant** : Ibrahima l'a déjà. Le
       plan iOS le plaçait en I7 ; il est disponible maintenant, donc Xcode Cloud
       et ses heures de calcul incluses aussi (ADR 0054 révisé)
-- [ ] **Candidat pour plus tard** : une barrière « rien en dur » côté Swift.
+- [x] **Candidat pour plus tard** : une barrière « rien en dur » côté Swift.
       `scripts/check-no-hardcoded.mjs` ne lit que `.ts`, `.tsx`, `.css`, `.js`,
       `.mjs` et `.sql` : rien n'empêche aujourd'hui un `Color(` ou un nombre nu
       dans un `padding` sous `apps/ios/Overlearn/`, sinon la relecture de PR
+      — vérifié le 2026-12-10 : la barrière existe —
+      `scripts/check-no-hardcoded.mjs` porte `couleur-en-dur-swift` (l. 326),
+      `taille-en-dur-swift` (l. 348), `espacement-en-dur-swift` (l. 356),
+      `lisibilite-dys-swift` (l. 398) et `propriete-physique-swift` (l. 414), plus
+      quatre règles `.kt`.
 
 ## Fait
 
@@ -2298,6 +2366,7 @@ uppercase`). Elle ne lit ni `fallback.fr.json` ni les migrations
 - [ ] Reste à obtenir : la liste réelle des thèmes (Aïda) et le compte Stripe en
       mode test (Ibrahima). La liste des thèmes se change maintenant depuis
       l'administration, sans migration.
+      — demande la base, un tiers ou Ibrahima : non vérifiable depuis le dépôt
 - [ ] **Pièces d'avatar** : l'écran les publie mais n'en crée pas. Ajouter une
       pièce demande une forme (`shape_key`) que le composant SVG sait dessiner,
       donc du code. À rouvrir si Aïda veut en ajouter seule.
@@ -2307,9 +2376,13 @@ uppercase`). Elle ne lit ni `fallback.fr.json` ni les migrations
       CSV, qu'Excel ouvre et enregistre. Un vrai fichier `.xlsx` demanderait
       une bibliothèque de lecture de classeurs ; à faire seulement si Aïda
       trouve le CSV pénible à l'usage.
-- [ ] **Colonne « correct » à l'export** : laissée vide, parce que
+- [x] **Colonne « correct » à l'export** : laissée vide, parce que
       `correct_choice_id` n'est pas lisible dans la table depuis l'audit de la
       phase 2. La remplir demande un appel de fonction par ligne.
+      — vérifié le 2026-12-10 : `apps/web/app/admin/export/[kind]/route.ts:111`
+      appelle `staff_exercise_answers()` une fois pour tout le fichier et écrit le
+      rang en l. 130 ; la fonction vient de
+      `supabase/migrations/20261111141200_import_by_stable_key.sql`.
 - [x] 2026-11-07 — **Deuxième facteur de secours livré en phase 4** : deux clés
       TOTP par compte, et `docs/recuperation-second-facteur.md` pour les trois
       cas de perte. Pas de code de récupération à usage unique — un secret à
@@ -2328,24 +2401,30 @@ uppercase`). Elle ne lit ni `fallback.fr.json` ni les migrations
       Stripe. Deux issues : le compte en mode test (Ibrahima), ou
       `stripe-mock` dans la CI. Les trois parcours du webhook (signature
       absente, forgée, échec en cours de traitement) sont déjà couverts
+      — demande la base, un tiers ou Ibrahima : non vérifiable depuis le dépôt
 - [ ] **Rien n'est déployé pour la session avec cinq familles.** Le brief
       demandait de ne rien mettre en ligne sans accord : `docs/test-familles.md`
       décrit les deux options (local, ou une préversion avec son propre projet
       Supabase) et le choix reste à faire
+      — demande la base, un tiers ou Ibrahima : non vérifiable depuis le dépôt
 - [ ] **Aucune alerte quand un membre d'équipe n'a qu'une seule clé TOTP.**
       L'écran de sécurité le dit quand il y va ; rien ne le lui rappelle
 - [ ] **L'export des exercices reste limité** : la colonne « correct » est vide
       (voir « après la phase 3 »), et l'import/export passe par du CSV et non
       par un vrai `.xlsx`
+      — au 2026-12-10, il reste : le CSV. La colonne « correct » n'est plus vide
+      (`apps/web/app/admin/export/[kind]/route.ts:130`).
 
 ## À faire — phase 2, finitions
 
 - [ ] **Créer le compte Stripe en mode test** (Ibrahima), puis coller
       `STRIPE_SECRET_KEY` dans `apps/web/.env.local` et créer le tarif avec la
       clé `overlearn_famille_mensuel`
+      — demande la base, un tiers ou Ibrahima : non vérifiable depuis le dépôt
 - [ ] **Vérifier le parcours de paiement de bout en bout** une fois le compte
       créé : `stripe listen --forward-to localhost:3000/api/stripe/webhook`,
       paiement avec une carte de test, puis vérifier la ligne `subscriptions`
+      — demande la base, un tiers ou Ibrahima : non vérifiable depuis le dépôt
 - [x] 2026-11-07 — **Test de positionnement jouable (phase 4)** : il s'ouvre
       depuis l'entraînement et sert les exercices `positioning` du niveau,
       toutes matières confondues. Il ne CHANGE PAS le niveau de l'enfant, et
@@ -2353,10 +2432,14 @@ uppercase`). Elle ne lit ni `fallback.fr.json` ni les migrations
       est une décision pédagogique qui n'est pas prise. À trancher avec Aïda
       avant
       d'écrire l'écran — voir « Décisions à trancher »
-- [ ] `media` : repoussée tant qu'aucun écran n'affiche d'image. L'avatar est en
+- [x] `media` : repoussée tant qu'aucun écran n'affiche d'image. L'avatar est en
       SVG tokenisé, les exercices sont textuels
+      — vérifié le 2026-12-10 : la table existe
+      (`supabase/migrations/20261107150200_media.sql`) et un écran affiche bien
+      une image — `apps/web/app/enfant/lire/[type]/[slug]/page.tsx`.
 - [ ] Décider du modèle tarifaire définitif (prix, mensuel ou annuel, palier
       d'enfants) — aujourd'hui : par compte, palier à 2 enfants, mensuel
+      — demande la base, un tiers ou Ibrahima : non vérifiable depuis le dépôt
 - [ ] **Portail client Stripe** avant l'ouverture : aujourd'hui, la résiliation
       passe par nous. La loi française impose une résiliation en ligne aussi
       simple que la souscription, et un abonné qui ne trouve pas comment
@@ -2374,18 +2457,26 @@ uppercase`). Elle ne lit ni `fallback.fr.json` ni les migrations
 - [ ] Recoller dans `apps/web/.env.local` l'URL et la clé publiable du projet
       distant (les deux lignes commentées ont été perdues le 2026-11-06 en
       réécrivant le fichier ; elles se retrouvent dans le tableau de bord)
+      — demande la base, un tiers ou Ibrahima : non vérifiable depuis le dépôt
 - [ ] Faire relire les textes CGU / confidentialité par un juriste avant toute
       mise en ligne (rédaction de travail, migration
       `20261106150600_legal_documents_first_version.sql`)
-- [ ] **Repli i18n à réparer** : quand la lecture de `ui_strings` échoue, l'app
+      — demande la base, un tiers ou Ibrahima : non vérifiable depuis le dépôt
+- [x] **Repli i18n à réparer** : quand la lecture de `ui_strings` échoue, l'app
       lève une exception et renvoie 500 au lieu de retomber sur
       `fallback.fr.json`. Constaté le 2026-11-06 sur le premier déploiement
       Vercel, base distante encore vide : « Lecture de ui_strings impossible :
       Could not find the table 'public.ui_strings' ». La cascade promise par
       `CLAUDE.md` (langue → fr base → fr embarqué) doit couvrir aussi la panne
       de base, sinon un hoquet de Supabase coupe le site entier.
+      — vérifié le 2026-12-10 : `packages/i18n/src/load.ts:95` (`traceFailure`)
+      retombe sur le repli embarqué pour une erreur de requête (l. 118) comme pour
+      une exception (l. 125) ; prouvé dans les deux sens par
+      `packages/i18n/src/load.test.ts` ; ADR 0079.
 - [ ] Vérifier le parcours au lecteur d'écran (VoiceOver) et au clavier seul
+      — demande la base, un tiers ou Ibrahima : non vérifiable depuis le dépôt
 - [ ] Définir `OVERLEARN_COOKIE_SECRET` sur l'environnement de production
+      — demande la base, un tiers ou Ibrahima : non vérifiable depuis le dépôt
 
 ## À faire — mise en ligne
 
@@ -2413,9 +2504,11 @@ uppercase`). Elle ne lit ni `fallback.fr.json` ni les migrations
 - [ ] **Essayer une vraie inscription** avec une adresse réelle : vérifier que
       le courriel de confirmation arrive et que son lien ramène bien sur le
       site en ligne
+      — demande la base, un tiers ou Ibrahima : non vérifiable depuis le dépôt
 - [ ] Prévoir un projet Supabase distinct pour les déploiements de preview :
       aujourd'hui les variables ne sont posées que sur Production, donc les
       previews de PR ne tournent pas
+      — demande la base, un tiers ou Ibrahima : non vérifiable depuis le dépôt
 - [x] 2026-11-07 — **CI verte sur `main`** après chacune des trois fusions de
       la phase 2 (jobs `quality`, `database`, `e2e`)
 
@@ -2460,16 +2553,21 @@ avec les composants partagés, sur une page de chantier fermée par défaut.
       maquette. Ce sont des **décisions d'affaires non confirmées**, posées en
       réglages (`tutor_rate_individual_cents`, `tutor_rate_group2_cents`) pour
       qu'elles ne soient jamais à chercher dans le code.
+      — demande la base, un tiers ou Ibrahima : non vérifiable depuis le dépôt
 - [ ] **Modèle de données du tutorat** : professeur, disponibilités, créneau,
       réservation, cours donné, versement. Rien n'existe en base.
 - [ ] **Réservation** : qui réserve, qui annule, sous quel délai, et ce qui
       arrive à un cours non honoré.
+      — demande la base, un tiers ou Ibrahima : non vérifiable depuis le dépôt
 - [ ] **Visioconférence** : quel fournisseur, et ce qu'il voit des mineurs.
       Point RGPD à part entière.
+      — demande la base, un tiers ou Ibrahima : non vérifiable depuis le dépôt
 - [ ] **Stripe Connect** : versements aux professeurs, statut (auto-entrepreneur
       ou autre), facturation, seuils.
+      — demande la base, un tiers ou Ibrahima : non vérifiable depuis le dépôt
 - [ ] **Vérification des profils** : diplômes, casier judiciaire (bulletin
       n° 3), et ce qu'on fait d'un refus.
+      — demande la base, un tiers ou Ibrahima : non vérifiable depuis le dépôt
 - [ ] **Le rôle `tutor` existe déjà** dans `staff_role` depuis la phase 0, sans
       aucun droit associé. C'est par là que cela commencera.
 
@@ -2482,23 +2580,29 @@ avec les composants partagés, sur une page de chantier fermée par défaut.
       définitions (dictionnaire sous licence, rédaction interne, API tierce) ;
       chacune a un coût et des conséquences RGPD différentes. Le jour où la
       source existe, ouvrir le réglage et brancher l'appel.
+      — demande la base, un tiers ou Ibrahima : non vérifiable depuis le dépôt
 - [ ] **Questions rattachées à une leçon** : un texte peut porter des exercices
       de compréhension, une leçon non. L'écran de lecture d'une leçon n'affiche
       donc pas « Passer aux questions ». À décider avec Aïda : une leçon se
       termine-t-elle par des questions, et sont-elles du même type ?
+      — demande la base, un tiers ou Ibrahima : non vérifiable depuis le dépôt
 - [ ] **Logotype définitif, baseline et taille minimale** : la charte les
       laisse ouverts (« à définir après la maquette finale du logo »). Le
       logotype actuel est le wordmark Fraunces avec l'apostrophe corail, dans
       ses trois variantes de fond.
+      — demande la base, un tiers ou Ibrahima : non vérifiable depuis le dépôt
 - [ ] **Palette à revoir après les tests avec de vrais élèves** : la charte le
       dit elle-même (« document de travail — palette et typographie sujettes à
       ajustement »). Tout se change dans `tokens.json`, et nulle part ailleurs.
+      — demande la base, un tiers ou Ibrahima : non vérifiable depuis le dépôt
 - [ ] **Avatar dessiné par un illustrateur** : l'avatar actuel est provisoire
       (formes rondes, contours doux, sans visage). Les dessins se brancheront
       sur les mêmes clés de forme — un changement de données, pas de code.
+      — demande la base, un tiers ou Ibrahima : non vérifiable depuis le dépôt
 - [ ] **Captures du guide d'Aïda** : `docs/guide-admin.md` renvoie aux captures
       de `docs/screens/design-v2/` plutôt que d'en embarquer. À reprendre si
       Aïda préfère des images dans le guide lui-même.
+      — demande la base, un tiers ou Ibrahima : non vérifiable depuis le dépôt
 
 ## Décisions à trancher
 
@@ -2510,16 +2614,24 @@ avec les composants partagés, sur une page de chantier fermée par défaut.
       sur combien de matières. Décision pédagogique, à prendre avec Aïda ; le
       seuil de réussite est déjà réglable
       (`placement_mastery_threshold_pct`, 70 % par défaut).
+      — demande la base, un tiers ou Ibrahima : non vérifiable depuis le dépôt
 - [ ] Compréhension écrite en anglais dès le MVP ou plus tard ?
+      — demande la base, un tiers ou Ibrahima : non vérifiable depuis le dépôt
 - [ ] Tuteurs repoussés après la phase 100 % exercices ?
+      — demande la base, un tiers ou Ibrahima : non vérifiable depuis le dépôt
 - [x] ~~Technique de lecture à voix haute~~ — **tranché le 2026-11-06** :
       synthèse vocale du terminal (Web Speech API sur le web, TTS natif sur
       iOS et Android). Aucun fichier audio, aucun envoi à un tiers.
 - [ ] Nom et dépôt de marque
+      — demande la base, un tiers ou Ibrahima : non vérifiable depuis le dépôt
 - [ ] Parrainage / tirage au sort : MVP ou V2 ?
-- [ ] Région Supabase : Francfort ou Paris
+      — demande la base, un tiers ou Ibrahima : non vérifiable depuis le dépôt
+- [x] Région Supabase : Francfort ou Paris
+      — vérifié le 2026-12-10 : Paris (`eu-west-3`), écrit dans
+      `docs/environnements.md:13` et 276.
 - [ ] Police `Atkinson Hyperlegible` (libre, pensée pour la basse vision) :
       à valider avec l'orthophoniste, ou remplacer par une police dys dédiée
+      — demande la base, un tiers ou Ibrahima : non vérifiable depuis le dépôt
 
 ## Idées
 
