@@ -197,6 +197,12 @@ soit écrite.
   ne tape ni ne stocke un identifiant. La procédure est dans
   [mise-en-production.md](../mise-en-production.md), avec pour chaque étape ce
   qu'on voit quand elle a marché.
+- La cible de production sera créée sur le **plan Free** (décision d'Ibrahima
+  du 2026-12-11, « gratuit pour l'instant »), donc mise en pause après sept
+  jours sans requête. Cela ne change rien à la structure décidée ici — une
+  cible nommée reste une cible nommée, en pause ou non —, mais la procédure le
+  dit, avec le symptôme et le geste de réveil, et la question du passage à Pro
+  y est posée plutôt que tranchée.
 
 ## Voir aussi
 

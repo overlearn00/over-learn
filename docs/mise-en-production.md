@@ -146,7 +146,7 @@ project** :
 | Name              | `over-learn-prod`                                                                                      |
 | Database Password | **tapé par toi**, et rangé dans ton gestionnaire de mots de passe avant de valider                     |
 | Region            | **West EU (Paris) `eu-west-3`** — la même que la recette, et c'est une obligation RGPD, pas un confort |
-| Plan              | celui que tu choisis ; le plan gratuit suffit pour commencer                                           |
+| Plan              | **Free** — décision d'Ibrahima du 2026-12-11, « gratuit pour l'instant »                               |
 
 **La région ne se change pas après coup.** La vérifier avant de cliquer vaut
 mieux qu'un second projet dans trois semaines.
@@ -154,6 +154,41 @@ mieux qu'un second projet dans trois semaines.
 Le mot de passe de la base : tu le tapes, tu le gardes. Aucun agent ne le voit,
 ne le fabrique ni ne le stocke — c'est la règle de `CLAUDE.md`, et c'est celle
 qui a coûté le plus cher à tenir.
+
+### Le plan gratuit met le projet en pause au bout d'une semaine sans activité
+
+C'est le fait à connaître avant de cliquer, et il concerne la **production**,
+pas la recette : un projet Supabase du plan Free est mis en pause après **sept
+jours sans requête**. Une semaine calme suffit.
+
+**À quoi on le voit** : le projet est marqué `PAUSED` ou _Project paused_ dans
+le tableau de bord. Côté application, les appels à la base échouent — l'hôte
+répond, mais aucune requête n'aboutit. Un parent qui ouvre l'application ce
+jour-là ne voit pas une maintenance annoncée : il voit une application qui ne
+marche pas.
+
+**Comment on le réveille** : tableau de bord Supabase → le projet →
+**Restore project** (ou _Resume_). La restauration prend quelques minutes, et
+les données sont intactes. Il n'y a rien à redéployer : ni migration, ni
+déploiement Vercel.
+
+> **Réussi quand** : le projet repasse `ACTIVE_HEALTHY`, et
+> `https://<vingt-lettres>.supabase.co/rest/v1/` répond `401` au lieu d'une
+> erreur de connexion. Le `401` est la bonne réponse : il dit que le service
+> répond et demande une clé.
+
+**Ce qui déclenchera le passage à Pro — une question à reposer, pas une
+décision prise ici.** Deux moments la rendent d'actualité, et c'est à Ibrahima
+de trancher le jour où l'un arrive :
+
+- **la première famille réelle** qui crée un compte : à partir de là, une pause
+  est un service éteint pour quelqu'un, pas une gêne interne ;
+- **le premier abonnement payé** : à partir de là, une pause est une
+  interruption de service facturé.
+
+Le mot qui compte dans « gratuit pour l'instant » est _pour l'instant_. Quand
+l'un des deux moments arrive, reposer la question avant qu'un parent ne la
+pose.
 
 > **Réussi quand** : le projet apparaît `ACTIVE_HEALTHY` dans le tableau de
 > bord, et son URL est de la forme `https://<vingt-lettres>.supabase.co`.
@@ -415,3 +450,7 @@ bash scripts/garde-cible-recette.test.sh
 - La recette reste la recette : comptes de test, contenu `is_demo`, horloges
   décalées. C'est ce qui la rend utile, et ce qui interdit d'y mettre une
   famille réelle.
+- **Le plan de la production est Free, donc elle se met en pause après sept
+  jours sans requête** (étape 2). La question du passage à Pro se repose à la
+  première famille réelle ou au premier abonnement payé, selon ce qui arrive
+  d'abord.
