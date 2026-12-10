@@ -85,6 +85,12 @@ test('captures du lot N5 : les niveaux annoncés', async ({ page }, testInfo) =>
   // `e2e/09-admin-contenu.spec.ts`).
   await page.context().clearCookies();
   await signIn(page, `n5-${width}@overlearn.test`, STRONG_PASSWORD);
+  // ATTENDRE LA REDIRECTION. `signIn` clique et rend la main : le `goto` qui
+  // suit partait avant que le cookie de session soit posé, l'application
+  // renvoyait sur /connexion, et la marche attendait un lien « Modifier » sur
+  // un écran de connexion — trois minutes, puis l'échec (exécution
+  // 48665196128). Même attente que `e2e/13-simulation.spec.ts`.
+  await page.waitForURL(/\/(qui-joue|espace-parent|apres-connexion|bienvenue)/);
   await openParentSpace(page, '/espace-parent/enfants', PIN);
 
   await page.getByRole('link', { name: 'Modifier' }).first().click();

@@ -22,10 +22,20 @@
 # défaut (HTTP 404, « not found on the default branch ») : le premier lot qui
 # écrit ce fichier ne peut donc PAS s'en servir pour produire les captures que
 # son brief exige — il faudrait fusionner avant de pouvoir prouver, c'est-à-dire
-# fusionner sans preuve. Le déclenchement `pull_request` est donc borné aux
-# DEUX fichiers qui font les captures : ce workflow, et le parcours qu'il joue.
-# Une pull request qui n'y touche pas ne le réveille pas, et aucune minute n'est
-# dépensée par surprise.
+# fusionner sans preuve.
+#
+# Le déclenchement `pull_request` est donc là, mais DOUBLEMENT fermé :
+#
+#   * il est borné aux deux fichiers qui font les captures — ce workflow, et le
+#     parcours qu'il joue ;
+#   * et le job ne tourne que si la pull request porte l'étiquette
+#     « captures ». Sans ce second verrou, le filtre de chemins ferait tourner
+#     dix minutes d'émulation À CHAQUE poussée de la PR qui ajoute ces
+#     fichiers : le filtre de `pull_request` compare le DIFF COMPLET de la
+#     branche, pas la dernière poussée. Relevé le 2026-12-10, trois exécutions
+#     en file pour trois commits.
+#
+# On pose l'étiquette quand on veut les images, on la retire après.
 #
 # CE QU'IL NE FAIT PAS : il ne commite rien. Les images sortent en ARTEFACT, et
 # c'est voulu — « tout passe par une pull request, la documentation comprise ».
@@ -57,14 +67,19 @@ on:
 permissions:
   contents: read
 
-# Une exécution à la fois, et pas d'annulation automatique : une base locale
-# arrêtée au milieu laisse des conteneurs derrière elle.
+# Une exécution à la fois. Sur une pull request, la DERNIÈRE demande gagne :
+# une exécution annulée au milieu ne laisse rien derrière elle (la base vit
+# dans le runner, le compte de test aussi), et deux captures du même code n'ont
+# aucun intérêt. Un `workflow_dispatch`, lui, a été demandé : il attend son tour.
 concurrency:
-  group: captures-web
-  cancel-in-progress: false
+  group: captures-web-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   captures:
+    if: >-
+      ${{ github.event_name == 'workflow_dispatch'
+      || contains(github.event.pull_request.labels.*.name, 'captures') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -136,6 +151,7 @@ jobs:
       # images. Un fichier d'un autre genre serait soit une trace, soit une
       # fuite — dans les deux cas, on ne le publie pas sans l'avoir vu.
       - name: Rien d'autre que des images
+        if: always()
         env:
           DOSSIER: ${{ inputs.dossier || 'n5' }}
         run: |
@@ -154,7 +170,13 @@ jobs:
           fi
           echo "$nombre capture(s), et rien d'autre."
 
-      - uses: actions/upload-artifact@v4
+      # `always()` sur les DEUX dernières étapes de publication : une marche
+      # qui échoue à sa dernière capture a quand même pris les premières, et
+      # c'est précisément dans ce cas qu'on veut les regarder. Sans cela, un
+      # échec en fin de parcours jette aussi le travail qui a réussi (relevé à
+      # l'exécution 48665196128 : deux captures prises, zéro publiée).
+      - if: always()
+        uses: actions/upload-artifact@v4
         with:
           name: captures-web-${{ inputs.dossier || 'n5' }}-execution-${{ github.run_id }}-${{ github.run_attempt }}
           path: docs/screens/${{ inputs.dossier || 'n5' }}/*.png

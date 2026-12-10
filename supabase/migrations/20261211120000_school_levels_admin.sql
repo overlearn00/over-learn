@@ -201,10 +201,10 @@ insert into public.ui_strings (key, lang, value, context) values
   ('admin.levels.title', 'en', 'School levels', 'Screen title'),
 
   ('admin.levels.intro', 'fr',
-   'Les douze niveaux, du CP à la Terminale. Un niveau décoché n''est plus proposé aux familles qui créent un profil, et n''apparaît plus sur le site : c''est ainsi qu''on n''annonce que ce qu''on sert. Fermer un niveau ne retire rien à l''enfant qui y est déjà inscrit, et ne supprime aucun contenu.',
+   'Les douze niveaux, du CP à la Terminale. Un niveau décoché n''est plus proposé aux familles qui créent un profil d''enfant : c''est ainsi qu''on n''annonce que ce qu''on sert. Fermer un niveau ne retire rien à l''enfant qui y est déjà inscrit, et ne supprime aucun contenu.',
    'Chapeau de l''écran des niveaux'),
   ('admin.levels.intro', 'en',
-   'All twelve levels, from Year 2 to Year 13. An unchecked level is no longer offered to families creating a profile, and no longer appears on the site: that is how we only advertise what we actually serve. Closing a level takes nothing away from a child already enrolled in it, and deletes no content.',
+   'All twelve levels, from Year 2 to Year 13. An unchecked level is no longer offered to families creating a child profile: that is how we only advertise what we actually serve. Closing a level takes nothing away from a child already enrolled in it, and deletes no content.',
    'School levels screen intro'),
 
   ('admin.level.cycle', 'fr', 'Cycle', 'En-tête de colonne'),
@@ -271,13 +271,13 @@ insert into public.ui_strings (key, lang, value, context) values
 on conflict (key, lang) do nothing;
 
 -- ---------------------------------------------------------------------------
--- COMMIT TEMPORAIRE — À RETIRER DANS LA MÊME PULL REQUEST.
+-- COMMIT TEMPORAIRE — RETIRÉ AU COMMIT SUIVANT DE CETTE PULL REQUEST.
 --
 -- Le brief N5 exige qu'on ait VU le test pgTAP échouer : un test de sécurité
 -- qu'on n'a jamais vu rouge ne prouve rien. La machine n'a pas la place pour
 -- une base locale (`supabase start` est interdit par les règles du projet), on
 -- élargit donc la politique d'écriture à `tutor` ici, le temps d'une exécution
--- de la CI, et on revient en arrière au commit suivant.
+-- de la CI.
 -- ---------------------------------------------------------------------------
 
 alter policy school_levels_write_staff on public.school_levels

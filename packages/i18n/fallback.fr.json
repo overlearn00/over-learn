@@ -252,7 +252,7 @@
   "admin.level.coverage": "Contenu publié",
   "admin.level.cycle": "Cycle",
   "admin.level.open": "Proposé",
-  "admin.levels.intro": "Les douze niveaux, du CP à la Terminale. Un niveau décoché n'est plus proposé aux familles qui créent un profil, et n'apparaît plus sur le site : c'est ainsi qu'on n'annonce que ce qu'on sert. Fermer un niveau ne retire rien à l'enfant qui y est déjà inscrit, et ne supprime aucun contenu.",
+  "admin.levels.intro": "Les douze niveaux, du CP à la Terminale. Un niveau décoché n'est plus proposé aux familles qui créent un profil d'enfant : c'est ainsi qu'on n'annonce que ce qu'on sert. Fermer un niveau ne retire rien à l'enfant qui y est déjà inscrit, et ne supprime aucun contenu.",
   "admin.levels.title": "Niveaux scolaires",
   "admin.media.alt": "Description de l'image",
   "admin.media.alt.hint": "Ce que montre l'image, en une phrase. C'est ce que lira un enfant qui utilise un lecteur d'écran — sans elle, l'image n'existe pas pour lui, et la publication est refusée.",

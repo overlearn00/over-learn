@@ -11,10 +11,22 @@
 --   * `children_count_by_level`, qui est `security definer` : elle doit rendre
 --     un NOMBRE à l'équipe et rien du tout aux autres — surtout pas un prénom.
 --
--- RAPPEL SUR LA FORME DES REFUS. Un `update` refusé par la RLS ne lève PAS :
--- la ligne est simplement invisible, et zéro ligne est touchée. On compte donc
--- les lignes écrites (`with ... returning`), au lieu d'attendre une exception
--- qui ne viendrait jamais. Un `insert` refusé, lui, lève bien 42501.
+-- RAPPEL SUR LA FORME DES REFUS, ET SUR CE QUI NE MARCHE PAS.
+--
+-- Un `update` refusé par la RLS ne lève PAS : la ligne est simplement
+-- invisible, et zéro ligne est touchée. Attendre une exception ne prouverait
+-- donc rien. Compter les lignes écrites avec `with ... returning` à l'intérieur
+-- d'un `select` ne marche pas non plus — Postgres refuse : « WITH clause
+-- containing a data-modifying statement must be at the top level » (vu rouge
+-- en CI, exécution 48665345099).
+--
+-- La forme retenue : on TENTE l'écriture dans une instruction à part, puis on
+-- RELIT la ligne. Si le refus a eu lieu, elle est inchangée. Et la relecture a
+-- des dents : un niveau que la tentative aurait réussi à fermer deviendrait
+-- invisible pour l'auteur de la tentative (`school_levels_read_active`), donc
+-- la relecture rendrait `null` au lieu de `true`.
+--
+-- Un `insert` refusé, lui, lève bien 42501.
 begin;
 create extension if not exists pgtap with schema extensions;
 
@@ -105,11 +117,11 @@ select set_config(
   true
 );
 
+update public.school_levels set is_active = false where code = 'tle';
+
 select is(
-  (with ecrit as (
-     update public.school_levels set is_active = false where code = 'tle' returning 1
-   ) select count(*)::int from ecrit),
-  0,
+  (select is_active from public.school_levels where code = 'tle'),
+  true,
   'Un administrateur sans second facteur ne ferme aucun niveau'
 );
 
@@ -120,11 +132,11 @@ select set_config(
   true
 );
 
+update public.school_levels set is_active = false where code = 'tle';
+
 select is(
-  (with ecrit as (
-     update public.school_levels set is_active = false where code = 'tle' returning 1
-   ) select count(*)::int from ecrit),
-  0,
+  (select is_active from public.school_levels where code = 'tle'),
+  true,
   'Un tuteur ne ferme aucun niveau'
 );
 
@@ -136,11 +148,11 @@ select throws_ok(
   'Un tuteur n''ajoute pas de niveau'
 );
 
+delete from public.school_levels where code = 'tle';
+
 select is(
-  (with efface as (
-     delete from public.school_levels where code = 'tle' returning 1
-   ) select count(*)::int from efface),
-  0,
+  (select count(*)::int from public.school_levels where code = 'tle'),
+  1,
   'Un tuteur n''efface aucun niveau'
 );
 
@@ -150,11 +162,11 @@ select set_config(
   true
 );
 
+update public.school_levels set is_active = false where code = 'tle';
+
 select is(
-  (with ecrit as (
-     update public.school_levels set is_active = false where code = 'tle' returning 1
-   ) select count(*)::int from ecrit),
-  0,
+  (select is_active from public.school_levels where code = 'tle'),
+  true,
   'Un compte d''assistance ne ferme aucun niveau'
 );
 
@@ -164,11 +176,11 @@ select set_config(
   true
 );
 
+update public.school_levels set is_active = false where code = 'tle';
+
 select is(
-  (with ecrit as (
-     update public.school_levels set is_active = false where code = 'tle' returning 1
-   ) select count(*)::int from ecrit),
-  0,
+  (select is_active from public.school_levels where code = 'tle'),
+  true,
   'Un parent ne ferme aucun niveau'
 );
 
