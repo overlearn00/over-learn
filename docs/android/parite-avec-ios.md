@@ -38,10 +38,16 @@ Les trente écarts sont classés ci-dessous. Aucun n'est laissé sans verdict :
 A6 est une passe de design : **elle n'ajoute aucune fonction** (brief du lot).
 Ces trois manques en sont, et chacun mérite son propre lot.
 
-**État au 2026-12-10** : le premier est comblé (lot A8), les deux autres
-attendent. Les sections closes restent écrites plutôt qu'effacées — savoir ce
-qui manquait, et par quoi cela a été comblé, est ce qui permet de relire une
-décision six mois plus tard.
+**État au 2026-12-10** : **les deux premiers sont comblés** — la lecture à voix
+haute par le lot A8, « Relire le texte » par le lot A9 — et seul « Les réglages
+de l'enfant » reste ouvert. Les sections closes restent écrites plutôt
+qu'effacées : savoir ce qui manquait, et par quoi cela a été comblé, est ce qui
+permet de relire une décision six mois plus tard.
+
+Le RELEVÉ lui-même n'est pas refait. Il date du 2026-12-09, sur l'arbre
+`f660437`, et il compare des CLÉS : refaire le compte demanderait de relire les
+deux clients, ce qui est un lot à soi. Ce paragraphe dit donc où en sont les
+trois manques, pas où en est la parité entière.
 
 ### ~~La lecture à voix haute~~ — comblée par le lot A8, le 2026-12-10
 
@@ -64,16 +70,54 @@ Ce que A8 a posé, et où :
   qu'iOS emploie au même endroit —, l'appui sur un mot, et `speech.unavailable`
   quand aucun moteur n'est installé.
 
-**Ce qui n'est pas encore prouvé** : rien de ce qui s'entend. A8 a été écrit sans
-appareil (l'émulateur de la machine appartenait à un autre projet), donc aucune
-capture claire/sombre et aucun `connectedDebugAndroidTest` n'ont été pris. La
-liste de ce qu'une session avec appareil doit écouter est dans la PR du lot.
+Et depuis A9, **la voix suit l'enfant dans la relecture** : le texte relu au
+milieu d'une série s'écoute comme celui de l'onglet « Cours ». Un enfant qui
+demande à relire est précisément celui qui bute ; lui retirer la voix à ce
+moment-là aurait été une incohérence qu'il aurait ressentie sans pouvoir la
+nommer.
 
-### « Relire le texte » pendant une série
+Le moteur est créé **dans** la fonction qui montre le texte relu, et c'est la
+décision qui tient le cycle de vie : revenir aux questions la fait quitter la
+composition, `rememberVoix` rend alors le moteur, et la voix se tait. Aucun
+moteur de synthèse n'est donc lié pendant qu'une question est posée. Deux
+épreuves le gardent — `scripts/check-android-voix.mjs` refuse un lecteur aux
+lambdas vides et une voix créée un cran trop haut (barrière montrée rouge par
+mutation, sans appareil), et `VoixDeLaRelectureTest.kt` mesure le silence après
+le démontage (épreuve d'appareil, pas encore jouée).
 
-`practice.reread` : le web et iOS posent ce lien sur toute question rattachée à
-un texte. Sur Android, un enfant qui ne se souvient plus du passage ne peut pas
-y retourner sans abandonner sa série.
+**Ce qui n'est pas encore prouvé** : rien de ce qui s'entend. A8 comme A9 ont été
+écrits sans appareil (l'émulateur de la machine appartenait à un autre projet),
+donc aucune capture claire/sombre et aucun `connectedDebugAndroidTest` n'ont été
+pris. La liste de ce qu'une session avec appareil doit écouter est dans la PR de
+chaque lot.
+
+### ~~« Relire le texte » pendant une série~~ — COMBLÉ PAR LE LOT A9
+
+> `practice.reread` : le web et iOS posent ce lien sur toute question rattachée
+> à un texte. Sur Android, un enfant qui ne se souvient plus du passage ne peut
+> pas y retourner sans abandonner sa série.
+
+**Ce manque n'existe plus.** Le lot A9 pose `practice.reread` sur la question ET
+sur le retour qui la règle, comme le web et iOS, et seulement quand la base a
+joint un texte à la question (`exercises.texts(slug)`) : une reformulation n'a
+pas de lien, et un texte dépublié n'en donne pas non plus — la jointure ne le
+rend pas.
+
+Le lecteur se pose DEVANT la série : nouvelle surface `SurfaceEnfant.RELECTURE`,
+dont le retour (bouton comme geste système) est `REVENIR_AUX_QUESTIONS`. La
+série n'est ni close ni relancée, la question est la même, et la réponse cochée
+est toujours cochée — elle est portée par `SaisieDeSerie`, au-dessus de l'écran,
+parce qu'un `rememberSaveable` qui sort de la composition meurt. L'accent corail
+ne se dédouble pas : il se DÉPLACE sur « Revenir aux questions », et
+« Page suivante » devient un lien.
+
+Un texte dépublié pendant la série pose `error.notFound` et laisse le chemin de
+retour, comme iOS : pas de page blanche, et la série continue.
+
+Ce qui reste du côté d'iOS et qui n'est pas de ce lot : le texte relu est
+retrouvé dans `child_library` — donc par une lecture de plus que le web, qui a
+une adresse — et le temps passé à relire reste compté dans la question, comme
+sur iOS.
 
 ### Les réglages de l'enfant
 

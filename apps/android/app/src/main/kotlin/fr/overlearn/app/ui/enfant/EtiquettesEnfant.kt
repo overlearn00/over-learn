@@ -51,6 +51,15 @@ public object EtiquettesEnfant {
     public const val SERIE_RETOUR_ACCUEIL: String = "serie.retourAccueil"
     public fun choix(id: String): String = "serie.choix.$id"
 
+    /**
+     * « RELIRE LE TEXTE » (A9) — et son ABSENCE est ce qui se vérifie le plus.
+     *
+     * Une question sans texte ne porte pas ce lien : c'est le cas que la
+     * recette doit pouvoir constater sans lire une capture, parce qu'un lien
+     * mort ne se distingue pas d'un lien vivant sur une image.
+     */
+    public const val SERIE_RELIRE: String = "serie.relire"
+
     // ----------------------------------------- l'onglet « Cours » (A4)
 
     public const val COURS: String = "cours"
@@ -100,6 +109,17 @@ public object EtiquettesEnfant {
      */
     public const val LECTURE_VOIX: String = "lecture.voix"
     public const val LECTURE_VOIX_ABSENTE: String = "lecture.voix.absente"
+
+    /**
+     * « REVENIR AUX QUESTIONS » (A9) : le lecteur ouvert DEPUIS une série.
+     *
+     * Étiquette distincte de `LECTURE_FERMER`, parce que les deux sorties ne
+     * mènent pas au même endroit — la bibliothèque d'un côté, la question en
+     * cours de l'autre. Une seule étiquette pour les deux aurait laissé la
+     * recette croire qu'elle vérifiait un retour alors qu'elle vérifiait
+     * l'autre.
+     */
+    public const val LECTURE_RETOUR_AUX_QUESTIONS: String = "lecture.retourAuxQuestions"
 
     /**
      * LA COUPURE DE PARAGRAPHE PORTE UNE ÉTIQUETTE, et c'est volontaire : le

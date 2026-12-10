@@ -21,6 +21,7 @@ import fr.overlearn.core.enfant.EntreeDeBibliotheque
 import fr.overlearn.core.enfant.Matiere
 import fr.overlearn.core.enfant.QuestionDExercice
 import fr.overlearn.core.enfant.QuestionDeLaSerie
+import fr.overlearn.core.enfant.SaisieDeSerie
 import fr.overlearn.core.enfant.SerieDEntrainement
 import fr.overlearn.core.enfant.SessionDeSerie
 import fr.overlearn.core.enfant.TypeDExercice
@@ -154,10 +155,15 @@ class CiblesTactilesTest {
                         idDeLaQuestionEnCours = "q1",
                     ),
                 ),
+                // La SAISIE est tenue au-dessus de l'écran depuis le lot A9 :
+                // ce test la tient comme l'application la tient.
+                saisie = SaisieDeSerie.VIDE,
+                onCocher = {},
                 onRepondre = { _, _ -> },
                 onContinuer = {},
                 onTerminer = {},
                 onRetourAccueil = {},
+                onRelire = {},
             )
         }
 
@@ -190,6 +196,11 @@ class CiblesTactilesTest {
         consigne = "Que fait Lina ?",
         explication = "Parce que les fruits sont au fond.",
         choix = listOf(ChoixDeReponse("a", "Elle hésite"), ChoixDeReponse("b", "Elle part")),
+        // RATTACHÉE À UN TEXTE, pour que « Relire le texte » (lot A9) soit à
+        // l'écran et donc MESURÉ avec les autres cibles : un lien de 44 dp qui
+        // ne l'est plus ne se verrait pas autrement.
+        idDuTexte = "t1",
+        slugDuTexte = "courses-budget-demo",
     )
 
     private fun ressourceCommencee() = EntreeDeBibliotheque(

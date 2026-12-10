@@ -65,6 +65,17 @@ public enum class SurfaceEnfant {
     /** Une ressource ouverte, page après page. */
     LECTURE,
 
+    /**
+     * LE TEXTE D'UNE QUESTION, RELU PENDANT LA SÉRIE.
+     *
+     * C'est le même lecteur paginé que `LECTURE`, mais ce n'est pas la même
+     * surface, et la différence est le retour : d'ici, on revient AUX
+     * QUESTIONS, pas à la bibliothèque — il n'y en a pas d'ouverte. La série
+     * attend DERRIÈRE, exactement comme la bibliothèque attend derrière une
+     * ressource ouverte.
+     */
+    RELECTURE,
+
     /** « Mes progrès » : les chiffres, la série, les badges, « à revoir ». */
     PROGRES,
 
@@ -92,6 +103,14 @@ public enum class SurfaceEnfant {
             progresOuverts: Boolean = false,
             badgesOuverts: Boolean = false,
             avatarOuvert: Boolean = false,
+            /**
+             * UNE RELECTURE N'EXISTE PAS SANS SÉRIE, et c'est vérifié ici
+             * plutôt que promis ailleurs : sans série derrière, « revenir aux
+             * questions » ne mènerait à aucune question. Un état resté à vrai
+             * après la fin d'une série ne peut donc pas ouvrir un lecteur
+             * orphelin.
+             */
+            relectureOuverte: Boolean = false,
         ): SurfaceEnfant = when {
             aideOuverte -> AIDE
             // LES BADGES PASSENT DEVANT LA PROGRESSION, parce qu'on y va
@@ -105,6 +124,10 @@ public enum class SurfaceEnfant {
             // ramène sans la relire.
             lectureOuverte -> LECTURE
             coursOuverts -> COURS
+            // LA RELECTURE PASSE DEVANT LA SÉRIE, parce qu'elle en vient : la
+            // série reste ouverte DERRIÈRE le texte, et le retour y ramène à la
+            // même question, sans la relancer.
+            serieOuverte && relectureOuverte -> RELECTURE
             serieOuverte -> SERIE
             choixOuvert -> CHOIX_DE_MATIERE
             else -> ACCUEIL
@@ -145,6 +168,18 @@ public enum class EffetDuRetour {
      */
     REVENIR_AUX_PROGRES,
 
+    /**
+     * Revenir à la question qu'on était en train de lire.
+     *
+     * Depuis un texte relu PENDANT une série, le retour système fait exactement
+     * ce que fait le bouton « Revenir aux questions » : il referme le texte et
+     * rien d'autre. La série n'est ni close ni relancée, la question est la
+     * même, et la réponse cochée est toujours cochée. Un geste de retour qui
+     * aurait refermé la série aurait fait perdre à l'enfant son travail pour
+     * avoir voulu relire — et c'est un défaut que seule une vraie main trouve.
+     */
+    REVENIR_AUX_QUESTIONS,
+
     /** Mettre la tâche en arrière-plan : il n'y a rien derrière l'accueil. */
     METTRE_EN_ARRIERE_PLAN,
     ;
@@ -153,6 +188,7 @@ public enum class EffetDuRetour {
         public fun depuis(surface: SurfaceEnfant): EffetDuRetour = when (surface) {
             SurfaceEnfant.ACCUEIL -> METTRE_EN_ARRIERE_PLAN
             SurfaceEnfant.LECTURE -> REVENIR_AUX_COURS
+            SurfaceEnfant.RELECTURE -> REVENIR_AUX_QUESTIONS
             SurfaceEnfant.BADGES -> REVENIR_AUX_PROGRES
             SurfaceEnfant.CHOIX_DE_MATIERE,
             SurfaceEnfant.SERIE,

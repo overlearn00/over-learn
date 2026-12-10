@@ -103,9 +103,20 @@ public fun LienSecondaire(
     onClick: () -> Unit,
     etiquetteDeTest: String,
     modifier: Modifier = Modifier,
+    /**
+     * ACTIF, comme `BoutonPrincipal` — et pour la même raison.
+     *
+     * Une action secondaire posée sur un écran qui attend le serveur doit
+     * attendre avec lui : « Relire le texte » pendant l'envoi d'une réponse
+     * ouvrirait un texte au moment où la question change sous les doigts de
+     * l'enfant. Par défaut actif, pour que les appels existants ne changent pas
+     * de comportement.
+     */
+    actif: Boolean = true,
 ) {
     TextButton(
         onClick = onClick,
+        enabled = actif,
         modifier = modifier
             .heightIn(min = OverLearnSize.touchTarget)
             .testTag(etiquetteDeTest),

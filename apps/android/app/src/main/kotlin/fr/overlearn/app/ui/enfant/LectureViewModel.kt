@@ -5,10 +5,12 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import fr.overlearn.app.donnees.PasserelleEnfant
 import fr.overlearn.app.donnees.RefusDuServeur
+import fr.overlearn.core.enfant.CLE_TEXTE_INTROUVABLE
 import fr.overlearn.core.enfant.ConfortDeLecture
 import fr.overlearn.core.enfant.EntreeDeBibliotheque
 import fr.overlearn.core.enfant.PageDeRessource
 import fr.overlearn.core.enfant.TypeDeRessource
+import fr.overlearn.core.enfant.entreeDuTexte
 import fr.overlearn.core.i18n.OverlearnLocale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
@@ -147,6 +149,56 @@ public class LectureViewModel(
                 }
             }
             if (ouverte) noterLaPage()
+        }
+    }
+
+    /**
+     * RELIRE LE TEXTE D'UNE QUESTION, PAR SON `slug` (lot A9).
+     *
+     * LE TEXTE EST RETROUVÉ DANS LA BIBLIOTHÈQUE DE L'ENFANT, et c'est le choix
+     * d'iOS (`ReadingStore.openText`) repris mot pour mot. Le web, lui, a une
+     * adresse (`/enfant/lire/texte/<slug>?retour=…`) et un écran qui relit le
+     * texte par son `slug` ; Android n'a pas d'adresses. Refaire ici une lecture
+     * par `slug` obligerait à réécrire en Kotlin les trois filtres que
+     * `child_library` compose déjà — niveau, statut publié, fenêtre de
+     * publication — et c'est exactement ce que `CLAUDE.md` interdit.
+     *
+     * UN TEXTE INTROUVABLE EST UN CAS NORMAL : dépublié depuis que la question a
+     * été posée, ou d'un autre niveau. On pose alors la clé et on n'ouvre rien ;
+     * l'écran dit pourquoi et ramène aux questions. La SÉRIE, elle, ne sait
+     * même pas que cet appel a eu lieu : elle vit dans son propre modèle.
+     */
+    public fun relire(slug: String) {
+        viewModelScope.launch {
+            /*
+              LA RESSOURCE PRÉCÉDENTE EST LÂCHÉE AVANT DE CHERCHER.
+
+              Sans cela, une seconde relecture dont le texte vient d'être
+              dépublié afficherait le texte de la PREMIÈRE, avec le message
+              d'erreur par-dessus : l'enfant lirait le mauvais passage en
+              croyant lire le bon.
+            */
+            _etat.update { it.copy(ouverte = null, reglagesOuverts = false) }
+
+            val entrees = mutableListOf<EntreeDeBibliotheque>()
+            val lue = appel {
+                entrees += passerelle.bibliotheque(
+                    idDeLEnfant = idDeLEnfant,
+                    type = TypeDeRessource.TEXTE,
+                    codeDeMatiere = null,
+                    locale = locale,
+                )
+            }
+            // Un refus du serveur a déjà posé SA clé : on ne l'écrase pas par
+            // « introuvable », qui ne dirait pas la même chose.
+            if (!lue) return@launch
+
+            val entree = entreeDuTexte(entrees, slug)
+            if (entree == null) {
+                _etat.update { it.copy(cleDErreur = CLE_TEXTE_INTROUVABLE) }
+                return@launch
+            }
+            ouvrirLaRessource(entree)
         }
     }
 

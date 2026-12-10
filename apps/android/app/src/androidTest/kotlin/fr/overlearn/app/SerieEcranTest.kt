@@ -1,9 +1,15 @@
 package fr.overlearn.app
 
+import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -22,6 +28,7 @@ import fr.overlearn.core.enfant.ChiffresDeLEnfant
 import fr.overlearn.core.enfant.ChoixDeReponse
 import fr.overlearn.core.enfant.QuestionDExercice
 import fr.overlearn.core.enfant.QuestionDeLaSerie
+import fr.overlearn.core.enfant.SaisieDeSerie
 import fr.overlearn.core.enfant.SerieDEntrainement
 import fr.overlearn.core.enfant.SessionDeSerie
 import fr.overlearn.core.enfant.TypeDExercice
@@ -78,6 +85,15 @@ class SerieEcranTest {
         choix = listOf(ChoixDeReponse("a", "Elle hésite"), ChoixDeReponse("b", "Elle part")),
     )
 
+    /**
+     * UNE QUESTION RATTACHÉE À UN TEXTE, telle que la base la rend.
+     *
+     * `slugDuTexte` vient de la jointure `exercises.texts(slug)`, qui ne rend le
+     * texte QUE s'il est publié. L'écran ne fait que lire ce champ.
+     */
+    private fun questionAvecTexte(slug: String? = "la-liste-de-lina") =
+        question().copy(idDuTexte = "t1", slugDuTexte = slug)
+
     /** Des libellés assez longs pour passer à la ligne sur un téléphone. */
     private fun questionAuxLonguesReponses() = question().copy(
         choix = listOf(
@@ -109,20 +125,33 @@ class SerieEcranTest {
         idDeLaQuestionEnCours = "q" + (reglees + 1),
     )
 
+    /**
+     * L'ÉCRAN, AVEC SA SAISIE TENUE AU-DESSUS — comme dans l'application.
+     *
+     * Depuis le lot A9, le choix coché n'est plus un `rememberSaveable` de
+     * l'écran : il est porté par `SaisieDeSerie`, au-dessus. Le test le tient
+     * donc exactement comme `SerieComplete` le tient, pour mesurer ce que
+     * l'application fait et non ce que le test arrange.
+     */
     private fun ecran(
         etat: EtatDeSerie,
         onRepondre: (String, String) -> Unit = { _, _ -> },
         onContinuer: () -> Unit = {},
         onTerminer: () -> Unit = {},
         onRetour: () -> Unit = {},
+        onRelire: (String) -> Unit = {},
     ) {
         poser {
+            var saisie by remember { mutableStateOf(SaisieDeSerie.VIDE) }
             SerieEcran(
                 etat = etat,
+                saisie = saisie,
+                onCocher = { saisie = it },
                 onRepondre = onRepondre,
                 onContinuer = onContinuer,
                 onTerminer = onTerminer,
                 onRetourAccueil = onRetour,
+                onRelire = onRelire,
             )
         }
     }
@@ -369,6 +398,163 @@ class SerieEcranTest {
         regle.onNodeWithTag(EtiquettesEnfant.ERREUR).assertIsDisplayed()
         regle.onNodeWithTag(EtiquettesEnfant.SERIE_RETOUR_ACCUEIL).performClick()
         assertTrue(retour)
+    }
+
+    // ----------------------------------- « Relire le texte » (lot A9)
+
+    /**
+     * LE LIEN N'EXISTE QUE S'IL Y A UN TEXTE — et son ABSENCE est le cas qui
+     * compte.
+     *
+     * Un bouton mort sur une question sans texte est pire que pas de bouton :
+     * l'enfant appuie, rien ne se passe, il croit l'application cassée. Le
+     * `slug` vient de la base ; cet écran ne le devine pas.
+     */
+    @Test
+    fun une_question_sans_texte_ne_pose_aucun_lien_de_relecture() {
+        ecran(EtatDeSerie(etape = EtapeDeSerie.Question(question()), serie = serie()))
+        regle.onNodeWithTag(EtiquettesEnfant.SERIE_RELIRE).assertDoesNotExist()
+    }
+
+    @Test
+    fun une_question_rattachee_a_un_texte_pose_le_lien_et_envoie_le_slug() {
+        var demande: String? = null
+        ecran(
+            EtatDeSerie(etape = EtapeDeSerie.Question(questionAvecTexte()), serie = serie()),
+            onRelire = { demande = it },
+        )
+        regle.onNodeWithTag(EtiquettesEnfant.SERIE_RELIRE).performClick()
+        assertEquals("la-liste-de-lina", demande)
+    }
+
+    /** On relit aussi bien AVANT de répondre qu'APRÈS s'être trompé : le lien
+     *  est aux deux endroits, comme sur le web et sur iOS. */
+    @Test
+    fun le_lien_de_relecture_est_aussi_sur_le_retour_qui_regle_la_question() {
+        var demande: String? = null
+        ecran(
+            EtatDeSerie(
+                etape = EtapeDeSerie.Retour(
+                    question = questionAvecTexte(),
+                    reussie = false,
+                    bonneReponse = "Elle hésite",
+                    encoreUneQuestion = true,
+                ),
+                serie = serie(reglees = 1),
+            ),
+            onRelire = { demande = it },
+        )
+        regle.onNodeWithTag(EtiquettesEnfant.SERIE_RELIRE).performClick()
+        assertEquals("la-liste-de-lina", demande)
+    }
+
+    @Test
+    fun un_slug_vide_ne_pose_pas_de_lien() {
+        // Une chaîne vide est une adresse qui n'ouvre rien.
+        ecran(
+            EtatDeSerie(
+                etape = EtapeDeSerie.Question(questionAvecTexte(slug = "")),
+                serie = serie(),
+            ),
+        )
+        regle.onNodeWithTag(EtiquettesEnfant.SERIE_RELIRE).assertDoesNotExist()
+    }
+
+    /**
+     * PENDANT UN ENVOI, LE LIEN ATTEND comme les autres actions : ouvrir un
+     * texte au moment où la question change sous les doigts n'aiderait
+     * personne.
+     */
+    @Test
+    fun le_lien_de_relecture_est_desactive_pendant_un_envoi() {
+        ecran(
+            EtatDeSerie(
+                etape = EtapeDeSerie.Question(questionAvecTexte()),
+                serie = serie(),
+                enCoursDAppel = true,
+            ),
+        )
+        regle.onNodeWithTag(EtiquettesEnfant.SERIE_RELIRE).assertIsNotEnabled()
+    }
+
+    /**
+     * LA RÉPONSE COCHÉE SURVIT À L'ALLER-RETOUR, et c'est le cœur du lot.
+     *
+     * L'écran de série SORT de la composition pendant la lecture — c'est ce que
+     * fait `SerieComplete` — puis il y revient. Le test joue cette sortie et ce
+     * retour sur le même porteur de saisie, et vérifie que la réponse est
+     * toujours cochée, qu'aucune réponse n'a été envoyée, et que la question
+     * n'a pas changé.
+     */
+    @Test
+    fun la_reponse_cochee_est_toujours_la_apres_un_aller_retour_dans_le_texte() {
+        var envoye: Pair<String, String>? = null
+        var enLecture by mutableStateOf(false)
+        val etat = EtatDeSerie(
+            etape = EtapeDeSerie.Question(questionAvecTexte()),
+            serie = serie(),
+        )
+        poser {
+            var saisie by remember { mutableStateOf(SaisieDeSerie.VIDE) }
+            if (enLecture) {
+                // Le lecteur se pose DEVANT : l'écran de série n'est plus
+                // composé, mais la saisie, elle, est tenue au-dessus.
+                Text(text = "lecteur")
+            } else {
+                SerieEcran(
+                    etat = etat,
+                    saisie = saisie,
+                    onCocher = { saisie = it },
+                    onRepondre = { q, c -> envoye = q to c },
+                    onContinuer = {},
+                    onTerminer = {},
+                    onRetourAccueil = {},
+                    onRelire = { enLecture = true },
+                )
+            }
+        }
+
+        regle.onNodeWithTag(EtiquettesEnfant.choix("b")).performClick()
+        regle.onNodeWithTag(EtiquettesEnfant.SERIE_RELIRE).performClick()
+        regle.waitForIdle()
+        // On est bien parti lire : la question n'est plus à l'écran.
+        regle.onNodeWithTag(EtiquettesEnfant.SERIE_CONSIGNE).assertDoesNotExist()
+        // Aucune réponse n'a été enregistrée du fait d'être allé lire.
+        assertEquals(null, envoye)
+
+        enLecture = false
+        regle.waitForIdle()
+
+        // Même question, même réponse cochée : valider envoie « b », et non le
+        // choix vide d'un écran revenu à zéro.
+        regle.onNodeWithTag(EtiquettesEnfant.SERIE_VALIDER).performClick()
+        assertEquals("q1" to "b", envoye)
+    }
+
+    @Test
+    fun changer_de_question_decoche_la_reponse_precedente() {
+        // La garantie que la saisie portée au-dessus ne devait pas perdre : la
+        // réponse « b » de la question précédente ne doit pas rester cochée.
+        var envoye: Pair<String, String>? = null
+        var posee by mutableStateOf(question("q1"))
+        poser {
+            var saisie by remember { mutableStateOf(SaisieDeSerie.VIDE) }
+            SerieEcran(
+                etat = EtatDeSerie(etape = EtapeDeSerie.Question(posee), serie = serie()),
+                saisie = saisie,
+                onCocher = { saisie = it },
+                onRepondre = { q, c -> envoye = q to c },
+                onContinuer = {},
+                onTerminer = {},
+                onRetourAccueil = {},
+            )
+        }
+
+        regle.onNodeWithTag(EtiquettesEnfant.choix("b")).performClick()
+        posee = question("q2")
+        regle.waitForIdle()
+        regle.onNodeWithTag(EtiquettesEnfant.SERIE_VALIDER).performClick()
+        assertEquals("q2" to "", envoye)
     }
 
     // ------------------------------------------------ rien en dur à l'écran
