@@ -367,14 +367,14 @@ isOneToOne: false
                   ]
                 },"media": {
                   Row: {
-                    "alt": NonNullable<Json>,"byte_size": number,"created_at": string,"created_by": string | null,"height": number | null,"id": string,"mime_type": string,"path": string,"status": Database["public"]['Enums']["content_status"],"updated_at": string,"width": number | null
+                    "alt": NonNullable<Json>,"byte_size": number,"created_at": string,"created_by": string | null,"height": number | null,"id": string,"is_demo": boolean,"mime_type": string,"path": string,"status": Database["public"]['Enums']["content_status"],"updated_at": string,"width": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "alt": NonNullable<Json>,"byte_size": number,"created_at"?: string,"created_by"?: string | null,"height"?: number | null,"id"?: string,"mime_type": string,"path": string,"status"?: Database["public"]['Enums']["content_status"],"updated_at"?: string,"width"?: number | null
+                    "alt": NonNullable<Json>,"byte_size": number,"created_at"?: string,"created_by"?: string | null,"height"?: number | null,"id"?: string,"is_demo"?: boolean,"mime_type": string,"path": string,"status"?: Database["public"]['Enums']["content_status"],"updated_at"?: string,"width"?: number | null
                   }
                   Update: {
-                    "alt"?: NonNullable<Json>,"byte_size"?: number,"created_at"?: string,"created_by"?: string | null,"height"?: number | null,"id"?: string,"mime_type"?: string,"path"?: string,"status"?: Database["public"]['Enums']["content_status"],"updated_at"?: string,"width"?: number | null
+                    "alt"?: NonNullable<Json>,"byte_size"?: number,"created_at"?: string,"created_by"?: string | null,"height"?: number | null,"id"?: string,"is_demo"?: boolean,"mime_type"?: string,"path"?: string,"status"?: Database["public"]['Enums']["content_status"],"updated_at"?: string,"width"?: number | null
                   }
                   Relationships: [
                     
