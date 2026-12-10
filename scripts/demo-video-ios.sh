@@ -526,9 +526,46 @@ else
     echo "REFUS : aucun iPhone disponible, et ce script n'en crée pas." >&2
     exit 1
   fi
-  echo "Démarrage de $simulateur…"
-  xcrun simctl boot "$simulateur"
+fi
+
+# ---------------------------------------------------------------------------
+# DÉMARRER L'APPAREIL — ET `bootstatus -b` N'EST PAS UN `boot` QUI ATTEND
+#
+# DEUX DÉFAUTS RELEVÉS LE 2026-12-10, l'un derrière l'autre, et c'est le second
+# qui apprend quelque chose.
+#
+# 1. Le démarrage était écrit DANS la branche « aucun appareil démarré ».
+#    Lancé avec un nom en argument — ce que fait la marche quand l'appareil de
+#    référence est occupé par un autre projet —, le script ne démarrait rien du
+#    tout : il attendait trois minutes un amorçage que personne n'avait
+#    demandé, puis renonçait. Le démarrage est donc sorti des branches : on
+#    décide QUEL appareil au-dessus, on le démarre ICI, quel que soit le chemin.
+#
+# 2. `xcrun simctl boot` est ACCEPTÉ sans rien faire sur un appareil qui n'a
+#    jamais démarré. Mesuré : l'iPhone 17 Pro Max est resté « Shutdown » — pas
+#    même « Booting » — pendant les cent quatre-vingts secondes, sans une
+#    erreur. `xcrun simctl bootstatus -b` l'a démarré en 38 secondes, et son
+#    journal dit pourquoi : il PILOTE la migration de données du premier
+#    démarrage (« Waiting on Data Migration … AddressBookLegacy.migrator »).
+#
+#    La leçon du dépôt était « une commande qui attend ne mesure pas »
+#    (`bootstatus` attend, `list devices booted` mesure). Elle est juste, et
+#    incomplète : sur un appareil FROID, mesurer seul ne réussit jamais, parce
+#    qu'il n'y a rien à mesurer — rien ne progresse. On emploie donc les deux,
+#    chacun pour ce qu'il sait faire : `bootstatus -b` pour FAIRE démarrer,
+#    `list devices booted` ensuite pour PROUVER que c'est démarré.
+#
+# `|| true` sur `bootstatus` : il rend un état terminal non nul même quand
+# l'appareil est bien démarré (vu le 2026-12-10 : « Status=4294967295,
+# isTerminal=YES » suivi d'un appareil « Booted »). C'est la mesure qui tranche,
+# pas son code de sortie.
+# ---------------------------------------------------------------------------
+if xcrun simctl list devices booted | grep -q "$simulateur"; then
+  echo "Appareil déjà démarré : $simulateur"
+else
+  echo "Démarrage de $simulateur (bootstatus pilote le premier amorçage)…"
   demarre_ici='oui'
+  xcrun simctl bootstatus "$simulateur" -b 2>&1 | tail -3 || true
 fi
 
 # ---------------------------------------------------------------------------
