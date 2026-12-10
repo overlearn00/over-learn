@@ -9,6 +9,107 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
 
 ## En cours
 
+### Nuit du 2026-12-10 — six lots fusionnés, six recettes vertes
+
+- [x] **Le repli i18n tient une base injoignable** (PR #86, `5880e28`, ADR 0079
+      et 0081). Jusque-là, `loadUiStrings` levait sur une erreur de lecture et
+      le site entier répondait 500 — alors que `fallback.fr.json` était déjà
+      dans le bundle. Les **deux** chemins sont attrapés : l'erreur rendue dans
+      `error`, et l'exception levée avant qu'un objet de réponse existe (URL
+      absente, client mal construit). La valeur de retour porte `degraded`,
+      pour qu'un appelant ne confonde pas une panne avec une base vide.
+      Son premier test est celui qui donne leur valeur aux autres : _le repli
+      embarqué n'est pas la valeur de la base, sinon ces cas ne prouvent rien_.
+
+- [x] **Une barrière refuse un secret avant qu'il n'entre dans le dépôt**
+      (PR #87, `96f5453`, ADR 0080). Posée le soir où le dépôt est devenu
+      public : les barrières refusaient une couleur en dur et auraient laissé
+      passer une clé d'API. Falsifiée à la main avant d'être crue — fausses
+      clés Supabase et Stripe attrapées, 917 fichiers du dépôt traversés sans
+      une fausse alerte. Elle **masque la valeur dans sa propre sortie** (une
+      barrière qui imprime le secret dans un journal public l'a publié
+      elle-même), elle dit de **révoquer** et pas seulement de retirer, et elle
+      laisse passer les valeurs d'épreuve **par règle de forme, pas par liste**.
+      Le crochet `pre-commit` est proposé dans `scripts/git-hooks/`, **non
+      installé** : c'est la décision d'Ibrahima.
+
+- [x] **`TACHES.md` pointé contre le code** (PR #88 et #89, `27a8e38` et
+      `7e651fa`). 82 entrées ouvertes reprises une par une : **15 étaient faites
+      et jamais cochées, 18 réellement ouvertes, 49 ne dépendent pas du code**
+      — elles attendent la base, un tiers ou Ibrahima. On planifiait sur une
+      liste trois fois trop longue. Six doublons trouvés, dont « créer le compte
+      Stripe en mode test », présent **trois fois**.
+      La session a aussi **décoché sa propre case** : « I4 iOS — lecture »
+      disait « en attente d'audit », et elle l'avait cochée parce que la PR #62
+      était fusionnée. Vérification : zéro revue, zéro commentaire. **Une fusion
+      n'est pas un audit** — c'est la faute que tout le pointage corrigeait,
+      retournée contre le pointage lui-même.
+
+- [x] **Audit rétroactif d'I4** (PR #91, `4bc577d`, `docs/ios/audit-i4.md`).
+      Verdict : I4 est irréprochable là où il coûtait le plus cher — **aucune
+      règle métier n'est écrite en Swift**, et une règle qui aurait pu l'être a
+      été signalée au lieu d'être écrite. Cinq défauts réels malgré tout, plus
+      trois points mineurs.
+
+- [x] **Trois défauts d'I4 fermés** (PR #93, `56e8168`, ADR 0083), chacun avec
+      son épreuve montrée rouge puis verte.
+      **D4, la seule qui touchait un enfant** : la reprise du mode enfant ne
+      menait jamais à l'espace parent — c'était tenu — mais son repli était
+      « Qui joue ? », _précisément_ l'écran que l'ADR 0076 avait fermé. La fuite
+      s'ouvrait dans l'entre-deux : `child_for_device` qui n'aboutit pas pendant
+      que la liste répond, l'ordinaire d'un téléphone qui entre en tunnel —
+      l'enfant voyait la fratrie et jouait sous un autre prénom, sans code.
+      Le correctif ne rafistole pas le repli : **il change ce que la fonction
+      répond**. Le booléen était le défaut, parce que « ça a marché ou non »
+      écrasait deux échecs sans rien en commun. Quatre cas nommés, et la vue en
+      tire un écran. L'épreuve refuse le sélecteur **et** vérifie que le
+      marqueur survit, sinon la correction d'une fuite en ouvrait une autre.
+      D1 (un bouton étiqueté avec un titre d'écran) et D5 (les bornes du confort
+      recopiées en Swift sans barrière) sont fermés aussi.
+      **D2 et D3 restent ouverts** : l'état d'« Écouter » sur deux lectures
+      enchaînées et les mots inatteignables par VoiceOver et au clavier
+      demandent une oreille et un lecteur d'écran sur un appareil.
+
+- [x] **L'export d'administration rend un vrai `.xlsx`** (PR #92, `6571d4b`,
+      ADR 0082). La donnée était déjà bonne ; c'est le format qui cassait —
+      Aïda n'est pas développeuse, et un CSV ouvert par double-clic dans Excel
+      français abîme les accents, convertit un identifiant de dix-huit chiffres
+      en notation scientifique et lit `-5` comme une soustraction. Vérifié avec
+      un lecteur qui n'emploie rien de ce dépôt (`zipfile` et `xml.etree`) :
+      identifiants et zéros de tête restent du texte, les dates sont des dates.
+      Le lot a trouvé une distinction que le brief n'avait pas vue : **un
+      en-tête de CSV est une clé technique que l'import doit reconnaître, un
+      en-tête de classeur est une phrase pour Aïda** — les deux ne peuvent pas
+      être le même texte. Le CSV est inchangé.
+
+- [x] **Le corpus anglais est complet** (PR #90, `cf2865a`). Six clés sur 1 111
+      retombaient sur le français : `billing.ios.readOnly`, `licences.title`,
+      `licences.intro`, `licences.menu`, `staff.onWeb.title`, `staff.onWeb.body`.
+      Et une septième, **`error.offline`, n'existait dans aucune langue** : le
+      repli i18n posé la même nuit sert le français embarqué quand la base
+      tombe, mais rien ne permettait de le dire à l'utilisateur.
+      La barrière `check-i18n-en` refuse désormais une clé qui perd son anglais,
+      avec une sortie nommée `[anglais en attente]` pour une traduction qui
+      appartient à Aïda — **et elle refuse aussi la marque quand l'anglais
+      existe**, pour qu'une porte de sortie ne devienne pas un déchet.
+
+- [ ] **Le bandeau hors ligne du site** : `error.offline` est en base, et
+      **rien ne l'affiche encore**. Sans cet écran, le repli i18n fonctionne
+      sans pouvoir s'annoncer, et la page a l'air normale alors qu'elle est
+      vieille de quelques heures.
+
+- [ ] **Ce qui attend Ibrahima, et que ni moi ni aucune session ne peut faire** :
+      les codes de récupération Vercel en clair dans
+      `~/ClaudeScratch/over-learn/2026-11-08/` depuis un mois (non lus, non
+      touchés — des codes effacés avant d'être dans un gestionnaire ne se
+      récupèrent pas) ; l'installation ou non du crochet `pre-commit` ;
+      le compte Stripe en mode test ; et **les cinq décisions du dépôt App
+      Store** (`docs/ios/depot-app-store.md` § 0), dont deux sérieuses : **seule
+      la Quatrième a du contenu publié** alors que l'application propose du CP
+      à la Terminale (rejet 2.1 quasi certain), et **tout vit encore sur
+      Recette**, clé publiable embarquée comprise — une application distribuée
+      qui parle à la base de test y met de vraies familles.
+
 - [ ] **L et M Android — illustration et avatar** (PR #82 et #81, ouvertes).
       Le code est vert : `quality`, `database`, `e2e` et `android` passent sur
       la tête des deux branches, `assembleDebug` comprise. **Les captures et
