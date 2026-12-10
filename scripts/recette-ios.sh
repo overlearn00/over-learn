@@ -95,6 +95,12 @@ fi
 # commentaire affirmait pourtant que « ce dépôt ne nomme aucun projet
 # Supabase ». C'était faux. Relevé par une relecture neuve le 2026-12-08.
 #
+# LE 2026-12-11 (lot P1), DEUX TROUS DE PLUS ONT ÉTÉ FERMÉS, et le contrôle a
+# déménagé dans `scripts/lib/cible-de-recette.sh`, partagé par les trois
+# marches : la référence attendue était lue à travers `Local.xcconfig`, qui
+# pouvait donc la redéfinir hors de toute relecture, et l'hôte n'était comparé
+# que sur son premier morceau — `<ref>.supabase.co.exemple-pirate.net` passait.
+#
 # CE QUE CE REFUS ÉVITE, concrètement : une configuration pointée sur la
 # production, et un script qui y créerait un compte parent AVEC LA CLÉ SECRÈTE.
 # Il tombe avant la moindre lecture de clé, donc avant tout appel.
@@ -119,23 +125,22 @@ if [ -z "$hote_court" ]; then
   echo "OVERLEARN_SUPABASE_HOST est vide : compléter apps/ios/Config/Local.xcconfig." >&2
   exit 1
 fi
-hote="https://$hote_court"
-projet="${hote_court%%.*}"
 
-attendu="$(lire_cle_xcconfig OVERLEARN_RECETTE_PROJECT_REF)"
-if [ -z "$attendu" ]; then
-  echo "OVERLEARN_RECETTE_PROJECT_REF est vide dans apps/ios/Config/Overlearn.xcconfig :" >&2
-  echo "sans référence attendue, rien ne dit devant quel projet on se trouve. Refus." >&2
+# Le garde-fou vit dans `scripts/lib/cible-de-recette.sh`, en UN exemplaire
+# pour les trois marches de recette, et il est plus strict qu'avant le lot P1 :
+# la référence attendue ne se lit QUE dans le fichier versionné, `Local.xcconfig`
+# n'a plus le droit de la redéfinir, et l'hôte est comparé EN ENTIER. Il tombe
+# avant la moindre lecture de clé, donc avant tout appel.
+. "$racine/scripts/lib/cible-de-recette.sh"
+if ! ol_exiger_hote_de_recette "$racine/apps/ios/Config" "$hote_court"; then
   exit 1
 fi
-if [ "$projet" != "$attendu" ]; then
-  echo "REFUS : l'application est configurée pour le projet « $projet », et la recette" >&2
-  echo "n'a le droit de s'exécuter que contre « $attendu »" >&2
-  echo "(OVERLEARN_RECETTE_PROJECT_REF, apps/ios/Config/Overlearn.xcconfig)." >&2
-  echo "Aucune clé n'a été lue, aucun compte n'a été créé." >&2
-  exit 1
-fi
-echo "Projet : $projet, qui est bien la référence de recette attendue."
+attendu="$(ol_reference_de_recette "$racine/apps/ios/Config")"
+
+# L'hôte employé ensuite est DÉDUIT de la référence versionnée, et non recopié
+# depuis `Local.xcconfig`. Les deux valent la même chose, puisque le garde-fou
+# vient de l'exiger — mais aucune forme bricolée ne peut plus atteindre `curl`.
+hote="https://$attendu.supabase.co"
 
 # ---------------------------------------------------------------------------
 # LES DEUX CLÉS DU PROJET, RECONNUES À LEUR VALEUR ET À RIEN D'AUTRE

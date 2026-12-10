@@ -1,5 +1,39 @@
 # =============================================================================
-# RECETTE — base migrée AVANT l'application, à chaque fusion dans `main`.
+# DÉPLOIEMENT — base migrée AVANT l'application, vers UNE CIBLE NOMMÉE.
+#
+# CE WORKFLOW NE SAVAIT PAS OÙ IL ALLAIT, ET C'ÉTAIT LE DANGER (lot P1).
+#
+# Jusqu'au 2026-12-11, la cible était implicite : les six secrets vivaient au
+# niveau du DÉPÔT, le groupe de concurrence était la chaîne `recette`, et le
+# test de fumée interrogeait l'hôte du secret du dépôt. Rien n'était faux tant
+# qu'il n'existait qu'un seul projet. Le jour où un second serait apparu, un
+# travail « production » ajouté à ce fichier aurait hérité du
+# `SUPABASE_PROJECT_REF` de la RECETTE et déployé en production sur la base de
+# recette, en l'annonçant comme la production. Un succès qui mentait.
+#
+# Désormais, trois choses nomment la cible, et aucune n'est devinée :
+#
+#   1. `.github/cibles.json` — la table VERSIONNÉE des cibles. Elle porte, par
+#      cible, l'URL web, le nom du projet Vercel, la référence du projet
+#      Supabase et l'environnement de départ. Elle n'est pas un secret : elle
+#      est là pour être LUE EN REVUE. Une cible dont un champ est vide n'est
+#      pas déployable, et le job `cible` le dit avant que la moindre minute ne
+#      soit dépensée.
+#   2. Les secrets qui désignent une CIBLE (`SUPABASE_PROJECT_REF`,
+#      `SUPABASE_DB_PASSWORD`, `VERCEL_PROJECT_ID`) vivent dans l'ENVIRONNEMENT
+#      GitHub qui porte ce nom. Ceux qui désignent un COMPTE
+#      (`SUPABASE_ACCESS_TOKEN`, `VERCEL_TOKEN`, `VERCEL_ORG_ID`) restent au
+#      niveau du dépôt. Voir ADR 0089 et `docs/mise-en-production.md`.
+#   3. Les deux doivent S'ACCORDER. `migrate` et `fumee` comparent la référence
+#      que leur rend l'environnement à celle que déclare la table, et refusent
+#      si elles diffèrent. C'est cette comparaison qui rend l'héritage
+#      impossible : un environnement `production` créé sans son propre
+#      `SUPABASE_PROJECT_REF` retombe sur celui du dépôt — donc sur la recette —
+#      et le job s'arrête AVANT d'écrire.
+#
+# UNE FUSION DANS `main` VISE TOUJOURS LA RECETTE. La production ne part que
+# d'un `workflow_dispatch`, et elle attend l'approbation humaine portée par la
+# règle de protection de son environnement de départ (§ « cible » plus bas).
 #
 # Pourquoi ce fichier existe, et pourquoi Vercel ne déploie plus tout seul.
 #
@@ -22,18 +56,28 @@
 # près. `migrate` et `deploy`, eux, tournent à CHAQUE fusion : appliquer une
 # migration et mettre en ligne ne sont pas des vérifications. Voir ADR 0056.
 #
-# Les trois secrets sont créés par Ibrahima dans GitHub :
-# docs/environnements.md explique où les prendre et comment les poser. Aucune
-# valeur n'est écrite ici, ni affichée dans les traces.
+# Les six secrets sont créés par Ibrahima dans GitHub : trois dans
+# l'environnement de la cible, trois au niveau du dépôt.
+# `docs/environnements.md` dit où les prendre, et
+# `docs/mise-en-production.md` dans quel ordre les poser. Aucune valeur n'est
+# écrite ici, ni affichée dans les traces.
 # =============================================================================
-name: Recette
+name: Déploiement
 
 on:
   push:
     branches: [main]
   # Rejouer un déploiement sans pousser un commit (après un secret corrigé,
-  # par exemple).
+  # par exemple), et SEULE porte d'entrée de la production.
   workflow_dispatch:
+    inputs:
+      cible:
+        description: 'Où déployer. La production attend une approbation humaine.'
+        type: choice
+        default: recette
+        options:
+          - recette
+          - production
 
 # Le jeton de ce workflow ne lit que le dépôt. Il ne pousse rien, n'ouvre rien,
 # ne commente rien : les deux services qu'il pilote s'authentifient avec leurs
@@ -49,14 +93,186 @@ permissions:
 # en retard — précisément l'incident du 2026-11-06 que l'ADR 0040 répare. Deux
 # fusions rapprochées font donc la queue, dans l'ordre.
 #
-# Le groupe est une chaîne FIXE : deux exécutions de ce workflow se partagent
-# le même groupe, et aucune clé d'un autre workflow ne peut valoir « recette »
-# (celles de `ci.yml` commencent par `ci-pr-` ou `ci-appel-`).
+# LE GROUPE DÉCOULE DE LA CIBLE, et c'est la correction du lot P1. Il valait
+# la chaîne fixe `recette` : une exécution visant la production aurait fait la
+# queue derrière les déploiements de recette, et surtout elle aurait partagé
+# leur verrou — deux cibles différentes, un seul couloir.
+#
+# Le préfixe `deploiement-` garde la propriété qu'avait la chaîne fixe : aucune
+# clé d'un autre workflow ne peut la valoir (celles de `ci.yml` commencent par
+# `ci-pr-` ou `ci-appel-`). Deux exécutions vers la MÊME cible se partagent
+# toujours le même groupe, et font donc la queue, dans l'ordre.
+#
+# L'expression ne peut pas lire `needs` ici — la concurrence est évaluée avant
+# tout job. Elle lit donc l'événement, exactement comme le job `cible` : sur
+# autre chose qu'un `workflow_dispatch`, la cible est la recette, et rien ne
+# peut la changer. `.github/forme-des-workflows.test.sh` vérifie que les deux
+# expressions restent identiques.
 concurrency:
-  group: recette
+  group: deploiement-${{ github.event_name == 'workflow_dispatch' && github.event.inputs.cible || 'recette' }}
   cancel-in-progress: false
 
 jobs:
+  # ---------------------------------------------------------------------------
+  # OÙ VA-T-ON, ET QUI L'A DEMANDÉ ?
+  #
+  # Ce job est le premier, et tous les autres en dépendent. Il ne détient aucun
+  # secret, n'appelle ni Supabase ni Vercel, et n'écrit nulle part. Il répond à
+  # une seule question — quelle cible — et il la rend lisible dans le journal.
+  #
+  # TROIS PROPRIÉTÉS, ET ELLES SONT LA RAISON D'ÊTRE DU JOB.
+  #
+  #   1. UNE FUSION NE PEUT PAS VISER LA PRODUCTION. La cible n'est lue dans
+  #      l'entrée que sur un `workflow_dispatch` ; sur un `push`, elle vaut
+  #      `recette`, et l'entrée est ignorée — pas « vide », IGNORÉE. Un
+  #      déploiement de production qui part tout seul le jour d'une fusion est
+  #      le défaut que ce lot répare, il ne doit pas revenir par la porte de
+  #      derrière.
+  #   2. UNE CIBLE INCOMPLÈTE N'EST PAS DÉPLOYABLE. Les quatre champs de
+  #      `.github/cibles.json` sont exigés non vides. C'est ce qui empêche
+  #      aujourd'hui de déployer la production : ses champs sont vides, parce
+  #      que le projet n'existe pas encore. Une cible de production qui pointe
+  #      sur rien est exactement le genre de chose qu'on oublie branchée — ici
+  #      elle ne démarre pas.
+  #   3. L'APPROBATION EST DEMANDÉE ICI, UNE SEULE FOIS. Le job porte un
+  #      ENVIRONNEMENT DE DÉPART (`<cible>-depart`), distinct de celui qui
+  #      porte les secrets. C'est lui, et lui seul, qui porte la règle de
+  #      protection « reviewers requis ».
+  #
+  #      POURQUOI DEUX ENVIRONNEMENTS PLUTÔT QU'UN. GitHub demande
+  #      l'approbation à CHAQUE job qui nomme un environnement protégé. Si la
+  #      protection vivait sur `production` — l'environnement des secrets, que
+  #      `migrate`, `deploy` et `fumee` doivent nommer pour les lire —, il
+  #      faudrait approuver trois fois, et il serait possible d'approuver
+  #      `migrate` puis de s'arrêter : base migrée, application pas déployée.
+  #      C'est mot pour mot l'écart que l'ADR 0040 interdit. La décision
+  #      d'aller en production se prend donc UNE fois, avant tout, et elle
+  #      ouvre toute la chaîne. ADR 0089.
+  # ---------------------------------------------------------------------------
+  cible:
+    runs-on: ubuntu-latest
+    # L'expression ne peut pas lire une sortie de ce job : c'est le job
+    # lui-même. Elle lit donc l'événement, comme la clé `concurrency`, et
+    # `.github/forme-des-workflows.test.sh` vérifie que les deux restent
+    # identiques. Sur un `push`, c'est `recette-depart`, qui ne protège rien.
+    environment: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.cible || 'recette' }}-depart
+    outputs:
+      nom: ${{ steps.lire.outputs.nom }}
+      titre: ${{ steps.lire.outputs.titre }}
+      url_web: ${{ steps.lire.outputs.url_web }}
+      projet_vercel: ${{ steps.lire.outputs.projet_vercel }}
+      ref_supabase: ${{ steps.lire.outputs.ref_supabase }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - id: lire
+        name: La cible, et rien de deviné
+        env:
+          EVENEMENT: ${{ github.event_name }}
+          DEMANDEE: ${{ github.event.inputs.cible }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -Eeuo pipefail
+
+          table='.github/cibles.json'
+          if [ ! -f "$table" ]; then
+            echo "::error::$table manque : plus rien ne dit où ce workflow déploie. Refus."
+            exit 1
+          fi
+
+          if [ "$EVENEMENT" = 'workflow_dispatch' ]; then
+            nom="${DEMANDEE:-recette}"
+          else
+            nom='recette'
+            if [ -n "${DEMANDEE:-}" ]; then
+              echo "::notice::Événement « $EVENEMENT » : l'entrée « $DEMANDEE » est IGNORÉE. Une fusion ne vise que la recette."
+            fi
+          fi
+
+          if ! jq -e --arg n "$nom" 'has($n)' "$table" >/dev/null; then
+            echo "::error::Cible « $nom » inconnue de $table. Cibles déclarées : $(jq -r 'keys | join(", ")' "$table")."
+            exit 1
+          fi
+
+          lire() { jq -r --arg n "$nom" --arg c "$1" '.[$n][$c] // "" | tostring' "$table"; }
+
+          # Les quatre champs qui DÉSIGNENT quelque chose. Un seul vide, et le
+          # déploiement ne part pas : c'est le refus qui tient la production
+          # tant que son projet n'existe pas.
+          manque=''
+          for champ in titre url_web projet_vercel ref_supabase; do
+            if [ -z "$(lire "$champ")" ]; then manque="$manque $champ"; fi
+          done
+          if [ -n "$manque" ]; then
+            echo "::error::La cible « $nom » n'est pas déclarée en entier dans $table — vide :$manque. Une cible incomplète n'est pas déployée : le déploiement retomberait sur les secrets du dépôt, donc sur la recette, en se disant « $nom ». Remplir ces champs dans une pull request."
+            exit 1
+          fi
+
+          titre="$(lire titre)"
+          url_web="$(lire url_web)"
+          projet_vercel="$(lire projet_vercel)"
+          ref_supabase="$(lire ref_supabase)"
+          depart="$(lire environnement_de_depart)"
+          approbation="$(lire approbation_requise)"
+
+          # L'URL web sert d'adresse d'environnement ET de base au test de
+          # fumée : une valeur bancale enverrait la fumée ailleurs.
+          case "$url_web" in
+            https://*) ;;
+            *)
+              echo "::error::url_web de « $nom » ne commence pas par https:// ($url_web)."
+              exit 1
+              ;;
+          esac
+
+          # Une référence de projet Supabase, et rien qui ressemble à une
+          # adresse : ni point, ni barre, ni arobase. Sans ce contrôle,
+          # `<ref>.supabase.co` pourrait devenir un hôte quelconque.
+          case "$ref_supabase" in
+            *[^a-z0-9]*)
+              echo "::error::ref_supabase de « $nom » n'est pas une référence de projet ($ref_supabase)."
+              exit 1
+              ;;
+          esac
+
+          # --- L'APPROBATION EST-ELLE RÉELLEMENT ARMÉE ?
+          #
+          # Un environnement nommé dans un workflow et qui n'existe pas est
+          # créé par GitHub, SANS AUCUNE PROTECTION. Une cible qui se croit
+          # approuvée partirait donc sans que personne ne clique. On regarde,
+          # pour les cibles qui l'exigent.
+          #
+          # Si l'API refuse la lecture (le jeton d'un workflow n'a pas toujours
+          # de quoi lire les environnements), on ne bloque pas définitivement —
+          # ce serait une cible impossible à déployer pour toujours — mais on
+          # écrit en clair quoi vérifier à la main.
+          if [ "$approbation" = 'true' ]; then
+            if reponse="$(gh api "repos/$GITHUB_REPOSITORY/environments/$depart" 2>/dev/null)"; then
+              regles="$(printf '%s' "$reponse" | jq -r '[.protection_rules[]?.type] | join(",")')"
+              case "$regles" in
+                *required_reviewers*)
+                  echo "::notice::L'environnement de départ « $depart » exige bien une approbation humaine."
+                  ;;
+                *)
+                  echo "::error::L'environnement de départ « $depart » n'exige AUCUNE approbation (règles : ${regles:-aucune}). La cible « $nom » ne part pas sans. À armer dans Settings → Environments → $depart → Required reviewers."
+                  exit 1
+                  ;;
+              esac
+            else
+              echo "::warning::L'API n'a pas rendu l'environnement « $depart » : impossible de vérifier ici que l'approbation est armée. À contrôler à la main — gh api repos/$GITHUB_REPOSITORY/environments/$depart"
+            fi
+          fi
+
+          {
+            printf 'nom=%s\n' "$nom"
+            printf 'titre=%s\n' "$titre"
+            printf 'url_web=%s\n' "$url_web"
+            printf 'projet_vercel=%s\n' "$projet_vercel"
+            printf 'ref_supabase=%s\n' "$ref_supabase"
+          } >> "$GITHUB_OUTPUT"
+
+          echo "::notice::Cible : $titre ($nom) — web $url_web, projet Vercel $projet_vercel, projet Supabase $ref_supabase."
+
   # ---------------------------------------------------------------------------
   # CET ARBRE A-T-IL DÉJÀ ÉTÉ VÉRIFIÉ, ENTIÈREMENT, QUELQUE PART ?
   #
@@ -86,6 +302,10 @@ jobs:
   #      qui coûte des minutes, jamais du côté qui coûte une mise en ligne.
   # ---------------------------------------------------------------------------
   deja-verifie:
+    # Une cible refusée ne dépense pas une minute d'Actions : ce job ne démarre
+    # qu'après elle. `cible` ne porte aucun `if`, donc la condition implicite
+    # `success()` suffit ici — rien n'est sautable en amont.
+    needs: cible
     runs-on: ubuntu-latest
     # `actions: read` et rien d'autre : lire la liste des artefacts du dépôt.
     permissions:
@@ -171,7 +391,12 @@ jobs:
     uses: ./.github/workflows/ci.yml
 
   # ---------------------------------------------------------------------------
-  # Migrations sur le projet Supabase de recette (Paris).
+  # Migrations sur le projet Supabase DE LA CIBLE.
+  #
+  # Le job nomme l'ENVIRONNEMENT GitHub de la cible : c'est de là que viennent
+  # `SUPABASE_PROJECT_REF` et `SUPABASE_DB_PASSWORD`. Un secret d'environnement
+  # masque celui du dépôt quand il existe ; s'il n'existe pas, c'est celui du
+  # dépôt qui sort — et c'est précisément le piège que la première étape ferme.
   #
   # `supabase db push` n'applique que les migrations absentes de la table
   # `supabase_migrations.schema_migrations` du projet distant : rejouer le
@@ -184,7 +409,7 @@ jobs:
   # `cancelled`) ne migre rien et ne déploie rien, comme avant.
   # ---------------------------------------------------------------------------
   migrate:
-    needs: [deja-verifie, ci]
+    needs: [cible, deja-verifie, ci]
     if: >-
       ${{ !cancelled()
       && (needs.ci.result == 'success' || needs.ci.result == 'skipped') }}
@@ -193,8 +418,49 @@ jobs:
     # n'est plus une migration lente : c'est une commande qui attend quelque
     # chose qui ne viendra pas.
     timeout-minutes: 20
+    environment:
+      name: ${{ needs.cible.outputs.nom }}
     steps:
       - uses: actions/checkout@v7
+
+      # -----------------------------------------------------------------------
+      # LA SEULE BARRIÈRE QUI REND L'HÉRITAGE IMPOSSIBLE
+      #
+      # Trois secrets désignent une cible et vivent dans l'environnement. S'ils
+      # y manquent, GitHub ne proteste pas : il rend ceux du DÉPÔT, qui sont
+      # ceux de la recette. Un environnement `production` créé sans son propre
+      # `SUPABASE_PROJECT_REF` migrerait donc la recette en l'appelant
+      # production — l'incident que ce lot existe pour empêcher.
+      #
+      # On compare donc la référence que rend l'environnement à celle que
+      # DÉCLARE `.github/cibles.json`, versionnée et relue en revue. Les deux
+      # doivent s'accorder. Aucune valeur n'est affichée : le test ne dit que
+      # « égales » ou « différentes », et la référence est de toute façon
+      # masquée par GitHub.
+      #
+      # La référence d'un projet Supabase n'est pas un secret — elle est dans
+      # l'URL publique du projet et `docs/environnements.md` l'écrit en clair
+      # depuis le début. Elle est rangée dans un secret par commodité, et
+      # déclarée dans la table pour être VÉRIFIABLE. Un secret se change en un
+      # clic, sans relecture ; une ligne de la table ne se change qu'en
+      # pull request.
+      # -----------------------------------------------------------------------
+      - name: La cible est bien celle que la table déclare
+        env:
+          REF_ENVIRONNEMENT: ${{ secrets.SUPABASE_PROJECT_REF }}
+          REF_DECLAREE: ${{ needs.cible.outputs.ref_supabase }}
+          CIBLE: ${{ needs.cible.outputs.nom }}
+        run: |
+          set -Eeuo pipefail
+          if [ -z "$REF_ENVIRONNEMENT" ]; then
+            echo "::error::Aucun SUPABASE_PROJECT_REF pour « $CIBLE », ni dans son environnement ni dans le dépôt. Rien n'a été migré."
+            exit 1
+          fi
+          if [ "$REF_ENVIRONNEMENT" != "$REF_DECLAREE" ]; then
+            echo "::error::La référence Supabase que rend l'environnement « $CIBLE » n'est PAS celle que déclare .github/cibles.json. Soit le secret SUPABASE_PROJECT_REF manque dans cet environnement — et c'est alors celui du dépôt, donc la recette, qui est sorti —, soit la table est périmée. Rien n'a été migré."
+            exit 1
+          fi
+          echo "Cible « $CIBLE » : la référence de l'environnement et celle de la table s'accordent."
 
       - uses: supabase/setup-cli@v3
         with:
@@ -228,7 +494,11 @@ jobs:
         run: supabase db push --remote --yes
 
   # ---------------------------------------------------------------------------
-  # Déploiement en production du projet Vercel de recette.
+  # Mise en ligne du projet Vercel DE LA CIBLE.
+  #
+  # `--prod` ne veut pas dire « production de l'application » : c'est le
+  # déploiement principal du projet Vercel visé, celui que son domaine sert.
+  # Pour la recette, ce domaine est celui de la recette.
   #
   # La construction est faite PAR VERCEL, pas par le runner : les minutes
   # d'Actions d'un dépôt privé sont comptées, celles de construction de Vercel
@@ -236,7 +506,7 @@ jobs:
   # milliers de requêtes sur un monorepo pnpm.
   # ---------------------------------------------------------------------------
   deploy:
-    needs: migrate
+    needs: [cible, migrate]
     # Ce `if` n'est pas une redondance du `needs`, et son absence a coûté
     # quatre fusions mises en ligne nulle part (#32, #34, #35 et la fusion de
     # #33 elle-même).
@@ -261,10 +531,60 @@ jobs:
     # déploiement qui n'a jamais eu lieu, et aucun message d'erreur.
     timeout-minutes: 15
     environment:
-      name: recette
-      url: https://over-learn.vercel.app
+      name: ${{ needs.cible.outputs.nom }}
+      url: ${{ needs.cible.outputs.url_web }}
     steps:
       - uses: actions/checkout@v7
+
+      # -----------------------------------------------------------------------
+      # LE PROJET VERCEL EST-IL CELUI QU'ON CROIT ?
+      #
+      # Même piège que pour Supabase : `VERCEL_PROJECT_ID` absent de
+      # l'environnement retombe sur celui du dépôt. On demande donc à Vercel le
+      # NOM du projet que cet identifiant désigne, et on le compare à celui que
+      # déclare la table.
+      #
+      # ASYMÉTRIE ASSUMÉE, ET C'EST LA SEULE DU FICHIER. Si l'API ne répond pas,
+      # une cible autre que la recette s'arrête ; la recette, elle, continue
+      # avec un avertissement. Raison : la preuve principale de ce lot est que
+      # le chemin de la recette est INCHANGÉ, et cet appel n'a jamais été joué
+      # avec ce jeton. Un contrôle neuf ne doit pas pouvoir casser le chemin
+      # qu'il vient surveiller. Une fois cette étape vue verte sur la recette,
+      # l'avertissement peut devenir une erreur — une ligne à changer.
+      # -----------------------------------------------------------------------
+      - name: Le projet Vercel est bien celui que la table déclare
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+          ATTENDU: ${{ needs.cible.outputs.projet_vercel }}
+          CIBLE: ${{ needs.cible.outputs.nom }}
+        run: |
+          set -Eeuo pipefail
+          if [ -z "$VERCEL_PROJECT_ID" ]; then
+            echo "::error::Aucun VERCEL_PROJECT_ID pour « $CIBLE », ni dans son environnement ni dans le dépôt. Rien n'est déployé."
+            exit 1
+          fi
+          if ! corps="$(curl -sS --fail-with-body \
+            -H "Authorization: Bearer $VERCEL_TOKEN" \
+            "https://api.vercel.com/v9/projects/$VERCEL_PROJECT_ID?teamId=$VERCEL_ORG_ID")"; then
+            if [ "$CIBLE" = 'recette' ]; then
+              echo "::warning::L'API de Vercel n'a pas rendu le projet ($corps). Contrôle sauté pour la recette, qui est déployée depuis des semaines avec ce même identifiant."
+              exit 0
+            fi
+            echo "::error::L'API de Vercel n'a pas rendu le projet visé par « $CIBLE » : $corps. Rien n'est déployé."
+            exit 1
+          fi
+          nom="$(printf '%s' "$corps" | jq -r '.name // empty')"
+          if [ -z "$nom" ]; then
+            echo "::error::Vercel a répondu sans nom de projet. Rien n'est déployé."
+            exit 1
+          fi
+          if [ "$nom" != "$ATTENDU" ]; then
+            echo "::error::VERCEL_PROJECT_ID désigne le projet « $nom », et la table déclare « $ATTENDU » pour la cible « $CIBLE ». Rien n'est déployé."
+            exit 1
+          fi
+          echo "Cible « $CIBLE » : le projet Vercel est bien « $nom »."
 
       # -----------------------------------------------------------------------
       # Deux étapes au lieu d'une : on CRÉE le déploiement, puis on SURVEILLE
@@ -354,17 +674,38 @@ jobs:
   # l'application ne se parlent plus », et c'est tout ce qu'on lui demande.
   # ---------------------------------------------------------------------------
   fumee:
-    needs: deploy
+    needs: [cible, deploy]
     if: ${{ !cancelled() && needs.deploy.result == 'success' }}
     runs-on: ubuntu-latest
     # Un parcours, pas une suite — mais il faut aussi installer le navigateur
     # et préparer le compte. Au-delà de vingt minutes, c'est le site qui ne
     # répond pas.
     timeout-minutes: 20
+    environment:
+      name: ${{ needs.cible.outputs.nom }}
+    # L'HÔTE EST CELUI QU'ON VIENT DE DÉPLOYER, et c'était faux avant ce lot.
+    # Cette ligne lisait le secret du DÉPÔT : après un déploiement de
+    # production, elle aurait constaté la bonne santé de la RECETTE et l'aurait
+    # annoncée verte. Le job nommant maintenant l'environnement de la cible,
+    # c'est son secret qui sort — et la première étape vérifie qu'il s'accorde
+    # avec la table.
     env:
       HOTE: https://${{ secrets.SUPABASE_PROJECT_REF }}.supabase.co
     steps:
       - uses: actions/checkout@v7
+
+      - name: La cible est bien celle que la table déclare
+        env:
+          REF_ENVIRONNEMENT: ${{ secrets.SUPABASE_PROJECT_REF }}
+          REF_DECLAREE: ${{ needs.cible.outputs.ref_supabase }}
+          CIBLE: ${{ needs.cible.outputs.nom }}
+        run: |
+          set -Eeuo pipefail
+          if [ "$REF_ENVIRONNEMENT" != "$REF_DECLAREE" ]; then
+            echo "::error::La référence Supabase de l'environnement « $CIBLE » ne s'accorde pas avec .github/cibles.json. La fumée ne va pas interroger un hôte qu'elle ne sait pas nommer. Aucun compte n'a été créé."
+            exit 1
+          fi
+          echo "Fumée sur « $CIBLE » : hôte accordé avec la table."
 
       - uses: pnpm/action-setup@v6
         with:
@@ -573,7 +914,7 @@ jobs:
       # ne voit que ce qu'un parent voit, par l'interface du site en ligne.
       - name: Les deux gestes, sur le site en ligne
         env:
-          FUMEE_BASE_URL: https://over-learn.vercel.app
+          FUMEE_BASE_URL: ${{ needs.cible.outputs.url_web }}
         run: pnpm fumee
 
       # La trace Playwright est ÉTEINTE pour ce parcours

@@ -251,10 +251,11 @@ jobs:
       # Jusqu'ici ils ne vivaient qu'en local, lancés à la main — c'est
       # précisément pour cela que le `deploy` sans `if` du 2026-12-02 a pu
       # passer quatre fusions. Un test qui n'est jamais lancé ne garde rien.
-      - name: Forme des workflows et filtre de chemins
+      - name: Forme des workflows, filtre de chemins, garde-fou des recettes
         run: |
           bash .github/forme-des-workflows.test.sh
           bash .github/filtre-chemins.test.sh
+          bash scripts/garde-cible-recette.test.sh
 
       - uses: pnpm/action-setup@v6
         with:

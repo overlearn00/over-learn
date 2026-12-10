@@ -112,12 +112,14 @@ fi
 # donc aucun fichier de configuration à remplir pour que cette recette tourne,
 # et surtout : il n'y a aucune façon de pointer ce script sur la production
 # sans changer une valeur versionnée, visible en revue.
+#
+# Depuis le lot P1, la lecture elle-même vit dans
+# `scripts/lib/cible-de-recette.sh`, partagé par les trois marches de recette :
+# il contrôle aussi la FORME de la référence, et il refuse que le
+# `Local.xcconfig` hors dépôt prétende la redéfinir.
 # ---------------------------------------------------------------------------
-attendu="$(sed -n 's/^[[:space:]]*OVERLEARN_RECETTE_PROJECT_REF[[:space:]]*=[[:space:]]*//p' \
-  "$racine/apps/ios/Config/Overlearn.xcconfig" | tail -1 | tr -d '[:space:]')"
-if [ -z "$attendu" ]; then
-  echo "OVERLEARN_RECETTE_PROJECT_REF est vide dans apps/ios/Config/Overlearn.xcconfig :" >&2
-  echo "sans référence attendue, rien ne dit devant quel projet on se trouve. Refus." >&2
+. "$racine/scripts/lib/cible-de-recette.sh"
+if ! attendu="$(ol_reference_de_recette "$racine/apps/ios/Config")"; then
   exit 1
 fi
 hote="https://$attendu.supabase.co"

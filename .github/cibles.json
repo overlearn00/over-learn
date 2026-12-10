@@ -1,0 +1,18 @@
+{
+  "recette": {
+    "titre": "Recette",
+    "url_web": "https://over-learn.vercel.app",
+    "projet_vercel": "over-learn",
+    "ref_supabase": "rpqlcqtzoeqyaajoxlrz",
+    "environnement_de_depart": "recette-depart",
+    "approbation_requise": false
+  },
+  "production": {
+    "titre": "Production",
+    "url_web": "",
+    "projet_vercel": "",
+    "ref_supabase": "",
+    "environnement_de_depart": "production-depart",
+    "approbation_requise": true
+  }
+}
