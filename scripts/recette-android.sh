@@ -454,6 +454,15 @@ if ! appareil="$(adb devices | awk '/emulator-[0-9]+\tdevice/ {print $1; exit}')
 fi
 echo "Appareil : $appareil"
 
+# L'INSTALLATION NE VA QUE SUR CET APPAREIL-LÀ.
+#
+# `./gradlew :app:installDebug` installe sur TOUS les appareils connectés. Le
+# 2026-12-10, l'autre projet a démarré son émulateur pendant une marche : l'APK
+# de debug est allé sur son appareil aussi, et il a fallu le désinstaller à la
+# main. Toutes les commandes `adb` de ce script sont déjà épinglées par `-s` ;
+# Gradle, lui, ne lit que cette variable.
+export ANDROID_SERIAL="$appareil"
+
 adb() { command adb -s "${appareil:-}" "$@"; }
 
 # Les commandes qui portent une valeur sensible passent par l'ENTRÉE STANDARD
