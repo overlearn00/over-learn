@@ -45,11 +45,18 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        // L'`applicationId` définitif engage le nom sur Play et se change très
-        // mal après le premier téléversement : il se décide avec Ibrahima, en
-        // A7. Celui-ci porte le suffixe `.dev` pour qu'un téléversement
-        // accidentel ne gèle pas le bon nom.
-        applicationId = "fr.overlearn.app.dev"
+        // L'`applicationId` définitif engage le nom sur Play et ne se change
+        // PLUS après le premier téléversement. Ibrahima l'a tranché le
+        // 2026-12-10 : `fr.overlearn.app` (ADR 0084).
+        //
+        // Le suffixe `.dev` n'a pas disparu, il a changé de place : il est
+        // désormais porté par le seul type `debug` (voir `buildTypes`). La
+        // protection reste donc entière — un téléversement accidentel part
+        // d'une compilation `release`, qui porte le bon nom — et elle gagne
+        // ceci : une installation de développement et une installation du
+        // magasin peuvent vivre côte à côte sur le même téléphone, ce qui
+        // est exactement ce dont Aïda aura besoin pour comparer.
+        applicationId = "fr.overlearn.app"
         // API 26 : la part d'appareils des familles visées, et deux API dont
         // nous avons besoin — `java.time` et le cadre d'autofill, qui est ce
         // qui permet au code parental de REFUSER d'être enregistré (ADR 0068).
@@ -73,6 +80,13 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Le nom de développement vit ICI, et nulle part ailleurs :
+            // `scripts/recette-android.sh` pilote une compilation `debug` et
+            // continue donc de viser `fr.overlearn.app.dev`.
+            applicationIdSuffix = ".dev"
+        }
+
         release {
             isMinifyEnabled = false
             proguardFiles(
