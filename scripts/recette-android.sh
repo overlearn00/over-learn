@@ -830,6 +830,145 @@ etat_de_la_voix() {
   printf '%s\n' "$parle"
 }
 
+# LA HAUTEUR D'UN ÉLÉMENT, EN PIXELS.
+#
+# C'est par elle qu'on MESURE un aperçu qui suit un réglage : la phrase
+# d'exemple de l'écran de confort grandit quand l'interligne grandit. Sans
+# cette mesure, « l'aperçu suit » ne se vérifierait qu'à l'oeil, sur deux
+# captures posées côte à côte — et deux captures ne savent pas compter.
+hauteur_de() {
+  local bornes
+  bornes="$(bornes_de "$1")"
+  [ -n "$bornes" ] || return 1
+  # shellcheck disable=SC2086
+  set -- $bornes
+  printf '%s\n' "$(( $4 - $2 ))"
+}
+
+# ---------------------------------------------------------------------------
+# C1 — LES RÉGLAGES DE L'ENFANT (A10), MESURÉS PLUTÔT QUE REGARDÉS
+#
+# L'écran que l'enfant ouvre depuis son accueil, avant d'ouvrir un texte. Trois
+# choses s'y vérifient, et deux d'entre elles ne se voient pas sur une image :
+#
+#   - L'APERÇU SUIT LE RÉGLAGE : la phrase d'exemple doit grandir quand
+#     l'interligne grandit. On lit sa hauteur avant et après, et on la dit.
+#   - L'ÉTAT CHOISI EST UNE FORME : `selected` est porté par le noeud, donc une
+#     recette peut dire LEQUEL est choisi sans juger une couleur. Que ce soit
+#     une forme et non une teinte seule se vérifie ensuite sur la capture, en
+#     la désaturant — une couleur seule disparaît en niveaux de gris.
+#   - LE PLUS GROS RÉGLAGE QUE L'ÉCRAN PROPOSE LUI-MÊME : on pousse la taille
+#     jusqu'à ce que la base refuse d'aller plus loin, et l'écran doit tenir.
+#
+# Les réglages sont RENDUS à la fin : ce qui suit dans le parcours — la voix, le
+# lecteur — se lirait sinon à la plus grande taille, et les captures de ces
+# lots-là montreraient autre chose que leur nom.
+c1_les_reglages_de_l_enfant() {
+  local avant apres essai bas_avant bas_apres
+  [ "$lot" = c1 ] || return 0
+
+  if ! faire_apparaitre 'enfant.confort.ouvrir'; then
+    capturer "$lot-echec-lien-reglages"
+    echo "L'accueil de l'élève ne mène pas aux réglages de l'enfant." >&2
+    return 1
+  fi
+  taper_sur 'enfant.confort.ouvrir'
+  if ! centre_de 'enfant.confort' >/dev/null; then
+    capturer "$lot-echec-reglages-enfant"
+    echo "Les réglages de l'enfant ne s'ouvrent pas." >&2
+    return 1
+  fi
+  if ! centre_de 'enfant.confort.apercu' >/dev/null; then
+    capturer "$lot-echec-apercu-absent"
+    echo "L'écran de réglages n'affiche aucune phrase d'exemple." >&2
+    return 1
+  fi
+  capturer_les_deux 'reglages-enfant'
+
+  # ------------------------------------------- L'APERÇU SUIT L'INTERLIGNE
+  avant="$(hauteur_de 'enfant.confort.apercu')"
+  for essai in 1 2 3 4; do
+    taper_sur 'lecture.confort.interligne.plus' >/dev/null 2>&1 || true
+    sleep 1
+  done
+  apres="$(hauteur_de 'enfant.confort.apercu')"
+  if [ -n "$avant" ] && [ -n "$apres" ] && [ "$apres" -gt "$avant" ]; then
+    noter "la phrase d'exemple suit l'interligne : $avant px puis $apres px (+$(( apres - avant )))."
+  else
+    noter "DÉFAUT : la phrase d'exemple ne suit pas l'interligne (${avant:-?} px puis ${apres:-?} px)."
+  fi
+  capturer_les_deux 'reglages-enfant-interligne-pousse'
+
+  # -------------------------------------- L'ÉTAT CHOISI SE LIT DANS L'ARBRE
+  if vidage | grep -q 'resource-id="enfant\.confort\.theme\.[a-z]*".*selected="true"'; then
+    noter "le thème choisi porte selected=true : la recette sait lequel est choisi."
+  else
+    noter "DÉFAUT : aucun thème ne porte selected=true (l'état n'est pas dans l'arbre)."
+  fi
+  if vidage | grep -q 'resource-id="enfant\.confort\.police\.[a-z]*".*selected="true"'; then
+    noter "la police choisie porte selected=true."
+  else
+    noter "DÉFAUT : aucune police ne porte selected=true."
+  fi
+
+  # ------------------------------- LE PLUS GROS RÉGLAGE QU'IL PROPOSE LUI-MÊME
+  #
+  # On pousse jusqu'à ce que RIEN NE BOUGE PLUS : la borne est tenue par la
+  # base, et l'écrire dans ce script en ferait une seconde vérité.
+  bas_avant=''
+  for essai in 1 2 3 4 5 6 7 8 9 10; do
+    taper_sur 'lecture.confort.taille.plus' >/dev/null 2>&1 || break
+    sleep 1
+    bas_apres="$(hauteur_de 'enfant.confort.apercu' || true)"
+    [ "$bas_apres" = "$bas_avant" ] && break
+    bas_avant="$bas_apres"
+  done
+  noter "taille poussée jusqu'à la borne de la base : aperçu de ${bas_avant:-?} px de haut."
+  if ! centre_de 'enfant.confort.apercu' >/dev/null; then
+    capturer "$lot-echec-reglages-taille-max"
+    noter 'DÉFAUT : au plus gros réglage, la phrase d'"'"'exemple a disparu de l'"'"'écran.'
+  else
+    capturer_les_deux 'reglages-enfant-taille-maximale'
+  fi
+  if centre_de 'enfant.confort.fermer' >/dev/null 2>&1; then
+    noter 'au plus gros réglage, la sortie de l'"'"'écran reste atteignable.'
+  else
+    noter 'DÉFAUT : au plus gros réglage, la sortie de l'"'"'écran n'"'"'est plus atteignable.'
+  fi
+
+  # -------------------------- LE THÈME, CHOISI PAR L'ENFANT ET NON PAR LE SYSTÈME
+  #
+  # C'est tout l'objet d'A10 : l'enfant choisit, et l'application change sans
+  # passer par les réglages d'Android. On le prend en clair seulement — la
+  # jumelle sombre serait la même image, puisque c'est l'écran qui l'a décidé.
+  if taper_sur 'enfant.confort.theme.dark' 2>/dev/null; then
+    sleep 2
+    attendre_la_fin_du_chargement
+    capturer "$lot-reglages-enfant-theme-sombre-choisi"
+    noter 'le thème sombre choisi dans l'"'"'écran s'"'"'applique sans toucher au système.'
+    taper_sur 'enfant.confort.theme.auto' >/dev/null 2>&1 || true
+    sleep 2
+  else
+    noter 'aucun choix de thème « dark » proposé : le thème n'"'"'a pas été exercé.'
+  fi
+
+  # ------------------------------------------------------ LES RÉGLAGES RENDUS
+  for essai in 1 2 3 4 5 6 7 8 9 10 11 12; do
+    taper_sur 'lecture.confort.taille.moins' >/dev/null 2>&1 || true
+  done
+  for essai in 1 2 3 4 5 6 7 8 9 10 11 12; do
+    taper_sur 'lecture.confort.interligne.moins' >/dev/null 2>&1 || true
+  done
+  noter 'taille et interligne ramenés à la borne basse : la suite du parcours est lisible.'
+  taper_sur 'enfant.confort.fermer' || true
+  if ! centre_de 'enfant.accueil' >/dev/null; then
+    capturer "$lot-echec-retour-apres-reglages"
+    echo "Fermer les réglages de l'enfant n'a pas ramené à l'accueil." >&2
+    return 1
+  fi
+  return 0
+}
+
 # ---------------------------------------------------------------------------
 # C1 — « RELIRE LE TEXTE » (A9), SUR UNE QUESTION PUIS SUR UNE AUTRE
 #
@@ -1489,6 +1628,12 @@ echo '  accueil de l'"'"'élève ouvert.'
 capturer_du_lot a3a 'accueil-enfant'
 # A6 : « Reprendre » est passée ici, et la barre d'état suit le thème.
 capturer_du_lot a6 'accueil-enfant'
+
+# C1 : les réglages de l'enfant (A10), avant tout le reste — ils sont sur
+# l'accueil, et ils touchent à la taille du texte de tout ce qui suit.
+if [ "$lot" = c1 ]; then
+  c1_les_reglages_de_l_enfant || exit 1
+fi
 
 echo 'Aide…'
 taper_sur 'enfant.aide.ouvrir'

@@ -1,12 +1,17 @@
 # C1 — les captures Android en dette, et ce qui les bloque
 
-**État au 2026-12-10, 11 h 50 : ce dossier ne contient AUCUNE capture.** Ce
-fichier dit pourquoi, ce que l'instrument prendra quand la machine sera libre,
-et trois constats qui n'ont pas eu besoin d'appareil pour être établis.
+**État au 2026-12-10, 13 h 30 : ce dossier ne contient AUCUNE capture, après
+DEUX tentatives.** Les deux ont été arrêtées par un appareil d'un autre projet
+apparu **pendant** la marche, pas avant son départ. Ce fichier dit pourquoi, ce
+que l'instrument prendra quand la machine sera libre, et les constats qui n'ont
+pas eu besoin d'appareil.
 
 ## Pourquoi il n'y a aucune capture
 
-La machine a été reprise par l'autre projet **pendant** la marche.
+Le contrôle d'avant-départ ne suffit pas : il mesure un **instant**, et une
+marche dure un quart d'heure. Les deux fois, la machine était libre au départ.
+
+### Première tentative — lot L, 11 h 31
 
 | Instant | Événement |
 | --- | --- |
@@ -16,11 +21,40 @@ La machine a été reprise par l'autre projet **pendant** la marche.
 | ~11:45 | `vm.swapusage` : 16,9 Gio utilisés sur 17,4 — **522 Mio de swap libre** |
 | 11:48 | marche arrêtée, compte éphémère effacé en cascade, `Pixel7_36` éteint (et lui seul) |
 
-Sous ce seuil de swap, macOS ne ralentit pas : il tue des process. Ce Mac a
-déjà gelé plusieurs soirs dans cette configuration exacte — deux appareils à la
-fois sur 16 Gio. La marche a donc été arrêtée **cinq minutes avant** son premier
-point de capture du lot L : ceux du lot L vivent tous à la boucle
-d'illustration, en toute fin de section A4.
+Ce Mac a déjà gelé dans cette configuration — deux appareils à la fois sur
+16 Gio. La marche a été arrêtée **cinq minutes avant** son premier point de
+capture du lot L : ceux du lot L vivent tous à la boucle d'illustration, en
+toute fin de section A4.
+
+**La jauge employée ce jour-là était la mauvaise, et c'est consigné pour la
+suite.** Un swap presque plein avec 58 % de RAM libre ne décrit pas une machine
+en danger : il décrit des pages écrites plus tôt et jamais reprises, que macOS
+ne récupère pas. Quand ce Mac a gelé, il avait deux émulateurs **et la RAM
+saturée** — les deux ensemble. Les seuils d'arrêt sont donc : **mémoire libre
+sous 20 %**, **disque sous 30 Gio**, ou **l'apparition d'un appareil d'un autre
+projet**.
+
+### Seconde tentative — lot M, 13 h 22
+
+| Instant | Événement |
+| --- | --- |
+| 13:22 | contrôle : 0 appareil `adb`, 0 `qemu`, 0 simulateur, 0 démon Gradle, mémoire libre 56 %, disque 52 Gio |
+| 13:22 | `Pixel7_36` démarré, `ANDROID_SERIAL` épinglé — « Installed on 1 device », l'appareil d'un autre projet ne peut plus recevoir cet APK |
+| 13:23:31 | **un simulateur iOS démarre** : iPhone 17 Pro Max (`0B5F50A1-4947-41C1-9193-EBE30316DA10`) |
+| 13:24:45 | la session qui l'a démarré — « IPTV A7 — Réglages et profils Apple », projet DIPTV — s'arrête : **le simulateur reste allumé, sans rien pour le piloter** (aucun `xcodebuild`, aucun `XCTest`, aucun `simctl`) |
+| 13:26 | marche arrêtée à l'écran de connexion, compte éphémère effacé en cascade, `Pixel7_36` éteint — le simulateur, lui, est laissé intact : il n'appartient pas à cette session |
+
+La règle du projet est sans condition : **un seul émulateur à la fois, jamais en
+même temps qu'un simulateur iOS**. Elle ne distingue pas un simulateur occupé
+d'un simulateur oublié, et un simulateur allumé tient de la mémoire dans les
+deux cas.
+
+**Ce qui débloquerait la suite n'est pas une mesure, c'est un geste :** que la
+session propriétaire éteigne son simulateur
+(`xcrun simctl shutdown 0B5F50A1-4947-41C1-9193-EBE30316DA10`). Aucune session
+n'éteint l'appareil d'une autre. À noter aussi : « IPTV G7 — Réglages et profils
+Android » travaillait au même moment, et peut rallumer un émulateur à tout
+instant.
 
 Une capture à moitié de série reste une preuve de ce qu'elle montre — mais il
 n'y en a aucune : le parcours n'avait encore photographié aucun écran de ce lot
@@ -34,9 +68,17 @@ posera `ANDROID_SERIAL` pour ne jamais recommencer.
 
 ## Trois constats qui n'ont pas eu besoin de l'appareil
 
-### 1. L'application Android n'a aucune icône de lancement
+### 1. L'icône de lancement — RÉGLÉ depuis, par la PR #101
 
-Les icônes adaptatives de la PR #98 existent
+**Ce constat n'est plus vrai**, et il est gardé pour la trace. Le
+2026-12-10 à 13 h 09, `95d337f` a branché l'icône : `android:icon="@mipmap/ic_launcher"`,
+`mipmap-anydpi-v26/ic_launcher.xml`, les trois couches (fond, premier plan,
+`monochrome`) recopiées dans `res/drawable`, et une barrière
+`scripts/check-android-icone.mjs`. La capture sur un lanceur est donc devenue
+possible — elle reste à prendre, avec l'icône thématisée d'Android 13+, qui
+emploie la couche `monochrome`.
+
+Au moment du constat, les icônes adaptatives de la PR #98 existaient
 (`packages/brand/generated/android/ic_launcher_{background,foreground,monochrome}.xml`)
 mais **rien ne les branche dans l'application** :
 
@@ -47,12 +89,10 @@ mais **rien ne les branche dans l'application** :
 - aucun dossier `mipmap*` dans `apps/android/app/src/main/res/` ;
 - aucune occurrence de `ic_launcher` dans tout `apps/android/`.
 
-**Conséquence sur le brief : la capture « les icônes adaptatives sur un vrai
-lanceur, sous les masques que l'appareil applique » ne peut pas exister.** Le
-lanceur montrerait l'icône par défaut d'Android, ce qui ne prouve rien du logo.
-Brancher les icônes est un changement de code que ce lot n'a pas le droit de
-faire — il ne corrige rien, il constate. La preuve hors ligne des trois masques
-existe déjà, elle, dans `docs/design/preuves/android-masques.png` (PR #98).
+À ce moment-là, le lanceur n'aurait montré que l'icône par défaut d'Android,
+ce qui ne prouve rien du logo. La preuve hors ligne des trois masques existait
+déjà dans `docs/design/preuves/android-masques.png` (PR #98) ; ce qui manquait,
+et manque encore, c'est la même icône vue par un vrai lanceur.
 
 ### 2. La Recette n'a aucune ressource illustrée : la preuve centrale de la PR #82 est bloquée par le contenu
 
@@ -105,7 +145,15 @@ L'instrument est en place dans `scripts/recette-android.sh`, sous
 | `c1-voix-absente-{clair,sombre}` | **l'appareil sans aucun moteur vocal** : le bouton a disparu, l'écran dit pourquoi |
 | `c1-confort-sans-voix-{clair,sombre}` | sans voix, aucun réglage de vitesse |
 | `c1-lecteur-grand-texte-{clair,sombre}` | le plus gros réglage de texte du système (`font_scale 2.0`) |
+| `c1-reglages-enfant-{clair,sombre}` | l'écran de réglages que l'enfant ouvre depuis son accueil (A10) |
+| `c1-reglages-enfant-interligne-pousse-{clair,sombre}` | la phrase d'exemple après quatre crans d'interligne — et le relevé dit de combien de pixels elle a grandi |
+| `c1-reglages-enfant-taille-maximale-{clair,sombre}` | **le plus gros réglage que l'écran propose lui-même**, poussé jusqu'à la borne de la base |
+| `c1-reglages-enfant-theme-sombre-choisi` | le thème sombre choisi **dans l'écran**, sans toucher aux réglages d'Android |
 | `c1-releve.txt` | les mesures que les images ne portent pas (voir ci-dessous) |
+
+Restent à prendre hors du script, à la main sur l'appareil : **l'icône de
+lancement sur un vrai lanceur**, et la même **sous l'icône thématisée
+d'Android 13+**, qui emploie la couche `monochrome`.
 
 ### Ce qu'une capture ne peut pas dire, et qui est donc mesuré
 
@@ -119,6 +167,15 @@ service audio, avant et après chaque geste :
 - les **lecteurs `state:started`** portant `USAGE_ASSISTANCE_ACCESSIBILITY`
   disent qu'un flux sort réellement ; c'est de l'accessibilité et non du média,
   ce qui distingue notre voix de tout le reste de l'appareil.
+
+Même procédé pour l'écran de réglages de l'enfant, où deux affirmations ne se
+lisent pas sur une image : **la hauteur du noeud de la phrase d'exemple**, lue
+avant et après quatre crans d'interligne, dit que l'aperçu suit vraiment le
+réglage ; et l'attribut **`selected`** dit lequel des thèmes et des polices est
+choisi, sans qu'une recette ait à juger une teinte. Que l'état choisi soit une
+**forme** et non une couleur seule se vérifie ensuite sur la capture, en la
+désaturant : une pastille qui ne diffère que par sa teinte devient
+indiscernable en niveaux de gris, une coche ou un contour non.
 
 Les gestes mesurés : la page lue, le mot touché par-dessus, **l'écran
 verrouillé**, le lecteur **fermé pendant qu'elle parle**, et le **retour aux
@@ -142,12 +199,15 @@ il faut le dire plutôt que le laisser croire.
 
 ## Comment relancer, quand `DIPTV_Phone` sera éteint
 
+Les contrôles sont à refaire **entre deux marches**, pas seulement au départ :
+c'est l'erreur qui a coûté les deux tentatives.
+
 ```
 adb devices                                   # aucun appareil d'un autre projet
 pgrep -f qemu-system-aarch64                  # aucun émulateur
-xcrun simctl list devices booted              # aucun simulateur
+xcrun simctl list devices booted              # AUCUN simulateur iOS
+memory_pressure | tail -1                     # mémoire libre au-dessus de 20 %
 df -h /System/Volumes/Data                    # au moins 30 Gio libres
-sysctl -n vm.swapusage                        # de la marge, pas 500 Mio
 
 $ANDROID_HOME/emulator/emulator -avd Pixel7_36 &
 ANDROID_SERIAL=emulator-5554 OVERLEARN_LOT=c1 bash scripts/recette-android.sh
