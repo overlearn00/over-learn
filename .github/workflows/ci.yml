@@ -309,6 +309,11 @@ jobs:
 
       - run: pnpm typecheck
 
+      # Tests unitaires sans base ni navigateur : le repli i18n se vérifie avec
+      # un client Supabase factice, donc avant le build et sans `supabase start`.
+      - name: Tests unitaires
+        run: pnpm test
+
       - name: Build web
         run: pnpm build
         env:

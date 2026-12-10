@@ -11,7 +11,8 @@
   },
   "scripts": {
     "lint": "eslint src",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "node --import ../../scripts/crochet-tests-node.mjs --test \"src/**/*.test.ts\""
   },
   "dependencies": {
     "@over-learn/db": "workspace:*"
