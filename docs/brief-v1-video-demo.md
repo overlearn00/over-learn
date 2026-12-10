@@ -195,6 +195,12 @@ décision d'Ibrahima, pas la mienne. Deux pistes, chiffrées :
 - retirer en plus toute la lecture (onglet Cours) **ou** tout l'espace parent :
   on approche des 2 min 15, en perdant un des cinq moments du produit.
 
+**Décision d'Ibrahima, le 2026-12-10 : on garde les 4 min 01.** Aucun écran
+n'est retiré. Le plafond de 2 min 15 du brief ne s'applique donc plus à cette
+prise — il reste la bonne cible si un jour le film doit tenir dans un message ou
+une page de vente, et les deux coupes chiffrées ci-dessus sont là pour ce
+jour-là.
+
 ### Ce que j'ai vu clocher en traversant l'application
 
 Noté, **non corrigé**, comme demandé.
