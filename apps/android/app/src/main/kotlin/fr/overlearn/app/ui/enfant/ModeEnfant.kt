@@ -13,7 +13,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
+import fr.overlearn.app.donnees.ModeDeTheme
 import fr.overlearn.app.donnees.PasserelleEnfant
+import fr.overlearn.app.i18n.texte
 import fr.overlearn.core.i18n.OverlearnLocale
 import fr.overlearn.app.AppContainer
 import fr.overlearn.app.ui.parent.EtatDuFormulaire
@@ -45,6 +47,18 @@ public fun ModeEnfantComplet(
     conteneur: AppContainer,
     enfant: ProfilEnfant,
     langue: String,
+    /**
+     * LE THÈME DESCEND JUSQU'ICI (lot A10), parce que l'enfant le règle
+     * désormais lui-même.
+     *
+     * Il reste un réglage de l'APPAREIL (`Reglages`, ADR 0044) et non du
+     * profil : il ne part pas en base, et il est le même pour l'enfant et pour
+     * le parent sur ce téléphone-là. C'est l'ÉCRAN qui change, pas la nature du
+     * réglage — un enfant qui lit mal en sombre n'a plus à appeler un adulte
+     * pour changer les couleurs.
+     */
+    theme: ModeDeTheme,
+    onTheme: (ModeDeTheme) -> Unit,
     onSortie: () -> Unit,
 ) {
     val passerelle = conteneur.passerelleEnfant
@@ -154,6 +168,14 @@ public fun ModeEnfantComplet(
     var badgesOuverts by rememberSaveable { mutableStateOf(false) }
     var avatarOuvert by rememberSaveable { mutableStateOf(false) }
 
+    /**
+     * « MON CONFORT DE LECTURE » (lot A10), enregistré comme les autres : un
+     * enfant qui passe l'application en sombre DEPUIS cet écran recrée
+     * l'activité, et il doit retrouver l'écran où il règle, pas l'accueil.
+     * C'est le cas le plus courant de cette surface, pas un cas limite.
+     */
+    var confortOuvert by rememberSaveable { mutableStateOf(false) }
+
     val surface = SurfaceEnfant.depuis(
         aideOuverte = aideOuverte,
         choixOuvert = etat.choixOuvert,
@@ -163,6 +185,7 @@ public fun ModeEnfantComplet(
         progresOuverts = progresOuverts,
         badgesOuverts = badgesOuverts,
         avatarOuvert = avatarOuvert,
+        confortOuvert = confortOuvert,
         relectureOuverte = slugARelire != null,
     )
     val activite = LocalContext.current as? Activity
@@ -228,6 +251,7 @@ public fun ModeEnfantComplet(
                 progresOuverts = false
                 badgesOuverts = false
                 avatarOuvert = false
+                confortOuvert = false
                 modele.fermerLeChoix()
             }
             // `moveTaskToBack(true)` et non `finish()` : voir l'en-tête.
@@ -249,6 +273,15 @@ public fun ModeEnfantComplet(
             idDeLaRessource = idDeLaRessource,
             onRessource = { id -> idDeLaRessource = id },
             onFermerLesCours = { coursOuverts = false; idDeLaRessource = null },
+        )
+
+        SurfaceEnfant.CONFORT -> ConfortDeLEnfant(
+            passerelle = passerelle,
+            idDeLEnfant = enfant.id,
+            locale = OverlearnLocale.resolve(langue),
+            theme = theme,
+            onTheme = onTheme,
+            onFermer = { confortOuvert = false },
         )
 
         SurfaceEnfant.PROGRES,
@@ -326,6 +359,7 @@ public fun ModeEnfantComplet(
             onProgres = { progresOuverts = true },
             onBadges = { progresOuverts = true; badgesOuverts = true },
             onAvatar = { avatarOuvert = true },
+            onConfort = { confortOuvert = true },
             onAide = { aideOuverte = true },
             onSortir = { porteDuCode = true },
             // REPRENDRE OUVRE LE LECTEUR, pas la bibliothèque : la surface des
@@ -786,6 +820,7 @@ private fun AccueilAvecSesRecompenses(
     onProgres: () -> Unit,
     onBadges: () -> Unit,
     onAvatar: () -> Unit,
+    onConfort: () -> Unit,
     onAide: () -> Unit,
     onSortir: () -> Unit,
     onReprendre: (String) -> Unit,
@@ -812,7 +847,85 @@ private fun AccueilAvecSesRecompenses(
         onProgres = onProgres,
         onBadges = onBadges,
         onAvatar = onAvatar,
+        onConfort = onConfort,
         onAide = onAide,
         onSortir = onSortir,
+    )
+}
+
+/**
+ * « MON CONFORT DE LECTURE » EN ENTIER (lot A10) : le modèle, la voix, l'écran.
+ *
+ * LE MODÈLE DE LECTURE EST RÉEMPLOYÉ, et sous SA PROPRE CLÉ. C'est lui qui sait
+ * lire le confort et l'enregistrer (`set_reading_preferences`, ADR 0059) ; en
+ * écrire un deuxième aurait donné deux chemins vers la même fonction SQL. La
+ * clé le sépare de celui de l'onglet « Cours » : les deux ne sont jamais
+ * composés ensemble, mais un modèle partagé aurait fait de l'écran de confort
+ * un endroit où la bibliothèque reste chargée pour rien.
+ *
+ * `ouvrirLeConfort` ET NON `ouvrir` : cet écran n'affiche aucune ressource, et
+ * lire `child_library` puis `resume_reading` pour grossir un texte serait deux
+ * appels pour rien.
+ *
+ * LA VOIX VIT AVEC CET ÉCRAN. `rememberVoix` rend le moteur dans son
+ * `onDispose` : revenir à l'accueil fait taire l'exemple, et aucun moteur de
+ * synthèse n'est lié pendant qu'un enfant fait autre chose. C'est la règle
+ * posée par le lot A8 et tenue par `scripts/check-android-voix.mjs` pour le
+ * lecteur ; elle vaut ici pour la même raison.
+ *
+ * LES RÉGLAGES SUIVENT L'ENFANT, ET C'EST LA BASE QUI LE FAIT, non un objet
+ * partagé entre les deux écrans : fermer cet écran et ouvrir un texte fait
+ * relire le confort par `LectureViewModel.ouvrir`, donc par la base. C'est ce
+ * qui fait qu'un enfant retrouve son confort sur le site, sur la tablette et
+ * sur le téléphone de sa sœur — ce que `child.settings.intro` lui promet.
+ */
+@Composable
+private fun ConfortDeLEnfant(
+    passerelle: PasserelleEnfant,
+    idDeLEnfant: String,
+    locale: OverlearnLocale,
+    theme: ModeDeTheme,
+    onTheme: (ModeDeTheme) -> Unit,
+    onFermer: () -> Unit,
+) {
+    val modele: LectureViewModel = viewModel(
+        key = "confort",
+        factory = LectureViewModel.fabrique(passerelle, idDeLEnfant, locale),
+    )
+    val etat by modele.etat.collectAsStateWithLifecycle()
+    val voix = rememberVoix(locale)
+    val etatDeLaVoix by voix.etat.collectAsStateWithLifecycle()
+
+    LaunchedEffect(Unit) { modele.ouvrirLeConfort() }
+
+    /*
+      CHANGER LA VITESSE FAIT TAIRE L'EXEMPLE EN COURS.
+
+      Le moteur garde la vitesse de l'énoncé qu'il a commencé : sans cela, un
+      enfant qui règle la vitesse pendant que l'exemple parle n'entendrait
+      aucune différence, et conclurait que le réglage ne marche pas. On arrête,
+      et « Écouter » redit la phrase à la nouvelle vitesse. Les autres crans ne
+      coupent rien : ils ne changent pas ce qui s'entend.
+    */
+    LaunchedEffect(etat.confort.vitesse) { voix.arreter() }
+
+    // La phrase d'exemple est lue UNE fois ici : c'est elle qu'on affiche et
+    // c'est elle qu'on écoute, et les deux doivent être la même.
+    val exemple = texte("child.settings.sample")
+
+    ReglagesEnfantEcran(
+        confort = etat.confort,
+        theme = theme,
+        voix = etatDeLaVoix,
+        cleDErreur = etat.cleDErreur,
+        onTheme = onTheme,
+        onCran = modele::regler,
+        onPolice = modele::choisirLaPolice,
+        onMot = { mot -> voix.lireUnMot(mot, etat.confort.vitesse) },
+        onEcouter = {
+            voix.lireLaPage(exemple, motsDeLecture(exemple), etat.confort.vitesse)
+        },
+        onArreterLaVoix = voix::arreter,
+        onFermer = onFermer,
     )
 }

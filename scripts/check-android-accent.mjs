@@ -18,6 +18,13 @@
  * lesquelles — ce sont les tokens `track.*` du dépôt, les mêmes que le web et
  * iOS — elle refuse seulement le silence, qui vaut corail.
  *
+ * ELLE TIENT AUSSI LES ÉCRANS SANS ACCENT (lot A10). Certains écrans n'ont PAS
+ * de « bouton qui fait avancer », et leur absence de corail est une décision,
+ * pas un oubli : sans elle écrite quelque part, le lot suivant la lit comme un
+ * trou à combler. L'écran « Mon confort de lecture » est le premier du genre —
+ * chaque geste y est enregistré au moment où il est fait, il n'y a rien à
+ * valider, et le seul candidat au corail serait la SORTIE de l'écran.
+ *
  * CE QU'ELLE NE VOIT PAS : un `CircularProgressIndicator` (l'attente d'un
  * écran vide, où il n'y a pas d'autre accent), ni un aplat corail posé
  * explicitement sur deux éléments du même écran. Pour cela il faudrait lire la
@@ -37,7 +44,46 @@ function fichiersKotlin(dossier) {
   });
 }
 
+/**
+ * LES ÉCRANS QUI N'ONT AUCUN GESTE PRINCIPAL, et pourquoi.
+ *
+ * `BoutonPrincipal` EST le corail (il remplit `colorScheme.primary`). Un écran
+ * de cette liste n'en porte aucun, et la raison est écrite ici plutôt que dans
+ * un commentaire que personne ne relit avant d'ajouter un bouton.
+ */
+const SANS_ACCENT = [
+  {
+    chemin: 'apps/android/app/src/main/kotlin/fr/overlearn/app/ui/enfant/ReglagesEnfantEcran.kt',
+    pourquoi:
+      "« Mon confort de lecture » n'a pas de geste qui fait avancer : chaque réglage" +
+      " est enregistré au moment où il est fait (`set_reading_preferences`), il n'y a" +
+      " rien à valider, et rien n'attend l'enfant plus loin. Un bouton corail y" +
+      ' désignerait un geste principal inexistant — et le seul candidat, « Retour »,' +
+      " mettrait l'accent sur la SORTIE d'un écran.",
+  },
+];
+
 const fautes = [];
+
+for (const { chemin, pourquoi } of SANS_ACCENT) {
+  let source;
+  try {
+    source = readFileSync(join(RACINE, chemin), 'utf8');
+  } catch {
+    fautes.push(`${chemin} : fichier introuvable — barrière à relire.`);
+    continue;
+  }
+  const depart = source.indexOf('BoutonPrincipal(');
+  if (depart !== -1) {
+    const ligne = source.slice(0, depart).split('\n').length;
+    fautes.push(
+      `${chemin}:${ligne} — \`BoutonPrincipal\` sur un écran déclaré sans accent.\n` +
+        `      ${pourquoi}\n` +
+        '      Si cet écran a vraiment gagné un geste principal, retirez-le de' +
+        ' SANS_ACCENT dans ce script, en écrivant lequel.',
+    );
+  }
+}
 
 for (const chemin of fichiersKotlin(join(RACINE, SOURCES))) {
   const source = readFileSync(chemin, 'utf8');
@@ -69,13 +115,17 @@ for (const chemin of fichiersKotlin(join(RACINE, SOURCES))) {
 }
 
 if (fautes.length > 0) {
-  console.error("Un seul accent par écran — barres d'avancement à corriger :\n");
+  console.error('Un seul accent par écran — ' + fautes.length + ' faute(s) :\n');
   for (const faute of fautes) console.error(`  ${faute}`);
   console.error(
-    '\nDonnez-leur `color = LocalPalette.current.pisteRemplissage` et' +
+    "\nUne barre d'avancement sans couleur se peint en corail : donnez-lui" +
+      ' `color = LocalPalette.current.pisteRemplissage` et' +
       ' `trackColor = LocalPalette.current.pisteFond`.',
   );
   process.exit(1);
 }
 
-console.log("Un seul accent par écran : aucune barre d'avancement ne tombe dans le corail.");
+console.log(
+  "Un seul accent par écran : aucune barre d'avancement ne tombe dans le corail, et" +
+    ` ${SANS_ACCENT.length} écran(s) déclaré(s) sans geste principal n'en portent aucun.`,
+);

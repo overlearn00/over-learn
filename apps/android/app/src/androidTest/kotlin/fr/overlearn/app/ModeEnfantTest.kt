@@ -125,6 +125,7 @@ class ModeEnfantTest {
                 onProgres = {},
                 onBadges = {},
                 onAvatar = {},
+                onConfort = {},
                 onAide = {},
                 onSortir = {},
             )
@@ -162,6 +163,7 @@ class ModeEnfantTest {
                 onProgres = {},
                 onBadges = {},
                 onAvatar = {},
+                onConfort = {},
                 onAide = {},
                 onSortir = {},
             )
@@ -203,6 +205,7 @@ class ModeEnfantTest {
                 onProgres = {},
                 onBadges = {},
                 onAvatar = {},
+                onConfort = {},
                 onAide = { aideDemandee = true },
                 onSortir = {},
             )
@@ -232,6 +235,7 @@ class ModeEnfantTest {
                 onReprendre = {},
                 recompenses = EtatDesRecompenses(), onProgres = {}, onBadges = {},
                 onAvatar = {},
+                onConfort = {},
                 onAide = {}, onSortir = {},
             )
         }
@@ -252,6 +256,7 @@ class ModeEnfantTest {
                 onReprendre = {},
                 recompenses = EtatDesRecompenses(), onProgres = {}, onBadges = {},
                 onAvatar = {},
+                onConfort = {},
                 onAide = {}, onSortir = {},
             )
         }
@@ -282,6 +287,7 @@ class ModeEnfantTest {
                 onProgres = {},
                 onBadges = {},
                 onAvatar = {},
+                onConfort = {},
                 onAide = {}, onSortir = {},
             )
         }
@@ -425,6 +431,7 @@ class ModeEnfantTest {
                 onReprendre = {},
                 recompenses = EtatDesRecompenses(), onProgres = {}, onBadges = {},
                 onAvatar = {},
+                onConfort = {},
                 onAide = {}, onSortir = {},
             )
         }

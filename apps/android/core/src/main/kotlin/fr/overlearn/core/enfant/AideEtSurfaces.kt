@@ -84,6 +84,17 @@ public enum class SurfaceEnfant {
 
     /** L'éditeur d'avatar. */
     AVATAR,
+
+    /**
+     * « MON CONFORT DE LECTURE » — le thème et le confort, réglés par l'enfant
+     * AVANT d'ouvrir un texte (lot A10).
+     *
+     * C'est une surface à part et non un panneau du lecteur : le panneau du
+     * lecteur vit DERRIÈRE une ressource ouverte, donc il n'existe pas tant
+     * que l'enfant n'a rien ouvert — et c'est justement l'ordre inverse de
+     * celui qu'un enfant dys a besoin de suivre.
+     */
+    CONFORT,
     AIDE,
     ;
 
@@ -103,6 +114,7 @@ public enum class SurfaceEnfant {
             progresOuverts: Boolean = false,
             badgesOuverts: Boolean = false,
             avatarOuvert: Boolean = false,
+            confortOuvert: Boolean = false,
             /**
              * UNE RELECTURE N'EXISTE PAS SANS SÉRIE, et c'est vérifié ici
              * plutôt que promis ailleurs : sans série derrière, « revenir aux
@@ -118,6 +130,7 @@ public enum class SurfaceEnfant {
             // retour ramène aux progrès, pas à l'accueil.
             badgesOuverts -> BADGES
             avatarOuvert -> AVATAR
+            confortOuvert -> CONFORT
             progresOuverts -> PROGRES
             // LA LECTURE PASSE DEVANT LA BIBLIOTHÈQUE, parce qu'elle en vient :
             // la liste reste ouverte DERRIÈRE la ressource, et le retour y
@@ -195,6 +208,10 @@ public enum class EffetDuRetour {
             SurfaceEnfant.COURS,
             SurfaceEnfant.PROGRES,
             SurfaceEnfant.AVATAR,
+            // Le confort s'ouvre DEPUIS l'accueil, et le retour y ramène : il
+            // n'y a rien derrière lui, contrairement au panneau du lecteur,
+            // qui ramène au texte qu'on lisait.
+            SurfaceEnfant.CONFORT,
             SurfaceEnfant.AIDE,
             -> REVENIR_A_L_ACCUEIL
         }

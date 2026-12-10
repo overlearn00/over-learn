@@ -1,5 +1,9 @@
 package fr.overlearn.app.ui.enfant
 
+import fr.overlearn.app.donnees.ModeDeTheme
+import fr.overlearn.core.enfant.CranDeConfort
+import fr.overlearn.core.enfant.PoliceDeLecture
+
 /**
  * LES NOMS QUE LA RECETTE CHERCHE À L'ÉCRAN.
  *
@@ -134,16 +138,70 @@ public object EtiquettesEnfant {
 
     public const val REGLAGES: String = "lecture.confort"
     public const val REGLAGES_FERMER: String = "lecture.confort.fermer"
-    public const val REGLAGE_TAILLE_MOINS: String = "lecture.confort.taille.moins"
-    public const val REGLAGE_TAILLE_PLUS: String = "lecture.confort.taille.plus"
-    public const val REGLAGE_INTERLIGNE_MOINS: String = "lecture.confort.interligne.moins"
-    public const val REGLAGE_INTERLIGNE_PLUS: String = "lecture.confort.interligne.plus"
-    public const val REGLAGE_LETTRES_MOINS: String = "lecture.confort.lettres.moins"
-    public const val REGLAGE_LETTRES_PLUS: String = "lecture.confort.lettres.plus"
-    public const val REGLAGE_VITESSE_MOINS: String = "lecture.confort.vitesse.moins"
-    public const val REGLAGE_VITESSE_PLUS: String = "lecture.confort.vitesse.plus"
+
+    /**
+     * LES DEUX GESTES D'UN CRAN, NOMMÉS PAR LE CRAN LUI-MÊME (lot A10).
+     *
+     * Les noms sont EXACTEMENT ceux que la recette cherche déjà
+     * (`lecture.confort.taille.plus`, …) : `scripts/recette-android.sh` les
+     * écrit en clair, et les renommer aurait cassé une recette sans qu'un
+     * compilateur le dise. Ce qui change est qu'ils sont désormais FABRIQUÉS à
+     * partir de `CranDeConfort`, donc un cran ajouté dans `:core` apporte ses
+     * étiquettes, et un cran retiré emporte les siennes.
+     *
+     * LE MÊME NOM SUR LES DEUX ÉCRANS DE CONFORT, et c'est voulu : c'est le
+     * même contrôle, et les deux écrans ne sont jamais à l'écran ensemble. Le
+     * rendu du texte fait déjà ainsi (`mot(rang)`).
+     */
+    public fun cranMoins(cran: CranDeConfort): String = "lecture.confort.${cran.code}.moins"
+
+    public fun cranPlus(cran: CranDeConfort): String = "lecture.confort.${cran.code}.plus"
+
+    public val REGLAGE_TAILLE_MOINS: String = cranMoins(CranDeConfort.TAILLE)
+    public val REGLAGE_TAILLE_PLUS: String = cranPlus(CranDeConfort.TAILLE)
+    public val REGLAGE_INTERLIGNE_MOINS: String = cranMoins(CranDeConfort.INTERLIGNE)
+    public val REGLAGE_INTERLIGNE_PLUS: String = cranPlus(CranDeConfort.INTERLIGNE)
+    public val REGLAGE_LETTRES_MOINS: String = cranMoins(CranDeConfort.LETTRES)
+    public val REGLAGE_LETTRES_PLUS: String = cranPlus(CranDeConfort.LETTRES)
+    public val REGLAGE_VITESSE_MOINS: String = cranMoins(CranDeConfort.VITESSE)
+    public val REGLAGE_VITESSE_PLUS: String = cranPlus(CranDeConfort.VITESSE)
     public const val REGLAGE_POLICE: String = "lecture.confort.police"
     public const val REGLAGE_POLICE_DYS: String = "lecture.confort.police.dys"
+
+    // ------------------------- l'écran de réglages de l'enfant (A10)
+
+    /**
+     * L'ÉCRAN QUE L'ENFANT OUVRE DEPUIS SON ACCUEIL, avant d'ouvrir un texte.
+     *
+     * Préfixe `enfant.confort` et non `lecture.confort` : ce n'est pas le
+     * panneau du lecteur, il ne vit pas derrière une ressource ouverte, et une
+     * recette doit pouvoir dire DUQUEL des deux elle parle. Les étiquettes des
+     * crans, elles, sont communes aux deux — c'est le même contrôle.
+     */
+    public const val CONFORT: String = "enfant.confort"
+    public const val CONFORT_OUVRIR: String = "enfant.confort.ouvrir"
+    public const val CONFORT_FERMER: String = "enfant.confort.fermer"
+    public const val CONFORT_THEME: String = "enfant.confort.theme"
+    public const val CONFORT_POLICES: String = "enfant.confort.polices"
+
+    /**
+     * LA PHRASE D'EXEMPLE — l'étiquette la plus utile de cet écran.
+     *
+     * C'est par elle qu'une épreuve MESURE que l'aperçu suit le réglage : la
+     * hauteur du nœud grandit quand l'interligne grandit. Sans étiquette, cela
+     * ne se vérifierait qu'à l'œil, sur deux captures.
+     */
+    public const val CONFORT_APERCU: String = "enfant.confort.apercu"
+
+    public const val CONFORT_VOIX: String = "enfant.confort.voix"
+    public const val CONFORT_VOIX_ABSENTE: String = "enfant.confort.voix.absente"
+
+    /** Un thème proposé, par sa clé de stockage (`auto` / `light` / `dark`). */
+    public fun confortTheme(mode: ModeDeTheme): String = "enfant.confort.theme.${mode.cle}"
+
+    /** Une police proposée, par son code (`lexend` / `atkinson` / `opendyslexic`). */
+    public fun confortPolice(police: PoliceDeLecture): String =
+        "enfant.confort.police.${police.code}"
 
     public const val COURS_OUVRIR: String = "enfant.cours.ouvrir"
 

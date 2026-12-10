@@ -27,6 +27,17 @@ public enum class ModeDeTheme(public val cle: String) {
     SOMBRE("dark"),
     ;
 
+    /**
+     * LA CLÉ `ui_strings` DU LIBELLÉ, PORTÉE PAR LE MODE LUI-MÊME (lot A10).
+     *
+     * Deux écrans proposent ces trois choix : les réglages du compte parent et
+     * l'écran de confort de l'enfant. Chacun avec son propre `when` du mode
+     * vers la clé, c'étaient deux correspondances à tenir d'accord — et une
+     * clé renommée par Aïda d'un seul côté ne se serait vue nulle part, le
+     * repli rendant l'autre texte sans erreur.
+     */
+    public val cleDuNom: String get() = "theme.$cle"
+
     public companion object {
         public fun depuis(valeur: String?): ModeDeTheme =
             entries.firstOrNull { it.cle == valeur } ?: AUTOMATIQUE

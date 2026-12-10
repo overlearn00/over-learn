@@ -81,6 +81,11 @@ public fun AccueilEnfantEcran(
     onProgres: () -> Unit,
     onBadges: () -> Unit,
     onAvatar: () -> Unit,
+    /**
+     * « CONFORT DE LECTURE » (lot A10) : l'écran où l'enfant choisit les
+     * couleurs de son écran et règle sa lecture AVANT d'ouvrir un texte.
+     */
+    onConfort: () -> Unit,
     onAide: () -> Unit,
     onSortir: () -> Unit,
 ) {
@@ -207,6 +212,36 @@ public fun AccueilEnfantEcran(
                 Text(
                     text = texte("courses.intro"),
                     style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+        }
+
+        /*
+          « CONFORT DE LECTURE » — JUSTE APRÈS LES COURS, et c'est sa place.
+
+          Le réglage sert à LIRE : le poser à côté de la porte des cours, c'est
+          le proposer au moment où l'enfant va s'en servir. Il était jusqu'ici
+          DANS un texte ouvert, donc après coup — un enfant devait ouvrir une
+          leçon, se débattre avec, puis régler. Pour un enfant dys, c'est
+          l'ordre inverse de celui qu'il faudrait.
+
+          UNE CARTE, PAS DE CORAIL : l'accent de l'accueil habille déjà
+          « Commencer », et régler sa lecture n'est pas ce qui fait avancer.
+        */
+        Card(
+            onClick = onConfort,
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = OverLearnSize.touchTarget)
+                .testTag(EtiquettesEnfant.CONFORT_OUVRIR),
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(OverLearnComponent.cardPadding),
+                verticalArrangement = Arrangement.spacedBy(OverLearnSpace.stackXs),
+            ) {
+                Text(
+                    text = texte("child.settings.menu"),
+                    style = MaterialTheme.typography.titleMedium,
                 )
             }
         }

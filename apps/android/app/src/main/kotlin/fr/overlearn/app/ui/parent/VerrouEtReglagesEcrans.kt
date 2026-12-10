@@ -249,11 +249,10 @@ public fun ReglagesEcran(
             modifier = Modifier.testTag(EtiquettesParent.THEME_TITRE),
         )
         ModeDeTheme.entries.forEach { mode ->
-            val libelle = when (mode) {
-                ModeDeTheme.AUTOMATIQUE -> texte("theme.auto")
-                ModeDeTheme.CLAIR -> texte("theme.light")
-                ModeDeTheme.SOMBRE -> texte("theme.dark")
-            }
+            // La clé est portée par le mode (`ModeDeTheme.cleDuNom`) : l'écran
+            // de confort de l'enfant propose les mêmes trois choix, et une
+            // correspondance écrite deux fois aurait fini par diverger.
+            val libelle = texte(mode.cleDuNom)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()

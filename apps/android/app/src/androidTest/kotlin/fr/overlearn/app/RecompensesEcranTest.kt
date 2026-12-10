@@ -376,6 +376,7 @@ class RecompensesEcranTest {
                 onProgres = {},
                 onBadges = {},
                 onAvatar = {},
+                onConfort = {},
                 onAide = {},
                 onSortir = {},
             )
