@@ -9,6 +9,84 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
 
 ## En cours
 
+### Nuit du 2026-12-10, seconde moitié — cinq lots fusionnés, cinq recettes vertes
+
+- [x] **Le logo « la bulle qui parle »** (PR #98, `06ef34f`). La troisième des
+      trois directions, celle qu'Ibrahima avait choisie. Le lot a trouvé un
+      vrai problème au lieu de le contourner : l'indigo sur le corail donne
+      **4,03 : 1**, sous le seuil AA de 4,5. Plutôt qu'inventer un indigo plus
+      sombre, il a employé le token que le système donne déjà comme réponse à
+      « qu'est-ce qui se pose sur du corail » — `brand.on-accent`. Trois tokens
+      ajoutés, **aucune couleur nouvelle** : que des références. La barrière
+      `check-logo-tokens.mjs` fait échouer la CI si une couleur change sans que
+      les SVG soient régénérés. L'icône iOS vérifiée à la main : 1024 × 1024,
+      type couleur 2, **aucun canal alpha** — App Store Connect refuse le
+      contraire.
+
+- [x] **`applicationId` définitif : `fr.overlearn.app`** (PR #95, `8e765ee`,
+      ADR 0084). Tranché par Ibrahima le 2026-12-10. Le nom de développement
+      vit désormais dans le seul type `debug`, par `applicationIdSuffix` : la
+      protection devient structurelle au lieu de reposer sur une ligne qu'on
+      pense à changer, et les deux installations coexistent sur l'appareil
+      d'Aïda. `scripts/recette-android.sh` pilote une compilation `debug` et
+      vise donc toujours `fr.overlearn.app.dev`, sans modification.
+
+- [x] **La voix sur Android** (PR #96, `17b73da`, lot A8). Deuxième des quatre
+      manques de parité comblé. `android.speech.tts.TextToSpeech` : **la voix
+      est celle du téléphone, hors ligne**, et aucun fichier de voix ne porte
+      de trace réseau — vérifié avant fusion, parce qu'une synthèse passant par
+      un service distant serait un traceur sur des mineurs. Le surlignage suit
+      un `UtteranceProgressListener`, donc la **progression réelle du moteur**
+      et non une minuterie : pour un enfant dys, c'est toute la différence
+      entre voir le mot qu'il entend et voir un mot approximatif.
+
+- [x] **« Relire le texte » pendant une série** (PR #97, `09e7453`, lot A9).
+      Troisième manque comblé. Le croisement avec A8 a été **trouvé par les
+      lots eux-mêmes** : A8 a prévenu qu'après fusion cinq paramètres sans
+      valeur par défaut casseraient l'appel d'A9, et A9 a **vérifié le diff
+      avant de le croire** plutôt que d'appliquer une correction dont les
+      symboles n'existaient pas chez elle. La tête a tranché que la correction
+      allait à l'appel, pas à la définition : donner des valeurs par défaut à
+      ces paramètres aurait permis de construire un écran de lecture **sans
+      voix** sans que personne ne s'en aperçoive. La vraie voix est branchée
+      dans la relecture et se tait au retour.
+
+- [x] **La recette Android sait retirer le moteur vocal, et le rendre**
+      (PR #99, `a02c525`, lot C1). Le cas « aucune voix installée » ne
+      s'observe qu'en retirant le moteur, et aucun test ne peut le couvrir : la
+      CI Android tourne sans émulateur (ADR 0074). La fonction de restauration
+      est définie **avant** `nettoyer`, et le `trap` posé après les deux —
+      bash exécute les définitions dans l'ordre, et une sortie précoce
+      laisserait le moteur désactivé pour les sessions suivantes **et pour
+      l'autre projet qui partage la machine**.
+
+#### Ce que cette seconde moitié n'a pas livré
+
+- [ ] **Aucune capture Android n'a été prise.** La machine a été libre deux
+      minutes : DIPTV a redémarré son émulateur juste après le nôtre, et le
+      swap est tombé à **522 Mo libres** sur 17,4 Go — le seuil exact où ce Mac
+      a déjà gelé. L'émulateur du lot a été éteint, celui de l'autre projet
+      laissé intact. Le guetteur qui avait autorisé le départ ne vérifiait
+      qu'un **instant**, pas une durée : il exige désormais dix minutes
+      consécutives de machine libre.
+
+- [ ] **L'app Android ne branche aucune icône de lancement.** Le lot logo a
+      généré `ic_launcher_background/foreground/monochrome.xml` dans
+      `packages/brand/generated/android/`, mais rien ne les pose dans
+      `apps/android/app/src/main/res/`, et le manifeste n'a pas d'`android:icon`.
+      L'app s'installerait avec l'icône par défaut d'Android. Trouvé par C1
+      sans appareil, et confirmé à la main. **Le contrôle de l'icône iOS a été
+      fait, celui d'Android oublié.**
+
+- [ ] **La Recette n'a aucune ressource illustrée**, donc la capture de la
+      PR #82 montrerait l'absence d'illustration et non l'illustration. Les
+      captures seules ne débloquent pas cette PR : il y faut du contenu.
+
+- [ ] **PR #82 est en conflit avec `main`** sur `scripts/recette-android.sh`.
+
+- [ ] **A10 (réglages de l'enfant) et A11 (états vides nommés)** : briefs
+      écrits, non lancés. Quatrième manque de parité toujours ouvert.
+
 ### Nuit du 2026-12-10 — six lots fusionnés, six recettes vertes
 
 - [x] **Le repli i18n tient une base injoignable** (PR #86, `5880e28`, ADR 0079
