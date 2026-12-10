@@ -7,6 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint app lib components e2e e2e-fumee e2e-lighthouse proxy.ts playwright.config.ts playwright.fumee.config.ts",
+    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ../../scripts/crochet-tests-node.mjs --test \"lib/**/*.test.ts\"",
     "typecheck": "tsc --noEmit",
     "e2e": "playwright test",
     "e2e:screens": "playwright test --config playwright.screens.config.ts",
