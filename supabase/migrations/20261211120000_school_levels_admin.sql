@@ -269,3 +269,17 @@ insert into public.ui_strings (key, lang, value, context) values
    'Child record whose level has been closed')
 
 on conflict (key, lang) do nothing;
+
+-- ---------------------------------------------------------------------------
+-- COMMIT TEMPORAIRE — À RETIRER DANS LA MÊME PULL REQUEST.
+--
+-- Le brief N5 exige qu'on ait VU le test pgTAP échouer : un test de sécurité
+-- qu'on n'a jamais vu rouge ne prouve rien. La machine n'a pas la place pour
+-- une base locale (`supabase start` est interdit par les règles du projet), on
+-- élargit donc la politique d'écriture à `tutor` ici, le temps d'une exécution
+-- de la CI, et on revient en arrière au commit suivant.
+-- ---------------------------------------------------------------------------
+
+alter policy school_levels_write_staff on public.school_levels
+  using (public.is_staff(array['admin', 'editor', 'tutor']::public.staff_role[]))
+  with check (public.is_staff(array['admin', 'editor', 'tutor']::public.staff_role[]));
