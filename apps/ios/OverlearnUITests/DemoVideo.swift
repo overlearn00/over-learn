@@ -402,25 +402,64 @@ final class DemoVideo: XCTestCase {
         _ = attends(app, "ecran-reglages-enfant", 30)
         respire(2.8)
 
-        // `bouton-taille-plus`, ET NON `bouton-texte-plus-grand` : les deux
-        // existent, sur deux écrans différents, et j'avais pris celui du
-        // lecteur (`ReadingView`, la barre du haut). Celui-ci est le pas de
-        // `ComfortPanel` (« un réglage, deux boutons »), le seul présent ici.
+        // LE CRAN DE TAILLE NE SE TROUVE PAS PAR SON IDENTIFIANT, ET LE DÉPÔT
+        // LE SAVAIT DÉJÀ.
         //
-        // La phrase d'exemple est amenée à l'écran EN MÊME TEMPS que le
-        // bouton : c'est elle qui rend le réglage visible — grossir un texte
-        // qu'on ne voit pas ne montre rien. C'est d'ailleurs ce que l'écran
-        // dit de lui-même : « juger un interligne sans rien lire est
-        // impossible ».
-        let plusGrand = element(app, "bouton-taille-plus")
-        amene(app, plusGrand)
-        plusGrand.tap()
-        respire(1.3)
-        plusGrand.tap()
-        respire(1.0)
-        let exemple = element(app, "exemple-de-lecture")
-        if exemple.exists { amene(app, exemple) }
-        respire(2.6)
+        // Deux erreurs successives ici, le 2026-12-10. La première : j'ai visé
+        // `bouton-texte-plus-grand`, qui existe — mais dans le LECTEUR
+        // (`ReadingView`, la barre du haut), pas sur cet écran. Mon contrôle
+        // d'identifiants demandait seulement « cette chaîne existe-t-elle
+        // quelque part dans l'application ? » : il a dit 39 sur 39, et envoyé
+        // la marche sur un bouton situé trois écrans plus loin.
+        //
+        // La seconde : `bouton-taille-plus` est le bon nom (`ComfortPanel`,
+        // « un réglage, deux boutons »), le bouton est bien à l'écran — la
+        // vidéo de diagnostic le montre, « Taille du texte », A− A+ — et la
+        // requête ne le trouve pas davantage. Le panneau entier porte
+        // `.accessibilityIdentifier("confort-de-lecture")` sur sa carte, et
+        // c'est cet identifiant-là que l'arbre rend pour ses boutons.
+        //
+        // `AccessibiliteUITests` l'avait écrit avant moi, dans son propre
+        // commentaire : il parcourt cet écran EN RELEVANT LES LIBELLÉS,
+        // « plutôt qu'en cherchant un identifiant ». On fait pareil, par rang :
+        // le premier cran de la carte est la taille du texte, et dans un cran
+        // le moins précède le plus — donc le second bouton de la carte. Le nom
+        // est tout de même essayé d'abord : si l'arbre change, la marche
+        // reprend le chemin propre sans qu'on y touche.
+        //
+        // Le relevé part dans le journal : la prochaine session qui butera ici
+        // lira ce que l'arbre contenait vraiment, au lieu de le deviner.
+        marqueur(
+            "BOUTONS-REGLAGES "
+                + app.buttons.allElementsBoundByIndex
+                .prefix(14)
+                .map { "\($0.identifier)=\($0.label)" }
+                .joined(separator: " ~ "))
+
+        let parNom = app.descendants(matching: .any)["bouton-taille-plus"]
+        let crans = app.buttons.matching(identifier: "confort-de-lecture")
+        let plusGrand = parNom.exists ? parNom : crans.element(boundBy: 1)
+
+        // La phrase d'exemple est amenée à l'écran avec le bouton : c'est elle
+        // qui rend le réglage visible — grossir un texte qu'on ne voit pas ne
+        // montre rien. L'écran le dit de lui-même : « juger un interligne sans
+        // rien lire est impossible ».
+        if plusGrand.exists {
+            amene(app, plusGrand)
+            plusGrand.tap()
+            respire(1.3)
+            plusGrand.tap()
+            respire(1.0)
+            let exemple = element(app, "exemple-de-lecture")
+            if exemple.exists { amene(app, exemple) }
+            respire(2.6)
+        } else {
+            // ON NE TUE PAS LE FILM POUR UN CRAN. Le rapport dira que la
+            // taille du texte n'a pas été montrée, et pourquoi ; un film qui
+            // n'existe pas, lui, ne montre rien du tout.
+            marqueur("MANQUE taille-du-texte : aucun cran trouvé sur l'écran")
+            respire(2.0)
+        }
 
         let sombre = element(app, "theme-dark")
         amene(app, sombre)
