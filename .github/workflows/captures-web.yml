@@ -12,10 +12,20 @@
 # les captures que son brief exige. Le même raisonnement, et la même réponse,
 # que pour Android : le poste sort de l'équation (ADR 0086).
 #
-# CE WORKFLOW NE SE SUBIT PAS, IL SE DEMANDE. `workflow_dispatch` seul : il
-# monte une base, construit l'application et ouvre un navigateur — plusieurs
-# minutes facturées. Ni `push`, ni `pull_request` : le travail `e2e` de
-# `ci.yml` couvre déjà ce qui doit tourner à chaque PR.
+# CE WORKFLOW SE DEMANDE. `workflow_dispatch` : il monte une base, construit
+# l'application et ouvre un navigateur — plusieurs minutes facturées. Pas sur
+# `push` : le travail `e2e` de `ci.yml` couvre déjà ce qui doit tourner à
+# chaque poussée.
+#
+# ET UNE SECONDE PORTE, ÉTROITE, QUI EXISTE POUR UNE RAISON PRÉCISE. GitHub
+# refuse de dispatcher un workflow qui n'est pas encore sur la branche par
+# défaut (HTTP 404, « not found on the default branch ») : le premier lot qui
+# écrit ce fichier ne peut donc PAS s'en servir pour produire les captures que
+# son brief exige — il faudrait fusionner avant de pouvoir prouver, c'est-à-dire
+# fusionner sans preuve. Le déclenchement `pull_request` est donc borné aux
+# DEUX fichiers qui font les captures : ce workflow, et le parcours qu'il joue.
+# Une pull request qui n'y touche pas ne le réveille pas, et aucune minute n'est
+# dépensée par surprise.
 #
 # CE QU'IL NE FAIT PAS : il ne commite rien. Les images sortent en ARTEFACT, et
 # c'est voulu — « tout passe par une pull request, la documentation comprise ».
@@ -36,6 +46,11 @@ on:
         type: string
         required: true
         default: n5
+  # Écrit en séquence « en ligne » et non en liste à tirets : la forme des
+  # workflows est contrôlée par `.github/forme-des-workflows.test.sh`, qui lit
+  # un `- quelque chose` comme une ÉTAPE de job et réclamerait un `run`.
+  pull_request:
+    paths: ['.github/workflows/captures-web.yml', 'apps/web/e2e-screens/screens-n5.spec.ts']
 
 # Le jeton ne sert qu'à lire le dépôt : ce workflow n'écrit ni commit, ni
 # statut, ni check.
@@ -100,7 +115,7 @@ jobs:
       # publierait une image que plus aucun code ne produit.
       - name: Dossier de sortie, vidé
         env:
-          DOSSIER: ${{ inputs.dossier }}
+          DOSSIER: ${{ inputs.dossier || 'n5' }}
         run: |
           set -euo pipefail
           case "$DOSSIER" in
@@ -111,7 +126,7 @@ jobs:
 
       - name: Captures
         env:
-          FILTRE: ${{ inputs.filtre }}
+          FILTRE: ${{ inputs.filtre || 'screens-n5' }}
         run: |
           set -euo pipefail
           pnpm --filter @over-learn/web exec playwright test \
@@ -122,7 +137,7 @@ jobs:
       # fuite — dans les deux cas, on ne le publie pas sans l'avoir vu.
       - name: Rien d'autre que des images
         env:
-          DOSSIER: ${{ inputs.dossier }}
+          DOSSIER: ${{ inputs.dossier || 'n5' }}
         run: |
           set -euo pipefail
           dossier="docs/screens/$DOSSIER"
@@ -141,8 +156,8 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: captures-web-${{ inputs.dossier }}-execution-${{ github.run_id }}-${{ github.run_attempt }}
-          path: docs/screens/${{ inputs.dossier }}/*.png
+          name: captures-web-${{ inputs.dossier || 'n5' }}-execution-${{ github.run_id }}-${{ github.run_attempt }}
+          path: docs/screens/${{ inputs.dossier || 'n5' }}/*.png
           retention-days: 7
           if-no-files-found: error
 
