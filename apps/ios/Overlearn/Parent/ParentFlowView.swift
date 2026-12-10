@@ -67,6 +67,20 @@ struct ParentFlowView: View {
     private enum Surface: Equatable {
         case picker
         case childMode
+        /**
+         LA REPRISE DU MODE ENFANT N'A PAS ABOUTI, ET CE N'EST PAS UN REFUS.
+
+         Correction du défaut D4 de `docs/ios/audit-i4.md`. Cette surface est le
+         repli d'un échec qui n'a rien décidé : le profil existe toujours, et
+         personne n'a tapé le code. On reste donc DANS le mode enfant, sur un
+         écran d'attente qui propose de réessayer — jamais « Qui joue ? », qui
+         montrerait à l'enfant les prénoms de sa fratrie (ADR 0076).
+
+         Quelle surface répond à quel échec n'est pas décidé ici mais dans
+         `ChildModeResume.destination`, côté trousse, parce que c'est là que
+         l'épreuve peut l'atteindre sans simulateur.
+         */
+        case childResumeWaiting
         case parentArea
         case pinGate(next: Next)
 
@@ -242,6 +256,29 @@ struct ParentFlowView: View {
                     surface = .picker
                 }
             }
+        case .childResumeWaiting:
+            ChildResumeWaitingView(
+                errorKey: store.errorKey ?? OverlearnErrorKeys.offline,
+                translator: translator, scheme: scheme,
+                isWorking: store.isWorking,
+                retry: { Task { await reprendreLeModeEnfant() } }
+            ) {
+                /*
+                  LA SEULE AUTRE SORTIE EST LE CODE, et c'est EXACTEMENT celle
+                  de l'accueil de l'enfant : `.pinGate(next: .picker)`, le même
+                  geste pour les mêmes mots (`child.home.exit`). Un code valide
+                  efface le marqueur (`verifyPin`), donc « Qui joue ? » devient
+                  légitime — un adulte a prouvé qu'il tient le compte.
+
+                  Sans cette sortie, un parent dont le réseau ne revient pas ne
+                  pourrait plus atteindre ses réglages ni la suppression de son
+                  compte, que la règle 5.1.1(v) de l'App Store exige SANS
+                  CONDITION. Elle ne coûte rien à la fermeture de la fuite : la
+                  porte demande les quatre chiffres, et c'est tout ce que la
+                  fuite contournait.
+                */
+                surface = .pinGate(next: .picker)
+            }
         case .parentArea:
             ParentAreaView(
                 user: user, session: session, translations: translations, store: store
@@ -260,7 +297,20 @@ struct ParentFlowView: View {
                 case .picker: surface = .picker
                 }
             } cancel: {
-                surface = store.activeChildId == nil ? .picker : .childMode
+                /*
+                  ANNULER REVIENT D'OÙ L'ON VENAIT, et c'est une pièce de la
+                  correction D4 : depuis l'écran d'attente, `.childMode` sans
+                  modèle d'enfant tombait sur `RouteFailureView`, dont le seul
+                  bouton mène à « Qui joue ? ». La fuite se serait rouverte par
+                  la porte d'à côté.
+                */
+                if store.activeChildId == nil {
+                    surface = .picker
+                } else if childStore == nil {
+                    surface = .childResumeWaiting
+                } else {
+                    surface = .childMode
+                }
             }
         }
     }
@@ -285,14 +335,45 @@ struct ParentFlowView: View {
      passe du parent à la réinstallation.
      */
     private func reprendreLeModeEnfant() async {
-        guard surface == .picker, store.childModeShouldResume else { return }
-        guard await store.resumeChildMode(), let child = store.activeChild else { return }
-        // Le modèle AVANT la surface : `onChange(of: surface)` jette le modèle
-        // dès qu'on quitte le mode enfant, et l'ordre inverse le jetterait au
-        // moment même où on y entre.
-        childStore = makeChildStore(child, translations.translator.locale)
-        rewardsStore = makeRewardsStore(child, translations.translator.locale)
-        surface = .childMode
+        // Appelée au lancement (depuis `.picker`) ET par le bouton
+        // « Réessayer » de l'écran d'attente, qui est le même geste.
+        guard surface == .picker || surface == .childResumeWaiting else { return }
+        guard store.childModeShouldResume else { return }
+
+        /*
+          TROIS DESTINATIONS, ET UN `switch` EXHAUSTIF.
+
+          Le compilateur tient la liste : ajouter un cas à
+          `ChildModeResumeDestination` sans décider de son écran ne compile pas.
+          C'est voulu — c'est en traduisant « échec » par « Qui joue ? » sans y
+          regarder que le défaut D4 est né.
+        */
+        let reprise = await store.resumeChildMode()
+        switch reprise.destination {
+        case .childMode:
+            guard let child = store.activeChild,
+                let enfant = makeChildStore(child, translations.translator.locale)
+            else {
+                // Le profil est bien relu mais la composition ne sait pas
+                // fabriquer son modèle (passerelle absente). On attend, on ne
+                // redescend pas : rien n'autorise à montrer la fratrie.
+                surface = .childResumeWaiting
+                return
+            }
+            // Le modèle AVANT la surface : `onChange(of: surface)` jette le
+            // modèle dès qu'on quitte le mode enfant, et l'ordre inverse le
+            // jetterait au moment même où on y entre.
+            childStore = enfant
+            rewardsStore = makeRewardsStore(child, translations.translator.locale)
+            surface = .childMode
+        case .waiting:
+            surface = .childResumeWaiting
+        case .picker:
+            // Plus rien à reprendre : soit personne ne jouait, soit la base a
+            // refusé le profil et le marqueur vient de tomber. « Qui joue ? »
+            // est alors l'écran juste, et c'est déjà celui qui est affiché.
+            surface = .picker
+        }
     }
 
     /// LE SEUL CHEMIN VERS L'ESPACE PARENT. Il regarde le drapeau, et le
@@ -300,6 +381,59 @@ struct ParentFlowView: View {
     /// minutes entre directement, les autres passent par la porte.
     private func openParentArea() {
         surface = store.parentIsUnlocked ? .parentArea : .pinGate(next: .parentArea)
+    }
+}
+
+/**
+ L'ÉCRAN D'ATTENTE DU MODE ENFANT (correction du défaut D4 de l'audit d'I4).
+
+ Il s'affiche quand la relecture du profil n'a pas abouti SANS que la base ait
+ rien refusé : délai dépassé, 503, un relais muet. L'enfant jouait il y a une
+ minute, personne n'a tapé le code, et le profil existe toujours — descendre à
+ « Qui joue ? » lui montrerait les prénoms de sa fratrie et le laisserait jouer
+ sous un autre profil (ADR 0076). On attend donc ici.
+
+ LE MOTIF EST CELUI D'I9, PAS UN NOUVEAU : le message est rendu par
+ `StatusMessage`, qui sait déjà distinguer une panne de réseau d'un refus et
+ porter le bouton « Réessayer » avec sa clé attendue. Rien n'est inventé, et
+ aucune clé nouvelle n'est demandée à Aïda pour cet écran.
+
+ PAS DE NOUVELLE TENTATIVE AUTOMATIQUE : c'est un geste, pas une boucle. Un
+ écran qui se relance seul devant un réseau coupé vide la batterie et n'apprend
+ rien à l'enfant.
+
+ Ce qu'il ne montre pas, et c'est voulu : aucun prénom, aucun niveau. Le profil
+ n'a justement pas pu être relu, et le Trousseau n'en garde que l'identifiant.
+ */
+struct ChildResumeWaitingView: View {
+    let errorKey: String
+    let translator: Translator
+    let scheme: ColorScheme
+    let isWorking: Bool
+    let retry: () -> Void
+    let openParentArea: () -> Void
+
+    var body: some View {
+        VStack(spacing: OverLearnSpace.stackMd) {
+            // `retry` nul pendant un appel en vol : deux appuis ne lancent pas
+            // deux lectures, et le bouton disparaît au lieu de mentir.
+            StatusMessage(
+                key: errorKey, tone: .error, translator: translator, scheme: scheme,
+                identifier: "message-erreur",
+                retry: isWorking ? nil : retry)
+
+            // LA SORTIE PASSE PAR LE CODE, et elle porte les mots que l'enfant
+            // lit déjà sur son accueil.
+            Button(action: openParentArea) {
+                Text(translator("child.home.exit"))
+            }
+            .buttonStyle(SecondaryButtonStyle(scheme: scheme))
+            .accessibilityIdentifier("bouton-sortir-du-mode-enfant")
+        }
+        .padding(OverLearnSpace.pageGutter)
+        .frame(maxWidth: OverLearnComponent.formMeasure)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .accessibilityIdentifier("ecran-attente-mode-enfant")
     }
 }
 

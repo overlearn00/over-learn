@@ -160,6 +160,11 @@
       "pourquoi": "Litteral 'error.generic' ecrit dans ErrorKeys.swift, verifie par la passe de forme."
     },
     {
+      "identifiant": "offline",
+      "produitPar": "OverlearnErrorKeys.offline",
+      "pourquoi": "Litteral 'error.offline' ecrit dans ErrorKeys.swift, vu par la passe de FORME. ELLE EXISTE EN BASE depuis le lot N2 (migration 20261210220000) et n'est donc PLUS une cle attendue : StatusMessage la demande avec le repli nomme par OverlearnErrorKeys.fallback, qui rend desormais la cle elle-meme, et le repli francais la porte. Employee par l'ecran d'attente du mode enfant (ChildResumeWaitingView, ADR 0083) quand le store n'a pose aucune cle - le cas d'un appel refuse parce qu'un autre etait en vol."
+    },
+    {
       "identifiant": "deletionErrorKey",
       "produitPar": "ParentStore.deletionErrorKey",
       "pourquoi": "Memes valeurs que errorKey, mais tenues a part pour que le refus de la suppression de compte s'affiche DANS la carte de la zone sensible et non en haut de l'ecran (defaut D5 de la recette du 2026-12-09). Le store ne lui affecte que des litteraux ('settings.delete.step1', 'settings.delete.keywordMismatch'), le retour de ParentPin.formatErrorKey, celui de PinOutcome.errorKey et la valeur deja posee dans errorKey : tous verifies la ou ils sont ecrits."

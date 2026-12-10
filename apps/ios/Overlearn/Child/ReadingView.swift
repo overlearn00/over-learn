@@ -452,10 +452,35 @@ struct ReadingView: View {
                 .disabled(reading.isWorking)
                 .accessibilityIdentifier("bouton-passer-aux-questions")
             }
+            /*
+              LA SORTIE DE LA LECTURE DIT CE QU'ELLE FAIT (défaut D1 de
+              `docs/ios/audit-i4.md`).
+
+              Ce bouton affichait `courses.title`, c'est-à-dire « Cours » : le
+              TITRE de l'onglet, et l'étiquette du bouton d'entrée sur
+              l'accueil. Au bout d'un texte, le grand bouton corail — celui que
+              la charte réserve à ce qui fait avancer — portait donc un nom de
+              rubrique, qui ne dit ni qu'on sort ni où l'on va. Et Aïda ne
+              pouvait renommer aucun des trois sans renommer les deux autres,
+              sans que rien dans l'administration le laisse deviner.
+
+              `common.back` est la clé que le WEB emploie au même endroit
+              (`components/reading-screen.tsx`, « l'action principale »), et
+              c'est aussi celle que l'en-tête de cet écran porte déjà. Les deux
+              clients disent donc le même mot sur le même contrôle, et la
+              barrière « lecture-parité » refuse qu'ils divergent à nouveau.
+
+              Une clé propre à cette sortie (par exemple
+              `reading.back.to.courses`, sur le modèle de
+              `reading.back.to.questions`) reste préférable à terme : elle
+              laisserait Aïda écrire « Revenir aux cours ». Elle se décide avec
+              elle et s'écrit en base d'abord — ce lot ne l'invente pas, et la
+              PR la propose.
+            */
             Button {
                 reading.closeReader()
             } label: {
-                Text(translator("courses.title"))
+                Text(translator("common.back"))
             }
             .buttonStyle(
                 reading.questionCount > 0
