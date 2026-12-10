@@ -169,6 +169,56 @@ final class DemoVideo: XCTestCase {
         }
     }
 
+    /**
+     ÉCARTER LA BOÎTE D'iOS, QUI N'EST PAS DANS NOTRE APPLICATION.
+
+     RELEVÉ LE 2026-12-10, SUR LA VIDÉO ELLE-MÊME. Après la connexion, iOS pose
+     « Enregistrer le mot de passe ? » par-dessus l'écran de consentement — le
+     champ de mot de passe déclare le remplissage automatique, et c'est voulu
+     (`SignInView` : « le gestionnaire de mots de passe a le droit de travailler
+     ici »). La boîte a avalé le tapotement de la seconde case, et l'écran a dit
+     ce qu'il devait dire : « Les deux cases doivent être cochées pour
+     continuer. » La marche, elle, attendait l'écran suivant.
+
+     Elle appartient à SpringBoard, pas à l'application : `app.buttons` ne la
+     voit pas. On la cherche donc là où elle est. « Plus tard » et non
+     « Enregistrer » : rien de ce compte éphémère ne doit survivre à la session,
+     pas même dans le Trousseau du simulateur.
+
+     Les libellés anglais sont là parce que la langue de l'appareil n'est pas
+     celle qu'on force dans l'application : un simulateur en anglais poserait la
+     même boîte dans sa langue.
+     */
+    private func ecarteLaBoiteDuSysteme(_ delai: TimeInterval = 4) {
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        for libelle in ["Plus tard", "Not Now", "Pas maintenant", "Later"] {
+            let bouton = springboard.buttons[libelle].firstMatch
+            if bouton.waitForExistence(timeout: delai) {
+                bouton.tap()
+                respire(0.8)
+                return
+            }
+        }
+    }
+
+    /**
+     COCHER, ET VÉRIFIER QUE C'EST COCHÉ.
+
+     Un `tap()` qui n'atteint pas sa cible ne dit rien : il réussit. Le seul
+     constat qui vaille est la VALEUR de l'interrupteur après le geste — « 1 »
+     quand il est mis. Trois essais, puis on laisse la marche échouer là où le
+     défaut est, et non trois écrans plus loin.
+     */
+    private func coche(_ interrupteur: XCUIElement, _ quoi: String) {
+        for _ in 0..<3 {
+            if (interrupteur.value as? String) == "1" { return }
+            interrupteur.tap()
+            respire(0.6)
+        }
+        XCTAssertEqual(
+            interrupteur.value as? String, "1", "la case « \(quoi) » ne se coche pas")
+    }
+
     private func tape(_ app: XCUIApplication, _ champ: XCUIElement, _ texte: String) {
         for _ in 0..<3 {
             champ.tap()
@@ -226,13 +276,16 @@ final class DemoVideo: XCTestCase {
         respire(1.2)
         element(app, "bouton-connexion").tap()
         respire(1.5)
+        // iOS propose d'enregistrer le mot de passe : la boîte se pose par
+        // -dessus l'écran suivant et mange le premier geste qu'on y fait.
+        ecarteLaBoiteDuSysteme()
 
         // ------------------------------------------------- 2. le consentement
         _ = attends(app, "ecran-consentement", 40)
         respire(3.5)
-        app.switches.element(boundBy: 0).tap()
+        coche(app.switches.element(boundBy: 0), "conditions générales")
         respire(0.9)
-        app.switches.element(boundBy: 1).tap()
+        coche(app.switches.element(boundBy: 1), "politique de confidentialité")
         respire(1.2)
         let consentement = element(app, "bouton-consentement")
         amene(app, consentement)
@@ -252,6 +305,9 @@ final class DemoVideo: XCTestCase {
         amene(app, enregistreLeCode)
         enregistreLeCode.tap()
         respire(1.2)
+        // Le code est tapé dans deux champs sécurisés : iOS peut proposer de
+        // l'enregistrer, lui aussi.
+        ecarteLaBoiteDuSysteme(2)
 
         // ------------------------------------------------- 4. le premier enfant
         //

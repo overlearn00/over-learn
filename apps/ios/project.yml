@@ -112,6 +112,29 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(OVERLEARN_BUNDLE_ID).uitests
         TEST_TARGET_NAME: Overlearn
+        # L'INFO.PLIST DU LANCEUR EST GÉNÉRÉ, parce qu'un lanceur SIGNÉ en
+        # exige un.
+        #
+        # Relevé le 2026-12-10 par la marche filmée, qui est le premier script
+        # du dépôt à compiler les tests AVEC signature :
+        #
+        #   error: Cannot code sign because the target does not have an
+        #   Info.plist file and one is not being generated automatically
+        #   (in target 'OverlearnUITests')
+        #
+        # Les scripts existants ne le voyaient pas : `ios-captures.sh` et
+        # `ios-parite.sh` passent `CODE_SIGNING_ALLOWED=NO`, ce qui leur va —
+        # leurs parcours tournent sur le FAUX client et ne touchent pas au
+        # Trousseau. Une marche qui se connecte VRAIMENT ne peut pas s'offrir
+        # cela : sans signature, chaque lecture du Trousseau rend `-34018` et
+        # l'application se croit déconnectée en permanence
+        # (`docs/ios/i2-seconde-recette.md`).
+        #
+        # `true` et non un fichier à écrire à la main : le lanceur n'a aucune
+        # clé d'`Info.plist` qui lui soit propre, et Xcode recommande lui-même
+        # la génération dans son message d'erreur. La cible de l'application,
+        # elle, garde son `INFOPLIST_FILE` — elle a des clés qui comptent.
+        GENERATE_INFOPLIST_FILE: true
 
 schemes:
   Overlearn:
