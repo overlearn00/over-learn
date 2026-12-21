@@ -26,6 +26,13 @@ La décision d'Ibrahima (plan design v2) : le projet Vercel et le projet
 Supabase actuels **deviennent la recette**. La production sera créée à part, et
 ne contiendra ni compte de test, ni contenu `is_demo`.
 
+**Au 2026-12-11, la production n'existe pas encore.** Le dépôt sait désormais
+la nommer — `.github/cibles.json`, dont le bloc `production` est vide, ce qui
+la rend non déployable — mais le projet Supabase, le projet Vercel et les
+environnements GitHub restent à créer. La marche à suivre, étape par étape,
+avec ce qu'on voit quand chacune a marché :
+[mise-en-production.md](mise-en-production.md).
+
 **La CLI Supabase appelle ce projet `production`, et ce n'est pas un
 désaccord avec ce qui précède.** Toute commande liée termine sa réponse par
 `"target":{...,"project_name":"over-learn","environment":"production"}`. C'est le
@@ -92,15 +99,18 @@ jour lue depuis un composant client, donc envoyée au navigateur.
 Deux fichiers dans `.github/workflows/` :
 
 - **`ci.yml`** — les barrières. Se déclenche sur chaque _pull request_, et est
-  appelé (`workflow_call`) par le workflow de recette. Trois jobs : `quality`
+  appelé (`workflow_call`) par le workflow de déploiement. Trois jobs : `quality`
   (tokens, textes en dur, format, lint, types, build), `database` (migrations
   sur une base jetable, `supabase db lint`, tests pgTAP, dérive des types et du
   repli français), `e2e` (parcours dans un vrai navigateur). Deux jobs de
   service l'encadrent : `changes`, qui décide ce que le changement touche, et
   `marqueur`, qui enregistre l'arbre vérifié quand les trois sont verts.
-- **`deploy.yml`** (« Recette ») — se déclenche sur `push` dans `main` :
-  `deja-verifie` → `ci` → `migrate` (`supabase db push` sur Paris) → `deploy`
-  (`vercel deploy --prod`). Chaque étape attend la précédente.
+- **`deploy.yml`** (« Déploiement ») — se déclenche sur `push` dans `main`, et
+  à la main pour la production : `cible` → `deja-verifie` → `ci` → `migrate`
+  (`supabase db push`) → `deploy` (`vercel deploy --prod`) → `fumee`. Chaque
+  étape attend la précédente. **Le job `cible` nomme l'environnement visé** —
+  toujours `recette` sur une fusion — et refuse de démarrer si la cible n'est
+  pas déclarée en entier dans `.github/cibles.json` (ADR 0089).
 
 **Pourquoi cet ordre, et pourquoi Vercel ne déploie plus tout seul.** Un
 déploiement Git part dès que `main` bouge ; la base, elle, n'avance que si
@@ -165,10 +175,10 @@ ressemble à rien à la relecture.
 
 > **Protection de branche.** `main` n'en a aucune aujourd'hui. Si elle arrive,
 > attention : les jobs d'un workflow appelé sont préfixés par le workflow
-> appelant (`Recette / ci / quality`, `… / ci / database`, `… / ci / e2e`) — mais
-> ces trois-là apparaissent `skipped` quand l'arbre est déjà vérifié, et une
-> vérification **requise** et sautée bloque la fusion. Exiger
-> `Recette / deja-verifie`, qui tourne toujours.
+> appelant (`Déploiement / ci / quality`, `… / ci / database`, `… / ci / e2e`) —
+> mais ces trois-là apparaissent `skipped` quand l'arbre est déjà vérifié, et
+> une vérification **requise** et sautée bloque la fusion. Exiger
+> `Déploiement / deja-verifie`, qui tourne toujours.
 
 ### Budget de minutes
 
@@ -309,25 +319,43 @@ Un déploiement refusé coûte désormais dix minutes, pas six heures.
 
 ### Les six secrets GitHub, pas à pas
 
-À créer **par Ibrahima**, dans
-`Settings → Secrets and variables → Actions → New repository secret` du dépôt
-`overlearn00/over-learn`. Les valeurs ne passent ni par cette conversation, ni
+À créer **par Ibrahima**. Les valeurs ne passent ni par cette conversation, ni
 par un fichier du dépôt : une fois collées dans GitHub, elles ne sont plus
 lisibles, même par leur auteur.
 
-| Secret                  | Où le prendre                                                                                                                                                                                    |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `SUPABASE_ACCESS_TOKEN` | <https://supabase.com/dashboard/account/tokens> → _Generate new token_, nommé `github-actions-recette`. Visible **une seule fois**.                                                              |
-| `SUPABASE_DB_PASSWORD`  | Mot de passe de la base du projet (celui donné à la création). Perdu : Project Settings → Database → _Reset database password_. Le réinitialiser **invalide les chaînes de connexion en cours**. |
-| `SUPABASE_PROJECT_REF`  | `rpqlcqtzoeqyaajoxlrz` — la référence du projet, lisible dans son URL. Pas un secret, mais rangée au même endroit que les autres.                                                                |
-| `VERCEL_TOKEN`          | <https://vercel.com/account/settings/tokens>, **connecté avec le compte `overlearn00@gmail.com`** (propriétaire du projet), portée _Over_Learn_, nommé `github-actions-recette`.                 |
-| `VERCEL_ORG_ID`         | Vercel → Team Settings → General → _Team ID_.                                                                                                                                                    |
-| `VERCEL_PROJECT_ID`     | Vercel → projet `over-learn` → Settings → General → _Project ID_.                                                                                                                                |
+**Depuis le lot P1 (2026-12-11), ils ne vivent pas tous au même endroit**, et
+la distinction n'est pas cosmétique. Trois désignent une **cible** et vivent
+dans l'**environnement GitHub** qui porte son nom
+(`Settings → Environments → <cible> → Environment secrets`) :
+`SUPABASE_PROJECT_REF`, `SUPABASE_DB_PASSWORD`, `VERCEL_PROJECT_ID`. Trois
+désignent un **compte** et restent au niveau du dépôt
+(`Settings → Secrets and variables → Actions`) : `SUPABASE_ACCESS_TOKEN`,
+`VERCEL_TOKEN`, `VERCEL_ORG_ID`.
+
+Un secret qui désigne une cible et qui vit au niveau du dépôt est une **cible
+cachée** : tout job le reçoit, quel que soit l'environnement qu'il prétend
+viser. C'est ainsi qu'un déploiement de production aurait migré la recette en
+s'annonçant production. `migrate` et `fumee` comparent donc la référence que
+leur rend l'environnement à celle que déclare `.github/cibles.json`, et
+s'arrêtent avant d'écrire si elles diffèrent —
+[ADR 0089](adr/0089-la-cible-du-deploiement-est-nommee-et-verifiee.md).
+
+La marche à suivre complète, dans l'ordre, et ce qu'on voit à chaque étape :
+[mise-en-production.md](mise-en-production.md).
+
+| Secret                  | Où le prendre                                                                                                                                                                                                                                              |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SUPABASE_ACCESS_TOKEN` | **Dépôt.** <https://supabase.com/dashboard/account/tokens> → _Generate new token_, nommé `github-actions-recette`. Visible **une seule fois**. Ce jeton porte le compte, donc les deux cibles.                                                             |
+| `SUPABASE_DB_PASSWORD`  | **Environnement de la cible.** Mot de passe de la base du projet (celui donné à la création). Perdu : Project Settings → Database → _Reset database password_. Le réinitialiser **invalide les chaînes de connexion en cours**.                            |
+| `SUPABASE_PROJECT_REF`  | **Environnement de la cible.** `rpqlcqtzoeqyaajoxlrz` pour la recette — la référence du projet, lisible dans son URL. Pas un secret : elle est aussi déclarée en clair dans `.github/cibles.json`, et c'est l'accord entre les deux que `migrate` vérifie. |
+| `VERCEL_TOKEN`          | **Dépôt.** <https://vercel.com/account/settings/tokens>, **connecté avec le compte `overlearn00@gmail.com`** (propriétaire du projet), portée _Over_Learn_, nommé `github-actions-recette`.                                                                |
+| `VERCEL_ORG_ID`         | **Dépôt.** Vercel → Team Settings → General → _Team ID_.                                                                                                                                                                                                   |
+| `VERCEL_PROJECT_ID`     | **Environnement de la cible.** Vercel → projet `over-learn` → Settings → General → _Project ID_. Le NOM du projet, lui, est déclaré dans `.github/cibles.json`, et `deploy` le compare.                                                                    |
 
 #### Aucun secret pour le test de fumée : le compte est éphémère
 
-Le job `fumee` de `Recette` joue deux parcours sur le site **réellement en
-ligne**, après le déploiement : supprimer un profil enfant, et enregistrer une
+Le job `fumee` de `Déploiement` joue deux parcours sur le site **réellement en
+ligne** de la cible, après le déploiement : supprimer un profil enfant, et enregistrer une
 préférence de lecture. Ce sont les deux gestes que les lots 1 à 3 ont déplacés
 en Postgres, et les deux qui sont restés cassés quatre fusions durant sans que
 rien ne devienne rouge (ADR 0060).
@@ -367,9 +395,10 @@ nettoyage.
 Un échec de `fumee` ne défait rien — la base est migrée et l'application est en
 ligne ; c'est une alarme, pas une barrière.
 
-Une fois les secrets de déploiement posés : onglet **Actions** → workflow **Recette** → _Run
-workflow_. Il doit passer les trois jobs de CI, afficher « Migrations à
-appliquer » (vide si tout est déjà en place), puis déployer.
+Une fois les secrets de déploiement posés : onglet **Actions** → workflow
+**Déploiement** → _Run workflow_ → cible **recette**. Il doit nommer sa cible,
+passer les trois jobs de CI, afficher « Migrations à appliquer » (vide si tout
+est déjà en place), puis déployer.
 
 **Si `migrate` échoue** sur l'authentification, le secret en cause est
 `SUPABASE_ACCESS_TOKEN` ou `SUPABASE_DB_PASSWORD` ; sur une migration, lire son

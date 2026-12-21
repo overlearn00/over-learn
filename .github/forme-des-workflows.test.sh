@@ -307,10 +307,118 @@ for fichier in "$ici"/workflows/*.yml; do
   fi
 done
 
+# =============================================================================
+# 7. LA CIBLE DE `deploy.yml` EST EXPLICITE, ET LA TABLE DIT LA MÊME CHOSE
+#
+# Le lot P1 a retiré de ce workflow toute désignation de cible écrite en dur :
+# le groupe de concurrence, l'adresse d'environnement, l'hôte de la fumée et
+# l'URL de base du test en découlent tous de `.github/cibles.json`. Trois
+# contrôles tiennent cette propriété, parce qu'une seule ligne recopiée la
+# défait sans que rien ne devienne rouge :
+#
+#   a. aucune ligne EXÉCUTÉE de `deploy.yml` ne nomme un hôte de cible — ni un
+#      `*.vercel.app`, ni un `<ref>.supabase.co` écrit en clair. Les
+#      commentaires, eux, ont le droit de parler de la recette : ils
+#      expliquent ;
+#   b. le groupe de concurrence et l'environnement de départ du job `cible`
+#      portent la MÊME expression. La concurrence est évaluée avant tout job,
+#      donc elle ne peut pas lire une sortie : les deux endroits recalculent la
+#      cible, et il faut qu'ils la calculent pareil. Deux expressions qui
+#      divergent, et une exécution de production prendrait le verrou de la
+#      recette ;
+#   c. la table et la liste de choix du `workflow_dispatch` déclarent les MÊMES
+#      cibles, chacune avec ses six clés et un environnement de départ nommé
+#      `<cible>-depart`. Une cible offerte au menu mais absente de la table
+#      s'arrêterait au démarrage ; l'inverse serait une cible déclarée que
+#      personne ne peut demander.
+# =============================================================================
+cible_floue=0
+deploiement="$ici/workflows/deploy.yml"
+table="$ici/cibles.json"
+
+echo 'Cible explicite dans deploy.yml'
+
+if [ ! -f "$table" ]; then
+  printf '  MANQUE   %s absente : plus rien ne dit où deploy.yml déploie\n' "$table"
+  cible_floue=1
+else
+  # (a) — les lignes de commentaire sont retirées avant la recherche.
+  en_dur="$(grep -vE '^[[:space:]]*#' "$deploiement" |
+    grep -nE '[a-z0-9-]+\.vercel\.app|[a-z]{15,}\.supabase\.co' || true)"
+  if [ -n "$en_dur" ]; then
+    printf '  EN DUR   deploy.yml nomme un hôte de cible hors commentaire :\n'
+    printf '    %s\n' "$en_dur"
+    cible_floue=1
+  else
+    printf '  ok   aucun hôte de cible écrit en dur hors commentaire\n'
+  fi
+
+  # (b) — la même expression aux deux endroits.
+  extraire() {
+    sed -n "$1" "$deploiement" | head -1 |
+      sed -e 's/.*\${{//' -e 's/}}.*//' -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//'
+  }
+  expr_concurrence="$(extraire '/^  group: deploiement-/p')"
+  expr_depart="$(extraire '/^    environment: \${{.*}}-depart$/p')"
+  if [ -z "$expr_concurrence" ] || [ -z "$expr_depart" ]; then
+    printf "  MANQUE   l'expression de cible est introuvable (concurrence « %s », départ « %s »)\n" \
+      "$expr_concurrence" "$expr_depart"
+    cible_floue=1
+  elif [ "$expr_concurrence" != "$expr_depart" ]; then
+    printf '  DIVERGE  le groupe de concurrence et l environnement de départ ne calculent pas la même cible :\n'
+    printf '    concurrence : %s\n' "$expr_concurrence"
+    printf '    départ      : %s\n' "$expr_depart"
+    cible_floue=1
+  else
+    printf '  ok   concurrence et environnement de départ calculent la même cible\n'
+  fi
+
+  # (c) — la table et le menu disent la même chose.
+  if ! command -v jq >/dev/null 2>&1; then
+    printf '  MANQUE   jq absent : la table des cibles ne peut pas être contrôlée\n'
+    cible_floue=1
+  elif ! jq -e . "$table" >/dev/null 2>&1; then
+    printf '  CASSÉE   %s n est pas du JSON valide\n' "$table"
+    cible_floue=1
+  else
+    declarees="$(jq -r 'keys[]' "$table" | sort | tr '\n' ' ')"
+    offertes="$(awk '
+      /^      cible:/ { dans = 1; next }
+      dans && /^        options:/ { liste = 1; next }
+      liste && /^          - / { sub(/^          - /, ""); print; next }
+      liste && !/^          / { liste = 0; dans = 0 }
+    ' "$deploiement" | sort | tr '\n' ' ')"
+    if [ "$declarees" != "$offertes" ]; then
+      printf '  ÉCART    la table déclare « %s » et le menu offre « %s »\n' "$declarees" "$offertes"
+      cible_floue=1
+    else
+      printf '  ok   la table et le menu déclarent les mêmes cibles (%s)\n' "$declarees"
+    fi
+
+    manquants="$(jq -r '
+      to_entries[]
+      | .key as $n
+      | .value as $v
+      | ( ["titre","url_web","projet_vercel","ref_supabase","environnement_de_depart","approbation_requise"]
+          - ($v | keys) ) as $absentes
+      | if ($absentes | length) > 0 then "\($n) : clés absentes \($absentes | join(", "))"
+        elif $v.environnement_de_depart != ($n + "-depart") then "\($n) : environnement_de_depart vaut \"\($v.environnement_de_depart)\" au lieu de \"\($n)-depart\""
+        else empty end' "$table")"
+    if [ -n "$manquants" ]; then
+      printf '  FORME    %s\n' "$manquants"
+      cible_floue=1
+    else
+      printf '  ok   chaque cible porte ses six clés et son environnement de départ\n'
+    fi
+  fi
+fi
+
 echo
-if [ "$echecs" -eq 0 ] && [ "$sans_garde" -eq 0 ] && [ "$sans_if" -eq 0 ]; then
-  echo 'Les deux workflows sont bien formés, ci.yml garde ses brouillons, et'
-  echo 'aucun job en aval ne compte sur `success()` pour décider à sa place.'
+if [ "$echecs" -eq 0 ] && [ "$sans_garde" -eq 0 ] && [ "$sans_if" -eq 0 ] &&
+  [ "$cible_floue" -eq 0 ]; then
+  echo 'Les workflows sont bien formés, ci.yml garde ses brouillons, aucun job en'
+  echo 'aval ne compte sur `success()` pour décider à sa place, et deploy.yml ne'
+  echo 'désigne aucune cible en dur.'
   exit 0
 fi
 if [ "$echecs" -gt 0 ]; then
@@ -319,6 +427,11 @@ fi
 if [ "$sans_garde" -gt 0 ]; then
   echo 'Un job sans garde de brouillon : il tournera sur chaque poussée, et'
   echo 'dépensera des minutes que le mode gratuit refuse de dépenser.'
+fi
+if [ "$cible_floue" -gt 0 ]; then
+  echo 'La cible de deploy.yml est redevenue implicite quelque part. Tant que'
+  echo "c'est le cas, un déploiement de production peut atterrir sur la base de"
+  echo 'recette en se disant production : lot P1, ADR 0089.'
 fi
 if [ "$sans_if" -gt 0 ]; then
   echo 'Un job en aval sans `if` explicite : un job sauté en amont le sautera'
