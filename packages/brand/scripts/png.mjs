@@ -57,8 +57,15 @@ const pred = (a, b, c) => {
   return pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
 };
 
-/** Réécrit un PNG RGBA 8 bits en PNG RVB 8 bits, sans canal alpha. */
-export function sansCanalAlpha(png) {
+/**
+ * LES PIXELS D'UN PNG, DÉFILTRÉS — la moitié de travail que les deux
+ * conversions ci-dessous partagent.
+ *
+ * Extraite de `sansCanalAlpha` le jour où `avecCanalAlpha` a dû faire le
+ * chemin inverse : deux boucles de défiltrage dans le même fichier, c'est une
+ * seule qui se corrige et l'autre qui garde le défaut.
+ */
+function pixelsDe(png, typeAttendu, parPixel) {
   let entete = null;
   const donnees = [];
   for (const m of morceaux(png)) {
@@ -71,19 +78,14 @@ export function sansCanalAlpha(png) {
   const profondeur = entete[8];
   const typeCouleur = entete[9];
   const entrelacement = entete[12];
-  // Chromium rend DÉJÀ du RVB quand la page est entièrement opaque : il n'y a
-  // alors rien à réécrire, et le refaire ne ferait que recompresser. Le
-  // contrôle reste utile — il dit que le fichier est bien sans alpha.
-  if (profondeur === 8 && typeCouleur === 2 && entrelacement === 0) return png;
-  if (profondeur !== 8 || typeCouleur !== 6 || entrelacement !== 0) {
+  if (profondeur !== 8 || typeCouleur !== typeAttendu || entrelacement !== 0) {
     throw new Error(
-      `PNG attendu en RGBA 8 bits non entrelacé, reçu profondeur ${profondeur}, ` +
-        `type ${typeCouleur}, entrelacement ${entrelacement}.`,
+      `PNG attendu en 8 bits type ${typeAttendu} non entrelacé, reçu profondeur ` +
+        `${profondeur}, type ${typeCouleur}, entrelacement ${entrelacement}.`,
     );
   }
 
   const brut = inflateSync(Buffer.concat(donnees));
-  const parPixel = 4;
   const ligne = largeur * parPixel;
   const pixels = Buffer.alloc(hauteur * ligne);
   let lu = 0;
@@ -113,6 +115,34 @@ export function sansCanalAlpha(png) {
     }
     lu += ligne;
   }
+  return { entete, largeur, hauteur, pixels, ligne };
+}
+
+/** Réassemble un PNG à partir de pixels bruts, en filtre « aucun ». */
+function reassembler(entete, nouveauType, hauteur, sortieLigne, ecrireLigne) {
+  const sortie = Buffer.alloc(hauteur * (sortieLigne + 1));
+  for (let y = 0; y < hauteur; y++) {
+    sortie[y * (sortieLigne + 1)] = 0; // filtre « aucun »
+    ecrireLigne(sortie, y, y * (sortieLigne + 1) + 1);
+  }
+  const nouvelEntete = Buffer.from(entete);
+  nouvelEntete[9] = nouveauType;
+  return Buffer.concat([
+    SIGNATURE,
+    morceau('IHDR', nouvelEntete),
+    morceau('IDAT', deflateSync(sortie, { level: 9 })),
+    morceau('IEND', Buffer.alloc(0)),
+  ]);
+}
+
+/** Réécrit un PNG RGBA 8 bits en PNG RVB 8 bits, sans canal alpha. */
+export function sansCanalAlpha(png) {
+  // Chromium rend DÉJÀ du RVB quand la page est entièrement opaque : il n'y a
+  // alors rien à réécrire, et le refaire ne ferait que recompresser. Le
+  // contrôle reste utile — il dit que le fichier est bien sans alpha.
+  if (typeDeCouleur(png) === 2) return png;
+
+  const { entete, largeur, hauteur, pixels, ligne } = pixelsDe(png, 6, 4);
 
   // Un canal alpha partiel deviendrait une couleur fausse une fois retiré : on
   // refuse plutôt que d'aplatir en silence sur un fond qu'on aurait choisi seul.
@@ -122,27 +152,45 @@ export function sansCanalAlpha(png) {
     }
   }
 
-  const sortieLigne = largeur * 3;
-  const sortie = Buffer.alloc(hauteur * (sortieLigne + 1));
-  for (let y = 0; y < hauteur; y++) {
-    sortie[y * (sortieLigne + 1)] = 0; // filtre « aucun »
+  return reassembler(entete, 2, hauteur, largeur * 3, (sortie, y, debut) => {
     for (let x = 0; x < largeur; x++) {
       const de = y * ligne + x * 4;
-      const vers = y * (sortieLigne + 1) + 1 + x * 3;
+      const vers = debut + x * 3;
       sortie[vers] = pixels[de];
       sortie[vers + 1] = pixels[de + 1];
       sortie[vers + 2] = pixels[de + 2];
     }
-  }
+  });
+}
 
-  const nouvelEntete = Buffer.from(entete);
-  nouvelEntete[9] = 2; // RVB, sans alpha
-  return Buffer.concat([
-    SIGNATURE,
-    morceau('IHDR', nouvelEntete),
-    morceau('IDAT', deflateSync(sortie, { level: 9 })),
-    morceau('IEND', Buffer.alloc(0)),
-  ]);
+/**
+ * Réécrit un PNG RVB 8 bits en PNG RGBA 8 bits, canal alpha opaque partout.
+ *
+ * POURQUOI ON AJOUTE UN CANAL QUI NE SERT À RIEN. Parce que Google l'exige
+ * pour l'icône d'une fiche Play : « 32-bit PNG (with alpha) » (page d'aide
+ * 9866151, consultée le 2026-12-22) — là où Apple REFUSE le même canal sur la
+ * sienne. Chromium, lui, rend du RVB dès que la page est opaque, ce que notre
+ * tuile est toujours. Sans cette fonction, l'icône Play sortirait en 24 bits :
+ * un fichier que Play accepte peut-être, contre une exigence écrite qui dit
+ * non. On rend ce que la page demande, et on le vérifie.
+ *
+ * L'image ne change pas d'un pixel : l'alpha vaut 255 partout.
+ */
+export function avecCanalAlpha(png) {
+  if (typeDeCouleur(png) === 6) return png;
+
+  const { entete, largeur, hauteur, pixels, ligne } = pixelsDe(png, 2, 3);
+
+  return reassembler(entete, 6, hauteur, largeur * 4, (sortie, y, debut) => {
+    for (let x = 0; x < largeur; x++) {
+      const de = y * ligne + x * 3;
+      const vers = debut + x * 4;
+      sortie[vers] = pixels[de];
+      sortie[vers + 1] = pixels[de + 1];
+      sortie[vers + 2] = pixels[de + 2];
+      sortie[vers + 3] = 0xff;
+    }
+  });
 }
 
 /** Le type de couleur d'un PNG (2 = RVB, 6 = RGBA) — pour le vérifier, pas le supposer. */
