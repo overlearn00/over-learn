@@ -1,17 +1,20 @@
 {
+  "_avertissement": "UNE SEULE BASE. Les cibles « recette » et « production » portent la MÊME ref_supabase et le MÊME projet Vercel : ce sont deux noms, un seul projet, une seule base de données, un seul site. Décision d'Ibrahima du 2026-12-22 (ADR 0091), prise en connaissance de cause : pas de second projet tant que le produit n'est pas rentable. Conséquence directe, à ne jamais oublier en lisant ce fichier : TOUTE FUSION DANS main APPLIQUE SES MIGRATIONS ET DÉPLOIE SON CODE CHEZ LES FAMILLES. Le champ base_partagee_avec de chaque cible le redit, et .github/forme-des-workflows.test.sh le vérifie.",
   "recette": {
     "titre": "Recette",
     "url_web": "https://over-learn.vercel.app",
     "projet_vercel": "over-learn",
     "ref_supabase": "rpqlcqtzoeqyaajoxlrz",
+    "base_partagee_avec": ["production"],
     "environnement_de_depart": "recette-depart",
     "approbation_requise": false
   },
   "production": {
     "titre": "Production",
-    "url_web": "",
-    "projet_vercel": "",
-    "ref_supabase": "",
+    "url_web": "https://over-learn.vercel.app",
+    "projet_vercel": "over-learn",
+    "ref_supabase": "rpqlcqtzoeqyaajoxlrz",
+    "base_partagee_avec": ["recette"],
     "environnement_de_depart": "production-depart",
     "approbation_requise": true
   }

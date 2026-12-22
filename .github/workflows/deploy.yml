@@ -93,23 +93,35 @@ permissions:
 # en retard — précisément l'incident du 2026-11-06 que l'ADR 0040 répare. Deux
 # fusions rapprochées font donc la queue, dans l'ordre.
 #
-# LE GROUPE DÉCOULE DE LA CIBLE, et c'est la correction du lot P1. Il valait
-# la chaîne fixe `recette` : une exécution visant la production aurait fait la
-# queue derrière les déploiements de recette, et surtout elle aurait partagé
-# leur verrou — deux cibles différentes, un seul couloir.
+# LE GROUPE DÉCOULE DE LA BASE VISÉE, PAS DU NOM DE LA CIBLE (lot P2).
 #
-# Le préfixe `deploiement-` garde la propriété qu'avait la chaîne fixe : aucune
-# clé d'un autre workflow ne peut la valoir (celles de `ci.yml` commencent par
-# `ci-pr-` ou `ci-appel-`). Deux exécutions vers la MÊME cible se partagent
-# toujours le même groupe, et font donc la queue, dans l'ordre.
+# Le lot P1 l'avait fait découler du NOM de la cible, et c'était juste tant que
+# deux noms voulaient dire deux bases. Depuis le 2026-12-22 (ADR 0091), les
+# deux cibles de `.github/cibles.json` portent la MÊME `ref_supabase` : un
+# groupe par nom ouvrirait DEUX couloirs vers UNE SEULE base, et deux
+# exécutions — une fusion dans `main` et une mise en production demandée à la
+# main — pourraient appliquer leurs migrations EN MÊME TEMPS sur la base des
+# familles. Deux `supabase db push` concurrents sur la même base, c'est
+# l'historique de migrations en course avec lui-même.
 #
-# L'expression ne peut pas lire `needs` ici — la concurrence est évaluée avant
-# tout job. Elle lit donc l'événement, exactement comme le job `cible` : sur
-# autre chose qu'un `workflow_dispatch`, la cible est la recette, et rien ne
-# peut la changer. `.github/forme-des-workflows.test.sh` vérifie que les deux
-# expressions restent identiques.
+# Donc : UNE SEULE BASE, UN SEUL COULOIR, et le groupe est une CONSTANTE. Le
+# nom n'est pas « recette » ni « production » justement parce qu'il ne désigne
+# ni l'une ni l'autre : il désigne la base que les deux partagent.
+#
+# L'expression ne peut pas lire `needs` ni le contenu d'un fichier — la
+# concurrence est évaluée avant tout job. Elle ne peut donc pas calculer la
+# base elle-même : c'est `.github/forme-des-workflows.test.sh` qui tient
+# l'accord, et il le tient DANS LES DEUX SENS. Tant que deux cibles partagent
+# une base, il EXIGE que ce groupe soit une constante ; le jour où chaque cible
+# aura sa propre base, il exigera au contraire qu'il redevienne l'expression du
+# lot P1, identique à celle de l'environnement de départ. Une ligne à changer,
+# et le test dira laquelle.
+#
+# Le préfixe `deploiement-` garde la propriété qu'avait la chaîne fixe du
+# départ : aucune clé d'un autre workflow ne peut la valoir (celles de `ci.yml`
+# commencent par `ci-pr-` ou `ci-appel-`).
 concurrency:
-  group: deploiement-${{ github.event_name == 'workflow_dispatch' && github.event.inputs.cible || 'recette' }}
+  group: deploiement-base-unique
   cancel-in-progress: false
 
 jobs:
@@ -152,9 +164,13 @@ jobs:
   cible:
     runs-on: ubuntu-latest
     # L'expression ne peut pas lire une sortie de ce job : c'est le job
-    # lui-même. Elle lit donc l'événement, comme la clé `concurrency`, et
-    # `.github/forme-des-workflows.test.sh` vérifie que les deux restent
-    # identiques. Sur un `push`, c'est `recette-depart`, qui ne protège rien.
+    # lui-même. Elle lit donc l'événement, comme le faisait la clé
+    # `concurrency` jusqu'au lot P2. Les deux ne disent plus la même chose, et
+    # c'est voulu : l'APPROBATION se demande par CIBLE — « recette » et
+    # « production » sont deux décisions, même quand elles visent une seule
+    # base —, tandis que le VERROU se prend par BASE. Un nom par décision, un
+    # couloir par base ; `.github/forme-des-workflows.test.sh` tient les deux.
+    # Sur un `push`, c'est `recette-depart`, qui ne protège rien.
     environment: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.cible || 'recette' }}-depart
     outputs:
       nom: ${{ steps.lire.outputs.nom }}
