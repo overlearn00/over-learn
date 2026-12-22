@@ -9,6 +9,104 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
 
 ## En cours
 
+### 2026-12-22 — les deux fiches de magasin, et la cible de déploiement
+
+Quatre lots fusionnés depuis la vidéo pour Aïda — N5, O4, P1 et A7 — avec les
+deux briefs qui les ont commandés (PR #111 et #113). Aucun n'a été cru sur
+parole : chaque barrière nouvelle a été mise en échec avant d'être acceptée.
+
+- [x] **Un niveau scolaire se ferme sans migration ni déploiement** (PR #112,
+      lot N5). L'écran d'administration liste les douze niveaux avec le contenu
+      publié à chacun et le nombre d'enfants inscrits — un nombre, jamais un
+      prénom. Fermer un niveau le retire des nouveaux profils sans déplacer
+      l'enfant qui y est déjà : il garde le sien, avec la mention « Ce niveau
+      n'est plus proposé aux nouveaux profils ». Le lot a dévié de son brief sur
+      un point, et il avait raison : il a rebâti `content_coverage()` avec
+      `p_include_closed`, sans quoi un niveau fermé disparaît de la grille de
+      couverture et personne ne peut plus voir s'il mérite d'être rouvert.
+      La dent du lot a été montrée : élargir la politique RLS au rôle `tutor`
+      fait rougir `database` seule, les cinq autres contrôles restant verts
+      (`e36dbe6`, révoqué par `9536bbd`).
+
+- [x] **L'icône iOS est posée dans le binaire** (PR #114, lot O4). Copie
+      identique octet pour octet à la source de marque, 1024 × 1024 sans canal
+      alpha. `xcrun actool` a été joué à la main : le plist partiel porte bien
+      `CFBundleIconName` et engendre les variantes iPhone et iPad depuis
+      l'unique 1024. La barrière a été falsifiée deux fois — un octet changé
+      dans la copie, puis le `pbxproj` remis à vide — et elle a refusé les deux
+      fois.
+
+- [x] **Le déploiement sait vers quelle cible il écrit** (PR #115, lot P1).
+      Le danger n'était pas « on ne sait pas déployer en production », mais que
+      la cible soit implicite : six secrets au niveau du dépôt et un seul
+      environnement `recette` suffisaient à ce qu'un travail nommé
+      « production » écrive dans Recette en s'annonçant comme la production.
+      `.github/cibles.json` déclare désormais les cibles, et le déploiement en
+      tire son groupe de concurrence et l'hôte de sa fumée. Le test du garde a
+      été rejoué ici : onze cas, onze refus — dont un que l'ancien contrôle
+      **acceptait**, `rpqlcqtzoeqyaajoxlrz.supabase.co.exemple-pirate.net`. Un
+      hôte pirate suffixé passait avant ce lot.
+
+- [x] **Le dépôt sur Google Play est préparé** (PR #116, lot A7).
+      `docs/android/depot-play.md` est le jumeau du document Apple :
+      Sécurité des données question par question, politique Familles
+      confrontée ligne à ligne, IARC, signature, mode d'emploi en huit étapes.
+      `docs/fiches-magasins.md` porte les textes des deux fiches en deux jeux —
+      celui d'aujourd'hui n'annonce que les niveaux réellement servis, parce
+      qu'une fiche qui promet « du CP à la Terminale » avec un seul niveau
+      rempli est un motif de rejet 2.1 chez Apple et un mensonge à une famille.
+      Huit captures 1080 × 2400 en RVB sans alpha, mesurées depuis les objets
+      git avec `file` plutôt qu'avec la barrière qui les a produites.
+
+- [x] **Deux erreurs rattrapées par le passage réel, pas par la lecture**
+      (lot A7). Google plafonne à **huit** captures de téléphone, quand le
+      parcours en produit neuf — le document l'ignorait avant d'avoir essayé.
+      Et le parcours dépose ses clichés d'échec dans le dossier de vitrine :
+      l'un s'appelait `a7-store-echec-licence-atkinsonhyperlegible.png` et
+      serait parti chez Google. La barrière refuse maintenant toute image du
+      dossier qui ne s'appelle pas `fiche-N`. Le script de recette n'a pas été
+      touché : un cliché d'échec doit continuer d'être pris.
+
+- [x] **Les textes légaux ne bloquent plus rien.** Vérifié en ligne :
+      `/mentions/cgu` et `/mentions/confidentialite` sont publiés et lisibles
+      sans compte, version `cgu-2026-01` et `confidentialite-2026-01`.
+
+- [ ] **Le parcours de recette Android échoue sur l'écran des licences.**
+      « L'écran des licences n'affiche pas le texte de "atkinsonhyperlegible" »
+      (`scripts/recette-android.sh:2746-2749`), après treize minutes de
+      défilement ; `fraunces` et `lexend` sont trouvées. Conséquence : l'étape
+      qui retire le canal alpha est conditionnée au succès, donc **sautée**, et
+      tout passage du workflow de captures finit rouge quel que soit le lot.
+      Sans rapport avec A7. Demande son lot.
+
+- [ ] **Le `versionCode` Android est tapé à la main** (`versionCode = 1`,
+      `apps/android/app/build.gradle.kts:65`), quand iOS calcule le sien par
+      `git rev-list --count HEAD`. Le deuxième téléversement sera refusé, après
+      les minutes d'envoi. Un script d'archive Android réglerait ce point et la
+      fabrication du bundle d'un coup.
+
+- [ ] **Le projet Supabase de production n'existe pas.** La cible `production`
+      de `.github/cibles.json` a ses trois champs vides et le dépôt n'a que les
+      environnements `recette` et `recette-depart`. **Aucun binaire ne doit
+      partir vers un magasin tant que l'application parle à Recette** : les
+      données des premières familles atterriraient dans la base que les tests
+      écrivent et effacent. Procédure : `docs/mise-en-production.md`.
+      Ibrahima a choisi le plan gratuit pour commencer — un projet gratuit se
+      met en pause après une semaine sans activité, ce que le document dit.
+
+- [ ] **Quatre décisions restent au clavier d'Ibrahima** (ADR 0054) : le
+      Team ID de signature, le compte de démonstration pour la revue d'Apple,
+      le questionnaire de classification par âge, et la relecture juriste.
+      Recommandation enregistrée pour la catégorie : Éducation, 4+, hors
+      « Kids », parce que la tranche d'âge imposée par « Kids » exclurait les
+      lycéens.
+
+- [ ] **Une décision pour Aïda** : la capture de lecture montre
+      « Démo — Lire une moyenne », le catalogue de Recette étant ce qui est
+      photographié. Rien ne l'interdit chez Google, mais le mot « Démo » sur
+      une vitrine se tranche — publier une ressource au titre définitif avant
+      de reprendre les captures, ou l'assumer.
+
 ### Nuit du 2026-12-10, fin — la vidéo pour Aïda, et trois lignes de ce fichier qui mentaient
 
 - [x] **Un film muet de 4 min 01 traverse l'app iOS** (PR #109, lot V1). Dix
