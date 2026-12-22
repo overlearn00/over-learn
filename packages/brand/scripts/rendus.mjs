@@ -20,7 +20,7 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { chromium } from 'playwright';
-import { ico, sansCanalAlpha, typeDeCouleur } from './png.mjs';
+import { avecCanalAlpha, ico, sansCanalAlpha, typeDeCouleur } from './png.mjs';
 import { couleursDuLogo, palette } from '../couleurs.mjs';
 
 const RACINE = path.resolve(import.meta.dirname, '..', '..', '..');
@@ -96,12 +96,54 @@ function ecrire(chemin, contenu) {
   ecrits.push(`${path.relative(RACINE, chemin)} (${(contenu.length / 1024).toFixed(1)} Ko)`);
 }
 
+/* ------------------------------------------- ce dont les deux sections vivent */
+
+/**
+ * LES COULEURS VIENNENT DES MÊMES TOKENS QUE LE LOGO, pour les livrables comme
+ * pour les preuves. Une planche rendue sur un gris inventé mentirait sur le
+ * fond réel du produit — et un graphique de présentation posé sur une couleur
+ * inventée mentirait à un magasin, ce qui est pire.
+ */
+const P = { light: palette('light'), dark: palette('dark') };
+
+const LOGO_CLAIR = 'packages/brand/generated/logo.svg';
+const LOGO_SOMBRE = 'packages/brand/generated/logo-sombre.svg';
+const TUILE = 'packages/brand/generated/icone.svg';
+const FAVICON = 'apps/web/public/favicon.svg';
+
 /* ---------------------------------------------------------------- livrables */
 
 // iOS : 1024 × 1024, OPAQUE, sans canal alpha, sans angles arrondis.
 const ios = sansCanalAlpha(await rendre(svgA('packages/brand/generated/icone.svg', 1024), 1024));
 if (typeDeCouleur(ios) !== 2) throw new Error('L’icône iOS porte encore un canal alpha.');
 ecrire(path.join(GENERE, 'ios/AppIcon-1024.png'), ios);
+
+/**
+ * GOOGLE PLAY — L'ICÔNE DE LA FICHE, 512 × 512.
+ *
+ * Ce n'est PAS l'icône de lancement : celle-là est adaptative, vit en trois
+ * couches XML sous `generated/android/`, et c'est le téléphone qui la masque.
+ * Celle-ci est l'image que la fiche du magasin montre, et Google la veut
+ * plate, carrée et rendue d'avance — il n'y a pas de masque à appliquer, donc
+ * c'est la TUILE qu'on envoie, fond compris, exactement comme pour iOS.
+ *
+ * Google exige « 32-bit PNG (with alpha) », au contraire d'Apple qui le
+ * REFUSE : on ne passe donc pas par `sansCanalAlpha` ici, et le canal est
+ * vérifié présent plutôt que supposé. La tuile est opaque de toute façon —
+ * le canal existe, il vaut 255 partout.
+ */
+const play = avecCanalAlpha(await rendre(svgA(TUILE, 512), 512));
+if (typeDeCouleur(play) !== 6) {
+  throw new Error(
+    'L’icône Play doit être un PNG 32 bits (type couleur 6) : Google refuse le reste.',
+  );
+}
+if (play.length > 1024 * 1024) {
+  throw new Error(
+    `L’icône Play pèse ${(play.length / 1024).toFixed(0)} Ko : Google plafonne à 1024 Ko.`,
+  );
+}
+ecrire(path.join(GENERE, 'play/icone-512.png'), play);
 
 // Web : tuiles opaques pour l'écran d'accueil, favicon en plusieurs tailles.
 for (const [nom, cote] of [
@@ -125,14 +167,92 @@ for (const taille of tailles) {
 }
 ecrire(path.join(PUBLIC_WEB, 'favicon.ico'), ico(vignettes));
 
-/* ------------------------------------------------------------------ preuves */
+/**
+ * GOOGLE PLAY — LE GRAPHIQUE DE PRÉSENTATION, 1024 × 500.
+ *
+ * Google l'exige pour publier une fiche : « You must provide a feature graphic
+ * to publish your store listing » (page d'aide 9866151, consultée le
+ * 2026-12-22). Il n'a pas d'équivalent côté Apple, et c'est la seule pièce de
+ * la vitrine qui ne soit ni une icône ni une capture — donc la seule qu'on
+ * pourrait être tenté de dessiner à la main. Elle est engendrée, comme le
+ * reste.
+ *
+ * CE QU'IL NE PORTE PAS, ET POURQUOI :
+ *  - pas de cadre de téléphone, pas de badge de magasin, pas de capture
+ *    d'écran miniature — les trois sont « highly recommended against » par la
+ *    même page ;
+ *  - pas de blanc pur, pas de noir, pas de gris foncé — même page. Le fond est
+ *    l'indigo de la charte (`surface.inverse`), qui n'est aucun des trois ;
+ *  - aucune promesse de niveau ni de résultat scolaire. Le texte de la fiche
+ *    se discute dans `docs/fiches-magasins.md` ; cette image n'en avance rien.
+ *
+ * LA BULLE EST EN COULEUR ICI, et ce n'est pas une entorse à l'ADR 0085 : cet
+ * ADR réserve le symbole monochrome à l'INTERFACE, là où un bouton corail lui
+ * disputerait l'œil. Une vitrine de magasin n'a pas de bouton — c'est
+ * exactement le cas que l'ADR nomme (« favicon, icônes d'application,
+ * documents »).
+ *
+ * LA LIGNE SOUS LE NOM EST UNE PROPOSITION, PAS UNE DÉCISION. Aïda et Ibrahima
+ * la tranchent ; la changer, c'est changer `BASELINE` ci-dessous et relancer
+ * `pnpm --filter @over-learn/brand rendus`.
+ */
+const BASELINE = 'Lire, comprendre, s’entraîner.';
+
+// LES DEUX POLICES SONT EMBARQUÉES EN BASE64, et pas appelées par leur nom.
+// Chromium ne connaît ni Fraunces ni Lexend : sans `@font-face`, il rendrait
+// la phrase dans une police système, et le graphique de présentation du
+// magasin serait la seule pièce de la marque à ne pas porter sa typographie.
+// Les fichiers sont ceux du site (`apps/web/app/fonts/`), auto-hébergés :
+// aucun CDN, rien qui parte chez un tiers (règle du projet).
+const police64 = (fichier) =>
+  readFileSync(path.join(RACINE, 'apps/web/app/fonts', fichier)).toString('base64');
+
+const FACES = `
+  @font-face { font-family: 'Fraunces'; font-weight: 400 700;
+    src: url(data:font/woff2;base64,${police64('fraunces-400-700-latin.woff2')}) format('woff2'); }
+  @font-face { font-family: 'Lexend'; font-weight: 400 700;
+    src: url(data:font/woff2;base64,${police64('lexend-400-700-latin.woff2')}) format('woff2'); }
+`;
 
 /**
- * LES COULEURS DES PAGES DE PREUVE viennent des mêmes tokens que le logo.
- * Une planche rendue sur un gris inventé mentirait sur le fond réel du produit
- * — et le brief demande précisément de voir le logo sur le papier chaud.
+ * LA MARGE DE 88 PX N'EST PAS DU GOÛT : Google recadre ce graphique selon la
+ * surface où il l'affiche (« keep key elements away from cutoff zones », même
+ * page d'aide). Tout ce qui compte tient donc dans le rectangle intérieur, et
+ * les bords ne portent que du fond.
  */
-const P = { light: palette('light'), dark: palette('dark') };
+const presentation = `
+<style>${FACES}</style>
+<div style="width:1024px;height:500px;box-sizing:border-box;padding:88px;
+            background:${P.light['surface.inverse']};
+            display:flex;align-items:center;gap:56px">
+  <div style="flex:0 0 auto;width:232px;height:232px;display:flex;align-items:center;justify-content:center">
+    ${svgA(TUILE, 232)}
+  </div>
+  <div style="flex:1 1 auto;min-width:0">
+    <div style="font:700 72px/1.1 'Fraunces',serif;color:${P.light['text.on-inverse']};
+                letter-spacing:-0.5px">Over’learn</div>
+    <div style="margin-top:18px;font:400 30px/1.6 'Lexend',sans-serif;
+                color:${P.light['text.on-inverse']};opacity:.88">${BASELINE}</div>
+  </div>
+</div>`;
+
+// 24 BITS, SANS CANAL ALPHA : « JPEG or 24-bit PNG (no alpha) » exige l'inverse
+// de l'icône juste au-dessus. Les deux contraintes de Google se contredisent
+// d'un fichier à l'autre, et c'est précisément pourquoi chacune est vérifiée
+// ici plutôt que relue sur la page d'aide le soir du dépôt.
+const vitrine = sansCanalAlpha(
+  await rendre(presentation, 1024, {
+    fond: P.light['surface.inverse'],
+    hauteur: 500,
+  }),
+);
+if (typeDeCouleur(vitrine) !== 2) {
+  throw new Error('Le graphique de présentation porte encore un canal alpha : Google le refuse.');
+}
+ecrire(path.join(GENERE, 'play/graphique-de-presentation.png'), vitrine);
+
+/* ------------------------------------------------------------------ preuves */
+
 const police = 'ui-sans-serif,system-ui,sans-serif';
 
 const titre = (texte, encre, taille = 19) =>
@@ -166,11 +286,6 @@ function bande(entete, lignes, fond) {
     <div style="display:flex;gap:0;align-items:flex-end;margin-top:14px">${lignes}</div>
   </section>`;
 }
-
-const LOGO_CLAIR = 'packages/brand/generated/logo.svg';
-const LOGO_SOMBRE = 'packages/brand/generated/logo-sombre.svg';
-const TUILE = 'packages/brand/generated/icone.svg';
-const FAVICON = 'apps/web/public/favicon.svg';
 
 const planche = `
 <div style="width:1180px;font-family:${police}">
