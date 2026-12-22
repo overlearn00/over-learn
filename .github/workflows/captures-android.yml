@@ -31,7 +31,11 @@ on:
         # #81 (lot M, l'avatar sur les cartes). Pour ces deux-là, il faut
         # dispatcher ce workflow AVEC LA RÉF DE LA BRANCHE — qui doit donc
         # porter ce fichier, c'est-à-dire avoir été rebasée sur `main`.
-        options: [a2, a3a, a3b, a4, a5, a6, c1, l, m]
+        # `a7-store` N'EST PAS UN LOT DE RECETTE : c'est la VITRINE du magasin.
+        # Il emprunte le même parcours et photographie cinq écrans sous les
+        # noms de leurs jumelles d'iOS, puis l'étape « Rendre les captures
+        # acceptables par Google » leur retire leur canal alpha.
+        options: [a2, a3a, a3b, a4, a5, a6, a7-store, c1, l, m]
       trace:
         description: "Tracer où le script frappe (journal seulement, jamais dans l'artefact)"
         type: boolean
@@ -359,6 +363,24 @@ jobs:
           OVERLEARN_LOT: ${{ env.LOT }}
           OVERLEARN_TRACE: ${{ inputs.trace && '1' || '' }}
         run: bash scripts/recette-android.sh
+
+      # LES CAPTURES DE VITRINE SORTENT PRÊTES À ÊTRE TÉLÉVERSÉES, PAS À RETOUCHER.
+      #
+      # `adb exec-out screencap -p` rend du PNG RGBA. Google refuse l'alpha sur
+      # une capture de fiche (« JPEG or 24-bit PNG (no alpha) », page d'aide
+      # 9866151). Sans cette étape, l'artefact contiendrait des images justes à
+      # l'œil et refusées au téléversement — et la découverte se ferait devant
+      # le formulaire, un soir, sans que rien n'explique pourquoi.
+      #
+      # ELLE NE TOURNE QUE POUR CE LOT, et seulement si la recette a réussi :
+      # un dossier vide ferait échouer le script, et l'étape suivante doit
+      # pouvoir dire elle-même qu'il n'y a rien à publier.
+      - name: Rendre les captures acceptables par Google
+        if: success() && env.LOT == 'a7-store'
+        run: |
+          set -euo pipefail
+          node scripts/play-captures.mjs
+          node scripts/check-play-vitrine.mjs
 
       # AUCUNE CLÉ NE SORT DANS L'ARTEFACT, ET ON LE VÉRIFIE AU LIEU DE LE DIRE.
       #

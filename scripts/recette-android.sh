@@ -1901,6 +1901,10 @@ echo '  profil créé, et « Qui joue ? » s'"'"'ouvre.'
 
 echo 'Qui joue ?…'
 capturer_du_lot a2 'qui-joue'
+# A7 : la vitrine Google. Les cinq « fiche-N » portent les mêmes noms que leurs
+# jumelles d'iOS (`docs/screens/ios/i7-store/`) — les deux magasins montrent la
+# même application, et une fiche qui diverge de l'autre se repère à l'œil.
+capturer_du_lot a7-store 'fiche-1-qui-joue'
 
 # ---------------------------------------------------------------------------
 # A3a — LE MODE ENFANT
@@ -1922,6 +1926,7 @@ echo '  accueil de l'"'"'élève ouvert.'
 capturer_du_lot a3a 'accueil-enfant'
 # A6 : « Reprendre » est passée ici, et la barre d'état suit le thème.
 capturer_du_lot a6 'accueil-enfant'
+capturer_du_lot a7-store 'fiche-2-accueil-enfant'
 
 # C1 : les réglages de l'enfant (A10), avant tout le reste — ils sont sur
 # l'accueil, et ils touchent à la taille du texte de tout ce qui suit.
@@ -1969,6 +1974,7 @@ parcours_de_serie() {
   capturer_du_lot a3b 'serie-question'
   # A6 : les réponses sont des cartes espacées — avant, elles se touchaient.
   capturer_du_lot a6 'serie-question'
+  capturer_du_lot a7-store 'fiche-3-une-question'
 
   # C1 : « Relire le texte » est là, ou il n'y est pas — et les deux se prouvent.
   c1_relire_sur_la_question || return 1
@@ -2016,6 +2022,16 @@ parcours_de_serie() {
     return 1
   fi
   echo '  question réglée : verdict et explication.'
+  # A7 — L'EXPLICATION SE PREND EN CLAIR SEULEMENT, et c'est la MÊME raison que
+  # celle écrite trois lignes plus bas pour A3b : changer de thème recrée
+  # l'activité, et la série REPREND où la base dit qu'elle en est, c'est-à-dire
+  # sur la question suivante. `capturer_les_deux` photographierait donc, sous le
+  # nom « fiche-4-l-explication-sombre », un écran qui n'est pas l'explication.
+  # Une vitrine de magasin ne peut pas se permettre cette image-là : on prend
+  # donc une seule capture, et la fiche sombre d'A7 n'a que quatre jumelles.
+  if [ "$lot" = a7-store ]; then
+    capturer "$lot-fiche-4-l-explication-clair"
+  fi
   # LE RETOUR SE CAPTURE EN CLAIR SEULEMENT, ET CE N'EST PAS UN OUBLI.
   # Changer de thème recrée l'activité, et la série REPREND là où la base dit
   # qu'elle en est : sur la question suivante, pas sur le verdict qu'on vient
@@ -2199,7 +2215,10 @@ lire_une_ressource() {
     return 1
   fi
   echo '  lecteur ouvert, avec son compteur et son texte.'
-  if [ "$captures_du_passage" = oui ]; then capturer_du_lot a4 'lecteur'; fi
+  if [ "$captures_du_passage" = oui ]; then
+    capturer_du_lot a4 'lecteur'
+    capturer_du_lot a7-store 'fiche-5-la-lecture'
+  fi
   return 0
 }
 
