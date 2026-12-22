@@ -59,3 +59,14 @@ apps/android/.kotlin/
 apps/android/.idea/
 *.iml
 .cxx/
+
+# SAUVEGARDES DE LA BASE — jamais dans le dépôt, qui est PUBLIC.
+# `scripts/sauvegarde-base.sh` refuse déjà toute destination située dans un
+# dépôt Git, et `scripts/sauvegarde-base.test.sh` le lui fait refuser en CI.
+# Ces lignes sont le SECOND filet : le jour où un export est copié ici à la
+# main, pour « regarder quelque chose », il ne part pas dans un commit. Un
+# export porte `auth.users` — adresses des parents, empreintes de mots de
+# passe — et les prénoms des enfants.
+*.dump
+sauvegardes/
+Sauvegardes/
