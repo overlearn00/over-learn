@@ -320,12 +320,22 @@ done
 #      `*.vercel.app`, ni un `<ref>.supabase.co` écrit en clair. Les
 #      commentaires, eux, ont le droit de parler de la recette : ils
 #      expliquent ;
-#   b. le groupe de concurrence et l'environnement de départ du job `cible`
-#      portent la MÊME expression. La concurrence est évaluée avant tout job,
-#      donc elle ne peut pas lire une sortie : les deux endroits recalculent la
-#      cible, et il faut qu'ils la calculent pareil. Deux expressions qui
-#      divergent, et une exécution de production prendrait le verrou de la
-#      recette ;
+#   b. LE VERROU DE CONCURRENCE COUVRE LA BASE VISÉE. Deux formes sont justes,
+#      et laquelle l'est dépend de la table — d'où un contrôle à DEUX SENS
+#      (lot P2, ADR 0091) :
+#
+#        - si DEUX CIBLES PARTAGENT UNE `ref_supabase`, le groupe doit être une
+#          CONSTANTE. Un groupe par nom de cible ouvrirait deux couloirs vers
+#          une seule base, et deux exécutions pourraient appliquer leurs
+#          migrations en même temps sur la base des familles ;
+#        - si CHAQUE CIBLE A SA PROPRE BASE, le groupe doit au contraire être
+#          l'expression du lot P1, identique à celle de l'environnement de
+#          départ : sans cela, une production ferait la queue derrière la
+#          recette et partagerait son verrou.
+#
+#      La concurrence est évaluée avant tout job : elle ne peut lire ni une
+#      sortie, ni la table. C'est donc ce contrôle, et lui seul, qui tient
+#      l'accord entre la forme du groupe et ce que la table déclare ;
 #   c. la table et la liste de choix du `workflow_dispatch` déclarent les MÊMES
 #      cibles, chacune avec ses six clés et un environnement de départ nommé
 #      `<cible>-depart`. Une cible offerte au menu mais absente de la table
@@ -353,27 +363,13 @@ else
     printf '  ok   aucun hôte de cible écrit en dur hors commentaire\n'
   fi
 
-  # (b) — la même expression aux deux endroits.
-  extraire() {
-    sed -n "$1" "$deploiement" | head -1 |
-      sed -e 's/.*\${{//' -e 's/}}.*//' -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//'
-  }
-  expr_concurrence="$(extraire '/^  group: deploiement-/p')"
-  expr_depart="$(extraire '/^    environment: \${{.*}}-depart$/p')"
-  if [ -z "$expr_concurrence" ] || [ -z "$expr_depart" ]; then
-    printf "  MANQUE   l'expression de cible est introuvable (concurrence « %s », départ « %s »)\n" \
-      "$expr_concurrence" "$expr_depart"
-    cible_floue=1
-  elif [ "$expr_concurrence" != "$expr_depart" ]; then
-    printf '  DIVERGE  le groupe de concurrence et l environnement de départ ne calculent pas la même cible :\n'
-    printf '    concurrence : %s\n' "$expr_concurrence"
-    printf '    départ      : %s\n' "$expr_depart"
-    cible_floue=1
-  else
-    printf '  ok   concurrence et environnement de départ calculent la même cible\n'
-  fi
-
-  # (c) — la table et le menu disent la même chose.
+  # (b) et (c) lisent toutes les deux la table : jq d'abord, une fois.
+  #
+  # Les clés de service commencent par un SOULIGNÉ (`_avertissement`) et ne
+  # sont pas des cibles : elles portent la phrase qu'un lecteur doit voir avant
+  # les valeurs. Elles sont donc écartées partout ci-dessous, et elles ne
+  # peuvent pas devenir une cible fantôme — un nom de cible qui commence par
+  # « _ » ne nommerait de toute façon aucun environnement GitHub.
   if ! command -v jq >/dev/null 2>&1; then
     printf '  MANQUE   jq absent : la table des cibles ne peut pas être contrôlée\n'
     cible_floue=1
@@ -381,7 +377,55 @@ else
     printf '  CASSÉE   %s n est pas du JSON valide\n' "$table"
     cible_floue=1
   else
-    declarees="$(jq -r 'keys[]' "$table" | sort | tr '\n' ' ')"
+    sans_service='to_entries | map(select(.key | startswith("_") | not))'
+
+    # (b) — LE VERROU COUVRE LA BASE VISÉE, et la forme attendue dépend de la
+    # table. Deux cibles sur une même `ref_supabase` exigent un groupe
+    # CONSTANT ; des bases distinctes exigent l'expression du lot P1.
+    partagee="$(jq -r "[ ($sans_service)[].value.ref_supabase ]
+      | if (unique | length) < length then \"oui\" else \"non\" end" "$table")"
+
+    ligne_groupe="$(sed -n '/^  group: deploiement-/p' "$deploiement" | head -1)"
+    extraire() {
+      sed -n "$1" "$deploiement" | head -1 |
+        sed -e 's/.*\${{//' -e 's/}}.*//' -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//'
+    }
+    expr_depart="$(extraire '/^    environment: \${{.*}}-depart$/p')"
+
+    if [ -z "$ligne_groupe" ] || [ -z "$expr_depart" ]; then
+      printf "  MANQUE   le groupe de concurrence ou l'environnement de départ est introuvable (groupe « %s », départ « %s »)\n" \
+        "$ligne_groupe" "$expr_depart"
+      cible_floue=1
+    elif [ "$partagee" = oui ]; then
+      if printf '%s' "$ligne_groupe" | grep -q '\${{'; then
+        printf '  DEUX COULOIRS  des cibles de la table partagent une même base, et le groupe de concurrence est calculé par cible :\n'
+        printf '    %s\n' "$ligne_groupe"
+        printf '    Deux déploiements pourraient migrer EN MÊME TEMPS la base des familles.\n'
+        printf '    Écrire une constante, par exemple « group: deploiement-base-unique ».\n'
+        cible_floue=1
+      else
+        printf '  ok   base partagée, groupe de concurrence constant : un seul couloir\n'
+      fi
+    else
+      expr_groupe="$(extraire '/^  group: deploiement-/p')"
+      if ! printf '%s' "$ligne_groupe" | grep -q '\${{'; then
+        printf '  UN SEUL COULOIR  chaque cible a sa propre base, et le groupe de concurrence est une constante :\n'
+        printf '    %s\n' "$ligne_groupe"
+        printf '    Une production ferait la queue derrière la recette et prendrait son verrou.\n'
+        printf "    Lui redonner l'expression de l'environnement de départ : %s\n" "$expr_depart"
+        cible_floue=1
+      elif [ "$expr_groupe" != "$expr_depart" ]; then
+        printf '  DIVERGE  le groupe de concurrence et l environnement de départ ne calculent pas la même cible :\n'
+        printf '    concurrence : %s\n' "$expr_groupe"
+        printf '    départ      : %s\n' "$expr_depart"
+        cible_floue=1
+      else
+        printf '  ok   bases distinctes, concurrence et départ calculent la même cible\n'
+      fi
+    fi
+
+    # (c) — la table et le menu disent la même chose.
+    declarees="$(jq -r "($sans_service)[].key" "$table" | sort | tr '\n' ' ')"
     offertes="$(awk '
       /^      cible:/ { dans = 1; next }
       dans && /^        options:/ { liste = 1; next }
@@ -395,20 +439,41 @@ else
       printf '  ok   la table et le menu déclarent les mêmes cibles (%s)\n' "$declarees"
     fi
 
-    manquants="$(jq -r '
-      to_entries[]
-      | .key as $n
-      | .value as $v
-      | ( ["titre","url_web","projet_vercel","ref_supabase","environnement_de_depart","approbation_requise"]
-          - ($v | keys) ) as $absentes
-      | if ($absentes | length) > 0 then "\($n) : clés absentes \($absentes | join(", "))"
-        elif $v.environnement_de_depart != ($n + "-depart") then "\($n) : environnement_de_depart vaut \"\($v.environnement_de_depart)\" au lieu de \"\($n)-depart\""
-        else empty end' "$table")"
+    manquants="$(jq -r "
+      ($sans_service)[]
+      | .key as \$n
+      | .value as \$v
+      | ( [\"titre\",\"url_web\",\"projet_vercel\",\"ref_supabase\",\"base_partagee_avec\",\"environnement_de_depart\",\"approbation_requise\"]
+          - (\$v | keys) ) as \$absentes
+      | if (\$absentes | length) > 0 then \"\(\$n) : clés absentes \(\$absentes | join(\", \"))\"
+        elif \$v.environnement_de_depart != (\$n + \"-depart\") then \"\(\$n) : environnement_de_depart vaut \\\"\(\$v.environnement_de_depart)\\\" au lieu de \\\"\(\$n)-depart\\\"\"
+        else empty end" "$table")"
     if [ -n "$manquants" ]; then
       printf '  FORME    %s\n' "$manquants"
       cible_floue=1
     else
-      printf '  ok   chaque cible porte ses six clés et son environnement de départ\n'
+      printf '  ok   chaque cible porte ses sept clés et son environnement de départ\n'
+    fi
+
+    # (d) — `base_partagee_avec` DIT LA VÉRITÉ, et c'est ce qui rend le partage
+    # impossible à ignorer en lisant la table. Le champ est redondant avec les
+    # `ref_supabase` : sans ce contrôle, il deviendrait faux le jour où l'une
+    # des deux change, et il ment mieux qu'il n'informe.
+    desaccords="$(jq -r "
+      ($sans_service) as \$c
+      | \$c[]
+      | .key as \$n
+      | .value as \$v
+      | ( [ \$c[] | select(.value.ref_supabase == \$v.ref_supabase) | .key ] - [\$n] | sort ) as \$attendu
+      | ( (\$v.base_partagee_avec // []) | sort ) as \$declare
+      | if \$attendu != \$declare
+        then \"\(\$n) : base_partagee_avec déclare \(\$declare | join(\", \") | if . == \"\" then \"rien\" else . end), et les ref_supabase de la table disent \(\$attendu | join(\", \") | if . == \"\" then \"rien\" else . end)\"
+        else empty end" "$table")"
+    if [ -n "$desaccords" ]; then
+      printf '  MENSONGE %s\n' "$desaccords"
+      cible_floue=1
+    else
+      printf '  ok   base_partagee_avec s accorde avec les ref_supabase déclarées\n'
     fi
   fi
 fi

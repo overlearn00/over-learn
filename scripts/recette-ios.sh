@@ -345,7 +345,13 @@ echo "Clés du projet lues (aucune n'est affichée)."
 # ---------------------------------------------------------------------------
 mot_de_passe="$(openssl rand -hex 24)"
 code="$(printf '%06d' "$(( $(od -An -N4 -tu4 < /dev/urandom | tr -d ' ') % 1000000 ))")"
-adresse="ios-recette+$(date -u +%Y%m%d%H%M%S)-$$@example.com"
+# Les seize chiffres hexadécimaux tirés au hasard sont du lot P2 : depuis
+# l'ADR 0091, cette base porte les FAMILLES. Un horodatage et un numéro de
+# processus se devinent ; quelqu'un qui inscrirait d'avance une adresse de
+# cette forme ferait échouer la création, et le nettoyage — qui cherche alors
+# par adresse — trouverait SON compte. Une adresse qu'on ne peut pas prévoir
+# ferme cela.
+adresse="ios-recette+$(date -u +%Y%m%d%H%M%S)-$$-$(openssl rand -hex 8)@example.com"
 
 identifiant=''
 simulateur_jetable=''

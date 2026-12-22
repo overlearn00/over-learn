@@ -2,54 +2,89 @@
 
 Ce fichier dit **où tourne Over'Learn**, **quelles variables chaque
 environnement exige**, et **comment une fusion dans `main` arrive en ligne**.
-Aucune valeur de secret n'y figure, et aucune n'y figurera jamais : un dépôt
-privé reste un dépôt, et un secret recopié dans un fichier survit à sa rotation.
+Aucune valeur de secret n'y figure, et aucune n'y figurera jamais. Deux raisons,
+et la première est devenue la plus grave : **`overlearn00/over-learn` est un
+dépôt PUBLIC** (vérifié le 2026-12-22). Et même privé, un secret recopié dans un
+fichier survit à sa rotation.
 
-## Les deux environnements
+## UNE SEULE BASE, ET LES DEUX CIBLES LA PARTAGENT
 
-|                          | **Recette** (aujourd'hui)                                | **Production** (plus tard)    |
-| ------------------------ | -------------------------------------------------------- | ----------------------------- |
-| Web                      | <https://over-learn.vercel.app>                          | à créer                       |
-| Supabase                 | projet `over-learn`, Paris (`eu-west-3`)                 | projet séparé, à créer        |
-| Familles                 | aucune famille réelle — comptes de test et démonstration | les vraies familles           |
-| Inscriptions publiques   | **fermées**                                              | ouvertes le jour du lancement |
-| Outils de simulation     | `simulation_enabled` à **faux**                          | faux, et pour toujours        |
-| Contenu de démonstration | chargé, `is_demo`, supprimable d'un clic                 | aucun                         |
+**Décision d'Ibrahima du 2026-12-22, prise en connaissance de cause :
+[ADR 0091](adr/0091-une-seule-base-assumee.md).** Il n'y a **qu'un projet
+Supabase et qu'un projet Vercel**, et il n'y en aura pas d'autre tant que le
+produit n'est pas rentable. Le projet actuel, déclaré « Recette » depuis le plan
+design v2, **sert aussi de production** : c'est lui qui portera les familles.
 
-**Pourquoi deux projets plutôt qu'un seul réglé différemment.** Le jour du
-lancement, la base de recette contiendra des comptes de test, du contenu de
-démonstration et des horloges décalées. Rien de tout cela ne doit côtoyer le
-travail d'un enfant réel. Un environnement de recette sert justement à casser
-des choses : il ne peut pas être celui des familles.
+|                          | Les deux cibles, `recette` **et** `production`                                     |
+| ------------------------ | ---------------------------------------------------------------------------------- |
+| Web                      | <https://over-learn.vercel.app> (projet Vercel `over-learn`)                       |
+| Supabase                 | projet `over-learn`, `rpqlcqtzoeqyaajoxlrz`, Paris (`eu-west-3`), **plan gratuit** |
+| Familles                 | **les vraies familles**, à côté des comptes de test                                |
+| Inscriptions publiques   | **fermées** jusqu'au jour du lancement                                             |
+| Outils de simulation     | `simulation_enabled` à **faux**, et pour toujours                                  |
+| Contenu de démonstration | chargé, `is_demo`, supprimable d'un clic                                           |
 
-La décision d'Ibrahima (plan design v2) : le projet Vercel et le projet
-Supabase actuels **deviennent la recette**. La production sera créée à part, et
-ne contiendra ni compte de test, ni contenu `is_demo`.
+`.github/cibles.json` déclare bien **deux cibles**, et les deux portent la même
+`ref_supabase` et le même projet Vercel. Ce ne sont pas deux endroits : ce sont
+deux **décisions** — « je fusionne » et « j'ouvre aux familles » —, et elles
+atterrissent au même endroit. Le fichier le dit en tête, et chaque cible porte
+un champ `base_partagee_avec` que `.github/forme-des-workflows.test.sh` vérifie
+contre les `ref_supabase` déclarées : un champ redondant que personne ne
+contrôle finit par mentir.
 
-**Au 2026-12-11, la production n'existe pas encore.** Le dépôt sait désormais
-la nommer — `.github/cibles.json`, dont le bloc `production` est vide, ce qui
-la rend non déployable — mais le projet Supabase, le projet Vercel et les
-environnements GitHub restent à créer. La marche à suivre, étape par étape,
-avec ce qu'on voit quand chacune a marché :
-[mise-en-production.md](mise-en-production.md).
+### Ce que cela change, et qu'il ne faut pas oublier
 
-**La CLI Supabase appelle ce projet `production`, et ce n'est pas un
-désaccord avec ce qui précède.** Toute commande liée termine sa réponse par
+**TOUTE FUSION DANS `main` APPLIQUE SES MIGRATIONS ET DÉPLOIE SON CODE CHEZ LES
+FAMILLES.** Il n'existe aucune base de répétition : ce qui part de `main` arrive
+chez elles. Les barrières qui restent sont la revue de la pull request, les
+tests pgTAP joués sur une base locale neuve avant la fusion, et le refus de
+`migrate` quand l'environnement et la table ne s'accordent pas. Ce sont des
+barrières réelles ; aucune n'est une répétition générale.
+
+**Le verrou de déploiement découle de la base, pas du nom de la cible.** Le
+groupe de concurrence de `deploy.yml` est une **constante**
+(`deploiement-base-unique`). Un groupe par nom de cible ouvrirait deux couloirs
+vers une seule base, et deux exécutions — une fusion et une mise en production
+demandée à la main — pourraient migrer **en même temps**. Le test de forme des
+workflows exige cette constante tant que deux cibles partagent une base, et
+exigera l'inverse le jour où chacune aura la sienne.
+
+**Des comptes de test vivent dans la base des familles.** `fumee` en crée un à
+chaque fusion et l'efface ; trois marches de recette en créent à la demande.
+Tout est recensé, avec ce qui reste exposé, dans
+[ecrivains-automatiques.md](ecrivains-automatiques.md).
+
+**Aucune sauvegarde du côté de Supabase.** Le plan gratuit n'en a pas, et les
+exports ne s'y téléchargent même pas. La seule copie est celle que le Mac
+d'Ibrahima fabrique chaque nuit : [sauvegarde.md](sauvegarde.md), avec ses deux
+limites écrites franchement — jusqu'à 24 h de données perdues, et pas de copie
+hors site.
+
+**Le projet peut être mis en pause.** Un projet gratuit « peut » être suspendu
+après une semaine de faible activité, et Supabase ne dit pas ce qu'est une
+faible activité. `.github/workflows/maintien-base.yml` fait une vraie lecture
+par jour ; il ne garantit rien, et il le dit lui-même.
+
+### Ce que l'ancienne version de ce fichier disait, et pourquoi il ne le dit plus
+
+Jusqu'au 2026-12-22, ce paragraphe décrivait **deux projets** : la recette ici,
+la production « à créer », et le raisonnement qui veut qu'un environnement où
+l'on casse des choses ne soit pas celui des familles. Ce raisonnement reste
+juste — il n'a simplement pas été retenu, faute de budget, et la décision a été
+prise en sachant ce qu'elle coûte. Le dire ici évite qu'une session suivante
+« corrige » la table des cibles en croyant réparer un oubli.
+
+### La CLI Supabase appelle ce projet `production`, et ce n'est plus un piège
+
+Toute commande liée termine sa réponse par
 `"target":{...,"project_name":"over-learn","environment":"production"}`. C'est le
 vocabulaire de **branches** de Supabase : la branche principale d'un projet s'y
-nomme toujours `production`, les autres sont des branches d'aperçu.
-`supabase branches list` répond `{"branches":[]}` — il n'existe aucune branche
-d'aperçu, donc la CLI ne peut désigner que la principale, et elle la nomme
-ainsi. Et `supabase projects list` ne rend **qu'un projet** dans
-l'organisation : `over-learn`, `eu-west-3`, `ACTIVE_HEALTHY`. Il n'y a donc pas
-de second projet qui serait la « vraie » production : elle n'existe pas encore.
-
-Cette ligne est écrite ici pour une raison précise. Lire `production` dans la
-sortie d'une commande et s'arrêter est le bon réflexe ; la session suivante
-lira la même chose. **La fois où elle ne s'arrêtera pas sera celle où elle
-lancera quelque chose de destructeur en croyant être sur une base jetable.**
-Ce projet est la recette par décision explicite, et il porte malgré tout
-l'étiquette `production` : les deux sont vrais en même temps.
+nomme toujours `production`. `supabase branches list` répond `{"branches":[]}`,
+et `supabase projects list` ne rend **qu'un projet** — `over-learn`,
+`eu-west-3`. Autrefois cette étiquette était trompeuse (le projet était la
+recette et se disait production) ; depuis l'ADR 0091 elle dit la vérité. La
+prudence qu'elle appelait reste la bonne : **une commande destructrice lancée
+ici tombe chez les familles.**
 
 ---
 
@@ -317,7 +352,7 @@ avec `--no-wait`, puis interroge l'API de Vercel toutes les dix secondes et
 échoue au bout de dix minutes, ou dès que l'état devient `ERROR` ou `CANCELED`.
 Un déploiement refusé coûte désormais dix minutes, pas six heures.
 
-### Les six secrets GitHub, pas à pas
+### Les six secrets GitHub (et une variable), pas à pas
 
 À créer **par Ibrahima**. Les valeurs ne passent ni par cette conversation, ni
 par un fichier du dépôt : une fois collées dans GitHub, elles ne sont plus
@@ -340,6 +375,13 @@ leur rend l'environnement à celle que déclare `.github/cibles.json`, et
 s'arrêtent avant d'écrire si elles diffèrent —
 [ADR 0089](adr/0089-la-cible-du-deploiement-est-nommee-et-verifiee.md).
 
+**Les deux cibles visant la même base, les trois secrets de cible ont la même
+valeur dans les deux environnements** (`recette` et `production`). Ce n'est pas
+une duplication inutile : c'est ce qui permet à `migrate` et `fumee` de
+comparer, et c'est la divergence éventuelle entre les deux qui sert de barrière.
+Un environnement `production` créé sans ses propres secrets retomberait sur ceux
+du dépôt, et le job s'arrêterait — en le disant.
+
 La marche à suivre complète, dans l'ordre, et ce qu'on voit à chaque étape :
 [mise-en-production.md](mise-en-production.md).
 
@@ -351,6 +393,12 @@ La marche à suivre complète, dans l'ordre, et ce qu'on voit à chaque étape :
 | `VERCEL_TOKEN`          | **Dépôt.** <https://vercel.com/account/settings/tokens>, **connecté avec le compte `overlearn00@gmail.com`** (propriétaire du projet), portée _Over_Learn_, nommé `github-actions-recette`.                                                                |
 | `VERCEL_ORG_ID`         | **Dépôt.** Vercel → Team Settings → General → _Team ID_.                                                                                                                                                                                                   |
 | `VERCEL_PROJECT_ID`     | **Environnement de la cible.** Vercel → projet `over-learn` → Settings → General → _Project ID_. Le NOM du projet, lui, est déclaré dans `.github/cibles.json`, et `deploy` le compare.                                                                    |
+
+Et **une variable**, qui n'est pas un secret :
+
+| Variable                   | Où la poser, et pourquoi ce n'est pas un secret                                                                                                                                                                                                                                                                                 |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SUPABASE_PUBLISHABLE_KEY` | **`Settings → Environments → recette → Variables`.** La clé publiable du projet (Project Settings → API Keys). C'est celle que le site sert déjà à chaque visiteur : la ranger en « secret » ne protégerait rien et donnerait une valeur de plus à faire tourner. Seul `maintien-base.yml` l'emploie, pour une lecture anonyme. |
 
 #### Aucun secret pour le test de fumée : le compte est éphémère
 
@@ -364,12 +412,12 @@ rien ne devienne rouge (ADR 0060).
 exécutions : le job le crée, s'en sert, puis l'efface — même quand le test
 échoue (ADR 0065).
 
-| Ce dont le job a besoin  | D'où ça vient                                                                                                                                                                        |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| La clé secrète du projet | Lue à la demande par l'API Management, avec `SUPABASE_ACCESS_TOKEN`, celui que `migrate` possède déjà. Masquée par `::add-mask::` avant tout usage, jamais écrite dans `GITHUB_ENV`. |
-| Un mot de passe          | `openssl rand -hex 24`, tiré dans le runner, masqué, jeté avec le compte.                                                                                                            |
-| Un code parental         | Six chiffres tirés de `/dev/urandom`, masqués.                                                                                                                                       |
-| Une adresse              | `fumee+<exécution>-<tentative>@example.com`, confirmée d'office — `example.com` ne reçoit aucun courriel.                                                                            |
+| Ce dont le job a besoin  | D'où ça vient                                                                                                                                                                                                                                                                                                     |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| La clé secrète du projet | Lue à la demande par l'API Management, avec `SUPABASE_ACCESS_TOKEN`, celui que `migrate` possède déjà. Masquée par `::add-mask::` avant tout usage, jamais écrite dans `GITHUB_ENV`.                                                                                                                              |
+| Un mot de passe          | `openssl rand -hex 24`, tiré dans le runner, masqué, jeté avec le compte.                                                                                                                                                                                                                                         |
+| Un code parental         | Six chiffres tirés de `/dev/urandom`, masqués.                                                                                                                                                                                                                                                                    |
+| Une adresse              | `fumee+<exécution>-<tentative>-<16 hex>@example.com`, confirmée d'office — `example.com` est réservé par la RFC 2606 et ne reçoit aucun courriel. Les seize chiffres au hasard sont du lot P2 : un identifiant d'exécution se devine, et une adresse devinable peut être inscrite d'avance par quelqu'un d'autre. |
 
 **Personne ne connaît ces valeurs, pas même pendant qu'elles existent**, et
 aucun identifiant de recette n'est stocké nulle part. C'est la règle de
@@ -387,6 +435,14 @@ qui est connue avant la création. `parents.id` référence
 `auth.users (id) on delete cascade`, donc effacer l'utilisateur efface le
 parent, ses enfants et tout ce qui pend dessous. S'il échoue malgré tout, il
 écrit en clair qu'un compte est resté, et lequel.
+
+**Depuis le lot P2, trois verrous précèdent ce `DELETE`**, parce qu'il tombe
+désormais dans la base des familles : la forme de l'adresse est exigée, la fiche
+du compte est **relue** et son adresse comparée (l'adresse trouvée n'est jamais
+affichée — elle peut être celle d'une vraie famille), et la réponse de la
+recherche par adresse n'est plus journalisée, même en échec. Le détail, et ce
+qui reste exposé, sont dans
+[ecrivains-automatiques.md](ecrivains-automatiques.md).
 
 La trace Playwright est **éteinte** sur ce parcours : elle enregistrerait le
 jeton du compte et le code tapé, dans une pièce jointe déposée avant le
@@ -407,7 +463,7 @@ exactement le but de l'ordre.
 
 ---
 
-## Réglages du projet Supabase de recette
+## Réglages du projet Supabase (recette ET production : c'est le même)
 
 Ces réglages ne sont pas dans le dépôt : ils vivent dans le tableau de bord du
 projet. À vérifier après chaque intervention.
@@ -506,3 +562,9 @@ accord). Ensuite :
   (`/admin/simulation` → supprimer le contenu de démonstration).
 - **Les réglages du tableau de bord Supabase** ci-dessus : ils n'ont pas de
   représentation dans le dépôt. D'où cette liste.
+- **La sauvegarde de la base** : le script est versionné, mais c'est Ibrahima
+  qui pose l'entrée du Trousseau et charge l'agent `launchd`
+  ([sauvegarde.md](sauvegarde.md)). Aucun agent n'installe un `launchd` sur la
+  machine de quelqu'un d'autre, et aucun ne connaît le mot de passe de la base.
+- **Le réveil d'un projet mis en pause** : à la main, depuis le tableau de bord.
+  Supabase ne documente aucune façon de le faire autrement.

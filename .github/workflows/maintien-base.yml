@@ -1,0 +1,169 @@
+# =============================================================================
+# MAINTIEN DE LA BASE — une vraie lecture, tous les jours, pour qu'un projet
+# gratuit ne soit pas mis en pause.
+#
+# CE QUE DIT SUPABASE, ET CE QU'IL NE DIT PAS (lu le 2026-12-22 sur
+# https://supabase.com/docs/guides/platform/going-into-prod, § Availability) :
+#
+#   « We may pause applications on the Free Plan that exhibit low activity in a
+#     7-day period to save on server resources. »
+#
+# C'est tout. « Low activity » n'est défini NULLE PART dans la documentation :
+# ni un nombre de requêtes, ni un type de requête, ni un seuil. La même page
+# ajoute : « Upgrade to Pro to guarantee that we won't pause your project for
+# inactivity » — autrement dit, la seule garantie documentée est payante.
+#
+# DONC CE TRAVAIL NE GARANTIT RIEN, et il ne faut pas le lire comme une
+# assurance. Il rend la base active tous les jours, ce qui est la seule chose
+# qu'on puisse faire sans payer ; si Supabase met quand même le projet en
+# pause, ce fichier n'aura pas menti, parce qu'il n'a rien promis. Le réveil se
+# fait alors à la main depuis le tableau de bord (« You can restore paused
+# projects from the Supabase dashboard », même page).
+#
+# UNE VRAIE LECTURE EN BASE, PAS UN APPEL DE SANTÉ. Un `/health` répond sans
+# toucher à Postgres : il prouverait que l'API est debout, pas que la base
+# travaille. Ce travail interroge `public.school_levels` par PostgREST, ce qui
+# fait un vrai `select` sous RLS.
+#
+# POURQUOI CETTE TABLE-LÀ, ET CE QU'ELLE NE REND PAS. `school_levels` porte
+# cinq colonnes — `code`, `label`, `cycle`, `sort_order`, `is_active` — et pas
+# une de plus : aucun prénom, aucune adresse, aucun identifiant de famille. La
+# politique `school_levels_read_active` (migration 20261106090500_rls.sql) ne
+# montre à `anon` que les niveaux ouverts. `supabase/tests/P2_lecture_anonyme_
+# niveaux.sql` le prouve en pgTAP, et il refuse AUSSI le jour où une colonne
+# s'ajoute à cette table : la lecture d'en face ne doit jamais se mettre à
+# rendre autre chose que des niveaux scolaires.
+#
+# JAMAIS LA CLÉ SECRÈTE. Une lecture anonyme n'a besoin que de la clé
+# PUBLIABLE, celle que le site web sert déjà à chaque visiteur. Elle vit dans
+# une VARIABLE d'environnement GitHub (`vars`), pas dans un secret : ce n'en
+# est pas un. Et surtout, ce travail ne détient PAS `SUPABASE_ACCESS_TOKEN` —
+# le jeton de compte qui, lui, sait révéler la clé secrète. Un travail qui
+# tourne tous les jours est la dernière place où mettre ce jeton.
+#
+# LE CONTENU LU N'EST JAMAIS JOURNALISÉ. Le corps de la réponse ne sort pas de
+# `jq` : on n'affiche que le NOMBRE de lignes rendues. Même sans donnée
+# personnelle dans cette table, un journal d'Actions est public sur un dépôt
+# public, et une habitude se prend.
+#
+# IL ÉCHOUE VISIBLEMENT S'IL NE LIT RIEN. Un ping vert pendant que la base dort
+# ne sert à rien : trois issues distinctes, trois messages distincts, et un seul
+# vert — HTTP 200 avec au moins une ligne.
+#
+# COÛT. Moins d'une minute par jour, et `overlearn00/over-learn` est un dépôt
+# PUBLIC : GitHub ne facture pas les minutes d'Actions d'un dépôt public, donc
+# ce travail ne touche pas au budget de `docs/environnements.md`. Le jour où le
+# dépôt deviendrait privé, il faudrait recompter — environ 31 minutes par mois.
+# =============================================================================
+name: Maintien de la base
+
+on:
+  schedule:
+    # 06:17 UTC. Une heure creuse, et surtout PAS une heure ronde : les crons de
+    # GitHub sont servis en retard quand tout le monde demande minuit.
+    - cron: '17 6 * * *'
+  # Pour vérifier le travail le jour où on le change, sans attendre demain.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Deux lectures en même temps ne servent à rien, et la seconde n'apprendrait
+# rien de plus. Celle qui tourne gagne : une exécution manuelle lancée pendant
+# la lecture quotidienne n'a aucune raison de la tuer.
+concurrency:
+  group: maintien-base
+  cancel-in-progress: false
+
+jobs:
+  lecture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # L'environnement de la CIBLE, parce que la clé publiable désigne un projet
+    # et un seul (ADR 0089 : ce qui désigne une cible vit dans son
+    # environnement). Les deux cibles partageant une base, celui de la recette
+    # suffit à atteindre la base des familles — c'est précisément le fait que
+    # l'ADR 0091 demande de ne pas oublier.
+    environment:
+      name: recette
+    steps:
+      - uses: actions/checkout@v7
+
+      # La référence du projet vient de la TABLE VERSIONNÉE, pas d'un secret :
+      # ce n'est pas une valeur secrète, et c'est elle qu'on veut pouvoir relire
+      # en revue. On prend la ligne `recette`, et on vérifie au passage que la
+      # production désigne bien la même base — si ce n'était plus le cas, ce
+      # travail ne maintiendrait éveillée que l'une des deux, en silence.
+      - name: La base à maintenir, lue dans la table des cibles
+        id: base
+        run: |
+          set -Eeuo pipefail
+          table='.github/cibles.json'
+          ref="$(jq -r '.recette.ref_supabase // empty' "$table")"
+          if [ -z "$ref" ]; then
+            echo "::error::$table ne déclare aucune ref_supabase pour la recette : rien à maintenir."
+            exit 1
+          fi
+          autres="$(jq -r '
+            to_entries
+            | map(select(.key | startswith("_") | not))
+            | map(select(.value.ref_supabase != $ref))
+            | map(.key) | join(", ")' --arg ref "$ref" "$table")"
+          if [ -n "$autres" ]; then
+            echo "::error::Les cibles « $autres » ne visent plus la même base que la recette. Ce travail n'en maintient qu'UNE : les autres dormiront sans que rien ne le dise. Ajouter une lecture par base, ou nommer ici celle qui porte les familles."
+            exit 1
+          fi
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+          echo "Base maintenue : $ref (toutes les cibles la partagent)."
+
+      # -----------------------------------------------------------------------
+      # LA LECTURE
+      #
+      # `--max-time 25` : au-delà, ce n'est plus une base lente, c'est une base
+      # qui ne répond pas, et c'est exactement ce qu'on veut voir en rouge.
+      #
+      # Le corps part dans un fichier, jamais sur la sortie standard. Seul son
+      # NOMBRE DE LIGNES est affiché.
+      # -----------------------------------------------------------------------
+      - name: Une vraie lecture de public.school_levels
+        env:
+          REF: ${{ steps.base.outputs.ref }}
+          CLE_PUBLIABLE: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          set -Eeuo pipefail
+
+          if [ -z "${CLE_PUBLIABLE:-}" ]; then
+            echo "::error::La variable d'environnement SUPABASE_PUBLISHABLE_KEY est absente de l'environnement « recette ». Ce n'est pas un secret — c'est la clé que le site sert déjà à chaque visiteur — mais sans elle PostgREST répond 401 et la base n'est pas réveillée. À poser dans Settings → Environments → recette → Variables."
+            exit 1
+          fi
+
+          corps="$(mktemp)"
+          trap 'rm -f "$corps"' EXIT
+
+          # `|| true` : un curl qui échoue ne doit pas tuer le script avant le
+          # message qui dit POURQUOI. Le code HTTP, lui, est toujours lu.
+          code="$(curl -sS --max-time 25 -o "$corps" -w '%{http_code}' \
+            -H "apikey: $CLE_PUBLIABLE" \
+            -H 'Accept: application/json' \
+            "https://$REF.supabase.co/rest/v1/school_levels?select=code&order=sort_order&limit=1" \
+            2>/dev/null || true)"
+
+          if [ "$code" != '200' ]; then
+            echo "::error::La base « $REF » n'a pas répondu 200 à une lecture anonyme de public.school_levels (code HTTP « ${code:-aucun} »). Un projet gratuit MIS EN PAUSE répond ainsi. À regarder : https://supabase.com/dashboard/project/$REF — un projet en pause s'y réveille à la main."
+            exit 1
+          fi
+
+          # Le corps ne sort pas de jq. `// 0` couvre une réponse qui ne serait
+          # pas un tableau : on la compte alors pour zéro, et le refus tombe en
+          # dessous plutôt que de passer pour un succès.
+          lignes="$(jq -r 'if type == "array" then length else 0 end' "$corps" 2>/dev/null || echo 0)"
+
+          if [ "$lignes" -lt 1 ]; then
+            echo "::error::La base « $REF » répond, mais la lecture anonyme de public.school_levels ne rend AUCUNE ligne. Ce n'est pas une pause : c'est soit plus aucun niveau scolaire ouvert (is_active), soit la politique school_levels_read_active qui a changé. Dans les deux cas, l'écran d'inscription d'un parent est cassé."
+            exit 1
+          fi
+
+          echo "Lecture anonyme réussie : $lignes ligne(s) rendue(s) par public.school_levels."
+          echo "La base a travaillé aujourd'hui. Ce qu'en fera Supabase n'est garanti nulle part :"
+          echo "« We may pause applications on the Free Plan that exhibit low activity in a 7-day period »"
+          echo "(supabase.com/docs/guides/platform/going-into-prod, lu le 2026-12-22)."
