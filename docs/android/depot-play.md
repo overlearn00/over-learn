@@ -61,8 +61,8 @@ textes de `docs/fiches-magasins.md` on emploie.**
 ### 3. Le public cible — quelles tranches d'âge déclarer
 
 La section « Public cible et contenu » demande de cocher des tranches. Les
-intitulés de la page d'aide (9867159) sont : *Age 5 and under*, *Ages 6-8*,
-*Ages 9-12*, *Ages 13-15*, *Ages 16-17*, *Ages 18 and over*.
+intitulés de la page d'aide (9867159) sont : _Age 5 and under_, _Ages 6-8_,
+_Ages 9-12_, _Ages 13-15_, _Ages 16-17_, _Ages 18 and over_.
 
 Over'Learn vise le CP (six ans) à la Terminale (dix-huit ans) : les tranches à
 cocher **incluent donc des enfants**, quelle que soit la façon de les grouper.
@@ -120,8 +120,7 @@ juriste avant la mise en ligne »**.
 
 Google exige une URL de politique de confidentialité à **deux** endroits : pour
 compléter le formulaire Sécurité des données (« Ensure that you've added a
-privacy policy; this is required to complete the Data safety form », page
-10787469) et avant de remplir la section Public cible (page 9867159). Elle doit
+privacy policy; this is required to complete the Data safety form », page 10787469) et avant de remplir la section Public cible (page 9867159). Elle doit
 être « active, publicly accessible and non-geofenced URL (no PDFs) »
 (page 9888076).
 
@@ -161,23 +160,23 @@ pensait publier.
 
 ## 1. Ce que l'application dit d'elle-même, vérifié dans le code
 
-| Élément                | Valeur                             | Où elle vit                                                     |
-| ---------------------- | ---------------------------------- | --------------------------------------------------------------- |
-| Identifiant            | `fr.overlearn.app`                 | `apps/android/app/build.gradle.kts:59` (ADR 0084)               |
-| Identifiant de debug   | `fr.overlearn.app.dev`             | `build.gradle.kts:87` — `applicationIdSuffix` du type `debug`   |
-| Espace de noms         | `fr.overlearn.app`                 | `build.gradle.kts:42`                                           |
-| Nom affiché            | `Over'learn`                       | `app/src/main/res/values/strings.xml:15` (`app_name`)           |
-| Version commerciale    | `0.1.0`                            | `build.gradle.kts:66` (`versionName`), décidée à la main        |
-| `versionCode`          | **`1`, tapé à la main**            | `build.gradle.kts:65` — voir décision 4                         |
-| `minSdk`               | 26 (Android 8.0)                   | `build.gradle.kts:63` (ADR 0068)                                |
-| `targetSdk`            | 36                                 | `build.gradle.kts:64` (ADR 0068)                                |
-| `compileSdk`           | 36                                 | `build.gradle.kts:45`                                           |
-| Permissions            | **une seule** : `INTERNET`         | `app/src/main/AndroidManifest.xml:27`                           |
-| `queries`              | `android.intent.action.TTS_SERVICE`| `AndroidManifest.xml:44-48` — **ce n'est pas une permission**   |
-| Sauvegarde             | **désactivée**, deux fois          | `allowBackup="false"` + `dataExtractionRules` (ADR 0071)        |
-| Icône de lancement     | **posée**, adaptative, 3 couches   | `mipmap-anydpi-v26/ic_launcher.xml`, engendrée depuis `brand`   |
-| Signature              | **aucune** — voir décision 5       | aucun `signingConfig` dans `build.gradle.kts`                   |
-| Activités              | **une seule**                      | `MainActivity` (ADR 0070)                                       |
+| Élément              | Valeur                              | Où elle vit                                                   |
+| -------------------- | ----------------------------------- | ------------------------------------------------------------- |
+| Identifiant          | `fr.overlearn.app`                  | `apps/android/app/build.gradle.kts:59` (ADR 0084)             |
+| Identifiant de debug | `fr.overlearn.app.dev`              | `build.gradle.kts:87` — `applicationIdSuffix` du type `debug` |
+| Espace de noms       | `fr.overlearn.app`                  | `build.gradle.kts:42`                                         |
+| Nom affiché          | `Over'learn`                        | `app/src/main/res/values/strings.xml:15` (`app_name`)         |
+| Version commerciale  | `0.1.0`                             | `build.gradle.kts:66` (`versionName`), décidée à la main      |
+| `versionCode`        | **`1`, tapé à la main**             | `build.gradle.kts:65` — voir décision 4                       |
+| `minSdk`             | 26 (Android 8.0)                    | `build.gradle.kts:63` (ADR 0068)                              |
+| `targetSdk`          | 36                                  | `build.gradle.kts:64` (ADR 0068)                              |
+| `compileSdk`         | 36                                  | `build.gradle.kts:45`                                         |
+| Permissions          | **une seule** : `INTERNET`          | `app/src/main/AndroidManifest.xml:27`                         |
+| `queries`            | `android.intent.action.TTS_SERVICE` | `AndroidManifest.xml:44-48` — **ce n'est pas une permission** |
+| Sauvegarde           | **désactivée**, deux fois           | `allowBackup="false"` + `dataExtractionRules` (ADR 0071)      |
+| Icône de lancement   | **posée**, adaptative, 3 couches    | `mipmap-anydpi-v26/ic_launcher.xml`, engendrée depuis `brand` |
+| Signature            | **aucune** — voir décision 5        | aucun `signingConfig` dans `build.gradle.kts`                 |
+| Activités            | **une seule**                       | `MainActivity` (ADR 0070)                                     |
 
 **La permission unique, et pourquoi la liste compte autant.** Le manifeste
 déclare `INTERNET`, et rien d'autre : ni caméra, ni contacts, ni stockage, ni
@@ -196,8 +195,7 @@ texte lu ne quitte pas l'appareil.
 
 **`AD_ID` n'est pas demandée, et aucune dépendance ne peut l'ajouter.** La
 politique Familles dit qu'une application destinée aux enfants « should not
-request AD_ID permission when targeting Android API 33 or higher » — nous visons
-36. Le manifeste ne la déclare pas ; et le catalogue de versions
+request AD_ID permission when targeting Android API 33 or higher » — nous visons 36. Le manifeste ne la déclare pas ; et le catalogue de versions
 (`apps/android/gradle/libs.versions.toml`) ne contient **ni `play-services`, ni
 AdMob, ni Firebase, ni analytics, ni Crashlytics** — relevé refait le
 2026-12-22. Or une permission peut arriver par la **fusion** du manifeste d'une
@@ -231,10 +229,10 @@ qu'on devine :
 
 ### 2.1 Les deux questions d'en-tête
 
-| Question                                                       | Réponse | Ce qui la fonde                                                                                 |
-| -------------------------------------------------------------- | ------- | ------------------------------------------------------------------------------------------------ |
-| L'application collecte-t-elle ou partage-t-elle des données ?   | **Oui** | Le compte parent et les profils enfants vivent dans Supabase : les données quittent l'appareil.   |
-| Toutes les données sont-elles **chiffrées en transit** ?        | **Oui** | § 2.4                                                                                              |
+| Question                                                      | Réponse | Ce qui la fonde                                                                                 |
+| ------------------------------------------------------------- | ------- | ----------------------------------------------------------------------------------------------- |
+| L'application collecte-t-elle ou partage-t-elle des données ? | **Oui** | Le compte parent et les profils enfants vivent dans Supabase : les données quittent l'appareil. |
+| Toutes les données sont-elles **chiffrées en transit** ?      | **Oui** | § 2.4                                                                                           |
 
 ### 2.2 Les données déclarées
 
@@ -244,14 +242,14 @@ Supabase est un **sous-traitant** au sens de Google et au sens du RGPD : son
 hébergement est déclaré dans la politique publiée (« Chez Supabase, dans l'Union
 européenne (région Paris) »), ce n'est donc pas un partage à déclarer.
 
-| Type de données Google                        | Ce que c'est chez nous                                 | Finalités à cocher                      | Ce qui le fonde                                                                 |
-| ---------------------------------------------- | ------------------------------------------------------- | ---------------------------------------- | -------------------------------------------------------------------------------- |
-| Personal info → **Email address**              | l'adresse du **parent**                                  | App functionality, Account management    | Politique publiée § 1 ; `Authentification.kt:48` (`signInWith(Email)`)            |
-| Personal info → **Name**                       | le **prénom** de l'enfant, et le nom affiché du parent   | App functionality, Account management    | Politique publiée § 1 ; `PrivacyInfo.xcprivacy` (même dorsale, mêmes données)     |
-| Personal info → **User IDs**                   | l'identifiant du compte, fabriqué par nous               | App functionality, Account management    | `PrivacyInfo.xcprivacy` ; identifiant Supabase Auth                              |
-| Personal info → **Other info**                 | le **niveau scolaire** de l'enfant                       | App functionality                        | Politique publiée § 1 : « son prénom et son niveau scolaire. Rien d'autre. »      |
-| App activity → **Other user-generated content**| les **réponses** de l'enfant, sa position de lecture     | App functionality                        | Politique publiée § 1 : « ses réponses aux exercices »                           |
-| App activity → **Other actions**               | progression, badges, série, avatar, confort de lecture   | App functionality, Personalization       | Politique publiée § 1 : « ses préférences de lecture et d'avatar »               |
+| Type de données Google                          | Ce que c'est chez nous                                 | Finalités à cocher                    | Ce qui le fonde                                                               |
+| ----------------------------------------------- | ------------------------------------------------------ | ------------------------------------- | ----------------------------------------------------------------------------- |
+| Personal info → **Email address**               | l'adresse du **parent**                                | App functionality, Account management | Politique publiée § 1 ; `Authentification.kt:48` (`signInWith(Email)`)        |
+| Personal info → **Name**                        | le **prénom** de l'enfant, et le nom affiché du parent | App functionality, Account management | Politique publiée § 1 ; `PrivacyInfo.xcprivacy` (même dorsale, mêmes données) |
+| Personal info → **User IDs**                    | l'identifiant du compte, fabriqué par nous             | App functionality, Account management | `PrivacyInfo.xcprivacy` ; identifiant Supabase Auth                           |
+| Personal info → **Other info**                  | le **niveau scolaire** de l'enfant                     | App functionality                     | Politique publiée § 1 : « son prénom et son niveau scolaire. Rien d'autre. »  |
+| App activity → **Other user-generated content** | les **réponses** de l'enfant, sa position de lecture   | App functionality                     | Politique publiée § 1 : « ses réponses aux exercices »                        |
+| App activity → **Other actions**                | progression, badges, série, avatar, confort de lecture | App functionality, Personalization    | Politique publiée § 1 : « ses préférences de lecture et d'avatar »            |
 
 **Trois choix sont à tenir devant Google, et ils sont assumés.** Ce sont les
 mêmes que ceux du § 2 du document Apple, parce que c'est la même dorsale :
@@ -350,17 +348,17 @@ Voici les huit exigences de cette page, confrontées une par une à ce que fait
 l'application. **La réponse courte : nous les tenons déjà toutes, et la plupart
 par construction plutôt que par effort.**
 
-| Exigence de Google                                      | Chez nous                                                                                   | Ce qui le prouve                                              |
-| -------------------------------------------------------- | -------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
-| Contenu approprié aux enfants                            | contenu scolaire, relu et publié par Aïda depuis l'administration                            | dépend de la décision 2                                        |
-| Pas une simple `WebView` d'un site                       | application native Compose, une activité, navigation en Compose                              | ADR 0070, ADR 0072                                             |
-| Réponses exactes aux trois questionnaires                | ce document (§ 2, § 3, § 4) les prépare ; Ibrahima les valide                                | —                                                              |
-| Pas de transmission d'AAID, IMEI, MAC, SSID, SIM…        | **aucune** : une seule permission, aucune dépendance publicitaire                            | § 1, relevé du 2026-12-22                                      |
-| Pas de permission de localisation                        | **aucune**                                                                                   | `AndroidManifest.xml:27`                                       |
-| Pas de SDK non approuvé pour un service destiné aux enfants | supabase-kt, ktor, okhttp, AndroidX, Compose. **Aucune connexion par un tiers** : identifiant et mot de passe seulement | `Authentification.kt:48` (`signInWith(Email)`)                |
-| Réalité augmentée                                        | aucune                                                                                       | —                                                              |
-| Fonctions sociales, échange entre utilisateurs           | **aucune**                                                                                   | Politique publiée § 7 : « aucun moyen de communiquer avec l'extérieur » |
-| COPPA, RGPD                                              | hébergement UE, consentement parental horodaté, prénom + niveau seulement                    | politique publiée § 3, § 4, § 7                                |
+| Exigence de Google                                          | Chez nous                                                                                                               | Ce qui le prouve                                                        |
+| ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Contenu approprié aux enfants                               | contenu scolaire, relu et publié par Aïda depuis l'administration                                                       | dépend de la décision 2                                                 |
+| Pas une simple `WebView` d'un site                          | application native Compose, une activité, navigation en Compose                                                         | ADR 0070, ADR 0072                                                      |
+| Réponses exactes aux trois questionnaires                   | ce document (§ 2, § 3, § 4) les prépare ; Ibrahima les valide                                                           | —                                                                       |
+| Pas de transmission d'AAID, IMEI, MAC, SSID, SIM…           | **aucune** : une seule permission, aucune dépendance publicitaire                                                       | § 1, relevé du 2026-12-22                                               |
+| Pas de permission de localisation                           | **aucune**                                                                                                              | `AndroidManifest.xml:27`                                                |
+| Pas de SDK non approuvé pour un service destiné aux enfants | supabase-kt, ktor, okhttp, AndroidX, Compose. **Aucune connexion par un tiers** : identifiant et mot de passe seulement | `Authentification.kt:48` (`signInWith(Email)`)                          |
+| Réalité augmentée                                           | aucune                                                                                                                  | —                                                                       |
+| Fonctions sociales, échange entre utilisateurs              | **aucune**                                                                                                              | Politique publiée § 7 : « aucun moyen de communiquer avec l'extérieur » |
+| COPPA, RGPD                                                 | hébergement UE, consentement parental horodaté, prénom + niveau seulement                                               | politique publiée § 3, § 4, § 7                                         |
 
 **Le chapitre le plus long de la politique Familles — la publicité — ne nous
 concerne pas du tout.** Les SDK publicitaires auto-certifiés, les formats
@@ -395,23 +393,23 @@ being listed as "Unrated", sign in to Play Console and fill out the questionnair
 for each of your apps as soon as possible. **Unrated apps may be removed from
 Google Play** » (page 9859455).
 
-Le questionnaire est servi par l'IARC (*International Age Rating Coalition*) et
+Le questionnaire est servi par l'IARC (_International Age Rating Coalition_) et
 produit en une fois les notes de plusieurs autorités (PEGI pour l'Europe, ESRB,
 USK, et des notes génériques ailleurs) — page 9859655.
 
 Ce que l'application contient, et qui donne les réponses :
 
-| Ce que demande le questionnaire                | Over'Learn                                                     |
-| ----------------------------------------------- | --------------------------------------------------------------- |
-| Violence, peur, sang                            | aucune                                                           |
-| Contenu sexuel, nudité                          | aucun                                                            |
-| Langage grossier                                | aucun — le corpus est relu et publié par Aïda                    |
-| Drogue, alcool, tabac                           | aucun                                                            |
-| Jeux d'argent, simulation de jeux d'argent      | aucun                                                            |
-| Contenu généré par les utilisateurs, partagé    | aucun : les réponses de l'enfant ne sont vues que de son parent  |
-| Communication entre utilisateurs, chat          | aucune                                                           |
-| Partage de la localisation                      | aucun                                                            |
-| Achats numériques                               | **aucun aujourd'hui** — voir ci-dessous                          |
+| Ce que demande le questionnaire              | Over'Learn                                                      |
+| -------------------------------------------- | --------------------------------------------------------------- |
+| Violence, peur, sang                         | aucune                                                          |
+| Contenu sexuel, nudité                       | aucun                                                           |
+| Langage grossier                             | aucun — le corpus est relu et publié par Aïda                   |
+| Drogue, alcool, tabac                        | aucun                                                           |
+| Jeux d'argent, simulation de jeux d'argent   | aucun                                                           |
+| Contenu généré par les utilisateurs, partagé | aucun : les réponses de l'enfant ne sont vues que de son parent |
+| Communication entre utilisateurs, chat       | aucune                                                          |
+| Partage de la localisation                   | aucun                                                           |
+| Achats numériques                            | **aucun aujourd'hui** — voir ci-dessous                         |
 
 **Le piège est l'achat numérique, et il est devant nous, pas derrière.** Le lot
 A8 apportera l'abonnement (Play Billing). Or le questionnaire doit être repassé
@@ -433,11 +431,11 @@ le graphique et les captures le refusent — et c'est pour cela qu'une barrière
 les mesure au lieu qu'on les relise le soir du dépôt :
 `scripts/check-play-vitrine.mjs`, branchée dans `pnpm guards`.
 
-| Pièce                     | Ce que Google exige                                         | Où elle est                                              |
-| -------------------------- | ------------------------------------------------------------ | --------------------------------------------------------- |
-| Icône de la fiche          | PNG 32 bits **avec** alpha, 512 × 512, ≤ 1024 Ko             | `packages/brand/generated/play/icone-512.png`             |
-| Graphique de présentation  | JPEG ou PNG 24 bits **sans** alpha, 1024 × 500, obligatoire  | `packages/brand/generated/play/graphique-de-presentation.png` |
-| Captures de téléphone      | 2 à 8, PNG 24 bits sans alpha, côtés de 320 à 3840 px, grand côté ≤ 2,3 × petit côté, ≤ 8 Mo | `docs/screens/android/a7-store/` (lot `a7-store`)         |
+| Pièce                     | Ce que Google exige                                                                          | Où elle est                                                   |
+| ------------------------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| Icône de la fiche         | PNG 32 bits **avec** alpha, 512 × 512, ≤ 1024 Ko                                             | `packages/brand/generated/play/icone-512.png`                 |
+| Graphique de présentation | JPEG ou PNG 24 bits **sans** alpha, 1024 × 500, obligatoire                                  | `packages/brand/generated/play/graphique-de-presentation.png` |
+| Captures de téléphone     | 2 à 8, PNG 24 bits sans alpha, côtés de 320 à 3840 px, grand côté ≤ 2,3 × petit côté, ≤ 8 Mo | `docs/screens/android/a7-store/` (lot `a7-store`)             |
 
 **Les deux premières sont engendrées, jamais dessinées.** Elles sortent de
 `packages/brand/scripts/rendus.mjs`, depuis la même géométrie et les mêmes
@@ -499,12 +497,12 @@ Google-generated keys » (page 9842756). Il n'y a donc **rien à activer**.
 Ce qu'il faut comprendre, parce que la confusion entre les deux clés est la
 cause la plus commune d'un dépôt bloqué :
 
-| | **Clé d'envoi** (upload key) | **Clé de signature** (app signing key) |
-| --- | --- | --- |
-| Qui la détient | **Ibrahima**, et personne d'autre | **Google Play** |
-| À quoi elle sert | signer l'app bundle **avant** le téléversement | signer les APK **livrés aux téléphones** |
-| Ce que Google en fait | vérifier que c'est bien toi qui envoies | la garder |
-| Si elle est perdue | **Google la réinitialise** : « you are not locked out of your app » | **irrécupérable** si tu la gères toi-même |
+|                       | **Clé d'envoi** (upload key)                                        | **Clé de signature** (app signing key)    |
+| --------------------- | ------------------------------------------------------------------- | ----------------------------------------- |
+| Qui la détient        | **Ibrahima**, et personne d'autre                                   | **Google Play**                           |
+| À quoi elle sert      | signer l'app bundle **avant** le téléversement                      | signer les APK **livrés aux téléphones**  |
+| Ce que Google en fait | vérifier que c'est bien toi qui envoies                             | la garder                                 |
+| Si elle est perdue    | **Google la réinitialise** : « you are not locked out of your app » | **irrécupérable** si tu la gères toi-même |
 
 **La conséquence pour nous est une bonne nouvelle, et il faut la dire :** comme
 Google détient la clé de signature, **perdre la clé d'envoi n'est pas une
@@ -555,12 +553,12 @@ production** qui attend, pas la fiche.
 
 Play Console → **Toutes les applications** → **Créer une application**.
 
-| Champ                | Quoi mettre                                            |
-| -------------------- | ------------------------------------------------------- |
-| Nom de l'application  | le nom public, 30 caractères — voir `docs/fiches-magasins.md` |
-| Langue par défaut     | Français (France)                                       |
-| Application ou jeu    | Application                                             |
-| Gratuite ou payante   | Gratuite (l'abonnement viendra par A8, en achat intégré) |
+| Champ                | Quoi mettre                                                   |
+| -------------------- | ------------------------------------------------------------- |
+| Nom de l'application | le nom public, 30 caractères — voir `docs/fiches-magasins.md` |
+| Langue par défaut    | Français (France)                                             |
+| Application ou jeu   | Application                                                   |
+| Gratuite ou payante  | Gratuite (l'abonnement viendra par A8, en achat intégré)      |
 
 > **Réussi quand** : la page de l'application s'ouvre sur un tableau de bord qui
 > liste les tâches restantes. Cette liste est normale, et c'est elle qui guide
