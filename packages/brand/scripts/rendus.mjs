@@ -134,10 +134,14 @@ ecrire(path.join(GENERE, 'ios/AppIcon-1024.png'), ios);
  */
 const play = avecCanalAlpha(await rendre(svgA(TUILE, 512), 512));
 if (typeDeCouleur(play) !== 6) {
-  throw new Error('L’icône Play doit être un PNG 32 bits (type couleur 6) : Google refuse le reste.');
+  throw new Error(
+    'L’icône Play doit être un PNG 32 bits (type couleur 6) : Google refuse le reste.',
+  );
 }
 if (play.length > 1024 * 1024) {
-  throw new Error(`L’icône Play pèse ${(play.length / 1024).toFixed(0)} Ko : Google plafonne à 1024 Ko.`);
+  throw new Error(
+    `L’icône Play pèse ${(play.length / 1024).toFixed(0)} Ko : Google plafonne à 1024 Ko.`,
+  );
 }
 ecrire(path.join(GENERE, 'play/icone-512.png'), play);
 

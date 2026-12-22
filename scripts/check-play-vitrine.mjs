@@ -90,9 +90,7 @@ function controler(relatif, attendu) {
     );
   }
   if (attendu.poidsMax && t.poids > attendu.poidsMax) {
-    fautes.push(
-      `${relatif} pèse ${ko(t.poids)} : Google plafonne à ${ko(attendu.poidsMax)}.`,
-    );
+    fautes.push(`${relatif} pèse ${ko(t.poids)} : Google plafonne à ${ko(attendu.poidsMax)}.`);
   }
 }
 

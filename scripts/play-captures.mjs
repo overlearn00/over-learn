@@ -34,7 +34,7 @@ const DOSSIER = 'docs/screens/android/a7-store';
 if (!existsSync(DOSSIER)) {
   console.error(
     `« ${DOSSIER} » n'existe pas.\n` +
-      "Les captures viennent du workflow « Captures Android », lot « a7-store » :\n" +
+      'Les captures viennent du workflow « Captures Android », lot « a7-store » :\n' +
       'télécharge son artefact et décompresse-le ici. Voir docs/android/depot-play.md § 5.',
   );
   process.exit(1);
