@@ -97,7 +97,23 @@ téléverser** plutôt que prêtes à retoucher.
 recrée l'activité et la série reprend où la base dit qu'elle en est, c'est-à-dire
 sur la question suivante — la jumelle sombre montrerait donc autre chose que son
 nom. Le script disait déjà cela pour le lot A3b ; une vitrine peut encore moins
-se le permettre. Neuf images, donc, et pas dix.
+se le permettre.
+
+Le parcours rend donc **neuf** images. **Google en accepte huit**, et c'est le
+premier passage réel qui l'a montré — la barrière a refusé le dossier avant que
+quiconque ne le découvre au téléversement. La jumelle sombre de « Qui joue ? »
+est écartée : c'est l'écran le plus vide des cinq, donc celui dont le second
+thème apprend le moins. Le détail est dans
+[`docs/android/depot-play.md`](../android/depot-play.md) § 5.
+
+**Et le dossier reçoit des images qui ne sont pas de la vitrine.** Le parcours
+prend aussi des clichés d'échec, qui tombent dans le dossier du lot en cours
+quel qu'il soit : ce passage en a déposé quatre, dont un nommé
+`a7-store-echec-licence-atkinsonhyperlegible.png`. La barrière refuse désormais
+toute image du dossier qui ne s'appelle pas `fiche-N`. **Le script de recette
+n'est pas touché** : un cliché d'échec doit continuer d'être pris, c'est à cela
+qu'il sert. Le garde est à l'entrée du dossier qui part chez Google, pas sur
+l'outil de diagnostic.
 
 ### 4. Une barrière mesure, au lieu qu'on relise la page d'aide
 

@@ -140,6 +140,36 @@ if (existsSync(CAPTURES)) {
     );
   }
 
+  /**
+   * SEULES LES « fiche-N » SONT DES IMAGES DE VITRINE, et cette règle a été
+   * écrite APRÈS avoir vu le contraire arriver.
+   *
+   * Le parcours de recette prend deux sortes de captures : celles d'un lot
+   * (`capturer_du_lot`), et celles qu'il prend QUEL QUE SOIT le lot — les
+   * clichés d'échec, et quelques écrans qu'un lot voisin réclame. Les secondes
+   * tombent donc aussi dans le dossier du lot `a7-store`.
+   *
+   * La première exécution réelle (run 50934229098, 2026-12-22) en a déposé
+   * quatre à côté des neuf vraies : une reprise de lecteur, un avatar, un
+   * verrou refusé, et un cliché d'échec nommé
+   * `a7-store-echec-licence-atkinsonhyperlegible.png`. Commitées sans
+   * regarder, elles seraient parties dans une fiche publique — dont une qui
+   * porte le mot « echec » dans son nom.
+   *
+   * On ne corrige pas cela dans le script de recette : un cliché d'échec DOIT
+   * continuer d'être pris, c'est à cela qu'il sert. On le corrige ici, à
+   * l'entrée du dossier qui part chez Google.
+   */
+  const horsVitrine = images.filter((n) => !/-fiche-\d/.test(n));
+  if (horsVitrine.length) {
+    fautes.push(
+      `${CAPTURES} porte ${horsVitrine.length} image(s) qui ne sont pas de la vitrine :\n` +
+        horsVitrine.map((n) => `      ${n}`).join('\n') +
+        `\n    Le parcours de recette prend aussi des clichés d'échec et des écrans\n` +
+        `    d'autres lots. Seules les « fiche-N » se téléversent : écarte le reste.`,
+    );
+  }
+
   if (images.length > 8) {
     fautes.push(
       `${CAPTURES} porte ${images.length} captures : Google en accepte 8 au plus par type d'appareil.`,

@@ -467,17 +467,51 @@ garde **cinq écrans**, portant les noms de leurs jumelles d'iOS
 en clair et en sombre — **sauf l'explication, prise en clair seulement**, et ce
 n'est pas un oubli : changer de thème recrée l'activité, la série reprend où la
 base dit qu'elle en est, et la jumelle sombre montrerait la question suivante
-sous le nom de l'explication. Neuf images, donc, pas dix.
+sous le nom de l'explication. **Le parcours rend donc neuf images, et Google
+n'en accepte que huit** : la neuvième est écartée, et le choix est écrit juste
+en dessous.
 
-**Deux mesures à connaître avant de téléverser :**
+**Les images sont dans le dépôt depuis le 2026-12-22** (run 50934229098), et
+voici ce que ce premier passage réel a appris — rien de cela n'était visible
+tant que le chemin n'avait pas tourné.
 
-- L'émulateur rend du **PNG RGBA**, et Google refuse l'alpha sur une capture.
-  Le workflow le retire lui-même avant de publier l'artefact
-  (`scripts/play-captures.mjs`) ; la barrière le vérifie ensuite.
-- L'appareil de CI est en **1080 × 2400**, soit un rapport de **2,22**. La limite
-  de Google est **2,3**. Nous passons, mais **de peu** : si l'AVD du workflow
-  devait changer de géométrie, c'est la première chose à recalculer. La barrière
-  échouera d'elle-même si on la dépasse.
+**a. Google plafonne à huit captures de téléphone, nous en produisons neuf.**
+« You can add up to 8 screenshots for each supported device type. » La
+**jumelle sombre de « Qui joue ? »** est celle qu'on écarte : c'est l'écran le
+plus vide des cinq — un titre, une carte d'enfant, un bouton, et les deux tiers
+de la dalle en fond — donc celui dont le second thème apprend le moins. Les huit
+retenues sont les cinq écrans en clair, et trois d'entre eux en sombre. **C'est
+un choix de vitrine, pas une contrainte technique** : Aïda peut préférer en
+écarter une autre, et la barrière l'acceptera tant qu'il y en a huit.
+
+**b. Le dossier reçoit des images qui ne sont PAS de la vitrine.** Le parcours
+prend aussi des clichés d'échec et quelques écrans qu'un lot voisin réclame, et
+ceux-là tombent dans le dossier du lot en cours quel qu'il soit. Ce passage en a
+déposé **quatre** à côté des neuf vraies, dont une nommée
+`a7-store-echec-licence-atkinsonhyperlegible.png`. Commitées sans regarder,
+elles seraient parties dans une fiche publique — **dont une qui porte le mot
+« echec » dans son nom**. La barrière refuse désormais toute image du dossier
+qui ne s'appelle pas `fiche-N`. Le script de recette, lui, n'est pas touché :
+un cliché d'échec doit continuer d'être pris, c'est à cela qu'il sert.
+
+**c. L'émulateur rend du PNG RGBA**, et Google refuse l'alpha sur une capture.
+Mesuré sur les neuf images de ce passage, avant conversion. Le workflow le
+retire avant de publier l'artefact (`scripts/play-captures.mjs`) — **mais
+seulement si la recette a réussi**, et celle-ci a échoué plus loin (§ 8). Les
+images sont donc descendues en RGBA et ont été converties à la main, par le
+même script. La barrière a vérifié le résultat.
+
+**d. L'appareil de CI est en 1080 × 2400**, soit un rapport de **2,22**. La
+limite de Google est **2,3**. Nous passons, mais **de peu** : si l'AVD du
+workflow devait changer de géométrie, c'est la première chose à recalculer. La
+barrière échouera d'elle-même si on la dépasse.
+
+**e. Un titre de la Recette porte le mot « Démo ».** La capture de lecture
+montre « Démo — Lire une moyenne », parce que c'est le catalogue de Recette qui
+est photographié. Ce n'est pas un défaut de l'application, et aucune règle de
+Google ne l'interdit — mais **c'est un mot qui n'a rien à faire sur une
+vitrine**. Deux façons d'y répondre, et les deux appartiennent à Aïda : publier
+une ressource au titre définitif avant de reprendre les captures, ou assumer.
 
 Google recommande enfin, sans l'exiger, de ne pas mettre de texte d'accroche sur
 plus de 20 % de l'image, pas d'appel à l'action (« Download now »), pas de mot
@@ -621,24 +655,39 @@ déjà dans le dépôt ; les captures demandent l'étape 7.
 Sur GitHub → onglet **Actions** → workflow **Captures Android** → **Run
 workflow** → choisir le lot **`a7-store`**.
 
-Compter un quart d'heure : le travail monte un émulateur, installe
-l'application, parcourt le produit et photographie cinq écrans.
+Compter **trois quarts d'heure** : le travail monte un émulateur, installe
+l'application, parcourt le produit et photographie cinq écrans. Le passage du
+2026-12-22 a duré 44 minutes, les deux précédents 51 et 47.
 
-> **Réussi quand** : le travail est vert et publie un artefact nommé
-> `captures-android-a7-store-execution-<n>-<n>`. Un travail vert **sans**
-> artefact n'existe pas : le workflow échoue plutôt que de publier du vide.
+> **Réussi quand** : le travail publie un artefact nommé
+> `captures-android-a7-store-execution-<n>-<n>` qui contient neuf fichiers
+> `…-fiche-N-….png`. **Ne pas attendre un travail vert** : tant que le défaut
+> de l'écran des licences tient (§ 8), le travail finit rouge APRÈS avoir pris
+> les captures. Ce qui compte est l'artefact et son contenu, pas la pastille.
 
-Puis, localement : télécharger l'artefact, le décompresser dans
-`docs/screens/android/a7-store/`, et vérifier.
+Ce qu'il faut écarter de l'artefact : tout ce qui ne s'appelle pas `fiche-N`.
+Le parcours y dépose aussi des clichés d'échec et des écrans d'autres lots
+(§ 5 b), et la barrière les refusera — mais autant ne pas les copier.
+
+Puis, localement : télécharger l'artefact, copier ses `fiche-N` dans
+`docs/screens/android/a7-store/`, **en écarter une pour tenir dans les huit de
+Google** (§ 5 a), retirer le canal alpha, et vérifier.
+
+```bash
+node scripts/play-captures.mjs
+```
 
 ```bash
 node scripts/check-play-vitrine.mjs
 ```
 
 > **Réussi quand** : « Visuels de la fiche Play : dimensions, canal alpha et
-> poids conformes. » Les images sortent déjà sans canal alpha — le workflow s'en
-> charge. Si tu les as prises autrement, `node scripts/play-captures.mjs` les
-> convertit.
+> poids conformes. » Si la barrière parle d'images « qui ne sont pas de la
+> vitrine », c'est qu'un cliché d'échec a été copié avec les autres : l'effacer.
+
+La première commande est inutile quand le travail est vert — le workflow retire
+alors le canal lui-même. Elle ne l'est pas aujourd'hui, et elle ne coûte rien :
+elle laisse en place une image déjà convertie et le dit.
 
 Les commiter **par pull request**, comme tout le reste : le workflow ne commite
 rien, et c'est voulu.
@@ -678,6 +727,18 @@ probables ici : un **`versionCode` déjà utilisé** (décision 4), et un bundle
   une compilation. Une barrière qui lirait
   `app/build/intermediates/merged_manifests/` après un `assembleRelease` fermerait
   le dernier angle mort. Elle n'est pas écrite.
+- **Le parcours de recette Android échoue sur l'écran des licences**, et ce
+  n'est pas un défaut de ce lot. Le premier passage réel du lot `a7-store`
+  (run 50934229098, 2026-12-22) a pris ses neuf captures, puis a buté quinze
+  écrans plus loin : « L'écran des licences n'affiche pas le texte de
+  "atkinsonhyperlegible" » (`scripts/recette-android.sh:2746-2749`), après
+  **treize minutes** passées à le chercher en faisant défiler. `fraunces` et
+  `lexend` sont trouvées, la troisième non. Le compte éphémère a bien été
+  effacé, et l'artefact a bien été publié — le workflow est bâti pour cela.
+  **Mais tant que ce défaut tient, tout passage de ce workflow finit rouge,
+  quel que soit le lot**, et l'étape qui retire le canal alpha est sautée
+  (elle est conditionnée au succès). Cela demande son propre lot : c'est
+  l'écran des licences de polices qu'il faut regarder, pas la vitrine.
 - **La page publique de suppression de compte** (§ 2.5 a) n'existe peut-être
   pas. À regarder avant de remplir le formulaire, pas après.
 - **Le texte de la fiche n'est pas tranché** : `docs/fiches-magasins.md` en
