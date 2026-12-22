@@ -826,9 +826,22 @@ jobs:
           code="$(printf '%06d' "$(( $(od -An -N4 -tu4 < /dev/urandom | tr -d ' ') % 1000000 ))")"
           echo "::add-mask::$code"
 
-          # Une adresse par exécution ET par tentative : deux exécutions qui se
-          # croisent ne se marchent pas dessus.
-          adresse="fumee+${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}@example.com"
+          # Une adresse par exécution, par tentative, ET IMPRÉVISIBLE (lot P2).
+          #
+          # Les deux premiers morceaux suffisaient tant que cette base ne
+          # portait que des comptes de test. Depuis l'ADR 0091 elle porte les
+          # FAMILLES, et un identifiant d'exécution GitHub se devine : il
+          # s'incrémente. Quelqu'un qui inscrirait d'avance
+          # « fumee+<prochain id>-1@example.com » ferait échouer la création
+          # ici, et le nettoyage — qui cherche alors par adresse — trouverait
+          # SON compte et l'effacerait. Les seize chiffres hexadécimaux tirés
+          # au hasard ferment cela : l'adresse d'une fumée n'est connue de
+          # personne avant d'exister.
+          #
+          # Le domaine reste `example.com`, réservé par la RFC 2606 : personne
+          # ne peut y recevoir de courrier, donc aucune vraie famille ne peut
+          # porter une adresse de cette forme.
+          adresse="fumee+${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-$(openssl rand -hex 8)@example.com"
 
           # L'ADRESSE PART AVANT LA CRÉATION, ET C'EST LE POINT.
           #
@@ -983,6 +996,17 @@ jobs:
             exit 1
           }
 
+          # LA FORME DE L'ADRESSE, AVANT TOUT (lot P2). Cette étape efface un
+          # compte avec la clé secrète, dans la base DES FAMILLES. Elle ne doit
+          # pouvoir effacer qu'une adresse qui ne peut appartenir qu'à une
+          # fumée : `fumee+<exécution>-<tentative>-<16 hex>@example.com`. Une
+          # variable vide, tronquée ou remplacée par autre chose s'arrête ici,
+          # avant le moindre appel.
+          forme_ephemere='^fumee\+[0-9]+-[0-9]+-[0-9a-f]{16}@example\.com$'
+          if ! printf '%s' "$ADRESSE" | grep -qE "$forme_ephemere"; then
+            laisse "son adresse n'a pas la forme d'une adresse de fumée. Rien n'a été cherché ni effacé : cette étape ne touche jamais à un compte dont elle ne reconnaît pas l'adresse"
+          fi
+
           if ! reponse="$(curl -sS --fail-with-body \
             -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
             "https://api.supabase.com/v1/projects/$PROJET/api-keys?reveal=true")"; then
@@ -1002,11 +1026,16 @@ jobs:
           identifiant="$UTILISATEUR"
           if [ -z "$identifiant" ]; then
             echo "Identifiant inconnu : recherche de « $ADRESSE »…"
+            # La réponse de cette recherche N'EST PAS JOURNALISÉE, même en
+            # échec : sur cette base, une liste de comptes, ce sont des
+            # familles. Seuls les champs d'erreur de GoTrue sortent, et rien
+            # d'autre.
             if ! liste="$(curl -sS --fail-with-body -G \
               -H "apikey: $cle_secrete" -H "Authorization: Bearer $cle_secrete" \
               --data-urlencode "filter=$ADRESSE" \
               "$HOTE/auth/v1/admin/users")"; then
-              laisse "la recherche par adresse a échoué ($liste)"
+              raison="$(printf '%s' "$liste" | jq -r '.msg // .error_description // .error // .code // "sans détail"' 2>/dev/null || echo 'réponse illisible')"
+              laisse "la recherche par adresse a échoué ($raison)"
             fi
             identifiant="$(printf '%s' "$liste" |
               jq -r --arg a "$ADRESSE" 'first(.users[]? | select(.email == $a) | .id) // empty')"
@@ -1016,6 +1045,26 @@ jobs:
             fi
             echo "  trouvé : $identifiant"
           fi
+
+          # RELECTURE AVANT SUPPRESSION (lot P2). Jusqu'ici, un identifiant
+          # connu partait directement au `DELETE` : si cette variable avait
+          # jamais porté autre chose — une sortie d'étape mélangée, un
+          # copier-coller dans une reprise —, la suppression aurait emporté un
+          # compte quelconque EN CASCADE, c'est-à-dire un parent, ses enfants
+          # et tout leur travail. On relit donc la fiche et on exige l'adresse
+          # éphémère attendue.
+          #
+          # L'adresse TROUVÉE n'est jamais affichée : si elle ne correspond
+          # pas, c'est peut-être celle d'un vrai parent.
+          if ! fiche="$(curl -sS --fail-with-body \
+            -H "apikey: $cle_secrete" -H "Authorization: Bearer $cle_secrete" \
+            "$HOTE/auth/v1/admin/users/$identifiant")"; then
+            laisse "sa fiche n'a pas pu être relue avant la suppression, et on ne supprime pas sans avoir relu"
+          fi
+          if [ "$(printf '%s' "$fiche" | jq -r '.email // empty')" != "$ADRESSE" ]; then
+            laisse "le compte $identifiant NE PORTE PAS l'adresse éphémère attendue. Rien n'a été supprimé : ce compte appartient peut-être à une vraie famille"
+          fi
+          unset fiche
 
           if ! sortie="$(curl -sS --fail-with-body -X DELETE \
             -H "apikey: $cle_secrete" -H "Authorization: Bearer $cle_secrete" \
