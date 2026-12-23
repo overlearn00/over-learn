@@ -74,6 +74,20 @@ final class PariteUITests: XCTestCase {
 
     // ----------------------------------------------------------- espace parent
 
+    /// Lina a composé son avatar, Noé non : les deux ont un visage, sur les deux
+    /// écrans. La sonde dit la branche prise ; la capture montre le dessin.
+    func testUnEnfantSansAvatarAUnVisage() {
+        let app = launch()
+        waitFor(app, "ecran-qui-joue")
+        waitFor(app, "sonde-avatar-\(lina)")
+        waitFor(app, "sonde-defaut-\(noe)")
+        capture(app, "avatars-qui-joue")
+        openParentArea(app)
+        let face = waitFor(app, "sonde-defaut-\(noe)")
+        for _ in 0..<5 where !app.windows.firstMatch.frame.contains(face.frame) { app.swipeUp() }
+        capture(app, "avatars-espace-parent")
+    }
+
     func testLaProgressionDetailleeDUnEnfant() {
         let app = launch()
         openParentArea(app)

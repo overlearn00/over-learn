@@ -10,29 +10,22 @@ import SwiftUI
 
  L'AVATAR EST LÀ, ET IL VIENT AVEC LA CARTE (lot K). Il a longtemps manqué, et
  la raison était en base : `children_for_device()` ne rendait pas
- `children.avatar`, donc la carte portait un rond tokenisé assumé. Le lot J a
+ `children.avatar`, donc la carte portait un simple rond. Le lot J a
  ajouté les DEUX champs que les trois clients dessinent — le choix de l'enfant
  et la table des formes de ses pièces publiées — dans la MÊME réponse. La carte
  n'a donc aucun appel de plus à faire : relire `avatar_items` ici serait refaire
  en Swift la jointure que la base vient de descendre, et ce serait un second
  appel par carte.
 
- LE ROND N'A PAS DISPARU, IL A CHANGÉ DE SENS. Il ne tient plus la place d'un
- dessin à venir : c'est l'état d'un enfant qui n'a RIEN COMPOSÉ, et c'est le cas
- au premier lancement de tout le monde. `null` n'est pas une erreur, et un
- enfant sans avatar ne doit pas voir un trou. Les deux couleurs du rond sont
- celles de l'avatar lui-même (`avatar.bg`, `avatar.outline`) : il se lit comme
- un avatar vide, pas comme une pièce manquante.
+ UN ENFANT QUI N'A RIEN COMPOSÉ A UN VISAGE, comme sur le site : le même dessin,
+ avec un choix vide. C'est le cas de tout le monde au premier lancement.
 
  LES DEUX TAILLES VIENNENT DES TOKENS, et par le même chemin que l'avatar de
  l'enfant : `AvatarSize.small` vaut `OverLearnSize.avatarSmall`, `.large` vaut
- `OverLearnSize.avatarLarge`. Aucun nombre n'est écrit ici, et le rond de repli
- prend exactement la place qu'aurait prise le portrait — une carte ne change pas
- de hauteur selon qu'un enfant a composé son avatar ou non.
+ `OverLearnSize.avatarLarge`. Aucun nombre n'est écrit ici.
 
- L'AVATAR NE S'ANNONCE PAS, ET C'EST DÉJÀ LA RÈGLE DU PRODUIT. Les deux
- branches sont `accessibilityHidden(true)` : le portrait l'est dans
- `AvatarPortrait` lui-même (`AvatarArt.swift`), le rond l'est ici. Le prénom est
+ L'AVATAR NE S'ANNONCE PAS, ET C'EST DÉJÀ LA RÈGLE DU PRODUIT : il est
+ `accessibilityHidden(true)` dans `AvatarPortrait` (`AvatarArt.swift`). Le prénom est
  écrit juste à côté et il est lu ; une image qui se décrirait « avatar de Lina,
  cheveux longs, casquette » ferait entendre trois choix de style avant chaque
  prénom, sur un écran dont le travail est de faire choisir un prénom. La règle
@@ -48,54 +41,20 @@ import SwiftUI
  */
 
 /**
- L'AVATAR D'UN ENFANT SUR UNE CARTE : son portrait, ou le rond.
+ L'AVATAR D'UN ENFANT SUR UNE CARTE.
 
- Le choix entre les deux est une LECTURE, pas une règle : `avatar` à `nil`
- signifie « cet enfant n'a rien composé », et c'est la base qui le dit. Rien
- n'est deviné ici, et aucun défaut n'est inventé — un portrait dessiné à partir
- de pièces supposées serait un dessin qui n'est pas le sien.
-
- `avatarShapes` à `nil` alors que `avatar` existe est un cas RÉEL et distinct :
- Aïda peut repasser en brouillon une pièce que des enfants portent déjà, et la
- migration `20261108090400_avatar_charte_v2.sql` l'a fait. Le choix est gardé en
- base, mais plus rien n'est publié : le dessinateur reçoit une table vide et
- retombe sur ses défauts (teint 1, pas de coiffure), comme sur le web. C'est un
- portrait appauvri, pas un rond — parce que l'enfant A composé quelque chose, et
- que la carte ne doit pas effacer ce fait.
+ Le même appel que le site (`choice={child.avatar ?? {}}`) : sans choix, ou
+ quand aucune pièce portée n'est publiée, le dessinateur retombe sur ses défauts
+ (teint 1, pas de coiffure). Il reste donc toujours un visage à montrer.
  */
 struct ChildCardAvatar: View {
     let child: ChildProfile
     let size: AvatarSize
-    let scheme: ColorScheme
 
     var body: some View {
-        if let choice = child.avatar {
-            AvatarPortrait(choice: choice, shapes: child.avatarShapes ?? [:], size: size)
-        } else {
-            ChildAvatarPlaceholder(size: size.side, scheme: scheme)
-        }
-    }
-}
-
-/// Le rond d'un enfant qui n'a pas encore composé son avatar.
-struct ChildAvatarPlaceholder: View {
-    let size: CGFloat
-    let scheme: ColorScheme
-
-    var body: some View {
-        Circle()
-            .fill(OverLearnTheme.color(.avatarBg, scheme))
-            .overlay(
-                Circle()
-                    .strokeBorder(
-                        OverLearnTheme.color(.avatarOutline, scheme),
-                        lineWidth: OverLearnShape.borderHairline)
-            )
-            .frame(width: size, height: size)
-            // Le prénom est écrit juste à côté : annoncer « image » ici ferait
-            // dire deux fois la même chose à VoiceOver, pour un dessin qui ne
-            // porte aucune information.
-            .accessibilityHidden(true)
+        AvatarPortrait(
+            choice: child.avatar ?? AvatarChoice(), shapes: child.avatarShapes ?? [:],
+            size: size)
     }
 }
 
@@ -113,12 +72,12 @@ struct ChildAvatarPlaceholder: View {
  par-dessus, qui porte un identifiant et rien d'autre. Il donne deux choses à la
  suite de capture :
 
-   1. QUELLE BRANCHE a été prise — `sonde-avatar-<id>` ou `sonde-rond-<id>`. Un
-      profil arrivé sans ses champs tomberait sur le rond, et l'assertion
+   1. QUELLE BRANCHE a été prise — `sonde-avatar-<id>` ou `sonde-defaut-<id>`. Un
+      profil arrivé sans ses champs tomberait sur le défaut, et l'assertion
       échouerait au lieu de laisser passer une carte appauvrie.
    2. OÙ REGARDER sur l'image. C'est le point : la suite recadre la capture sur
       ce rectangle et COMPTE LES COULEURS. Un portrait en peint plusieurs (teint,
-      cheveux, tenue, contour) ; le rond en peint deux. Un écran qui n'a pas fini
+      cheveux, tenue, contour) ; le défaut en peint moins. Un écran qui n'a pas fini
       de charger n'en peint qu'une. La preuve porte donc sur les PIXELS, pas sur
       la présence d'un fichier.
 
@@ -146,7 +105,7 @@ extension View {
     ) -> some View {
         #if DEBUG
             if TestBackend.isRequested {
-                let nom = child.avatar == nil ? "sonde-rond" : "sonde-avatar"
+                let nom = child.avatar == nil ? "sonde-defaut" : "sonde-avatar"
                 overlay(alignment: .leading) {
                     Color.clear
                         .frame(width: size.side, height: size.side)
@@ -282,7 +241,7 @@ struct ChildOverviewCard: View {
         TokenCard(scheme: scheme) {
             VStack(alignment: .leading, spacing: OverLearnSpace.stackSm) {
                 HStack(spacing: OverLearnSpace.stackSm) {
-                    ChildCardAvatar(child: child, size: .small, scheme: scheme)
+                    ChildCardAvatar(child: child, size: .small)
                         .sondeDAvatar(child, .small)
                     VStack(alignment: .leading, spacing: OverLearnSpace.stack2xs) {
                         Text(child.firstName)
@@ -413,7 +372,7 @@ struct ChildOverviewCard: View {
  LA GRANDE CARTE TOUCHABLE DE « QUI JOUE ? ».
 
  L'écran s'adresse à un enfant de huit ans : il cherche son prénom, pas une
- ligne de tableau. Le rond, le prénom en grand, le niveau dessous, et toute la
+ ligne de tableau. L'avatar, le prénom en grand, le niveau dessous, et toute la
  carte est la cible — pas seulement le texte.
  */
 struct ChildPickerCard: View {
@@ -427,7 +386,7 @@ struct ChildPickerCard: View {
     var body: some View {
         Button(action: choose) {
             HStack(spacing: OverLearnSpace.stackSm) {
-                ChildCardAvatar(child: child, size: .large, scheme: scheme)
+                ChildCardAvatar(child: child, size: .large)
                 VStack(alignment: .leading, spacing: OverLearnSpace.stack2xs) {
                     Text(child.firstName)
                         .font(.overlearnTitle(OverLearnTypography.textCardTitle))
@@ -456,7 +415,7 @@ struct ChildPickerCard: View {
                         lineWidth: OverLearnShape.borderHairline)
             )
             // Toute la carte est touchable, bords compris : un enfant vise
-            // large, et un creux entre le rond et le texte serait un trou.
+            // large, et un creux entre l'avatar et le texte serait un trou.
             .contentShape(
                 RoundedRectangle(cornerRadius: OverLearnComponent.cardRadius))
         }

@@ -128,7 +128,7 @@ public struct AccountState: Decodable, Sendable, Equatable {
  LES DEUX SONT OPTIONNELS, ET LEUR NULLITÉ VEUT DIRE DEUX CHOSES DIFFÉRENTES :
 
  - `avatar` à `nil` : l'enfant n'a rien composé. C'est le cas du premier
-   lancement, et la carte doit montrer son rond — pas un trou.
+   lancement, et la carte dessine le visage par défaut, comme le site.
  - `avatarShapes` à `nil` alors que `avatar` existe : aucune pièce portée n'est
    publiée aujourd'hui. Aïda peut repasser une pièce en brouillon après qu'un
    enfant l'a choisie, et la migration `20261108090400_avatar_charte_v2.sql` l'a

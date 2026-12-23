@@ -42,7 +42,7 @@ struct ChildPickerView: View {
                 identifier: "message-succes")
 
             // DE GRANDES CARTES, PAS DES BOUTONS BORDÉS. L'écran s'adresse à
-            // un enfant : le rond de l'avatar, le prénom en grand, le niveau
+            // un enfant : l'avatar, le prénom en grand, le niveau
             // dessous, et toute la carte touchable. L'identifiant par profil
             // reste le même — la suite doit toucher CELUI qu'elle vise.
             VStack(spacing: OverLearnSpace.stackSm) {

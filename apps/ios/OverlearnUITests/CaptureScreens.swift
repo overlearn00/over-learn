@@ -143,7 +143,7 @@ final class CaptureScreens: XCTestCase {
     // CE QUI EST FAIT À LA PLACE : une sonde transparente, posée seulement sous
     // `-OLFakeBackend 1` (voir `ChildCards.swift`), dit QUELLE BRANCHE a été
     // prise et OÙ REGARDER. La preuve, elle, est lue sur les PIXELS de la
-    // capture : un portrait peint plusieurs couleurs, un rond en peint deux, un
+    // capture : un portrait composé peint plus de couleurs que le visage par défaut, un
     // écran qui charge en peint une.
 
     /// Les deux enfants du montage : Lina a composé son avatar, Noé non.
@@ -216,20 +216,20 @@ final class CaptureScreens: XCTestCase {
     }
 
     /**
-     L'ÉCRAN MONTRE BIEN UN AVATAR, ET BIEN UN ROND.
+     L'ÉCRAN MONTRE BIEN UN AVATAR, ET LE VISAGE PAR DÉFAUT.
 
      Trois exigences, et chacune tombe sur un défaut différent :
 
-       1. LA BRANCHE. `sonde-avatar-<Lina>` et `sonde-rond-<Noé>` doivent exister
+       1. LA BRANCHE. `sonde-avatar-<Lina>` et `sonde-defaut-<Noé>` doivent exister
           toutes les deux. Un profil arrivé sans ses deux champs — migration non
-          appliquée, décodeur cassé, second appel oublié — tomberait sur le rond,
+          appliquée, décodeur cassé, second appel oublié — tomberait sur le défaut,
           et la première assertion échouerait au lieu de laisser passer une carte
           appauvrie qui ressemble à l'ancienne.
        2. LE DESSIN. Le rectangle de l'avatar doit porter plusieurs couleurs.
           Une roue de chargement, un fond vide ou un disque uni n'en portent pas
           assez : c'est la capture menteuse du 2026-12-08 qui échoue ici.
        3. LA DIFFÉRENCE. L'avatar doit porter STRICTEMENT PLUS de couleurs que le
-          rond, au même endroit de la même capture. C'est l'assertion qui ne peut
+          visage par défaut, au même endroit de la même capture. C'est l'assertion qui ne peut
           pas être satisfaite par accident : elle compare deux cartes du même
           écran, dans le même thème, à la même seconde — aucun seuil absolu à
           régler, et elle vaut en clair comme en sombre.
@@ -242,10 +242,10 @@ final class CaptureScreens: XCTestCase {
         file: StaticString = #filePath, line: UInt = #line
     ) {
         let portrait = waitFor(app, "sonde-avatar-\(Self.lina)", 20, file: file, line: line)
-        let rond = waitFor(app, "sonde-rond-\(Self.noe)", 20, file: file, line: line)
+        let defaut = waitFor(app, "sonde-defaut-\(Self.noe)", 20, file: file, line: line)
 
         let couleursDuPortrait = nombreDeCouleurs(app, dans: portrait, file: file, line: line)
-        let couleursDuRond = nombreDeCouleurs(app, dans: rond, file: file, line: line)
+        let couleursDuDefaut = nombreDeCouleurs(app, dans: defaut, file: file, line: line)
 
         XCTAssertGreaterThanOrEqual(
             couleursDuPortrait, 5,
@@ -257,10 +257,10 @@ final class CaptureScreens: XCTestCase {
             file: file, line: line)
 
         XCTAssertGreaterThan(
-            couleursDuPortrait, couleursDuRond,
+            couleursDuPortrait, couleursDuDefaut,
             """
             \(ecran) : l'avatar de Lina (\(couleursDuPortrait) couleurs) n'est pas plus \
-            riche que le rond de Noé (\(couleursDuRond)). Les deux cartes se ressemblent \
+            riche que le visage par défaut de Noé (\(couleursDuDefaut)). Les deux cartes se ressemblent \
             donc, et l'avatar n'est pas dessiné.
             """,
             file: file, line: line)
@@ -271,12 +271,12 @@ final class CaptureScreens: XCTestCase {
             Écran : \(ecran)   Thème : \(scheme)
             Lina (avatar composé) : \(couleursDuPortrait) couleurs distinctes, \
             cadre \(portrait.frame)
-            Noé (sans avatar)     : \(couleursDuRond) couleurs distinctes, \
-            cadre \(rond.frame)
+            Noé (sans avatar)     : \(couleursDuDefaut) couleurs distinctes, \
+            cadre \(defaut.frame)
 
             Les couleurs sont quantifiées à huit niveaux par canal. Le compte de
             Lina doit être strictement supérieur à celui de Noé : c'est ce qui
-            distingue un portrait dessiné d'un rond, et un écran chargé d'un
+            distingue un portrait composé du défaut, et un écran chargé d'un
             écran en attente.
             """)
     }
@@ -294,7 +294,7 @@ final class CaptureScreens: XCTestCase {
 
      D'où la règle, qui n'invente rien : la BRANCHE des deux enfants est exigée
      toujours, le DESSIN du portrait est exigé toujours, et la COMPARAISON des
-     deux n'est faite que si le rectangle du rond tient ENTIÈREMENT dans la
+     deux n'est faite que si le rectangle du défaut tient ENTIÈREMENT dans la
      fenêtre. Le relevé dit laquelle des deux situations s'est présentée, pour
      qu'une revue sache ce qui a été vérifié ici et ce qui ne l'a pas été.
 
@@ -307,7 +307,7 @@ final class CaptureScreens: XCTestCase {
         file: StaticString = #filePath, line: UInt = #line
     ) {
         let portrait = waitFor(app, "sonde-avatar-\(Self.lina)", 20, file: file, line: line)
-        let rond = waitFor(app, "sonde-rond-\(Self.noe)", 20, file: file, line: line)
+        let defaut = waitFor(app, "sonde-defaut-\(Self.noe)", 20, file: file, line: line)
 
         let couleurs = nombreDeCouleurs(app, dans: portrait, file: file, line: line)
         XCTAssertGreaterThanOrEqual(
@@ -318,22 +318,22 @@ final class CaptureScreens: XCTestCase {
             """,
             file: file, line: line)
 
-        let rondEntier = app.windows.firstMatch.frame.contains(rond.frame)
-        var ligneDuRond =
-            "Noé (sans avatar)     : rond présent dans l'arbre, rectangle hors du cadre "
+        let defautEntier = app.windows.firstMatch.frame.contains(defaut.frame)
+        var ligneDuDefaut =
+            "Noé (sans avatar)     : défaut présent dans l'arbre, rectangle hors du cadre "
             + "ici — pas de comparaison sur cet écran."
-        if rondEntier {
-            let couleursDuRond = nombreDeCouleurs(app, dans: rond, file: file, line: line)
+        if defautEntier {
+            let couleursDuDefaut = nombreDeCouleurs(app, dans: defaut, file: file, line: line)
             XCTAssertGreaterThan(
-                couleurs, couleursDuRond,
+                couleurs, couleursDuDefaut,
                 """
                 \(ecran) : l'avatar de Lina (\(couleurs) couleurs) n'est pas plus riche \
-                que le rond de Noé (\(couleursDuRond)). L'avatar n'est donc pas dessiné.
+                que le visage par défaut de Noé (\(couleursDuDefaut)). L'avatar n'est donc pas dessiné.
                 """,
                 file: file, line: line)
-            ligneDuRond =
-                "Noé (sans avatar)     : \(couleursDuRond) couleurs distinctes, "
-                + "cadre \(rond.frame)"
+            ligneDuDefaut =
+                "Noé (sans avatar)     : \(couleursDuDefaut) couleurs distinctes, "
+                + "cadre \(defaut.frame)"
         }
 
         note(
@@ -341,10 +341,10 @@ final class CaptureScreens: XCTestCase {
             """
             Écran : \(ecran)   Thème : \(scheme)
             Lina (avatar composé) : \(couleurs) couleurs distinctes, cadre \(portrait.frame)
-            \(ligneDuRond)
+            \(ligneDuDefaut)
 
             Les couleurs sont quantifiées à huit niveaux par canal. La comparaison
-            des deux n'a lieu que si le rectangle du rond tient entièrement dans
+            des deux n'a lieu que si le rectangle du défaut tient entièrement dans
             la fenêtre : sinon le recadrage sortirait de l'image, et le compte ne
             voudrait rien dire. Elle est faite en tout état de cause sur
             « Qui joue ? », où les deux cartes tiennent côte à côte.
@@ -387,7 +387,7 @@ final class CaptureScreens: XCTestCase {
 
         _ = waitFor(app, "ecran-qui-joue")
         // L'ÉCRAN DOIT MONTRER LES DEUX CAS avant qu'on en garde une image :
-        // l'avatar de Lina dessiné, le rond de Noé, et le premier plus riche
+        // l'avatar de Lina dessiné, le visage par défaut de Noé, et le premier plus riche
         // que le second.
         exigeLesDeuxAvatars(app, "qui-joue")
         shoot("qui-joue")

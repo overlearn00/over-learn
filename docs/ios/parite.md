@@ -600,9 +600,9 @@ unlock_badge_code`) · `children.avatar` · `listChildBadges()` pour savoir ce
   (`20261209190000_children_for_device_avatar.sql`) ajoute aux deux fonctions le
   couple `avatar` / `avatar_shapes`, et le lot K le dessine sur les deux écrans
   (`ChildCardAvatar`, `apps/ios/Overlearn/Parent/ChildCards.swift`). **Aucun
-  appel de plus** : les deux champs arrivent avec la carte. Le rond reste, avec
-  un autre sens — c'est l'état d'un enfant qui n'a rien composé, et non la place
-  d'un dessin à venir.
+  appel de plus** : les deux champs arrivent avec la carte. Depuis le
+  2026-12-23, un enfant qui n'a rien composé a le visage par défaut, comme sur
+  le site : le rond a disparu.
 
 ### `/enfant/aide` — la carte d'aide
 
@@ -780,10 +780,9 @@ disait, et ce qui l'a refermé.
      champs arrivent avec la carte : **aucun appel de plus**, et c'était le
      critère.
 
-  Ce qui reste du rond : l'état d'un enfant qui n'a **rien composé**, au premier
-  lancement. `null` n'est pas une erreur, et le repli garde la place exacte du
-  portrait (`OverLearnSize.avatarSmall` / `avatarLarge`) pour qu'une carte ne
-  change pas de hauteur selon l'avatar.
+  Le rond d'un enfant qui n'a **rien composé** a disparu le 2026-12-23 : comme
+  le site, iOS appelle le dessin avec un choix vide et montre le visage par
+  défaut.
 
   **Un écart nouveau, et assumé celui-là** : le web ne dessine PAS l'avatar sur
   `/qui-joue` — c'est une liste de boutons `Submit`
