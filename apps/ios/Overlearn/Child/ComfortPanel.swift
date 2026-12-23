@@ -153,6 +153,9 @@ struct ComfortPanel: View {
                 .padding(.vertical, OverLearnComponent.chipPaddingBlock)
                 .padding(.horizontal, OverLearnComponent.chipPaddingInline)
                 .frame(minHeight: OverLearnSize.touchTarget)
+                // Sans fond, une pastille non choisie ne serait touchable, et
+                // annoncée à VoiceOver, que sur son texte.
+                .contentShape([.interaction, .accessibility], Rectangle())
         }
         .buttonStyle(.plain)
         .foregroundStyle(
