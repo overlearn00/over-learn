@@ -592,8 +592,12 @@ jobs:
   # NI SIGNATURE, NI COMPTE APPLE, NI SECRET : simulateur seulement,
   # `CODE_SIGNING_ALLOWED=NO`, et les parcours jouent contre la fausse base du
   # montage de test (ADR 0061). Même règle que le job Android.
+  #
+  # QUATRE JOBS, pour que l'attente soit celle du plus long morceau et non leur
+  # somme : une compilation, les tests du paquet à côté, les parcours répartis
+  # sur trois coureurs, et `ios`, qui rend le verdict de l'ensemble.
   # ---------------------------------------------------------------------------
-  ios:
+  ios-compilation:
     needs: changes
     if: >-
       ${{ !cancelled()
@@ -601,10 +605,9 @@ jobs:
       && github.event.pull_request.draft != true
       && needs.changes.outputs.ios != 'false' }}
     runs-on: xcode-27
-    timeout-minutes: 60
+    timeout-minutes: 30
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.0.app/Contents/Developer
-      DESTINATION: platform=iOS Simulator,name=iPhone 17,OS=27.0
     steps:
       - uses: actions/checkout@v7
 
@@ -617,21 +620,88 @@ jobs:
           set -o pipefail
           xcodebuild build-for-testing \
             -project Overlearn.xcodeproj -scheme Overlearn \
-            -destination "$DESTINATION" -derivedDataPath "$RUNNER_TEMP/dd" \
+            -destination 'platform=iOS Simulator,name=iPhone 17,OS=27.0' \
+            -derivedDataPath "$RUNNER_TEMP/dd" \
             CODE_SIGNING_ALLOWED=NO | xcbeautify --renderer github-actions
+
+      # Une archive `tar`, parce qu'`upload-artifact` perd le droit d'exécution.
+      - name: Archive des produits
+        run: tar -czf "$RUNNER_TEMP/produits.tgz" -C "$RUNNER_TEMP/dd/Build" Products
+
+      - name: Produits de compilation
+        uses: actions/upload-artifact@v4
+        with:
+          name: produits-ios
+          path: ${{ runner.temp }}/produits.tgz
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+          overwrite: true
+
+  ios-paquet:
+    needs: changes
+    if: >-
+      ${{ !cancelled()
+      && github.event_name == 'pull_request'
+      && github.event.pull_request.draft != true
+      && needs.changes.outputs.ios != 'false' }}
+    runs-on: xcode-27
+    timeout-minutes: 20
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.0.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v7
 
       - name: Tests de OverlearnKit (sans simulateur)
         run: swift test --package-path apps/ios/OverlearnKit
 
-      # Les planches de capture et la marche filmée sont écartées : elles
-      # demandent leur propre script (`scripts/ios-captures.sh`). Les captures
-      # des écrans de `PariteUITests` sont, elles, jointes au résultat.
-      # À PART, ET AVEC SA LIMITE : lancé par xcodebuild, un simulateur qui ne
-      # démarre pas a bloqué le job soixante minutes sans écrire une ligne.
+  ios-parcours:
+    name: ios-parcours (${{ matrix.morceau }})
+    needs: [changes, ios-compilation]
+    if: >-
+      ${{ !cancelled()
+      && github.event_name == 'pull_request'
+      && github.event.pull_request.draft != true
+      && needs.ios-compilation.result == 'success' }}
+    runs-on: xcode-27
+    timeout-minutes: 50
+    strategy:
+      # Un morceau rouge n'arrête pas les autres : on lit tout en une fois.
+      fail-fast: false
+      matrix:
+        # `reste` prend TOUT ce que les autres morceaux ne nomment pas. Une
+        # classe de test ajoutée demain y tombe donc d'elle-même : la somme des
+        # morceaux est la liste entière, sans que personne ait à y penser. Une
+        # classe sortie de `reste` doit avoir son morceau, et l'inverse.
+        #
+        # Les planches de capture et la marche filmée restent écartées : elles
+        # demandent leur propre script (`scripts/ios-captures.sh`).
+        include:
+          - morceau: espace-parent
+            choix: -only-testing:OverlearnUITests/ParentAreaUITests
+          - morceau: parite
+            choix: -only-testing:OverlearnUITests/PariteUITests
+          - morceau: reste
+            choix: >-
+              -skip-testing:OverlearnUITests/ParentAreaUITests
+              -skip-testing:OverlearnUITests/PariteUITests
+              -skip-testing:OverlearnUITests/CaptureScreens
+              -skip-testing:OverlearnUITests/DemoVideo
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.0.app/Contents/Developer
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: produits-ios
+          path: ${{ runner.temp }}/recu
+
+      # À PART, ET AVEC SA LIMITE : l'étape des parcours, qui démarrait aussi
+      # le simulateur, a bloqué le job soixante minutes sans écrire une ligne.
       - name: Démarrage du simulateur
         timeout-minutes: 10
         run: |
           set -euo pipefail
+          tar -xzf "$RUNNER_TEMP/recu/produits.tgz" -C "$RUNNER_TEMP"
           udid="$(xcrun simctl list devices available -j |
             jq -r '.devices["com.apple.CoreSimulator.SimRuntime.iOS-27-0"][]
               | select(.name == "iPhone 17") | .udid' | head -1)"
@@ -639,26 +709,25 @@ jobs:
           xcrun simctl bootstatus "$udid" -b
           echo "UDID=$udid" >> "$GITHUB_ENV"
 
+      # La langue et la région du schéma sont dans le `.xctestrun`.
       - name: Parcours d'interface sur simulateur
         timeout-minutes: 35
-        working-directory: apps/ios
         env:
           # Sans cela, la sortie reste dans un tampon tant que xcodebuild tourne.
           NSUnbufferedIO: 'YES'
+          CHOIX: ${{ matrix.choix }}
         run: |
           set -o pipefail
+          # `$CHOIX` sans guillemets : c'est une liste d'options.
           xcodebuild test-without-building \
-            -project Overlearn.xcodeproj -scheme Overlearn \
+            -xctestrun "$(ls "$RUNNER_TEMP"/Products/*.xctestrun)" \
             -destination "platform=iOS Simulator,id=$UDID" \
-            -derivedDataPath "$RUNNER_TEMP/dd" \
             -resultBundlePath "$RUNNER_TEMP/parcours.xcresult" \
             -parallel-testing-enabled NO \
             -test-timeouts-enabled YES \
             -default-test-execution-time-allowance 180 \
             -maximum-test-execution-time-allowance 180 \
-            -skip-testing:OverlearnUITests/CaptureScreens \
-            -skip-testing:OverlearnUITests/DemoVideo \
-            CODE_SIGNING_ALLOWED=NO 2>&1 |
+            $CHOIX 2>&1 |
             tee "$RUNNER_TEMP/parcours.log" | xcbeautify --renderer github-actions
 
       # MÊME EN CAS D'ÉCHEC : c'est là qu'on a le plus besoin de voir l'écran.
@@ -683,10 +752,30 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
-          name: captures-ios
+          name: captures-ios-${{ matrix.morceau }}
           path: ${{ runner.temp }}/captures
           if-no-files-found: ignore
           retention-days: 7
+          overwrite: true
+
+  # LE VERDICT iOS. Un seul morceau rouge, annulé ou jamais lancé, et il échoue.
+  ios:
+    needs: [changes, ios-compilation, ios-paquet, ios-parcours]
+    if: >-
+      ${{ always()
+      && github.event_name == 'pull_request'
+      && github.event.pull_request.draft != true
+      && needs.changes.outputs.ios != 'false' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Tous les morceaux sont verts
+        env:
+          COMPILATION: ${{ needs.ios-compilation.result }}
+          PAQUET: ${{ needs.ios-paquet.result }}
+          PARCOURS: ${{ needs.ios-parcours.result }}
+        run: |
+          echo "compilation=$COMPILATION paquet=$PAQUET parcours=$PARCOURS"
+          [ "$COMPILATION $PAQUET $PARCOURS" = 'success success success' ]
 
   # ---------------------------------------------------------------------------
   # LE MARQUEUR — « cet arbre-là est passé entièrement ».
@@ -720,19 +809,22 @@ jobs:
   # avec `GITHUB_TOKEN` : écrire ce marqueur n'élargit aucune permission.
   #
   # CE QUE LE MARQUEUR NE DIT PAS, et c'est le point à retenir : il n'est écrit
-  # que si les TROIS jobs sont verts. Si `e2e` a été sauté par le filtre, aucun
+  # que si les TROIS jobs sont verts, et si `ios` n'est pas rouge (sauté, il ne
+  # bloque pas : il ne tourne que quand l'application change). Si `e2e` a été sauté par le filtre, aucun
   # marqueur n'est posé — la fusion correspondante relancera la CI, qui sautera
   # `e2e` à son tour par le même filtre. Autrement dit : un marqueur veut dire
   # « la suite complète est passée sur cet arbre », jamais « on a regardé ce
   # qu'il y avait à regarder ». Voir ADR 0056 pour la limite assumée.
   # ---------------------------------------------------------------------------
   marqueur:
-    needs: [changes, quality, database, e2e]
+    needs: [changes, quality, database, e2e, ios]
     if: >-
-      ${{ github.event.pull_request.draft != true
+      ${{ !cancelled()
+      && github.event.pull_request.draft != true
       && needs.quality.result == 'success'
       && needs.database.result == 'success'
       && needs.e2e.result == 'success'
+      && (needs.ios.result == 'success' || needs.ios.result == 'skipped')
       && needs.changes.outputs.arbre != '' }}
     runs-on: ubuntu-latest
     steps:
