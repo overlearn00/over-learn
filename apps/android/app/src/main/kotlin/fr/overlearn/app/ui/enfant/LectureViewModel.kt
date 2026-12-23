@@ -453,6 +453,10 @@ public class LectureViewModel(
         }
     }
 
+    /** Une taille choisie par son nom, dans l'écran de réglages. */
+    public fun choisirLaTaille(taille: Double): Unit =
+        appliquerLeConfort(_etat.value.confort.copy(taille = taille))
+
     public fun plusGrand(): Unit = appliquerLeConfort(_etat.value.confort.plusGrand())
 
     public fun plusPetit(): Unit = appliquerLeConfort(_etat.value.confort.plusPetit())

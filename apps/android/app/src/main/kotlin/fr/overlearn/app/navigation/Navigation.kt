@@ -188,6 +188,7 @@ private fun SurfaceFamille(
             theme = theme,
             onTheme = onTheme,
             onSortie = { profilConnu = null; onEnfantQuiJoue(null) },
+            onChangerDEnfant = { profilConnu = null; onEnfantQuiJoue(null) },
         )
         return
     }

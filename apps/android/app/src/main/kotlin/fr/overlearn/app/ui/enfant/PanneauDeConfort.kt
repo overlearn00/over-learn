@@ -21,6 +21,7 @@ import androidx.compose.ui.text.font.FontFamily
 import fr.overlearn.app.i18n.texte
 import fr.overlearn.app.ui.composants.LienSecondaire
 import fr.overlearn.core.enfant.CranDeConfort
+import fr.overlearn.core.enfant.TailleNommee
 import fr.overlearn.designtokens.OverLearnSize
 import fr.overlearn.designtokens.OverLearnSpace
 
@@ -169,6 +170,9 @@ internal fun ChoixEnListe(
 @Composable
 internal fun ColumnCransDeConfort(
     voixDisponible: Boolean,
+    /** La taille en place et le choix par son nom. `null` : les gestes seuls. */
+    taille: Double? = null,
+    onTaille: (Double) -> Unit = {},
     onCran: (CranDeConfort, Double) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(OverLearnSpace.stackXs)) {
@@ -178,6 +182,17 @@ internal fun ColumnCransDeConfort(
                 onMoins = { onCran(cran, -1.0) },
                 onPlus = { onCran(cran, 1.0) },
             )
+            if (cran == CranDeConfort.TAILLE && taille != null) {
+                val enPlace = TailleNommee.depuis(taille)
+                TailleNommee.entries.forEach { nommee ->
+                    ChoixEnListe(
+                        libelle = texte(nommee.cle),
+                        choisi = nommee == enPlace,
+                        onChoisir = { onTaille(nommee.valeur) },
+                        etiquetteDeTest = EtiquettesEnfant.confortTaille(nommee),
+                    )
+                }
+            }
         }
     }
 }

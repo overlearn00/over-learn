@@ -2,7 +2,9 @@ package fr.overlearn.app.ui.enfant
 
 import fr.overlearn.app.donnees.ModeDeTheme
 import fr.overlearn.core.enfant.CranDeConfort
+import fr.overlearn.core.enfant.OngletEnfant
 import fr.overlearn.core.enfant.PoliceDeLecture
+import fr.overlearn.core.enfant.TailleNommee
 
 /**
  * LES NOMS QUE LA RECETTE CHERCHE À L'ÉCRAN.
@@ -213,6 +215,11 @@ public object EtiquettesEnfant {
      * hauteur du nœud grandit quand l'interligne grandit. Sans étiquette, cela
      * ne se vérifierait qu'à l'œil, sur deux captures.
      */
+    public fun confortTaille(taille: TailleNommee): String =
+        "enfant.confort.taille.${taille.code}"
+    public const val CHANGER_D_ENFANT: String = "enfant.changer"
+    public const val ONGLETS: String = "enfant.onglets"
+    public fun onglet(onglet: OngletEnfant): String = "enfant.onglet.${onglet.code}"
     public const val CONFORT_APERCU: String = "enfant.confort.apercu"
 
     public const val CONFORT_VOIX: String = "enfant.confort.voix"
