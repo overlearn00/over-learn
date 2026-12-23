@@ -31,58 +31,70 @@ jobs:
       - run: tar -xzf "$RUNNER_TEMP/recu/produits.tgz" -C "$RUNNER_TEMP"
       - name: Démarrage du simulateur allégé
         run: bash .github/parcours-ios.sh demarrer
-      # LE GARDE : toutes les 2 s, l'app et la pression mémoire. Une app qui
-      # s'emballe est échantillonnée puis tuée ; une machine au bord du blocage
-      # perd son simulateur, pour que le journal parte quand même.
+      # LE GARDE : l'app est échantillonnée dès 480 Mo (elle en prend 390 au
+      # repos), tuée à 800 Mo ; sous 8 % de mémoire libre, tout le simulateur part.
       - name: Garde
         run: |
-          cat > "$RUNNER_TEMP/garde.sh" <<'S'
-          D="$RUNNER_TEMP/captures"; chaud=0; rouge=0
-          while :; do
-            niveau=$(sysctl -n kern.memorystatus_level)
-            set -- $(ps -Aceo pid,rss,%cpu,comm | awk '$4=="Overlearn" {print $1, $2, int($3)}')
-            t=$(grep -aoE "Test Case '[^']*' started" "$D"/parite*.log 2>/dev/null | tail -1 | grep -oE 'test[A-Za-z]+')
-            echo "$(date -u +%H:%M:%S) memoire_libre=${niveau}% app_pid=${1:--} app_ko=${2:-0} app_cpu=${3:-0} $t"
-            if [ "${3:-0}" -gt 85 ]; then chaud=$((chaud+1)); else chaud=0; fi
-            if [ -n "${1:-}" ] && { [ "$chaud" -ge 10 ] || [ "$2" -gt 900000 ]; }; then
-              echo "EMBALLEMENT pendant $t"
-              sample "$1" 2 -file "$D/emballement-$t.txt" > /dev/null 2>&1 & s=$!
-              sleep 8; kill -9 $s "$1" 2>/dev/null; chaud=0
-            fi
-            if [ "$niveau" -lt 6 ]; then rouge=$((rouge+1)); else rouge=0; fi
-            if [ "$rouge" -ge 5 ]; then
-              echo "MACHINE AU BORD pendant $t"; ps -Aceo rss,%cpu,comm -m | head -25
-              pkill -9 -x xcodebuild; pkill -9 -f launchd_sim; rouge=0
-            fi
-            sleep 2
-          done
+          cat > "$RUNNER_TEMP/garde.py" <<'S'
+          import glob, os, re, subprocess, sys, time
+          D = sys.argv[1]; vus = {}; chaud = 0; dernier = 0
+          def sh(*c): return subprocess.run(c, capture_output=True, text=True).stdout
+          def dire(m): print(time.strftime("%H:%M:%S", time.gmtime()), m, flush=True)
+          while True:
+              t0 = time.time()
+              libre = int(sh("sysctl", "-n", "kern.memorystatus_level") or 100)
+              app = None; gros = []
+              for l in sh("ps", "-Aceo", "pid=,rss=,%cpu=,comm=").splitlines():
+                  a = l.split(None, 3)
+                  gros.append((int(a[1]) // 1024, a[2], a[3]))
+                  if a[3] == "Overlearn": app = (int(a[0]), int(a[1]) // 1024, float(a[2]))
+              if app:
+                  chaud = chaud + 1 if app[2] > 85 else 0
+                  if (app[1] > 480 or chaud > 12) and vus.get(app[0], 0) < 3:
+                      n = vus[app[0]] = vus.get(app[0], 0) + 1
+                      dire(f"ECHANTILLON {n} app={app}")
+                      subprocess.Popen(["sample", str(app[0]), "1", "-mayDie", "-file", f"{D}/emballement-{app[0]}-{n}.txt"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                  if app[1] > 800:
+                      dire(f"APP TUEE app={app}"); os.kill(app[0], 9)
+              if libre < 8:
+                  dire(f"MACHINE AU BORD libre={libre}% {sorted(gros, reverse=True)[:12]}")
+                  subprocess.run(["pkill", "-9", "-x", "xcodebuild"]); subprocess.run(["pkill", "-9", "-f", "launchd_sim"])
+              if t0 - dernier > 1.5:
+                  dernier = t0; dire(f"libre={libre}% app={app} gros={sorted(gros, reverse=True)[:3]}")
+              time.sleep(0.3)
           S
-          nohup sudo -E nice -n -20 bash "$RUNNER_TEMP/garde.sh" > "$RUNNER_TEMP/captures/garde.log" 2>&1 &
+          nohup sudo -E nice -n -20 python3 "$RUNNER_TEMP/garde.py" "$RUNNER_TEMP/captures" \
+            > "$RUNNER_TEMP/captures/garde.log" 2>&1 &
           sudo renice -n -20 -p $(pgrep Runner) || true
-      # Dans l'ordre des soupçons, un lot à la fois, publié à chaque fois.
-      - name: Lot 1, espace enfant
-        run: >-
-          bash .github/parcours-ios.sh jouer parite-1 170
-          -only-testing:OverlearnUITests/PariteUITests/testLaBarreDOngletsMeneAuxQuatrePages
-          -only-testing:OverlearnUITests/PariteUITests/testLesTaillesDeTexteOntUnNom
+      - name: Accueil enfant, en arrière-plan
+        run: |
+          nohup bash .github/parcours-ios.sh jouer tailles 170 \
+            -only-testing:OverlearnUITests/PariteUITests/testLesTaillesDeTexteOntUnNom \
+            > "$RUNNER_TEMP/captures/jouer.log" 2>&1 &
+          sleep 30
       - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() }}
-        with: { name: diag-1, path: '${{ runner.temp }}/captures', retention-days: 1 }
-      - name: Lot 2, sans compte
-        if: ${{ !cancelled() }}
-        run: >-
-          bash .github/parcours-ios.sh jouer parite-2 150
-          -only-testing:OverlearnUITests/PariteUITests/testLInscriptionFermeeProposeLaDemo
-          -only-testing:OverlearnUITests/PariteUITests/testLesTextesLegauxSeLisentSansCompte
+        with: { name: tranche-1, path: '${{ runner.temp }}/captures', retention-days: 1 }
+      - run: sleep 12
       - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() }}
-        with: { name: diag-2, path: '${{ runner.temp }}/captures', retention-days: 1 }
-      - name: Lot 3, espace parent
-        if: ${{ !cancelled() }}
-        run: >-
-          bash .github/parcours-ios.sh jouer parite-3 150
-          -only-testing:OverlearnUITests/PariteUITests/testLaProgressionDetailleeDUnEnfant
-          -only-testing:OverlearnUITests/PariteUITests/testLesMessagesSeLisentEtSeMarquentLus
+        with: { name: tranche-2, path: '${{ runner.temp }}/captures', retention-days: 1 }
+      - run: sleep 12
       - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() }}
-        with: { name: diag-3, path: '${{ runner.temp }}/captures', retention-days: 1 }
+        with: { name: tranche-3, path: '${{ runner.temp }}/captures', retention-days: 1 }
+      - run: sleep 12
+      - uses: actions/upload-artifact@v4
+        with: { name: tranche-4, path: '${{ runner.temp }}/captures', retention-days: 1 }
+      - run: sleep 12
+      - uses: actions/upload-artifact@v4
+        with: { name: tranche-5, path: '${{ runner.temp }}/captures', retention-days: 1 }
+      - run: sleep 12
+      - uses: actions/upload-artifact@v4
+        with: { name: tranche-6, path: '${{ runner.temp }}/captures', retention-days: 1 }
+      - run: sleep 12
+      - uses: actions/upload-artifact@v4
+        with: { name: tranche-7, path: '${{ runner.temp }}/captures', retention-days: 1 }
+      - run: sleep 12
+      - uses: actions/upload-artifact@v4
+        with: { name: tranche-8, path: '${{ runner.temp }}/captures', retention-days: 1 }
+      - run: sleep 12
+      - uses: actions/upload-artifact@v4
+        with: { name: tranche-9, path: '${{ runner.temp }}/captures', retention-days: 1 }
