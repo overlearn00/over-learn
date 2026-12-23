@@ -120,7 +120,10 @@ public struct ChildMetrics: Decodable, Sendable, Equatable {
     public let solvedWithoutHints: Int
     /// Minutes passées, comptées par la base. Montrées au PARENT seulement,
     /// comme sur le web : l'enfant n'a pas à travailler contre une montre.
-    public let minutesSpent: Int
+    ///
+    /// DÉCIMAL : la base rend `round(… / 60000.0, 1)`. Lu en `Int`, un « 0,8 »
+    /// ferait échouer la lecture de TOUS les chiffres de l'enfant.
+    public let minutesSpent: Double
 
     enum CodingKeys: String, CodingKey {
         case bySubject = "by_subject"
@@ -132,7 +135,7 @@ public struct ChildMetrics: Decodable, Sendable, Equatable {
 
     public init(
         bySubject: [String: SubjectProgress], exercisesAttempted: Int = 0, solved: Int = 0,
-        solvedWithoutHints: Int = 0, minutesSpent: Int = 0
+        solvedWithoutHints: Int = 0, minutesSpent: Double = 0
     ) {
         self.bySubject = bySubject
         self.exercisesAttempted = exercisesAttempted
@@ -151,7 +154,7 @@ public struct ChildMetrics: Decodable, Sendable, Equatable {
         solved = try container.decodeIfPresent(Int.self, forKey: .solved) ?? 0
         solvedWithoutHints =
             try container.decodeIfPresent(Int.self, forKey: .solvedWithoutHints) ?? 0
-        minutesSpent = try container.decodeIfPresent(Int.self, forKey: .minutesSpent) ?? 0
+        minutesSpent = try container.decodeIfPresent(Double.self, forKey: .minutesSpent) ?? 0
     }
 
     /**

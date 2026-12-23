@@ -13,7 +13,7 @@ import SwiftUI
 struct MetricCard: View {
     /// L'étiquette déjà traduite : chaque écran nomme sa clé en toutes lettres.
     let label: String
-    let value: Int
+    let value: Double
     let locale: OverlearnLocale
     let scheme: ColorScheme
     let identifier: String
@@ -29,7 +29,7 @@ struct MetricCard: View {
                     .foregroundStyle(OverLearnTheme.color(.textSecondary, scheme))
                 // Le nombre est écrit par `FormatStyle`, jamais par une
                 // interpolation : la langue décide du séparateur de milliers.
-                Text(OverlearnFormat.number(Double(value), locale))
+                Text(OverlearnFormat.number(value, locale))
                     .titleStyle(OverLearnTypography.textDisplay, scheme)
             }
         }

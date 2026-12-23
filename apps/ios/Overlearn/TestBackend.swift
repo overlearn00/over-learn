@@ -331,7 +331,7 @@
                     "francais": SubjectProgress(attempted: 12, solved: 9),
                     "maths": SubjectProgress(attempted: 5, solved: 3),
                 ],
-                exercisesAttempted: 17, solved: 12, solvedWithoutHints: 10, minutesSpent: 48)
+                exercisesAttempted: 17, solved: 12, solvedWithoutHints: 10, minutesSpent: 47.5)
         }
 
         func childStreak(id: String) async throws -> Int {

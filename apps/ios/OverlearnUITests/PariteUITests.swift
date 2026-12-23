@@ -93,7 +93,8 @@ final class PariteUITests: XCTestCase {
         openParentArea(app)
         tap(app, "lien-progression-\(lina)")
         waitFor(app, "ecran-progression-enfant")
-        waitFor(app, "chiffre-minutes")
+        let minutes = waitFor(app, "chiffre-minutes")
+        XCTAssertTrue(minutes.label.contains("47,5"), "minutes affichées : \(minutes.label)")
         capture(app, "progression-lina-haut")
         for _ in 0..<4 { app.swipeUp() }
         XCTAssertTrue(element(app, "positionnement").exists)

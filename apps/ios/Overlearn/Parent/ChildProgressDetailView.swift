@@ -75,14 +75,14 @@ struct ChildProgressDetailView: View {
     private func figures(_ metrics: ChildMetrics) -> some View {
         VStack(spacing: OverLearnSpace.stackSm) {
             MetricCard(
-                label: translator("progress.answered"), value: metrics.exercisesAttempted,
+                label: translator("progress.answered"), value: Double(metrics.exercisesAttempted),
                 locale: locale, scheme: scheme, identifier: "chiffre-repondues")
             MetricCard(
-                label: translator("progress.correct"), value: metrics.solved,
+                label: translator("progress.correct"), value: Double(metrics.solved),
                 locale: locale, scheme: scheme, identifier: "chiffre-bonnes")
             MetricCard(
                 label: translator("progress.without.hints"),
-                value: metrics.solvedWithoutHints,
+                value: Double(metrics.solvedWithoutHints),
                 locale: locale, scheme: scheme, identifier: "chiffre-sans-aide")
             MetricCard(
                 label: translator("progress.minutes"), value: metrics.minutesSpent,

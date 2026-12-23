@@ -262,11 +262,14 @@ struct ChildModelsTests {
         let metrics = try decode(
             """
             {"exercises_attempted": 3, "solved": 3, "solved_first_try": 2,
-             "minutes_spent": 6, "by_subject": {"francais": {"attempted": 3, "solved": 3}}}
+             "minutes_spent": 0.8, "by_subject": {"francais": {"attempted": 3, "solved": 3}}}
             """, as: ChildMetrics.self)
         #expect(metrics.exercisesAttempted == 3)
         #expect(metrics.solved == 3)
         #expect(metrics.isPerfect)
+        // La base arrondit à UN DÉCIMAL, et l'écran l'écrit comme le site.
+        #expect(metrics.minutesSpent == 0.8)
+        #expect(OverlearnFormat.number(metrics.minutesSpent, .fr) == "0,8")
     }
 
     @Test("une série sans aucune réponse n'est pas « sans faute »")
