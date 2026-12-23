@@ -13,7 +13,6 @@ import fr.overlearn.core.enfant.ExerciceDuJour
 import fr.overlearn.core.enfant.Matiere
 import fr.overlearn.core.parent.EtatDAcces
 import fr.overlearn.core.enfant.MessageDAvatar
-import fr.overlearn.core.enfant.PageDeRessource
 import fr.overlearn.core.enfant.PieceDAvatar
 import fr.overlearn.core.enfant.QuestionARevoir
 import fr.overlearn.core.enfant.ResultatDeTentative
