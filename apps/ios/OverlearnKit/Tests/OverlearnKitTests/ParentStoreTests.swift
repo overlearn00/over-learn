@@ -1020,4 +1020,52 @@ struct ParentStoreTests {
         #expect(store.access?.statusKey == "billing.status.active")
         #expect(store.access?.currentPeriodEnd != nil)
     }
+
+    // ------------------------------------------------ progression et messages
+
+    @Test("la progression d'un enfant réunit ses chiffres, ses questions et son niveau conseillé")
+    func progressIsLoaded() async {
+        let (store, gateway, _) = makeStore()
+        gateway.reviewValue = [
+            ReviewItem(exerciseId: "e-1", subjectCode: "francais", prompt: "Accordez.")
+        ]
+        gateway.suggestedLevelValue = "cm2"
+        await store.loadProgress(childId: "enfant-1")
+        #expect(store.progress?.childId == "enfant-1")
+        #expect(store.progress?.toReview.count == 1)
+        #expect(store.progress?.suggestedLevelCode == "cm2")
+        #expect(store.progress?.metrics.bySubject["francais"]?.solved == 7)
+    }
+
+    @Test("changer d'enfant ne laisse pas à l'écran les chiffres du précédent")
+    func progressOfAnotherChildIsDropped() async {
+        let (store, gateway, _) = makeStore()
+        await store.loadProgress(childId: "enfant-1")
+        gateway.failure = OverlearnRequestFailure(errorKey: "error.generic")
+        await store.loadProgress(childId: "enfant-2")
+        #expect(store.progress == nil)
+        #expect(store.errorKey == "error.generic")
+    }
+
+    @Test("« tout marquer comme lu » relit la base au lieu de deviner")
+    func notificationsAreMarkedRead() async {
+        let (store, gateway, _) = makeStore()
+        gateway.notificationsValue = [
+            ParentNotification(
+                id: "n-1", kind: "badge", childId: "enfant-1", createdAt: nil, isRead: false)
+        ]
+        await store.loadNotifications()
+        #expect(store.notifications?.first?.isRead == false)
+        await store.markNotificationsRead()
+        #expect(store.notifications?.first?.isRead == true)
+    }
+
+    @Test("la préférence de messages est envoyée, et l'écran le dit")
+    func notificationPreferenceIsSaved() async {
+        let (store, gateway, _) = makeStore()
+        await store.setReceivesNotifications(false)
+        #expect(gateway.inAppValue == false)
+        #expect(store.receivesNotifications == false)
+        #expect(store.noticeKey == "settings.saved")
+    }
 }
