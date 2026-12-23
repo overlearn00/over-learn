@@ -18,6 +18,7 @@ import fr.overlearn.core.parent.ProfilEnfant
 import fr.overlearn.core.parent.RouteParent
 import fr.overlearn.core.parent.SuppressionDuCompte
 import fr.overlearn.core.parent.VerdictDuCode
+import fr.overlearn.core.visiteur.MotDePasse
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -272,6 +273,22 @@ public class ParentViewModel(
         ecrire(succes = "settings.saved", rechargerEnsuite = true) {
             passerelle.modifierLeProfil(nomAffiche.trim().takeIf { it.isNotBlank() }, langue)
             null
+        }
+    }
+
+    /**
+     * CHANGER LE MOT DE PASSE. L'appel est PASSÉ, et non détenu : le mot de
+     * passe est l'affaire de l'authentification, ce modèle ne fait que ranger
+     * la réponse à côté du champ.
+     */
+    public fun changerLeMotDePasse(
+        nouveau: String,
+        confirmation: String,
+        changer: suspend (String) -> String?,
+    ) {
+        ecrire(succes = "settings.password.done") {
+            MotDePasse.cleDeRefus(nouveau, confirmation)?.let { return@ecrire it }
+            changer(nouveau)
         }
     }
 

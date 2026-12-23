@@ -118,12 +118,16 @@ public object EtiquettesParent {
     public const val NIVEAU_FERME: String = "parent.niveau.ferme"
 
     // Réglages et abonnement
+    public const val REGLAGES_CODE_OUBLIE: String = "parent.reglages.codeOublie"
+    public const val CODE_OUBLIE: String = "parent.code.oublie"
     public const val MOT_DE_PASSE_OUVRIR: String = "parent.motDePasse.ouvrir"
     public const val MOT_DE_PASSE: String = "parent.motDePasse"
     public const val MOT_DE_PASSE_NOUVEAU: String = "parent.motDePasse.nouveau"
     public const val MOT_DE_PASSE_CONFIRMATION: String = "parent.motDePasse.confirmation"
     public const val MOT_DE_PASSE_ENVOYER: String = "parent.motDePasse.envoyer"
     public const val SUPPRESSION_RECONNEXION: String = "parent.suppression.reconnexion"
+    public const val CONSENTEMENT_RENOUVELE: String = "parent.consentement.renouvele"
+    public fun consentementLire(type: String): String = "parent.consentement.lire.$type"
     public const val VERROU_RETOUR: String = "parent.verrou.retour"
     public const val REGLAGES: String = "parent.reglages"
     public const val REGLAGES_OUVRIR: String = "parent.reglages.ouvrir"

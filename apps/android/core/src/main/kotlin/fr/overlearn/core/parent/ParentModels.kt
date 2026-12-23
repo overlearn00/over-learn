@@ -216,6 +216,17 @@ public data class EtatDAcces(
     public val cleDuStatut: String
         get() = if (status in STATUTS_CONNUS) "billing.status.$status" else "billing.status.none"
 
+    /** Les phrases datées de l'abonnement, dans l'ordre du web : clé, puis date ISO. */
+    public val datesAAfficher: List<Pair<String, String>>
+        get() = listOfNotNull(
+            finDeLEssai?.let { "billing.trial.until" to it },
+            finDeLaPeriode?.let {
+                val cle =
+                    if (status == "canceled") "billing.period.end.canceled" else "billing.period.end"
+                cle to it
+            },
+        )
+
     public companion object {
         public val STATUTS_CONNUS: Set<String> =
             setOf("active", "canceled", "incomplete", "none", "past_due", "trialing")

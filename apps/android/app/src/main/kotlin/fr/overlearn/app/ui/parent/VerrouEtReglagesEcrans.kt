@@ -40,6 +40,8 @@ import fr.overlearn.app.ui.theme.LICENCES_EMBARQUEES
 import fr.overlearn.app.ui.theme.familleDe
 import fr.overlearn.app.ui.theme.texteDeLaLicence
 import fr.overlearn.designtokens.OverLearnFontFamily
+import fr.overlearn.core.i18n.Dates
+import fr.overlearn.core.i18n.OverlearnLocale
 import fr.overlearn.core.parent.EtatDAcces
 import fr.overlearn.core.parent.EtatDuCodeParental
 import fr.overlearn.core.parent.EtatDuCompte
@@ -76,11 +78,14 @@ public fun VerrouEcran(
      * rendre le téléphone à son parent ne décrit pas ce qui se passe.
      */
     cleDeContexte: String = "pin.gate.context.parent",
+    /** POURQUOI le code est demandé, sous ce que la porte ouvre. */
+    cleDuPourquoi: String? = null,
+    /** Repartir d'où l'on vient sans connaître le code. `null` : pas de lien. */
+    cleDuRetour: String? = null,
+    onRetour: () -> Unit = {},
 ) {
     var saisie by remember { mutableStateOf("") }
     var oublie by remember { mutableStateOf(false) }
-    var nouveau by remember { mutableStateOf("") }
-    var confirmation by remember { mutableStateOf("") }
 
     Column(
         modifier = Modifier
@@ -93,6 +98,9 @@ public fun VerrouEcran(
         Text(text = texte("pin.gate.title"), style = MaterialTheme.typography.displayMedium)
         Text(text = texte("pin.gate.intro"), style = MaterialTheme.typography.bodyLarge)
         Text(text = texte(cleDeContexte), style = MaterialTheme.typography.bodyMedium)
+        cleDuPourquoi?.let {
+            Text(text = texte(it), style = MaterialTheme.typography.bodyMedium)
+        }
 
         if (!oublie) {
             ChampDeTexte(
@@ -110,44 +118,14 @@ public fun VerrouEcran(
                 etiquetteDeTest = EtiquettesParent.VERROU_ENVOYER,
             )
             LienSecondaire(
-            libelle = texte("pin.gate.forgot"),
-            onClick = { oublie = true },
-            etiquetteDeTest = EtiquettesParent.VERROU_OUBLIE,
-        )
+                libelle = texte("pin.gate.forgot"),
+                onClick = { oublie = true },
+                etiquetteDeTest = EtiquettesParent.VERROU_OUBLIE,
+            )
         } else {
             Text(text = texte("pin.reset.title"), style = MaterialTheme.typography.titleMedium)
             Text(text = texte("pin.reset.intro"), style = MaterialTheme.typography.bodyMedium)
-            if (code?.connexionFraiche == true) {
-                ChampDeTexte(
-                    valeur = nouveau,
-                    onValeurChangee = { nouveau = it.filter(Char::isDigit) },
-                    libelle = texte("pin.change.new"),
-                    motDePasse = true,
-                    etiquetteDeTest = EtiquettesParent.CODE_NOUVEAU,
-                )
-                ChampDeTexte(
-                    valeur = confirmation,
-                    onValeurChangee = { confirmation = it.filter(Char::isDigit) },
-                    libelle = texte("onboarding.pin.confirmField"),
-                    motDePasse = true,
-                    derniereAction = true,
-                    etiquetteDeTest = EtiquettesParent.CODE_CONFIRMATION,
-                )
-                BoutonPrincipal(
-                    libelle = texte("pin.reset.submit"),
-                    onClick = { onReinitialiser(nouveau, confirmation) },
-                    actif = !formulaire.enCours,
-                    etiquetteDeTest = EtiquettesParent.CODE_ENVOYER,
-                )
-            } else {
-                // Connexion trop vieille, ou âge inconnu : on ne propose pas un
-                // formulaire que la base refusera. On propose ce qui marche.
-                BoutonPrincipal(
-                    libelle = texte("settings.delete.freshLogin"),
-                    onClick = onSeReconnecter,
-                    etiquetteDeTest = EtiquettesParent.VERROU_RECONNEXION,
-                )
-            }
+            NouveauCodeSansLAncien(code, formulaire, onReinitialiser, onSeReconnecter)
         }
 
         formulaire.cleDErreur?.let {
@@ -156,6 +134,130 @@ public fun VerrouEcran(
         formulaire.cleDeSucces?.let {
             Encart(texte(it), erreur = false, etiquetteDeTest = EtiquettesParent.SUCCES)
         }
+        cleDuRetour?.let {
+            LienSecondaire(
+                libelle = texte(it),
+                onClick = onRetour,
+                etiquetteDeTest = EtiquettesParent.VERROU_RETOUR,
+            )
+        }
+    }
+}
+
+/**
+ * LE NOUVEAU CODE, SANS L'ANCIEN — la même colonne devant le verrou et depuis
+ * les réglages. La connexion récente est ce que l'enfant n'a pas.
+ */
+@Composable
+private fun NouveauCodeSansLAncien(
+    code: EtatDuCodeParental?,
+    formulaire: EtatDuFormulaire,
+    onReinitialiser: (nouveau: String, confirmation: String) -> Unit,
+    onSeReconnecter: () -> Unit,
+) {
+    var nouveau by remember { mutableStateOf("") }
+    var confirmation by remember { mutableStateOf("") }
+    if (code?.connexionFraiche == true) {
+        ChampDeTexte(
+            valeur = nouveau,
+            onValeurChangee = { nouveau = it.filter(Char::isDigit) },
+            libelle = texte("pin.change.new"),
+            motDePasse = true,
+            etiquetteDeTest = EtiquettesParent.CODE_NOUVEAU,
+        )
+        ChampDeTexte(
+            valeur = confirmation,
+            onValeurChangee = { confirmation = it.filter(Char::isDigit) },
+            libelle = texte("onboarding.pin.confirmField"),
+            motDePasse = true,
+            derniereAction = true,
+            etiquetteDeTest = EtiquettesParent.CODE_CONFIRMATION,
+        )
+        BoutonPrincipal(
+            libelle = texte("pin.reset.submit"),
+            onClick = { onReinitialiser(nouveau, confirmation) },
+            actif = !formulaire.enCours,
+            etiquetteDeTest = EtiquettesParent.CODE_ENVOYER,
+        )
+    } else {
+        // Connexion trop vieille, ou âge inconnu : on ne propose pas un
+        // formulaire que la base refusera. On propose ce qui marche.
+        BoutonPrincipal(
+            libelle = texte("settings.delete.freshLogin"),
+            onClick = onSeReconnecter,
+            etiquetteDeTest = EtiquettesParent.VERROU_RECONNEXION,
+        )
+    }
+}
+
+/** « Code oublié », depuis les réglages. */
+@Composable
+public fun CodeOublieEcran(
+    code: EtatDuCodeParental?,
+    formulaire: EtatDuFormulaire,
+    onReinitialiser: (nouveau: String, confirmation: String) -> Unit,
+    onSeReconnecter: () -> Unit,
+) {
+    CadreDEcran(
+        titre = texte("pin.reset.title"),
+        intro = texte("pin.reset.intro"),
+        etiquette = EtiquettesParent.CODE_OUBLIE,
+    ) {
+        NouveauCodeSansLAncien(code, formulaire, onReinitialiser, onSeReconnecter)
+        RetoursDuFormulaire(formulaire)
+    }
+}
+
+/**
+ * CHANGER LE MOT DE PASSE, connecté. GoTrue demande une connexion récente et le
+ * dit (`error.OL004`) : rien n'est décidé ici.
+ */
+@Composable
+public fun MotDePasseEcran(
+    formulaire: EtatDuFormulaire,
+    onEnvoyer: (nouveau: String, confirmation: String) -> Unit,
+) {
+    var nouveau by remember { mutableStateOf("") }
+    var confirmation by remember { mutableStateOf("") }
+    CadreDEcran(
+        titre = texte("settings.password.title"),
+        etiquette = EtiquettesParent.MOT_DE_PASSE,
+        action = {
+            BoutonPrincipal(
+                libelle = texte("settings.password.submit"),
+                onClick = { onEnvoyer(nouveau, confirmation) },
+                actif = !formulaire.enCours,
+                etiquetteDeTest = EtiquettesParent.MOT_DE_PASSE_ENVOYER,
+            )
+            RetoursDuFormulaire(formulaire)
+        },
+    ) {
+        ChampDeTexte(
+            valeur = nouveau,
+            onValeurChangee = { nouveau = it },
+            libelle = texte("common.password"),
+            motDePasse = true,
+            etiquetteDeTest = EtiquettesParent.MOT_DE_PASSE_NOUVEAU,
+        )
+        Text(text = texte("common.passwordHint"), style = MaterialTheme.typography.bodyMedium)
+        ChampDeTexte(
+            valeur = confirmation,
+            onValeurChangee = { confirmation = it },
+            libelle = texte("auth.reset.update.confirm"),
+            motDePasse = true,
+            derniereAction = true,
+            etiquetteDeTest = EtiquettesParent.MOT_DE_PASSE_CONFIRMATION,
+        )
+    }
+}
+
+@Composable
+private fun RetoursDuFormulaire(formulaire: EtatDuFormulaire) {
+    formulaire.cleDErreur?.let {
+        Encart(texte(it), etiquetteDeTest = EtiquettesParent.ERREUR)
+    }
+    formulaire.cleDeSucces?.let {
+        Encart(texte(it), erreur = false, etiquetteDeTest = EtiquettesParent.SUCCES)
     }
 }
 
@@ -180,6 +282,8 @@ public fun ReglagesEcran(
     /** Ouvrir les licences des polices embarquées : l'OFL l'exige. */
     onLicences: () -> Unit,
     onDeconnexion: () -> Unit,
+    onChangerLeMotDePasse: () -> Unit = {},
+    onCodeOublie: () -> Unit = {},
 ) {
     var nom by remember(compte.nomAffiche) { mutableStateOf(compte.nomAffiche.orEmpty()) }
     var langue by remember(compte.langueDuCompte) { mutableStateOf(compte.langueDuCompte) }
@@ -278,6 +382,16 @@ public fun ReglagesEcran(
             onClick = onChangerLeCode,
             etiquetteDeTest = EtiquettesParent.REGLAGES_CODE,
         )
+        LienSecondaire(
+            libelle = texte("pin.gate.forgot"),
+            onClick = onCodeOublie,
+            etiquetteDeTest = EtiquettesParent.REGLAGES_CODE_OUBLIE,
+        )
+        LienSecondaire(
+            libelle = texte("settings.password.submit"),
+            onClick = onChangerLeMotDePasse,
+            etiquetteDeTest = EtiquettesParent.MOT_DE_PASSE_OUVRIR,
+        )
 
         Text(text = texte("settings.section.danger"), style = MaterialTheme.typography.titleMedium)
         LienSecondaire(
@@ -364,12 +478,16 @@ public fun LicencesEcran() {
  * dont la phrase parle du site et vaut pour les deux plates-formes), plutôt que
  * d'ouvrir un portail de paiement dans une application de magasin.
  *
- * Les dates sont écrites par `Intl` côté serveur-texte : ici, c'est la chaîne
- * ISO de la base qui est passée au texte, et la mise en forme viendra avec le
- * formatage de dates du lot suivant. Elle n'est PAS bricolée à la main.
+ * Les deux dates sont celles de la base, écrites dans la langue et le fuseau du
+ * compte. Une date absente ne laisse pas de phrase à trou : elle ne s'écrit pas.
  */
 @Composable
-public fun AbonnementEcran(acces: EtatDAcces?) {
+public fun AbonnementEcran(
+    acces: EtatDAcces?,
+    langue: String = "fr",
+    fuseau: String? = null,
+) {
+    val locale = OverlearnLocale.resolve(langue)
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -384,6 +502,15 @@ public fun AbonnementEcran(acces: EtatDAcces?) {
             style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.testTag(EtiquettesParent.ABONNEMENT_STATUT),
         )
+        acces?.datesAAfficher.orEmpty().forEach { (cle, date) ->
+            val jour = Dates.jourLong(date, locale, fuseau)
+            if (jour.isNotEmpty()) {
+                Text(
+                    text = texte(cle, mapOf("date" to jour)),
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+            }
+        }
         Text(text = texte("billing.ios.readOnly"), style = MaterialTheme.typography.bodyLarge)
         acces?.let {
             Text(
@@ -418,6 +545,8 @@ public fun SuppressionDuCompteEcran(
     // serait impossible. L'écran le tient, l'écran le passe.
     onRefuserAvant: (compris: Boolean, mot: String, motAttendu: String, code: String) -> Boolean,
     onSupprimer: (compris: Boolean, mot: String, motAttendu: String, code: String) -> Unit,
+    /** Se reconnecter : la base exige une connexion récente (OL004). */
+    onSeReconnecter: (() -> Unit)? = null,
 ) {
     var compris by remember { mutableStateOf(false) }
     var mot by remember { mutableStateOf("") }
@@ -468,7 +597,7 @@ public fun SuppressionDuCompteEcran(
         ChampDeTexte(
             valeur = mot,
             onValeurChangee = { mot = it },
-            libelle = texte("settings.delete.step2"),
+            libelle = texte("settings.delete.step2Word", mapOf("word" to motAttendu)),
             etiquetteDeTest = EtiquettesParent.SUPPRESSION_MOT,
         )
         ChampDeTexte(
@@ -479,6 +608,14 @@ public fun SuppressionDuCompteEcran(
             derniereAction = true,
             etiquetteDeTest = EtiquettesParent.SUPPRESSION_CODE,
         )
+        Text(text = texte("delete.pin.hint"), style = MaterialTheme.typography.bodyMedium)
+        onSeReconnecter?.let {
+            LienSecondaire(
+                libelle = texte("settings.delete.freshLogin"),
+                onClick = it,
+                etiquetteDeTest = EtiquettesParent.SUPPRESSION_RECONNEXION,
+            )
+        }
     }
 
     if (boiteOuverte) {
