@@ -500,6 +500,9 @@ struct PageScaffold<Content: View>: View {
     let titleKey: String
     /// Les trous du titre, pour les pages qui nomment un enfant.
     var titleVars: MessageVars?
+    /// Un titre qui n'est PAS une phrase d'interface : celui d'un texte légal
+    /// vient du document. `titleKey` tient la place tant qu'il n'est pas lu.
+    var title: String?
     let translator: Translator
     let scheme: ColorScheme
     var identifier: String
@@ -536,7 +539,7 @@ struct PageScaffold<Content: View>: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: OverLearnSpace.stackLg) {
                     VStack(alignment: .leading, spacing: OverLearnSpace.stackXs) {
-                        Text(translator(titleKey, titleVars))
+                        Text(title ?? translator(titleKey, titleVars))
                             .titleStyle(OverLearnTypography.textTitle, scheme)
                             .accessibilityAddTraits(.isHeader)
                         if let introKey {
@@ -602,5 +605,25 @@ extension EmptyCard where Action == EmptyView {
         self.init(
             title: title, message: message, scheme: scheme, identifier: identifier
         ) { EmptyView() }
+    }
+}
+
+/// Une pastille de texte. L'appelant choisit les tokens : l'or pour une
+/// réussite, l'indigo pour une étiquette.
+struct TokenChip: View {
+    let text: String
+    let scheme: ColorScheme
+    let foreground: OverLearnTheme.ColorToken
+    let background: OverLearnTheme.ColorToken
+
+    var body: some View {
+        Text(text)
+            .font(
+                .overlearnBody(OverLearnTypography.textLabel, OverLearnTypography.weightMedium)
+            )
+            .foregroundStyle(OverLearnTheme.color(foreground, scheme))
+            .padding(.vertical, OverLearnComponent.chipPaddingBlock)
+            .padding(.horizontal, OverLearnComponent.chipPaddingInline)
+            .background(Capsule().fill(OverLearnTheme.color(background, scheme)))
     }
 }

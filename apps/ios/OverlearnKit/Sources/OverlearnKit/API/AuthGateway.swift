@@ -57,6 +57,14 @@ public protocol AuthGateway: Sendable {
     /// Le mot de passe du compte, changé par GoTrue. Jamais comparé ici : c'est
     /// le serveur d'authentification qui tient cette règle.
     func changePassword(_ newPassword: String) async throws
+
+    /// Créer un compte. `nil` quand le serveur attend la confirmation par
+    /// courriel, ce qui est le réglage du projet.
+    func signUp(email: String, password: String) async throws -> OverlearnUser?
+    /// Demander le courriel de réinitialisation. Ne lève que si la demande n'est
+    /// pas arrivée : une réponse du serveur ne se répète pas à l'écran, elle
+    /// dirait quelles adresses ont un compte.
+    func requestPasswordReset(email: String) async throws
 }
 
 /**
@@ -75,6 +83,12 @@ extension AuthGateway {
     public func changePassword(_ newPassword: String) async throws {
         throw OverlearnAuthFailure(code: nil)
     }
+    public func signUp(email: String, password: String) async throws -> OverlearnUser? {
+        throw OverlearnAuthFailure(code: nil)
+    }
+    public func requestPasswordReset(email: String) async throws {
+        throw OverlearnAuthFailure(code: nil)
+    }
 }
 
 /**
@@ -89,6 +103,18 @@ extension AuthGateway {
  */
 public final class SupabaseAuthGateway: AuthGateway {
     private let client: AuthClient
+    /**
+     LE CLIENT DES COURRIELS, SANS MÉMOIRE.
+
+     Le lien d'un courriel s'ouvre dans le navigateur, pas ici. Le flux PKCE du
+     client principal garderait dans le Trousseau un secret que Safari n'a pas,
+     donc un lien impossible à échanger. Celui-ci n'en crée aucun et n'écrit
+     rien.
+     */
+    private let mailClient: AuthClient
+    /// La page du site qui reçoit les liens, ou `nil` si l'adresse n'est pas
+    /// configurée : le serveur prend alors la sienne (`SiteURL`).
+    private let callback: URL?
 
     /**
      LE STOCKAGE DE LA SESSION, OBSERVÉ EN DEBUG — ET LE MÊME EN RELEASE.
@@ -122,6 +148,49 @@ public final class SupabaseAuthGateway: AuthGateway {
             // OverlearnHTTP.
             fetch: OverlearnHTTP.fetch
         )
+        self.mailClient = AuthClient(
+            url: config.supabaseURL.appendingPathComponent("auth/v1"),
+            headers: ["apikey": config.publishableKey],
+            flowType: .implicit,
+            localStorage: NoAuthStorage(),
+            logger: nil,
+            fetch: OverlearnHTTP.fetch,
+            autoRefreshToken: false
+        )
+        self.callback = config.siteURL?.appendingPathComponent("auth/callback")
+    }
+
+    private func callback(next: String) -> URL? {
+        callback?.appending(queryItems: [URLQueryItem(name: "next", value: next)])
+    }
+
+    public func signUp(email: String, password: String) async throws -> OverlearnUser? {
+        do {
+            let response = try await mailClient.signUp(
+                email: email, password: password,
+                redirectTo: callback(next: "/apres-connexion"))
+            guard response.session != nil else { return nil }
+        } catch let error as AuthError {
+            throw OverlearnAuthFailure(code: error.errorCode.rawValue)
+        }
+        // Un projet qui ne confirme pas les adresses ouvre la session tout de
+        // suite : on la prend par le client qui sait la garder.
+        return try await signIn(email: email, password: password)
+    }
+
+    public func requestPasswordReset(email: String) async throws {
+        do {
+            try await mailClient.resetPasswordForEmail(
+                email, redirectTo: callback(next: "/nouveau-mot-de-passe"))
+        } catch let error as AuthError {
+            // LE SERVEUR A RÉPONDU, et l'écran ne le répète pas. Le journal de
+            // développement, lui, dit pourquoi.
+            #if DEBUG
+                OverlearnLog.session(
+                    geste: "mot de passe oublie", issue: "refuse",
+                    detail: error.errorCode.rawValue)
+            #endif
+        }
     }
 
     public func restore() async -> OverlearnUser? {
@@ -264,6 +333,13 @@ public final class SupabaseAuthGateway: AuthGateway {
     private static func user(from session: Session) -> OverlearnUser {
         OverlearnUser(id: session.user.id.uuidString, email: session.user.email)
     }
+}
+
+/// Un stockage qui ne garde rien, pour le client des courriels.
+private struct NoAuthStorage: AuthLocalStorage {
+    func store(key: String, value: Data) throws {}
+    func retrieve(key: String) throws -> Data? { nil }
+    func remove(key: String) throws {}
 }
 
 #if DEBUG

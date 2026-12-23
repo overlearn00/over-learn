@@ -500,7 +500,18 @@ projet. À vérifier après chaque intervention.
    fichier depuis `supabase/config.toml`, et un test de bout en bout suit le
    lien jusqu'à l'écran du second facteur.
 
-6. **`simulation_enabled` à faux** — c'est sa valeur de migration, donc rien à
+6. **Modèle de courriel « mot de passe oublié »** — Authentication → Email
+   Templates → _Reset password_. Même remplacement, avec `type=recovery` :
+
+   ```
+   {{ .SiteURL }}/auth/callback?token_hash={{ .TokenHash }}&type=recovery&next=%2Fnouveau-mot-de-passe
+   ```
+
+   Les applications iOS et Android demandent ce courriel, et son lien s'ouvre
+   dans le navigateur : sans `token_hash`, il ne peut pas être vérifié. Corps du
+   message dans `supabase/templates/recovery.html`.
+
+7. **`simulation_enabled` à faux** — c'est sa valeur de migration, donc rien à
    faire, mais c'est à **vérifier** : ouvert, il donnerait accès au travail des
    enfants des comptes de test et à leur horloge.
 

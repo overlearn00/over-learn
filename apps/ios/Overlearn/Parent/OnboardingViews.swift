@@ -31,6 +31,7 @@ struct ConsentView: View {
     @Environment(\.colorScheme) private var scheme
     @State private var acceptsTerms = false
     @State private var acceptsPrivacy = false
+    @State private var openedDocument: LegalDocumentType?
 
     private var translator: Translator { translations.translator }
     private var locale: OverlearnLocale { translations.translator.locale }
@@ -59,13 +60,7 @@ struct ConsentView: View {
                             titleKey: "consent.accept.terms", isOn: $acceptsTerms,
                             translator: translator, scheme: scheme,
                             identifier: "case-cgu")
-                        Text(
-                            translator(
-                                "consent.read", ["title": .text(store.legalTitle("terms", locale))]
-                            )
-                        )
-                        .font(.overlearnBody(OverLearnTypography.textMeta))
-                        .foregroundStyle(OverLearnTheme.color(.textMuted, scheme))
+                        readButton(.terms)
                     }
 
                     VStack(alignment: .leading, spacing: OverLearnSpace.stack2xs) {
@@ -73,13 +68,7 @@ struct ConsentView: View {
                             titleKey: "consent.accept.privacy", isOn: $acceptsPrivacy,
                             translator: translator, scheme: scheme,
                             identifier: "case-confidentialite")
-                        Text(
-                            translator(
-                                "consent.read",
-                                ["title": .text(store.legalTitle("privacy", locale))])
-                        )
-                        .font(.overlearnBody(OverLearnTypography.textMeta))
-                        .foregroundStyle(OverLearnTheme.color(.textMuted, scheme))
+                        readButton(.privacy)
                     }
 
                     Text(
@@ -110,6 +99,23 @@ struct ConsentView: View {
             }
         }
         .task { await store.loadLegalDocuments() }
+        .sheet(item: $openedDocument) { type in
+            LegalPageView(type: type, translations: translations) { openedDocument = nil }
+                .pageBackground(scheme)
+        }
+    }
+
+    /// Le texte se LIT avant de s'accepter : le web ouvre `/mentions/…`, ici une
+    /// feuille, pour ne pas perdre les cases déjà cochées.
+    private func readButton(_ type: LegalDocumentType) -> some View {
+        Button { openedDocument = type } label: {
+            Text(
+                translator(
+                    "consent.read",
+                    ["title": .text(store.legalTitle(type.rawValue, locale))]))
+        }
+        .buttonStyle(SecondaryButtonStyle(scheme: scheme))
+        .accessibilityIdentifier("lire-\(type.rawValue)")
     }
 }
 

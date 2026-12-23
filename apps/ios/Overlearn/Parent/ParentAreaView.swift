@@ -196,6 +196,8 @@ struct ParentAreaView: View {
                 path: $path)
         case .changePin:
             ChangePinView(store: store, translations: translations) { path.removeLast() }
+        case .legal(let type):
+            LegalPageView(type: type, translations: translations)
         case .licences:
             LicencesView(translations: translations)
         case .subscription:
@@ -214,6 +216,7 @@ enum ParentDestination: Hashable {
     case messages
     case settings
     case changePin
+    case legal(LegalDocumentType)
     case licences
     case subscription
 }

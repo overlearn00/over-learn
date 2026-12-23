@@ -83,6 +83,54 @@ public final class AccountSession {
         }
     }
 
+    /// L'écran a changé : un refus appartient à celui où il est né.
+    public func clearError() { errorKey = nil }
+
+    /**
+     L'INSCRIPTION. `true` : le courriel de confirmation est parti, et l'écran
+     suivant dit de l'ouvrir. `false` : refus (la clé est posée), ou compte déjà
+     utilisable — l'état devient alors `.signedIn` et l'application avance seule.
+     */
+    public func signUp(email: String, password: String) async -> Bool {
+        guard !isWorking else { return false }
+        isWorking = true
+        errorKey = nil
+        defer { isWorking = false }
+        do {
+            guard let user = try await gateway.signUp(email: email, password: password) else {
+                return true
+            }
+            state = .signedIn(user)
+            return false
+        } catch let failure as OverlearnAuthFailure {
+            errorKey = failure.errorKey
+            return false
+        } catch {
+            errorKey =
+                OverlearnErrorKeys.isOffline(error)
+                ? OverlearnErrorKeys.offline : OverlearnErrorKeys.generic
+            return false
+        }
+    }
+
+    /// Demander le courriel de réinitialisation. `false` seulement si la demande
+    /// n'est pas partie : le serveur, lui, ne dit jamais si le compte existe.
+    public func requestPasswordReset(email: String) async -> Bool {
+        guard !isWorking else { return false }
+        isWorking = true
+        errorKey = nil
+        defer { isWorking = false }
+        do {
+            try await gateway.requestPasswordReset(email: email)
+            return true
+        } catch {
+            errorKey =
+                OverlearnErrorKeys.isOffline(error)
+                ? OverlearnErrorKeys.offline : OverlearnErrorKeys.generic
+            return false
+        }
+    }
+
     /**
      LA DÉCONNEXION, ET L'ÉTAT QUI VA AVEC.
 

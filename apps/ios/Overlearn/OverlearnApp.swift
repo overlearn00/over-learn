@@ -38,6 +38,7 @@ struct OverlearnApp: App {
                     afterRestore: composition.afterRestore
                 )
                 .environment(composition.theme)
+                .environment(composition.site)
                 // Le réglage « Automatique » laisse `nil` passer, et c'est
                 // le système qui décide — on ne devine jamais son état.
                 .preferredColorScheme(composition.theme.setting.preferredColorScheme)
@@ -59,6 +60,8 @@ final class Composition {
     }
 
     let theme = ThemeStore()
+    /// Les lectures sans compte : réglages publics, langues, textes légaux.
+    let site: PublicStore
     let state: State
     /// Conservées pour fabriquer le modèle de l'espace parent, qui a besoin de
     /// l'identifiant du compte — connu seulement après la connexion.
@@ -99,6 +102,7 @@ final class Composition {
                 self.auth = auth
                 self.parent = parent
                 self.child = TestBackend.child
+                self.site = PublicStore(gateway: TestBackend.site)
                 // Trousseau remplacé par de la mémoire : une suite ne doit pas
                 // laisser de traces sur le poste, et deux exécutions
                 // successives doivent partir du même état.
@@ -121,6 +125,7 @@ final class Composition {
             self.auth = auth
             self.parent = SupabaseParentGateway(config: config, tokens: auth)
             self.child = SupabaseChildGateway(config: config, tokens: auth)
+            self.site = PublicStore(gateway: SupabasePublicGateway(config: config))
             self.flags = DeviceFlags()
             #if DEBUG
                 self.afterRestore = RecetteAutoSignIn.step(config: config)
@@ -135,6 +140,7 @@ final class Composition {
             self.auth = nil
             self.parent = nil
             self.child = nil
+            self.site = PublicStore(gateway: NoPublicGateway())
             self.flags = DeviceFlags()
             // Sans configuration, il n'y a pas d'hôte à comparer, donc aucune
             // recette possible : l'écran affiché est celui du réglage manquant.
@@ -196,6 +202,15 @@ final class Composition {
         return ParentStore(
             gateway: parent, auth: auth, accountId: user.id, flags: flags)
     }
+}
+
+/// Sans configuration, il n'y a personne à interroger. L'écran affiché est celui
+/// du réglage manquant, et aucune de ces lectures n'est appelée.
+private struct NoPublicGateway: PublicGateway {
+    func siteSettings() async throws -> SiteSettings { SiteSettings() }
+    func subjects() async throws -> [Subject] { [] }
+    func languages() async throws -> [AppLanguage] { [] }
+    func legalPage(_ type: LegalDocumentType) async throws -> LegalPage? { nil }
 }
 
 /**

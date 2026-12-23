@@ -32,6 +32,8 @@
 	<string>$(OVERLEARN_SUPABASE_URL)</string>
 	<key>OLSupabasePublishableKey</key>
 	<string>$(OVERLEARN_SUPABASE_PUBLISHABLE_KEY)</string>
+	<key>OLSiteURL</key>
+	<string>$(OVERLEARN_SITE_URL)</string>
 	<!-- La référence du projet de RECETTE : la valeur ATTENDUE, à laquelle la
 	     connexion automatique des recettes compare l'hôte configuré avant
 	     d'accepter de s'armer. Publique, et déjà versionnée dans

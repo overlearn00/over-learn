@@ -274,6 +274,14 @@ otp_expiry = 3600
 subject = "Votre accès à l'administration d'Over'Learn"
 content_path = "./supabase/templates/invite.html"
 
+# MOT DE PASSE OUBLIÉ : même raison que l'invitation, et une de plus. Les
+# applications demandent ce courriel, mais son lien s'ouvre dans le navigateur :
+# seul `token_hash` se vérifie sans rien connaître de l'appareil qui a demandé.
+# À refaire aussi dans le tableau de bord (Email Templates → Reset password).
+[auth.email.template.recovery]
+subject = "Choisir un nouveau mot de passe Over'Learn"
+content_path = "./supabase/templates/recovery.html"
+
 # Uncomment to customize notification email template
 # [auth.email.notification.password_changed]
 # enabled = true

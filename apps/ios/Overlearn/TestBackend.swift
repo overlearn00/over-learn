@@ -129,6 +129,20 @@
             )
         }
 
+        /// Un appareil sans compte (`-OLFakeSignedOut 1`) : la connexion et ce
+        /// qu'elle ouvre.
+        static var startsSignedOut: Bool {
+            UserDefaults.standard.bool(forKey: "OLFakeSignedOut")
+        }
+
+        /// Des inscriptions ouvertes côté réglage (`-OLFakeSignUpOpen 1`). Le
+        /// serveur d'authentification, lui, refuse toujours : c'est le cas à
+        /// éprouver, et c'est l'état du vrai projet.
+        static var signUpLooksOpen: Bool {
+            UserDefaults.standard.bool(forKey: "OLFakeSignUpOpen")
+        }
+
+        static let site = FakePublicGateway()
         static let auth = FakeAuthGateway()
         static let parent = FakeParentGateway()
         /// L'entraînement, rejoué : trois questions, un plafond de deux essais,
@@ -143,8 +157,11 @@
     /// mot de passe que personne ne vérifierait.
     final class FakeAuthGateway: AuthGateway, @unchecked Sendable {
         private let lock = NSLock()
-        private var user: OverlearnUser? = OverlearnUser(
-            id: "00000000-0000-0000-0000-000000000001", email: "parent@exemple.test")
+        private var user: OverlearnUser? =
+            TestBackend.startsSignedOut
+            ? nil
+            : OverlearnUser(
+                id: "00000000-0000-0000-0000-000000000001", email: "parent@exemple.test")
 
         // `withLock` et non `lock()` / `unlock()` : les deux sont interdits
         // dans un contexte asynchrone depuis Swift 6, et pour une bonne raison
@@ -169,6 +186,41 @@
         func currentUserId() async -> String? { await restore()?.id }
 
         func changePassword(_ newPassword: String) async throws {}
+
+        /// Le refus exact de GoTrue quand `disable_signup` est vrai.
+        func signUp(email: String, password: String) async throws -> OverlearnUser? {
+            throw OverlearnAuthFailure(code: "signup_disabled")
+        }
+
+        func requestPasswordReset(email: String) async throws {
+            if TestBackend.isOffline { throw URLError(.notConnectedToInternet) }
+        }
+    }
+
+    /// Ce que la base rend à un visiteur sans compte.
+    final class FakePublicGateway: PublicGateway {
+        func siteSettings() async throws -> SiteSettings {
+            SiteSettings(signUpOpen: TestBackend.signUpLooksOpen, demoOpen: true)
+        }
+
+        func subjects() async throws -> [Subject] { try await TestBackend.parent.subjects() }
+
+        func languages() async throws -> [AppLanguage] {
+            try await TestBackend.parent.languages()
+        }
+
+        func legalPage(_ type: LegalDocumentType) async throws -> LegalPage? {
+            LegalPage(
+                version: type == .terms ? "cgu-2026-01" : "confidentialite-2026-01",
+                title: [
+                    "fr": type == .terms
+                        ? "Conditions générales d'utilisation" : "Politique de confidentialité"
+                ],
+                body: [
+                    "fr": "## Article 1\nTexte **fictif** du montage de test.\n\n## Article 2\nFin."
+                ],
+                publishedAt: OverlearnTimestamp.date(from: "2026-01-15T08:00:00+00:00"))
+        }
     }
 
     /// Les textes, sans réseau : l'application retombe sur `fallback.fr.json`.
