@@ -580,6 +580,89 @@ jobs:
           retention-days: 3
 
   # ---------------------------------------------------------------------------
+  # iOS — « est-ce que ça compile, et est-ce que les écrans s'ouvrent ? »
+  #
+  # Jusqu'ici, AUCUN workflow ne compilait l'application iOS : la seule preuve
+  # était une compilation sur le poste d'Ibrahima. Ce job la remplace.
+  #
+  # L'image `xcode-27` est celle de GitHub qui porte Xcode 27 ; la version 27.0
+  # est choisie explicitement parce que c'est celle du poste, et non la version
+  # par défaut de l'image, qui bouge sans prévenir.
+  #
+  # NI SIGNATURE, NI COMPTE APPLE, NI SECRET : simulateur seulement,
+  # `CODE_SIGNING_ALLOWED=NO`, et les parcours jouent contre la fausse base du
+  # montage de test (ADR 0061). Même règle que le job Android.
+  # ---------------------------------------------------------------------------
+  ios:
+    needs: changes
+    if: >-
+      ${{ !cancelled()
+      && github.event_name == 'pull_request'
+      && github.event.pull_request.draft != true
+      && needs.changes.outputs.ios != 'false' }}
+    runs-on: xcode-27
+    timeout-minutes: 60
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.0.app/Contents/Developer
+      DESTINATION: platform=iOS Simulator,name=iPhone 17,OS=27.0
+    steps:
+      - uses: actions/checkout@v7
+
+      # Le projet est COMMITTÉ (`Overlearn.xcodeproj`) : la compilation prend
+      # celui-là, comme un double-clic le ferait. Un fichier Swift ajouté sans
+      # régénérer le projet échoue donc ici, au lieu d'échouer chez quelqu'un.
+      - name: Compilation de l'application et de ses tests (simulateur)
+        working-directory: apps/ios
+        run: |
+          set -o pipefail
+          xcodebuild build-for-testing \
+            -project Overlearn.xcodeproj -scheme Overlearn \
+            -destination "$DESTINATION" -derivedDataPath "$RUNNER_TEMP/dd" \
+            CODE_SIGNING_ALLOWED=NO | xcbeautify --renderer github-actions
+
+      - name: Tests de OverlearnKit (sans simulateur)
+        run: swift test --package-path apps/ios/OverlearnKit
+
+      # Les planches de capture et la marche filmée sont écartées : elles
+      # demandent leur propre script (`scripts/ios-captures.sh`). Les captures
+      # des écrans de `PariteUITests` sont, elles, jointes au résultat.
+      - name: Parcours d'interface sur simulateur
+        working-directory: apps/ios
+        run: |
+          set -o pipefail
+          xcodebuild test-without-building \
+            -project Overlearn.xcodeproj -scheme Overlearn \
+            -destination "$DESTINATION" -derivedDataPath "$RUNNER_TEMP/dd" \
+            -resultBundlePath "$RUNNER_TEMP/parcours.xcresult" \
+            -parallel-testing-enabled NO \
+            -skip-testing:OverlearnUITests/CaptureScreens \
+            -skip-testing:OverlearnUITests/DemoVideo \
+            CODE_SIGNING_ALLOWED=NO | xcbeautify --renderer github-actions
+
+      # MÊME EN CAS D'ÉCHEC : c'est là qu'on a le plus besoin de voir l'écran.
+      - name: Extraction des captures
+        if: ${{ !cancelled() }}
+        run: |
+          [ -d "$RUNNER_TEMP/parcours.xcresult" ] || exit 0
+          xcrun xcresulttool export attachments \
+            --path "$RUNNER_TEMP/parcours.xcresult" --output-path "$RUNNER_TEMP/brut"
+          mkdir -p "$RUNNER_TEMP/captures"
+          jq -r '.[].attachments[] | [.exportedFileName, .suggestedHumanReadableName] | @tsv' \
+            "$RUNNER_TEMP/brut/manifest.json" |
+            while IFS=$'\t' read -r fichier nom; do
+              cp "$RUNNER_TEMP/brut/$fichier" "$RUNNER_TEMP/captures/$nom"
+            done
+
+      - name: Captures des écrans
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: captures-ios
+          path: ${{ runner.temp }}/captures
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # ---------------------------------------------------------------------------
   # LE MARQUEUR — « cet arbre-là est passé entièrement ».
   #
   # Le problème qu'il résout. Une fusion locale dans `main` produit un commit
