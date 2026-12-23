@@ -154,6 +154,9 @@ public fun EspaceParentComplet(
     val pages = clesDePages.map { pageDepuisLaCle(it, etat.enfants) }
     var aSupprimer by remember { mutableStateOf<ProfilEnfant?>(null) }
 
+    // Cet écran quitte la composition pendant le mode enfant : y revenir relit.
+    LaunchedEffect(Unit) { modele.relireLesEnfants() }
+
     // Les lectures propres à l'espace parent (code, abonnement, langues) ne
     // partent qu'une fois le verrou passé : un enfant devant « Qui joue ? » n'a
     // aucune raison de faire interroger l'état d'abonnement du compte.

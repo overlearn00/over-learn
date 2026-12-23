@@ -127,6 +127,27 @@ public class ParentViewModel(
         }
     }
 
+    /**
+     * RELIRE LES ENFANTS AU RETOUR DU MODE ENFANT.
+     *
+     * Ce modèle survit au mode enfant : sans relecture, l'avatar qu'un enfant
+     * vient de composer n'apparaissait sur sa carte qu'au redémarrage. Un refus
+     * laisse la liste déjà affichée, qui reste juste à un avatar près.
+     */
+    public fun relireLesEnfants() {
+        if ((_etat.value.compte?.nombreDEnfants ?: 0) == 0) return
+        viewModelScope.launch {
+            try {
+                val enfants = passerelle.enfants()
+                _etat.update { it.copy(enfants = enfants) }
+            } catch (annulation: CancellationException) {
+                throw annulation
+            } catch (_: RefusDuServeur) {
+                // Rien à dire : la liste précédente reste à l'écran.
+            }
+        }
+    }
+
     private suspend fun documentsSiNecessaire(compte: EtatDuCompte): List<DocumentLegal> {
         if (!compte.consentementRequis) return emptyList()
         val versions = listOfNotNull(compte.versionDesCgu, compte.versionDeLaConfidentialite)
