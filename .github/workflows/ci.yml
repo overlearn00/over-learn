@@ -626,27 +626,53 @@ jobs:
       # Les planches de capture et la marche filmée sont écartées : elles
       # demandent leur propre script (`scripts/ios-captures.sh`). Les captures
       # des écrans de `PariteUITests` sont, elles, jointes au résultat.
+      # À PART, ET AVEC SA LIMITE : lancé par xcodebuild, un simulateur qui ne
+      # démarre pas a bloqué le job soixante minutes sans écrire une ligne.
+      - name: Démarrage du simulateur
+        timeout-minutes: 10
+        run: |
+          set -euo pipefail
+          udid="$(xcrun simctl list devices available -j |
+            jq -r '.devices["com.apple.CoreSimulator.SimRuntime.iOS-27-0"][]
+              | select(.name == "iPhone 17") | .udid' | head -1)"
+          [ -n "$udid" ] || { xcrun simctl list devices available; exit 1; }
+          xcrun simctl bootstatus "$udid" -b
+          echo "UDID=$udid" >> "$GITHUB_ENV"
+
       - name: Parcours d'interface sur simulateur
+        timeout-minutes: 35
         working-directory: apps/ios
+        env:
+          # Sans cela, la sortie reste dans un tampon tant que xcodebuild tourne.
+          NSUnbufferedIO: 'YES'
         run: |
           set -o pipefail
           xcodebuild test-without-building \
             -project Overlearn.xcodeproj -scheme Overlearn \
-            -destination "$DESTINATION" -derivedDataPath "$RUNNER_TEMP/dd" \
+            -destination "platform=iOS Simulator,id=$UDID" \
+            -derivedDataPath "$RUNNER_TEMP/dd" \
             -resultBundlePath "$RUNNER_TEMP/parcours.xcresult" \
             -parallel-testing-enabled NO \
+            -test-timeouts-enabled YES \
+            -default-test-execution-time-allowance 180 \
+            -maximum-test-execution-time-allowance 180 \
             -skip-testing:OverlearnUITests/CaptureScreens \
             -skip-testing:OverlearnUITests/DemoVideo \
-            CODE_SIGNING_ALLOWED=NO | xcbeautify --renderer github-actions
+            CODE_SIGNING_ALLOWED=NO 2>&1 |
+            tee "$RUNNER_TEMP/parcours.log" | xcbeautify --renderer github-actions
 
       # MÊME EN CAS D'ÉCHEC : c'est là qu'on a le plus besoin de voir l'écran.
       - name: Extraction des captures
         if: ${{ !cancelled() }}
         run: |
+          mkdir -p "$RUNNER_TEMP/captures"
+          if [ -n "${UDID:-}" ]; then
+            xcrun simctl io "$UDID" screenshot "$RUNNER_TEMP/captures/fin.png" || true
+          fi
+          cp "$RUNNER_TEMP/parcours.log" "$RUNNER_TEMP/captures/" || true
           [ -d "$RUNNER_TEMP/parcours.xcresult" ] || exit 0
           xcrun xcresulttool export attachments \
-            --path "$RUNNER_TEMP/parcours.xcresult" --output-path "$RUNNER_TEMP/brut"
-          mkdir -p "$RUNNER_TEMP/captures"
+            --path "$RUNNER_TEMP/parcours.xcresult" --output-path "$RUNNER_TEMP/brut" || exit 0
           jq -r '.[].attachments[] | [.exportedFileName, .suggestedHumanReadableName] | @tsv' \
             "$RUNNER_TEMP/brut/manifest.json" |
             while IFS=$'\t' read -r fichier nom; do
