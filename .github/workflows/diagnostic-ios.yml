@@ -15,86 +15,131 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  diagnostic:
+  comparaison:
     runs-on: xcode-27
-    timeout-minutes: 12
+    timeout-minutes: 20
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.0.app/Contents/Developer
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v4
-        with:
-          name: produits-ios
-          path: ${{ runner.temp }}/recu
-          run-id: 51382702834
-          github-token: ${{ github.token }}
-      - run: tar -xzf "$RUNNER_TEMP/recu/produits.tgz" -C "$RUNNER_TEMP"
+        with: { fetch-depth: 0 }
+      # Trois applications, même identifiant. L'entrée directe en mode enfant est
+      # posée ICI, sur la copie du coureur : rien n'entre dans le dépôt.
+      - name: Compilation des trois variantes
+        run: |
+          set -euo pipefail
+          git worktree add -q "$RUNNER_TEMP/main" origin/main
+          cat > "$RUNNER_TEMP/patch.py" <<'S'
+          import sys
+          racine, sans_onglets = sys.argv[1], len(sys.argv) > 2
+          p = racine + "/apps/ios/Overlearn/OverlearnApp.swift"; t = open(p).read()
+          a = "storage: InMemoryDeviceFlagStorage(), clock: TestBackend.clock)\n"
+          if "enterChildMode" not in t:
+              assert t.count(a) == 1
+              t = t.replace(a, a + 'self.flags.enterChildMode(childId: "11111111-1111-1111-1111-111111111111", accountId: "00000000-0000-0000-0000-000000000001")\n')
+              open(p, "w").write(t)
+          if sans_onglets:
+              p = racine + "/apps/ios/Overlearn/Child/ChildHomeView.swift"; t = open(p).read()
+              i = t.index("        .safeAreaInset(edge: .bottom"); j = t.index("        .onReceive(", i)
+              open(p, "w").write(t[:i] + t[j:])
+          S
+          faire() {
+            (cd "$1/apps/ios" && xcodebuild build -project Overlearn.xcodeproj -scheme Overlearn \
+              -destination 'generic/platform=iOS Simulator' ARCHS=arm64 \
+              -derivedDataPath "$RUNNER_TEMP/dd-$2" -clonedSourcePackagesDirPath "$RUNNER_TEMP/spm" \
+              CODE_SIGNING_ALLOWED=NO -quiet)
+            mkdir -p "$RUNNER_TEMP/apps/$3"
+            cp -R "$RUNNER_TEMP/dd-$2/Build/Products/Debug-iphonesimulator/Overlearn.app" "$RUNNER_TEMP/apps/$3/"
+          }
+          python3 "$RUNNER_TEMP/patch.py" "$RUNNER_TEMP/main"; faire "$RUNNER_TEMP/main" main 3-main
+          python3 "$RUNNER_TEMP/patch.py" "$PWD"; faire "$PWD" branche 1-branche
+          python3 "$RUNNER_TEMP/patch.py" "$PWD" sans; faire "$PWD" branche 2-sans-onglets
+          ls "$RUNNER_TEMP/apps"
       - name: Démarrage du simulateur allégé
         run: bash .github/parcours-ios.sh demarrer
-      # LE GARDE : l'app est échantillonnée dès 480 Mo (elle en prend 390 au
-      # repos), tuée à 800 Mo ; sous 8 % de mémoire libre, tout le simulateur part.
-      - name: Garde
+      # Un relevé simple, sans priorité : le garde précédent pouvait lui-même
+      # peser sur la machine qu'il mesurait.
+      - name: Relevé de l'application
         run: |
-          cat > "$RUNNER_TEMP/garde.py" <<'S'
-          import glob, os, re, subprocess, sys, time
-          D = sys.argv[1]; vus = {}; chaud = 0; dernier = 0
-          def sh(*c): return subprocess.run(c, capture_output=True, text=True).stdout
-          def dire(m): print(time.strftime("%H:%M:%S", time.gmtime()), m, flush=True)
-          while True:
-              t0 = time.time()
-              libre = int(sh("sysctl", "-n", "kern.memorystatus_level") or 100)
-              app = None; gros = []
-              for l in sh("ps", "-Aceo", "pid=,rss=,%cpu=,comm=").splitlines():
-                  a = l.split(None, 3)
-                  gros.append((int(a[1]) // 1024, a[2], a[3]))
-                  if a[3] == "Overlearn": app = (int(a[0]), int(a[1]) // 1024, float(a[2]))
-              if app:
-                  chaud = chaud + 1 if app[2] > 85 else 0
-                  if (app[1] > 480 or chaud > 12) and vus.get(app[0], 0) < 3:
-                      n = vus[app[0]] = vus.get(app[0], 0) + 1
-                      dire(f"ECHANTILLON {n} app={app}")
-                      subprocess.Popen(["sample", str(app[0]), "1", "-mayDie", "-file", f"{D}/emballement-{app[0]}-{n}.txt"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-                  if app[1] > 800:
-                      dire(f"APP TUEE app={app}"); os.kill(app[0], 9)
-              if libre < 8:
-                  dire(f"MACHINE AU BORD libre={libre}% {sorted(gros, reverse=True)[:12]}")
-                  subprocess.run(["pkill", "-9", "-x", "xcodebuild"]); subprocess.run(["pkill", "-9", "-f", "launchd_sim"])
-              if t0 - dernier > 1.5:
-                  dernier = t0; dire(f"libre={libre}% app={app} gros={sorted(gros, reverse=True)[:3]}")
-              time.sleep(0.3)
-          S
-          nohup sudo -E nice -n -20 python3 "$RUNNER_TEMP/garde.py" "$RUNNER_TEMP/captures" \
-            > "$RUNNER_TEMP/captures/garde.log" 2>&1 &
-          sudo renice -n -20 -p $(pgrep Runner) || true
-      - name: Accueil enfant, en arrière-plan
+          nohup bash -c 'while :; do
+            echo "$(date -u +%H:%M:%S) libre=$(sysctl -n kern.memorystatus_level)% app: $(ps -Aceo rss,%cpu,time,comm | awk "\$4==\"Overlearn\"")"
+            sleep 3; done' > "$RUNNER_TEMP/captures/garde.log" 2>&1 &
+      - name: Variante 3-main
+        if: ${{ !cancelled() }}
         run: |
-          nohup bash .github/parcours-ios.sh jouer tailles 170 \
-            -only-testing:OverlearnUITests/PariteUITests/testLesTaillesDeTexteOntUnNom \
-            > "$RUNNER_TEMP/captures/jouer.log" 2>&1 &
-          sleep 30
+          C="$RUNNER_TEMP/captures"; echo "=== VARIANTE 3-main" >> "$C/garde.log"
+          xcrun simctl install "$UDID" "$RUNNER_TEMP/apps/3-main/Overlearn.app"
+          nohup xcrun simctl launch "$UDID" fr.overlearn.famille \
+            -AppleLanguages '(fr)' -AppleLocale fr_FR -OLFakeBackend 1 > "$C/3-main.txt" 2>&1 &
+          sleep 14
+          perl -e 'alarm 10; exec @ARGV' xcrun simctl io "$UDID" screenshot "$C/3-main.png" || true
       - uses: actions/upload-artifact@v4
-        with: { name: tranche-1, path: '${{ runner.temp }}/captures', retention-days: 1 }
-      - run: sleep 12
+        with: { name: v1-a, path: '${{ runner.temp }}/captures', retention-days: 1 }
+      - run: sleep 25
       - uses: actions/upload-artifact@v4
-        with: { name: tranche-2, path: '${{ runner.temp }}/captures', retention-days: 1 }
-      - run: sleep 12
+        with: { name: v1-b, path: '${{ runner.temp }}/captures', retention-days: 1 }
+      - run: perl -e 'alarm 15; exec @ARGV' xcrun simctl terminate "$UDID" fr.overlearn.famille || true
+      - name: Variante 2-sans-onglets
+        if: ${{ !cancelled() }}
+        run: |
+          C="$RUNNER_TEMP/captures"; echo "=== VARIANTE 2-sans-onglets" >> "$C/garde.log"
+          xcrun simctl install "$UDID" "$RUNNER_TEMP/apps/2-sans-onglets/Overlearn.app"
+          nohup xcrun simctl launch "$UDID" fr.overlearn.famille \
+            -AppleLanguages '(fr)' -AppleLocale fr_FR -OLFakeBackend 1 > "$C/2-sans-onglets.txt" 2>&1 &
+          sleep 14
+          perl -e 'alarm 10; exec @ARGV' xcrun simctl io "$UDID" screenshot "$C/2-sans-onglets.png" || true
       - uses: actions/upload-artifact@v4
-        with: { name: tranche-3, path: '${{ runner.temp }}/captures', retention-days: 1 }
-      - run: sleep 12
+        with: { name: v2-a, path: '${{ runner.temp }}/captures', retention-days: 1 }
+      - run: sleep 25
       - uses: actions/upload-artifact@v4
-        with: { name: tranche-4, path: '${{ runner.temp }}/captures', retention-days: 1 }
-      - run: sleep 12
+        with: { name: v2-b, path: '${{ runner.temp }}/captures', retention-days: 1 }
+      - run: perl -e 'alarm 15; exec @ARGV' xcrun simctl terminate "$UDID" fr.overlearn.famille || true
+      - name: Variante 1-branche
+        if: ${{ !cancelled() }}
+        run: |
+          C="$RUNNER_TEMP/captures"; echo "=== VARIANTE 1-branche" >> "$C/garde.log"
+          xcrun simctl install "$UDID" "$RUNNER_TEMP/apps/1-branche/Overlearn.app"
+          nohup xcrun simctl launch "$UDID" fr.overlearn.famille \
+            -AppleLanguages '(fr)' -AppleLocale fr_FR -OLFakeBackend 1 > "$C/1-branche.txt" 2>&1 &
+          sleep 14
+          perl -e 'alarm 10; exec @ARGV' xcrun simctl io "$UDID" screenshot "$C/1-branche.png" || true
       - uses: actions/upload-artifact@v4
-        with: { name: tranche-5, path: '${{ runner.temp }}/captures', retention-days: 1 }
-      - run: sleep 12
+        with: { name: v3-a, path: '${{ runner.temp }}/captures', retention-days: 1 }
+      - run: sleep 25
       - uses: actions/upload-artifact@v4
-        with: { name: tranche-6, path: '${{ runner.temp }}/captures', retention-days: 1 }
-      - run: sleep 12
+        with: { name: v3-b, path: '${{ runner.temp }}/captures', retention-days: 1 }
+      - run: perl -e 'alarm 15; exec @ARGV' xcrun simctl terminate "$UDID" fr.overlearn.famille || true
+
+  # LE TÉMOIN : même code, mêmes tests, autre image. S'il passe en entier,
+  # l'application n'est pas en cause.
+  temoin-macos-26:
+    runs-on: macos-26
+    timeout-minutes: 25
+    env:
+      OL_IOS: iOS-26
+    steps:
+      - uses: actions/checkout@v7
+      - name: Compilation
+        working-directory: apps/ios
+        run: |
+          set -o pipefail
+          xcodebuild build-for-testing -project Overlearn.xcodeproj -scheme Overlearn \
+            -destination 'generic/platform=iOS Simulator' ARCHS=arm64 \
+            -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO -quiet
+          mv "$RUNNER_TEMP/dd/Build/Products" "$RUNNER_TEMP/Products"
+      - name: Démarrage du simulateur allégé
+        run: bash .github/parcours-ios.sh demarrer
+      - name: Espace enfant seul
+        run: >-
+          bash .github/parcours-ios.sh jouer enfant 200
+          -only-testing:OverlearnUITests/PariteUITests/testLaBarreDOngletsMeneAuxQuatrePages
+          -only-testing:OverlearnUITests/PariteUITests/testLesTaillesDeTexteOntUnNom
       - uses: actions/upload-artifact@v4
-        with: { name: tranche-7, path: '${{ runner.temp }}/captures', retention-days: 1 }
-      - run: sleep 12
+        if: ${{ !cancelled() }}
+        with: { name: t-1, path: '${{ runner.temp }}/captures', retention-days: 1 }
+      - name: Toute la classe PariteUITests
+        if: ${{ !cancelled() }}
+        run: bash .github/parcours-ios.sh jouer parite 600 -only-testing:OverlearnUITests/PariteUITests
       - uses: actions/upload-artifact@v4
-        with: { name: tranche-8, path: '${{ runner.temp }}/captures', retention-days: 1 }
-      - run: sleep 12
-      - uses: actions/upload-artifact@v4
-        with: { name: tranche-9, path: '${{ runner.temp }}/captures', retention-days: 1 }
+        if: ${{ !cancelled() }}
+        with: { name: t-2, path: '${{ runner.temp }}/captures', retention-days: 1 }

@@ -51,8 +51,9 @@ demarrer() {
 
   local udid
   udid="$(xcrun simctl list devices available -j |
-    jq -r '.devices["com.apple.CoreSimulator.SimRuntime.iOS-27-0"][]
-      | select(.name == "iPhone 17") | .udid' | head -1)"
+    jq -r --arg ios "${OL_IOS:-iOS-27-0}" '.devices | to_entries[]
+      | select(.key | contains($ios)) | .value[]
+      | select(.name == "iPhone 17") | .udid' | tail -1)"
   [ -n "$udid" ] || { xcrun simctl list devices available; exit 1; }
 
   # AVANT le démarrage : le simulateur lit cette liste en s'allumant. Le chemin
