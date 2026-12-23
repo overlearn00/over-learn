@@ -1,5 +1,6 @@
 package fr.overlearn.core.parent
 
+import fr.overlearn.core.enfant.ChoixDAvatar
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -77,9 +78,53 @@ public data class ProfilEnfant(
     @SerialName("first_name") val prenom: String,
     @SerialName("level_code") val codeDeNiveau: String,
     @SerialName("level_label") val etiquetteDeNiveau: TexteTraduit? = null,
+    /**
+     * LE CHOIX DE L'ENFANT, tel qu'il est stocké — `null` s'il n'a rien composé.
+     *
+     * `{catégorie: clé de pièce}`, et c'est exactement la forme de
+     * [ChoixDAvatar], qui sert déjà à l'éditeur d'avatar. Le `jsonb` rendu est
+     * `nullif(c.avatar, '{}')` : un enfant sans avatar reçoit un `null` JSON,
+     * jamais un objet vide, jamais une clé absente. Les trois se décodent
+     * différemment, et le pgTAP du lot J vérifie lequel arrive
+     * (`jsonb_typeof(e -> 'avatar') = 'null'`).
+     */
+    val avatar: ChoixDAvatar? = null,
+    /**
+     * LA TABLE DES FORMES DES PIÈCES PORTÉES : `clé de pièce -> clé de forme`.
+     *
+     * C'EST BIEN LA CLÉ DE PIÈCE QUI INDEXE, et non la catégorie. La base rend
+     * `jsonb_object_agg(ai.key, ai.shape_key)`, donc
+     * `{"teint-4": "skin-4", "cheveux-longs-brun": "hair-long-t2"}` : les deux
+     * noms d'une même pièce DIFFÈRENT, et c'est le piège que le pgTAP de J
+     * nomme (`tenue-simple` se dessine `outfit-classique`). Un décodeur qui
+     * supposerait `{"skin": "skin-4"}` compilerait, passerait des tests écrits
+     * sur la même supposition, et ne dessinerait rien.
+     *
+     * RESTREINTE AUX PIÈCES PUBLIÉES, par la base. Aïda peut repasser en
+     * brouillon une pièce que des enfants portent déjà — la migration
+     * `20261108090400_avatar_charte_v2.sql` l'a fait : la pièce sort alors de
+     * cette table alors qu'elle reste dans [avatar]. La catégorie se dessine
+     * vide, le reste de l'avatar s'affiche. Relire `avatar_items` ici pour
+     * « réparer » ce trou refairait en Kotlin le filtre que J a descendu en
+     * base, et coûterait un second appel par carte.
+     *
+     * `null` quand aucune pièce portée n'est publiée — jamais `{}`, pour que
+     * les deux clés du couple se lisent de la même façon.
+     */
+    @SerialName("avatar_shapes") val formesDeLAvatar: Map<String, String>? = null,
 ) {
     public fun niveau(langue: String): String =
         traduire(etiquetteDeNiveau, langue, defaut = codeDeNiveau)
+
+    /**
+     * Les formes à passer au dessinateur. `null` et `{}` valent la même chose
+     * pour lui : il ne trouvera aucune pièce et retombera sur ses défauts.
+     *
+     * Ce n'est pas une règle : c'est une commodité d'appel, pour que deux
+     * écrans n'écrivent pas deux fois `?: emptyMap()` — et qu'aucun des deux
+     * ne l'oublie.
+     */
+    public val formesADessiner: Map<String, String> get() = formesDeLAvatar ?: emptyMap()
 }
 
 /** Une ligne de `school_levels`. */
