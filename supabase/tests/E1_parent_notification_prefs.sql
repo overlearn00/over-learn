@@ -1,12 +1,13 @@
 -- LE PARENT RÈGLE SA PRÉFÉRENCE DE MESSAGES, ET SEULEMENT LA SIENNE.
 --
 -- Ce que ces tests cherchent à casser : une préférence qui ne s'écrit pas,
--- celle d'un autre compte qui s'écrirait, et un grant qui aurait emporté
+-- celle d'un autre compte qui s'écrirait, des réglages refusés
+-- par la contrainte de fuseau, et un grant qui aurait emporté
 -- d'autres colonnes de `parents` avec lui.
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(6);
+select plan(7);
 
 insert into auth.users (
   instance_id, id, aud, role, email, encrypted_password, created_at, updated_at,
@@ -49,6 +50,15 @@ select is(
   (select notification_prefs ->> 'in_app' from public.parents where id = auth.uid()),
   'false',
   'Et son choix est bien enregistré'
+);
+
+-- La contrainte de fuseau s'évalue à chaque écriture : les réglages du compte
+-- passent par le même chemin et doivent passer aussi.
+select lives_ok(
+  $$update public.parents
+       set display_name = 'Famille Test', locale = 'fr'
+     where id = auth.uid()$$,
+  'Le parent enregistre son nom affiché et sa langue'
 );
 
 -- La RLS filtre : aucune erreur, mais aucune ligne touchée.

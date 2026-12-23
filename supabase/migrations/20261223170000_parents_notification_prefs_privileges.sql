@@ -11,3 +11,12 @@
 
 grant select (notification_prefs), update (notification_prefs)
   on public.parents to authenticated;
+
+-- SANS CECI, AUCUNE ÉCRITURE DIRECTE D'UN PARENT NE PASSAIT.
+--
+-- La contrainte `parents_timezone_known` appelle cette fonction à chaque
+-- écriture d'une ligne, avec les droits de celui qui écrit, même quand le fuseau
+-- ne change pas. Personne ne l'avait accordée à `authenticated` : le nom affiché
+-- et la langue des réglages étaient donc refusés eux aussi (42501). Elle compare
+-- un nom à la liste publique des fuseaux de Postgres, et ne lit aucune donnée.
+grant execute on function public.is_known_timezone(text) to authenticated;
