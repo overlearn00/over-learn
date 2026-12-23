@@ -965,7 +965,7 @@ empreintes_distinctes() {
 # illustration » et « un texte SANS ». Si elles ont la même empreinte, l'une des
 # deux ne montre pas ce que son nom annonce, et la recette échoue au lieu de
 # déposer une preuve fausse au dépôt.
-comparer_les_empreintes() {
+comparer_deux_captures() {
   local a="$captures/$1.png" b="$captures/$2.png"
   if [ ! -f "$a" ] || [ ! -f "$b" ]; then
     echo "  ATTENTION : « $1 » ou « $2 » manque : rien à comparer." >&2
@@ -2665,9 +2665,9 @@ capturer_du_lot a6 'confort'
     else
       # DEUX ÉCRANS DIFFÉRENTS, DEUX FICHIERS DIFFÉRENTS. Sinon l'une des deux
       # captures ne montre pas ce que son nom annonce.
-      comparer_les_empreintes 'l-lecteur-avec-illustration-clair' \
+      comparer_deux_captures 'l-lecteur-avec-illustration-clair' \
         'l-lecteur-sans-illustration-clair' || exit 1
-      comparer_les_empreintes 'l-lecteur-avec-illustration-sombre' \
+      comparer_deux_captures 'l-lecteur-avec-illustration-sombre' \
         'l-lecteur-sans-illustration-sombre' || exit 1
     fi
     if ! centre_de 'cours' >/dev/null 2>&1; then taper_sur 'lecture.fermer' || true; fi
