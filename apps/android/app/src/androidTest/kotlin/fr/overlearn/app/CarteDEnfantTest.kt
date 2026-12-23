@@ -3,6 +3,7 @@ package fr.overlearn.app
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -23,6 +24,7 @@ import fr.overlearn.core.i18n.OverlearnLocale
 import fr.overlearn.core.i18n.Translator
 import fr.overlearn.core.parent.EtatDuCompte
 import fr.overlearn.core.parent.ProfilEnfant
+import fr.overlearn.designtokens.OverLearnTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -43,10 +45,10 @@ import org.junit.Test
  *
  * CE QUE CES TESTS FONT À LA PLACE : ils capturent le rectangle de l'avatar et
  * COMPTENT SES COULEURS DISTINCTES. Un portrait composé en peint beaucoup
- * (teint, cheveux, étoffe, col, accent, contour, fond) ; le rond de repli en
- * peint deux, plus l'anticrénelage de son bord ; un écran vide ou une roue en
- * peint une ou deux. Les trois états se distinguent donc par un NOMBRE, et pas
- * par un œil. C'est le même procédé que le lot K côté iOS, qui compte les
+ * (teint, cheveux, étoffe, col, accent, contour, fond) ; le visage par défaut en
+ * peint moins, mais il peint le teint 1 ; un écran vide ou une roue n'en peint
+ * qu'une ou deux. Les trois états se distinguent donc par une MESURE, et pas par
+ * un œil. C'est le même procédé que le lot K côté iOS, qui compte les
  * couleurs du rectangle de chaque carte sur la capture.
  *
  * LE TEST QUI ATTRAPE LE DÉFAUT QU'ON CRAIGNAIT VRAIMENT, et il vaut d'être
@@ -101,7 +103,7 @@ class CarteDEnfantTest {
 
     /**
      * Sacha A composé, mais plus rien de ce qu'il porte n'est publié. Il garde
-     * un portrait — appauvri, aux défauts du dessinateur — et pas un rond.
+     * le visage par défaut du dessinateur, comme Noé.
      */
     private val sacha = ProfilEnfant(
         id = "e3",
@@ -170,7 +172,9 @@ class CarteDEnfantTest {
      * ce qu'un écran vide, une roue de chargement et un aplat gris échouent à
      * produire.
      */
-    private fun couleursDe(enfant: ProfilEnfant): Int {
+    private fun couleursDe(enfant: ProfilEnfant): Int = couleursPeintes(enfant).size
+
+    private fun couleursPeintes(enfant: ProfilEnfant): Set<Color> {
         val pixels = avatarDe(enfant).captureToImage().toPixelMap()
         val vues = HashSet<Color>()
         for (y in 0 until pixels.height) {
@@ -178,20 +182,28 @@ class CarteDEnfantTest {
                 vues.add(pixels[x, y])
             }
         }
-        return vues.size
+        return vues
+    }
+
+    /** Noé n'a rien composé : il a un VISAGE, au teint 1, et non un disque vide. */
+    private fun exigerLeVisageParDefaut(teint: Color) {
+        assertTrue(
+            "La carte de Noé ne peint pas le teint par défaut : aucun visage n'est dessiné.",
+            couleursPeintes(noe).any { it.toArgb() == teint.toArgb() },
+        )
     }
 
     // ------------------------------------------- l'avatar est vraiment dessiné
 
     @Test
-    fun sur_qui_joue_le_portrait_est_peint_et_le_rond_ne_l_est_pas() {
+    fun sur_qui_joue_chacun_a_un_visage_compose_ou_par_defaut() {
         quiJoue(listOf(lina, noe))
 
         avatarDe(lina).assertIsDisplayed()
         avatarDe(noe).assertIsDisplayed()
 
         val portrait = couleursDe(lina)
-        val rond = couleursDe(noe)
+        val defaut = couleursDe(noe)
 
         // LE SEUIL BAS EXISTE POUR UNE RAISON : un écran qui n'aurait rien
         // dessiné, ou qui chargerait encore, rendrait un aplat — une ou deux
@@ -201,16 +213,10 @@ class CarteDEnfantTest {
             "Le portrait de Lina ne peint que $portrait couleurs : il n'est pas dessiné.",
             portrait >= 20,
         )
-        // Le rond, lui, est DEUX couleurs et un bord anticrénelé. S'il en
-        // peignait vingt, c'est qu'un portrait aurait été dessiné pour un
-        // enfant qui n'a rien composé — donc inventé.
+        exigerLeVisageParDefaut(OverLearnTheme.Light.avatarSkin1)
         assertTrue(
-            "Le rond de Noé peint $rond couleurs : ce n'est plus un rond.",
-            rond in 2..12,
-        )
-        assertTrue(
-            "Le portrait ($portrait) doit être bien plus riche que le rond ($rond).",
-            portrait > rond * 2,
+            "Le portrait ($portrait) doit être plus riche que le visage par défaut ($defaut).",
+            portrait > defaut,
         )
     }
 
@@ -224,10 +230,10 @@ class CarteDEnfantTest {
         avatarDe(noe).assertIsDisplayed()
 
         val portrait = couleursDe(lina)
-        val rond = couleursDe(noe)
+        val defaut = couleursDe(noe)
         assertTrue("Portrait appauvri dans l'espace parent : $portrait couleurs.", portrait >= 20)
-        assertTrue("Le rond de Noé peint $rond couleurs.", rond in 2..12)
-        assertTrue("$portrait doit dépasser largement $rond.", portrait > rond * 2)
+        exigerLeVisageParDefaut(OverLearnTheme.Light.avatarSkin1)
+        assertTrue("$portrait doit dépasser $defaut.", portrait > defaut)
     }
 
     /**
@@ -241,23 +247,15 @@ class CarteDEnfantTest {
      */
     @Test
     fun le_portrait_complet_a_plus_de_couleurs_que_le_portrait_appauvri() {
-        quiJoue(listOf(lina, sacha, noe))
+        quiJoue(listOf(lina, sacha))
 
         val complet = couleursDe(lina)
         val appauvri = couleursDe(sacha)
-        val rond = couleursDe(noe)
 
         assertTrue(
             "Le portrait complet ($complet) et le portrait appauvri ($appauvri) peignent " +
                 "autant de couleurs : la table des formes n'est pas lue.",
             complet > appauvri,
-        )
-        // Et l'appauvri reste un PORTRAIT : le dessinateur pose sa tête par
-        // défaut. Le confondre avec le rond effacerait le fait que cet enfant a
-        // composé quelque chose.
-        assertTrue(
-            "Le portrait appauvri de Sacha ($appauvri) se confond avec un rond ($rond).",
-            appauvri > rond,
         )
     }
 
@@ -275,9 +273,8 @@ class CarteDEnfantTest {
         }
 
         val portrait = couleursDe(lina)
-        val rond = couleursDe(noe)
         assertTrue("En sombre, le portrait ne peint que $portrait couleurs.", portrait >= 20)
-        assertTrue("En sombre, le rond peint $rond couleurs.", rond in 2..12)
+        exigerLeVisageParDefaut(OverLearnTheme.Dark.avatarSkin1)
     }
 
     // ---------------------------------------------------------- accessibilité

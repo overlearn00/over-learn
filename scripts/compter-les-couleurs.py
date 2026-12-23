@@ -14,7 +14,7 @@ n'est nécessaire pour la lire :
 
   * un portrait composé en peint beaucoup — teint, cheveux, étoffe, col,
     accent, contour, fond, et l'anticrénelage de chaque bord ;
-  * le rond d'un enfant qui n'a rien composé en peint deux, plus son bord ;
+  * le visage par défaut d'un enfant qui n'a rien composé en peint moins ;
   * un écran vide, un aplat gris ou une roue de chargement en peignent une ou
     deux.
 

@@ -333,7 +333,7 @@ class ParentTest {
         assertNull(noe.avatar)
         assertNull(noe.formesDeLAvatar)
         // Le reste du profil arrive normalement : l'absence d'avatar n'abîme
-        // rien. C'est la carte qui choisira le rond.
+        // rien. La carte dessinera le visage par défaut.
         assertEquals("Noé", noe.prenom)
         assertEquals("CM1", noe.niveau("fr"))
         assertTrue(noe.formesADessiner.isEmpty())
@@ -346,8 +346,7 @@ class ParentTest {
         // publié. `jsonb_object_agg` ne rend alors aucune ligne, donc `null` —
         // jamais `{}`.
         //
-        // La carte ne doit PAS retomber sur le rond : le choix existe, et
-        // l'effacer de l'écran effacerait un fait. Le dessinateur reçoit une
+        // Le choix reste donc lisible, même sans forme à dessiner. Le dessinateur reçoit une
         // table vide et retombe sur ses défauts, comme sur le web et sur iOS.
         val sacha = json.decodeFromString(
             ProfilEnfant.serializer(),
@@ -403,7 +402,7 @@ class ParentTest {
         // Les deux clés sont ABSENTES, et non nulles : c'est ce que rendaient
         // `children_for_device()` et `child_for_device()` avant J, et c'est ce
         // qu'une application installée reçoit si elle parle à un projet dont la
-        // migration n'est pas encore appliquée. Elle doit montrer le rond, pas
+        // migration n'est pas encore appliquée. Elle doit montrer le visage par défaut, pas
         // refuser de décoder la liste des profils.
         val avant = json.decodeFromString(
             ProfilEnfant.serializer(),

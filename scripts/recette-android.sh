@@ -869,7 +869,8 @@ comparer_les_jumelles() {
 # LA PREUVE EXACTE, AU RECTANGLE DE L'AVATAR PRÈS, EST AILLEURS :
 # `CarteDEnfantTest` capture le rectangle de l'avatar lui-même (par l'arbre non
 # fusionné, que seuls les tests Compose voient) et exige des bornes serrées —
-# au moins vingt couleurs pour un portrait, au plus douze pour un rond. Ce
+# au moins vingt couleurs pour un portrait, et le teint 1 pour un visage par
+# défaut (celui d'un enfant qui n'a rien composé, comme sur le site). Ce
 # script-ci prouve la même chose sur un VRAI écran, avec de VRAIES données de
 # Recette, ce qu'un test instrumenté ne fait pas.
 ECART_DE_COULEURS_ATTENDU=24
