@@ -34,8 +34,7 @@ import fr.overlearn.app.donnees.ModeDeTheme
 import fr.overlearn.app.ui.enfant.ModeEnfantComplet
 import fr.overlearn.core.parent.ProfilEnfant
 import fr.overlearn.app.ui.parent.EspaceParentComplet
-import fr.overlearn.app.ui.connexion.ConnexionEcran
-import fr.overlearn.app.ui.connexion.ConnexionViewModel
+import fr.overlearn.app.ui.connexion.ConnexionComplete
 import fr.overlearn.app.ui.theme.ThemeOverLearn
 import fr.overlearn.designtokens.OverLearnSpace
 
@@ -101,18 +100,7 @@ public fun RacineOverLearn(conteneur: AppContainer) {
                 when (val courant = etat) {
                     EtatApplication.Chargement -> Attente()
                     EtatApplication.NonConfigure -> NonConfigure()
-                    EtatApplication.Deconnecte -> {
-                        val connexion: ConnexionViewModel = viewModel(
-                            factory = ConnexionViewModel.fabrique(conteneur.authentification),
-                        )
-                        val etatDuFormulaire by connexion.etat.collectAsStateWithLifecycle()
-                        ConnexionEcran(
-                            etat = etatDuFormulaire,
-                            onAdresse = connexion::saisirLAdresse,
-                            onMotDePasse = connexion::saisirLeMotDePasse,
-                            onEnvoyer = connexion::envoyer,
-                        )
-                    }
+                    EtatApplication.Deconnecte -> ConnexionComplete(conteneur)
                     // A2 : un parent connecté entre dans l'espace parent, qui
                     // porte sa propre machine (consentement → code → premier
                     // enfant → « Qui joue ? » → verrou → espace adulte).

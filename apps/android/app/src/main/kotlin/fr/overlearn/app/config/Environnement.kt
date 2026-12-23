@@ -20,6 +20,8 @@ import fr.overlearn.app.BuildConfig
 public data class Environnement(
     val urlSupabase: String,
     val clePubliable: String,
+    /** L'adresse du site. Facultative : voir `RetourVersLeSite`. */
+    val urlDuSite: String = "",
 ) {
     public val estConfigure: Boolean
         get() = urlSupabase.isNotBlank() && clePubliable.isNotBlank()
@@ -28,6 +30,7 @@ public data class Environnement(
         public fun depuisLeBuild(): Environnement = Environnement(
             urlSupabase = BuildConfig.SUPABASE_URL.trim(),
             clePubliable = BuildConfig.SUPABASE_PUBLISHABLE_KEY.trim(),
+            urlDuSite = BuildConfig.WEB_URL.trim(),
         )
     }
 }

@@ -60,6 +60,61 @@ public class Authentification(private val client: SupabaseClient) {
         ErrorKeys.AUTH_GENERIC
     }
 
+    /**
+     * CRÉER UN COMPTE PARENT. Rend `null` si GoTrue a accepté, sinon une clé.
+     *
+     * Une adresse DÉJÀ inscrite reçoit volontairement la même réponse qu'une
+     * adresse neuve : on n'a donc rien à cacher ici. Et si l'inscription est
+     * fermée, la réponse est `auth.error.signUpClosed` — cet appel ne change
+     * aucun réglage, il lit le refus.
+     */
+    public suspend fun inscrire(
+        adresse: String,
+        motDePasse: String,
+        retour: String?,
+    ): String? = refusEnCle {
+        client.auth.signUpWith(Email, redirectUrl = retour) {
+            email = adresse.trim()
+            password = motDePasse
+        }
+    }
+
+    /**
+     * DEMANDER LE LIEN DE RÉINITIALISATION.
+     *
+     * Un REFUS du serveur rend `null` comme un succès : la réponse à l'écran est
+     * la même que le compte existe ou non, sans quoi ce formulaire dirait qui
+     * est inscrit. Une PANNE, elle, se dit — « le lien vient de partir » hors
+     * ligne ferait attendre un message qui n'arrivera pas.
+     */
+    public suspend fun demanderUnNouveauMotDePasse(adresse: String, retour: String?): String? =
+        try {
+            client.auth.resetPasswordForEmail(adresse.trim(), redirectUrl = retour)
+            null
+        } catch (annulation: CancellationException) {
+            throw annulation
+        } catch (_: RestException) {
+            null
+        } catch (_: Exception) {
+            ErrorKeys.AUTH_GENERIC
+        }
+
+    /** Changer le mot de passe du compte connecté. GoTrue exige une connexion récente. */
+    public suspend fun changerLeMotDePasse(nouveau: String): String? = refusEnCle {
+        client.auth.updateUser { password = nouveau }
+    }
+
+    private suspend fun refusEnCle(appel: suspend () -> Unit): String? = try {
+        appel()
+        null
+    } catch (annulation: CancellationException) {
+        throw annulation
+    } catch (refus: RestException) {
+        ErrorKeys.authErrorKey(codeDansLeCorps(refus.message))
+    } catch (_: Exception) {
+        ErrorKeys.AUTH_GENERIC
+    }
+
     public suspend fun deconnecter() {
         try {
             client.auth.signOut()

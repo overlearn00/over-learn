@@ -24,6 +24,10 @@ public object Dates {
     public fun jour(texte: String?, locale: OverlearnLocale, fuseau: String?): String =
         ecrire(texte, locale, fuseau, DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
 
+    /** « 23 décembre 2026 » — `formatDate` du web, sans option. */
+    public fun jourLong(texte: String?, locale: OverlearnLocale, fuseau: String?): String =
+        ecrire(texte, locale, fuseau, DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG))
+
     /** Date longue et heure courte — `formatDateTime` du web. */
     public fun jourEtHeure(texte: String?, locale: OverlearnLocale, fuseau: String?): String =
         ecrire(

@@ -14,3 +14,7 @@ org.gradle.java.home=/Applications/Android Studio.app/Contents/jbr/Contents/Home
 # elle, N'A RIEN À FAIRE ICI, ni dans aucun fichier d'un appareil.
 overlearn.supabaseUrl=https://VOTRE-PROJET.supabase.co
 overlearn.supabasePublishableKey=VOTRE-CLE-PUBLIABLE
+
+# L'adresse du site, pour les liens des courriels (mot de passe oublié,
+# activation du compte). C'est `url_web` dans `.github/cibles.json`.
+overlearn.webUrl=https://VOTRE-SITE

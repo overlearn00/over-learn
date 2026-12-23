@@ -15,6 +15,8 @@ import fr.overlearn.app.i18n.texte
 import fr.overlearn.app.ui.composants.BoutonPrincipal
 import fr.overlearn.app.ui.composants.ChampDeTexte
 import fr.overlearn.app.ui.composants.Encart
+import fr.overlearn.app.ui.composants.LienSecondaire
+import fr.overlearn.core.visiteur.ReglagesDuSite
 import fr.overlearn.designtokens.OverLearnSpace
 
 /**
@@ -45,6 +47,11 @@ public fun ConnexionEcran(
     onMotDePasse: (String) -> Unit,
     onEnvoyer: () -> Unit,
     modifier: Modifier = Modifier,
+    /** `null` : pas encore lu. Aucun lien vers une porte qu'on sait fermée. */
+    reglages: ReglagesDuSite? = null,
+    onOublie: () -> Unit = {},
+    onInscription: () -> Unit = {},
+    onDemo: () -> Unit = {},
 ) {
     Column(
         modifier = modifier
@@ -89,5 +96,28 @@ public fun ConnexionEcran(
             etiquetteDeTest = EtiquettesConnexion.ENVOYER,
 
         )
+
+        LienSecondaire(
+            libelle = texte("auth.signIn.forgotPassword"),
+            onClick = onOublie,
+            etiquetteDeTest = EtiquettesAcces.OUBLIE_OUVRIR,
+        )
+        // Inscription ouverte : créer un compte. Fermée : la démonstration,
+        // qui est la vraie destination du moment.
+        when {
+            reglages == null -> Unit
+
+            reglages.inscriptionOuverte -> LienSecondaire(
+                libelle = texte("auth.signIn.noAccount"),
+                onClick = onInscription,
+                etiquetteDeTest = EtiquettesAcces.INSCRIPTION_OUVRIR,
+            )
+
+            else -> LienSecondaire(
+                libelle = texte("auth.signIn.tryDemo"),
+                onClick = onDemo,
+                etiquetteDeTest = EtiquettesAcces.DEMO_OUVRIR,
+            )
+        }
     }
 }
