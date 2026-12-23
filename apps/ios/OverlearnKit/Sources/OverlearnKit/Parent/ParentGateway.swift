@@ -144,6 +144,26 @@ public protocol ParentGateway: Sendable {
     func publishedBadgeCount() async throws -> Int
     /// Combien l'enfant en a gagné.
     func earnedBadgeCount(childId: String) async throws -> Int
+    /// Les derniers badges gagnés, le plus récent en tête.
+    func recentBadges(childId: String, limit: Int, locale: OverlearnLocale) async throws
+        -> [ChildBadge]
+
+    // ---------------------------------------------- la progression détaillée
+    /// Les questions qui ont résisté, choisies par `child_to_review`.
+    func toReview(childId: String, limit: Int) async throws -> [ReviewItem]
+    /// Le niveau suggéré par le dernier test de positionnement TERMINÉ, ou
+    /// `nil`. Une suggestion : seul le parent change un niveau.
+    func suggestedLevel(childId: String) async throws -> String?
+
+    // ----------------------------------------------------------- les messages
+    func notifications() async throws -> [ParentNotification]
+    /// Le parent reçoit-il les messages dans l'application ? Oui par défaut.
+    func receivesNotifications() async throws -> Bool
+    /// Les heures calmes et le plafond, pour les DIRE : c'est la base qui les
+    /// applique (`queue_notification`).
+    func notificationRules() async throws -> NotificationRules
+    func markNotificationsRead() async throws
+    func setReceivesNotifications(_ inApp: Bool) async throws
 
     // ------------------------------------------------------------- écritures
     func recordConsent(termsVersion: String, privacyVersion: String) async throws
@@ -255,8 +275,10 @@ public final class SupabaseParentGateway: ParentGateway {
             let response: PostgrestResponse<[SchoolLevel]> =
                 try await client
                 .from("school_levels")
-                .select("code,label")
-                .eq("is_active", value: true)
+                // SANS filtre `is_active` : la RLS rend les niveaux ouverts,
+                // plus celui d'un enfant du compte s'il a été fermé
+                // (`school_levels_read_own_child`). `LevelChoices` trie.
+                .select("code,label,is_active")
                 .order("sort_order")
                 .execute()
             return response.value
@@ -384,6 +406,163 @@ public final class SupabaseParentGateway: ParentGateway {
                 .select("badge_code", head: true, count: .exact)
                 .eq("child_id", value: childId),
             appel: #function)
+    }
+
+    public func recentBadges(childId: String, limit: Int, locale: OverlearnLocale) async throws
+        -> [ChildBadge]
+    {
+        let client = try await authorised()
+        do {
+            let response: PostgrestResponse<[EarnedWithBadgeRow]> =
+                try await client
+                .from("student_badges")
+                .select("badge_code,awarded_at,badges(label,icon_name)")
+                .eq("child_id", value: childId)
+                .order("awarded_at", ascending: false)
+                .limit(limit)
+                .execute()
+            return response.value.map { $0.badge(locale) }
+        } catch {
+            throw OverlearnRequestFailure(postgrest: error)
+        }
+    }
+
+    // ---------------------------------------------- la progression détaillée
+
+    private struct ReviewParams: Encodable, Sendable {
+        let p_child_id: String
+        let p_limit: Int
+    }
+
+    public func toReview(childId: String, limit: Int) async throws -> [ReviewItem] {
+        let client = try await authorised()
+        do {
+            let response: PostgrestResponse<[ReviewRow]> =
+                try await client
+                .rpc(
+                    "child_to_review", params: ReviewParams(p_child_id: childId, p_limit: limit)
+                )
+                .execute()
+            return response.value.compactMap { $0.item() }
+        } catch {
+            throw OverlearnRequestFailure(postgrest: error)
+        }
+    }
+
+    public func suggestedLevel(childId: String) async throws -> String? {
+        let client = try await authorised()
+        do {
+            let response: PostgrestResponse<[PlacementRow]> =
+                try await client
+                .from("attempt_sessions")
+                .select("result")
+                .eq("child_id", value: childId)
+                .eq("kind", value: "placement")
+                .not("ended_at", operator: .is, value: "null")
+                .order("ended_at", ascending: false)
+                .limit(1)
+                .execute()
+            return response.value.first?.suggestedLevel
+        } catch {
+            throw OverlearnRequestFailure(postgrest: error)
+        }
+    }
+
+    // ----------------------------------------------------------- les messages
+
+    public func notifications() async throws -> [ParentNotification] {
+        let client = try await authorised()
+        do {
+            // Cinquante au plus, comme le web. La RLS borne au compte.
+            let response: PostgrestResponse<[ParentNotification]> =
+                try await client
+                .from("notifications")
+                .select("id,kind,payload,created_at,read_at")
+                .order("created_at", ascending: false)
+                .limit(50)
+                .execute()
+            return response.value
+        } catch {
+            throw OverlearnRequestFailure(postgrest: error)
+        }
+    }
+
+    public func receivesNotifications() async throws -> Bool {
+        guard let parentId = await tokens.currentUserId() else {
+            throw OverlearnRequestFailure(errorKey: OverlearnErrorKeys.generic)
+        }
+        let client = try await authorised()
+        do {
+            let response: PostgrestResponse<[NotificationPrefsRow]> =
+                try await client
+                .from("parents")
+                .select("notification_prefs")
+                .eq("id", value: parentId)
+                .limit(1)
+                .execute()
+            return response.value.first?.prefs?.inApp ?? true
+        } catch {
+            throw OverlearnRequestFailure(postgrest: error)
+        }
+    }
+
+    public func notificationRules() async throws -> NotificationRules {
+        let client = try await authorised()
+        do {
+            let response: PostgrestResponse<[AppSettingRow]> =
+                try await client
+                .from("app_settings")
+                .select("key,value")
+                .in("key", values: NotificationRules.settingKeys)
+                .execute()
+            return NotificationRules(settings: response.value)
+        } catch {
+            throw OverlearnRequestFailure(postgrest: error)
+        }
+    }
+
+    public func markNotificationsRead() async throws {
+        let client = try await authorised()
+        do {
+            // La réponse n'est pas décodée : la fonction ne touche que
+            // `read_at`, et l'écran relit la liste juste après.
+            _ = try await client.rpc("mark_notifications_read").execute()
+        } catch {
+            throw OverlearnRequestFailure(postgrest: error)
+        }
+    }
+
+    private struct NotificationPrefsUpdate: Encodable {
+        struct Prefs: Encodable {
+            let in_app: Bool
+            /// Toujours faux, comme sur le web : aucun courriel n'est envoyé.
+            let email: Bool
+        }
+        let notification_prefs: Prefs
+    }
+
+    public func setReceivesNotifications(_ inApp: Bool) async throws {
+        guard let parentId = await tokens.currentUserId() else {
+            throw OverlearnRequestFailure(errorKey: OverlearnErrorKeys.generic)
+        }
+        let client = try await authorised()
+        do {
+            // La ligne écrite est relue, pour la même raison que `updateChild`.
+            let _: PostgrestResponse<IdRow> =
+                try await client
+                .from("parents")
+                .update(
+                    NotificationPrefsUpdate(
+                        notification_prefs: .init(in_app: inApp, email: false)),
+                    returning: .representation
+                )
+                .eq("id", value: parentId)
+                .select("id")
+                .single()
+                .execute()
+        } catch {
+            throw OverlearnRequestFailure(postgrest: error)
+        }
     }
 
     public func lastActivity(childId: String) async throws -> Date? {

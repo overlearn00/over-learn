@@ -65,8 +65,12 @@ struct ChildProgressView: View {
                 } else {
                     chiffres(metrics)
                     serie
-                    parMatiere(metrics)
-                    aRevoir
+                    SubjectProgressList(
+                        metrics: metrics, subjects: subjects, translator: translator,
+                        locale: locale, scheme: scheme)
+                    ReviewList(
+                        items: rewards.toReview, subjects: subjects, translator: translator,
+                        locale: locale, scheme: scheme)
                     badgesGagnes
                 }
             } else {
@@ -95,39 +99,17 @@ struct ChildProgressView: View {
     // ------------------------------------------------------- les trois chiffres
     private func chiffres(_ metrics: ChildMetrics) -> some View {
         VStack(alignment: .leading, spacing: OverLearnSpace.stackSm) {
-            chiffre("progress.answered", metrics.exercisesAttempted, "chiffre-repondues")
-            chiffre("progress.correct", metrics.solved, "chiffre-bonnes")
-            chiffre(
-                "progress.without.hints", metrics.solvedWithoutHints, "chiffre-sans-aide")
+            MetricCard(
+                label: translator("progress.answered"), value: metrics.exercisesAttempted,
+                locale: locale, scheme: scheme, identifier: "chiffre-repondues")
+            MetricCard(
+                label: translator("progress.correct"), value: metrics.solved,
+                locale: locale, scheme: scheme, identifier: "chiffre-bonnes")
+            MetricCard(
+                label: translator("progress.without.hints"),
+                value: metrics.solvedWithoutHints,
+                locale: locale, scheme: scheme, identifier: "chiffre-sans-aide")
         }
-    }
-
-    /**
-     UN CHIFFRE ET SON ÉTIQUETTE — en colonne, et non en rangée.
-
-     Le web les met côte à côte dès qu'il a la place. Sur un téléphone, trois
-     grands nombres sur une ligne tombent à une taille où ils ne sont plus
-     grands, et la règle dys (texte courant ≥ 16 px, et un chiffre qu'on vient
-     lire mérite davantage) l'emporte sur la ressemblance de maquette.
-     */
-    private func chiffre(_ key: String, _ valeur: Int, _ identifier: String) -> some View {
-        OutlineCard(scheme: scheme) {
-            VStack(alignment: .leading, spacing: 0) {
-                Text(translator(key))
-                    .font(
-                        .overlearnBody(
-                            OverLearnTypography.textLabel, OverLearnTypography.weightMedium)
-                    )
-                    .foregroundStyle(OverLearnTheme.color(.textSecondary, scheme))
-                // Le nombre est écrit par `Intl` — ici `FormatStyle` —, jamais
-                // par une interpolation : la langue décide du séparateur de
-                // milliers.
-                Text(OverlearnFormat.number(Double(valeur), locale))
-                    .titleStyle(OverLearnTypography.textDisplay, scheme)
-            }
-        }
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier(identifier)
     }
 
     // ------------------------------------------------------------- la série
@@ -151,84 +133,6 @@ struct ChildProgressView: View {
         }
     }
 
-    // --------------------------------------------------------- par matière
-    @ViewBuilder private func parMatiere(_ metrics: ChildMetrics) -> some View {
-        let lignes = subjects.compactMap { subject -> (Subject, SubjectProgress)? in
-            guard let ligne = metrics.bySubject[subject.code] else { return nil }
-            return (subject, ligne)
-        }
-
-        if !lignes.isEmpty {
-            VStack(alignment: .leading, spacing: OverLearnSpace.stackSm) {
-                Eyebrow(key: "progress.by.subject", translator: translator, scheme: scheme)
-
-                ForEach(lignes, id: \.0.code) { subject, ligne in
-                    OutlineCard(scheme: scheme) {
-                        VStack(alignment: .leading, spacing: OverLearnSpace.stackXs) {
-                            Text(subject.name(locale))
-                                .font(.overlearnTitle(OverLearnTypography.textCardTitle))
-                                .foregroundStyle(OverLearnTheme.color(.textPrimary, scheme))
-                                .accessibilityAddTraits(.isHeader)
-                            // LA PART EST CALCULÉE POUR LA BARRE, et c'est de
-                            // l'affichage : les deux nombres viennent de la
-                            // base, et aucune décision ne pend à ce rapport —
-                            // ni badge, ni niveau, ni droit.
-                            ProgressTrack(
-                                progress: ligne.attempted > 0
-                                    ? Double(ligne.solved) / Double(ligne.attempted) : 0,
-                                scheme: scheme)
-                            ChildProse(
-                                text: translator(
-                                    "progress.ratio",
-                                    [
-                                        "correct": .number(Double(ligne.solved)),
-                                        "total": .number(Double(ligne.attempted)),
-                                    ]),
-                                scheme: scheme,
-                                size: OverLearnTypography.textBodySmall,
-                                color: .textSecondary)
-                        }
-                    }
-                    .accessibilityIdentifier("matiere-progres-\(subject.code)")
-                }
-            }
-        }
-    }
-
-    // ------------------------------------------------------------ à revoir
-    @ViewBuilder private var aRevoir: some View {
-        if !rewards.toReview.isEmpty {
-            VStack(alignment: .leading, spacing: OverLearnSpace.stackSm) {
-                Eyebrow(key: "progress.review.title", translator: translator, scheme: scheme)
-                // « À revoir » et non « Erreurs » : une invitation, pas un
-                // bulletin.
-                ChildProse(
-                    text: translator("progress.review.intro"), scheme: scheme,
-                    size: OverLearnTypography.textBodySmall, color: .textSecondary)
-
-                ForEach(rewards.toReview) { item in
-                    OutlineCard(scheme: scheme) {
-                        VStack(alignment: .leading, spacing: OverLearnSpace.stackXs) {
-                            if let matiere = subjects.first(where: {
-                                $0.code == item.subjectCode
-                            }) {
-                                Text(matiere.name(locale))
-                                    .font(.overlearnTitle(OverLearnTypography.textCardTitle))
-                                    .foregroundStyle(
-                                        OverLearnTheme.color(.textPrimary, scheme))
-                                    .accessibilityAddTraits(.isHeader)
-                            }
-                            ChildProse(
-                                text: typographie(item.prompt), scheme: scheme,
-                                size: OverLearnTypography.textBody)
-                        }
-                    }
-                    .accessibilityIdentifier("a-revoir-\(item.exerciseId)")
-                }
-            }
-        }
-    }
-
     // ------------------------------------------------------- badges gagnés
     @ViewBuilder private var badgesGagnes: some View {
         let gagnes = rewards.earnedBadges
@@ -240,12 +144,5 @@ struct ChildProgressView: View {
                 }
             }
         }
-    }
-
-    /// La typographie française est posée À L'ÉCRAN, jamais en base : la
-    /// consigne arrive telle qu'Aïda l'a écrite, et les insécables se mettent
-    /// ici (même règle que le web, `applyTypography`).
-    private func typographie(_ texte: String) -> String {
-        applyTypography(texte, locale)
     }
 }

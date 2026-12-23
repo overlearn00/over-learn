@@ -259,7 +259,8 @@ struct SubjectRing: View {
 
  L'ordre des questions est celui du web, et il n'est pas arbitraire : est-ce que
  mon enfant travaille (dernière série, série en cours), est-ce que ça avance
- (un anneau par matière). Les badges du web attendent I5 avec les icônes.
+ (un anneau par matière), qu'a-t-il gagné (trois derniers badges), et le lien
+ vers sa progression détaillée.
 
  LA CARTE PARAÎT AVANT SES CHIFFRES. Le prénom et le niveau viennent de la
  lecture des profils, déjà faite ; les quatre nombres arrivent ensuite, chacun
@@ -310,11 +311,6 @@ struct ChildOverviewCard: View {
                     .accessibilityIdentifier("serie-\(child.id)")
                 }
 
-                // LES BADGES SONT UN NOMBRE, PAS UNE IMAGE. Leur illustration
-                // appartient à I5, avec l'avatar : un badge à moitié
-                // ressemblant serait pire qu'un compte assumé, et un emoji
-                // serait une image inventée. La phrase vient de `badges.count`,
-                // qui porte déjà le pluriel et le « sur N ».
                 if let earned = overview?.badgesEarned, let total = badgesTotal, total > 0 {
                     Text(
                         translator(
@@ -345,6 +341,29 @@ struct ChildOverviewCard: View {
                         }
                     }
                 }
+
+                if let recent = overview?.recentBadges, !recent.isEmpty {
+                    VStack(alignment: .leading, spacing: OverLearnSpace.stackXs) {
+                        Text(translator("parent.overview.badges"))
+                            .font(
+                                .overlearnBody(
+                                    OverLearnTypography.textMeta,
+                                    OverLearnTypography.weightMedium)
+                            )
+                            .foregroundStyle(OverLearnTheme.color(.textSecondary, scheme))
+                        ForEach(recent) { badge in
+                            BadgeChip(badge: badge, translator: translator)
+                        }
+                    }
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("derniers-badges-\(child.id)")
+                }
+
+                NavigationLink(value: ParentDestination.childProgress(child.id)) {
+                    Text(translator("progress.see"))
+                }
+                .buttonStyle(SecondaryButtonStyle(scheme: scheme))
+                .accessibilityIdentifier("lien-progression-\(child.id)")
             }
         }
         // LA CARTE EST UN GROUPE, PAS UNE ÉTIQUETTE POSÉE SUR TOUT CE QU'ELLE

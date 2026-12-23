@@ -31,6 +31,9 @@ public final class ParentStore {
     public private(set) var route: ParentRoute = .loading
     public private(set) var account: AccountState?
     public private(set) var children: [ChildProfile] = []
+    /// La liste a été lue au moins une fois : « aucun enfant » affiché avant la
+    /// réponse serait faux.
+    public private(set) var childrenAreLoaded = false
     public private(set) var levels: [SchoolLevel] = []
     public private(set) var languages: [AppLanguage] = []
     public private(set) var legalDocuments: [LegalDocument] = []
@@ -46,6 +49,16 @@ public final class ParentStore {
     /// Les chiffres d'une carte, par identifiant d'enfant. Absent = pas encore
     /// demandé ; présent avec des champs à `nil` = réponses en vol.
     public private(set) var overviews: [String: ChildOverview] = [:]
+
+    /// La progression détaillée de l'enfant ouvert, et de lui seul. `nil` tant
+    /// que la lecture n'a pas abouti.
+    public private(set) var progress: ChildProgressDetail?
+
+    /// Les messages, ou `nil` tant qu'on ne sait pas : « aucun message »
+    /// affiché pendant la lecture serait faux.
+    public private(set) var notifications: [ParentNotification]?
+    public private(set) var receivesNotifications = true
+    public private(set) var notificationRules: NotificationRules?
 
     /// La clé du dernier refus, jamais son message.
     public var errorKey: String? {
@@ -227,7 +240,10 @@ public final class ParentStore {
     /// Les profils, lus par `children_for_device()` — une seule requête, et le
     /// filtre `parent_id` est dans la fonction (ADR 0055).
     public func loadChildren() async {
-        await run { self.children = try await self.gateway.children() }
+        await run {
+            self.children = try await self.gateway.children()
+            self.childrenAreLoaded = true
+        }
     }
 
     /**
@@ -247,7 +263,7 @@ public final class ParentStore {
      lot S3 n'est pas fusionnée, et c'est ce chiffre qu'il faut regarder le
      jour où l'on décide de la rouvrir. Le web en fait cinq par enfant.
      */
-    public func loadOverviews() async {
+    public func loadOverviews(locale: OverlearnLocale = .default) async {
         guard !children.isEmpty else { return }
 
         if subjects.isEmpty {
@@ -263,29 +279,90 @@ public final class ParentStore {
 
         await withTaskGroup(of: Void.self) { group in
             for child in children {
-                group.addTask { await self.loadOverview(for: child.id) }
+                group.addTask { await self.loadOverview(for: child.id, locale: locale) }
             }
         }
     }
 
     /// Un enfant, trois réponses, appliquées dès qu'elles arrivent.
-    private func loadOverview(for id: String) async {
+    private func loadOverview(for id: String, locale: OverlearnLocale) async {
         let gateway = self.gateway
         let metrics = Task { try? await gateway.childMetrics(id: id) }
         let streak = Task { try? await gateway.childStreak(id: id) }
         let activity = Task { try? await gateway.lastActivity(childId: id) }
         let badges = Task { try? await gateway.earnedBadgeCount(childId: id) }
+        let recent = Task {
+            try? await gateway.recentBadges(childId: id, limit: 3, locale: locale)
+        }
 
         if let value = await metrics.value { overviews[id]?.metrics = value }
         if let value = await streak.value { overviews[id]?.streak = value }
         if let value = await activity.value { overviews[id]?.lastActivity = value }
         if let value = await badges.value { overviews[id]?.badgesEarned = value }
+        if let value = await recent.value { overviews[id]?.recentBadges = value }
         overviews[id]?.isLoading = false
     }
 
+    // ---------------------------------------------- la progression détaillée
+
+    /**
+     LA PROGRESSION D'UN ENFANT, vue par son parent.
+
+     Les chiffres sont ceux de l'écran de l'enfant (`child_metrics`,
+     `child_to_review`) : deux arithmétiques feraient lire deux nombres
+     différents au parent et à l'enfant pour la même série.
+     */
+    public func loadProgress(childId: String) async {
+        if progress?.childId != childId { progress = nil }
+        await read {
+            async let metrics = self.gateway.childMetrics(id: childId)
+            async let review = self.gateway.toReview(childId: childId, limit: 10)
+            async let suggested = self.gateway.suggestedLevel(childId: childId)
+            async let subjects = self.gateway.subjects()
+            async let levels = self.gateway.schoolLevels()
+            let (m, r, s, matieres, niveaux) = try await (
+                metrics, review, suggested, subjects, levels)
+            self.subjects = matieres
+            self.levels = niveaux
+            self.progress = ChildProgressDetail(
+                childId: childId, metrics: m, toReview: r, suggestedLevelCode: s)
+        }
+    }
+
+    // ----------------------------------------------------------- les messages
+
+    public func loadNotifications() async {
+        await read {
+            async let messages = self.gateway.notifications()
+            async let inApp = self.gateway.receivesNotifications()
+            async let rules = self.gateway.notificationRules()
+            let (m, i, r) = try await (messages, inApp, rules)
+            self.notifications = m
+            self.receivesNotifications = i
+            self.notificationRules = r
+        }
+    }
+
+    public func markNotificationsRead() async {
+        beginGesture()
+        await run {
+            try await self.gateway.markNotificationsRead()
+            self.notifications = try await self.gateway.notifications()
+        }
+    }
+
+    public func setReceivesNotifications(_ inApp: Bool) async {
+        beginGesture()
+        let done = await run { try await self.gateway.setReceivesNotifications(inApp) }
+        guard done else { return }
+        receivesNotifications = inApp
+        succeed("settings.saved")
+    }
+
+    /// Relus à chaque ouverture d'une fiche : un niveau fermé par Aïda pendant
+    /// que l'application tourne doit l'être aussi dans le formulaire.
     public func loadLevels() async {
-        guard levels.isEmpty else { return }
-        await run { self.levels = try await self.gateway.schoolLevels() }
+        await read { self.levels = try await self.gateway.schoolLevels() }
     }
 
     public func loadLanguages() async {
@@ -929,6 +1006,19 @@ public final class ParentStore {
         guard !isWorking else { return false }
         isWorking = true
         defer { isWorking = false }
+        return await read(body)
+    }
+
+    /**
+     UNE LECTURE D'ÉCRAN, qui n'attend personne.
+
+     `run` jette un appel quand un autre est en vol : c'est juste pour deux
+     appuis sur un bouton, faux pour un écran qui s'ouvre. Le parent qui touche
+     « Voir la progression » pendant que l'accueil charge encore resterait devant
+     « Chargement » sans que rien ne soit parti.
+     */
+    @discardableResult
+    private func read(_ body: () async throws -> Void) async -> Bool {
         do {
             try await body()
             // CE QUI A RÉUSSI EFFACE LE REFUS PRÉCÉDENT, et c'est tout ce que

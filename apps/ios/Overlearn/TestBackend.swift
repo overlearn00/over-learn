@@ -274,10 +274,12 @@
 
         func childMetrics(id: String) async throws -> ChildMetrics {
             guard id.hasPrefix("1") else { return ChildMetrics(bySubject: [:]) }
-            return ChildMetrics(bySubject: [
-                "francais": SubjectProgress(attempted: 12, solved: 9),
-                "maths": SubjectProgress(attempted: 5, solved: 3),
-            ])
+            return ChildMetrics(
+                bySubject: [
+                    "francais": SubjectProgress(attempted: 12, solved: 9),
+                    "maths": SubjectProgress(attempted: 5, solved: 3),
+                ],
+                exercisesAttempted: 17, solved: 12, solvedWithoutHints: 10, minutesSpent: 48)
         }
 
         func childStreak(id: String) async throws -> Int {
@@ -298,12 +300,71 @@
             childId.hasPrefix("1") ? 3 : 0
         }
 
+        func recentBadges(childId: String, limit: Int, locale: OverlearnLocale) async throws
+            -> [ChildBadge]
+        {
+            guard childId.hasPrefix("1") else { return [] }
+            return [
+                ChildBadge(
+                    code: "premiere-serie", label: "Première série", description: "",
+                    iconName: "sprout", isEarned: true, awardedAt: nil),
+                ChildBadge(
+                    code: "trois-jours", label: "Trois jours de suite", description: "",
+                    iconName: "flame", isEarned: true, awardedAt: nil),
+            ]
+        }
+
+        func toReview(childId: String, limit: Int) async throws -> [ReviewItem] {
+            guard childId.hasPrefix("1") else { return [] }
+            return [
+                ReviewItem(
+                    exerciseId: "revoir-1", subjectCode: "francais",
+                    prompt: "Quel mot reprend le sujet de la phrase ?")
+            ]
+        }
+
+        func suggestedLevel(childId: String) async throws -> String? {
+            childId.hasPrefix("1") ? "cm2" : nil
+        }
+
+        private var messagesLus = false
+        private var recoitLesMessages = true
+
+        func notifications() async throws -> [ParentNotification] {
+            let lus = lock.withLock { messagesLus }
+            return [
+                ParentNotification(
+                    id: "msg-1", kind: "badge",
+                    childId: "11111111-1111-1111-1111-111111111111",
+                    createdAt: OverlearnTimestamp.date(from: "2026-12-05T17:10:00+00:00"),
+                    isRead: lus),
+                // Un genre que la base connaît et qui n'a pas de texte : il ne
+                // doit pas faire de carte vide.
+                ParentNotification(
+                    id: "msg-2", kind: "weekly-summary", childId: nil, createdAt: nil,
+                    isRead: lus),
+            ]
+        }
+
+        func receivesNotifications() async throws -> Bool {
+            lock.withLock { recoitLesMessages }
+        }
+
+        func notificationRules() async throws -> NotificationRules { NotificationRules() }
+
+        func markNotificationsRead() async throws { lock.withLock { messagesLus = true } }
+
+        func setReceivesNotifications(_ inApp: Bool) async throws {
+            lock.withLock { recoitLesMessages = inApp }
+        }
+
         /// Les niveaux que l'imitation connaît, avec leur étiquette telle que
-        /// la base la rendrait.
+        /// la base la rendrait. La sixième est FERMÉE, et Noé y est inscrit :
+        /// c'est le cas que `LevelChoices` existe pour tenir.
         private static let niveaux: [SchoolLevel] = [
             SchoolLevel(code: "cm1", label: ["fr": "CM1"]),
             SchoolLevel(code: "cm2", label: ["fr": "CM2"]),
-            SchoolLevel(code: "6e", label: ["fr": "Sixième"]),
+            SchoolLevel(code: "6e", label: ["fr": "Sixième"], isActive: false),
         ]
 
         private static func etiquetteDeNiveau(_ code: String) -> LocalisedText {

@@ -9,7 +9,9 @@
 /* Begin PBXBuildFile section */
 		01277592CCFBB50B9385DF5B /* ComfortPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA5E364C09C4DBB2E49F244D /* ComfortPanel.swift */; };
 		01781C210F13841D75308083 /* PracticeChooserView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C5F46FBE60DE9265ED08D1F /* PracticeChooserView.swift */; };
+		01DA4664A057F66B8F25FB7F /* ProgressParts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 36AE2E766D4D3F3BDEB8E696 /* ProgressParts.swift */; };
 		041354AE336D7BE4D4E71D29 /* PracticeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83934AD7696A380D5212A6C0 /* PracticeView.swift */; };
+		05A49C54DE3AF0A98201EAF2 /* ChildProgressDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C29F5C749A4D04DC63CE0E30 /* ChildProgressDetailView.swift */; };
 		0EFF902730E062978A3A031B /* ChildPickerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E3858639039FA67FA0D0D53 /* ChildPickerView.swift */; };
 		1E929CE696989980DB1774F4 /* PinGateView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CFA9ED2DA79AFCDEB7AE40F5 /* PinGateView.swift */; };
 		32B8B6FB2EEB36FCC72E32A9 /* SettingsViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6694A875B85B1751704BF75D /* SettingsViews.swift */; };
@@ -21,6 +23,7 @@
 		58C3E03869BCF72B189C673A /* WrappingRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C64133E475A93CC4DF7A31F /* WrappingRow.swift */; };
 		62BD42D5DAB3FBEB96B2E343 /* OverlearnApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3194AEFB552B6BD51E2A814F /* OverlearnApp.swift */; };
 		63B1B82F46A19F06F17E988B /* BadgeViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02BBC25C3BDA07E2B584F685 /* BadgeViews.swift */; };
+		69AF910FBE63746498BC4DF2 /* MessagesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E1134D06EF197BB7B7EE6A6 /* MessagesView.swift */; };
 		7340BD5E2F3553B4E011F068 /* ResourceCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 497EAED33F06F82A22BD1DB7 /* ResourceCard.swift */; };
 		7C77AE3D851C2E9ABDD0312B /* CoursesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8422049B85E4BDDD8D9D2852 /* CoursesView.swift */; };
 		7E5585E6968B97D4A3B6CF25 /* TestBackend.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC5A4F6BFA7F736A147D04AA /* TestBackend.swift */; };
@@ -63,11 +66,13 @@
 		0404D7821E19F875F1627B48 /* ParentFlowView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ParentFlowView.swift; sourceTree = "<group>"; };
 		08BB1798427355E81F1DD231 /* ChildHelpView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChildHelpView.swift; sourceTree = "<group>"; };
 		0C64133E475A93CC4DF7A31F /* WrappingRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WrappingRow.swift; sourceTree = "<group>"; };
+		0E1134D06EF197BB7B7EE6A6 /* MessagesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MessagesView.swift; sourceTree = "<group>"; };
 		143FCBE3DA0F5EFDD8F0D3DE /* ChildComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChildComponents.swift; sourceTree = "<group>"; };
 		258909BFB6EBA75D2B29E200 /* ReadingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReadingView.swift; sourceTree = "<group>"; };
 		3194AEFB552B6BD51E2A814F /* OverlearnApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OverlearnApp.swift; sourceTree = "<group>"; };
 		341ABDCBC35FBDF6B4D24124 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
 		35955920166770EAC1A5BF33 /* Overlearn.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Overlearn.entitlements; sourceTree = "<group>"; };
+		36AE2E766D4D3F3BDEB8E696 /* ProgressParts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProgressParts.swift; sourceTree = "<group>"; };
 		37452CB0E024439812C686FD /* AvatarEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AvatarEditorView.swift; sourceTree = "<group>"; };
 		3F2B8DDA766E13D868DE6150 /* ChildHomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChildHomeView.swift; sourceTree = "<group>"; };
 		4337AD637CFE462E2E7CFC37 /* ChildProgressView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChildProgressView.swift; sourceTree = "<group>"; };
@@ -96,6 +101,7 @@
 		BC5A4F6BFA7F736A147D04AA /* TestBackend.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TestBackend.swift; sourceTree = "<group>"; };
 		BC92EAEC19BC59C2A4EE9E1A /* CaptureScreens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaptureScreens.swift; sourceTree = "<group>"; };
 		C1B3599D34CA0D4DA04BD6DD /* SignInView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignInView.swift; sourceTree = "<group>"; };
+		C29F5C749A4D04DC63CE0E30 /* ChildProgressDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChildProgressDetailView.swift; sourceTree = "<group>"; };
 		CFA9ED2DA79AFCDEB7AE40F5 /* PinGateView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PinGateView.swift; sourceTree = "<group>"; };
 		D03827846EEE1C41A5701835 /* SubscriptionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubscriptionView.swift; sourceTree = "<group>"; };
 		D328B0F9EFDD024237544A7B /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
@@ -169,6 +175,7 @@
 				35955920166770EAC1A5BF33 /* Overlearn.entitlements */,
 				3194AEFB552B6BD51E2A814F /* OverlearnApp.swift */,
 				BBAD280AC59432ED97109A4B /* PrivacyInfo.xcprivacy */,
+				36AE2E766D4D3F3BDEB8E696 /* ProgressParts.swift */,
 				341ABDCBC35FBDF6B4D24124 /* RootView.swift */,
 				C1B3599D34CA0D4DA04BD6DD /* SignInView.swift */,
 				BC5A4F6BFA7F736A147D04AA /* TestBackend.swift */,
@@ -191,7 +198,9 @@
 			children = (
 				5EAA718E7642A83753FEF3FD /* ChildCards.swift */,
 				5E3858639039FA67FA0D0D53 /* ChildPickerView.swift */,
+				C29F5C749A4D04DC63CE0E30 /* ChildProgressDetailView.swift */,
 				5B473FDF98716670206FC725 /* ChildrenViews.swift */,
+				0E1134D06EF197BB7B7EE6A6 /* MessagesView.swift */,
 				B3B1C1FA5EAEF21A028B20C9 /* OnboardingViews.swift */,
 				9E3545AC0F5DA2AE1F37C850 /* ParentAreaView.swift */,
 				0404D7821E19F875F1627B48 /* ParentFlowView.swift */,
@@ -332,12 +341,14 @@
 				9430BB7D976F5D9167A2921E /* ChildHelpView.swift in Sources */,
 				4AC7432C938AAE4F04E3CC99 /* ChildHomeView.swift in Sources */,
 				0EFF902730E062978A3A031B /* ChildPickerView.swift in Sources */,
+				05A49C54DE3AF0A98201EAF2 /* ChildProgressDetailView.swift in Sources */,
 				9EC92339C4AD4DCADFA6B358 /* ChildProgressView.swift in Sources */,
 				5870A2F3292EC251D95C30D4 /* ChildSettingsView.swift in Sources */,
 				EF4B4D76D7480407384B9DA8 /* ChildrenViews.swift in Sources */,
 				01277592CCFBB50B9385DF5B /* ComfortPanel.swift in Sources */,
 				8E7E138268F514B0A19FFB5E /* Components.swift in Sources */,
 				7C77AE3D851C2E9ABDD0312B /* CoursesView.swift in Sources */,
+				69AF910FBE63746498BC4DF2 /* MessagesView.swift in Sources */,
 				8E2A7DC5BEB4DE16AAACCCA4 /* OnboardingViews.swift in Sources */,
 				62BD42D5DAB3FBEB96B2E343 /* OverlearnApp.swift in Sources */,
 				BEA6743F2A9A7CEF747E47D0 /* ParentAreaView.swift in Sources */,
@@ -345,6 +356,7 @@
 				1E929CE696989980DB1774F4 /* PinGateView.swift in Sources */,
 				01781C210F13841D75308083 /* PracticeChooserView.swift in Sources */,
 				041354AE336D7BE4D4E71D29 /* PracticeView.swift in Sources */,
+				01DA4664A057F66B8F25FB7F /* ProgressParts.swift in Sources */,
 				C6B878F32E4842DF918174E4 /* ReadingView.swift in Sources */,
 				7340BD5E2F3553B4E011F068 /* ResourceCard.swift in Sources */,
 				D6EF7478D5E20FF109DA1F7A /* RootView.swift in Sources */,

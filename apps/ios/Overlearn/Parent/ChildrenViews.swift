@@ -74,6 +74,12 @@ struct ChildrenListView: View {
                             .font(.overlearnBody(OverLearnTypography.textBodySmall))
                             .foregroundStyle(OverLearnTheme.color(.textSecondary, scheme))
 
+                            NavigationLink(value: ParentDestination.childProgress(child.id)) {
+                                Text(translator("progress.see"))
+                            }
+                            .buttonStyle(SecondaryButtonStyle(scheme: scheme))
+                            .accessibilityIdentifier("lien-progression-\(child.id)")
+
                             NavigationLink(value: ParentDestination.editChild(child.id)) {
                                 Text(translator("common.edit"))
                             }
@@ -156,8 +162,13 @@ struct ChildFormView: View {
     private var translator: Translator { translations.translator }
     private var locale: OverlearnLocale { translations.translator.locale }
 
+    /// Les niveaux ouverts, plus celui de cet enfant s'il a été fermé depuis.
+    private var levelChoices: LevelChoices {
+        LevelChoices(levels: store.levels, childLevelCode: child?.levelCode)
+    }
+
     private var levelOptions: [(value: String, label: String)] {
-        store.levels.map { (value: $0.code, label: $0.name(locale)) }
+        levelChoices.options.map { (value: $0.code, label: $0.name(locale)) }
     }
 
     var body: some View {
@@ -183,6 +194,8 @@ struct ChildFormView: View {
                     TokenPicker(
                         titleKey: "common.level", selection: $levelCode,
                         options: levelOptions, translator: translator, scheme: scheme,
+                        hint: levelChoices.childLevelIsClosed
+                            ? translator("children.level.closed.hint") : nil,
                         identifier: "choix-niveau")
 
                     // LE SEUL ACCENT DE L'ÉCRAN — sauf en suppression, où rien
@@ -299,7 +312,7 @@ struct ChildFormView: View {
         guard !isPrepared else { return }
         isPrepared = true
         firstName = child?.firstName ?? ""
-        levelCode = child?.levelCode ?? store.levels.first?.code ?? ""
+        levelCode = child?.levelCode ?? levelChoices.options.first?.code ?? ""
     }
 
     private func save() async {

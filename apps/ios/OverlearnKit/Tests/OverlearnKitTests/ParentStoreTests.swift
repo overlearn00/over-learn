@@ -137,6 +137,51 @@ private final class FakeParentGateway: ParentGateway, @unchecked Sendable {
         if badgesFail { throw OverlearnRequestFailure(errorKey: "error.generic") }
         return badgesEarnedValue
     }
+    var reviewValue: [ReviewItem] = []
+    var suggestedLevelValue: String?
+    var notificationsValue: [ParentNotification] = []
+    var inAppValue = true
+
+    func recentBadges(childId: String, limit: Int, locale: OverlearnLocale) async throws
+        -> [ChildBadge]
+    {
+        try check()
+        return []
+    }
+    func toReview(childId: String, limit: Int) async throws -> [ReviewItem] {
+        try check()
+        return reviewValue
+    }
+    func suggestedLevel(childId: String) async throws -> String? {
+        try check()
+        return suggestedLevelValue
+    }
+    func notifications() async throws -> [ParentNotification] {
+        try check()
+        return lock.withLock { notificationsValue }
+    }
+    func receivesNotifications() async throws -> Bool {
+        try check()
+        return lock.withLock { inAppValue }
+    }
+    func notificationRules() async throws -> NotificationRules {
+        try check()
+        return NotificationRules()
+    }
+    func markNotificationsRead() async throws {
+        try check()
+        lock.withLock {
+            notificationsValue = notificationsValue.map {
+                ParentNotification(
+                    id: $0.id, kind: $0.kind, childId: $0.childId, createdAt: $0.createdAt,
+                    isRead: true)
+            }
+        }
+    }
+    func setReceivesNotifications(_ inApp: Bool) async throws {
+        try check()
+        lock.withLock { inAppValue = inApp }
+    }
     func recordConsent(termsVersion: String, privacyVersion: String) async throws {
         try check()
         lock.withLock { lastConsent = (termsVersion, privacyVersion) }
