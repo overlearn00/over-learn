@@ -152,7 +152,7 @@ private fun Chiffre(cle: String, valeur: Int, locale: OverlearnLocale, etiquette
             Text(text = texte(cle), style = MaterialTheme.typography.labelLarge)
             Text(
                 text = Numbers.format(valeur.toLong(), locale),
-                style = MaterialTheme.typography.displaySmall,
+                style = MaterialTheme.typography.displayMedium,
             )
         }
     }

@@ -1,34 +1,32 @@
 package fr.overlearn.app.ui.parent
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.Role
 import fr.overlearn.app.i18n.texte
 import fr.overlearn.app.ui.composants.BoutonPrincipal
 import fr.overlearn.app.ui.composants.CadreDEcran
+import fr.overlearn.app.ui.composants.CaseACocher
 import fr.overlearn.app.ui.composants.ChampDeTexte
 import fr.overlearn.app.ui.composants.Encart
+import fr.overlearn.app.ui.composants.LienSecondaire
 import fr.overlearn.core.parent.DocumentLegal
-import fr.overlearn.designtokens.OverLearnSize
+import fr.overlearn.core.visiteur.TypeDeTexteLegal
 import fr.overlearn.designtokens.OverLearnSpace
 
 /**
@@ -80,31 +78,6 @@ private fun Cadre(
     }
 }
 
-/** Une case à cocher dont TOUTE la ligne est cliquable (cible tactile de 44 dp). */
-@Composable
-private fun CaseACocher(
-    cochee: Boolean,
-    onChange: (Boolean) -> Unit,
-    libelle: String,
-    etiquette: String,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = OverLearnSize.touchTarget)
-            .toggleable(value = cochee, onValueChange = onChange, role = Role.Checkbox)
-            .testTag(etiquette),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(OverLearnSpace.inlineSm),
-    ) {
-        // `null` : c'est la LIGNE qui porte le geste et le rôle. Laisser la
-        // case le porter aussi en ferait deux éléments pour un lecteur d'écran,
-        // qui annoncerait la même chose deux fois.
-        Checkbox(checked = cochee, onCheckedChange = null)
-        Text(text = libelle, style = MaterialTheme.typography.bodyLarge)
-    }
-}
-
 /**
  * LE CONSENTEMENT PARENTAL — horodaté par la base, avec la version acceptée.
  *
@@ -119,9 +92,23 @@ public fun ConsentementEcran(
     langue: String,
     formulaire: EtatDuFormulaire,
     onAccepter: (Boolean, Boolean) -> Unit,
+    /** Un accord existe déjà, sur d'anciennes versions : on le dit. */
+    renouvellement: Boolean = false,
+    /** Le lecteur du texte complet. `null` : le titre s'affiche sans s'ouvrir. */
+    lecteur: (@Composable (type: TypeDeTexteLegal, onRetour: () -> Unit) -> Unit)? = null,
 ) {
     var cgu by remember { mutableStateOf(false) }
     var confidentialite by remember { mutableStateOf(false) }
+
+    // Le lecteur s'ouvre ICI, sous les deux cases : revenir de la lecture ne
+    // doit pas décocher ce que le parent avait coché.
+    var aLire by rememberSaveable { mutableStateOf<String?>(null) }
+    val typeALire = TypeDeTexteLegal.depuis(aLire)
+    if (typeALire != null && lecteur != null) {
+        BackHandler { aLire = null }
+        lecteur(typeALire) { aLire = null }
+        return
+    }
 
     Cadre(
         etiquette = EtiquettesParent.CONSENTEMENT,
@@ -132,6 +119,13 @@ public fun ConsentementEcran(
         onEnvoyer = { onAccepter(cgu, confidentialite) },
         etiquetteDuBouton = EtiquettesParent.CONSENTEMENT_ENVOYER,
     ) {
+        if (renouvellement) {
+            Encart(
+                texte("consent.updated.notice"),
+                erreur = false,
+                etiquetteDeTest = EtiquettesParent.CONSENTEMENT_RENOUVELE,
+            )
+        }
         CaseACocher(
             cochee = cgu,
             onChange = { cgu = it },
@@ -145,13 +139,17 @@ public fun ConsentementEcran(
             etiquette = EtiquettesParent.CONSENTEMENT_CONFIDENTIALITE,
         )
         documents.forEach { document ->
-            // Le titre du texte légal vient de la base, par langue. Le lien
-            // vers le texte complet est web (ADR 0054) : l'application le
-            // nomme, elle ne le réécrit pas.
-            Text(
-                text = texte("consent.read", mapOf("title" to document.titre(langue))),
-                style = MaterialTheme.typography.bodyMedium,
-            )
+            // Le titre et le corps viennent de la base, par langue.
+            val libelle = texte("consent.read", mapOf("title" to document.titre(langue)))
+            if (lecteur == null) {
+                Text(text = libelle, style = MaterialTheme.typography.bodyMedium)
+            } else {
+                LienSecondaire(
+                    libelle = libelle,
+                    onClick = { aLire = document.type },
+                    etiquetteDeTest = EtiquettesParent.consentementLire(document.type),
+                )
+            }
             Text(
                 text = texte("consent.version", mapOf("version" to document.version)),
                 style = MaterialTheme.typography.bodyMedium,

@@ -405,7 +405,7 @@ private fun RetourSurLaReponse(
                 if (etape.question.explication.isNotEmpty()) {
                     Text(
                         text = texte("practice.explanation"),
-                        style = MaterialTheme.typography.titleSmall,
+                        style = MaterialTheme.typography.labelLarge,
                     )
                     Text(
                         text = etape.question.explication,

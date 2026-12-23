@@ -18,6 +18,7 @@ import fr.overlearn.core.parent.ProfilEnfant
 import fr.overlearn.core.parent.RouteParent
 import fr.overlearn.core.parent.SuppressionDuCompte
 import fr.overlearn.core.parent.VerdictDuCode
+import fr.overlearn.core.visiteur.MotDePasse
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -122,6 +123,27 @@ public class ParentViewModel(
                 throw annulation
             } catch (refus: RefusDuServeur) {
                 _etat.update { it.copy(chargement = false, cleDErreurGlobale = refus.cle) }
+            }
+        }
+    }
+
+    /**
+     * RELIRE LES ENFANTS AU RETOUR DU MODE ENFANT.
+     *
+     * Ce modèle survit au mode enfant : sans relecture, l'avatar qu'un enfant
+     * vient de composer n'apparaissait sur sa carte qu'au redémarrage. Un refus
+     * laisse la liste déjà affichée, qui reste juste à un avatar près.
+     */
+    public fun relireLesEnfants() {
+        if ((_etat.value.compte?.nombreDEnfants ?: 0) == 0) return
+        viewModelScope.launch {
+            try {
+                val enfants = passerelle.enfants()
+                _etat.update { it.copy(enfants = enfants) }
+            } catch (annulation: CancellationException) {
+                throw annulation
+            } catch (_: RefusDuServeur) {
+                // Rien à dire : la liste précédente reste à l'écran.
             }
         }
     }
@@ -272,6 +294,22 @@ public class ParentViewModel(
         ecrire(succes = "settings.saved", rechargerEnsuite = true) {
             passerelle.modifierLeProfil(nomAffiche.trim().takeIf { it.isNotBlank() }, langue)
             null
+        }
+    }
+
+    /**
+     * CHANGER LE MOT DE PASSE. L'appel est PASSÉ, et non détenu : le mot de
+     * passe est l'affaire de l'authentification, ce modèle ne fait que ranger
+     * la réponse à côté du champ.
+     */
+    public fun changerLeMotDePasse(
+        nouveau: String,
+        confirmation: String,
+        changer: suspend (String) -> String?,
+    ) {
+        ecrire(succes = "settings.password.done") {
+            MotDePasse.cleDeRefus(nouveau, confirmation)?.let { return@ecrire it }
+            changer(nouveau)
         }
     }
 

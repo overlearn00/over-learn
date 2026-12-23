@@ -217,3 +217,43 @@ public enum class EffetDuRetour {
         }
     }
 }
+
+/**
+ * LES QUATRE ONGLETS DU MODE ENFANT, ceux du web (`ChildShell`).
+ *
+ * L'onglet se DÉDUIT de la surface, il ne se retient pas à côté : deux états
+ * finiraient par ne plus dire la même chose, et la barre mentirait.
+ */
+public enum class OngletEnfant(public val code: String, public val cle: String) {
+    ACCUEIL("accueil", "nav.tab.home"),
+    EXERCICES("exercices", "nav.tab.exercises"),
+    COURS("cours", "nav.tab.courses"),
+    PROGRES("progres", "nav.tab.progress"),
+    ;
+
+    public companion object {
+        /**
+         * L'onglet actif, ou `null` quand l'écran n'a PAS de barre : on lit
+         * sans quatre façons de sortir sous le texte.
+         */
+        public fun depuis(surface: SurfaceEnfant): OngletEnfant? = when (surface) {
+            SurfaceEnfant.LECTURE,
+            SurfaceEnfant.RELECTURE,
+            -> null
+
+            SurfaceEnfant.CHOIX_DE_MATIERE,
+            SurfaceEnfant.SERIE,
+            -> EXERCICES
+
+            SurfaceEnfant.COURS -> COURS
+            SurfaceEnfant.PROGRES -> PROGRES
+
+            SurfaceEnfant.ACCUEIL,
+            SurfaceEnfant.AIDE,
+            SurfaceEnfant.BADGES,
+            SurfaceEnfant.AVATAR,
+            SurfaceEnfant.CONFORT,
+            -> ACCUEIL
+        }
+    }
+}

@@ -247,11 +247,11 @@ private fun DrawScope.tete(cle: String?, palette: PaletteOverLearn) {
         teint,
     )
 
-    // Les oreilles d'abord : la tête les recouvre à moitié, comme sur le web où
-    // elles sont dessinées après le crâne mais sous la coiffure.
+    // Le crâne d'abord, les oreilles par-dessus, la coiffure ensuite : c'est
+    // l'ordre du web, et il décide du contour qu'on voit.
+    disque(60f, 50f, 28f, teint, palette)
     disque(32f, 52f, 6f, teint, palette)
     disque(88f, 52f, 6f, teint, palette)
-    disque(60f, 50f, 28f, teint, palette)
 }
 
 /** Un disque de peau, avec son contour : la tête et les deux oreilles. */

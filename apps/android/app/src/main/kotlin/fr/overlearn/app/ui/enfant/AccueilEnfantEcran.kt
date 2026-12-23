@@ -92,6 +92,11 @@ public fun AccueilEnfantEcran(
     onConfort: () -> Unit,
     onAide: () -> Unit,
     onSortir: () -> Unit,
+    /**
+     * Revenir à « Qui joue ? » sans code, comme sur le site : on change de
+     * profil, on n'entre pas chez l'adulte — son verrou reste fermé.
+     */
+    onChangerDEnfant: (() -> Unit)? = null,
 ) {
     CadreDEcran(
         titre = texte("child.home.greeting", mapOf("name" to prenom)),
@@ -279,6 +284,14 @@ public fun AccueilEnfantEcran(
                 )
             }
         }
+
+        onChangerDEnfant?.let {
+            LienSecondaire(
+                libelle = texte("child.switch"),
+                onClick = it,
+                etiquetteDeTest = EtiquettesEnfant.CHANGER_D_ENFANT,
+            )
+        }
     }
 }
 
@@ -377,7 +390,8 @@ private fun CarteDuJour(
 @Composable
 private fun BoutonDuJour(duJour: ExerciceDuJour, onCommencer: (String?) -> Unit) {
     BoutonPrincipal(
-        libelle = texte("practice.start"),
+        // Déjà fait aujourd'hui : c'est une AUTRE série, et le bouton le dit.
+        libelle = texte(if (duJour.faitAujourdHui) "practice.done.next" else "practice.start"),
         onClick = { onCommencer(duJour.codeDeMatiere) },
         etiquetteDeTest = EtiquettesEnfant.COMMENCER,
     )

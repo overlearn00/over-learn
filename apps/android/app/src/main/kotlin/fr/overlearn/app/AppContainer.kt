@@ -16,6 +16,8 @@ import fr.overlearn.app.i18n.CacheDeTextes
 import fr.overlearn.app.i18n.PasserelleDeTextes
 import fr.overlearn.app.i18n.PasserelleSupabase
 import fr.overlearn.app.i18n.ReplisEmbarques
+import fr.overlearn.app.donnees.PasserelleVisiteur
+import fr.overlearn.app.donnees.PasserelleVisiteurSupabase
 import io.github.jan.supabase.SupabaseClient
 
 /**
@@ -67,6 +69,10 @@ public class AppContainer(contexte: Context) {
     public val passerelleEnfant: PasserelleEnfant? = client?.let { PasserelleEnfantSupabase(it) }
 
     public val passerelleParent: PasserelleParent? = client?.let { PasserelleParentSupabase(it) }
+
+    /** Ce qui se lit sans compte : inscription, démonstration, textes légaux. */
+    public val passerelleVisiteur: PasserelleVisiteur? =
+        client?.let { PasserelleVisiteurSupabase(it, environnement) }
 
     public val cacheDeTextes: CacheDeTextes = CacheDeTextes(contexte)
 

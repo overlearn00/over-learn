@@ -6,8 +6,14 @@ import fr.overlearn.core.parent.EtatDAcces
 import fr.overlearn.core.parent.EtatDuCodeParental
 import fr.overlearn.core.parent.EtatDuCompte
 import fr.overlearn.core.parent.LangueDeLApplication
+import fr.overlearn.core.parent.LigneDActivite
+import fr.overlearn.core.parent.LigneDePositionnement
+import fr.overlearn.core.parent.LigneDePreferences
+import fr.overlearn.core.parent.LigneDeReglage
+import fr.overlearn.core.parent.MessageAuParent
 import fr.overlearn.core.parent.NiveauScolaire
 import fr.overlearn.core.parent.ProfilEnfant
+import fr.overlearn.core.parent.ReglesDesMessages
 import fr.overlearn.core.parent.VerdictDuCode
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.auth
@@ -16,6 +22,7 @@ import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Columns
 import io.github.jan.supabase.postgrest.query.Order
+import io.github.jan.supabase.postgrest.query.filter.FilterOperator
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
@@ -67,7 +74,19 @@ public interface PasserelleParent {
     public suspend fun etatDuCode(): EtatDuCodeParental
     public suspend fun etatDAcces(): EtatDAcces
 
+    /** Le début de la dernière série, ou `null` si l'enfant n'en a ouvert aucune. */
+    public suspend fun derniereActivite(idDeLEnfant: String): String?
+
+    /** Le code du niveau suggéré par le dernier positionnement terminé. */
+    public suspend fun niveauSuggere(idDeLEnfant: String): String?
+    public suspend fun messages(): List<MessageAuParent>
+    public suspend fun recoitLesMessages(): Boolean
+    public suspend fun reglesDesMessages(): ReglesDesMessages
+
     // ------------------------------------------------------------- écritures
+    public suspend fun marquerLesMessagesLus()
+    public suspend fun choisirLesMessages(dansLApplication: Boolean)
+
     public suspend fun enregistrerLeConsentement(versionCgu: String, versionConfidentialite: String)
 
     /** Rend un STATUT : `set_parent_pin` ne lève pas sur un code actuel faux. */
@@ -156,9 +175,10 @@ public class PasserelleParentSupabase(
 
     override suspend fun enfants(): List<ProfilEnfant> = fonction("children_for_device")
 
+    // TOUS LES NIVEAUX, FERMÉS COMPRIS, avec leur drapeau : `niveauxProposes`
+    // écarte les fermés, sauf celui que l'enfant porte déjà.
     override suspend fun niveaux(): List<NiveauScolaire> = appel("school_levels") {
-        client.from("school_levels").select(Columns.list("code", "label")) {
-            filter { eq("is_active", true) }
+        client.from("school_levels").select(Columns.list("code", "label", "is_active")) {
             order("sort_order", Order.ASCENDING)
         }.decodeList()
     }
@@ -182,7 +202,101 @@ public class PasserelleParentSupabase(
 
     override suspend fun etatDAcces(): EtatDAcces = fonction("access_state")
 
+    // Les deux lectures d'`attempt_sessions` ne filtrent pas sur le parent : la
+    // RLS le fait, et l'identifiant vient d'un profil déjà rendu par
+    // `children_for_device`, qui porte ce filtre dans son corps.
+    override suspend fun derniereActivite(idDeLEnfant: String): String? =
+        appel("attempt_sessions.last") {
+            client.from("attempt_sessions").select(Columns.list("started_at")) {
+                filter { eq("child_id", idDeLEnfant) }
+                order("started_at", Order.DESCENDING)
+                limit(1)
+            }.decodeList<LigneDActivite>().firstOrNull()?.debut
+        }
+
+    override suspend fun niveauSuggere(idDeLEnfant: String): String? =
+        appel("attempt_sessions.placement") {
+            client.from("attempt_sessions").select(Columns.list("result")) {
+                filter {
+                    eq("child_id", idDeLEnfant)
+                    eq("kind", "placement")
+                    filterNot("ended_at", FilterOperator.IS, "null")
+                }
+                order("ended_at", Order.DESCENDING)
+                limit(1)
+            }.decodeList<LigneDePositionnement>().firstOrNull()?.niveauSuggere
+        }
+
+    override suspend fun messages(): List<MessageAuParent> = appel("notifications") {
+        client.from("notifications")
+            .select(Columns.list("id", "kind", "payload", "created_at", "read_at")) {
+                order("created_at", Order.DESCENDING)
+                limit(MESSAGES_AU_PLUS)
+            }.decodeList()
+    }
+
+    override suspend fun recoitLesMessages(): Boolean {
+        val parent = idDuParent("recoitLesMessages")
+        return appel("parents.notification_prefs") {
+            client.from("parents").select(Columns.list("notification_prefs")) {
+                filter { eq("id", parent) }
+            }.decodeList<LigneDePreferences>().firstOrNull()?.dansLApplication ?: true
+        }
+    }
+
+    override suspend fun reglesDesMessages(): ReglesDesMessages = appel("app_settings") {
+        ReglesDesMessages.depuis(
+            client.from("app_settings").select(Columns.list("key", "value")) {
+                filter {
+                    isIn(
+                        "key",
+                        listOf(
+                            ReglesDesMessages.CLE_DEBUT,
+                            ReglesDesMessages.CLE_FIN,
+                            ReglesDesMessages.CLE_MAXIMUM,
+                        ),
+                    )
+                }
+            }.decodeList<LigneDeReglage>(),
+        )
+    }
+
+    private fun idDuParent(nom: String): String = client.auth.currentUserOrNull()?.id
+        ?: throw RefusDuServeur(ErrorKeys.GENERIC, "$nom → aucune session")
+
     // ------------------------------------------------------------- écritures
+
+    override suspend fun marquerLesMessagesLus() {
+        appel("mark_notifications_read") { client.postgrest.rpc("mark_notifications_read") }
+    }
+
+    override suspend fun choisirLesMessages(dansLApplication: Boolean) {
+        val parent = idDuParent("choisirLesMessages")
+        appel("parents.notification_prefs.update") {
+            // `email` reste à faux, comme sur le web : aucun courriel n'est
+            // envoyé tant que le produit n'en envoie pas. Et on relit la ligne,
+            // pour la même raison que `modifierUnEnfant`.
+            client.from("parents")
+                .update(
+                    PreferencesAEcrire(
+                        JsonObject(
+                            mapOf(
+                                "in_app" to JsonPrimitive(dansLApplication),
+                                "email" to JsonPrimitive(false),
+                            ),
+                        ),
+                    ),
+                ) {
+                    select(Columns.list("id"))
+                    single()
+                    filter { eq("id", parent) }
+                }
+                .decodeAs<LigneId>()
+        }
+    }
+
+    @Serializable
+    private data class PreferencesAEcrire(val notification_prefs: JsonObject)
 
     override suspend fun enregistrerLeConsentement(
         versionCgu: String,
@@ -317,6 +431,11 @@ public class PasserelleParentSupabase(
                 "p_pin" to code,
             ),
         )
+    }
+
+    private companion object {
+        /** Comme la page des messages du web. */
+        const val MESSAGES_AU_PLUS: Long = 50
     }
 }
 

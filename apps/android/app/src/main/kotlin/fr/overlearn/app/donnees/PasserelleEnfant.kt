@@ -6,18 +6,18 @@ import fr.overlearn.core.enfant.ChoixDAvatar
 import fr.overlearn.core.enfant.ConfortDeLecture
 import fr.overlearn.core.enfant.EntreeDeBibliotheque
 import fr.overlearn.core.enfant.ExerciceDuJour
+import fr.overlearn.core.enfant.FicheDeRessource
 import fr.overlearn.core.enfant.LigneDExercice
 import fr.overlearn.core.enfant.LigneARevoir
 import fr.overlearn.core.enfant.LigneDeBadge
 import fr.overlearn.core.enfant.LigneDeBadgeGagne
 import fr.overlearn.core.enfant.LigneDeBibliotheque
 import fr.overlearn.core.enfant.LigneDeConfort
-import fr.overlearn.core.enfant.LigneDePage
+import fr.overlearn.core.enfant.LigneDeFiche
 import fr.overlearn.core.enfant.LigneDePieceDAvatar
 import fr.overlearn.core.enfant.LigneDeProfilDeLecture
 import fr.overlearn.core.enfant.Matiere
 import fr.overlearn.core.enfant.MessageDAvatar
-import fr.overlearn.core.enfant.PageDeRessource
 import fr.overlearn.core.enfant.PieceDAvatar
 import fr.overlearn.core.enfant.QuestionARevoir
 import fr.overlearn.core.enfant.ResultatDeTentative
@@ -34,12 +34,17 @@ import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Columns
 import io.github.jan.supabase.postgrest.query.Order
+import io.github.jan.supabase.storage.storage
+import io.ktor.client.statement.readRawBytes
+import io.ktor.http.HttpMethod
+import io.ktor.http.isSuccess
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlin.time.Duration.Companion.hours
 
 /**
  * CE QUE LE MODE ENFANT DEMANDE À LA BASE — et rien de plus.
@@ -118,12 +123,51 @@ public interface PasserelleEnfant {
         locale: OverlearnLocale,
     ): List<EntreeDeBibliotheque>
 
-    /** Les pages d'une ressource, DÉCOUPÉES PAR LA BASE. */
-    public suspend fun pages(
+    /**
+     * LA FICHE D'UNE RESSOURCE : SES PAGES ET SON ILLUSTRATION, EN UN APPEL.
+     *
+     * Le découpage n'est pas de la mise en page égarée au mauvais endroit : le
+     * numéro de page est ENREGISTRÉ avec l'avancement, et les trois clients
+     * doivent découper à l'identique — sinon « page 2 sur 3 » ne désigne pas le
+     * même passage d'un appareil à l'autre, et l'enfant qui reprend ne retrouve
+     * pas où il en était.
+     *
+     * L'ILLUSTRATION ARRIVE PAR LA MÊME RÉPONSE (lot H). Il n'y a donc PAS de
+     * seconde porte vers les pages : `resource_pages` existe toujours en base,
+     * `resource_detail` s'en sert, et un client qui redemanderait les pages
+     * seules se priverait du filtre qui n'ouvre que les images dont la FICHE
+     * est publiée. C'est pourquoi `pages()` a disparu de cette interface
+     * plutôt que de rester à côté : laissée là, elle serait rappelée.
+     *
+     * ELLE PREND LE `slug`, PAS L'IDENTIFIANT, comme le web et comme iOS :
+     * c'est ce que porte une entrée de bibliothèque. La fonction refait
+     * elle-même la fenêtre de publication, donc une adresse gardée par
+     * l'appareil depuis hier ne rend rien si Aïda a dépublié entre-temps.
+     *
+     * `null` quand la ressource n'est pas lisible : dépubliée depuis, d'un
+     * autre niveau, ou jamais publiée. Ce n'est pas une erreur à afficher
+     * comme une panne.
+     */
+    public suspend fun fiche(
         type: TypeDeRessource,
-        idDeLaRessource: String,
+        slug: String,
         locale: OverlearnLocale,
-    ): List<PageDeRessource>
+    ): FicheDeRessource?
+
+    /**
+     * LES OCTETS D'UNE ILLUSTRATION — et pourquoi l'adresse ne sort pas d'ici.
+     *
+     * La base rend un CHEMIN ; l'adresse signée est demandée ici, employée tout
+     * de suite, et jamais rendue à l'appelant. Une adresse signée vit une
+     * heure : la laisser remonter dans un état d'écran, c'est accepter qu'elle
+     * soit gardée plus longtemps qu'elle n'est valable, affichée dans un
+     * journal, ou écrite dans une sauvegarde d'état. Les octets, eux, ne
+     * donnent accès à rien.
+     *
+     * Rien n'est écrit sur le disque : les octets vont du réseau à une image en
+     * mémoire, et l'état d'écran meurt avec le processus.
+     */
+    public suspend fun octetsDIllustration(chemin: String): ByteArray
 
     /** Le confort de lecture enregistré sur le profil de l'enfant. */
     public suspend fun confortDeLecture(idDeLEnfant: String): ConfortDeLecture
@@ -459,23 +503,65 @@ public class PasserelleEnfantSupabase(
      * LE DÉCOUPAGE EN PAGES EST CELUI DE LA BASE, et le numéro de page aussi :
      * c'est la condition pour que « page 2 sur 3 » désigne le même passage sur
      * le web, sur iOS et ici. Aucun texte n'est coupé dans ce fichier.
+     *
+     * `decodeAsOrNull` ET NON `decodeAs` : `resource_detail` rend le JSON
+     * `null` quand la ressource n'est pas lisible. C'est un RÉSULTAT, pas une
+     * panne — et `decodeAs` en ferait une exception, donc un bandeau d'erreur
+     * là où l'écran doit dire « introuvable » et proposer la sortie.
      */
-    override suspend fun pages(
+    override suspend fun fiche(
         type: TypeDeRessource,
-        idDeLaRessource: String,
+        slug: String,
         locale: OverlearnLocale,
-    ): List<PageDeRessource> = appel("resource_pages") {
+    ): FicheDeRessource? = appel("resource_detail") {
         client.postgrest.rpc(
-            "resource_pages",
+            "resource_detail",
             JsonObject(
                 mapOf(
                     "p_resource_type" to JsonPrimitive(type.code),
-                    "p_resource_id" to JsonPrimitive(idDeLaRessource),
+                    "p_slug" to JsonPrimitive(slug),
                     "p_lang" to JsonPrimitive(locale.code),
                 ),
             ),
-        ).decodeList<LigneDePage>().map { it.localisee(locale) }
+        ).decodeAsOrNull<LigneDeFiche>()?.localisee(locale)
     }
+
+    /**
+     * SIGNER, PUIS LIRE. Deux requêtes, et la première est celle qui compte.
+     *
+     * La signature est demandée AVEC LA SESSION EN COURS : la politique du seau
+     * n'ouvre que les fichiers dont la fiche est publiée, et la signature ne la
+     * contourne pas. Un chemin deviné ne rend donc rien, et c'est pour cela que
+     * l'adresse peut ensuite être lue sans en-tête.
+     *
+     * L'ADRESSE RESTE DANS CETTE FONCTION, et c'est tout l'intérêt de la
+     * découper ainsi : elle naît, sert, et meurt ici. Aucun état d'écran, aucun
+     * journal, aucun fichier ne la voit.
+     */
+    override suspend fun octetsDIllustration(chemin: String): ByteArray =
+        appel("storage/media") {
+            val seau = client.storage.from(SEAU_DES_IMAGES)
+            val adresse = seau.createSignedUrl(chemin, VIE_D_UNE_ADRESSE)
+            val reponse = client.httpClient.request(adresse) { method = HttpMethod.Get }
+            /*
+              CES DEUX REFUS NE SONT PAS DES `RefusDuServeur`, ET C'EST VOULU.
+
+              `appel` enveloppe déjà tout ce qui sort de ce bloc
+              (`executerOuRefuser`), et il le fait en lisant le NOM DE CLASSE de
+              l'exception pour composer son diagnostic. Lever un
+              `RefusDuServeur` ici donnerait « storage/media → RefusDuServeur »,
+              c'est-à-dire la perte exacte du détail qu'on voulait garder. Deux
+              classes distinctes font dire au diagnostic LEQUEL des deux refus
+              s'est produit, sans toucher à l'enveloppe commune.
+            */
+            if (!reponse.status.isSuccess()) throw IllustrationRefusee(reponse.status.value)
+            val octets = reponse.readRawBytes()
+            // UNE RÉPONSE VIDE N'EST PAS UNE IMAGE. Sans ce contrôle, l'écran
+            // passerait à « affichée » avec zéro octet, et le décodage en
+            // bitmap rendrait `null` : un cadre vide au lieu d'une absence.
+            if (octets.isEmpty()) throw IllustrationVide()
+            octets
+        }
 
     /**
      * UNE COLONNE, ET RIEN D'AUTRE : cet écran n'a pas besoin du prénom ni du
@@ -708,6 +794,22 @@ public class PasserelleEnfantSupabase(
             )
         }
     }
+
+    public companion object {
+        /**
+         * LE SEAU DES IMAGES ET LA VIE D'UNE ADRESSE SIGNÉE : les deux mêmes
+         * valeurs que le web (`apps/web/lib/media.ts`) et qu'iOS
+         * (`ChildGateway.swift`). Une heure suffit pour lire un texte, et c'est
+         * trop court pour qu'une adresse circule hors du produit.
+         *
+         * CE N'EST PAS UNE RÈGLE MÉTIER, c'est de la plomberie de stockage : le
+         * nom d'un seau et la durée d'une signature ne décident de rien pour un
+         * enfant. La règle — quelle image est visible — est en base, dans la
+         * jointure de `resource_detail` et dans la politique du seau.
+         */
+        private const val SEAU_DES_IMAGES: String = "media"
+        private val VIE_D_UNE_ADRESSE = 1.hours
+    }
 }
 
 /**
@@ -716,3 +818,14 @@ public class PasserelleEnfantSupabase(
  */
 @Serializable
 private data class LigneDAvatar(val avatar: ChoixDAvatar? = null)
+
+/**
+ * LE STOCKAGE A REFUSÉ L'IMAGE — adresse signée refusée, fichier absent, seau
+ * fermé. Elle n'atteint JAMAIS un écran : `executerOuRefuser` la traduit en
+ * `RefusDuServeur` générique, et le lecteur la rend comme une absence
+ * d'illustration. Elle n'existe que pour nommer la cause au journal de debug.
+ */
+private class IllustrationRefusee(statut: Int) : Exception("storage/media → $statut")
+
+/** Le stockage a répondu, mais sans octets. Même traitement, autre cause. */
+private class IllustrationVide : Exception("storage/media → réponse vide")

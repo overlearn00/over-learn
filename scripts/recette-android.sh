@@ -615,15 +615,44 @@ defiler_vers_le_bas() {
 # de l'écran : un texte long — une licence fait quatre pages — cache tout ce
 # qui le suit. Cette fonction descend jusqu'à ce que l'élément paraisse, pour
 # qu'une recette puisse VÉRIFIER une présence sans la confondre avec un geste.
+#
+# Le second argument est le NOMBRE DE GESTES accordés (douze par défaut). Il
+# dépend de ce qu'il faut traverser, pas de l'élément cherché : douze tiers
+# d'écran font quatre pages, soit exactement UNE licence.
 faire_apparaitre() {
-  local essai
+  local essai=0 gestes="${2:-12}"
   if centre_de "$1" >/dev/null 2>&1; then return 0; fi
-  for essai in 1 2 3 4 5 6 7 8 9 10 11 12; do
+  while [ "$essai" -lt "$gestes" ]; do
+    essai=$(( essai + 1 ))
     defiler_vers_le_bas
     sleep 1
-    if centre_de "$1" >/dev/null 2>&1; then return 0; fi
+    # Un vidage suffit ici : `centre_de` attend dix secondes un élément absent,
+    # ce qui n'a de sens que pour un écran qui charge, pas pour une descente.
+    if [ -n "$(bornes_de "$1")" ]; then return 0; fi
   done
   return 1
+}
+
+# LES ÉCRANS DE LA PARITÉ AVEC LE SITE (lot `parite`), un par appel : ouvrir,
+# vérifier, photographier, revenir. Un écran manqué est NOTÉ et n'arrête pas le
+# parcours — les suivants valent d'être vus —, mais il fait échouer la fin.
+parite_echecs=0
+parite_ecran() {
+  local bouton="$1" ecran="$2" nom="$3"
+  [ "$lot" = parite ] || return 0
+  if taper_sur "$bouton" && centre_de "$ecran" >/dev/null; then
+    capturer_les_deux "$nom"
+  else
+    parite_echecs=$(( parite_echecs + 1 ))
+    capturer "$lot-echec-$nom"
+    echo "PARITÉ : « $ecran » ne s'ouvre pas par « $bouton »." >&2
+  fi
+}
+
+parite_retour() {
+  [ "$lot" = parite ] || return 0
+  adb shell input keyevent 4 >/dev/null
+  sleep 2
 }
 
 taper_sur() {
@@ -819,6 +848,140 @@ comparer_les_jumelles() {
   fi
 }
 
+# ===========================================================================
+# LA PREUVE PAR LES PIXELS — AJOUTÉE PAR LE LOT M
+# ===========================================================================
+#
+# LE PROBLÈME QUE NI `comparer_les_jumelles` NI L'OEIL NE RÈGLENT. Un avatar
+# est un `Canvas` : il n'a aucun texte, et il est muet pour le lecteur d'écran
+# par décision de produit. La hiérarchie d'UiAutomator ne dit donc RIEN de lui,
+# et une capture de carte « avec avatar » est indistinguable, pour ce script,
+# d'une capture de carte sans — tant qu'on ne regarde pas les pixels.
+#
+# CE QU'ON MESURE : le nombre de couleurs DISTINCTES du rectangle de chaque
+# carte, lu par `scripts/compter-les-couleurs.py`. Les deux cartes sont sur le
+# MÊME écran, dans le même thème, avec la même structure et les mêmes styles de
+# texte : la seule différence entre elles est l'avatar. La comparaison est donc
+# RELATIVE, et c'est ce qui la rend solide — un seuil absolu dépendrait de la
+# densité de l'appareil et de l'anticrénelage des polices, qui peignent à eux
+# seuls près de deux cents couleurs sur un carré de texte en 1080 points.
+#
+# LA PREUVE EXACTE, AU RECTANGLE DE L'AVATAR PRÈS, EST AILLEURS :
+# `CarteDEnfantTest` capture le rectangle de l'avatar lui-même (par l'arbre non
+# fusionné, que seuls les tests Compose voient) et exige des bornes serrées —
+# au moins vingt couleurs pour un portrait, et le teint 1 pour un visage par
+# défaut (celui d'un enfant qui n'a rien composé, comme sur le site). Ce
+# script-ci prouve la même chose sur un VRAI écran, avec de VRAIES données de
+# Recette, ce qu'un test instrumenté ne fait pas.
+ECART_DE_COULEURS_ATTENDU=24
+
+prouver_l_avatar() {
+  local base="$1" avec="$2" sans="$3"
+  local releve="$captures/$base-couleurs.txt"
+  local bornes_avec bornes_sans theme fichier n_avec n_sans ecart
+  bornes_avec="$(bornes_de "$avec")"
+  bornes_sans="$(bornes_de "$sans")"
+  if [ -z "$bornes_avec" ] || [ -z "$bornes_sans" ]; then
+    echo "  ÉCHEC : les bornes des deux cartes ne sont pas lisibles ($avec / $sans)." >&2
+    exit 1
+  fi
+
+  mkdir -p "$captures"
+  {
+    echo "# Couleurs distinctes par carte — $base"
+    echo "#"
+    echo "# Les deux cartes sont sur le même écran, dans le même thème, avec la"
+    echo "# même structure : la seule différence entre elles est l'avatar."
+    echo "# Carte AVEC avatar : $avec"
+    echo "# Carte SANS avatar : $sans"
+    echo "# Écart minimal exigé : $ECART_DE_COULEURS_ATTENDU couleurs."
+    echo "#"
+  } > "$releve"
+
+  for theme in clair sombre; do
+    fichier="$captures/$base-$theme.png"
+    if [ ! -f "$fichier" ]; then
+      echo "  ÉCHEC : la capture « $base-$theme.png » n'existe pas." >&2
+      exit 1
+    fi
+    n_avec="$(compter_les_couleurs "$fichier" "$bornes_avec")"
+    n_sans="$(compter_les_couleurs "$fichier" "$bornes_sans")"
+    ecart=$(( n_avec - n_sans ))
+    printf '%-8s avec avatar : %5d couleurs | sans : %5d | écart : %+d\n' \
+      "$theme" "$n_avec" "$n_sans" "$ecart" | tee -a "$releve"
+    if [ "$ecart" -lt "$ECART_DE_COULEURS_ATTENDU" ]; then
+      echo "  ÉCHEC : en thème $theme, la carte avec avatar ne peint que $ecart couleurs" >&2
+      echo "  de plus que celle sans ($n_avec contre $n_sans). L'avatar n'est pas dessiné," >&2
+      echo "  ou l'écran n'avait pas fini de charger. Relevé : $releve" >&2
+      exit 1
+    fi
+  done
+  echo "  relevé des couleurs : docs/screens/android/$lot/$base-couleurs.txt"
+  empreintes_distinctes "$base-clair" "$base-sombre"
+}
+
+# Le compte de couleurs d'un rectangle donné en bornes UiAutomator.
+compter_les_couleurs() {
+  local fichier="$1" x1 y1 x2 y2
+  read -r x1 y1 x2 y2 <<EOF
+$2
+EOF
+  python3 -I "$racine/scripts/compter-les-couleurs.py" \
+    "$fichier" "$x1" "$y1" "$(( x2 - x1 ))" "$(( y2 - y1 ))" |
+    sed -n 's/^\([0-9]*\) couleurs.*/\1/p'
+}
+
+# DEUX CAPTURES D'ÉCRANS DIFFÉRENTS NE PEUVENT PAS ÊTRE LE MÊME FICHIER.
+#
+# C'est arrivé le 2026-12-09 côté iOS : deux noms, un seul écran, identiques à
+# l'octet près, et la revue ne l'a pas vu. Le thème clair et le thème sombre
+# d'un même écran ne peuvent pas l'être non plus — s'ils le sont, le changement
+# de thème n'a pas pris et l'une des deux captures porte un nom faux.
+empreintes_distinctes() {
+  local nom empreinte vues='' doublon=''
+  for nom in "$@"; do
+    [ -f "$captures/$nom.png" ] || continue
+    empreinte="$(shasum -a 256 "$captures/$nom.png" | cut -d' ' -f1)"
+    case "$vues" in
+      *"$empreinte"*) doublon="$nom" ;;
+    esac
+    vues="$vues$empreinte"
+  done
+  if [ -n "$doublon" ]; then
+    echo "  ÉCHEC : « $doublon.png » a la même empreinte qu'une autre capture du lot." >&2
+    echo "  Deux noms pour une seule image : l'une des deux montre autre chose que" >&2
+    echo "  ce que son nom annonce." >&2
+    exit 1
+  fi
+}
+
+# DEUX CAPTURES D'ÉCRANS DIFFÉRENTS QUI SE RESSEMBLENT À L'OCTET PRÈS NE SONT
+# QU'UNE SEULE CAPTURE.
+#
+# C'est arrivé le 2026-12-09 : un défilement ne déplaçait rien, et deux fichiers
+# nommés différemment portaient la même image. Le poids ne l'avait pas vu — il
+# était identique, évidemment. L'empreinte, elle, le dit en une ligne.
+#
+# Employée par le lot L pour ses deux preuves centrales : « un texte AVEC
+# illustration » et « un texte SANS ». Si elles ont la même empreinte, l'une des
+# deux ne montre pas ce que son nom annonce, et la recette échoue au lieu de
+# déposer une preuve fausse au dépôt.
+comparer_deux_captures() {
+  local a="$captures/$1.png" b="$captures/$2.png"
+  if [ ! -f "$a" ] || [ ! -f "$b" ]; then
+    echo "  ATTENTION : « $1 » ou « $2 » manque : rien à comparer." >&2
+    return 0
+  fi
+  if [ "$(shasum -a 256 <"$a" | cut -d' ' -f1)" = "$(shasum -a 256 <"$b" | cut -d' ' -f1)" ]; then
+    echo "  ÉCHEC : « $1 » et « $2 » sont IDENTIQUES à l'octet près." >&2
+    echo "  Deux écrans différents ne peuvent pas donner le même fichier : l'un des" >&2
+    echo "  deux ne montre pas ce que son nom annonce." >&2
+    return 1
+  fi
+  echo "  empreintes distinctes : « $1 » et « $2 » montrent bien deux écrans."
+  return 0
+}
+
 # CHANGER DE THÈME RECRÉE L'ACTIVITÉ, ET L'ÉCRAN RELIT LA BASE.
 #
 # Deux secondes d'attente ne suffisent donc pas : la capture sombre attrapait
@@ -830,6 +993,7 @@ attendre_la_fin_du_chargement() {
   local essai
   for essai in 1 2 3 4 5 6 7 8 9 10 11 12; do
     if ! vidage | grep -q 'resource-id="enfant.chargement"'; then
+      attendre_l_illustration
       return 0
     fi
     sleep 1
@@ -1558,6 +1722,33 @@ c1_l_appareil_sans_voix() {
   return 0
 }
 
+# LA MÊME ROUE, MAIS CELLE DE L'ILLUSTRATION (lot L).
+#
+# L'image n'arrive PAS avec la fiche : la base rend un chemin, le client
+# demande une adresse signée, puis les octets. Le texte est lisible pendant ce
+# temps — c'est voulu —, donc `enfant.chargement` a déjà disparu quand la roue
+# de l'image tourne encore. Une capture prise là montre le texte ET une roue à
+# la place du dessin : exactement la demi-preuve du 2026-12-09, en plus
+# sournoise, puisque l'écran a l'air plein.
+#
+# Pire, le changement de thème RECRÉE l'activité : la capture sombre
+# rechargerait l'image et attraperait la roue alors que la claire la montrait.
+# L'attente est donc appelée depuis `attendre_la_fin_du_chargement`, c'est-à-dire
+# après chaque bascule de `capturer_les_deux`.
+#
+# Les écrans qui n'ont pas d'illustration n'attendent rien : l'étiquette est
+# absente du vidage, la boucle rend la main au premier tour.
+attendre_l_illustration() {
+  local essai
+  for essai in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
+    if ! vidage | grep -q 'resource-id="lecture.illustration.attente"'; then
+      return 0
+    fi
+    sleep 1
+  done
+  echo '  (l'"'"'illustration charge encore : la capture montrerait la roue.)' >&2
+}
+
 # LE PREMIER NIVEAU SCOLAIRE AFFICHÉ, LU À L'ÉCRAN.
 #
 # Les niveaux viennent de `school_levels` : les écrire dans ce script en
@@ -1759,6 +1950,7 @@ echo 'Compilation…'
 (
   cd "$racine/apps/android"
   OVERLEARN_SUPABASE_URL="$hote" \
+    OVERLEARN_WEB_URL="$(sed -n 's/.*"url_web": *"\([^"]*\)".*/\1/p' "$racine/.github/cibles.json" | head -1)" \
     OVERLEARN_SUPABASE_PUBLISHABLE_KEY="$cle_publiable" \
     ./gradlew :app:installDebug --console=plain -q
 )
@@ -1786,6 +1978,17 @@ sleep 3
 
 echo 'Écran de connexion…'
 capturer_du_lot a2 'connexion'
+if [ "$lot" = parite ]; then capturer_les_deux 'connexion'; fi
+# Rien n'est ENVOYÉ depuis ces écrans : ni courriel, ni compte.
+parite_ecran 'connexion.oublie' 'acces.oublie' 'mot-de-passe-oublie'
+parite_retour
+if [ "$lot" = parite ] && centre_de 'connexion.inscription' >/dev/null 2>&1; then
+  parite_ecran 'connexion.inscription' 'acces.inscription' 'inscription'
+  parite_retour
+else
+  parite_ecran 'connexion.demo' 'demo' 'demonstration'
+  parite_retour
+fi
 
 # LA CONNEXION, EN UNE FONCTION : le parcours s'y reprend à deux fois (voir
 # « Reconnexion » plus bas).
@@ -1933,6 +2136,17 @@ capturer_du_lot a3a 'accueil-enfant'
 # A6 : « Reprendre » est passée ici, et la barre d'état suit le thème.
 capturer_du_lot a6 'accueil-enfant'
 capturer_du_lot a7-store 'fiche-2-accueil-enfant'
+
+if [ "$lot" = parite ]; then
+  capturer_les_deux 'accueil-enfant'
+  parite_ecran 'enfant.onglet.exercices' 'enfant.choix' 'onglet-exercices'
+  parite_ecran 'enfant.onglet.cours' 'cours' 'onglet-cours'
+  parite_ecran 'enfant.onglet.progres' 'progres' 'onglet-progres'
+  taper_sur 'enfant.onglet.accueil'
+  parite_ecran 'enfant.confort.ouvrir' 'enfant.confort' 'confort-tailles'
+  taper_sur 'enfant.onglet.accueil'
+  centre_de 'enfant.accueil' >/dev/null
+fi
 
 # C1 : les réglages de l'enfant (A10), avant tout le reste — ils sont sur
 # l'accueil, et ils touchent à la taille du texte de tout ce qui suit.
@@ -2384,6 +2598,81 @@ capturer_du_lot a6 'confort'
     c1_la_voix_dans_le_lecteur "${un_texte:-$ressource}" || exit 1
     c1_l_appareil_sans_voix "${un_texte:-$ressource}" || exit 1
   fi
+
+  # ------------------------------------------------- L'ILLUSTRATION (lot L)
+  #
+  # LA PREUVE DEMANDE DEUX ÉCRANS : un texte AVEC illustration, un texte SANS.
+  # Or la Recette ne dit pas lequel est lequel, et on ne va pas le DEVINER :
+  # une ressource dont l'image existe mais dont la FICHE n'est pas publiée
+  # s'affiche sans image, légitimement (c'est la jointure de `resource_detail`,
+  # et c'est un vrai geste d'Aïda). Lire `texts.media_id` en REST donnerait donc
+  # une réponse fausse une fois sur deux.
+  #
+  # ON DEMANDE DONC À L'ÉCRAN, pas au catalogue : on ouvre les ressources une
+  # par une, on attend la fin du chargement de l'image, et on regarde si
+  # l'étiquette `lecture.illustration` est là. C'est la seule source qui ne
+  # puisse pas mentir, puisque c'est elle qu'on photographie.
+  #
+  # Gardé par le lot : ouvrir toute la bibliothèque coûte une minute par
+  # ressource, et aucun autre lot n'en a besoin.
+  if [ "$lot" = l ]; then
+    avec_illustration=non
+    sans_illustration=non
+    if ! centre_de 'cours' >/dev/null 2>&1; then taper_sur 'lecture.fermer' || true; fi
+
+    for candidate in $(toutes_les_ressources); do
+      if [ "$avec_illustration" = oui ] && [ "$sans_illustration" = oui ]; then break; fi
+      if ! centre_de 'cours' >/dev/null 2>&1; then taper_sur 'lecture.fermer' || true; fi
+      taper_sur "$candidate"
+      if ! centre_de 'lecture.texte' >/dev/null; then
+        echo "  ($candidate ne s'ouvre pas : on passe.)" >&2
+        continue
+      fi
+      # L'IMAGE ARRIVE APRÈS LE TEXTE : sans cette attente, toute ressource
+      # serait classée « sans illustration » parce qu'on l'aurait regardée
+      # trop tôt. C'est l'inverse du piège de la roue, et il est pire : il
+      # produirait une preuve VERTE et FAUSSE.
+      attendre_l_illustration
+      if vidage | grep -q 'resource-id="lecture.illustration"'; then
+        if [ "$avec_illustration" = non ]; then
+          echo "  $candidate porte une illustration : la base en a rendu une."
+          capturer_du_lot l 'lecteur-avec-illustration'
+          avec_illustration=oui
+        fi
+      else
+        if [ "$sans_illustration" = non ]; then
+          echo "  $candidate n'a pas d'illustration : l'écran ne montre rien, et c'est juste."
+          capturer_du_lot l 'lecteur-sans-illustration'
+          sans_illustration=oui
+        fi
+      fi
+      taper_sur 'lecture.fermer' || true
+    done
+
+    # CE QUI MANQUE SE DIT, ET NE S'INVENTE PAS.
+    #
+    # Un catalogue de Recette sans aucune image publiée à ce niveau est un
+    # manque de CONTENU, pas un défaut du produit : la recette le nomme et
+    # s'arrête, au lieu de laisser croire que l'illustration a été vue.
+    if [ "$avec_illustration" = non ]; then
+      echo "ÉCHEC : aucune ressource illustrée à ce niveau en Recette." >&2
+      echo "La capture « avec illustration » n'existe donc pas, et le lot L n'est pas prouvé." >&2
+      echo "Ce n'est pas un défaut du client : il faut une image PUBLIÉE sur un texte publié" >&2
+      echo "de ce niveau, posée depuis l'admin." >&2
+      exit 1
+    fi
+    if [ "$sans_illustration" = non ]; then
+      echo '  (toutes les ressources de ce niveau sont illustrées : pas de capture « sans ».)' >&2
+    else
+      # DEUX ÉCRANS DIFFÉRENTS, DEUX FICHIERS DIFFÉRENTS. Sinon l'une des deux
+      # captures ne montre pas ce que son nom annonce.
+      comparer_deux_captures 'l-lecteur-avec-illustration-clair' \
+        'l-lecteur-sans-illustration-clair' || exit 1
+      comparer_deux_captures 'l-lecteur-avec-illustration-sombre' \
+        'l-lecteur-sans-illustration-sombre' || exit 1
+    fi
+    if ! centre_de 'cours' >/dev/null 2>&1; then taper_sur 'lecture.fermer' || true; fi
+  fi
 fi
 
 # LE RETOUR ARRIÈRE DEPUIS LA BIBLIOTHÈQUE RAMÈNE À L'ACCUEIL (ADR 0072) :
@@ -2712,9 +3001,118 @@ echo '  espace parent ouvert.'
 echo 'Espace parent…'
 capturer_du_lot a2 'espace-parent'
 
+if [ "$lot" = parite ]; then
+  capturer_les_deux 'espace-parent'
+  bouton_des_progres="$(vidage |
+    sed -n 's/.*resource-id="\(parent\.progres\.ouvrir\.[^"]*\)".*/\1/p' | head -1)"
+  parite_ecran "${bouton_des_progres:-parent.progres.ouvrir}" 'parent.progres' 'progression-enfant'
+  parite_retour
+  parite_ecran 'parent.messages.ouvrir' 'parent.messages' 'messages'
+  parite_retour
+fi
+
 # C1 : les vides nommés (A11), provoqués par un second profil sans contenu.
 if [ "$lot" = c1 ]; then
   c1_les_vides_nommes || exit 1
+fi
+
+# ---------------------------------------------------------------------------
+# M — L'AVATAR SUR LES CARTES, PROUVÉ PAR LES PIXELS
+# ---------------------------------------------------------------------------
+#
+# CE BLOC NE TOURNE QUE POUR SON LOT, et c'est volontaire : il CRÉE un second
+# profil enfant, donc il change ce que les écrans suivants montrent. Les autres
+# lots voient un parcours inchangé, au profil près.
+#
+# POURQUOI DEUX ENFANTS. À ce point du parcours, le seul enfant a composé son
+# avatar (le lot A5 l'a fait passer par l'éditeur). Il faut donc un second
+# profil, qui n'est passé par aucun éditeur, pour qu'une MÊME image porte une
+# carte avec avatar et une carte sans. Les deux états côte à côte sont la seule
+# preuve qui montre à la fois que l'avatar se dessine et que le repli reste
+# soigné.
+#
+# L'ORDRE EST CELUI DE LA BASE : `children_for_device()` trie par `created_at`,
+# donc le premier profil — celui qui a l'avatar — est la première carte.
+if [ "$lot" = m ]; then
+  echo 'M — un second profil, sans avatar…'
+  if ! taper_sur 'parent.enfants.ajouter' 2>/dev/null; then
+    capturer "$lot-echec-ajouter-absent"
+    echo "Le bouton « Ajouter » est absent : le compte est peut-être déjà au maximum." >&2
+    echo "Le lot M a besoin de DEUX profils pour montrer les deux états sur une image." >&2
+    exit 1
+  fi
+  if ! centre_de 'parent.enfant.formulaire' >/dev/null; then
+    capturer "$lot-echec-second-formulaire"
+    echo "« Ajouter » n'ouvre pas le formulaire d'un profil." >&2
+    exit 1
+  fi
+  taper_sur 'parent.enfant.prenom'
+  shell_discret 'input text Noé'
+  adb shell input keyevent 111 >/dev/null
+  sleep 1
+  fermer_le_clavier
+  # N'IMPORTE QUEL NIVEAU CONVIENT ICI, et c'est la différence avec le premier
+  # profil : celui-là devait avoir du contenu publié pour que le lecteur
+  # d'exercice soit ouvert. Ce second profil n'existe que pour montrer le
+  # repli d'une carte sans avatar — il ne joue à rien.
+  niveau_du_second="$(premier_niveau)"
+  if [ -z "$niveau_du_second" ]; then
+    capturer "$lot-echec-niveaux-second"
+    echo "Aucun niveau scolaire n'est affiché dans le formulaire du second profil." >&2
+    exit 1
+  fi
+  taper_sur "$niveau_du_second"
+  taper_sur 'parent.enfant.envoyer'
+  sleep 2
+  if ! centre_de 'parent.espace' >/dev/null; then
+    capturer "$lot-echec-second-enfant"
+    echo "La création du second profil n'a pas ramené à l'espace parent." >&2
+    exit 1
+  fi
+  echo '  second profil créé : il n'"'"'a composé aucun avatar.'
+
+  # LES DEUX CARTES DOIVENT ÊTRE LÀ, ET LEURS DEUX AVATARS AVEC.
+  #
+  # On EXIGE ce qu'on prétend montrer : une capture d'un écran à une seule
+  # carte, ou d'un écran encore en chargement, échoue ici au lieu de passer
+  # pour une preuve.
+  cartes="$(vidage |
+    sed -n 's/.*resource-id="\(parent\.carte\.[0-9a-f-]\{36\}\)".*/\1/p' | head -2)"
+  if [ "$(printf '%s\n' "$cartes" | grep -c .)" -lt 2 ]; then
+    capturer "$lot-echec-une-seule-carte"
+    echo "L'espace parent ne montre pas deux cartes d'enfant." >&2
+    exit 1
+  fi
+  carte_avec="$(printf '%s\n' "$cartes" | sed -n 1p)"
+  carte_sans="$(printf '%s\n' "$cartes" | sed -n 2p)"
+  echo "  cartes mesurées : $carte_avec (avec avatar) et $carte_sans (sans)"
+  capturer_les_deux 'espace-parent-deux-enfants'
+  prouver_l_avatar "$lot-espace-parent-deux-enfants" "$carte_avec" "$carte_sans"
+
+  # « QUI JOUE ? », LE MÊME COUPLE SUR L'AUTRE ÉCRAN. Deux formes différentes
+  # pour la même carte seraient deux dessinateurs à tenir.
+  adb shell input keyevent 4 >/dev/null
+  sleep 2
+  if ! centre_de 'parent.quiJoue' >/dev/null; then
+    capturer "$lot-echec-retour-qui-joue"
+    echo "Le retour depuis l'espace parent ne ramène pas à « Qui joue ? »." >&2
+    exit 1
+  fi
+  enfants_affiches="$(vidage |
+    sed -n 's/.*resource-id="\(parent\.enfant\.[0-9a-f-]\{36\}\)".*/\1/p' | head -2)"
+  if [ "$(printf '%s\n' "$enfants_affiches" | grep -c .)" -lt 2 ]; then
+    capturer "$lot-echec-qui-joue-un-seul"
+    echo "« Qui joue ? » ne montre pas les deux profils." >&2
+    exit 1
+  fi
+  capturer_les_deux 'qui-joue-deux-enfants'
+  prouver_l_avatar "$lot-qui-joue-deux-enfants" \
+    "$(printf '%s\n' "$enfants_affiches" | sed -n 1p)" \
+    "$(printf '%s\n' "$enfants_affiches" | sed -n 2p)"
+
+  # On remet le parcours là où il était : la suite ouvre les réglages depuis
+  # l'espace parent.
+  ouvrir_l_espace_parent
 fi
 
 echo 'Réglages…'
@@ -2725,6 +3123,8 @@ if ! centre_de 'parent.reglages' >/dev/null; then
   exit 1
 fi
 capturer_du_lot a2 'reglages'
+parite_ecran 'parent.motDePasse.ouvrir' 'parent.motDePasse' 'changer-mot-de-passe'
+parite_retour
 
 # LES LICENCES DES POLICES, DANS L'APPLICATION (lot A4).
 #
@@ -2750,7 +3150,9 @@ capturer_du_lot a4 'licences'
 # les suivantes sont hors de l'écran. On descend jusqu'à chacune — c'est
 # exactement le geste qu'un parent ferait pour les lire.
 for famille in lexend atkinsonhyperlegible opendyslexic; do
-  if ! faire_apparaitre "parent.licence.$famille"; then
+  # Quarante gestes : chaque licence fait quatre pages, et la recette
+  # s'arrêtait à la troisième faute d'être descendue assez bas.
+  if ! faire_apparaitre "parent.licence.$famille" 40; then
     capturer "$lot-echec-licence-$famille"
     echo "L'écran des licences n'affiche pas le texte de « $famille »." >&2
     exit 1
@@ -2880,6 +3282,11 @@ echo '  le serveur ne connaît plus ce compte : cascade confirmée.'
 adb shell am force-stop "$paquet" >/dev/null 2>&1 || true
 
 comparer_les_empreintes || exit 1
+
+if [ "$parite_echecs" -gt 0 ]; then
+  echo "PARITÉ : $parite_echecs écran(s) ne se sont pas ouverts." >&2
+  exit 1
+fi
 
 echo ''
 if [ "${serie_vue:-non}" != "oui" ]; then
