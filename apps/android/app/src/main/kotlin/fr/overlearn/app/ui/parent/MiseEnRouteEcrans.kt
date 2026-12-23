@@ -2,15 +2,11 @@ package fr.overlearn.app.ui.parent
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -18,17 +14,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.Role
 import fr.overlearn.app.i18n.texte
 import fr.overlearn.app.ui.composants.BoutonPrincipal
 import fr.overlearn.app.ui.composants.CadreDEcran
+import fr.overlearn.app.ui.composants.CaseACocher
 import fr.overlearn.app.ui.composants.ChampDeTexte
 import fr.overlearn.app.ui.composants.Encart
 import fr.overlearn.core.parent.DocumentLegal
-import fr.overlearn.designtokens.OverLearnSize
 import fr.overlearn.designtokens.OverLearnSpace
 
 /**
@@ -77,31 +71,6 @@ private fun Cadre(
         },
     ) {
         contenu()
-    }
-}
-
-/** Une case à cocher dont TOUTE la ligne est cliquable (cible tactile de 44 dp). */
-@Composable
-private fun CaseACocher(
-    cochee: Boolean,
-    onChange: (Boolean) -> Unit,
-    libelle: String,
-    etiquette: String,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = OverLearnSize.touchTarget)
-            .toggleable(value = cochee, onValueChange = onChange, role = Role.Checkbox)
-            .testTag(etiquette),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(OverLearnSpace.inlineSm),
-    ) {
-        // `null` : c'est la LIGNE qui porte le geste et le rôle. Laisser la
-        // case le porter aussi en ferait deux éléments pour un lecteur d'écran,
-        // qui annoncerait la même chose deux fois.
-        Checkbox(checked = cochee, onCheckedChange = null)
-        Text(text = libelle, style = MaterialTheme.typography.bodyLarge)
     }
 }
 

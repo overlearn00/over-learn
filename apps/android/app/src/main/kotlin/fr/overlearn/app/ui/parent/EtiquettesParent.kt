@@ -88,7 +88,43 @@ public object EtiquettesParent {
     public fun modifierLEnfant(id: String): String = "parent.enfant.modifier.$id"
     public fun supprimerLEnfant(id: String): String = "parent.enfant.supprimer.$id"
 
+    // Le suivi sur la carte d'un enfant
+    public fun derniereSerie(id: String): String = "parent.suivi.derniere.$id"
+    public fun joursDeSuite(id: String): String = "parent.suivi.jours.$id"
+    public fun anneau(id: String, matiere: String): String = "parent.suivi.anneau.$id.$matiere"
+    public fun derniersBadges(id: String): String = "parent.suivi.badges.$id"
+    public fun progresDeLEnfant(id: String): String = "parent.progres.ouvrir.$id"
+
+    // La progression détaillée
+    public const val PROGRES: String = "parent.progres"
+    public const val PROGRES_VIDE: String = "parent.progres.vide"
+    public const val PROGRES_POSITIONNEMENT: String = "parent.progres.positionnement"
+    public const val PROGRES_FERMER: String = "parent.progres.fermer"
+
+    /** Un des quatre chiffres, par sa clé de texte. */
+    public fun chiffre(cle: String): String = "parent.$cle"
+
+    // Les messages
+    public const val MESSAGES_OUVRIR: String = "parent.messages.ouvrir"
+    public const val MESSAGES: String = "parent.messages"
+    public const val MESSAGES_VIDE: String = "parent.messages.vide"
+    public const val MESSAGES_TOUT_LU: String = "parent.messages.toutLu"
+    public const val MESSAGES_RECEVOIR: String = "parent.messages.recevoir"
+    public const val MESSAGES_ENREGISTRER: String = "parent.messages.enregistrer"
+    public fun message(id: String): String = "parent.message.$id"
+
+    public const val MODE_ENFANT: String = "parent.modeEnfant"
+    public const val LIMITE_DE_PROFILS: String = "parent.enfants.limite"
+    public const val NIVEAU_FERME: String = "parent.niveau.ferme"
+
     // Réglages et abonnement
+    public const val MOT_DE_PASSE_OUVRIR: String = "parent.motDePasse.ouvrir"
+    public const val MOT_DE_PASSE: String = "parent.motDePasse"
+    public const val MOT_DE_PASSE_NOUVEAU: String = "parent.motDePasse.nouveau"
+    public const val MOT_DE_PASSE_CONFIRMATION: String = "parent.motDePasse.confirmation"
+    public const val MOT_DE_PASSE_ENVOYER: String = "parent.motDePasse.envoyer"
+    public const val SUPPRESSION_RECONNEXION: String = "parent.suppression.reconnexion"
+    public const val VERROU_RETOUR: String = "parent.verrou.retour"
     public const val REGLAGES: String = "parent.reglages"
     public const val REGLAGES_OUVRIR: String = "parent.reglages.ouvrir"
     public const val REGLAGES_NOM: String = "parent.reglages.nom"

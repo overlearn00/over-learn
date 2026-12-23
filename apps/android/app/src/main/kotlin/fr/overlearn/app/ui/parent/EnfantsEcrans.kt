@@ -15,7 +15,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -25,6 +24,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import fr.overlearn.app.i18n.texte
 import fr.overlearn.app.ui.composants.BoutonPrincipal
 import fr.overlearn.app.ui.composants.CadreDEcran
@@ -32,9 +33,13 @@ import fr.overlearn.app.ui.composants.ChampDeTexte
 import fr.overlearn.app.ui.composants.Encart
 import fr.overlearn.app.ui.composants.EtatVide
 import fr.overlearn.app.ui.composants.LienSecondaire
+import fr.overlearn.core.enfant.Matiere
+import fr.overlearn.core.parent.ApercuDEnfant
 import fr.overlearn.core.parent.EtatDuCompte
 import fr.overlearn.core.parent.NiveauScolaire
 import fr.overlearn.core.parent.ProfilEnfant
+import fr.overlearn.core.parent.niveauFerme
+import fr.overlearn.core.parent.niveauxProposes
 import fr.overlearn.core.vides.VideNomme
 import fr.overlearn.designtokens.OverLearnSize
 import fr.overlearn.designtokens.OverLearnSpace
@@ -107,7 +112,17 @@ public fun FormulaireEnfant(
         // Les niveaux viennent de `school_levels`, avec leur étiquette par
         // langue : aucune liste de niveaux n'est écrite dans le client, sans
         // quoi un niveau ajouté en base n'apparaîtrait jamais ici.
-        niveaux.forEach { option ->
+        //
+        // UN NIVEAU FERMÉ RESTE COCHÉ POUR L'ENFANT QUI LE PORTE : changer un
+        // prénom ne doit jamais changer un niveau (`niveauxProposes`).
+        if (niveauFerme(niveaux, niveauInitial)) {
+            Text(
+                text = texte("children.level.closed.hint"),
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.testTag(EtiquettesParent.NIVEAU_FERME),
+            )
+        }
+        niveauxProposes(niveaux, niveauInitial).forEach { option ->
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -233,6 +248,11 @@ public fun EspaceParentEcran(
     onSupprimer: (ProfilEnfant) -> Unit,
     onReglages: () -> Unit,
     onAbonnement: () -> Unit,
+    apercus: Map<String, ApercuDEnfant> = emptyMap(),
+    matieres: List<Matiere> = emptyList(),
+    onProgres: (ProfilEnfant) -> Unit = {},
+    onMessages: () -> Unit = {},
+    onModeEnfant: () -> Unit = {},
 ) {
     Column(
         modifier = Modifier
@@ -242,7 +262,16 @@ public fun EspaceParentEcran(
             .testTag(EtiquettesParent.ESPACE_PARENT),
         verticalArrangement = Arrangement.spacedBy(OverLearnSpace.stackSm),
     ) {
-        Text(text = texte("nav.parentArea"), style = MaterialTheme.typography.displayMedium)
+        Text(text = texte("parent.area.title"), style = MaterialTheme.typography.displayMedium)
+        Text(text = texte("parent.area.intro"), style = MaterialTheme.typography.bodyLarge)
+        // Rendre le téléphone à l'enfant : le verrou se referme derrière.
+        if (enfants.isNotEmpty()) {
+            LienSecondaire(
+                libelle = texte("nav.childMode"),
+                onClick = onModeEnfant,
+                etiquetteDeTest = EtiquettesParent.MODE_ENFANT,
+            )
+        }
         Text(
             text = texte(
                 "children.count",
@@ -280,54 +309,84 @@ public fun EspaceParentEcran(
                     .fillMaxWidth()
                     .testTag(EtiquettesParent.carteDeLEnfant(enfant.id)),
             ) {
-                Row(
+                Column(
                     modifier = Modifier.padding(
                         horizontal = OverLearnSpace.cardPaddingInline,
                         vertical = OverLearnSpace.cardPaddingBlock,
                     ),
-                    horizontalArrangement = Arrangement.spacedBy(OverLearnSpace.inlineSm),
+                    verticalArrangement = Arrangement.spacedBy(OverLearnSpace.stackXs),
                 ) {
-                    // L'avatar NE S'ALIGNE PAS sur le centre ici, contrairement
-                    // à « Qui joue ? » : la carte de l'espace parent porte deux
-                    // liens sous le niveau, donc elle est haute. Un portrait
-                    // centré verticalement flotterait à côté du vide.
-                    AvatarDeLaCarte(enfant = enfant)
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(OverLearnSpace.stackXs),
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(OverLearnSpace.inlineSm),
                     ) {
-                        Text(text = enfant.prenom, style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            text = enfant.niveau(langue),
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(OverLearnSpace.inlineSm),
-                        ) {
-                            LienSecondaire(
-                                libelle = texte("common.edit"),
-                                onClick = { onModifier(enfant) },
-                                etiquetteDeTest = EtiquettesParent.modifierLEnfant(enfant.id),
+                        AvatarDeLaCarte(enfant = enfant)
+                        Column {
+                            Text(
+                                text = enfant.prenom,
+                                style = MaterialTheme.typography.titleMedium,
+                                modifier = Modifier.semantics { heading() },
                             )
-                            LienSecondaire(
-                                libelle = texte("common.delete"),
-                                onClick = { onSupprimer(enfant) },
-                                etiquetteDeTest = EtiquettesParent.supprimerLEnfant(enfant.id),
+                            Text(
+                                text = texte(
+                                    "child.home.level",
+                                    mapOf("level" to enfant.niveau(langue)),
+                                ),
+                                style = MaterialTheme.typography.bodyMedium,
                             )
                         }
+                    }
+                    // LA CARTE PARAÎT AVANT SES CHIFFRES : prénom et niveau
+                    // viennent de la liste déjà lue, le suivi se pose ensuite.
+                    apercus[enfant.id]?.let { apercu ->
+                        SuiviDeLaCarte(
+                            idDeLEnfant = enfant.id,
+                            apercu = apercu,
+                            matieres = matieres,
+                            langue = langue,
+                            fuseau = compte.timezone,
+                        )
+                    }
+                    LienSecondaire(
+                        libelle = texte("progress.see"),
+                        onClick = { onProgres(enfant) },
+                        etiquetteDeTest = EtiquettesParent.progresDeLEnfant(enfant.id),
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(OverLearnSpace.inlineSm)) {
+                        LienSecondaire(
+                            libelle = texte("common.edit"),
+                            onClick = { onModifier(enfant) },
+                            etiquetteDeTest = EtiquettesParent.modifierLEnfant(enfant.id),
+                        )
+                        LienSecondaire(
+                            libelle = texte("common.delete"),
+                            onClick = { onSupprimer(enfant) },
+                            etiquetteDeTest = EtiquettesParent.supprimerLEnfant(enfant.id),
+                        )
                     }
                 }
             }
         }
-        // LE BOUTON DISPARAÎT QUAND LE SERVEUR DIT NON. Il ne devient pas gris
-        // avec un message inventé : `can_add_child` est faux, il n'y a rien à
-        // proposer. Le refus OL002, lui, existe toujours derrière.
+        // LE BOUTON DISPARAÎT QUAND LE SERVEUR DIT NON (`can_add_child`), et la
+        // phrase du refus OL002 prend sa place : la même que la base dirait.
         if (compte.peutAjouterUnEnfant) {
             BoutonPrincipal(
                 libelle = texte("children.add"),
                 onClick = onAjouter,
                 etiquetteDeTest = EtiquettesParent.ENFANTS_AJOUTER,
             )
+        } else {
+            Text(
+                text = texte("error.OL002"),
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.testTag(EtiquettesParent.LIMITE_DE_PROFILS),
+            )
         }
+        LienSecondaire(
+            libelle = texte("notifications.title"),
+            onClick = onMessages,
+            etiquetteDeTest = EtiquettesParent.MESSAGES_OUVRIR,
+        )
         LienSecondaire(
             libelle = texte("nav.settings"),
             onClick = onReglages,

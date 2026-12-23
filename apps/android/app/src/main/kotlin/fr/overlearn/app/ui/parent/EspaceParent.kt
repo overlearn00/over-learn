@@ -34,6 +34,7 @@ import fr.overlearn.app.ui.composants.Encart
 import fr.overlearn.app.ui.composants.LienSecondaire
 import fr.overlearn.designtokens.OverLearnSize
 import fr.overlearn.designtokens.OverLearnSpace
+import fr.overlearn.core.i18n.OverlearnLocale
 import fr.overlearn.core.parent.ProfilEnfant
 import fr.overlearn.core.parent.RouteParent
 
@@ -58,6 +59,10 @@ private const val CLE_CHANGER_LE_CODE: String = "code"
 private const val CLE_ABONNEMENT: String = "abonnement"
 private const val CLE_SUPPRESSION: String = "suppression"
 private const val CLE_LICENCES: String = "licences"
+private const val CLE_MESSAGES: String = "messages"
+
+/** « progres:<id> » : la progression de cet enfant. */
+private const val PREFIXE_PROGRES: String = "progres:"
 
 /**
  * Une clé enregistrée redevient une page, avec la liste d'enfants À JOUR.
@@ -73,8 +78,15 @@ private fun pageDepuisLaCle(cle: String, enfants: List<ProfilEnfant>): PageParen
     CLE_ABONNEMENT -> PageParent.Abonnement
     CLE_SUPPRESSION -> PageParent.Suppression
     CLE_LICENCES -> PageParent.Licences
-    else -> enfants.firstOrNull { it.id == cle }
-        ?.let { PageParent.Modifier(it) }
+    CLE_MESSAGES -> PageParent.Messages
+    else -> enfants.firstOrNull { it.id == cle.removePrefix(PREFIXE_PROGRES) }
+        ?.let { enfant ->
+            if (cle.startsWith(PREFIXE_PROGRES)) {
+                PageParent.Progres(enfant)
+            } else {
+                PageParent.Modifier(enfant)
+            }
+        }
         ?: PageParent.Liste
 }
 
@@ -87,6 +99,8 @@ private sealed interface PageParent {
     data object Abonnement : PageParent
     data object Suppression : PageParent
     data object Licences : PageParent
+    data class Progres(val enfant: ProfilEnfant) : PageParent
+    data object Messages : PageParent
 }
 
 /**
@@ -112,6 +126,10 @@ public fun EspaceParentComplet(
     )
     val etat by modele.etat.collectAsStateWithLifecycle()
     val formulaire by modele.formulaire.collectAsStateWithLifecycle()
+    val modeleDuSuivi: SuiviViewModel = viewModel(
+        factory = SuiviViewModel.fabrique(conteneur.passerelleParent, conteneur.passerelleEnfant),
+    )
+    val suivi by modeleDuSuivi.etat.collectAsStateWithLifecycle()
 
     // LA PILE SURVIT À UNE RECRÉATION D'ACTIVITÉ, ET ELLE A DÛ L'APPRENDRE.
     //
@@ -185,10 +203,18 @@ public fun EspaceParentComplet(
                     )
                 } else {
                     // Derrière le verrou : ici, et seulement ici, une pile.
+                    fun revenir() {
+                        clesDePages = clesDePages.dropLast(1)
+                        modele.effacerLeFormulaire()
+                    }
+
+                    fun ouvrir(cle: String) {
+                        modele.effacerLeFormulaire()
+                        clesDePages = clesDePages + cle
+                    }
                     BackHandler(enabled = clesDePages.size > 1 || etat.verrouOuvert) {
                         if (clesDePages.size > 1) {
-                            clesDePages = clesDePages.dropLast(1)
-                            modele.effacerLeFormulaire()
+                            revenir()
                         } else {
                             // Quitter l'espace parent REFERME le verrou. Sans
                             // cela, un appareil posé sur la table rouvrirait
@@ -197,17 +223,58 @@ public fun EspaceParentComplet(
                         }
                     }
                     when (val page = pages.last()) {
-                        PageParent.Liste -> EspaceParentEcran(
-                            compte = compte,
-                            enfants = etat.enfants,
-                            langue = etat.langue,
-                            onAjouter = { clesDePages = clesDePages + CLE_AJOUTER },
-                            // La clé d'une page « modifier » EST l'identifiant de l'enfant.
-                            onModifier = { clesDePages = clesDePages + it.id },
-                            onSupprimer = { aSupprimer = it },
-                            onReglages = { clesDePages = clesDePages + CLE_REGLAGES },
-                            onAbonnement = { clesDePages = clesDePages + CLE_ABONNEMENT },
-                        )
+                        PageParent.Liste -> {
+                            // Relus à chaque retour sur la liste : un enfant a
+                            // pu jouer entre deux ouvertures de l'espace parent.
+                            LaunchedEffect(etat.enfants) {
+                                modeleDuSuivi.chargerLesApercus(
+                                    etat.enfants,
+                                    OverlearnLocale.resolve(etat.langue),
+                                )
+                            }
+                            EspaceParentEcran(
+                                compte = compte,
+                                enfants = etat.enfants,
+                                langue = etat.langue,
+                                onAjouter = { clesDePages = clesDePages + CLE_AJOUTER },
+                                // La clé d'une page « modifier » EST l'identifiant de l'enfant.
+                                onModifier = { clesDePages = clesDePages + it.id },
+                                onSupprimer = { aSupprimer = it },
+                                onReglages = { clesDePages = clesDePages + CLE_REGLAGES },
+                                onAbonnement = { clesDePages = clesDePages + CLE_ABONNEMENT },
+                                apercus = suivi.apercus,
+                                matieres = suivi.matieres,
+                                onProgres = { ouvrir(PREFIXE_PROGRES + it.id) },
+                                onMessages = { ouvrir(CLE_MESSAGES) },
+                                onModeEnfant = modele::refermerLeVerrou,
+                            )
+                        }
+
+                        is PageParent.Progres -> {
+                            LaunchedEffect(page.enfant.id) {
+                                modeleDuSuivi.chargerLesProgres(page.enfant.id)
+                            }
+                            ProgresDeLEnfantEcran(
+                                prenom = page.enfant.prenom,
+                                progres = suivi.progres,
+                                matieres = suivi.matieres,
+                                niveaux = etat.niveaux,
+                                langue = etat.langue,
+                                onRetour = { revenir() },
+                            )
+                        }
+
+                        PageParent.Messages -> {
+                            LaunchedEffect(Unit) { modeleDuSuivi.chargerLesMessages() }
+                            MessagesEcran(
+                                etat = suivi.messages,
+                                enfants = etat.enfants,
+                                langue = etat.langue,
+                                fuseau = compte.timezone,
+                                onToutLire = modeleDuSuivi::toutMarquerCommeLu,
+                                onEnregistrer = modeleDuSuivi::choisirLesMessages,
+                            )
+                        }
 
                         PageParent.Ajouter -> FormulaireEnfant(
                             titre = texte("children.add.title"),

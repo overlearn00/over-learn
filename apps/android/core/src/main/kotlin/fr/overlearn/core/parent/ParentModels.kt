@@ -127,11 +127,15 @@ public data class ProfilEnfant(
     public val formesADessiner: Map<String, String> get() = formesDeLAvatar ?: emptyMap()
 }
 
-/** Une ligne de `school_levels`. */
+/**
+ * Une ligne de `school_levels`. [actif] est faux pour un niveau fermé : il n'est
+ * plus proposé, sauf à l'enfant qui le porte déjà (voir `niveauxProposes`).
+ */
 @Serializable
 public data class NiveauScolaire(
     val code: String,
     val label: TexteTraduit? = null,
+    @SerialName("is_active") val actif: Boolean = true,
 ) {
     public fun nom(langue: String): String = traduire(label, langue, defaut = code)
 }
