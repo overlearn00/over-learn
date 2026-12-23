@@ -22,7 +22,7 @@ services=(
   apsd chronod PosterBoard liveactivitiesd navd homed healthd passd wcd
   assetsd photoanalysisd mediaanalysisd searchd duetexpertd biomed triald
   geoanalyticsd storekitd videosubscriptionsd assistant_cdmd corespeechd
-  generativeexperiencesd
+  generativeexperiencesd sharingd email.maild amsengagementd
 )
 
 # `borne N commande…` : la tue pour de vrai au bout de N secondes.

@@ -31,23 +31,58 @@ jobs:
       - run: tar -xzf "$RUNNER_TEMP/recu/produits.tgz" -C "$RUNNER_TEMP"
       - name: Démarrage du simulateur allégé
         run: bash .github/parcours-ios.sh demarrer
-      - name: L'application seule, 30 secondes
+      # LE GARDE : toutes les 2 s, l'app et la pression mémoire. Une app qui
+      # s'emballe est échantillonnée puis tuée ; une machine au bord du blocage
+      # perd son simulateur, pour que le journal parte quand même.
+      - name: Garde
         run: |
-          xcrun simctl install "$UDID" "$(ls -d "$RUNNER_TEMP"/Products/*/Overlearn.app)"
-          pid="$(xcrun simctl launch "$UDID" fr.overlearn.famille \
-            -AppleLanguages '(fr)' -AppleLocale fr_FR -OLFakeBackend 1 | sed 's/.*: //')"
-          for _ in $(seq 1 10); do
-            echo "$(date -u +%H:%M:%S) $(ps -o rss=,%cpu=,time= -p "$pid" || echo MORT)"
-            sleep 3
-          done | tee "$RUNNER_TEMP/captures/app-seule.log"
-          xcrun simctl io "$UDID" screenshot "$RUNNER_TEMP/captures/app-seule.png"
-          xcrun simctl terminate "$UDID" fr.overlearn.famille
+          cat > "$RUNNER_TEMP/garde.sh" <<'S'
+          D="$RUNNER_TEMP/captures"; chaud=0; rouge=0
+          while :; do
+            niveau=$(sysctl -n kern.memorystatus_level)
+            set -- $(ps -Aceo pid,rss,%cpu,comm | awk '$4=="Overlearn" {print $1, $2, int($3)}')
+            t=$(grep -aoE "Test Case '[^']*' started" "$D"/parite*.log 2>/dev/null | tail -1 | grep -oE 'test[A-Za-z]+')
+            echo "$(date -u +%H:%M:%S) memoire_libre=${niveau}% app_pid=${1:--} app_ko=${2:-0} app_cpu=${3:-0} $t"
+            if [ "${3:-0}" -gt 85 ]; then chaud=$((chaud+1)); else chaud=0; fi
+            if [ -n "${1:-}" ] && { [ "$chaud" -ge 10 ] || [ "$2" -gt 900000 ]; }; then
+              echo "EMBALLEMENT pendant $t"
+              sample "$1" 2 -file "$D/emballement-$t.txt" > /dev/null 2>&1 & s=$!
+              sleep 8; kill -9 $s "$1" 2>/dev/null; chaud=0
+            fi
+            if [ "$niveau" -lt 6 ]; then rouge=$((rouge+1)); else rouge=0; fi
+            if [ "$rouge" -ge 5 ]; then
+              echo "MACHINE AU BORD pendant $t"; ps -Aceo rss,%cpu,comm -m | head -25
+              pkill -9 -x xcodebuild; pkill -9 -f launchd_sim; rouge=0
+            fi
+            sleep 2
+          done
+          S
+          nohup sudo -E nice -n -20 bash "$RUNNER_TEMP/garde.sh" > "$RUNNER_TEMP/captures/garde.log" 2>&1 &
+          sudo renice -n -20 -p $(pgrep Runner) || true
+      # Dans l'ordre des soupçons, un lot à la fois, publié à chaque fois.
+      - name: Lot 1, espace enfant
+        run: >-
+          bash .github/parcours-ios.sh jouer parite-1 170
+          -only-testing:OverlearnUITests/PariteUITests/testLaBarreDOngletsMeneAuxQuatrePages
+          -only-testing:OverlearnUITests/PariteUITests/testLesTaillesDeTexteOntUnNom
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with: { name: diag-1, path: '${{ runner.temp }}/captures', retention-days: 1 }
-      - name: Toute la classe PariteUITests
+      - name: Lot 2, sans compte
         if: ${{ !cancelled() }}
-        run: bash .github/parcours-ios.sh jouer parite 400 -only-testing:OverlearnUITests/PariteUITests
+        run: >-
+          bash .github/parcours-ios.sh jouer parite-2 150
+          -only-testing:OverlearnUITests/PariteUITests/testLInscriptionFermeeProposeLaDemo
+          -only-testing:OverlearnUITests/PariteUITests/testLesTextesLegauxSeLisentSansCompte
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with: { name: diag-2, path: '${{ runner.temp }}/captures', retention-days: 1 }
+      - name: Lot 3, espace parent
+        if: ${{ !cancelled() }}
+        run: >-
+          bash .github/parcours-ios.sh jouer parite-3 150
+          -only-testing:OverlearnUITests/PariteUITests/testLaProgressionDetailleeDUnEnfant
+          -only-testing:OverlearnUITests/PariteUITests/testLesMessagesSeLisentEtSeMarquentLus
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with: { name: diag-3, path: '${{ runner.temp }}/captures', retention-days: 1 }
