@@ -26,16 +26,13 @@ on:
         type: choice
         required: true
         default: a2
-        # `l` et `m` N'EXISTENT PAS SUR `main` : le script ne les connaît que
-        # sur les branches de #82 (lot L, l'illustration dans le lecteur) et
-        # #81 (lot M, l'avatar sur les cartes). Pour ces deux-là, il faut
-        # dispatcher ce workflow AVEC LA RÉF DE LA BRANCHE — qui doit donc
-        # porter ce fichier, c'est-à-dire avoir été rebasée sur `main`.
+        # `parite` photographie les écrans qui alignent l'application sur le
+        # site : connexion, démonstration, onglets, suivi et messages.
         # `a7-store` N'EST PAS UN LOT DE RECETTE : c'est la VITRINE du magasin.
         # Il emprunte le même parcours et photographie cinq écrans sous les
         # noms de leurs jumelles d'iOS, puis l'étape « Rendre les captures
         # acceptables par Google » leur retire leur canal alpha.
-        options: [a2, a3a, a3b, a4, a5, a6, a7-store, c1, l, m]
+        options: [a2, a3a, a3b, a4, a5, a6, a7-store, c1, l, m, parite]
       trace:
         description: "Tracer où le script frappe (journal seulement, jamais dans l'artefact)"
         type: boolean

@@ -615,15 +615,44 @@ defiler_vers_le_bas() {
 # de l'écran : un texte long — une licence fait quatre pages — cache tout ce
 # qui le suit. Cette fonction descend jusqu'à ce que l'élément paraisse, pour
 # qu'une recette puisse VÉRIFIER une présence sans la confondre avec un geste.
+#
+# Le second argument est le NOMBRE DE GESTES accordés (douze par défaut). Il
+# dépend de ce qu'il faut traverser, pas de l'élément cherché : douze tiers
+# d'écran font quatre pages, soit exactement UNE licence.
 faire_apparaitre() {
-  local essai
+  local essai=0 gestes="${2:-12}"
   if centre_de "$1" >/dev/null 2>&1; then return 0; fi
-  for essai in 1 2 3 4 5 6 7 8 9 10 11 12; do
+  while [ "$essai" -lt "$gestes" ]; do
+    essai=$(( essai + 1 ))
     defiler_vers_le_bas
     sleep 1
-    if centre_de "$1" >/dev/null 2>&1; then return 0; fi
+    # Un vidage suffit ici : `centre_de` attend dix secondes un élément absent,
+    # ce qui n'a de sens que pour un écran qui charge, pas pour une descente.
+    if [ -n "$(bornes_de "$1")" ]; then return 0; fi
   done
   return 1
+}
+
+# LES ÉCRANS DE LA PARITÉ AVEC LE SITE (lot `parite`), un par appel : ouvrir,
+# vérifier, photographier, revenir. Un écran manqué est NOTÉ et n'arrête pas le
+# parcours — les suivants valent d'être vus —, mais il fait échouer la fin.
+parite_echecs=0
+parite_ecran() {
+  local bouton="$1" ecran="$2" nom="$3"
+  [ "$lot" = parite ] || return 0
+  if taper_sur "$bouton" && centre_de "$ecran" >/dev/null; then
+    capturer_les_deux "$nom"
+  else
+    parite_echecs=$(( parite_echecs + 1 ))
+    capturer "$lot-echec-$nom"
+    echo "PARITÉ : « $ecran » ne s'ouvre pas par « $bouton »." >&2
+  fi
+}
+
+parite_retour() {
+  [ "$lot" = parite ] || return 0
+  adb shell input keyevent 4 >/dev/null
+  sleep 2
 }
 
 taper_sur() {
@@ -1920,6 +1949,7 @@ echo 'Compilation…'
 (
   cd "$racine/apps/android"
   OVERLEARN_SUPABASE_URL="$hote" \
+    OVERLEARN_WEB_URL="$(sed -n 's/.*"url_web": *"\([^"]*\)".*/\1/p' "$racine/.github/cibles.json" | head -1)" \
     OVERLEARN_SUPABASE_PUBLISHABLE_KEY="$cle_publiable" \
     ./gradlew :app:installDebug --console=plain -q
 )
@@ -1947,6 +1977,17 @@ sleep 3
 
 echo 'Écran de connexion…'
 capturer_du_lot a2 'connexion'
+if [ "$lot" = parite ]; then capturer_les_deux 'connexion'; fi
+# Rien n'est ENVOYÉ depuis ces écrans : ni courriel, ni compte.
+parite_ecran 'connexion.oublie' 'acces.oublie' 'mot-de-passe-oublie'
+parite_retour
+if [ "$lot" = parite ] && centre_de 'connexion.inscription' >/dev/null 2>&1; then
+  parite_ecran 'connexion.inscription' 'acces.inscription' 'inscription'
+  parite_retour
+else
+  parite_ecran 'connexion.demo' 'demo' 'demonstration'
+  parite_retour
+fi
 
 # LA CONNEXION, EN UNE FONCTION : le parcours s'y reprend à deux fois (voir
 # « Reconnexion » plus bas).
@@ -2094,6 +2135,17 @@ capturer_du_lot a3a 'accueil-enfant'
 # A6 : « Reprendre » est passée ici, et la barre d'état suit le thème.
 capturer_du_lot a6 'accueil-enfant'
 capturer_du_lot a7-store 'fiche-2-accueil-enfant'
+
+if [ "$lot" = parite ]; then
+  capturer_les_deux 'accueil-enfant'
+  parite_ecran 'enfant.onglet.exercices' 'enfant.choix' 'onglet-exercices'
+  parite_ecran 'enfant.onglet.cours' 'cours' 'onglet-cours'
+  parite_ecran 'enfant.onglet.progres' 'progres' 'onglet-progres'
+  taper_sur 'enfant.onglet.accueil'
+  parite_ecran 'enfant.confort.ouvrir' 'enfant.confort' 'confort-tailles'
+  taper_sur 'enfant.onglet.accueil'
+  centre_de 'enfant.accueil' >/dev/null
+fi
 
 # C1 : les réglages de l'enfant (A10), avant tout le reste — ils sont sur
 # l'accueil, et ils touchent à la taille du texte de tout ce qui suit.
@@ -2948,6 +3000,16 @@ echo '  espace parent ouvert.'
 echo 'Espace parent…'
 capturer_du_lot a2 'espace-parent'
 
+if [ "$lot" = parite ]; then
+  capturer_les_deux 'espace-parent'
+  bouton_des_progres="$(vidage |
+    sed -n 's/.*resource-id="\(parent\.progres\.ouvrir\.[^"]*\)".*/\1/p' | head -1)"
+  parite_ecran "${bouton_des_progres:-parent.progres.ouvrir}" 'parent.progres' 'progression-enfant'
+  parite_retour
+  parite_ecran 'parent.messages.ouvrir' 'parent.messages' 'messages'
+  parite_retour
+fi
+
 # C1 : les vides nommés (A11), provoqués par un second profil sans contenu.
 if [ "$lot" = c1 ]; then
   c1_les_vides_nommes || exit 1
@@ -3060,6 +3122,8 @@ if ! centre_de 'parent.reglages' >/dev/null; then
   exit 1
 fi
 capturer_du_lot a2 'reglages'
+parite_ecran 'parent.motDePasse.ouvrir' 'parent.motDePasse' 'changer-mot-de-passe'
+parite_retour
 
 # LES LICENCES DES POLICES, DANS L'APPLICATION (lot A4).
 #
@@ -3085,7 +3149,9 @@ capturer_du_lot a4 'licences'
 # les suivantes sont hors de l'écran. On descend jusqu'à chacune — c'est
 # exactement le geste qu'un parent ferait pour les lire.
 for famille in lexend atkinsonhyperlegible opendyslexic; do
-  if ! faire_apparaitre "parent.licence.$famille"; then
+  # Quarante gestes : chaque licence fait quatre pages, et la recette
+  # s'arrêtait à la troisième faute d'être descendue assez bas.
+  if ! faire_apparaitre "parent.licence.$famille" 40; then
     capturer "$lot-echec-licence-$famille"
     echo "L'écran des licences n'affiche pas le texte de « $famille »." >&2
     exit 1
@@ -3215,6 +3281,11 @@ echo '  le serveur ne connaît plus ce compte : cascade confirmée.'
 adb shell am force-stop "$paquet" >/dev/null 2>&1 || true
 
 comparer_les_empreintes || exit 1
+
+if [ "$parite_echecs" -gt 0 ]; then
+  echo "PARITÉ : $parite_echecs écran(s) ne se sont pas ouverts." >&2
+  exit 1
+fi
 
 echo ''
 if [ "${serie_vue:-non}" != "oui" ]; then
