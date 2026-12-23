@@ -106,7 +106,7 @@ private fun LesQuatreChiffres(chiffres: ChiffresDeLEnfant, locale: OverlearnLoca
     ).forEach { (cle, valeur) ->
         Bloc(etiquette = EtiquettesParent.chiffre(cle)) {
             Text(text = texte(cle), style = MaterialTheme.typography.labelLarge)
-            Text(text = valeur, style = MaterialTheme.typography.displaySmall)
+            Text(text = valeur, style = MaterialTheme.typography.displayMedium)
         }
     }
 }
