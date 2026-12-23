@@ -2,11 +2,12 @@
 #
 # LES PARCOURS D'INTERFACE iOS SUR UN MAC DE GITHUB, sans le noyer.
 #
-# Relevé du 2026-12-23 (PR 120) : le Mac standard a 7 Go de mémoire et AUCUN
-# swap. Au premier démarrage, le simulateur iOS 27 y lance ses widgets, ses
-# fonds d'écran et Siri : 65 Mo libres et une charge de 640, alors que
-# l'application, elle, est au repos. La machine finit par se figer, et plus
-# rien ne répond — ni la limite de l'étape, ni l'envoi du journal.
+# Relevé du 2026-12-23 (PR 120) : un Mac standard a 7 Go de mémoire et AUCUN
+# swap. Au premier démarrage, le simulateur y lance ses widgets, ses fonds
+# d'écran et Siri. Sur l'image `xcode-27` (iOS 27), la machine entière se fige,
+# même avec l'application de `main` seule à l'écran ; sur `macos-26` (iOS 26),
+# les mêmes parcours passent. D'où l'image choisie dans `ci.yml`, et l'arrêt
+# forcé ci-dessous : une machine figée n'applique plus aucune limite.
 #
 #   parcours-ios.sh demarrer                       allège, puis démarre l'iPhone
 #   parcours-ios.sh jouer NOM SECONDES OPTIONS…    joue des tests, arrêt forcé
@@ -51,7 +52,7 @@ demarrer() {
 
   local udid
   udid="$(xcrun simctl list devices available -j |
-    jq -r --arg ios "${OL_IOS:-iOS-27-0}" '.devices | to_entries[]
+    jq -r --arg ios "iOS-26" '.devices | to_entries[]
       | select(.key | contains($ios)) | .value[]
       | select(.name == "iPhone 17") | .udid' | tail -1)"
   [ -n "$udid" ] || { xcrun simctl list devices available; exit 1; }
