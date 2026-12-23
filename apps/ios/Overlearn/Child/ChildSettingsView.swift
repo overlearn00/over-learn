@@ -56,7 +56,8 @@ struct ChildSettingsView: View {
                 key: reading?.errorKey, tone: .error, translator: translator, scheme: scheme,
                 identifier: "message-erreur")
 
-            ThemePickerView(translations: translations)
+            ThemePickerView(
+                translations: translations, title: translator("child.settings.theme"))
 
             if let reading {
                 ComfortPanel(
