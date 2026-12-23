@@ -7,7 +7,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(7);
+select plan(8);
 
 insert into auth.users (
   instance_id, id, aud, role, email, encrypted_password, created_at, updated_at,
@@ -56,9 +56,15 @@ select is(
 -- passent par le même chemin et doivent passer aussi.
 select lives_ok(
   $$update public.parents
-       set display_name = 'Famille Test', locale = 'fr'
+       set display_name = 'Famille Test', locale = 'en'
      where id = auth.uid()$$,
   'Le parent enregistre son nom affiché et sa langue'
+);
+
+select is(
+  (select display_name || ' / ' || locale from public.parents where id = auth.uid()),
+  'Famille Test / en',
+  'Et ces deux réglages sont bien enregistrés'
 );
 
 -- La RLS filtre : aucune erreur, mais aucune ligne touchée.
