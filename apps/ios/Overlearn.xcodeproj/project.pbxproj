@@ -13,6 +13,7 @@
 		041354AE336D7BE4D4E71D29 /* PracticeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83934AD7696A380D5212A6C0 /* PracticeView.swift */; };
 		05A49C54DE3AF0A98201EAF2 /* ChildProgressDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C29F5C749A4D04DC63CE0E30 /* ChildProgressDetailView.swift */; };
 		0EFF902730E062978A3A031B /* ChildPickerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E3858639039FA67FA0D0D53 /* ChildPickerView.swift */; };
+		11ED9036DFD228701F289A89 /* ChildTabBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED29462F659B77C09981D4CF /* ChildTabBar.swift */; };
 		1E929CE696989980DB1774F4 /* PinGateView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CFA9ED2DA79AFCDEB7AE40F5 /* PinGateView.swift */; };
 		3209DBB02CE4DB326C27B95C /* SignInView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00EC1AFEBA9AC13B3656D0BB /* SignInView.swift */; };
 		32B8B6FB2EEB36FCC72E32A9 /* SettingsViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6694A875B85B1751704BF75D /* SettingsViews.swift */; };
@@ -112,6 +113,7 @@
 		DDF050E3D9F52A24953715C3 /* SpeechReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeechReader.swift; sourceTree = "<group>"; };
 		E5B2EF3C1D720B42367830CF /* OverlearnUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = OverlearnUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		E7D2C60F9467B6996D9CF5A3 /* SignInUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignInUITests.swift; sourceTree = "<group>"; };
+		ED29462F659B77C09981D4CF /* ChildTabBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChildTabBar.swift; sourceTree = "<group>"; };
 		F84DA40D56C25CAAEDBC9B24 /* DemoVideo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DemoVideo.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -138,6 +140,7 @@
 				3F2B8DDA766E13D868DE6150 /* ChildHomeView.swift */,
 				4337AD637CFE462E2E7CFC37 /* ChildProgressView.swift */,
 				BBFF016130C1BB5ED6A8748D /* ChildSettingsView.swift */,
+				ED29462F659B77C09981D4CF /* ChildTabBar.swift */,
 				BA5E364C09C4DBB2E49F244D /* ComfortPanel.swift */,
 				8422049B85E4BDDD8D9D2852 /* CoursesView.swift */,
 				8C5F46FBE60DE9265ED08D1F /* PracticeChooserView.swift */,
@@ -358,6 +361,7 @@
 				05A49C54DE3AF0A98201EAF2 /* ChildProgressDetailView.swift in Sources */,
 				9EC92339C4AD4DCADFA6B358 /* ChildProgressView.swift in Sources */,
 				5870A2F3292EC251D95C30D4 /* ChildSettingsView.swift in Sources */,
+				11ED9036DFD228701F289A89 /* ChildTabBar.swift in Sources */,
 				EF4B4D76D7480407384B9DA8 /* ChildrenViews.swift in Sources */,
 				01277592CCFBB50B9385DF5B /* ComfortPanel.swift in Sources */,
 				8E7E138268F514B0A19FFB5E /* Components.swift in Sources */,

@@ -898,8 +898,8 @@ final class CaptureScreens: XCTestCase {
         waitFor(app, "profil-11111111-1111-1111-1111-111111111111").tap()
         _ = waitFor(app, "ecran-accueil-enfant")
 
-        scrollTo(app, element(app, "bouton-cours"))
-        element(app, "bouton-cours").tap()
+        scrollTo(app, element(app, "onglet-courses"))
+        element(app, "onglet-courses").tap()
 
         // 1 — la bibliothèque : un texte et une leçon, avec leur avancement.
         _ = waitFor(app, "ecran-cours")
@@ -967,8 +967,8 @@ final class CaptureScreens: XCTestCase {
         waitFor(app, "profil-11111111-1111-1111-1111-111111111111").tap()
         _ = waitFor(app, "ecran-accueil-enfant")
 
-        scrollTo(app, element(app, "bouton-cours"))
-        element(app, "bouton-cours").tap()
+        scrollTo(app, element(app, "onglet-courses"))
+        element(app, "onglet-courses").tap()
         _ = waitFor(app, "ecran-cours")
 
         // 1 — UN TEXTE AVEC SON ILLUSTRATION, sous le titre.
@@ -1019,8 +1019,8 @@ final class CaptureScreens: XCTestCase {
         waitFor(app, "profil-11111111-1111-1111-1111-111111111111").tap()
         _ = waitFor(app, "ecran-accueil-enfant")
 
-        scrollTo(app, element(app, "bouton-cours"))
-        element(app, "bouton-cours").tap()
+        scrollTo(app, element(app, "onglet-courses"))
+        element(app, "onglet-courses").tap()
         _ = waitFor(app, "ecran-cours")
 
         // Le message, puis le bouton : l'un sans l'autre ne vaudrait rien.
@@ -1064,8 +1064,8 @@ final class CaptureScreens: XCTestCase {
         shoot("accueil-enfant-recompenses")
 
         // 2 — la progression.
-        scrollTo(app, element(app, "bouton-progres"))
-        element(app, "bouton-progres").tap()
+        scrollTo(app, element(app, "onglet-progress"))
+        element(app, "onglet-progress").tap()
         _ = waitFor(app, "ecran-progres", 20)
         _ = waitFor(app, "matiere-progres-francais", 20)
         shoot("progres")
@@ -1122,8 +1122,8 @@ final class CaptureScreens: XCTestCase {
         waitFor(app, "profil-11111111-1111-1111-1111-111111111111").tap()
         _ = waitFor(app, "ecran-accueil-enfant")
 
-        scrollTo(app, element(app, "bouton-cours"))
-        element(app, "bouton-cours").tap()
+        scrollTo(app, element(app, "onglet-courses"))
+        element(app, "onglet-courses").tap()
         _ = waitFor(app, "ecran-cours", 20)
         element(app, "ressource-au-marche").tap()
         _ = waitFor(app, "ecran-lecture", 20)
@@ -1177,8 +1177,8 @@ final class CaptureScreens: XCTestCase {
         // veut revoir ce qu'il vient de lire.
         element(app, "bouton-retour-accueil").tap()
         _ = waitFor(app, "ecran-accueil-enfant", 20)
-        scrollTo(app, element(app, "bouton-cours"))
-        element(app, "bouton-cours").tap()
+        scrollTo(app, element(app, "onglet-courses"))
+        element(app, "onglet-courses").tap()
         _ = waitFor(app, "ecran-cours", 20)
         element(app, "ressource-au-marche").tap()
         _ = waitFor(app, "ecran-lecture", 20)
@@ -1281,8 +1281,8 @@ final class CaptureScreens: XCTestCase {
         scrollTo(app, element(app, "bouton-retour-accueil"))
         element(app, "bouton-retour-accueil").tap()
         _ = waitFor(app, "ecran-accueil-enfant", 20)
-        scrollTo(app, element(app, "bouton-cours"))
-        element(app, "bouton-cours").tap()
+        scrollTo(app, element(app, "onglet-courses"))
+        element(app, "onglet-courses").tap()
         _ = waitFor(app, "ecran-cours", 20)
         element(app, "ressource-au-marche").tap()
         _ = waitFor(app, "ecran-lecture", 20)

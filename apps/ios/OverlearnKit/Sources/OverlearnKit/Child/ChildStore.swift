@@ -439,6 +439,22 @@ public final class ChildStore {
         await loadHome()
     }
 
+    /// Quitter une série par un onglet : l'écran change tout de suite, et la
+    /// base apprend la fin sans faire attendre l'enfant. Un envoi qui
+    /// échoue ne se dit pas : les réponses, elles, sont déjà enregistrées.
+    public func leaveSeries() {
+        if let series, !series.session.hasEnded {
+            let gateway = self.gateway
+            let id = series.session.id
+            Task { _ = try? await gateway.endSession(id: id) }
+        }
+        stage = nil
+        series = nil
+        questionShownAt = nil
+        infoKey = nil
+        closeChooser()
+    }
+
     // ---------------------------------------------------------------- outils
 
     /// La suite : une question, ou la fin de série avec ses chiffres.
