@@ -1,0 +1,127 @@
+# TEMPORAIRE — retiré avant la fusion. Il répond à une question : qu'est-ce qui
+# fige le coureur Mac pendant les parcours d'interface (PR 120) ?
+name: Diagnostic iOS
+
+on:
+  pull_request:
+    paths: ['.github/workflows/diagnostic-ios.yml']
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: diagnostic-ios
+  cancel-in-progress: true
+
+jobs:
+  diagnostic:
+    runs-on: xcode-27
+    timeout-minutes: 12
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.0.app/Contents/Developer
+      APP: fr.overlearn.famille
+    steps:
+      # Les produits de la dernière compilation verte (f65f858) : rien à recompiler.
+      - uses: actions/download-artifact@v4
+        with:
+          name: produits-ios
+          path: ${{ runner.temp }}/recu
+          run-id: 51382702834
+          github-token: ${{ github.token }}
+
+      - name: Relevé continu et outils
+        run: |
+          mkdir -p "$RUNNER_TEMP/diag"
+          tar -xzf "$RUNNER_TEMP/recu/produits.tgz" -C "$RUNNER_TEMP"
+          cat > "$RUNNER_TEMP/releve.sh" <<'S'
+          while :; do
+            echo "=== $(date -u +%H:%M:%S) $(uptime | sed 's/.*load/load/') | $(sysctl -n vm.swapusage)"
+            vm_stat | awk '/free|active|wired|compressor|Swapouts/ {gsub(/\./,"",$NF); printf "%s=%dMo ", $0 ~ /compressor/ ? "compr" : $2, $NF*16384/1048576} END {print ""}'
+            echo "-- mem"; ps -Aceo rss,%cpu,pid,comm -m | sed -n 2,6p
+            echo "-- cpu"; ps -Aceo %cpu,rss,pid,comm -r | sed -n 2,6p
+            sleep 5
+          done
+          S
+          # `borne N commande…` : tue la commande au bout de N secondes, pour de vrai.
+          cat > "$RUNNER_TEMP/borne" <<'S'
+          #!/bin/bash
+          n=$1; shift
+          "$@" & p=$!
+          ( sleep "$n"; kill -9 $p 2>/dev/null && echo "TUÉ après ${n}s : $1 $2 $3" ) & g=$!
+          wait $p; r=$?
+          pkill -P $g 2>/dev/null; kill $g 2>/dev/null
+          exit $r
+          S
+          chmod +x "$RUNNER_TEMP/borne"
+          sysctl -n hw.memsize hw.ncpu; df -h /
+          nohup bash "$RUNNER_TEMP/releve.sh" > "$RUNNER_TEMP/diag/releve.log" 2>&1 &
+
+      - name: Démarrage du simulateur
+        run: |
+          udid="$(xcrun simctl list devices available -j |
+            jq -r '.devices["com.apple.CoreSimulator.SimRuntime.iOS-27-0"][]
+              | select(.name == "iPhone 17") | .udid' | head -1)"
+          echo "UDID=$udid" >> "$GITHUB_ENV"
+          "$RUNNER_TEMP/borne" 180 xcrun simctl bootstatus "$udid" -b
+          tail -40 "$RUNNER_TEMP/diag/releve.log"
+
+      - name: L'application seule, sans XCTest, 60 secondes
+        if: ${{ !cancelled() }}
+        run: |
+          B="$RUNNER_TEMP/borne"; D="$RUNNER_TEMP/diag"
+          "$B" 60 xcrun simctl install "$UDID" "$(ls -d "$RUNNER_TEMP"/Products/*/Overlearn.app)"
+          "$B" 30 xcrun simctl launch "$UDID" "$APP" \
+            -AppleLanguages '(fr)' -AppleLocale fr_FR -OLFakeBackend 1 | tee "$D/lancement.txt"
+          pid="$(sed 's/.*: //' "$D/lancement.txt")"
+          for i in $(seq 1 20); do
+            echo "$(date -u +%H:%M:%S) $(ps -o rss=,%cpu=,time= -p "$pid" || echo MORT)" | tee -a "$D/app.log"
+            [ "$i" = 5 ] && "$B" 15 xcrun simctl io "$UDID" screenshot "$D/app-15s.png"
+            sleep 3
+          done
+          "$B" 20 sample "$pid" 3 -file "$D/app.sample.txt" > /dev/null 2>&1 || true
+          "$B" 15 xcrun simctl io "$UDID" screenshot "$D/app-60s.png" || true
+          "$B" 15 xcrun simctl terminate "$UDID" "$APP" || true
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with: { name: diag-1, path: '${{ runner.temp }}/diag', retention-days: 1 }
+
+      - name: Un test d'avant la PR (SignInUITests)
+        if: ${{ !cancelled() }}
+        env: { TEST: SignInUITests/testLaCibleTactileDesBoutonsAtteint44Points, NOM: connexion }
+        run: &epreuve |
+          B="$RUNNER_TEMP/borne"; D="$RUNNER_TEMP/diag"
+          NSUnbufferedIO=YES xcodebuild test-without-building \
+            -xctestrun "$(ls "$RUNNER_TEMP"/Products/*.xctestrun)" \
+            -destination "platform=iOS Simulator,id=$UDID" \
+            -resultBundlePath "$RUNNER_TEMP/$NOM.xcresult" \
+            -parallel-testing-enabled NO \
+            -only-testing:"OverlearnUITests/$TEST" > "$D/$NOM.log" 2>&1 &
+          x=$!
+          for i in $(seq 1 120); do kill -0 $x 2>/dev/null || break; sleep 1; done
+          if kill -0 $x 2>/dev/null; then
+            echo "FIGÉ après 120 s"
+            "$B" 15 xcrun simctl io "$UDID" screenshot "$D/$NOM-fige.png" || true
+            for n in Overlearn OverlearnUITests-Runner xcodebuild; do
+              p="$(pgrep -x "$n" | head -1)"
+              [ -n "$p" ] && { "$B" 15 sample "$p" 2 -file "$D/$NOM-$n.sample.txt" > /dev/null 2>&1 || true; }
+            done
+            kill -9 $x
+          else
+            wait $x; echo "xcodebuild rend $? après $i s"
+          fi
+          tail -c 6000 "$D/$NOM.log"; echo; tail -30 "$D/releve.log"
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with: { name: diag-2, path: '${{ runner.temp }}/diag', retention-days: 1 }
+
+      - name: Un test de la PR (PariteUITests)
+        if: ${{ !cancelled() }}
+        env: { TEST: PariteUITests/testUnEnfantSansAvatarAUnVisage, NOM: parite }
+        run: *epreuve
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with: { name: diag-3, path: '${{ runner.temp }}/diag', retention-days: 1 }
