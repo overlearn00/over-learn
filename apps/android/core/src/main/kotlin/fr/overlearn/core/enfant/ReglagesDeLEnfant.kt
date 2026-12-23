@@ -1,5 +1,7 @@
 package fr.overlearn.core.enfant
 
+import kotlin.math.abs
+
 /**
  * L'ÉCRAN DE RÉGLAGES DE L'ENFANT, DÉCRIT ICI ET DESSINÉ AILLEURS (lot A10).
  *
@@ -143,4 +145,25 @@ public fun metriquesDeLecture(
         interligne = taille * confort.interligne,
         lettres = confort.lettres,
     )
+}
+
+/**
+ * LES QUATRE TAILLES, PAR LEUR NOM. « A+ » dit comment changer ; le nom dit où
+ * l'on en est. Les valeurs sont celles de [ConfortDeLecture.TAILLES], dans le
+ * même ordre : aucune n'est réécrite ici.
+ */
+public enum class TailleNommee(public val code: String, public val cle: String) {
+    PETITE("small", "reading.size.small"),
+    MOYENNE("medium", "reading.size.medium"),
+    GRANDE("large", "reading.size.large"),
+    TRES_GRANDE("xlarge", "reading.size.xlarge"),
+    ;
+
+    public val valeur: Double get() = ConfortDeLecture.TAILLES[ordinal]
+
+    public companion object {
+        /** La plus proche : une valeur intermédiaire venue de la base a un nom aussi. */
+        public fun depuis(taille: Double): TailleNommee =
+            entries.minBy { abs(it.valeur - taille) }
+    }
 }

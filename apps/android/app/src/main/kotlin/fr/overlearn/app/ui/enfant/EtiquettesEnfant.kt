@@ -2,7 +2,9 @@ package fr.overlearn.app.ui.enfant
 
 import fr.overlearn.app.donnees.ModeDeTheme
 import fr.overlearn.core.enfant.CranDeConfort
+import fr.overlearn.core.enfant.OngletEnfant
 import fr.overlearn.core.enfant.PoliceDeLecture
+import fr.overlearn.core.enfant.TailleNommee
 
 /**
  * LES NOMS QUE LA RECETTE CHERCHE À L'ÉCRAN.
@@ -133,6 +135,21 @@ public object EtiquettesEnfant {
     public const val LECTURE_RETOUR_AUX_QUESTIONS: String = "lecture.retourAuxQuestions"
 
     /**
+     * L'ILLUSTRATION, ET SON ATTENTE, PORTENT CHACUNE UNE ÉTIQUETTE (L).
+     *
+     * Deux étiquettes et non une, parce que la recette doit pouvoir distinguer
+     * « l'image est là » de « l'image arrive » SANS lire une capture : c'est
+     * précisément la confusion qui a laissé passer une roue de chargement pour
+     * une preuve, le 2026-12-09.
+     *
+     * L'ABSENCE N'A PAS D'ÉTIQUETTE, et c'est voulu : pas d'illustration et
+     * échec de chargement se rendent de la même façon — rien. Une étiquette
+     * posée sur le vide serait un cadre invisible, donc une place réservée.
+     */
+    public const val LECTURE_ILLUSTRATION: String = "lecture.illustration"
+    public const val LECTURE_ILLUSTRATION_ATTENTE: String = "lecture.illustration.attente"
+
+    /**
      * LA COUPURE DE PARAGRAPHE PORTE UNE ÉTIQUETTE, et c'est volontaire : le
      * défaut relevé en recette iOS (« longtemps.Au rayon ») ne se voit pas dans
      * un test qui ne lit que du texte. Un test instrumenté compte ces
@@ -198,6 +215,11 @@ public object EtiquettesEnfant {
      * hauteur du nœud grandit quand l'interligne grandit. Sans étiquette, cela
      * ne se vérifierait qu'à l'œil, sur deux captures.
      */
+    public fun confortTaille(taille: TailleNommee): String =
+        "enfant.confort.taille.${taille.code}"
+    public const val CHANGER_D_ENFANT: String = "enfant.changer"
+    public const val ONGLETS: String = "enfant.onglets"
+    public fun onglet(onglet: OngletEnfant): String = "enfant.onglet.${onglet.code}"
     public const val CONFORT_APERCU: String = "enfant.confort.apercu"
 
     public const val CONFORT_VOIX: String = "enfant.confort.voix"

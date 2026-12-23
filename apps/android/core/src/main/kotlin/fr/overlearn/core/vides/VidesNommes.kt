@@ -191,6 +191,22 @@ public enum class VideNomme(
         famille = FamilleDeVide.RIEN_A_METTRE_ENCORE,
         fichier = "apps/android/app/src/main/kotlin/fr/overlearn/app/ui/parent/EnfantsEcrans.kt",
     ),
+
+    /** LA PROGRESSION D'UN ENFANT, vue par le parent, avant le premier exercice. */
+    PROGRES_DU_PARENT(
+        cleDuTitre = "progress.parent.empty.title",
+        cleDuTexte = "progress.parent.empty",
+        famille = FamilleDeVide.PAS_ENCORE_COMMENCE,
+        fichier = "apps/android/app/src/main/kotlin/fr/overlearn/app/ui/parent/ProgresDeLEnfantEcran.kt",
+    ),
+
+    /** LES MESSAGES AU PARENT : aucun n'est encore parti. */
+    MESSAGES_DU_PARENT(
+        cleDuTitre = "notifications.empty.title",
+        cleDuTexte = "notifications.empty",
+        famille = FamilleDeVide.RIEN_A_METTRE_ENCORE,
+        fichier = "apps/android/app/src/main/kotlin/fr/overlearn/app/ui/parent/MessagesEcran.kt",
+    ),
     ;
 
     public companion object {

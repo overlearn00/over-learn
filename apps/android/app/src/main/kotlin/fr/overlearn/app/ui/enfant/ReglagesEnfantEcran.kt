@@ -71,6 +71,7 @@ public fun ReglagesEnfantEcran(
     onEcouter: () -> Unit,
     onArreterLaVoix: () -> Unit,
     onFermer: () -> Unit,
+    onTaille: (Double) -> Unit = {},
 ) {
     CadreDEcran(
         titre = texte("child.settings.title"),
@@ -115,7 +116,12 @@ public fun ReglagesEnfantEcran(
           sont les mêmes rangées (`PanneauDeConfort.kt`) et la même liste
           (`CranDeConfort`, dans `:core`).
         */
-        ColumnCransDeConfort(voixDisponible = voix.disponible, onCran = onCran)
+        ColumnCransDeConfort(
+            voixDisponible = voix.disponible,
+            onCran = onCran,
+            taille = confort.taille,
+            onTaille = onTaille,
+        )
 
         /*
           LES TROIS POLICES, ET NON LA SEULE BASCULE « DYS ».

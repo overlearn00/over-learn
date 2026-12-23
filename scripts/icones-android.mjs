@@ -43,6 +43,12 @@ const licences = path.join(racine, 'apps/android/app/src/main/res/raw');
  */
 const ICONES = ['sprout', 'target', 'compass', 'flame', 'book', 'medal', 'award'];
 
+/**
+ * LES QUATRE ONGLETS DU MODE ENFANT — les icônes du registre web
+ * (`components/icon.tsx`). Préfixe à part : ce ne sont pas des badges.
+ */
+const ICONES_DE_NAVIGATION = ['house', 'list-checks', 'book-open', 'trending-up'];
+
 /** Le paquet lucide installé, quelle que soit la version résolue par pnpm. */
 function dossierLucide() {
   const pnpm = path.join(racine, 'node_modules/.pnpm');
@@ -139,12 +145,17 @@ function copierLaLicence() {
 const dessinees = [];
 mkdirSync(destination, { recursive: true });
 
-for (const nom of ICONES) {
+const aDessiner = [
+  ...ICONES.map((nom) => ['ic_badge_', nom]),
+  ...ICONES_DE_NAVIGATION.map((nom) => ['ic_nav_', nom]),
+];
+
+for (const [prefixe, nom] of aDessiner) {
   const traces = await chemins(nom);
   // `[a-z0-9_]` : la contrainte des noms de ressources Android, et la raison du
-  // préfixe `ic_badge_` — un nom de ressource ne peut pas commencer par un
+  // préfixe — un nom de ressource ne peut pas commencer par un
   // chiffre et ne supporte pas le tiret.
-  const fichier = `ic_badge_${nom.replace(/-/g, '_')}.xml`;
+  const fichier = `${prefixe}${nom.replace(/-/g, '_')}.xml`;
   writeFileSync(path.join(destination, fichier), vectorDrawable(nom, traces));
   dessinees.push(`${fichier} (${traces.length} tracé${traces.length > 1 ? 's' : ''})`);
 }

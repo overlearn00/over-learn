@@ -1,5 +1,10 @@
 package fr.overlearn.app.ui.enfant
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
+import fr.overlearn.core.enfant.OngletEnfant
 import android.app.Activity
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
@@ -60,6 +65,8 @@ public fun ModeEnfantComplet(
     theme: ModeDeTheme,
     onTheme: (ModeDeTheme) -> Unit,
     onSortie: () -> Unit,
+    /** « Changer d'enfant » : retour à « Qui joue ? », sans code. */
+    onChangerDEnfant: (() -> Unit)? = null,
 ) {
     val passerelle = conteneur.passerelleEnfant
     if (passerelle == null) {
@@ -259,116 +266,150 @@ public fun ModeEnfantComplet(
         }
     }
 
-    when (surface) {
-        SurfaceEnfant.AIDE -> AideEcran(onFermer = { aideOuverte = false })
+    /*
+      CHANGER D'ONGLET REFERME TOUT CE QUI ÉTAIT OUVERT, série comprise : une
+      série laissée derrière compterait encore le temps passé. C'est le même
+      état que le retour à l'accueil, puis la destination par-dessus.
+    */
+    val allerA: (OngletEnfant) -> Unit = { onglet ->
+        aideOuverte = false
+        serieOuverte = false
+        idDeLaSerie = null
+        slugARelire = null
+        idDeLaRessource = null
+        badgesOuverts = false
+        avatarOuvert = false
+        confortOuvert = false
+        coursOuverts = onglet == OngletEnfant.COURS
+        progresOuverts = onglet == OngletEnfant.PROGRES
+        modele.fermerLeChoix()
+        when (onglet) {
+            OngletEnfant.ACCUEIL -> modele.chargerLAccueil()
+            OngletEnfant.EXERCICES -> modele.ouvrirLeChoix()
+            OngletEnfant.COURS, OngletEnfant.PROGRES -> Unit
+        }
+    }
 
-        SurfaceEnfant.COURS,
-        SurfaceEnfant.LECTURE,
-        -> LectureComplete(
-            passerelle = passerelle,
-            idDeLEnfant = enfant.id,
-            locale = OverlearnLocale.resolve(langue),
-            matieres = etat.matieres.map { it.code },
-            nomDeMatiere = etat::nomDeMatiere,
-            idDeLaRessource = idDeLaRessource,
-            onRessource = { id -> idDeLaRessource = id },
-            onFermerLesCours = { coursOuverts = false; idDeLaRessource = null },
-        )
+    Column(modifier = Modifier.fillMaxSize()) {
+        // UN SEUL EMPLACEMENT pour toutes les surfaces : la barre peut
+        // disparaître (relecture) sans démonter la série derrière le texte.
+        Box(modifier = Modifier.weight(1f)) {
+            when (surface) {
+                SurfaceEnfant.AIDE -> AideEcran(onFermer = { aideOuverte = false })
 
-        SurfaceEnfant.CONFORT -> ConfortDeLEnfant(
-            passerelle = passerelle,
-            idDeLEnfant = enfant.id,
-            locale = OverlearnLocale.resolve(langue),
-            theme = theme,
-            onTheme = onTheme,
-            onFermer = { confortOuvert = false },
-        )
+                SurfaceEnfant.COURS,
+                SurfaceEnfant.LECTURE,
+                -> LectureComplete(
+                    passerelle = passerelle,
+                    idDeLEnfant = enfant.id,
+                    locale = OverlearnLocale.resolve(langue),
+                    matieres = etat.matieres.map { it.code },
+                    nomDeMatiere = etat::nomDeMatiere,
+                    idDeLaRessource = idDeLaRessource,
+                    onRessource = { id -> idDeLaRessource = id },
+                    onFermerLesCours = { coursOuverts = false; idDeLaRessource = null },
+                )
 
-        SurfaceEnfant.PROGRES,
-        SurfaceEnfant.BADGES,
-        SurfaceEnfant.AVATAR,
-        -> RecompensesCompletes(
-            passerelle = passerelle,
-            idDeLEnfant = enfant.id,
-            locale = OverlearnLocale.resolve(langue),
-            surface = surface,
-            nomDeMatiere = { code -> etat.nomDeMatiere(code) },
-            onBadges = { badgesOuverts = true },
-            onEntrainement = {
-                progresOuverts = false
-                badgesOuverts = false
-                avatarOuvert = false
-                modele.ouvrirLeChoix()
-            },
-            onFermer = {
-                when {
-                    badgesOuverts -> badgesOuverts = false
-                    else -> {
+                SurfaceEnfant.CONFORT -> ConfortDeLEnfant(
+                    passerelle = passerelle,
+                    idDeLEnfant = enfant.id,
+                    locale = OverlearnLocale.resolve(langue),
+                    theme = theme,
+                    onTheme = onTheme,
+                    onFermer = { confortOuvert = false },
+                )
+
+                SurfaceEnfant.PROGRES,
+                SurfaceEnfant.BADGES,
+                SurfaceEnfant.AVATAR,
+                -> RecompensesCompletes(
+                    passerelle = passerelle,
+                    idDeLEnfant = enfant.id,
+                    locale = OverlearnLocale.resolve(langue),
+                    surface = surface,
+                    nomDeMatiere = { code -> etat.nomDeMatiere(code) },
+                    onBadges = { badgesOuverts = true },
+                    onEntrainement = {
                         progresOuverts = false
+                        badgesOuverts = false
                         avatarOuvert = false
-                        // L'accueil est RELU : un badge vient peut-être d'être
-                        // gagné, et l'avatar peut avoir changé.
-                        modele.chargerLAccueil()
-                    }
-                }
-            },
-        )
+                        modele.ouvrirLeChoix()
+                    },
+                    onFermer = {
+                        when {
+                            badgesOuverts -> badgesOuverts = false
+                            else -> {
+                                progresOuverts = false
+                                avatarOuvert = false
+                                // L'accueil est RELU : un badge vient peut-être d'être
+                                // gagné, et l'avatar peut avoir changé.
+                                modele.chargerLAccueil()
+                            }
+                        }
+                    },
+                )
 
-        /*
-          LA SÉRIE ET LA RELECTURE PARTAGENT UN SEUL APPEL, et ce n'est pas une
-          économie de lignes : c'est la condition pour que la série NE BOUGE
-          PAS pendant qu'on relit.
+                /*
+                  LA SÉRIE ET LA RELECTURE PARTAGENT UN SEUL APPEL, et ce n'est pas une
+                  économie de lignes : c'est la condition pour que la série NE BOUGE
+                  PAS pendant qu'on relit.
 
-          Deux branches auraient fait deux emplacements de composition, donc un
-          `SerieComplete` démonté puis remonté — et avec lui le modèle de série,
-          la question en cours et la réponse cochée. Un seul appel garde le même
-          emplacement : le lecteur se pose DEVANT la série, dedans. C'est
-          exactement ce que font déjà `COURS` et `LECTURE` pour la bibliothèque.
-        */
-        SurfaceEnfant.SERIE,
-        SurfaceEnfant.RELECTURE,
-        -> SerieComplete(
-            passerelle = passerelle,
-            idDeLEnfant = enfant.id,
-            locale = OverlearnLocale.resolve(langue),
-            demarrage = demarrage,
-            idDeLaSerie = idDeLaSerie,
-            onSerieOuverte = { id -> idDeLaSerie = id },
-            onRetourAccueil = fermerLaSerie,
-            slugARelire = slugARelire,
-            onRelire = { slug -> slugARelire = slug },
-            onRetourAuxQuestions = { slugARelire = null },
-        )
+                  Deux branches auraient fait deux emplacements de composition, donc un
+                  `SerieComplete` démonté puis remonté — et avec lui le modèle de série,
+                  la question en cours et la réponse cochée. Un seul appel garde le même
+                  emplacement : le lecteur se pose DEVANT la série, dedans. C'est
+                  exactement ce que font déjà `COURS` et `LECTURE` pour la bibliothèque.
+                */
+                SurfaceEnfant.SERIE,
+                SurfaceEnfant.RELECTURE,
+                -> SerieComplete(
+                    passerelle = passerelle,
+                    idDeLEnfant = enfant.id,
+                    locale = OverlearnLocale.resolve(langue),
+                    demarrage = demarrage,
+                    idDeLaSerie = idDeLaSerie,
+                    onSerieOuverte = { id -> idDeLaSerie = id },
+                    onRetourAccueil = fermerLaSerie,
+                    slugARelire = slugARelire,
+                    onRelire = { slug -> slugARelire = slug },
+                    onRetourAuxQuestions = { slugARelire = null },
+                )
 
-        SurfaceEnfant.CHOIX_DE_MATIERE -> ChoixDeMatiereEcran(
-            etat = etat,
-            onFermer = modele::fermerLeChoix,
-            onCommencer = demanderUneSerie,
-        )
+                SurfaceEnfant.CHOIX_DE_MATIERE -> ChoixDeMatiereEcran(
+                    etat = etat,
+                    onFermer = modele::fermerLeChoix,
+                    onCommencer = demanderUneSerie,
+                )
 
-        SurfaceEnfant.ACCUEIL -> AccueilAvecSesRecompenses(
-            passerelle = passerelle,
-            idDeLEnfant = enfant.id,
-            locale = OverlearnLocale.resolve(langue),
-            prenom = enfant.prenom,
-            niveau = enfant.niveau(langue),
-            etat = etat,
-            onEntrainement = modele::ouvrirLeChoix,
-            onCommencerLaSerie = { matiere -> demanderUneSerie("practice", matiere) },
-            onCours = { coursOuverts = true; idDeLaRessource = null },
-            onProgres = { progresOuverts = true },
-            onBadges = { progresOuverts = true; badgesOuverts = true },
-            onAvatar = { avatarOuvert = true },
-            onConfort = { confortOuvert = true },
-            onAide = { aideOuverte = true },
-            onSortir = { porteDuCode = true },
-            // REPRENDRE OUVRE LE LECTEUR, pas la bibliothèque : la surface des
-            // cours s'ouvre AVEC l'identifiant, et `LectureComplete` retrouve
-            // la ressource dans ce que la base vient de rendre, à la page
-            // qu'elle a gardée. Le retour ramène ensuite à la bibliothèque,
-            // comme pour toute ressource ouverte.
-            onReprendre = { id -> coursOuverts = true; idDeLaRessource = id },
-        )
+                SurfaceEnfant.ACCUEIL -> AccueilAvecSesRecompenses(
+                    passerelle = passerelle,
+                    idDeLEnfant = enfant.id,
+                    locale = OverlearnLocale.resolve(langue),
+                    prenom = enfant.prenom,
+                    niveau = enfant.niveau(langue),
+                    etat = etat,
+                    onEntrainement = modele::ouvrirLeChoix,
+                    onCommencerLaSerie = { matiere -> demanderUneSerie("practice", matiere) },
+                    onCours = { coursOuverts = true; idDeLaRessource = null },
+                    onProgres = { progresOuverts = true },
+                    onBadges = { progresOuverts = true; badgesOuverts = true },
+                    onAvatar = { avatarOuvert = true },
+                    onConfort = { confortOuvert = true },
+                    onAide = { aideOuverte = true },
+                    onSortir = { porteDuCode = true },
+                    onChangerDEnfant = onChangerDEnfant,
+                    // REPRENDRE OUVRE LE LECTEUR, pas la bibliothèque : la surface des
+                    // cours s'ouvre AVEC l'identifiant, et `LectureComplete` retrouve
+                    // la ressource dans ce que la base vient de rendre, à la page
+                    // qu'elle a gardée. Le retour ramène ensuite à la bibliothèque,
+                    // comme pour toute ressource ouverte.
+                    onReprendre = { id -> coursOuverts = true; idDeLaRessource = id },
+                )
+            }
+        }
+        OngletEnfant.depuis(surface)?.let { actif ->
+            BarreDOnglets(actif = actif, onOnglet = allerA)
+        }
     }
 }
 
@@ -529,6 +570,8 @@ private fun PorteDeSortie(
         onReinitialiser = { _, _ -> },
         onSeReconnecter = onAnnuler,
         cleDeContexte = "pin.gate.why.childMode",
+        cleDuRetour = "pin.gate.backToChild",
+        onRetour = onAnnuler,
     )
 }
 
@@ -824,6 +867,7 @@ private fun AccueilAvecSesRecompenses(
     onAide: () -> Unit,
     onSortir: () -> Unit,
     onReprendre: (String) -> Unit,
+    onChangerDEnfant: (() -> Unit)?,
 ) {
     val modele: RecompensesViewModel = viewModel(
         factory = RecompensesViewModel.fabrique(passerelle, idDeLEnfant, locale),
@@ -850,6 +894,7 @@ private fun AccueilAvecSesRecompenses(
         onConfort = onConfort,
         onAide = onAide,
         onSortir = onSortir,
+        onChangerDEnfant = onChangerDEnfant,
     )
 }
 
@@ -921,6 +966,7 @@ private fun ConfortDeLEnfant(
         onTheme = onTheme,
         onCran = modele::regler,
         onPolice = modele::choisirLaPolice,
+        onTaille = modele::choisirLaTaille,
         onMot = { mot -> voix.lireUnMot(mot, etat.confort.vitesse) },
         onEcouter = {
             voix.lireLaPage(exemple, motsDeLecture(exemple), etat.confort.vitesse)

@@ -32,8 +32,10 @@ import fr.overlearn.app.ui.composants.ChampDeTexte
 import fr.overlearn.app.ui.composants.ContenuDeBoite
 import fr.overlearn.app.ui.composants.Encart
 import fr.overlearn.app.ui.composants.LienSecondaire
+import fr.overlearn.app.ui.legal.TexteLegalEcran
 import fr.overlearn.designtokens.OverLearnSize
 import fr.overlearn.designtokens.OverLearnSpace
+import fr.overlearn.core.i18n.OverlearnLocale
 import fr.overlearn.core.parent.ProfilEnfant
 import fr.overlearn.core.parent.RouteParent
 
@@ -58,6 +60,12 @@ private const val CLE_CHANGER_LE_CODE: String = "code"
 private const val CLE_ABONNEMENT: String = "abonnement"
 private const val CLE_SUPPRESSION: String = "suppression"
 private const val CLE_LICENCES: String = "licences"
+private const val CLE_MESSAGES: String = "messages"
+private const val CLE_MOT_DE_PASSE: String = "motDePasse"
+private const val CLE_CODE_OUBLIE: String = "codeOublie"
+
+/** « progres:<id> » : la progression de cet enfant. */
+private const val PREFIXE_PROGRES: String = "progres:"
 
 /**
  * Une clé enregistrée redevient une page, avec la liste d'enfants À JOUR.
@@ -73,8 +81,17 @@ private fun pageDepuisLaCle(cle: String, enfants: List<ProfilEnfant>): PageParen
     CLE_ABONNEMENT -> PageParent.Abonnement
     CLE_SUPPRESSION -> PageParent.Suppression
     CLE_LICENCES -> PageParent.Licences
-    else -> enfants.firstOrNull { it.id == cle }
-        ?.let { PageParent.Modifier(it) }
+    CLE_MESSAGES -> PageParent.Messages
+    CLE_MOT_DE_PASSE -> PageParent.MotDePasse
+    CLE_CODE_OUBLIE -> PageParent.CodeOublie
+    else -> enfants.firstOrNull { it.id == cle.removePrefix(PREFIXE_PROGRES) }
+        ?.let { enfant ->
+            if (cle.startsWith(PREFIXE_PROGRES)) {
+                PageParent.Progres(enfant)
+            } else {
+                PageParent.Modifier(enfant)
+            }
+        }
         ?: PageParent.Liste
 }
 
@@ -87,6 +104,10 @@ private sealed interface PageParent {
     data object Abonnement : PageParent
     data object Suppression : PageParent
     data object Licences : PageParent
+    data class Progres(val enfant: ProfilEnfant) : PageParent
+    data object Messages : PageParent
+    data object MotDePasse : PageParent
+    data object CodeOublie : PageParent
 }
 
 /**
@@ -112,6 +133,10 @@ public fun EspaceParentComplet(
     )
     val etat by modele.etat.collectAsStateWithLifecycle()
     val formulaire by modele.formulaire.collectAsStateWithLifecycle()
+    val modeleDuSuivi: SuiviViewModel = viewModel(
+        factory = SuiviViewModel.fabrique(conteneur.passerelleParent, conteneur.passerelleEnfant),
+    )
+    val suivi by modeleDuSuivi.etat.collectAsStateWithLifecycle()
 
     // LA PILE SURVIT À UNE RECRÉATION D'ACTIVITÉ, ET ELLE A DÛ L'APPRENDRE.
     //
@@ -128,6 +153,9 @@ public fun EspaceParentComplet(
     var clesDePages by rememberSaveable { mutableStateOf(listOf(CLE_LISTE)) }
     val pages = clesDePages.map { pageDepuisLaCle(it, etat.enfants) }
     var aSupprimer by remember { mutableStateOf<ProfilEnfant?>(null) }
+
+    // Cet écran quitte la composition pendant le mode enfant : y revenir relit.
+    LaunchedEffect(Unit) { modele.relireLesEnfants() }
 
     // Les lectures propres à l'espace parent (code, abonnement, langues) ne
     // partent qu'une fois le verrou passé : un enfant devant « Qui joue ? » n'a
@@ -157,6 +185,14 @@ public fun EspaceParentComplet(
                     langue = etat.langue,
                     formulaire = formulaire,
                     onAccepter = modele::accepter,
+                    renouvellement = compte.nombreDEnfants > 0,
+                    lecteur = { type, onRetour ->
+                        TexteLegalEcran(
+                            type = type,
+                            passerelle = conteneur.passerelleVisiteur,
+                            onRetour = onRetour,
+                        )
+                    },
                 )
 
                 RouteParent.CHOISIR_LE_CODE -> CodeParentalEcran(
@@ -185,10 +221,18 @@ public fun EspaceParentComplet(
                     )
                 } else {
                     // Derrière le verrou : ici, et seulement ici, une pile.
+                    fun revenir() {
+                        clesDePages = clesDePages.dropLast(1)
+                        modele.effacerLeFormulaire()
+                    }
+
+                    fun ouvrir(cle: String) {
+                        modele.effacerLeFormulaire()
+                        clesDePages = clesDePages + cle
+                    }
                     BackHandler(enabled = clesDePages.size > 1 || etat.verrouOuvert) {
                         if (clesDePages.size > 1) {
-                            clesDePages = clesDePages.dropLast(1)
-                            modele.effacerLeFormulaire()
+                            revenir()
                         } else {
                             // Quitter l'espace parent REFERME le verrou. Sans
                             // cela, un appareil posé sur la table rouvrirait
@@ -197,17 +241,61 @@ public fun EspaceParentComplet(
                         }
                     }
                     when (val page = pages.last()) {
-                        PageParent.Liste -> EspaceParentEcran(
-                            compte = compte,
-                            enfants = etat.enfants,
-                            langue = etat.langue,
-                            onAjouter = { clesDePages = clesDePages + CLE_AJOUTER },
-                            // La clé d'une page « modifier » EST l'identifiant de l'enfant.
-                            onModifier = { clesDePages = clesDePages + it.id },
-                            onSupprimer = { aSupprimer = it },
-                            onReglages = { clesDePages = clesDePages + CLE_REGLAGES },
-                            onAbonnement = { clesDePages = clesDePages + CLE_ABONNEMENT },
-                        )
+                        PageParent.Liste -> {
+                            // Relus à chaque retour sur la liste : un enfant a
+                            // pu jouer entre deux ouvertures de l'espace parent.
+                            LaunchedEffect(etat.enfants) {
+                                modeleDuSuivi.chargerLesApercus(
+                                    etat.enfants,
+                                    OverlearnLocale.resolve(etat.langue),
+                                )
+                            }
+                            EspaceParentEcran(
+                                compte = compte,
+                                enfants = etat.enfants,
+                                langue = etat.langue,
+                                onAjouter = { clesDePages = clesDePages + CLE_AJOUTER },
+                                // La clé d'une page « modifier » EST l'identifiant de l'enfant.
+                                onModifier = { clesDePages = clesDePages + it.id },
+                                onSupprimer = {
+                                    modele.effacerLeFormulaire()
+                                    aSupprimer = it
+                                },
+                                onReglages = { clesDePages = clesDePages + CLE_REGLAGES },
+                                onAbonnement = { clesDePages = clesDePages + CLE_ABONNEMENT },
+                                apercus = suivi.apercus,
+                                matieres = suivi.matieres,
+                                onProgres = { ouvrir(PREFIXE_PROGRES + it.id) },
+                                onMessages = { ouvrir(CLE_MESSAGES) },
+                                onModeEnfant = modele::refermerLeVerrou,
+                            )
+                        }
+
+                        is PageParent.Progres -> {
+                            LaunchedEffect(page.enfant.id) {
+                                modeleDuSuivi.chargerLesProgres(page.enfant.id)
+                            }
+                            ProgresDeLEnfantEcran(
+                                prenom = page.enfant.prenom,
+                                progres = suivi.progres,
+                                matieres = suivi.matieres,
+                                niveaux = etat.niveaux,
+                                langue = etat.langue,
+                                onRetour = { revenir() },
+                            )
+                        }
+
+                        PageParent.Messages -> {
+                            LaunchedEffect(Unit) { modeleDuSuivi.chargerLesMessages() }
+                            MessagesEcran(
+                                etat = suivi.messages,
+                                enfants = etat.enfants,
+                                langue = etat.langue,
+                                fuseau = compte.timezone,
+                                onToutLire = modeleDuSuivi::toutMarquerCommeLu,
+                                onEnregistrer = modeleDuSuivi::choisirLesMessages,
+                            )
+                        }
 
                         PageParent.Ajouter -> FormulaireEnfant(
                             titre = texte("children.add.title"),
@@ -245,7 +333,30 @@ public fun EspaceParentComplet(
                             onSupprimerLeCompte = { clesDePages = clesDePages + CLE_SUPPRESSION },
                             onLicences = { clesDePages = clesDePages + CLE_LICENCES },
                             onDeconnexion = onSeDeconnecter,
+                            onChangerLeMotDePasse = { ouvrir(CLE_MOT_DE_PASSE) },
+                            onCodeOublie = { ouvrir(CLE_CODE_OUBLIE) },
                         )
+
+                        PageParent.MotDePasse -> MotDePasseEcran(
+                            formulaire = formulaire,
+                            onEnvoyer = { nouveau, confirmation ->
+                                modele.changerLeMotDePasse(nouveau, confirmation) { choisi ->
+                                    conteneur.authentification?.changerLeMotDePasse(choisi)
+                                }
+                            },
+                        )
+
+                        PageParent.CodeOublie -> {
+                            // L'âge de la connexion est relu ici : il a vieilli
+                            // depuis l'ouverture du verrou.
+                            LaunchedEffect(Unit) { modele.chargerLEspaceParent() }
+                            CodeOublieEcran(
+                                code = etat.code,
+                                formulaire = formulaire,
+                                onReinitialiser = modele::reinitialiserLeCode,
+                                onSeReconnecter = onSeDeconnecter,
+                            )
+                        }
 
                         PageParent.Licences -> LicencesEcran()
 
@@ -257,7 +368,11 @@ public fun EspaceParentComplet(
                             },
                         )
 
-                        PageParent.Abonnement -> AbonnementEcran(etat.acces)
+                        PageParent.Abonnement -> AbonnementEcran(
+                            acces = etat.acces,
+                            langue = etat.langue,
+                            fuseau = compte.timezone,
+                        )
 
                         PageParent.Suppression -> SuppressionDuCompteEcran(
                             formulaire = formulaire,
@@ -268,6 +383,7 @@ public fun EspaceParentComplet(
                                     apresSuppression = onSeDeconnecter,
                                 )
                             },
+                            onSeReconnecter = onSeDeconnecter,
                         )
                     }
                 }
@@ -275,15 +391,18 @@ public fun EspaceParentComplet(
         }
     }
 
+    // La boîte ne se ferme qu'une fois le profil supprimé : un code faux doit se
+    // lire DANS la boîte, à côté du champ, et non disparaître avec elle.
+    LaunchedEffect(formulaire.cleDeSucces) {
+        if (formulaire.cleDeSucces == "children.deleted") aSupprimer = null
+    }
+
     aSupprimer?.let { enfant ->
         SuppressionDUnEnfant(
             enfant = enfant,
             formulaire = formulaire,
             onAnnuler = { aSupprimer = null },
-            onSupprimer = { code ->
-                modele.supprimerUnEnfant(enfant.id, code)
-                aSupprimer = null
-            },
+            onSupprimer = { code -> modele.supprimerUnEnfant(enfant.id, code) },
         )
     }
 }
@@ -318,6 +437,12 @@ private fun QuiJoueOuVerrou(
             onOuvrir = modele::ouvrirLeVerrou,
             onReinitialiser = modele::reinitialiserLeCode,
             onSeReconnecter = onSeReconnecter,
+            cleDuPourquoi = "pin.gate.why.time",
+            cleDuRetour = "children.picker.title",
+            onRetour = {
+                verrouDemande = false
+                modele.effacerLeFormulaire()
+            },
         )
     }
 
@@ -358,6 +483,7 @@ private fun SuppressionDUnEnfant(
                     derniereAction = true,
                     etiquetteDeTest = EtiquettesParent.VERROU_CHAMP,
                 )
+                Text(texte("delete.pin.hint"))
                 formulaire.cleDErreur?.let {
                     Encart(texte(it), etiquetteDeTest = EtiquettesParent.ERREUR)
                 }

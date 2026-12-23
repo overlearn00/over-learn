@@ -77,6 +77,13 @@ android {
             "SUPABASE_PUBLISHABLE_KEY",
             "\"${reglage("overlearn.supabasePublishableKey", "OVERLEARN_SUPABASE_PUBLISHABLE_KEY")}\"",
         )
+        // L'adresse du SITE, pour les liens envoyés par courriel. Vide, elle
+        // laisse GoTrue employer l'adresse de son projet.
+        buildConfigField(
+            "String",
+            "WEB_URL",
+            "\"${reglage("overlearn.webUrl", "OVERLEARN_WEB_URL")}\"",
+        )
     }
 
     buildTypes {

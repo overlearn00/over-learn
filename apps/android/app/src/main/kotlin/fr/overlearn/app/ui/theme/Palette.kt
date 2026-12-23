@@ -53,6 +53,13 @@ public class PaletteOverLearn(
      */
     public val pisteFond: Color,
     public val pisteRemplissage: Color,
+    /** La seconde paire de la charte : la matière de rang 2 (`subject.b`). */
+    public val pisteFondAutre: Color,
+    public val pisteRemplissageAutre: Color,
+    /** La barre d'onglets du mode enfant (`nav.*`). */
+    public val navFond: Color,
+    public val navTexte: Color,
+    public val navTexteActif: Color,
     /** La pastille choisie : l'aplat discret de la marque, jamais le corail. */
     public val chipBg: Color,
     public val chipFg: Color,
@@ -62,7 +69,24 @@ public class PaletteOverLearn(
     public val teints: List<Color>,
     public val cheveux: List<Color>,
     public val tenues: Map<String, Triple<Color, Color, Color>>,
-)
+) {
+    /**
+     * LA PISTE D'UNE MATIÈRE, PAR SON RANG ET NON PAR SON CODE : les matières
+     * sont des données qu'Aïda règle, et la quatrième aura une couleur le jour
+     * où elle arrive. Le web (`lib/subject-tone.ts`) et iOS comptent pareil —
+     * modulo trois, et les teintes a et c partagent la même piste dans les
+     * tokens (`subject.a.track`, `subject.c.track`).
+     */
+    public fun pisteDeMatiere(rang: Int): Piste =
+        if (rang.mod(3) == 1) {
+            Piste(pisteFondAutre, pisteRemplissageAutre)
+        } else {
+            Piste(pisteFond, pisteRemplissage)
+        }
+}
+
+/** Le fond d'une piste et ce qui la remplit. */
+public class Piste(public val fond: Color, public val remplissage: Color)
 
 internal val paletteClaire = PaletteOverLearn(
     surfacePage = OverLearnTheme.Light.surfacePage,
@@ -87,6 +111,11 @@ internal val paletteClaire = PaletteOverLearn(
     surfaceCelebrate = OverLearnTheme.Light.surfaceCelebrate,
     pisteFond = OverLearnTheme.Light.trackBg,
     pisteRemplissage = OverLearnTheme.Light.trackFill,
+    pisteFondAutre = OverLearnTheme.Light.trackBgAlt,
+    pisteRemplissageAutre = OverLearnTheme.Light.trackFillAlt,
+    navFond = OverLearnTheme.Light.navBg,
+    navTexte = OverLearnTheme.Light.navFg,
+    navTexteActif = OverLearnTheme.Light.navFgActive,
     chipBg = OverLearnTheme.Light.surfaceBrandSubtle,
     chipFg = OverLearnTheme.Light.textBrand,
     textOnCelebrate = OverLearnTheme.Light.textOnCelebrate,
@@ -162,6 +191,11 @@ internal val paletteSombre = PaletteOverLearn(
     surfaceCelebrate = OverLearnTheme.Dark.surfaceCelebrate,
     pisteFond = OverLearnTheme.Dark.trackBg,
     pisteRemplissage = OverLearnTheme.Dark.trackFill,
+    pisteFondAutre = OverLearnTheme.Dark.trackBgAlt,
+    pisteRemplissageAutre = OverLearnTheme.Dark.trackFillAlt,
+    navFond = OverLearnTheme.Dark.navBg,
+    navTexte = OverLearnTheme.Dark.navFg,
+    navTexteActif = OverLearnTheme.Dark.navFgActive,
     chipBg = OverLearnTheme.Dark.surfaceBrandSubtle,
     chipFg = OverLearnTheme.Dark.textBrand,
     textOnCelebrate = OverLearnTheme.Dark.textOnCelebrate,

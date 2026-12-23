@@ -204,10 +204,8 @@ private fun PastilleDeFiltre(
  * rien : il met en forme un chiffre déjà rendu, avec le pluriel de la langue
  * (`courses.progress`).
  *
- * CE QUI MANQUE ICI, ÉCRIT PLUTÔT QUE SUBI : l'illustration de la ressource.
- * Le web la joint vers `media` en TypeScript ; l'écrire ici serait la troisième
- * écriture de la même jointure, et une PR la déplacera en SQL
- * (`docs/ios/logique-a-deplacer.md`). La carte s'affiche donc sans image.
+ * PAS D'ILLUSTRATION SUR LA CARTE, comme sur le site : elle se découvre en
+ * ouvrant la ressource, dans le lecteur.
  */
 @Composable
 internal fun CarteDeRessource(
