@@ -3,7 +3,7 @@ import { redirect } from 'next/navigation';
 import { Shell } from '@/components/shell';
 import { FormStatus, Submit } from '@/components/ui';
 import { getPage } from '@/lib/i18n';
-import { listChildren, requireOnboardedParent } from '@/lib/session';
+import { listChildren, requireChildSwitchAllowed } from '@/lib/session';
 import { selectChildAction } from '@/app/espace-parent/enfants/actions';
 
 /**
@@ -12,6 +12,9 @@ import { selectChildAction } from '@/app/espace-parent/enfants/actions';
  * Il s'adresse à l'enfant : pas de bouton de déconnexion, pas de vocabulaire
  * de gestion. L'accès à l'espace parent y figure, mais il est fermé par le
  * code : un lien visible et une porte fermée valent mieux qu'un lien caché.
+ *
+ * Tant qu'un enfant joue, cet écran est lui aussi derrière le code : on ne
+ * change pas de profil sans un adulte.
  */
 export const dynamic = 'force-dynamic';
 
@@ -21,7 +24,7 @@ export default async function ChildPickerPage({
   searchParams: Promise<{ e?: string; ok?: string }>;
 }) {
   const { e, ok } = await searchParams;
-  const { client, state } = await requireOnboardedParent();
+  const { client, state } = await requireChildSwitchAllowed();
   const { locale, t } = await getPage(client, state.locale);
 
   if (state.children_count === 0) redirect('/bienvenue/enfant');

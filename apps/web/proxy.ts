@@ -18,10 +18,11 @@ import { CHILD_LOCK_COOKIE, PARENT_UNLOCK_COOKIE } from '@/lib/cookie-names';
  *
  * La vraie barrière est ailleurs, en trois couches : `requireParent()` valide
  * le jeton auprès du serveur d'authentification à chaque page,
- * `requireStaff()`, `requireUnlockedParent()` et `mustEnterChildMode()`
- * revérifient les cookies avec leur signature, et la RLS de Postgres refuse
- * les données quoi qu'en pense le navigateur. Si ce fichier disparaissait, rien ne fuiterait — on
- * verrait seulement des pages se recharger pour finir sur le bon écran.
+ * `requireStaff()`, `requireUnlockedParent()`, `requireChildSwitchAllowed()`
+ * et `mustEnterChildMode()` revérifient les cookies avec leur signature, et la
+ * RLS de Postgres refuse les données quoi qu'en pense le navigateur. Si ce
+ * fichier disparaissait, rien ne fuiterait — on verrait seulement des pages se
+ * recharger pour finir sur le bon écran.
  */
 
 /** Cookie de session écrit par @supabase/ssr : `sb-<ref>-auth-token`, parfois découpé. */
@@ -32,7 +33,7 @@ function hasSessionCookie(request: NextRequest): boolean {
 }
 
 /**
- * TROIS RÈGLES, PARCE QUE TROIS PORTES.
+ * QUATRE RÈGLES, PARCE QUE QUATRE PORTES.
  *
  * 1. L'ESPACE PARENT demande le verrou parental (`ol_parent_unlocked`), qui
  *    dure trente minutes : un téléphone posé sur la table redevient fermé.
@@ -54,6 +55,13 @@ function hasSessionCookie(request: NextRequest): boolean {
  *    Sans cela, un parent qui laisse expirer ses trente minutes puis rend le
  *    téléphone laisserait l'enfant sur `/enfant` sans marqueur, et
  *    l'administration ouverte derrière lui.
+ *
+ * 4. « QUI JOUE ? » demande le code tant qu'un enfant a la main : changer
+ *    d'enfant est un geste d'adulte (ADR 0076). Le marqueur seul en décide,
+ *    donc l'arrivée normale, sans mode enfant engagé, reste sans code. Seule
+ *    la LECTURE de la page est renvoyée ici ; l'envoi du choix est refusé par
+ *    `selectChildAction` elle-même, parce qu'une redirection posée devant une
+ *    action serveur renverrait son formulaire vers une autre page.
  */
 function startsWith(pathname: string, path: string): boolean {
   return pathname === path || pathname.startsWith(`${path}/`);
@@ -84,6 +92,15 @@ export function proxy(request: NextRequest): NextResponse {
   if (LOCK_FLOW.some((path) => startsWith(pathname, path))) return NextResponse.next();
 
   if (startsWith(pathname, '/admin') && request.cookies.has(CHILD_LOCK_COOKIE)) {
+    return redirectTo(request, '/espace-parent/verrou', target);
+  }
+
+  if (
+    startsWith(pathname, '/qui-joue') &&
+    request.method === 'GET' &&
+    request.cookies.has(CHILD_LOCK_COOKIE) &&
+    !request.cookies.has(PARENT_UNLOCK_COOKIE)
+  ) {
     return redirectTo(request, '/espace-parent/verrou', target);
   }
 

@@ -8,6 +8,7 @@ import {
   PARENT_UNLOCK_COOKIE,
   seal,
 } from '@/lib/signed-cookie';
+import { getActiveChildId } from '@/lib/session';
 import { getServerClient } from '@/lib/supabase';
 
 /**
@@ -51,6 +52,17 @@ export async function GET(request: Request): Promise<NextResponse> {
   const destination =
     candidate === '/enfant' || candidate.startsWith('/enfant/') ? candidate : '/enfant';
 
+  const client = await getServerClient();
+  const { data } = await client.auth.getUser();
+
+  // SANS ENFANT CHOISI, PERSONNE N'ENTRE EN MODE ENFANT. Poser le marqueur
+  // ici ferait demander le code à un parent qui vient de se connecter et
+  // ouvre `/enfant` depuis un favori. Rien n'est touché : si le marqueur est
+  // déjà posé, « Qui joue ? » demandera le code lui-même.
+  if (data.user && !(await getActiveChildId(data.user.id))) {
+    return NextResponse.redirect(new URL('/qui-joue', appUrl()));
+  }
+
   const response = NextResponse.redirect(new URL(destination, appUrl()));
 
   // Suppression explicite SUR LA RÉPONSE : un `cookies().delete()` ne part pas
@@ -70,8 +82,6 @@ export async function GET(request: Request): Promise<NextResponse> {
     Le marqueur est lié au compte : il faut donc savoir qui est connecté. Sans
     session, le proxy aurait déjà renvoyé vers la connexion ; on ne pose rien.
   */
-  const client = await getServerClient();
-  const { data } = await client.auth.getUser();
   if (data.user) {
     response.cookies.set(
       CHILD_LOCK_COOKIE,

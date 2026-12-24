@@ -203,6 +203,26 @@ export async function mustEnterChildMode(userId: string): Promise<boolean> {
   return !(await isChildLockEngaged(userId));
 }
 
+/**
+ * « Qui joue ? » : session, mise en route faite, et AUCUN enfant qui a la main.
+ *
+ * Changer d'enfant demande le code parental (décision d'Ibrahima, ADR 0076).
+ * La page ET l'action qui enregistre le choix passent par ici : fermer la page
+ * seule laisserait jouer un formulaire resté ouvert dans un onglet.
+ *
+ * C'est le marqueur qui décide, pas la fenêtre de trente minutes : un parent
+ * qui se connecte, ou dont la fenêtre a expiré sans que personne ne joue,
+ * choisit un profil sans code. Le code valide retire le marqueur, l'entrée en
+ * mode enfant le repose — un second changement le redemande donc toujours.
+ */
+export async function requireChildSwitchAllowed(): Promise<ParentSession> {
+  const session = await requireOnboardedParent();
+  if ((await isChildLockEngaged(session.userId)) && !(await isParentUnlocked(session.userId))) {
+    redirect('/espace-parent/verrou?next=/qui-joue');
+  }
+  return session;
+}
+
 // ----------------------------------------------------------------- enfant actif
 /**
  * Le cookie ne contient QUE l'identifiant du profil : ni prénom, ni niveau.

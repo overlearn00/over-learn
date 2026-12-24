@@ -10,6 +10,7 @@ import {
   getActiveChildId,
   engageChildLock,
   lockParentArea,
+  requireChildSwitchAllowed,
   requireOnboardedParent,
   requireParent,
   setActiveChildId,
@@ -136,7 +137,9 @@ export async function deleteChildAction(formData: FormData): Promise<void> {
 export async function selectChildAction(formData: FormData): Promise<void> {
   const childId = String(formData.get('child_id') ?? '');
 
-  const { client, userId } = await requireOnboardedParent();
+  // La page refuse déjà de s'afficher ; un formulaire resté ouvert dans un
+  // onglet, lui, s'envoie encore. Le refus est donc aussi ici.
+  const { client, userId } = await requireChildSwitchAllowed();
 
   /*
     LE PROFIL DOIT APPARTENIR À CE COMPTE, ET C'EST LA BASE QUI LE DIT.
