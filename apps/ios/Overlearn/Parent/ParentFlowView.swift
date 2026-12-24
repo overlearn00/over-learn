@@ -190,9 +190,16 @@ struct ParentFlowView: View {
         // à connaître la différence.
         .onChange(of: surface) { _, nouvelle in
             store.screenChanged()
-            // Quitter le mode enfant jette son modèle : une série en cours ne
-            // doit pas attendre derrière la porte du code.
-            if nouvelle != .childMode {
+            // Quitter le mode enfant jette son modèle. La PORTE DU CODE n'est
+            // pas encore une sortie : tant que le code n'est pas tapé, l'enfant
+            // peut annuler, et il doit retrouver son accueil — sans modèle, il
+            // tomberait sur l'écran d'attente d'une panne qui n'existe pas.
+            // Les deux boutons qui y mènent sont sur l'accueil : aucune série
+            // n'est ouverte derrière elle.
+            switch nouvelle {
+            case .childMode, .pinGate(next: .picker), .pinGate(next: .otherChild):
+                break
+            case .picker, .childResumeWaiting, .parentArea, .pinGate(next: .parentArea):
                 childStore = nil
                 rewardsStore = nil
             }
