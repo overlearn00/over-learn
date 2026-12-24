@@ -9,6 +9,29 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
 
 ## En cours
 
+### 2026-12-24 — parité des applications, et la mise entre les mains d'Aïda
+
+- [x] **Android et iOS sont à parité avec le site** (PR #121 et #120). Écarts
+      voulus : l'achat d'abonnement et l'administration restent sur le site.
+- [x] **Changer d'enfant demande le code parental**, sur le site, Android et
+      iOS (décision d'Ibrahima, PR #123 et #124, ADR 0076).
+- [x] **Une seule base pour la recette et la production** (PR #118, ADR 0091).
+- [x] **L'APK Android de test se fabrique sur GitHub** (PR #122, workflow
+      « APK Android de test »). Le premier, `overlearn-test-30963c1.apk`, est
+      remis à Ibrahima pour Aïda.
+- [ ] **Envoyer l'application iOS à Aïda par TestFlight interne** : libérer
+      30 Go sur le Mac, archiver (`scripts/ios-archive.sh`), puis les étapes 1,
+      3, 4, 6, 7 et 8 de `docs/ios/depot-app-store.md` § 6, au clavier
+      d'Ibrahima. L'essayer d'abord sous iOS 27 : la CI ne joue les écrans que
+      sous iOS 26.
+- [ ] **Donner un compte parent à Aïda** (inscriptions fermées), créé par
+      Ibrahima dans Supabase.
+- [ ] **Coller le modèle « Reset password »** (`supabase/templates/recovery.html`)
+      dans le tableau de bord Supabase : sans lui, le lien de mot de passe
+      oublié ne marche pas depuis les applications.
+- [ ] Mis de côté jusqu'aux premiers clients : sauvegardes (PR #119), fiches
+      des magasins, `versionCode` Android, clé `common.saved` absente du site.
+
 ### 2026-12-22 — les deux fiches de magasin, et la cible de déploiement
 
 Quatre lots fusionnés depuis la vidéo pour Aïda — N5, O4, P1 et A7 — avec les
