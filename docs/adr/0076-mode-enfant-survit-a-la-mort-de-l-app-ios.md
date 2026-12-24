@@ -80,3 +80,9 @@ connexion revient.
   `ChildStoreTests` : le journal des appels était écrit par plusieurs tâches
   concurrentes (`openChooser` interroge les matières dans un groupe de tâches)
   sans verrou. Les épreuves passaient par chance. Le journal est protégé.
+
+## Changer d'enfant demande le code (décision d'Ibrahima, 2026-12-24)
+
+Tant qu'un enfant a la main, « Qui joue ? » est derrière le code parental, sur le site, Android et iOS.
+« Changer d'enfant » reste affiché : il ouvre la porte du code, puis « Qui joue ? » ; annuler ramène chez l'enfant en cours.
+Une relecture en panne garde le mode enfant ([ADR 0083](0083-une-reprise-qui-n-aboutit-pas-reste-en-mode-enfant.md)) ; un profil disparu passe lui aussi par le code.
