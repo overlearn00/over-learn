@@ -84,7 +84,7 @@ struct ParentFlowView: View {
         case parentArea
         case pinGate(next: Next)
 
-        enum Next: Equatable { case parentArea, picker }
+        enum Next: Equatable { case parentArea, picker, otherChild }
     }
 
     private var translator: Translator { translations.translator }
@@ -233,6 +233,14 @@ struct ParentFlowView: View {
                         // appareil ».
                         surface = .pinGate(next: .picker)
                     },
+                    switchChild: {
+                        // CHANGER D'ENFANT PASSE PAR LA MÊME PORTE (décision
+                        // d'Ibrahima, ADR 0076) : « Qui joue ? » montre la
+                        // fratrie, et jouer sous un autre prénom est un geste
+                        // d'adulte. Le code est demandé même s'il vient d'être
+                        // tapé ; annuler ramène chez l'enfant en cours.
+                        surface = .pinGate(next: .otherChild)
+                    },
                     makeReadingStore: {
                         makeReadingStore(childStore.child, translations.translator.locale)
                     },
@@ -291,10 +299,13 @@ struct ParentFlowView: View {
                 surface = .picker
             }
         case .pinGate(let next):
-            PinGateView(store: store, session: session, translations: translations) {
+            PinGateView(
+                store: store, session: session, translations: translations,
+                switchesChild: next == .otherChild
+            ) {
                 switch next {
                 case .parentArea: surface = .parentArea
-                case .picker: surface = .picker
+                case .picker, .otherChild: surface = .picker
                 }
             } cancel: {
                 /*
