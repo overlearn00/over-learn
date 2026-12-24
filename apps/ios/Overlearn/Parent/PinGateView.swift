@@ -101,15 +101,18 @@ struct PinGateView: View {
                 .accessibilityIdentifier("bouton-code-oublie")
 
                 // L'enfant arrivé ici par erreur repart d'où il venait : son
-                // profil est encore choisi, il n'a rien à refaire.
-                Button(action: cancel) {
-                    Text(
-                        translator(
-                            store.activeChildId == nil
-                                ? "children.picker.title" : "pin.gate.backToChild"))
+                // profil est encore choisi, il n'a rien à refaire. S'il a
+                // disparu, il n'y a nulle part où revenir sans le code.
+                if !store.childHasTheDevice || store.activeChildId != nil {
+                    Button(action: cancel) {
+                        Text(
+                            translator(
+                                store.childHasTheDevice
+                                    ? "pin.gate.backToChild" : "children.picker.title"))
+                    }
+                    .buttonStyle(SecondaryButtonStyle(scheme: scheme))
+                    .accessibilityIdentifier("bouton-retour")
                 }
-                .buttonStyle(SecondaryButtonStyle(scheme: scheme))
-                .accessibilityIdentifier("bouton-retour")
             }
         }
         .sheet(isPresented: $showsForgot) {

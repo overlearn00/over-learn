@@ -209,7 +209,11 @@ struct ParentFlowView: View {
     @ViewBuilder private var family: some View {
         switch surface {
         case .picker:
-            if store.route == .firstChild {
+            if store.childHasTheDevice {
+                // La reprise est en train de se décider : « Qui joue ? » ne
+                // paraît pas, même un instant, tant qu'un enfant a la main.
+                LoadingView(translator: translator, scheme: scheme)
+            } else if store.route == .firstChild {
                 // Pas encore de profil : le formulaire du premier enfant, avec
                 // la sortie vers l'espace parent — derrière le code, comme
                 // partout ailleurs.
@@ -256,10 +260,12 @@ struct ParentFlowView: View {
                     // Le profil a disparu depuis que cet appareil l'a choisi
                     // (supprimé ailleurs) : la base répond OL010, et la bonne
                     // suite n'est pas un message d'erreur sur un écran
-                    // d'exercices — c'est « qui joue ? ».
+                    // d'exercices — c'est « qui joue ? », après le code : un
+                    // enfant avait la main (ADR 0076).
                     self.childStore = nil
                     self.rewardsStore = nil
-                    surface = .picker
+                    store.forgetMissingChild()
+                    surface = .pinGate(next: .picker)
                 }
             } else {
                 // La composition n'a pas de passerelle (configuration
@@ -268,7 +274,7 @@ struct ParentFlowView: View {
                     errorKey: OverlearnErrorKeys.generic, diagnostic: nil,
                     translator: translator, scheme: scheme
                 ) {
-                    surface = .picker
+                    surface = .pinGate(next: .picker)
                 }
             }
         case .childResumeWaiting:
@@ -321,8 +327,13 @@ struct ParentFlowView: View {
                   modèle d'enfant tombait sur `RouteFailureView`, dont le seul
                   bouton mène à « Qui joue ? ». La fuite se serait rouverte par
                   la porte d'à côté.
+
+                  C'est le VERROU qui dit d'où l'on vient, pas le profil actif :
+                  celui-ci survit à une sortie par le code, et un parent parti
+                  de « Qui joue ? » doit y revenir. Verrou engagé sans profil :
+                  la porte n'affiche pas ce bouton.
                 */
-                if store.activeChildId == nil {
+                if !store.childHasTheDevice {
                     surface = .picker
                 } else if childStore == nil {
                     surface = .childResumeWaiting
@@ -345,7 +356,7 @@ struct ParentFlowView: View {
 
      Ce qui est relu : l'identifiant gardé dans le trousseau, et le profil
      redemandé à la base. Ce qui ne l'est jamais : l'espace parent — une
-     relecture qui échoue mène à « Qui joue ? », pas derrière la porte.
+     relecture qui échoue attend, ou mène à la porte du code, jamais au-delà.
 
      CE QUE CECI NE COUVRE PAS, écrit plutôt que découvert : un enfant qui
      DÉSINSTALLE l'application efface le trousseau avec elle. Il n'y a pas de
@@ -356,10 +367,10 @@ struct ParentFlowView: View {
         // Appelée au lancement (depuis `.picker`) ET par le bouton
         // « Réessayer » de l'écran d'attente, qui est le même geste.
         guard surface == .picker || surface == .childResumeWaiting else { return }
-        guard store.childModeShouldResume else { return }
+        guard store.childHasTheDevice else { return }
 
         /*
-          TROIS DESTINATIONS, ET UN `switch` EXHAUSTIF.
+          QUATRE DESTINATIONS, ET UN `switch` EXHAUSTIF.
 
           Le compilateur tient la liste : ajouter un cas à
           `ChildModeResumeDestination` sans décider de son écran ne compile pas.
@@ -386,10 +397,11 @@ struct ParentFlowView: View {
             surface = .childMode
         case .waiting:
             surface = .childResumeWaiting
+        case .pinGate:
+            // Le profil n'existe plus : le code d'abord, « Qui joue ? » après.
+            surface = .pinGate(next: .picker)
         case .picker:
-            // Plus rien à reprendre : soit personne ne jouait, soit la base a
-            // refusé le profil et le marqueur vient de tomber. « Qui joue ? »
-            // est alors l'écran juste, et c'est déjà celui qui est affiché.
+            // Personne ne jouait : « Qui joue ? » est l'écran juste.
             surface = .picker
         }
     }

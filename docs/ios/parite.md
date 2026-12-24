@@ -1048,6 +1048,10 @@ message et son bouton « Réessayer », **aucune nouvelle clé**. Depuis le lot 
 n'est plus une clé attendue ; `common.retry` l'est encore, et son emprunt
 (`site.sample.again`) tient toujours.
 
+Un profil **supprimé depuis un autre appareil** ne mène plus droit à « Qui
+joue ? » : le code d'abord, au lancement comme en pleine partie
+([ADR 0076](../adr/0076-mode-enfant-survit-a-la-mort-de-l-app-ios.md)).
+
 **ET CE N'EST PAS UN ÉCART ASSUMÉ : C'EST UNE AVANCE SUR LE WEB, QUI PORTE LE
 MÊME DÉFAUT.** Trouvé en vérifiant cette ligne au lieu de la supposer :
 

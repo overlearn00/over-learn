@@ -79,7 +79,7 @@ struct ChildModeView: View {
     @State private var keyboardIsShown = false
 
     /// Le profil a disparu depuis que cet appareil l'a choisi : on retourne à
-    /// « qui joue ? ». Ce n'est pas une règle, c'est une navigation.
+    /// « qui joue ? », après le code parental (ADR 0076).
     let childIsGone: () -> Void
 
     var body: some View {

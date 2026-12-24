@@ -180,6 +180,10 @@ public final class ParentStore {
 
     public var activeChildId: String? { flags.activeChildId(accountId: accountId) }
 
+    /// Un enfant a la main sur cet appareil, et aucun code valide n'est venu
+    /// depuis. Tant que c'est vrai, « Qui joue ? » est derrière le code.
+    public var childHasTheDevice: Bool { flags.childLockIsEngaged(accountId: accountId) }
+
     /**
      LE PROFIL QUI JOUE, tel que la base vient de le rendre.
 
@@ -642,7 +646,7 @@ public final class ParentStore {
      personne n'a prouvé le contraire depuis ».
      */
     public var childModeShouldResume: Bool {
-        flags.childLockIsEngaged(accountId: accountId) && activeChildId != nil
+        childHasTheDevice && activeChildId != nil
     }
 
     /**
@@ -662,17 +666,28 @@ public final class ParentStore {
      écran, et `ChildModeResume.destination` nomme lequel.
      */
     public func resumeChildMode() async -> ChildModeResume {
-        guard childModeShouldResume, let id = activeChildId else { return .notEngaged }
+        guard childHasTheDevice else { return .notEngaged }
+        // Le profil avait déjà disparu avant cette relance : relancer
+        // l'application ne remplace pas le code.
+        guard let id = activeChildId else { return .refused }
         if await selectChild(id: id) { return .resumed }
-        // Un profil que la base REFUSE ne reviendra pas : le drapeau est
+        // Un profil que la base REFUSE ne reviendra pas : le profil actif est
         // effacé, sinon chaque lancement retenterait la même lecture perdue.
+        // Le verrou, lui, reste.
         // Un réseau absent, lui, laisse le drapeau — l'enfant reprendra sa
         // partie quand la connexion reviendra.
         if errorKey == "error.forbidden" {
-            flags.clearActiveChild()
+            forgetMissingChild()
             return .refused
         }
         return .unreachable
+    }
+
+    /// Le profil qui jouait n'existe plus. On l'oublie SANS lever le verrou :
+    /// un profil disparu n'est pas un adulte revenu devant l'écran.
+    public func forgetMissingChild() {
+        flags.clearActiveChild()
+        activeChild = nil
     }
 
     /**

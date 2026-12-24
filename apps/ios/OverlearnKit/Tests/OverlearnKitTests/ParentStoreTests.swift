@@ -588,14 +588,14 @@ struct ParentStoreTests {
         #expect(await store.resumeChildMode() == .notEngaged)
     }
 
-    @Test("un profil supprimé ailleurs ne retient pas l'appareil en mode enfant")
+    @Test("UN PROFIL SUPPRIMÉ AILLEURS PASSE PAR LE CODE AVANT « QUI JOUE ? »")
     func deletedProfileDoesNotTrapTheDevice() async {
         let (store, _, _) = makeStore()
         #expect(await store.selectChild(id: "enfant-1"))
 
         // Le profil disparaît (supprimé depuis un autre appareil) : la base
-        // refuse, et l'application va à « Qui joue ? » — jamais à l'espace
-        // parent.
+        // refuse, et l'application demande le code. Elle allait droit à « Qui
+        // joue ? », donc à la fratrie, sans code (ADR 0076, 2026-12-24).
         // Le profil n'est plus rendu par la base : c'est ainsi qu'une
         // suppression faite ailleurs arrive sur cet appareil.
         let gateway = FakeParentGateway()
@@ -604,12 +604,35 @@ struct ParentStoreTests {
             gateway: gateway, auth: StubAuthGateway(), accountId: "compte-1",
             flags: store.flags)
 
-        #expect(await relance.resumeChildMode() == .refused)
+        let reprise = await relance.resumeChildMode()
+        #expect(reprise == .refused)
+        #expect(reprise.destination == .pinGate)
         #expect(relance.errorKey == "error.forbidden")
         // Le drapeau est effacé : sans cela, chaque lancement retenterait la
         // même lecture perdue.
         #expect(relance.activeChildId == nil)
         #expect(!relance.parentIsUnlocked)
+
+        // Relancer une seconde fois ne contourne pas le code.
+        #expect(relance.childHasTheDevice)
+        #expect(await relance.resumeChildMode().destination == .pinGate)
+
+        // Le code, lui, rend « Qui joue ? » : l'appareil n'est pas piégé.
+        #expect(await relance.verifyPin("1234"))
+        #expect(await relance.resumeChildMode().destination == .picker)
+    }
+
+    @Test("un profil qui disparaît PENDANT la partie ne lève pas le verrou")
+    func missingChildKeepsTheLock() async {
+        let (store, _, _) = makeStore()
+        #expect(await store.selectChild(id: "enfant-1"))
+
+        store.forgetMissingChild()
+
+        #expect(store.activeChildId == nil)
+        #expect(store.activeChild == nil)
+        #expect(store.childHasTheDevice)
+        #expect(await store.resumeChildMode().destination == .pinGate)
     }
 
     @Test("UNE LECTURE DE PROFIL QUI N'ABOUTIT PAS NE REDESCEND JAMAIS À « QUI JOUE ? »")

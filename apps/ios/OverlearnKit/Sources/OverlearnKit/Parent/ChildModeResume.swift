@@ -17,9 +17,9 @@ import Foundation
 
    - la base REFUSE le profil — `error.forbidden`, c'est-à-dire un profil
      supprimé depuis un autre appareil, ou un identifiant qui n'est pas de ce
-     compte. Il n'y a plus rien à reprendre : « Qui joue ? » est le bon écran, et
-     le marqueur doit tomber, sinon chaque lancement retenterait la même lecture
-     perdue ;
+     compte. Il n'y a plus rien à reprendre, donc le profil actif s'efface ; mais
+     personne n'a tapé le code, et « Qui joue ? » montrerait la fratrie : la
+     suite est la PORTE DU CODE (décision d'Ibrahima, 2026-12-24) ;
    - la demande N'EST JAMAIS ARRIVÉE — délai dépassé, 503, un relais qui ne
      répond plus. Le profil existe toujours, l'enfant jouait il y a une minute,
      et personne n'a tapé le code. Redescendre à « Qui joue ? » lui montre alors
@@ -36,7 +36,8 @@ public enum ChildModeResume: Equatable, Sendable {
     case notEngaged
     /// Le profil a été relu : il est dans `activeChild`.
     case resumed
-    /// La base a dit non. Le marqueur est effacé.
+    /// La base a dit non : le profil n'existe plus. Le profil actif est
+    /// effacé, le verrou RESTE — seul un code valide le lève.
     case refused
     /// La demande n'est jamais arrivée. Le marqueur est GARDÉ.
     case unreachable
@@ -48,14 +49,17 @@ public enum ChildModeResume: Equatable, Sendable {
  Cette décision est écrite ici, dans la trousse, et non dans la vue : c'est elle
  que l'ADR 0076 protège, et une décision écrite dans une vue de l'application
  n'est pas éprouvable sans simulateur — donc, en pratique, n'est pas éprouvée.
- `ParentFlowView` se contente de traduire ces trois destinations en surfaces,
+ `ParentFlowView` se contente de traduire ces quatre destinations en surfaces,
  par un `switch` exhaustif que le compilateur tient.
  */
 public enum ChildModeResumeDestination: Equatable, Sendable {
     /// Le mode enfant, avec le profil relu.
     case childMode
-    /// « Qui joue ? » — légitime seulement quand il n'y a plus rien à reprendre.
+    /// « Qui joue ? » — légitime seulement quand aucun enfant n'a la main.
     case picker
+    /// Le code parental, puis « Qui joue ? » : l'enfant avait la main et son
+    /// profil a disparu.
+    case pinGate
     /// Un écran d'attente PROPRE AU MODE ENFANT, qui propose de réessayer. La
     /// seule autre sortie est le code parental, comme partout ailleurs.
     case waiting
@@ -65,7 +69,8 @@ extension ChildModeResume {
     public var destination: ChildModeResumeDestination {
         switch self {
         case .resumed: return .childMode
-        case .notEngaged, .refused: return .picker
+        case .notEngaged: return .picker
+        case .refused: return .pinGate
         /*
           ET SURTOUT PAS `.picker`. C'est la correction du défaut D4 : l'écran
           d'attente garde l'enfant dans le mode enfant, derrière le code, le
