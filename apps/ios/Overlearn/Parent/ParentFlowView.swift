@@ -84,7 +84,7 @@ struct ParentFlowView: View {
         case parentArea
         case pinGate(next: Next)
 
-        enum Next: Equatable { case parentArea, picker }
+        enum Next: Equatable { case parentArea, picker, otherChild }
     }
 
     private var translator: Translator { translations.translator }
@@ -190,9 +190,16 @@ struct ParentFlowView: View {
         // à connaître la différence.
         .onChange(of: surface) { _, nouvelle in
             store.screenChanged()
-            // Quitter le mode enfant jette son modèle : une série en cours ne
-            // doit pas attendre derrière la porte du code.
-            if nouvelle != .childMode {
+            // Quitter le mode enfant jette son modèle. La PORTE DU CODE n'est
+            // pas encore une sortie : tant que le code n'est pas tapé, l'enfant
+            // peut annuler, et il doit retrouver son accueil — sans modèle, il
+            // tomberait sur l'écran d'attente d'une panne qui n'existe pas.
+            // Les deux boutons qui y mènent sont sur l'accueil : aucune série
+            // n'est ouverte derrière elle.
+            switch nouvelle {
+            case .childMode, .pinGate(next: .picker), .pinGate(next: .otherChild):
+                break
+            case .picker, .childResumeWaiting, .parentArea, .pinGate(next: .parentArea):
                 childStore = nil
                 rewardsStore = nil
             }
@@ -202,7 +209,11 @@ struct ParentFlowView: View {
     @ViewBuilder private var family: some View {
         switch surface {
         case .picker:
-            if store.route == .firstChild {
+            if store.childHasTheDevice {
+                // La reprise est en train de se décider : « Qui joue ? » ne
+                // paraît pas, même un instant, tant qu'un enfant a la main.
+                LoadingView(translator: translator, scheme: scheme)
+            } else if store.route == .firstChild {
                 // Pas encore de profil : le formulaire du premier enfant, avec
                 // la sortie vers l'espace parent — derrière le code, comme
                 // partout ailleurs.
@@ -233,6 +244,14 @@ struct ParentFlowView: View {
                         // appareil ».
                         surface = .pinGate(next: .picker)
                     },
+                    switchChild: {
+                        // CHANGER D'ENFANT PASSE PAR LA MÊME PORTE (décision
+                        // d'Ibrahima, ADR 0076) : « Qui joue ? » montre la
+                        // fratrie, et jouer sous un autre prénom est un geste
+                        // d'adulte. Le code est demandé même s'il vient d'être
+                        // tapé ; annuler ramène chez l'enfant en cours.
+                        surface = .pinGate(next: .otherChild)
+                    },
                     makeReadingStore: {
                         makeReadingStore(childStore.child, translations.translator.locale)
                     },
@@ -241,10 +260,12 @@ struct ParentFlowView: View {
                     // Le profil a disparu depuis que cet appareil l'a choisi
                     // (supprimé ailleurs) : la base répond OL010, et la bonne
                     // suite n'est pas un message d'erreur sur un écran
-                    // d'exercices — c'est « qui joue ? ».
+                    // d'exercices — c'est « qui joue ? », après le code : un
+                    // enfant avait la main (ADR 0076).
                     self.childStore = nil
                     self.rewardsStore = nil
-                    surface = .picker
+                    store.forgetMissingChild()
+                    surface = .pinGate(next: .picker)
                 }
             } else {
                 // La composition n'a pas de passerelle (configuration
@@ -253,7 +274,7 @@ struct ParentFlowView: View {
                     errorKey: OverlearnErrorKeys.generic, diagnostic: nil,
                     translator: translator, scheme: scheme
                 ) {
-                    surface = .picker
+                    surface = .pinGate(next: .picker)
                 }
             }
         case .childResumeWaiting:
@@ -291,10 +312,13 @@ struct ParentFlowView: View {
                 surface = .picker
             }
         case .pinGate(let next):
-            PinGateView(store: store, session: session, translations: translations) {
+            PinGateView(
+                store: store, session: session, translations: translations,
+                switchesChild: next == .otherChild
+            ) {
                 switch next {
                 case .parentArea: surface = .parentArea
-                case .picker: surface = .picker
+                case .picker, .otherChild: surface = .picker
                 }
             } cancel: {
                 /*
@@ -303,8 +327,13 @@ struct ParentFlowView: View {
                   modèle d'enfant tombait sur `RouteFailureView`, dont le seul
                   bouton mène à « Qui joue ? ». La fuite se serait rouverte par
                   la porte d'à côté.
+
+                  C'est le VERROU qui dit d'où l'on vient, pas le profil actif :
+                  celui-ci survit à une sortie par le code, et un parent parti
+                  de « Qui joue ? » doit y revenir. Verrou engagé sans profil :
+                  la porte n'affiche pas ce bouton.
                 */
-                if store.activeChildId == nil {
+                if !store.childHasTheDevice {
                     surface = .picker
                 } else if childStore == nil {
                     surface = .childResumeWaiting
@@ -327,7 +356,7 @@ struct ParentFlowView: View {
 
      Ce qui est relu : l'identifiant gardé dans le trousseau, et le profil
      redemandé à la base. Ce qui ne l'est jamais : l'espace parent — une
-     relecture qui échoue mène à « Qui joue ? », pas derrière la porte.
+     relecture qui échoue attend, ou mène à la porte du code, jamais au-delà.
 
      CE QUE CECI NE COUVRE PAS, écrit plutôt que découvert : un enfant qui
      DÉSINSTALLE l'application efface le trousseau avec elle. Il n'y a pas de
@@ -338,10 +367,10 @@ struct ParentFlowView: View {
         // Appelée au lancement (depuis `.picker`) ET par le bouton
         // « Réessayer » de l'écran d'attente, qui est le même geste.
         guard surface == .picker || surface == .childResumeWaiting else { return }
-        guard store.childModeShouldResume else { return }
+        guard store.childHasTheDevice else { return }
 
         /*
-          TROIS DESTINATIONS, ET UN `switch` EXHAUSTIF.
+          QUATRE DESTINATIONS, ET UN `switch` EXHAUSTIF.
 
           Le compilateur tient la liste : ajouter un cas à
           `ChildModeResumeDestination` sans décider de son écran ne compile pas.
@@ -368,10 +397,11 @@ struct ParentFlowView: View {
             surface = .childMode
         case .waiting:
             surface = .childResumeWaiting
+        case .pinGate:
+            // Le profil n'existe plus : le code d'abord, « Qui joue ? » après.
+            surface = .pinGate(next: .picker)
         case .picker:
-            // Plus rien à reprendre : soit personne ne jouait, soit la base a
-            // refusé le profil et le marqueur vient de tomber. « Qui joue ? »
-            // est alors l'écran juste, et c'est déjà celui qui est affiché.
+            // Personne ne jouait : « Qui joue ? » est l'écran juste.
             surface = .picker
         }
     }

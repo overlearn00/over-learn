@@ -725,11 +725,12 @@ réparé est une décision écrite, avec sa raison — jamais un oubli silencieu
 ### Écarts assumés, qui restent
 
 1. **Ce que la barre d'onglets ne change pas.** Les quatre onglets du web sont
-   là depuis le 2026-12-23 (décision d'Ibrahima : parité). Restent deux
-   différences : avatar, badges, réglages et sortie sont des boutons de
-   l'accueil et non un menu derrière l'avatar ; et « Changer d'enfant »
-   (`child.switch`) n'a pas de bouton à lui, parce que « Sortir du mode enfant »
-   mène déjà à « Qui joue ? », après le code parental.
+   là depuis le 2026-12-23 (décision d'Ibrahima : parité). Reste une
+   différence : avatar, badges, réglages, « Changer d'enfant » et sortie sont
+   des boutons de l'accueil et non un menu derrière l'avatar. « Changer
+   d'enfant » (`child.switch`) demande le code parental avant « Qui joue ? »,
+   comme sur le site et Android ; annuler ramène chez l'enfant en cours
+   ([ADR 0076](../adr/0076-mode-enfant-survit-a-la-mort-de-l-app-ios.md)).
 
    Le **lien d'évitement** (`common.skipToContent`) n'a pas d'équivalent :
    VoiceOver saute d'élément en élément et il n'y a pas d'en-tête à traverser.
@@ -1046,6 +1047,10 @@ message et son bouton « Réessayer », **aucune nouvelle clé**. Depuis le lot 
 `error.offline` **existe en base** (« Pas de connexion pour l'instant. ») et
 n'est plus une clé attendue ; `common.retry` l'est encore, et son emprunt
 (`site.sample.again`) tient toujours.
+
+Un profil **supprimé depuis un autre appareil** ne mène plus droit à « Qui
+joue ? » : le code d'abord, au lancement comme en pleine partie
+([ADR 0076](../adr/0076-mode-enfant-survit-a-la-mort-de-l-app-ios.md)).
 
 **ET CE N'EST PAS UN ÉCART ASSUMÉ : C'EST UNE AVANCE SUR LE WEB, QUI PORTE LE
 MÊME DÉFAUT.** Trouvé en vérifiant cette ligne au lieu de la supposer :

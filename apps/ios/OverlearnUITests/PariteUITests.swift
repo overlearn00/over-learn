@@ -63,13 +63,17 @@ final class PariteUITests: XCTestCase {
     private func openParentArea(_ app: XCUIApplication) {
         waitFor(app, "ecran-qui-joue")
         waitFor(app, "bouton-espace-parent").tap()
+        typeCode(app)
+        waitFor(app, "ecran-espace-parent")
+    }
+
+    private func typeCode(_ app: XCUIApplication) {
         waitFor(app, "ecran-verrou")
         let field = app.secureTextFields["Code parental"]
         XCTAssertTrue(field.waitForExistence(timeout: 10))
         field.tap()
         field.typeText("1234")
         waitFor(app, "bouton-valider-code").tap()
-        waitFor(app, "ecran-espace-parent")
     }
 
     // ----------------------------------------------------------- espace parent
@@ -171,6 +175,39 @@ final class PariteUITests: XCTestCase {
             XCTAssertTrue(element(app, tab).isSelected, "\(tab) n'est pas marqué comme choisi")
             capture(app, tab)
         }
+    }
+
+    /// Tant qu'un enfant a la main, « Qui joue ? » est derrière le code (ADR 0076).
+    func testChangerDEnfantDemandeLeCode() {
+        let app = launch()
+        waitFor(app, "profil-\(lina)").tap()
+        waitFor(app, "ecran-accueil-enfant")
+        tap(app, "bouton-changer-enfant")
+
+        // La porte AVANT « Qui joue ? », et elle dit ce qu'elle ouvre.
+        waitFor(app, "ecran-verrou")
+        XCTAssertFalse(element(app, "ecran-qui-joue").exists)
+        XCTAssertTrue(app.staticTexts["Changer d'enfant"].exists)
+        capture(app, "changer-enfant-verrou")
+
+        // Annuler ramène chez Lina, pas à « Qui joue ? ».
+        tap(app, "bouton-retour")
+        waitFor(app, "ecran-accueil-enfant")
+        XCTAssertTrue(app.staticTexts["Salut Lina"].waitForExistence(timeout: 10))
+        capture(app, "changer-enfant")
+
+        // Le bon code mène à « Qui joue ? », puis à l'autre enfant.
+        tap(app, "bouton-changer-enfant")
+        typeCode(app)
+        waitFor(app, "ecran-qui-joue")
+        waitFor(app, "profil-\(noe)").tap()
+        waitFor(app, "ecran-accueil-enfant")
+        XCTAssertTrue(app.staticTexts["Salut Noé"].waitForExistence(timeout: 10))
+
+        // Le code vient d'être tapé : un second changement le redemande.
+        tap(app, "bouton-changer-enfant")
+        waitFor(app, "ecran-verrou")
+        XCTAssertFalse(element(app, "ecran-qui-joue").exists)
     }
 
     func testLesTaillesDeTexteOntUnNom() {

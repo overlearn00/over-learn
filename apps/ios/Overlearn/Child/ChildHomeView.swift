@@ -19,6 +19,8 @@ struct ChildModeView: View {
     let store: ChildStore
     let translations: TranslationStore
     let exitChildMode: () -> Void
+    /// Changer d'enfant : la porte du code d'abord, « Qui joue ? » ensuite.
+    let switchChild: () -> Void
     /// Fabrique le modèle de lecture. Il est fourni par l'écran qui tient la
     /// passerelle, pour la même raison que `ChildStore` l'est : un écran ne
     /// construit pas une passerelle, il reçoit celle de la session.
@@ -77,7 +79,7 @@ struct ChildModeView: View {
     @State private var keyboardIsShown = false
 
     /// Le profil a disparu depuis que cet appareil l'a choisi : on retourne à
-    /// « qui joue ? ». Ce n'est pas une règle, c'est une navigation.
+    /// « qui joue ? », après le code parental (ADR 0076).
     let childIsGone: () -> Void
 
     var body: some View {
@@ -185,7 +187,7 @@ struct ChildModeView: View {
             } else {
                 ChildHomeView(
                     store: store, rewards: rewards, translations: translations,
-                    exitChildMode: exitChildMode,
+                    exitChildMode: exitChildMode, switchChild: switchChild,
                     openHelp: { showsHelp = true },
                     openResume: { entry in
                         // Reprendre OUVRE LE LECTEUR directement, sans passer
@@ -323,6 +325,7 @@ struct ChildHomeView: View {
     let rewards: RewardsStore?
     let translations: TranslationStore
     let exitChildMode: () -> Void
+    let switchChild: () -> Void
     let openHelp: () -> Void
     /// Reprendre une lecture commencée. L'entrée vient de `resume_reading` :
     /// l'écran ne choisit pas laquelle, il montre celles que la base rend.
@@ -436,6 +439,13 @@ struct ChildHomeView: View {
             }
             .buttonStyle(SecondaryButtonStyle(scheme: scheme))
             .accessibilityIdentifier("bouton-aide")
+
+            // Montré même avec un seul profil, comme sur le site et Android.
+            Button(action: switchChild) {
+                Text(translator("child.switch"))
+            }
+            .buttonStyle(SecondaryButtonStyle(scheme: scheme))
+            .accessibilityIdentifier("bouton-changer-enfant")
 
             // SORTIR DU MODE ENFANT : secondaire, et en bas.
             Button(action: exitChildMode) {

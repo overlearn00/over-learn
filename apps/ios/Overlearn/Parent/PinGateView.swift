@@ -33,6 +33,8 @@ struct PinGateView: View {
     /// maintenant » doit RAMENER à l'écran de connexion, visiblement (C0).
     let session: AccountSession
     let translations: TranslationStore
+    /// La porte dit ce qu'elle ouvre : l'espace parent, ou un autre enfant.
+    let switchesChild: Bool
     let unlocked: () -> Void
     let cancel: () -> Void
 
@@ -52,7 +54,7 @@ struct PinGateView: View {
             // la seconde change selon l'état réel de l'appareil.
             TokenCard(scheme: scheme) {
                 VStack(alignment: .leading, spacing: OverLearnSpace.stack2xs) {
-                    Text(translator("pin.gate.context.parent"))
+                    Text(translator(switchesChild ? "child.switch" : "pin.gate.context.parent"))
                         .font(.overlearnBody(OverLearnTypography.textBody))
                         .foregroundStyle(OverLearnTheme.color(.textPrimary, scheme))
                     Text(translator(store.pinGateReasonKey))
@@ -99,15 +101,18 @@ struct PinGateView: View {
                 .accessibilityIdentifier("bouton-code-oublie")
 
                 // L'enfant arrivé ici par erreur repart d'où il venait : son
-                // profil est encore choisi, il n'a rien à refaire.
-                Button(action: cancel) {
-                    Text(
-                        translator(
-                            store.activeChildId == nil
-                                ? "children.picker.title" : "pin.gate.backToChild"))
+                // profil est encore choisi, il n'a rien à refaire. S'il a
+                // disparu, il n'y a nulle part où revenir sans le code.
+                if !store.childHasTheDevice || store.activeChildId != nil {
+                    Button(action: cancel) {
+                        Text(
+                            translator(
+                                store.childHasTheDevice
+                                    ? "pin.gate.backToChild" : "children.picker.title"))
+                    }
+                    .buttonStyle(SecondaryButtonStyle(scheme: scheme))
+                    .accessibilityIdentifier("bouton-retour")
                 }
-                .buttonStyle(SecondaryButtonStyle(scheme: scheme))
-                .accessibilityIdentifier("bouton-retour")
             }
         }
         .sheet(isPresented: $showsForgot) {
