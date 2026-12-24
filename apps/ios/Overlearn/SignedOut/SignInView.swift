@@ -14,6 +14,7 @@ struct SignInView: View {
     let session: AccountSession
     let translations: TranslationStore
 
+    @Environment(PublicStore.self) private var site
     @Environment(\.colorScheme) private var scheme
     @State private var email = ""
     @State private var password = ""
@@ -64,7 +65,21 @@ struct SignInView: View {
                     }
                 }
 
+                links
+
                 ThemePickerView(translations: translations)
+
+                // Le choix de langue du web, présent dès qu'il y en a deux.
+                if site.languages.count > 1 {
+                    TokenPicker(
+                        titleKey: "settings.language.title", selection: language,
+                        options: site.languages.map {
+                            (value: $0.code, label: $0.name(translator.locale))
+                        },
+                        translator: translator, scheme: scheme, identifier: "choix-langue")
+                }
+
+                legal
             }
             .padding(OverLearnSpace.pageGutter)
             .padding(.top, OverLearnSpace.pageTop)
@@ -74,5 +89,62 @@ struct SignInView: View {
             .frame(maxWidth: .infinity)
         }
         .accessibilityIdentifier("ecran-connexion")
+    }
+
+    private var links: some View {
+        VStack(spacing: OverLearnSpace.stackSm) {
+            NavigationLink(value: SignedOutDestination.forgotPassword) {
+                Text(translator("auth.signIn.forgotPassword"))
+            }
+            .buttonStyle(SecondaryButtonStyle(scheme: scheme))
+            .accessibilityIdentifier("lien-mot-de-passe-oublie")
+
+            // Inscriptions fermées : la démo passe devant, comme sur le site.
+            // « Créer un compte » reste, et mène à l'écran qui le dit — le site
+            // y arrive par sa page d'accueil, que l'application n'a pas.
+            if site.settings.signUpOpen {
+                NavigationLink(value: SignedOutDestination.signUp) {
+                    Text(translator("auth.signIn.noAccount"))
+                }
+                .buttonStyle(SecondaryButtonStyle(scheme: scheme))
+                .accessibilityIdentifier("lien-inscription")
+            } else {
+                NavigationLink(value: SignedOutDestination.demo) {
+                    Text(translator("auth.signIn.tryDemo"))
+                }
+                .buttonStyle(SecondaryButtonStyle(scheme: scheme))
+                .accessibilityIdentifier("lien-demo")
+                NavigationLink(value: SignedOutDestination.signUp) {
+                    Text(translator("welcome.cta.signUp"))
+                }
+                .buttonStyle(SecondaryButtonStyle(scheme: scheme))
+                .accessibilityIdentifier("lien-inscription")
+            }
+        }
+    }
+
+    private var legal: some View {
+        VStack(spacing: OverLearnSpace.stackSm) {
+            NavigationLink(value: SignedOutDestination.legal(.terms)) {
+                Text(translator("legal.terms.link"))
+            }
+            .buttonStyle(SecondaryButtonStyle(scheme: scheme))
+            .accessibilityIdentifier("lien-conditions")
+            NavigationLink(value: SignedOutDestination.legal(.privacy)) {
+                Text(translator("legal.privacy.link"))
+            }
+            .buttonStyle(SecondaryButtonStyle(scheme: scheme))
+            .accessibilityIdentifier("lien-confidentialite")
+        }
+    }
+
+    /// La langue de l'APPAREIL, faute de compte : celle du compte prendra le
+    /// relais à la connexion (`ParentFlowView`).
+    private var language: Binding<String> {
+        Binding(
+            get: { translations.locale.rawValue },
+            set: { code in
+                Task { await translations.use(OverlearnLocale(tolerant: code)) }
+            })
     }
 }

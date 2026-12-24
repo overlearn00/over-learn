@@ -118,22 +118,30 @@ public struct ChildMetrics: Decodable, Sendable, Equatable {
      la définition est en SQL, et elle est la même que celle de « à revoir ».
      */
     public let solvedWithoutHints: Int
+    /// Minutes passées, comptées par la base. Montrées au PARENT seulement,
+    /// comme sur le web : l'enfant n'a pas à travailler contre une montre.
+    ///
+    /// DÉCIMAL : la base rend `round(… / 60000.0, 1)`. Lu en `Int`, un « 0,8 »
+    /// ferait échouer la lecture de TOUS les chiffres de l'enfant.
+    public let minutesSpent: Double
 
     enum CodingKeys: String, CodingKey {
         case bySubject = "by_subject"
         case exercisesAttempted = "exercises_attempted"
         case solved
         case solvedWithoutHints = "solved_without_hints"
+        case minutesSpent = "minutes_spent"
     }
 
     public init(
         bySubject: [String: SubjectProgress], exercisesAttempted: Int = 0, solved: Int = 0,
-        solvedWithoutHints: Int = 0
+        solvedWithoutHints: Int = 0, minutesSpent: Double = 0
     ) {
         self.bySubject = bySubject
         self.exercisesAttempted = exercisesAttempted
         self.solved = solved
         self.solvedWithoutHints = solvedWithoutHints
+        self.minutesSpent = minutesSpent
     }
 
     public init(from decoder: any Decoder) throws {
@@ -146,6 +154,7 @@ public struct ChildMetrics: Decodable, Sendable, Equatable {
         solved = try container.decodeIfPresent(Int.self, forKey: .solved) ?? 0
         solvedWithoutHints =
             try container.decodeIfPresent(Int.self, forKey: .solvedWithoutHints) ?? 0
+        minutesSpent = try container.decodeIfPresent(Double.self, forKey: .minutesSpent) ?? 0
     }
 
     /**
@@ -181,6 +190,9 @@ public struct ChildOverview: Sendable, Equatable {
     /// dessin d'un badge appartient à I5, et un badge à moitié ressemblant
     /// serait pire qu'un compte assumé.
     public var badgesEarned: Int?
+    /// Les trois derniers badges gagnés, avec leur dessin — la ligne
+    /// « Derniers badges » de la carte du web.
+    public var recentBadges: [ChildBadge]
     /// Début de la dernière série de travail. Affichée, jamais comparée :
     /// aucune décision métier ne pend à cette date (règle de l'ADR 0005).
     public var lastActivity: Date?
@@ -189,11 +201,12 @@ public struct ChildOverview: Sendable, Equatable {
 
     public init(
         metrics: ChildMetrics? = nil, streak: Int? = nil, badgesEarned: Int? = nil,
-        lastActivity: Date? = nil, isLoading: Bool = false
+        recentBadges: [ChildBadge] = [], lastActivity: Date? = nil, isLoading: Bool = false
     ) {
         self.metrics = metrics
         self.streak = streak
         self.badgesEarned = badgesEarned
+        self.recentBadges = recentBadges
         self.lastActivity = lastActivity
         self.isLoading = isLoading
     }
@@ -241,3 +254,11 @@ public enum OverlearnTimestamp {
 // serveur (`ParentGateway.rowCount`) : plus de lignes à décoder, donc plus de
 // type à tenir. L'illustration d'un badge appartient à I5, avec l'avatar, et
 // aura ses propres types quand elle arrivera.
+
+/// Ce que montre la page de progression d'un enfant, côté parent.
+public struct ChildProgressDetail: Sendable, Equatable {
+    public let childId: String
+    public let metrics: ChildMetrics
+    public let toReview: [ReviewItem]
+    public let suggestedLevelCode: String?
+}

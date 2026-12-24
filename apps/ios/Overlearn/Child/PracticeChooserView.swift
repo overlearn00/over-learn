@@ -23,6 +23,10 @@ import SwiftUI
 struct PracticeChooserView: View {
     let store: ChildStore
     let translations: TranslationStore
+    /// Accès fermé, il reste ce que l'enfant a construit : sa progression et ses
+    /// badges, proposés par le mur comme sur le web.
+    let openProgress: () -> Void
+    let openBadges: () -> Void
 
     @Environment(\.colorScheme) private var scheme
 
@@ -49,7 +53,9 @@ struct PracticeChooserView: View {
             if store.accessIsClosed {
                 // Le mur d'accès REMPLACE la liste : proposer des séries qu'on
                 // ne peut pas commencer serait une promesse en l'air.
-                PaywallCard(translator: translator, scheme: scheme)
+                PaywallCard(
+                    translator: translator, scheme: scheme, openProgress: openProgress,
+                    openBadges: openBadges)
             } else if let chooser = store.chooser {
                 offers(chooser)
             } else {
@@ -148,13 +154,13 @@ struct PracticeChooserView: View {
  Pas de prix, pas de bouton d'achat, pas de lien vers la facturation : un enfant
  n'a rien à acheter, et lui montrer un tarif serait lui faire porter une
  décision d'adulte. On lui dit ce qui est en pause, ce qui ne bouge pas, et à
- qui en parler. C'est mot pour mot `apps/web/components/paywall.tsx`, moins les
- deux liens vers des écrans que la phase I3 ne livre pas encore (progrès,
- badges : phase I5).
+ qui en parler. C'est mot pour mot `apps/web/components/paywall.tsx`.
  */
 struct PaywallCard: View {
     let translator: Translator
     let scheme: ColorScheme
+    let openProgress: () -> Void
+    let openBadges: () -> Void
 
     var body: some View {
         OutlineCard(scheme: scheme) {
@@ -165,8 +171,14 @@ struct PaywallCard: View {
                     .accessibilityAddTraits(.isHeader)
                 ChildProse(text: translator("paywall.body"), scheme: scheme)
                 ChildProse(text: translator("paywall.ask.parent"), scheme: scheme)
+                    .accessibilityIdentifier("mur-acces")
+                Button(action: openProgress) { Text(translator("progress.title")) }
+                    .buttonStyle(SecondaryButtonStyle(scheme: scheme))
+                    .accessibilityIdentifier("mur-progression")
+                Button(action: openBadges) { Text(translator("badges.title")) }
+                    .buttonStyle(SecondaryButtonStyle(scheme: scheme))
+                    .accessibilityIdentifier("mur-badges")
             }
         }
-        .accessibilityIdentifier("mur-acces")
     }
 }

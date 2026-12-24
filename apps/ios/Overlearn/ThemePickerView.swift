@@ -10,6 +10,8 @@ import SwiftUI
  */
 struct ThemePickerView: View {
     let translations: TranslationStore
+    /// L'espace de l'enfant le nomme avec ses mots (« Couleurs de l'écran »).
+    var title: String?
 
     @Environment(ThemeStore.self) private var theme
     @Environment(\.colorScheme) private var scheme
@@ -19,7 +21,7 @@ struct ThemePickerView: View {
     var body: some View {
         TokenCard(scheme: scheme) {
             VStack(alignment: .leading, spacing: OverLearnSpace.stackSm) {
-                Text(translator("theme.title"))
+                Text(title ?? translator("theme.title"))
                     .font(
                         .overlearnBody(
                             OverLearnTypography.textLabel, OverLearnTypography.weightMedium)

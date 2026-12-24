@@ -23,6 +23,8 @@ struct CoursesView: View {
     /// redemander ici doublerait deux appels pour afficher la même chose.
     let child: ChildStore
     let translations: TranslationStore
+    let openProgress: () -> Void
+    let openBadges: () -> Void
     let close: () -> Void
 
     @Environment(\.colorScheme) private var scheme
@@ -63,7 +65,9 @@ struct CoursesView: View {
                     ? nil : { Task { await reading.retry() } })
 
             if child.accessIsClosed {
-                PaywallCard(translator: translator, scheme: scheme)
+                PaywallCard(
+                    translator: translator, scheme: scheme, openProgress: openProgress,
+                    openBadges: openBadges)
             } else {
                 filters
                 list

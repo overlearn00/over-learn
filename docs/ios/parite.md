@@ -78,6 +78,9 @@ fiche :
   de rediriger (`useActionState`, `lib/form-state.ts`), pour garder l'adresse
   saisie. Sur iOS c'est le comportement naturel d'un formulaire, donc rien à
   porter : c'est le web qui rattrapait un handicap.
+- **Livré** : `SignInView`, premier écran sans compte. Il mène au mot de passe
+  oublié, à la démonstration, à l'inscription et aux textes légaux ; le choix de
+  langue y apparaît dès que deux langues sont actives.
 
 ### `/inscription` (`app/inscription/page.tsx`)
 
@@ -87,10 +90,12 @@ fiche :
 - **Écrit** : `signUpAction` → `auth.signUp()` avec
   `emailRedirectTo=/auth/callback?next=/apres-connexion`.
 - **Textes** : `auth.signUp.*`, `signup.closed.*`, `common.*`, `legal.*`.
-- **Point dur iOS** : la confirmation passe par un **lien de courriel** qui
-  ouvre un navigateur. Il faudra un lien universel (Associated Domains) pour
-  revenir dans l'app, ou accepter que la confirmation se fasse dans Safari puis
-  que le parent revienne à l'app et se connecte. À trancher en I2.
+- **Livré le 2026-12-23** : `SignUpView`. La confirmation se fait dans le
+  navigateur, puis le parent revient se connecter : pas de lien universel.
+  `signUpOpen` croise le réglage et `disable_signup`, comme `lib/site.ts` ; un
+  refus du serveur s'affiche avec `auth.error.signUpClosed`. À la réouverture
+  des inscriptions, le modèle de courriel « Confirm signup » devra porter
+  `token_hash`, comme les deux autres (`docs/environnements.md`).
 
 ### `/verifier-courriel` (`app/verifier-courriel/page.tsx`)
 
@@ -106,6 +111,9 @@ fiche :
   **La réponse est identique que le compte existe ou non** : ce formulaire ne
   doit pas dire qui est inscrit. À tenir à l'identique sur iOS.
 - **Textes** : `auth.reset.request.*`.
+- **Livré le 2026-12-23** : `ForgotPasswordView`. Le lien ouvre la page web
+  `/nouveau-mot-de-passe`, sans lien profond. Seule une demande qui n'est pas
+  partie (pas de réseau) se dit.
 
 ### `/nouveau-mot-de-passe` (`app/nouveau-mot-de-passe/page.tsx`)
 
@@ -115,9 +123,9 @@ fiche :
 - **Textes** : `auth.reset.update.*`, `common.password*`.
 - **État serveur** : protégé par le proxy (`matcher`), donc exige un cookie de
   session — celui que pose `/auth/callback`.
-- **Point dur iOS** : même question de lien universel que l'inscription. Et le
-  jeton de récupération arrive dans l'URL : sur iOS il faut l'échanger par
-  `supabase-swift` au lieu de laisser un navigateur poser un cookie.
+- **Sur iOS** : pas d'écran. Le courriel demandé par l'app ouvre cette page dans
+  le navigateur, ce qui exige un lien en `token_hash` (modèle
+  `supabase/templates/recovery.html`, à recopier dans le tableau de bord).
 
 ### `/apres-connexion` (`app/apres-connexion/page.tsx`)
 
@@ -148,6 +156,8 @@ fiche :
   et surtout aucun HTML brut. iOS doit refaire ce découpage à l'identique, sinon
   les deux plateformes n'affichent pas le même document — c'est un texte
   opposable.
+- **Livré le 2026-12-23** : `LegalPageView`, atteignable depuis la connexion,
+  l'inscription, le consentement et les réglages.
 
 ### `/auth/callback` (`app/auth/callback/route.ts`)
 
@@ -241,6 +251,9 @@ fiche :
 - **Lit** : `listChildren()` · `state.children_count`, `state.max_children`,
   `state.can_add_child` (d'`account_state`).
 - **Textes** : `children.*`, `error.OL002` (limite atteinte).
+- **Niveau fermé** : `LevelChoices` (paquet iOS) suit `getLevelsForChild` — les
+  niveaux ouverts, plus celui de l'enfant s'il est fermé, avec
+  `children.level.closed.hint`.
 - **Point dur iOS** : aucun. `can_add_child` vient de la base : l'app ne compte
   rien elle-même.
 
@@ -273,6 +286,8 @@ fiche :
   que `attempts_parent_visibility` vaut `aggregate` — la RLS le ferme, même par
   l'API REST. L'app ne doit donc pas promettre un détail qu'elle n'obtiendra
   pas, et doit dire **pourquoi**, comme le web.
+- **Livré le 2026-12-23** : `ChildProgressDetailView`, ouvert depuis la carte de
+  l'enfant et depuis la liste des profils.
 
 ### `/espace-parent/code` — changer le code
 
@@ -354,11 +369,13 @@ fiche :
 - **Écrit** : `markNotificationsReadAction` → `rpc('mark_notifications_read')` ·
   `setNotificationPrefsAction` → `parents.notification_prefs`
   (`{ in_app, email: false }`).
-- **Textes** : `notifications.*`, `common.saved`.
+- **Textes** : `notifications.*`. Le web confirme l'enregistrement par
+  `common.saved`, **qui n'existe pas en base** : iOS emploie `settings.saved`.
 - **Point dur iOS** : le seul canal est « dans l'application ». Des
   **notifications poussées** (APNs) seraient un canal **nouveau**, donc une
   décision produit et un service tiers — hors périmètre V1, et à ne pas
   introduire par la petite porte.
+- **Livré le 2026-12-23** : `MessagesView`.
 
 ---
 
@@ -450,9 +467,8 @@ Tous les écrans de `/enfant/**` partagent trois gestes :
 - **Livré le 2026-12-09 (I4)** : `CoursesView` + `ReadingStore`. Les filtres sont
   un état de vue **qui repart en arguments** de `child_library` (la base
   refiltre, l'appareil ne cache pas une liste). L'accès vient de `ChildStore`,
-  déjà lu par l'accueil. Entrée : un bouton « Cours » sur l'accueil de l'enfant
-  — iOS n'a pas encore la barre d'onglets du web, et c'est une différence de
-  **chrome**, pas d'accès.
+  déjà lu par l'accueil. Entrée : l'onglet « Cours » de la barre
+  (`ChildTabBar`), la même que celle du web.
 
 ### `/enfant/lire/[type]/[slug]` — le lecteur paginé
 
@@ -584,9 +600,9 @@ unlock_badge_code`) · `children.avatar` · `listChildBadges()` pour savoir ce
   (`20261209190000_children_for_device_avatar.sql`) ajoute aux deux fonctions le
   couple `avatar` / `avatar_shapes`, et le lot K le dessine sur les deux écrans
   (`ChildCardAvatar`, `apps/ios/Overlearn/Parent/ChildCards.swift`). **Aucun
-  appel de plus** : les deux champs arrivent avec la carte. Le rond reste, avec
-  un autre sens — c'est l'état d'un enfant qui n'a rien composé, et non la place
-  d'un dessin à venir.
+  appel de plus** : les deux champs arrivent avec la carte. Depuis le
+  2026-12-23, un enfant qui n'a rien composé a le visage par défaut, comme sur
+  le site : le rond a disparu.
 
 ### `/enfant/aide` — la carte d'aide
 
@@ -621,7 +637,6 @@ unlock_badge_code`) · `children.avatar` · `listChildBadges()` pour savoir ce
 | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `app/admin/**`                 | L'administration **reste web** (plan iOS, « SCOPE »). Elle est derrière un second facteur et un marqueur de verrou ; la porter doublerait la surface d'attaque pour rien. |
 | `app/etablissements`           | Page de prospection pour les établissements : elle s'adresse à des acheteurs publics, pas à une famille sur un téléphone.                                                 |
-| `app/demo`                     | Démonstration **sans compte**, faite pour qu'un visiteur essaie depuis le site. Une app installée a déjà franchi l'étape que cette page sert à éviter.                    |
 | `app/dev/**`                   | Pages de preuve fermées par drapeau d'environnement (`/dev/couleurs`, anciennement `/dev/themes`).                                                                        |
 | `app/foundations`              | Page de preuve des tokens et des composants. Son équivalent iOS, s'il en faut un, sera un aperçu Xcode.                                                                   |
 | Le contenu **visiteur** de `/` | Bandeau, étapes, exemple de question, parents, établissements, tarifs, FAQ : c'est une page de vente. Seul l'état « parent connecté » intéresse iOS.                      |
@@ -654,7 +669,7 @@ Ce que le portage doit résoudre, par ordre de risque :
 4. **Le rendu du texte légal** (`renderBody`) est un mini-balisage maison. Même
    découpage, ou deux documents différents.
 5. **Les liens de courriel** (confirmation d'inscription, réinitialisation du
-   mot de passe) passent par un navigateur. Lien universel à prévoir en I2.
+   mot de passe) passent par un navigateur, et y restent : aucun lien universel.
 6. **Les redirections comme logique** : `apres-connexion`, `enfant/entrer`,
    `?next=`, `?e=`, `?ok=`, `?f=`. Sur iOS, ce sont des états de navigation à
    modéliser **explicitement**. Le piège est de les reproduire en « URL
@@ -709,64 +724,25 @@ réparé est une décision écrite, avec sa raison — jamais un oubli silencieu
 
 ### Écarts assumés, qui restent
 
-1. **Pas de barre d'onglets — et ce n'est pas qu'une question de décor.**
-   Relu franchement le 2026-12-09, au lieu d'être rangé sous « différence de
-   chrome ».
+1. **Ce que la barre d'onglets ne change pas.** Les quatre onglets du web sont
+   là depuis le 2026-12-23 (décision d'Ibrahima : parité). Restent deux
+   différences : avatar, badges, réglages et sortie sont des boutons de
+   l'accueil et non un menu derrière l'avatar ; et « Changer d'enfant »
+   (`child.switch`) n'a pas de bouton à lui, parce que « Sortir du mode enfant »
+   mène déjà à « Qui joue ? », après le code parental.
 
-   Les faits : l'accueil de l'enfant porte huit boutons, et **chaque
-   destination du web y est à un seul appui** (cours, progression, avatar,
-   réglages, aide, badges, entraînement, sortie du mode enfant). Mais entre
-   deux destinations **sœurs**, le web demande un appui et iOS en demande
-   deux : de « Cours » à « Progression », il faut repasser par l'accueil.
-   L'accès est entier, le **chemin** est plus long.
-
-   Ce qui ne bloque pas : les cinq clés existent déjà en base
-   (`nav.tab.home`, `nav.tab.exercises`, `nav.tab.courses`,
-   `nav.tab.progress`, `nav.tabs.label`). Écrire la barre d'onglets ne
-   demanderait donc **ni migration ni texte nouveau** — seulement du code.
-   Dire « ça attend » serait donc une commodité, pas une décision.
-
-   Ce qui se décide, et par qui : une barre d'onglets permanente montre
-   « Progression » et « Exercices » à un enfant **pendant qu'il lit**, et la
-   charte v2 tient au contraire à un seul accent et à un seul geste suivant par
-   écran. Faut-il un hub calme (l'accueil) ou une barre toujours là ? C'est une
-   question de **design pour un enfant**, pas de portage : elle appartient à
-   Aïda. La poser est le travail d'I6 ; y répondre ne l'est pas.
-
-   Le **lien d'évitement** (`common.skipToContent`), lui, n'a pas d'équivalent :
+   Le **lien d'évitement** (`common.skipToContent`) n'a pas d'équivalent :
    VoiceOver saute d'élément en élément et il n'y a pas d'en-tête à traverser.
-   Celui-là est bien une décision, et définitive.
 
 2. **`packages/avatar/shapes.json` n'existe toujours pas** : la géométrie est
    écrite deux fois (point dur n° 1 ci-dessus). Rien de neuf en I6 : la dette
    est connue, bornée par la barrière de vocabulaire, et elle coûte une tâche
    entière.
-3. **Le confort de lecture n'a pas les mêmes commandes des deux côtés**, et
-   l'écart est plus gros qu'un nom de clé. Relevé en lisant le composant du web
-   le 2026-12-09 :
-
-   |                                 | Web                                                                                                           | iOS                                                         |
-   | ------------------------------- | ------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
-   | Taille du texte                 | une LISTE de quatre choix nommés — Petit, Moyen, Grand, Très grand (`reading.size.small/medium/large/xlarge`) | deux boutons « A− » « A+ », sans indication du cran courant |
-   | Interligne, espacement, vitesse | trois curseurs (`range`)                                                                                      | les mêmes « A− » « A+ »                                     |
-
-   Conséquence pour l'enfant : **sur iOS, il ne sait pas où il en est.** Le web
-   affiche « Grand » ; iOS affiche deux boutons et un texte qui change. Les
-   quatre clés nommées existent en base et ne sont employées par personne côté
-   iOS.
-
-   Ce n'est pas un défaut de portage à corriger les yeux fermés : la barre du
-   lecteur emploie « A− / A+ » à dessein, parce qu'un enfant qui lit règle sa
-   taille sans quitter sa page, et deux commandes différentes pour le même
-   réglage seraient pires que l'écart actuel. Le choix — afficher le cran en
-   toutes lettres à côté des boutons, ou passer l'écran de réglages à une liste
-   nommée comme le web — appartient à Aïda. Rien ne le bloque techniquement.
-
-   S'y ajoute le nom des clés : iOS réemploie `reading.size.smaller` / `.bigger`
-   (« A− », « A+ ») pour l'interligne, l'espacement ET la vitesse. Les libellés
-   d'accessibilité, eux, sont justes et dits en mots — un test le tient
-   désormais (`AccessibiliteUITests`).
-
+3. **Le confort de lecture garde des boutons là où le web a des curseurs.** La
+   taille porte les quatre noms du web dans les réglages de l'enfant (depuis le
+   2026-12-23). Interligne, espacement et vitesse se règlent par « A− » / « A+ »,
+   comme la taille dans la barre du lecteur : un curseur se manque au doigt. Les
+   libellés d'accessibilité sont dits en mots (`AccessibiliteUITests`).
 4. **`record_avatar_reply` n'est appelée par personne**, ni sur le web ni sur
    iOS : vérifié en I5. Son absence côté iOS n'est donc **pas** un écart de
    parité, et l'écrire serait livrer une fonction que personne n'emploie.
@@ -804,10 +780,9 @@ disait, et ce qui l'a refermé.
      champs arrivent avec la carte : **aucun appel de plus**, et c'était le
      critère.
 
-  Ce qui reste du rond : l'état d'un enfant qui n'a **rien composé**, au premier
-  lancement. `null` n'est pas une erreur, et le repli garde la place exacte du
-  portrait (`OverLearnSize.avatarSmall` / `avatarLarge`) pour qu'une carte ne
-  change pas de hauteur selon l'avatar.
+  Le rond d'un enfant qui n'a **rien composé** a disparu le 2026-12-23 : comme
+  le site, iOS appelle le dessin avec un choix vide et montre le visage par
+  défaut.
 
   **Un écart nouveau, et assumé celui-là** : le web ne dessine PAS l'avatar sur
   `/qui-joue` — c'est une liste de boutons `Submit`

@@ -17,9 +17,14 @@ public struct OverlearnConfig: Sendable, Equatable {
     public let supabaseURL: URL
     public let publishableKey: String
 
-    public init(supabaseURL: URL, publishableKey: String) {
+    /// L'adresse du site, que visent les liens des courriels. Facultative : son
+    /// absence n'empêche pas l'application de fonctionner.
+    public let siteURL: URL?
+
+    public init(supabaseURL: URL, publishableKey: String, siteURL: URL? = nil) {
         self.supabaseURL = supabaseURL
         self.publishableKey = publishableKey
+        self.siteURL = siteURL
     }
 
     public enum Problem: Error, Equatable, CustomStringConvertible {
@@ -40,6 +45,7 @@ public struct OverlearnConfig: Sendable, Equatable {
     /// Les clés de l'`Info.plist`, alimentées par l'`xcconfig`.
     public static let urlKey = "OLSupabaseURL"
     public static let publishableKeyKey = "OLSupabasePublishableKey"
+    public static let siteURLKey = "OLSiteURL"
 
     /**
      Le remplacement d'environnement est-il écouté dans cette compilation ?
@@ -110,6 +116,8 @@ public struct OverlearnConfig: Sendable, Equatable {
             throw Problem.malformedURL(rawURL)
         }
 
-        return OverlearnConfig(supabaseURL: url, publishableKey: key)
+        return OverlearnConfig(
+            supabaseURL: url, publishableKey: key,
+            siteURL: value(siteURLKey).flatMap { URL(string: $0) })
     }
 }

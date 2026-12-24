@@ -73,7 +73,23 @@ struct ParentAreaView: View {
 
                 // LES CARTES, AVANT LES DESTINATIONS. Un parent vient voir
                 // ses enfants, pas un sommaire : le sommaire suit.
-                if !store.children.isEmpty {
+                if store.children.isEmpty {
+                    if store.childrenAreLoaded {
+                        // Sans enfant, ce qui fait avancer est d'en ajouter un :
+                        // le corail passe ici, et « mode enfant » disparaît.
+                        EmptyCard(
+                            title: translator("parent.overview.noChildren.title"),
+                            message: translator("parent.overview.noChildren"),
+                            scheme: scheme, identifier: "aucun-enfant"
+                        ) {
+                            NavigationLink(value: ParentDestination.newChild) {
+                                Text(translator("parent.overview.addChild"))
+                            }
+                            .buttonStyle(AccentButtonStyle(scheme: scheme))
+                            .accessibilityIdentifier("lien-ajouter-enfant")
+                        }
+                    }
+                } else {
                     VStack(spacing: OverLearnSpace.stackSm) {
                         ForEach(store.children) { child in
                             ChildOverviewCard(
@@ -87,17 +103,20 @@ struct ParentAreaView: View {
 
                 VStack(spacing: OverLearnSpace.stackSm) {
                     link("nav.children", .children, "lien-enfants", icone: "children")
+                    link("notifications.title", .messages, "lien-messages", icone: "notifications")
                     link("nav.settings", .settings, "lien-reglages", icone: "settings")
                     link("billing.menu", .subscription, "lien-abonnement", icone: "billing")
                 }
 
                 // LE SEUL ACCENT DE L'ÉCRAN : repasser la main à l'enfant est
                 // ce qui fait avancer un parent qui a fini de régler.
-                Button(action: leaveParentArea) {
-                    Text(translator("nav.childMode"))
+                if !store.children.isEmpty {
+                    Button(action: leaveParentArea) {
+                        Text(translator("nav.childMode"))
+                    }
+                    .buttonStyle(AccentButtonStyle(scheme: scheme))
+                    .accessibilityIdentifier("bouton-mode-enfant")
                 }
-                .buttonStyle(AccentButtonStyle(scheme: scheme))
-                .accessibilityIdentifier("bouton-mode-enfant")
 
                 Button {
                     // UN SEUL CHEMIN DE DÉCONNEXION POUR TOUTE
@@ -132,7 +151,7 @@ struct ParentAreaView: View {
             await store.loadChildren()
             // Après les profils, et jamais avant : les cartes doivent être à
             // l'écran pendant que leurs chiffres voyagent.
-            await store.loadOverviews()
+            await store.loadOverviews(locale: locale)
         }
     }
 
@@ -163,12 +182,22 @@ struct ParentAreaView: View {
                 titleKey: "children.edit.title", introKey: nil,
                 identifier: "ecran-modifier-enfant", showsDeletion: true
             ) { path.removeLast() }
+        case .childProgress(let id):
+            if let child = store.children.first(where: { $0.id == id }) {
+                ChildProgressDetailView(
+                    store: store, translations: translations, child: child
+                ) { path.removeLast() }
+            }
+        case .messages:
+            MessagesView(store: store, translations: translations)
         case .settings:
             SettingsView(
                 user: user, session: session, translations: translations, store: store,
                 path: $path)
         case .changePin:
             ChangePinView(store: store, translations: translations) { path.removeLast() }
+        case .legal(let type):
+            LegalPageView(type: type, translations: translations)
         case .licences:
             LicencesView(translations: translations)
         case .subscription:
@@ -183,8 +212,11 @@ enum ParentDestination: Hashable {
     case children
     case newChild
     case editChild(String)
+    case childProgress(String)
+    case messages
     case settings
     case changePin
+    case legal(LegalDocumentType)
     case licences
     case subscription
 }

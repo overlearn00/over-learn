@@ -129,6 +129,20 @@
             )
         }
 
+        /// Un appareil sans compte (`-OLFakeSignedOut 1`) : la connexion et ce
+        /// qu'elle ouvre.
+        static var startsSignedOut: Bool {
+            UserDefaults.standard.bool(forKey: "OLFakeSignedOut")
+        }
+
+        /// Des inscriptions ouvertes côté réglage (`-OLFakeSignUpOpen 1`). Le
+        /// serveur d'authentification, lui, refuse toujours : c'est le cas à
+        /// éprouver, et c'est l'état du vrai projet.
+        static var signUpLooksOpen: Bool {
+            UserDefaults.standard.bool(forKey: "OLFakeSignUpOpen")
+        }
+
+        static let site = FakePublicGateway()
         static let auth = FakeAuthGateway()
         static let parent = FakeParentGateway()
         /// L'entraînement, rejoué : trois questions, un plafond de deux essais,
@@ -143,8 +157,11 @@
     /// mot de passe que personne ne vérifierait.
     final class FakeAuthGateway: AuthGateway, @unchecked Sendable {
         private let lock = NSLock()
-        private var user: OverlearnUser? = OverlearnUser(
-            id: "00000000-0000-0000-0000-000000000001", email: "parent@exemple.test")
+        private var user: OverlearnUser? =
+            TestBackend.startsSignedOut
+            ? nil
+            : OverlearnUser(
+                id: "00000000-0000-0000-0000-000000000001", email: "parent@exemple.test")
 
         // `withLock` et non `lock()` / `unlock()` : les deux sont interdits
         // dans un contexte asynchrone depuis Swift 6, et pour une bonne raison
@@ -169,6 +186,41 @@
         func currentUserId() async -> String? { await restore()?.id }
 
         func changePassword(_ newPassword: String) async throws {}
+
+        /// Le refus exact de GoTrue quand `disable_signup` est vrai.
+        func signUp(email: String, password: String) async throws -> OverlearnUser? {
+            throw OverlearnAuthFailure(code: "signup_disabled")
+        }
+
+        func requestPasswordReset(email: String) async throws {
+            if TestBackend.isOffline { throw URLError(.notConnectedToInternet) }
+        }
+    }
+
+    /// Ce que la base rend à un visiteur sans compte.
+    final class FakePublicGateway: PublicGateway {
+        func siteSettings() async throws -> SiteSettings {
+            SiteSettings(signUpOpen: TestBackend.signUpLooksOpen, demoOpen: true)
+        }
+
+        func subjects() async throws -> [Subject] { try await TestBackend.parent.subjects() }
+
+        func languages() async throws -> [AppLanguage] {
+            try await TestBackend.parent.languages()
+        }
+
+        func legalPage(_ type: LegalDocumentType) async throws -> LegalPage? {
+            LegalPage(
+                version: type == .terms ? "cgu-2026-01" : "confidentialite-2026-01",
+                title: [
+                    "fr": type == .terms
+                        ? "Conditions générales d'utilisation" : "Politique de confidentialité"
+                ],
+                body: [
+                    "fr": "## Article 1\nTexte **fictif** du montage de test.\n\n## Article 2\nFin."
+                ],
+                publishedAt: OverlearnTimestamp.date(from: "2026-01-15T08:00:00+00:00"))
+        }
     }
 
     /// Les textes, sans réseau : l'application retombe sur `fallback.fr.json`.
@@ -274,10 +326,12 @@
 
         func childMetrics(id: String) async throws -> ChildMetrics {
             guard id.hasPrefix("1") else { return ChildMetrics(bySubject: [:]) }
-            return ChildMetrics(bySubject: [
-                "francais": SubjectProgress(attempted: 12, solved: 9),
-                "maths": SubjectProgress(attempted: 5, solved: 3),
-            ])
+            return ChildMetrics(
+                bySubject: [
+                    "francais": SubjectProgress(attempted: 12, solved: 9),
+                    "maths": SubjectProgress(attempted: 5, solved: 3),
+                ],
+                exercisesAttempted: 17, solved: 12, solvedWithoutHints: 10, minutesSpent: 47.5)
         }
 
         func childStreak(id: String) async throws -> Int {
@@ -298,12 +352,71 @@
             childId.hasPrefix("1") ? 3 : 0
         }
 
+        func recentBadges(childId: String, limit: Int, locale: OverlearnLocale) async throws
+            -> [ChildBadge]
+        {
+            guard childId.hasPrefix("1") else { return [] }
+            return [
+                ChildBadge(
+                    code: "premiere-serie", label: "Première série", description: "",
+                    iconName: "sprout", isEarned: true, awardedAt: nil),
+                ChildBadge(
+                    code: "trois-jours", label: "Trois jours de suite", description: "",
+                    iconName: "flame", isEarned: true, awardedAt: nil),
+            ]
+        }
+
+        func toReview(childId: String, limit: Int) async throws -> [ReviewItem] {
+            guard childId.hasPrefix("1") else { return [] }
+            return [
+                ReviewItem(
+                    exerciseId: "revoir-1", subjectCode: "francais",
+                    prompt: "Quel mot reprend le sujet de la phrase ?")
+            ]
+        }
+
+        func suggestedLevel(childId: String) async throws -> String? {
+            childId.hasPrefix("1") ? "cm2" : nil
+        }
+
+        private var messagesLus = false
+        private var recoitLesMessages = true
+
+        func notifications() async throws -> [ParentNotification] {
+            let lus = lock.withLock { messagesLus }
+            return [
+                ParentNotification(
+                    id: "msg-1", kind: "badge",
+                    childId: "11111111-1111-1111-1111-111111111111",
+                    createdAt: OverlearnTimestamp.date(from: "2026-12-05T17:10:00+00:00"),
+                    isRead: lus),
+                // Un genre que la base connaît et qui n'a pas de texte : il ne
+                // doit pas faire de carte vide.
+                ParentNotification(
+                    id: "msg-2", kind: "weekly-summary", childId: nil, createdAt: nil,
+                    isRead: lus),
+            ]
+        }
+
+        func receivesNotifications() async throws -> Bool {
+            lock.withLock { recoitLesMessages }
+        }
+
+        func notificationRules() async throws -> NotificationRules { NotificationRules() }
+
+        func markNotificationsRead() async throws { lock.withLock { messagesLus = true } }
+
+        func setReceivesNotifications(_ inApp: Bool) async throws {
+            lock.withLock { recoitLesMessages = inApp }
+        }
+
         /// Les niveaux que l'imitation connaît, avec leur étiquette telle que
-        /// la base la rendrait.
+        /// la base la rendrait. La sixième est FERMÉE, et Noé y est inscrit :
+        /// c'est le cas que `LevelChoices` existe pour tenir.
         private static let niveaux: [SchoolLevel] = [
             SchoolLevel(code: "cm1", label: ["fr": "CM1"]),
             SchoolLevel(code: "cm2", label: ["fr": "CM2"]),
-            SchoolLevel(code: "6e", label: ["fr": "Sixième"]),
+            SchoolLevel(code: "6e", label: ["fr": "Sixième"], isActive: false),
         ]
 
         private static func etiquetteDeNiveau(_ code: String) -> LocalisedText {

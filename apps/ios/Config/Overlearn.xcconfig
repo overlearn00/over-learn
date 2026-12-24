@@ -50,6 +50,10 @@ OVERLEARN_SUPABASE_HOST =
 OVERLEARN_SUPABASE_URL = https:$(OVERLEARN_SLASH)$(OVERLEARN_SLASH)$(OVERLEARN_SUPABASE_HOST)
 OVERLEARN_SUPABASE_PUBLISHABLE_KEY =
 
+// L'ADRESSE DU SITE, que visent les liens des courriels (mot de passe oublié).
+// Publique, et la même que la « Site URL » du projet Supabase.
+OVERLEARN_SITE_URL = https:$(OVERLEARN_SLASH)$(OVERLEARN_SLASH)over-learn.vercel.app
+
 // ---------------------------------------------------------------------------
 // SIGNATURE
 //

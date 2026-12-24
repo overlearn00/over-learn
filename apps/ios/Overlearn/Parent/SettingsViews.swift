@@ -151,11 +151,24 @@ struct SettingsView: View {
             // contains the above copyright notice and this license ». Une copie,
             // c'est l'application installée chez une famille.
             TokenCard(scheme: scheme) {
-                NavigationLink(value: ParentDestination.licences) {
-                    Text(translator("licences.menu"))
+                VStack(spacing: OverLearnSpace.stackSm) {
+                    // Les deux textes du pied de page du site.
+                    NavigationLink(value: ParentDestination.legal(.terms)) {
+                        Text(translator("legal.terms.link"))
+                    }
+                    .buttonStyle(SecondaryButtonStyle(scheme: scheme))
+                    .accessibilityIdentifier("lien-conditions")
+                    NavigationLink(value: ParentDestination.legal(.privacy)) {
+                        Text(translator("legal.privacy.link"))
+                    }
+                    .buttonStyle(SecondaryButtonStyle(scheme: scheme))
+                    .accessibilityIdentifier("lien-confidentialite")
+                    NavigationLink(value: ParentDestination.licences) {
+                        Text(translator("licences.menu"))
+                    }
+                    .buttonStyle(SecondaryButtonStyle(scheme: scheme))
+                    .accessibilityIdentifier("lien-licences")
                 }
-                .buttonStyle(SecondaryButtonStyle(scheme: scheme))
-                .accessibilityIdentifier("lien-licences")
             }
 
             // --------------------------------------------------- zone sensible

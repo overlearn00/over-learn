@@ -128,7 +128,7 @@ public struct AccountState: Decodable, Sendable, Equatable {
  LES DEUX SONT OPTIONNELS, ET LEUR NULLITÉ VEUT DIRE DEUX CHOSES DIFFÉRENTES :
 
  - `avatar` à `nil` : l'enfant n'a rien composé. C'est le cas du premier
-   lancement, et la carte doit montrer son rond — pas un trou.
+   lancement, et la carte dessine le visage par défaut, comme le site.
  - `avatarShapes` à `nil` alors que `avatar` existe : aucune pièce portée n'est
    publiée aujourd'hui. Aïda peut repasser une pièce en brouillon après qu'un
    enfant l'a choisie, et la migration `20261108090400_avatar_charte_v2.sql` l'a
@@ -182,20 +182,54 @@ public struct ChildProfile: Decodable, Sendable, Equatable, Identifiable {
     }
 }
 
-/// Une ligne de `school_levels` active, pour le choix du niveau.
+/// Une ligne de `school_levels`, ouverte ou fermée.
 public struct SchoolLevel: Decodable, Sendable, Equatable, Identifiable {
     public let code: String
     public let label: LocalisedText?
+    public let isActive: Bool
 
     public var id: String { code }
 
-    public init(code: String, label: LocalisedText? = nil) {
+    enum CodingKeys: String, CodingKey {
+        case code
+        case label
+        case isActive = "is_active"
+    }
+
+    public init(code: String, label: LocalisedText? = nil, isActive: Bool = true) {
         self.code = code
         self.label = label
+        self.isActive = isActive
     }
 
     public func name(_ locale: OverlearnLocale) -> String {
         localised(label, locale, fallback: code)
+    }
+}
+
+/**
+ LES NIVEAUX PROPOSÉS DANS UNE FICHE — port de `getLevelsForChild` (web).
+
+ Fermer un niveau pendant qu'un enfant y est inscrit ne doit pas faire
+ disparaître SON niveau de sa fiche : le champ désignerait alors un autre
+ niveau que celui de la base, et « Enregistrer », après une simple correction de
+ prénom, y déplacerait l'enfant sans que personne ne l'ait demandé.
+
+ Un parent peut LIRE le niveau fermé d'un autre de ses enfants (politique
+ `school_levels_read_own_child`) : ce n'est pas pour autant un choix pour
+ celui-ci. Seul le niveau de CET enfant survit à sa fermeture.
+ */
+public struct LevelChoices: Sendable, Equatable {
+    public let options: [SchoolLevel]
+    /// Le niveau de l'enfant est fermé : l'écran l'explique
+    /// (`children.level.closed.hint`).
+    public let childLevelIsClosed: Bool
+
+    /// `childLevelCode` à `nil` pour un profil à créer : les niveaux ouverts,
+    /// et eux seuls.
+    public init(levels: [SchoolLevel], childLevelCode: String?) {
+        options = levels.filter { $0.isActive || $0.code == childLevelCode }
+        childLevelIsClosed = levels.contains { $0.code == childLevelCode && !$0.isActive }
     }
 }
 

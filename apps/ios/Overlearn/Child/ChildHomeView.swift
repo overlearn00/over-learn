@@ -72,6 +72,10 @@ struct ChildModeView: View {
         case badges
         case avatar
     }
+    /// Le clavier est à l'écran : la barre d'onglets lui laisse la place, la
+    /// question et sa réponse doivent rester visibles ensemble.
+    @State private var keyboardIsShown = false
+
     /// Le profil a disparu depuis que cet appareil l'a choisi : on retourne à
     /// « qui joue ? ». Ce n'est pas une règle, c'est une navigation.
     let childIsGone: () -> Void
@@ -160,7 +164,10 @@ struct ChildModeView: View {
                         Task { await readingStore.openText(slug: slug) }
                     })
             } else if store.showsChooser {
-                PracticeChooserView(store: store, translations: translations)
+                PracticeChooserView(
+                    store: store, translations: translations,
+                    openProgress: { openRewards(.progress) },
+                    openBadges: { openRewards(.badges) })
             } else if let reading {
                 /*
                   L'ONGLET « COURS », ET SON LECTEUR.
@@ -172,13 +179,14 @@ struct ChildModeView: View {
                 */
                 CoursesView(
                     reading: reading, child: store, translations: translations,
+                    openProgress: { openRewards(.progress) },
+                    openBadges: { openRewards(.badges) },
                     close: { self.reading = nil })
             } else {
                 ChildHomeView(
                     store: store, rewards: rewards, translations: translations,
                     exitChildMode: exitChildMode,
                     openHelp: { showsHelp = true },
-                    openCourses: { reading = makeReadingStore() },
                     openResume: { entry in
                         // Reprendre OUVRE LE LECTEUR directement, sans passer
                         // par la bibliothèque : la page de reprise est celle
@@ -189,12 +197,26 @@ struct ChildModeView: View {
                         reading = store
                         Task { await store.open(entry) }
                     },
-                    openProgress: { surface = .progress },
                     openBadges: { surface = .badges },
                     openAvatar: { surface = .avatar },
                     openSettings: { settings = .some(makeReadingStore()) })
             }
         }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if let currentTab, !keyboardIsShown {
+                ChildTabBar(
+                    current: currentTab, translator: translations.translator,
+                    isEnabled: tabIsEnabled, select: select)
+            }
+        }
+        .onReceive(
+            NotificationCenter.default.publisher(
+                for: UIResponder.keyboardWillShowNotification)
+        ) { _ in keyboardIsShown = true }
+        .onReceive(
+            NotificationCenter.default.publisher(
+                for: UIResponder.keyboardWillHideNotification)
+        ) { _ in keyboardIsShown = false }
         .onChange(of: store.childIsGone) { _, parti in
             if parti { childIsGone() }
         }
@@ -204,6 +226,54 @@ struct ChildModeView: View {
             // suite est la même — « qui joue ? », pas un message d'erreur.
             if parti { childIsGone() }
         }
+    }
+
+    /// L'onglet de la surface affichée, comme chaque page du web nomme le sien.
+    /// `nil` pour le lecteur : le web n'y pose pas de barre non plus.
+    private var currentTab: ChildTab? {
+        if showsHelp { return .home }
+        if let surface { return surface == .progress ? .progress : .home }
+        if settings != nil { return .home }
+        if rereading != nil || reading?.reading != nil { return nil }
+        if store.stage != nil || store.showsChooser { return .exercises }
+        return reading == nil ? .home : .courses
+    }
+
+    /// Une réponse en cours d'envoi se laisse finir ; et le choix des matières
+    /// attend la fin de la lecture en cours, sinon il resterait vide.
+    private func tabIsEnabled(_ tab: ChildTab) -> Bool {
+        guard store.isWorking else { return true }
+        return store.stage == nil && tab != .exercises
+    }
+
+    /// Un onglet ferme ce qui est ouvert, puis ouvre sa page.
+    private func select(_ tab: ChildTab) {
+        guard tab != currentTab || showsHelp || surface != nil || settings != nil
+            || store.stage != nil
+        else { return }
+        showsHelp = false
+        surface = nil
+        settings = nil
+        reading = nil
+        if tab == .home {
+            // Même geste que « Retour à l'accueil » : la série se termine, et
+            // l'accueil se relit après elle.
+            Task { await store.returnHome() }
+            return
+        }
+        store.leaveSeries()
+        switch tab {
+        case .home: break
+        case .exercises: Task { await store.openChooser() }
+        case .courses: reading = makeReadingStore()
+        case .progress: if rewards != nil { surface = .progress }
+        }
+    }
+
+    private func openRewards(_ wanted: RewardSurface) {
+        store.closeChooser()
+        reading = nil
+        surface = wanted
     }
 
     /// Le nom de la matière d'une ressource, par son code. Les matières sont
@@ -254,14 +324,9 @@ struct ChildHomeView: View {
     let translations: TranslationStore
     let exitChildMode: () -> Void
     let openHelp: () -> Void
-    /// Ouvrir l'onglet « Cours ». Le web porte un vrai onglet en bas d'écran ;
-    /// iOS n'en a pas encore, et l'entrée est donc un bouton de l'accueil
-    /// (parité d'ACCÈS, pas de chrome : voir `docs/ios/parite.md`).
-    let openCourses: () -> Void
     /// Reprendre une lecture commencée. L'entrée vient de `resume_reading` :
     /// l'écran ne choisit pas laquelle, il montre celles que la base rend.
     let openResume: (LibraryEntry) -> Void
-    let openProgress: () -> Void
     let openBadges: () -> Void
     let openAvatar: () -> Void
     /// Les réglages : thème et confort de lecture, sans code parental. C'est
@@ -321,12 +386,6 @@ struct ChildHomeView: View {
               l'accent de l'écran appartient à la série du jour.
             */
             /*
-              « COURS » : les textes et les leçons de son niveau.
-
-              Au contour, comme l'aide et la sortie : l'accent corail de cet
-              écran appartient à la série du jour, et lui seul fait avancer.
-            */
-            /*
               « REPRENDRE » — les lectures commencées et non finies.
 
               C'est la section que le web pose sous l'exercice du jour, et elle
@@ -359,18 +418,6 @@ struct ChildHomeView: View {
                     }
                 }
             }
-
-            Button(action: openCourses) {
-                Text(translator("courses.title"))
-            }
-            .buttonStyle(SecondaryButtonStyle(scheme: scheme))
-            .accessibilityIdentifier("bouton-cours")
-
-            Button(action: openProgress) {
-                Text(translator("progress.see"))
-            }
-            .buttonStyle(SecondaryButtonStyle(scheme: scheme))
-            .accessibilityIdentifier("bouton-progres")
 
             Button(action: openAvatar) {
                 Text(translator("avatar.menu"))

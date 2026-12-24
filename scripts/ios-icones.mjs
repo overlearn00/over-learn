@@ -59,6 +59,12 @@ const ICONES = {
   billing: 'credit-card',
   settings: 'settings',
   signOut: 'log-out',
+  notifications: 'bell',
+  // La barre d'onglets de l'enfant : les quatre dessins de `child-shell.tsx`.
+  home: 'house',
+  exercises: 'list-checks',
+  courses: 'book-open',
+  progress: 'trending-up',
   // LES ICÔNES DE BADGE (I5). Celles-là ne sont pas choisies par le code : la
   // colonne `badges.icon_name` est une DONNÉE qu'Aïda remplit depuis
   // l'administration, et le nom qu'elle choisit est un nom lucide. Les six

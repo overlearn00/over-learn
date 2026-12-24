@@ -54,6 +54,9 @@ struct ComfortPanel: View {
                     reglages
                 }
             }
+            // `.contain` : sans lui, l'identifiant de la carte écrase celui de
+            // chacun de ses boutons.
+            .accessibilityElement(children: .contain)
             .accessibilityIdentifier("confort-de-lecture")
         }
     }
@@ -65,17 +68,7 @@ struct ComfortPanel: View {
                 // de l'enfant qui lit. Deux endroits pour le même réglage, sur
                 // le même écran, feraient douter du premier.
                 if !collapsible {
-                    stepper(
-                        labelKey: "reading.text.size", identifier: "taille",
-                        canLower: preferences.size > ReadingComfort.size.lowerBound,
-                        canRaise: preferences.size < ReadingComfort.size.upperBound
-                    ) { direction in
-                        if direction < 0 {
-                            await reading.smaller()
-                        } else {
-                            await reading.bigger()
-                        }
-                    }
+                    tailles
                 }
                 stepper(
                     labelKey: "reading.line.height", identifier: "interligne",
@@ -107,35 +100,76 @@ struct ComfortPanel: View {
                     .foregroundStyle(OverLearnTheme.color(.textSecondary, scheme))
                 WrappingRow(spacing: OverLearnSpace.inlineSm, direction: direction) {
                     ForEach(ReadingFont.allCases, id: \.rawValue) { font in
-                        Button {
-                            Task { await reading.apply(preferences.with(font: font)) }
-                        } label: {
-                            Text(translator(font.labelKey))
-                                .font(.overlearnBody(OverLearnTypography.textBodySmall))
-                                .padding(.vertical, OverLearnComponent.chipPaddingBlock)
-                                .padding(.horizontal, OverLearnComponent.chipPaddingInline)
-                                .frame(minHeight: OverLearnSize.touchTarget)
+                        pastille(
+                            translator(font.labelKey), isChosen: preferences.font == font,
+                            identifier: "police-\(font.rawValue)"
+                        ) {
+                            await reading.apply(preferences.with(font: font))
                         }
-                        .buttonStyle(.plain)
-                        .foregroundStyle(
-                            OverLearnTheme.color(
-                                preferences.font == font
-                                    ? OverLearnComponent.chipFg : .textSecondary, scheme)
-                        )
-                        .background(police(font))
-                        .accessibilityAddTraits(
-                            preferences.font == font ? [.isButton, .isSelected] : .isButton)
-                        .accessibilityIdentifier("police-\(font.rawValue)")
                     }
                 }
             }
     }
 
-    @ViewBuilder private func police(_ font: ReadingFont) -> some View {
-        if preferences.font == font {
-            RoundedRectangle(cornerRadius: OverLearnComponent.chipRadius)
-                .fill(OverLearnTheme.color(OverLearnComponent.chipBg, scheme))
+    /// LES QUATRE TAILLES, PAR LEUR NOM, comme sur le web : un enfant choisit
+    /// « Grand », il ne compte pas des crans.
+    private var tailles: some View {
+        VStack(alignment: .leading, spacing: OverLearnSpace.stackXs) {
+            Text(translator("reading.text.size"))
+                .font(.overlearnBody(OverLearnTypography.textBodySmall))
+                .foregroundStyle(OverLearnTheme.color(.textSecondary, scheme))
+            WrappingRow(spacing: OverLearnSpace.inlineSm, direction: direction) {
+                ForEach(Array(ReadingPreferences.sizes.enumerated()), id: \.offset) { rang, size in
+                    pastille(
+                        nom(rang), isChosen: preferences.size == size,
+                        identifier: "taille-\(rang + 1)"
+                    ) {
+                        await reading.apply(preferences.with(size: size))
+                    }
+                }
+            }
         }
+    }
+
+    private func nom(_ rang: Int) -> String {
+        switch rang {
+        case 0: return translator("reading.size.small")
+        case 1: return translator("reading.size.medium")
+        case 2: return translator("reading.size.large")
+        default: return translator("reading.size.xlarge")
+        }
+    }
+
+    /// Un choix parmi quelques-uns, nommé et touchable à 44 points.
+    private func pastille(
+        _ label: String, isChosen: Bool, identifier: String,
+        _ action: @escaping () async -> Void
+    ) -> some View {
+        Button {
+            Task { await action() }
+        } label: {
+            Text(label)
+                .font(.overlearnBody(OverLearnTypography.textBodySmall))
+                .padding(.vertical, OverLearnComponent.chipPaddingBlock)
+                .padding(.horizontal, OverLearnComponent.chipPaddingInline)
+                .frame(minHeight: OverLearnSize.touchTarget)
+                // Sans fond, une pastille non choisie ne serait touchable, et
+                // annoncée à VoiceOver, que sur son texte.
+                .contentShape([.interaction, .accessibility], Rectangle())
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(
+            OverLearnTheme.color(
+                isChosen ? OverLearnComponent.chipFg : .textSecondary, scheme)
+        )
+        .background {
+            if isChosen {
+                RoundedRectangle(cornerRadius: OverLearnComponent.chipRadius)
+                    .fill(OverLearnTheme.color(OverLearnComponent.chipBg, scheme))
+            }
+        }
+        .accessibilityAddTraits(isChosen ? [.isButton, .isSelected] : .isButton)
+        .accessibilityIdentifier(identifier)
     }
 
     /**

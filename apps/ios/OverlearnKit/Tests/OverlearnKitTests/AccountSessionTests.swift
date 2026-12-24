@@ -11,6 +11,8 @@ private final class FakeGateway: AuthGateway, @unchecked Sendable {
     var failure: OverlearnAuthFailure?
     var signOutFailure: OverlearnAuthFailure?
     var signInCalls = 0
+    var transportFailure: URLError?
+    var resetAddresses: [String] = []
 
     init(stored: OverlearnUser? = nil) { self.stored = stored }
 
@@ -27,6 +29,16 @@ private final class FakeGateway: AuthGateway, @unchecked Sendable {
     func signOut() async throws {
         if let signOutFailure { throw signOutFailure }
         stored = nil
+    }
+
+    func signUp(email: String, password: String) async throws -> OverlearnUser? {
+        if let failure { throw failure }
+        return nil
+    }
+
+    func requestPasswordReset(email: String) async throws {
+        if let transportFailure { throw transportFailure }
+        resetAddresses.append(email)
     }
 }
 
@@ -103,5 +115,37 @@ struct AccountSessionTests {
         let session = AccountSession(gateway: gateway)
         await session.signIn(email: "p@example.test", password: "court")
         #expect(gateway.signInCalls == 1)
+    }
+
+    // ------------------------------------------ inscription, mot de passe oublié
+
+    @Test("des inscriptions fermées se disent avec leur propre phrase")
+    func signUpClosed() async {
+        let gateway = FakeGateway()
+        gateway.failure = OverlearnAuthFailure(code: "signup_disabled")
+        let session = AccountSession(gateway: gateway)
+        #expect(await session.signUp(email: "a@b.test", password: "x") == false)
+        #expect(session.errorKey == "auth.error.signUpClosed")
+        session.clearError()
+        #expect(session.errorKey == nil)
+    }
+
+    @Test("un compte à confirmer mène à « vérifiez votre boîte », sans ouvrir de session")
+    func signUpWaitsForConfirmation() async {
+        let session = AccountSession(gateway: FakeGateway())
+        #expect(await session.signUp(email: "a@b.test", password: "x"))
+        #expect(session.user == nil)
+        #expect(session.errorKey == nil)
+    }
+
+    @Test("la demande de mot de passe ne se plaint que si elle n'est pas partie")
+    func passwordReset() async {
+        let gateway = FakeGateway()
+        let session = AccountSession(gateway: gateway)
+        #expect(await session.requestPasswordReset(email: "a@b.test"))
+        #expect(gateway.resetAddresses == ["a@b.test"])
+        gateway.transportFailure = URLError(.notConnectedToInternet)
+        #expect(await session.requestPasswordReset(email: "a@b.test") == false)
+        #expect(session.errorKey == "error.offline")
     }
 }

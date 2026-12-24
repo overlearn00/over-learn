@@ -580,6 +580,141 @@ jobs:
           retention-days: 3
 
   # ---------------------------------------------------------------------------
+  # iOS — « est-ce que ça compile, et est-ce que les écrans s'ouvrent ? »
+  #
+  # Jusqu'ici, AUCUN workflow ne compilait l'application iOS : la seule preuve
+  # était une compilation sur le poste d'Ibrahima. Ce job la remplace.
+  #
+  # L'image `xcode-27` est celle de GitHub qui porte Xcode 27 ; la version 27.0
+  # est choisie explicitement parce que c'est celle du poste, et non la version
+  # par défaut de l'image, qui bouge sans prévenir.
+  #
+  # NI SIGNATURE, NI COMPTE APPLE, NI SECRET : simulateur seulement,
+  # `CODE_SIGNING_ALLOWED=NO`, et les parcours jouent contre la fausse base du
+  # montage de test (ADR 0061). Même règle que le job Android.
+  #
+  # TROIS JOBS EN PARALLÈLE, puis `ios`, qui rend le verdict de l'ensemble.
+  #
+  # LES PARCOURS TOURNENT SUR `macos-26`, PAS SUR `xcode-27` : le simulateur
+  # iOS 27 fige les Mac de 7 Go de GitHub, avec ou sans notre application
+  # (relevés dans `.github/parcours-ios.sh`). La compilation et les tests du
+  # paquet gardent Xcode 27, celui avec lequel l'application est livrée.
+  # ---------------------------------------------------------------------------
+  ios-compilation:
+    needs: changes
+    if: >-
+      ${{ !cancelled()
+      && github.event_name == 'pull_request'
+      && github.event.pull_request.draft != true
+      && needs.changes.outputs.ios != 'false' }}
+    runs-on: xcode-27
+    timeout-minutes: 30
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.0.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v7
+
+      # Le projet est COMMITTÉ (`Overlearn.xcodeproj`) : la compilation prend
+      # celui-là, comme un double-clic le ferait. Un fichier Swift ajouté sans
+      # régénérer le projet échoue donc ici, au lieu d'échouer chez quelqu'un.
+      - name: Compilation de l'application et de ses tests (Xcode 27)
+        working-directory: apps/ios
+        run: |
+          set -o pipefail
+          xcodebuild build-for-testing \
+            -project Overlearn.xcodeproj -scheme Overlearn \
+            -destination 'platform=iOS Simulator,name=iPhone 17,OS=27.0' \
+            -derivedDataPath "$RUNNER_TEMP/dd" \
+            CODE_SIGNING_ALLOWED=NO | xcbeautify --renderer github-actions
+
+      - name: Tests de OverlearnKit (sans simulateur)
+        run: swift test --package-path apps/ios/OverlearnKit
+
+  ios-parcours:
+    needs: changes
+    if: >-
+      ${{ !cancelled()
+      && github.event_name == 'pull_request'
+      && github.event.pull_request.draft != true
+      && needs.changes.outputs.ios != 'false' }}
+    runs-on: macos-26
+    timeout-minutes: 35
+    strategy:
+      # Un morceau rouge n'arrête pas l'autre : on lit tout en une fois.
+      fail-fast: false
+      matrix:
+        # `reste` prend TOUT ce que l'autre morceau ne nomme pas. Une classe de
+        # test ajoutée demain y tombe donc d'elle-même : la somme des morceaux
+        # est la liste entière, sans que personne ait à y penser.
+        #
+        # Les planches de capture et la marche filmée restent écartées : elles
+        # demandent leur propre script (`scripts/ios-captures.sh`).
+        include:
+          - morceau: espace-parent
+            choix: -only-testing:OverlearnUITests/ParentAreaUITests
+          - morceau: reste
+            choix: >-
+              -skip-testing:OverlearnUITests/ParentAreaUITests
+              -skip-testing:OverlearnUITests/CaptureScreens
+              -skip-testing:OverlearnUITests/DemoVideo
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+      CHOIX: ${{ matrix.choix }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Compilation (simulateur iOS 26)
+        working-directory: apps/ios
+        run: |
+          set -o pipefail
+          xcodebuild build-for-testing \
+            -project Overlearn.xcodeproj -scheme Overlearn \
+            -destination 'generic/platform=iOS Simulator' ARCHS=arm64 \
+            -derivedDataPath "$RUNNER_TEMP/dd" \
+            CODE_SIGNING_ALLOWED=NO | xcbeautify --renderer github-actions
+          mv "$RUNNER_TEMP/dd/Build/Products" "$RUNNER_TEMP/Products"
+
+      - name: Démarrage du simulateur
+        run: bash .github/parcours-ios.sh demarrer
+
+      # Arrêt forcé à vingt minutes, bien avant la limite du job : il reste
+      # toujours de quoi publier le journal. `$CHOIX` sans guillemets : c'est
+      # une liste d'options.
+      - name: Parcours d'interface
+        run: |
+          # shellcheck disable=SC2086
+          bash .github/parcours-ios.sh jouer parcours 1200 $CHOIX
+
+      # MÊME EN CAS D'ÉCHEC : c'est là qu'on a le plus besoin de voir l'écran.
+      - name: Journal et captures des écrans
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: captures-ios-${{ matrix.morceau }}
+          path: ${{ runner.temp }}/captures
+          if-no-files-found: ignore
+          retention-days: 7
+          overwrite: true
+
+  # LE VERDICT iOS. Un seul morceau rouge, annulé ou jamais lancé, et il échoue.
+  ios:
+    needs: [changes, ios-compilation, ios-parcours]
+    if: >-
+      ${{ always()
+      && github.event_name == 'pull_request'
+      && github.event.pull_request.draft != true
+      && needs.changes.outputs.ios != 'false' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Tous les morceaux sont verts
+        env:
+          COMPILATION: ${{ needs.ios-compilation.result }}
+          PARCOURS: ${{ needs.ios-parcours.result }}
+        run: |
+          echo "compilation=$COMPILATION parcours=$PARCOURS"
+          [ "$COMPILATION $PARCOURS" = 'success success' ]
+
+  # ---------------------------------------------------------------------------
   # LE MARQUEUR — « cet arbre-là est passé entièrement ».
   #
   # Le problème qu'il résout. Une fusion locale dans `main` produit un commit
@@ -611,19 +746,22 @@ jobs:
   # avec `GITHUB_TOKEN` : écrire ce marqueur n'élargit aucune permission.
   #
   # CE QUE LE MARQUEUR NE DIT PAS, et c'est le point à retenir : il n'est écrit
-  # que si les TROIS jobs sont verts. Si `e2e` a été sauté par le filtre, aucun
+  # que si les TROIS jobs sont verts, et si `ios` n'est pas rouge (sauté, il ne
+  # bloque pas : il ne tourne que quand l'application change). Si `e2e` a été sauté par le filtre, aucun
   # marqueur n'est posé — la fusion correspondante relancera la CI, qui sautera
   # `e2e` à son tour par le même filtre. Autrement dit : un marqueur veut dire
   # « la suite complète est passée sur cet arbre », jamais « on a regardé ce
   # qu'il y avait à regarder ». Voir ADR 0056 pour la limite assumée.
   # ---------------------------------------------------------------------------
   marqueur:
-    needs: [changes, quality, database, e2e]
+    needs: [changes, quality, database, e2e, ios]
     if: >-
-      ${{ github.event.pull_request.draft != true
+      ${{ !cancelled()
+      && github.event.pull_request.draft != true
       && needs.quality.result == 'success'
       && needs.database.result == 'success'
       && needs.e2e.result == 'success'
+      && (needs.ios.result == 'success' || needs.ios.result == 'skipped')
       && needs.changes.outputs.arbre != '' }}
     runs-on: ubuntu-latest
     steps:

@@ -396,6 +396,8 @@ struct TokenPicker: View {
     let options: [(value: String, label: String)]
     let translator: Translator
     let scheme: ColorScheme
+    /// La phrase d'aide, déjà traduite, sous le champ.
+    var hint: String?
     var identifier: String
 
     var body: some View {
@@ -430,6 +432,15 @@ struct TokenPicker: View {
             )
             .accessibilityLabel(translator(titleKey))
             .accessibilityIdentifier(identifier)
+
+            if let hint {
+                Text(hint)
+                    .font(.overlearnBody(OverLearnTypography.textMeta))
+                    .foregroundStyle(OverLearnTheme.color(.textMuted, scheme))
+                    .overlearnLeading(
+                        OverLearnTypography.leadingBody, size: OverLearnTypography.textMeta)
+                    .accessibilityIdentifier("\(identifier)-aide")
+            }
         }
     }
 }
@@ -487,6 +498,11 @@ struct SectionTitle: View {
  */
 struct PageScaffold<Content: View>: View {
     let titleKey: String
+    /// Les trous du titre, pour les pages qui nomment un enfant.
+    var titleVars: MessageVars?
+    /// Un titre qui n'est PAS une phrase d'interface : celui d'un texte légal
+    /// vient du document. `titleKey` tient la place tant qu'il n'est pas lu.
+    var title: String?
     let translator: Translator
     let scheme: ColorScheme
     var identifier: String
@@ -523,7 +539,7 @@ struct PageScaffold<Content: View>: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: OverLearnSpace.stackLg) {
                     VStack(alignment: .leading, spacing: OverLearnSpace.stackXs) {
-                        Text(translator(titleKey))
+                        Text(title ?? translator(titleKey, titleVars))
                             .titleStyle(OverLearnTypography.textTitle, scheme)
                             .accessibilityAddTraits(.isHeader)
                         if let introKey {
@@ -551,5 +567,63 @@ struct PageScaffold<Content: View>: View {
             }
         }
         .accessibilityIdentifier(identifier)
+    }
+}
+
+/// L'état vide : un titre qui dit ce qui manque, une phrase qui l'explique, et
+/// au besoin le geste qui le remplit. Une page blanche ressemble à une panne.
+struct EmptyCard<Action: View>: View {
+    let title: String
+    let message: String
+    let scheme: ColorScheme
+    var identifier: String
+    @ViewBuilder var action: Action
+
+    var body: some View {
+        TokenCard(scheme: scheme) {
+            VStack(alignment: .leading, spacing: OverLearnSpace.stackXs) {
+                Text(title)
+                    .font(.overlearnTitle(OverLearnTypography.textCardTitle))
+                    .foregroundStyle(OverLearnTheme.color(.textPrimary, scheme))
+                    .accessibilityAddTraits(.isHeader)
+                Text(message)
+                    .font(.overlearnBody(OverLearnTypography.textBodySmall))
+                    .foregroundStyle(OverLearnTheme.color(.textSecondary, scheme))
+                    .overlearnLeading(
+                        OverLearnTypography.leadingBody,
+                        size: OverLearnTypography.textBodySmall)
+                action
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier(identifier)
+    }
+}
+
+extension EmptyCard where Action == EmptyView {
+    init(title: String, message: String, scheme: ColorScheme, identifier: String) {
+        self.init(
+            title: title, message: message, scheme: scheme, identifier: identifier
+        ) { EmptyView() }
+    }
+}
+
+/// Une pastille de texte. L'appelant choisit les tokens : l'or pour une
+/// réussite, l'indigo pour une étiquette.
+struct TokenChip: View {
+    let text: String
+    let scheme: ColorScheme
+    let foreground: OverLearnTheme.ColorToken
+    let background: OverLearnTheme.ColorToken
+
+    var body: some View {
+        Text(text)
+            .font(
+                .overlearnBody(OverLearnTypography.textLabel, OverLearnTypography.weightMedium)
+            )
+            .foregroundStyle(OverLearnTheme.color(foreground, scheme))
+            .padding(.vertical, OverLearnComponent.chipPaddingBlock)
+            .padding(.horizontal, OverLearnComponent.chipPaddingInline)
+            .background(Capsule().fill(OverLearnTheme.color(background, scheme)))
     }
 }

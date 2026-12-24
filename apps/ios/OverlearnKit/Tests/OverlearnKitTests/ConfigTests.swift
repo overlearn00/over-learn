@@ -99,4 +99,18 @@ struct ConfigTests {
             try OverlearnConfig.fromBundle(bundle, overrides: nil)
         }
     }
+
+    @Test("l'adresse du site est lue, et son absence n'empêche rien")
+    func siteURL() throws {
+        let bundle = FakeBundle()
+        bundle.values = [
+            OverlearnConfig.urlKey: "https://exemple.supabase.co",
+            OverlearnConfig.publishableKeyKey: "sb_publishable_xxx",
+        ]
+        #expect(try OverlearnConfig.fromBundle(bundle, overrides: nil).siteURL == nil)
+        bundle.values[OverlearnConfig.siteURLKey] = "https://site.exemple.test"
+        #expect(
+            try OverlearnConfig.fromBundle(bundle, overrides: nil).siteURL?.host()
+                == "site.exemple.test")
+    }
 }

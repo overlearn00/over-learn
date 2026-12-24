@@ -51,7 +51,7 @@ struct RootView: View {
             case .unknown:
                 LoadingView(translator: translations.translator, scheme: scheme)
             case .signedOut:
-                SignInView(session: session, translations: translations)
+                SignedOutView(session: session, translations: translations)
             case .signedIn(let user):
                 if let store, store.accountId == user.id {
                     ParentFlowView(

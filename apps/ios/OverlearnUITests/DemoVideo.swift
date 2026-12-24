@@ -355,7 +355,7 @@ final class DemoVideo: XCTestCase {
         respire(2.5)
 
         // ------------------------------------------------- 7. une lecture
-        let cours = element(app, "bouton-cours")
+        let cours = element(app, "onglet-courses")
         amene(app, cours)
         cours.tap()
         _ = attends(app, "ecran-cours", 40)
@@ -436,7 +436,7 @@ final class DemoVideo: XCTestCase {
                 .map { "\($0.identifier)=\($0.label)" }
                 .joined(separator: " ~ "))
 
-        let parNom = app.descendants(matching: .any)["bouton-taille-plus"]
+        let parNom = app.descendants(matching: .any)["taille-3"]
         let crans = app.buttons.matching(identifier: "confort-de-lecture")
         let plusGrand = parNom.exists ? parNom : crans.element(boundBy: 1)
 
