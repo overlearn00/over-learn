@@ -7,6 +7,7 @@ import fr.overlearn.core.enfant.LIGNES_DAIDE
 import fr.overlearn.core.enfant.LigneDExercice
 import fr.overlearn.core.enfant.Matiere
 import fr.overlearn.core.enfant.OffreDeMatiere
+import fr.overlearn.core.enfant.SuiteDeLaReprise
 import fr.overlearn.core.enfant.SurfaceEnfant
 import fr.overlearn.core.enfant.TypeDExercice
 import fr.overlearn.core.enfant.numeroComposable
@@ -231,6 +232,36 @@ class EnfantTest {
                 coursOuverts = true,
                 lectureOuverte = true,
             ),
+        )
+    }
+
+    // ------------------------------------------- la reprise du mode enfant
+
+    /**
+     * UNE PANNE N'EST PAS UNE DISPARITION (ADR 0083). C'est la fuite de la
+     * première version : un réseau coupé pendant la relecture ramenait à
+     * « Qui joue ? » sans code.
+     */
+    @Test
+    fun une_reprise_qui_n_aboutit_pas_reste_en_mode_enfant() {
+        assertEquals(SuiteDeLaReprise.NOUVEL_ESSAI, SuiteDeLaReprise.depuis(null, "lina"))
+    }
+
+    @Test
+    fun un_profil_relu_reprend_et_un_profil_disparu_passe_par_le_code() {
+        assertEquals(
+            SuiteDeLaReprise.MODE_ENFANT,
+            SuiteDeLaReprise.depuis(listOf("noe", "lina"), "lina"),
+        )
+        assertEquals(
+            SuiteDeLaReprise.PORTE_DU_CODE,
+            SuiteDeLaReprise.depuis(listOf("noe"), "lina"),
+        )
+        // Une liste VIDE est une réponse, pas une panne : la famille n'a plus
+        // d'enfant, et réessayer ne ferait revenir personne.
+        assertEquals(
+            SuiteDeLaReprise.PORTE_DU_CODE,
+            SuiteDeLaReprise.depuis(emptyList(), "lina"),
         )
     }
 }

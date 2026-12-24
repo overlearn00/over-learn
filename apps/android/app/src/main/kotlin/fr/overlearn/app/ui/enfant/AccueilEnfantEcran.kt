@@ -93,8 +93,9 @@ public fun AccueilEnfantEcran(
     onAide: () -> Unit,
     onSortir: () -> Unit,
     /**
-     * Revenir à « Qui joue ? » sans code, comme sur le site : on change de
-     * profil, on n'entre pas chez l'adulte — son verrou reste fermé.
+     * Changer d'enfant : la porte du code d'abord, « Qui joue ? » ensuite,
+     * comme sur le site. Cet écran ne fait que demander ; c'est l'appelant qui
+     * tient la porte.
      */
     onChangerDEnfant: (() -> Unit)? = null,
 ) {
