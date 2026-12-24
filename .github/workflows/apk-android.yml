@@ -1,0 +1,102 @@
+# =============================================================================
+# L'APK DE TEST — l'application Android à installer à la main, sans magasin.
+#
+# Il se lance à la main (Actions → « APK Android de test » → Run workflow) et
+# dépose un fichier `.apk` en artefact. C'est la compilation `debug` : elle est
+# signée, donc installable, et s'appelle `fr.overlearn.app.dev`, à côté de la
+# future version du magasin. Aucune clé Play, aucun dépôt sur un magasin.
+#
+# DÉSINSTALLER L'ANCIENNE VERSION AVANT D'INSTALLER LA SUIVANTE. La clé de
+# signature `debug` est créée par la machine qui compile, et chaque exécution a
+# une machine neuve : la signature change à CHAQUE fabrication, et Android
+# refuse de mettre à jour une application signée par une autre clé.
+#
+# ELLE PARLE À LA BASE DES FAMILLES : la recette et la production partagent la
+# même (ADR 0091). Ce travail, lui, n'y lit et n'y écrit rien.
+#
+# Aucun secret ici : la clé PUBLIABLE est celle que le site sert déjà à chaque
+# visiteur. Elle vit dans une variable de l'environnement `recette`.
+# =============================================================================
+name: APK Android de test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apk-android
+  cancel-in-progress: false
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: recette
+    steps:
+      - uses: actions/checkout@v7
+
+      # Sans réglage, l'application compile quand même et s'ouvre sur « pas
+      # configurée » : le refus doit donc tomber ici, pas sur le téléphone.
+      - name: Les trois réglages de l'application
+        env:
+          CLE: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          set -euo pipefail
+          ref="$(jq -r '.recette.ref_supabase // empty' .github/cibles.json)"
+          site="$(jq -r '.recette.url_web // empty' .github/cibles.json)"
+
+          if [[ ! "$ref" =~ ^[a-z]{20}$ ]]; then
+            echo "::error::.github/cibles.json ne donne pas de ref_supabase valable pour la recette."
+            exit 1
+          fi
+          if [[ ! "$site" =~ ^https://[a-z0-9.-]+$ ]]; then
+            echo "::error::.github/cibles.json ne donne pas d'url_web valable pour la recette."
+            exit 1
+          fi
+          if [ -z "$CLE" ]; then
+            echo "::error::La variable SUPABASE_PUBLISHABLE_KEY est vide dans l'environnement « recette » (Settings → Environments → recette → Variables)."
+            exit 1
+          fi
+          # La valeur n'est pas affichée : si ce n'est pas une clé publiable,
+          # c'est peut-être une clé secrète collée au mauvais endroit.
+          if [[ ! "$CLE" =~ ^sb_publishable_[A-Za-z0-9_-]+$ ]]; then
+            echo "::error::SUPABASE_PUBLISHABLE_KEY n'est pas une clé publiable (elle doit commencer par « sb_publishable_ »). Rien n'est fabriqué."
+            exit 1
+          fi
+
+          {
+            echo "OVERLEARN_SUPABASE_URL=https://$ref.supabase.co"
+            echo "OVERLEARN_SUPABASE_PUBLISHABLE_KEY=$CLE"
+            echo "OVERLEARN_WEB_URL=$site"
+          } >> "$GITHUB_ENV"
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          cache-read-only: true
+          build-scan-publish: false
+
+      - name: Assemblage de l'application (debug)
+        working-directory: apps/android
+        run: ./gradlew :app:assembleDebug --no-daemon --console=plain
+
+      - name: Nommer l'APK d'après son commit
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/apk"
+          mv apps/android/app/build/outputs/apk/debug/app-debug.apk \
+            "$RUNNER_TEMP/apk/overlearn-test-${GITHUB_SHA::7}.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk-android-test
+          path: ${{ runner.temp }}/apk/*.apk
+          if-no-files-found: error
+          retention-days: 14
