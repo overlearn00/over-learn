@@ -246,7 +246,7 @@ Trois cycles, de la poussée à la mise en ligne :
 | -------------------------------------- | ------------------------------------ | ------- |
 | PR qui touche le web, puis fusion      | 18 (CI + marqueur) + 4 (fusion)      | **22**  |
 | PR de documentation seule, puis fusion | 7 (`e2e` sauté) + 4                  | **11**  |
-| PR `apps/ios/` seule, puis fusion      | 7 (`e2e` sauté, aucun job macOS) + 4 | **11**  |
+| PR `apps/ios/` seule, puis fusion      | 7 (`e2e` sauté, hors jobs macOS) + 4 | **11**  |
 
 **Zéro minute** pour : une poussée sur un brouillon, une relecture, un
 commentaire. Le coût part au clic sur « Ready for review ».
@@ -266,10 +266,12 @@ dix-huit.
 
 Le compteur **se remet à zéro le 1er du mois**, à l'heure UTC. Les coureurs
 Linux comptent **au tarif simple** ; macOS compte **dix fois**, Windows deux
-fois. C'est la raison pour laquelle il n'y a aucun job iOS chez GitHub
-([ADR 0054](adr/0054-ci-ios-job-filtre-puis-xcode-cloud.md)) : un seul
-`xcodebuild` de dix minutes consommerait **cent minutes** de quota, soit un
-vingtième du mois pour une compilation.
+fois. **Ce compteur ne vaut que pour un dépôt privé** : le dépôt est public, et
+les coureurs standard y sont gratuits, macOS compris. C'est ce qui a permis
+d'ajouter les jobs iOS (`ios-compilation`, `ios-parcours`), que
+l'[ADR 0054](adr/0054-ci-ios-job-filtre-puis-xcode-cloud.md) écartait du temps
+où le dépôt était privé. S'il le redevenait, dix minutes de Mac coûteraient
+**cent minutes** de quota : ces jobs seraient à revoir en premier.
 
 À 22 minutes le cycle complet, 2 000 minutes valent **environ 90 cycles par
 mois** — trois par jour, tous les jours. Le projet en est loin, et c'est le but :
