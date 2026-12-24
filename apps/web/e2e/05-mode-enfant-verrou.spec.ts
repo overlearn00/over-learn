@@ -6,6 +6,7 @@ import {
   createPin,
   enterChildMode,
   grantStaffRole,
+  signIn,
   signUpAndConfirm,
   staffSignIn,
   STRONG_PASSWORD,
@@ -18,8 +19,7 @@ import {
  *
  * Le défaut corrigé : la connexion ouvre l'espace parent pour trente minutes,
  * et cette fenêtre survivait au passage en mode enfant. L'enfant n'avait donc
- * aucun code à deviner — il lui suffisait de revenir à « qui joue ? » et de
- * cliquer « espace parent ». C'est exactement le scénario que ce code est
+ * aucun code à deviner — il lui suffisait d'ouvrir l'espace parent. C'est exactement le scénario que ce code est
  * censé empêcher, puisque l'enfant joue dans la session de son parent.
  */
 test("entrer en mode enfant referme l'espace parent", async ({ page }) => {
@@ -40,16 +40,140 @@ test("entrer en mode enfant referme l'espace parent", async ({ page }) => {
   await page.getByRole('button', { name: /Keita/ }).click();
   await expect(page.getByRole('heading', { name: 'Salut Keita' })).toBeVisible();
 
-  // Et le chemin de contournement : retour à « qui joue ? », lien vers
-  // l'espace parent. Le code doit être demandé.
+  // Le chemin de contournement passait par « qui joue ? » et son lien vers
+  // l'espace parent. « Qui joue ? » est désormais fermé lui aussi ; l'espace
+  // parent demandé directement l'est toujours.
   await page.goto('/qui-joue');
-  await page.getByRole('link', { name: 'Espace parent' }).click();
+  await expect(page).toHaveURL(/\/espace-parent\/verrou/);
+  await page.goto('/espace-parent');
   await expect(page).toHaveURL(/\/espace-parent\/verrou/);
   await expect(page.getByRole('heading', { name: 'Code parental' })).toBeVisible();
 
   // Le parent, lui, passe avec son code.
   await unlockWithPin(page, pin);
   await expect(page.getByRole('heading', { name: 'Espace parent' })).toBeVisible();
+});
+
+/**
+ * CHANGER D'ENFANT DEMANDE LE CODE PARENTAL (décision d'Ibrahima, ADR 0076).
+ *
+ * Tant qu'un enfant a la main, « qui joue ? » lui montrait sa fratrie et le
+ * laissait jouer sous un autre prénom. Quatre chemins y menaient : le menu,
+ * l'adresse tapée, un formulaire resté ouvert dans un onglet, et la porte du
+ * code elle-même, qui le proposait comme échappatoire.
+ */
+const SWITCH_PIN = '5274';
+
+/** Deux enfants, aucun mode enfant engagé : Keita (actif) et Awa. */
+async function familyOfTwo(page: Page): Promise<string> {
+  const email = uniqueEmail('changer-enfant');
+
+  await signUpAndConfirm(page, email);
+  await acceptConsent(page);
+  await createPin(page, SWITCH_PIN);
+  await addFirstChild(page, 'Keita', 'ce2');
+
+  await page.goto('/espace-parent/enfants/nouveau');
+  await page.getByLabel('Prénom').fill('Awa');
+  await page.getByLabel('Niveau scolaire').selectOption('6e');
+  await page.locator('#contenu').getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(page.getByRole('heading', { name: 'Awa' })).toBeVisible();
+
+  return email;
+}
+
+async function askToSwitch(page: Page, currentChild: string): Promise<void> {
+  await page.getByRole('group').filter({ hasText: currentChild }).getByText(currentChild).click();
+  await page.getByRole('link', { name: "Changer d'enfant" }).click();
+}
+
+async function expectSwitchGate(page: Page): Promise<void> {
+  await expect(page).toHaveURL(/\/espace-parent\/verrou\?next=(%2F|\/)qui-joue/);
+  await expect(page.getByRole('heading', { name: 'Code parental' })).toBeVisible();
+}
+
+test("changer d'enfant demande le code, et annuler ramène chez l'enfant", async ({ page }) => {
+  await familyOfTwo(page);
+  await enterChildMode(page, 'Keita');
+
+  // Par le menu. La porte dit ce qu'elle ouvre, et ne propose pas « qui
+  // joue ? » : ce lien ramènerait à elle.
+  await askToSwitch(page, 'Keita');
+  await expectSwitchGate(page);
+  await expect(page.locator('#contenu').getByText("Changer d'enfant")).toBeVisible();
+  await expect(page.getByRole('link', { name: /Qui joue/ })).toHaveCount(0);
+
+  // Annuler : retour chez l'enfant en cours.
+  await page.getByRole('link', { name: 'Revenir au mode enfant' }).click();
+  await expect(page.getByRole('heading', { name: 'Salut Keita' })).toBeVisible();
+
+  // Par l'adresse tapée. Un code faux n'ouvre rien.
+  await page.goto('/qui-joue');
+  await expectSwitchGate(page);
+  await unlockWithPin(page, '0000');
+  await expect(page.getByRole('status')).toContainText('Code incorrect');
+  await expect(page.getByRole('button', { name: /Awa/ })).toHaveCount(0);
+
+  // Le bon code mène à « qui joue ? », puis à l'autre enfant.
+  await unlockWithPin(page, SWITCH_PIN);
+  await expect(page.getByRole('heading', { name: /Qui joue/ })).toBeVisible();
+  await page.getByRole('button', { name: /Awa/ }).click();
+  await expect(page.getByRole('heading', { name: 'Salut Awa' })).toBeVisible();
+
+  // ET LA FENÊTRE DE TRENTE MINUTES NE SERT PAS DE PASSE : le code vient
+  // d'être tapé, un second changement le redemande.
+  await askToSwitch(page, 'Awa');
+  await expectSwitchGate(page);
+});
+
+test("un « qui joue ? » resté ouvert dans un onglet ne change pas d'enfant", async ({
+  page,
+  context,
+}) => {
+  await familyOfTwo(page);
+
+  // L'onglet oublié s'est ouvert AVANT le mode enfant : il est légitime.
+  const forgotten = await context.newPage();
+  await forgotten.goto('/qui-joue');
+  await expect(forgotten.getByRole('button', { name: /Awa/ })).toBeVisible();
+
+  await enterChildMode(page, 'Keita');
+
+  await forgotten.getByRole('button', { name: /Awa/ }).click();
+  await expectSwitchGate(forgotten);
+
+  // Et le profil n'a pas bougé derrière la porte.
+  await page.goto('/enfant');
+  await expect(page.getByRole('heading', { name: 'Salut Keita' })).toBeVisible();
+});
+
+test("sans mode enfant engagé, « qui joue ? » s'ouvre sans code", async ({ page }) => {
+  const email = await familyOfTwo(page);
+
+  // Une connexion oublie l'enfant actif et rouvre l'espace parent.
+  await signIn(page, email);
+  await page.waitForURL(/\/qui-joue/);
+  await expect(page.getByRole('heading', { name: /Qui joue/ })).toBeVisible();
+
+  // Le temps qui passe ne ferme pas cet écran : personne ne joue.
+  await expireParentUnlock(page);
+  await page.goto('/qui-joue');
+  await expect(page.getByRole('heading', { name: /Qui joue/ })).toBeVisible();
+
+  // Ni un favori vers `/enfant` : sans enfant choisi, personne n'y entre.
+  await page.goto('/enfant');
+  await expect(page.getByRole('heading', { name: /Qui joue/ })).toBeVisible();
+
+  // LE CAS QUI POUVAIT TOURNER EN ROND : le marqueur est posé et il n'y a plus
+  // d'enfant actif. Le code suffit, et la porte ne propose aucun lien qui
+  // ramène à elle.
+  await enterChildMode(page, 'Keita');
+  await page.context().clearCookies({ name: 'ol_child' });
+  await page.goto('/enfant');
+  await expectSwitchGate(page);
+  await expect(page.getByRole('link', { name: /Qui joue|Revenir au mode enfant/ })).toHaveCount(0);
+  await unlockWithPin(page, SWITCH_PIN);
+  await expect(page.getByRole('heading', { name: /Qui joue/ })).toBeVisible();
 });
 
 test('le mode enfant atteint par son URL referme aussi le verrou', async ({ page }) => {

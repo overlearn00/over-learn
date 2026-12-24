@@ -430,6 +430,19 @@ export async function enterChildMode(page: Page, name: string): Promise<void> {
 }
 
 /**
+ * Passe d'un enfant à un autre PENDANT le mode enfant : le code est demandé
+ * avant « qui joue ? » (ADR 0076). `enterChildMode` reste l'arrivée normale,
+ * quand aucun enfant n'a encore la main.
+ */
+export async function switchChild(page: Page, name: string, pin: string): Promise<void> {
+  await page.goto('/qui-joue');
+  await expect(page.getByRole('heading', { name: 'Code parental', level: 1 })).toBeVisible();
+  await unlockWithPin(page, pin);
+  await page.getByRole('button', { name: new RegExp(name) }).click();
+  await expect(page.getByRole('heading', { name: `Salut ${name}` })).toBeVisible();
+}
+
+/**
  * Répond juste à une question, dans la matière demandée.
  *
  * La bonne réponse du jeu de démonstration est toujours la première
