@@ -25,6 +25,10 @@ public object EtiquettesEnfant {
     public const val ERREUR: String = "enfant.erreur"
     public const val CHARGEMENT: String = "enfant.chargement"
 
+    /** L'écran qui attend un nouvel essai, quand le profil n'a pas pu être relu. */
+    public const val REPRISE: String = "enfant.reprise"
+    public const val REPRISE_REESSAYER: String = "enfant.reprise.reessayer"
+
     public const val CHOIX: String = "enfant.choix"
     public const val CHOIX_FERMER: String = "enfant.choix.fermer"
     public const val POSITIONNEMENT: String = "enfant.positionnement"

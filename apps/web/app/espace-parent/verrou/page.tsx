@@ -7,8 +7,8 @@ import { getActiveChildId, isChildLockEngaged, requireOnboardedParent } from '@/
 import { verifyPinAction } from '@/app/espace-parent/code/actions';
 
 /**
- * PORTE DU CODE PARENTAL. Elle protège l'espace parent et la sortie du mode
- * enfant.
+ * PORTE DU CODE PARENTAL. Elle protège l'espace parent, la sortie du mode
+ * enfant et le changement d'enfant.
  *
  * Ce n'est pas une barrière de sécurité au sens de la RLS : les données
  * derrière cette porte sont celles du parent lui-même, et la session est la
@@ -39,7 +39,12 @@ export default async function PinGatePage({
   const target = internalPath(next, '/espace-parent');
 
   // Où l'on va, et pourquoi le code est demandé.
-  const toAdmin = target === '/admin' || target.startsWith('/admin/');
+  const contextKey =
+    target === '/admin' || target.startsWith('/admin/')
+      ? 'pin.gate.context.admin'
+      : target === '/qui-joue'
+        ? 'child.switch'
+        : 'pin.gate.context.parent';
   const [childModeUsed, activeChild] = await Promise.all([
     isChildLockEngaged(userId),
     getActiveChildId(userId),
@@ -51,9 +56,7 @@ export default async function PinGatePage({
       <p className="ol-prose">{t('pin.gate.intro')}</p>
 
       <div className="ol-panel ol-stack ol-stack--tight">
-        <p className="ol-prose">
-          {t(toAdmin ? 'pin.gate.context.admin' : 'pin.gate.context.parent')}
-        </p>
+        <p className="ol-prose">{t(contextKey)}</p>
         <p className="ol-card-meta">
           {t(childModeUsed ? 'pin.gate.why.childMode' : 'pin.gate.why.time')}
         </p>
@@ -80,10 +83,12 @@ export default async function PinGatePage({
       <nav className="ol-row">
         <Link href="/espace-parent/code/oublie">{t('pin.gate.forgot')}</Link>
         {/* L'enfant qui est arrivé ici par erreur repart d'où il venait : son
-            profil est encore choisi, il n'a rien à refaire. */}
+            profil est encore choisi, il n'a rien à refaire. « Qui joue ? »
+            n'est proposé que si aucun enfant n'a la main : sinon il est
+            derrière cette même porte, et le lien y ramènerait. */}
         {activeChild ? (
           <Link href="/enfant">{t('pin.gate.backToChild')}</Link>
-        ) : (
+        ) : childModeUsed ? null : (
           <Link href="/qui-joue">{t('children.picker.title')}</Link>
         )}
       </nav>

@@ -20,9 +20,9 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
 import fr.overlearn.app.donnees.ModeDeTheme
 import fr.overlearn.app.donnees.PasserelleEnfant
+import fr.overlearn.app.donnees.PasserelleParent
 import fr.overlearn.app.i18n.texte
 import fr.overlearn.core.i18n.OverlearnLocale
-import fr.overlearn.app.AppContainer
 import fr.overlearn.app.ui.parent.EtatDuFormulaire
 import fr.overlearn.app.ui.parent.VerrouEcran
 import fr.overlearn.core.enfant.EffetDuRetour
@@ -49,7 +49,9 @@ import fr.overlearn.core.parent.VerdictDuCode
  */
 @Composable
 public fun ModeEnfantComplet(
-    conteneur: AppContainer,
+    passerelle: PasserelleEnfant?,
+    /** Ne sert qu'à la porte du code : `verify_parent_pin`. */
+    passerelleParent: PasserelleParent?,
     enfant: ProfilEnfant,
     langue: String,
     /**
@@ -64,11 +66,9 @@ public fun ModeEnfantComplet(
      */
     theme: ModeDeTheme,
     onTheme: (ModeDeTheme) -> Unit,
+    /** Le bon code a été tapé : retour à « Qui joue ? ». */
     onSortie: () -> Unit,
-    /** « Changer d'enfant » : retour à « Qui joue ? », sans code. */
-    onChangerDEnfant: (() -> Unit)? = null,
 ) {
-    val passerelle = conteneur.passerelleEnfant
     if (passerelle == null) {
         // La composition n'a pas de passerelle (configuration incomplète) : on
         // le dit au lieu d'afficher un écran vide.
@@ -86,7 +86,6 @@ public fun ModeEnfantComplet(
     // modèle est en erreur ou l'appareil hors ligne.
     var aideOuverte by rememberSaveable { mutableStateOf(false) }
     var porteDuCode by rememberSaveable { mutableStateOf(false) }
-    var codeRefuse by rememberSaveable { mutableStateOf<String?>(null) }
 
     /*
       LA SÉRIE EN COURS, PAR SON IDENTIFIANT, ET ENREGISTRÉE.
@@ -199,15 +198,10 @@ public fun ModeEnfantComplet(
 
     if (porteDuCode) {
         // La porte du code a son propre retour, et il ramène EN MODE ENFANT.
-        BackHandler { porteDuCode = false; codeRefuse = null }
-        PorteDeSortie(
-            conteneur = conteneur,
-            cleDErreur = codeRefuse,
-            onVerdict = { verdict ->
-                codeRefuse = verdict.cleDErreur
-                if (verdict == VerdictDuCode.OK) onSortie()
-            },
-            onAnnuler = { porteDuCode = false; codeRefuse = null },
+        PorteDuCode(
+            passerelle = passerelleParent,
+            onOuverte = onSortie,
+            onAnnuler = { porteDuCode = false },
         )
         return
     }
@@ -397,7 +391,10 @@ public fun ModeEnfantComplet(
                     onConfort = { confortOuvert = true },
                     onAide = { aideOuverte = true },
                     onSortir = { porteDuCode = true },
-                    onChangerDEnfant = onChangerDEnfant,
+                    // CHANGER D'ENFANT PASSE PAR LA MÊME PORTE (décision
+                    // d'Ibrahima, ADR 0076) : « Qui joue ? » montre la fratrie,
+                    // et jouer sous un autre prénom est un geste d'adulte.
+                    onChangerDEnfant = { porteDuCode = true },
                     // REPRENDRE OUVRE LE LECTEUR, pas la bibliothèque : la surface des
                     // cours s'ouvre AVEC l'identifiant, et `LectureComplete` retrouve
                     // la ressource dans ce que la base vient de rendre, à la page
@@ -543,35 +540,48 @@ private fun LectureComplete(
 }
 
 /**
- * LA PORTE DE SORTIE : le code parental, vérifié PAR LE SERVEUR.
+ * LA PORTE DU CODE, CÔTÉ ENFANT : le code parental, vérifié PAR LE SERVEUR.
+ *
+ * Trois gestes y mènent — sortir du mode enfant, changer d'enfant, et la
+ * reprise d'un profil disparu (`RepriseDuModeEnfant`) —, et il n'y a qu'une
+ * porte : une seconde aurait fini par ne plus demander la même chose.
  *
  * Rien n'est comparé ici. `verify_parent_pin` rend un STATUT — et pas une
  * exception —, parce qu'un code faux doit être COMPTÉ : lever aurait annulé la
  * transaction, et donc le compteur d'essais.
  */
 @Composable
-private fun PorteDeSortie(
-    conteneur: AppContainer,
-    cleDErreur: String?,
-    onVerdict: (VerdictDuCode) -> Unit,
-    onAnnuler: () -> Unit,
+internal fun PorteDuCode(
+    passerelle: PasserelleParent?,
+    onOuverte: () -> Unit,
+    /** Revenir chez l'enfant en cours. `null` : il n'y a plus d'enfant. */
+    onAnnuler: (() -> Unit)?,
+    // Le code oublié ne se règle pas depuis le mode enfant : c'est un geste
+    // d'adulte, et il vit derrière la même porte, côté parent.
+    onSeReconnecter: () -> Unit = { onAnnuler?.invoke() },
 ) {
     val modele: SortieViewModel = viewModel(
-        factory = SortieViewModel.fabrique(conteneur.passerelleParent),
+        factory = SortieViewModel.fabrique(passerelle),
     )
     val enCours by modele.enCours.collectAsStateWithLifecycle()
+    var cleDErreur by rememberSaveable { mutableStateOf<String?>(null) }
+
+    BackHandler(enabled = onAnnuler != null) { onAnnuler?.invoke() }
 
     VerrouEcran(
         code = null,
         formulaire = EtatDuFormulaire(cleDErreur = cleDErreur, enCours = enCours),
-        onOuvrir = { code -> modele.verifier(code, onVerdict) },
-        // Le code oublié ne se règle pas depuis le mode enfant : c'est un
-        // geste d'adulte, et il vit derrière la même porte, côté parent.
+        onOuvrir = { code ->
+            modele.verifier(code) { verdict ->
+                cleDErreur = verdict.cleDErreur
+                if (verdict == VerdictDuCode.OK) onOuverte()
+            }
+        },
         onReinitialiser = { _, _ -> },
-        onSeReconnecter = onAnnuler,
+        onSeReconnecter = onSeReconnecter,
         cleDeContexte = "pin.gate.why.childMode",
-        cleDuRetour = "pin.gate.backToChild",
-        onRetour = onAnnuler,
+        cleDuRetour = if (onAnnuler != null) "pin.gate.backToChild" else null,
+        onRetour = { onAnnuler?.invoke() },
     )
 }
 

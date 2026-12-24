@@ -14,6 +14,7 @@ import {
   signIn,
   signUpAndConfirm,
   staffSignIn,
+  switchChild,
   STRONG_PASSWORD,
   uniqueEmail,
   userIdByEmail,
@@ -352,7 +353,7 @@ test("scénario 5 — un second enfant, et l'accès ne change pas", async ({ pag
   await page.goto('/enfant/badges');
   await expect(page.getByText('Gagné', { exact: true }).first()).toBeVisible();
 
-  await enterChildMode(page, 'Tim');
+  await switchChild(page, 'Tim', '5912');
   await page.goto('/enfant/entrainement');
   await expect(page.getByRole('heading', { name: "S'entraîner" })).toBeVisible();
 

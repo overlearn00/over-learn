@@ -5,6 +5,7 @@ import {
   createPin,
   enterChildMode,
   signUpAndConfirm,
+  switchChild,
   uniqueEmail,
 } from './helpers';
 
@@ -121,6 +122,7 @@ test("le thème de l'enfant est rangé avec son confort de lecture", async ({ pa
   await page.reload();
   await expectTheme(page, null);
 
-  await enterChildMode(page, 'Lina');
+  // Lina a déjà la main : repasser par « qui joue ? » demande le code.
+  await switchChild(page, 'Lina', '4817');
   await expectTheme(page, 'light');
 });
