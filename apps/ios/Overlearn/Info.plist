@@ -47,6 +47,20 @@
 	</dict>
 	<key>UILaunchScreen</key>
 	<dict/>
+	<!-- iPhone en portrait, iPad dans les quatre sens (ADR 0047). Sans ces deux
+	     clés, App Store Connect refuse le paquet : le multitâche de l'iPad
+	     exige les quatre orientations. -->
+	<key>UISupportedInterfaceOrientations</key>
+	<array>
+		<string>UIInterfaceOrientationPortrait</string>
+	</array>
+	<key>UISupportedInterfaceOrientations~ipad</key>
+	<array>
+		<string>UIInterfaceOrientationPortrait</string>
+		<string>UIInterfaceOrientationPortraitUpsideDown</string>
+		<string>UIInterfaceOrientationLandscapeLeft</string>
+		<string>UIInterfaceOrientationLandscapeRight</string>
+	</array>
 	<!-- Pas de UIRequiresFullScreen : l'application doit accepter d'être
 	     réduite à la moitié de l'écran d'un iPad, parce que c'est le
 	     comportement par défaut et que le refuser est un réglage qu'on
