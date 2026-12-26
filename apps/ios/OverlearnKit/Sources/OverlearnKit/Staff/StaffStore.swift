@@ -41,6 +41,13 @@ public final class StaffStore {
     /// même seau que l'enfant, avec son propre jeton.
     public let illustration: @Sendable (String) async throws -> Data
 
+    /// Où vivent les fichiers des images (lot A4).
+    let storage: any MediaStorage
+    public let thumbnails: Thumbnails
+    /// L'import et l'export, gardés le temps de la visite : quitter l'écran n'arrête pas
+    /// un import en cours, et son résultat attend le retour.
+    public private(set) var bulk: BulkStore
+
     public private(set) var dashboard = Dashboard()
     public private(set) var isLoading = false
     public private(set) var hasLoaded = false
@@ -53,6 +60,7 @@ public final class StaffStore {
 
     public init(
         gateway: any StaffGateway, auth: any AuthGateway, siteURL: URL? = nil,
+        storage: (any MediaStorage)? = nil,
         illustration: @escaping @Sendable (String) async throws -> Data = { _ in
             throw OverlearnRequestFailure(errorKey: "error.notFound")
         }
@@ -60,6 +68,10 @@ public final class StaffStore {
         self.gateway = gateway
         self.illustration = illustration
         self.siteURL = siteURL
+        let storage = storage ?? NoMediaStorage()
+        self.storage = storage
+        self.thumbnails = Thumbnails(storage: storage)
+        self.bulk = BulkStore(gateway: gateway)
         self.secondFactor = SecondFactorStore(gateway: auth)
     }
 
@@ -101,7 +113,10 @@ public final class StaffStore {
     }
 
     /// À la déconnexion : le compte suivant n'a pas à lire ces textes.
-    public func forgetDrafts() { drafts = [:] }
+    public func forgetDrafts() {
+        drafts = [:]
+        bulk = BulkStore(gateway: gateway)
+    }
 
     /**
      LES MÊMES LECTURES QUE LE SITE, ENSEMBLE.

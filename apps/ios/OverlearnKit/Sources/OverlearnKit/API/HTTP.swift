@@ -24,10 +24,26 @@ public enum OverlearnHTTP {
     /// Le délai total d'un chargement (plusieurs requêtes comprises).
     public static let resourceTimeout: TimeInterval = 25
 
-    public static let session: URLSession = {
+    public static let session = makeSession(requestTimeout, resourceTimeout)
+
+    /**
+     POUR CE QUI PÈSE : une image, ou un fichier d'import (lot A4).
+
+     Deux mégaoctets en zone mal couverte demandent plus de vingt-cinq secondes. La
+     personne a lancé ce geste et voit qu'il travaille : l'attente est ici la bonne
+     réponse, et la couper lui ferait tout recommencer.
+     */
+    static let transfer = makeSession(30, 180)
+
+    /// Au-delà, une demande part par `transfer`.
+    private static let heavyBody = 64 * 1024
+
+    private static func makeSession(
+        _ request: TimeInterval, _ resource: TimeInterval
+    ) -> URLSession {
         let configuration = URLSessionConfiguration.ephemeral
-        configuration.timeoutIntervalForRequest = requestTimeout
-        configuration.timeoutIntervalForResource = resourceTimeout
+        configuration.timeoutIntervalForRequest = request
+        configuration.timeoutIntervalForResource = resource
         configuration.waitsForConnectivity = false
         // Aucun cache d'URL : les textes ont leur propre cache (UIStringsCache),
         // et une réponse de PostgREST gardée par le système donnerait un corpus
@@ -35,11 +51,12 @@ public enum OverlearnHTTP {
         configuration.urlCache = nil
         configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
         return URLSession(configuration: configuration)
-    }()
+    }
 
     /// Le `fetch` attendu par les clients Supabase.
     public static let fetch:
         @Sendable (URLRequest) async throws -> (Data, URLResponse) = { request in
-            try await session.data(for: request)
+            let isHeavy = (request.httpBody?.count ?? 0) > heavyBody
+            return try await (isHeavy ? transfer : session).data(for: request)
         }
 }

@@ -350,6 +350,7 @@ struct StaffWriteTests {
         func upsert(
             table: String, values: [String: StaffJSON], keys: [String], column: String
         ) async throws {}
+        func remove(table: String, column: String, equals id: String) async throws {}
     }
 
     @Test("plus de mille textes se lisent tous")

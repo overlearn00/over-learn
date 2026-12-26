@@ -75,6 +75,7 @@ private struct FakeStaff: StaffGateway {
     func upsert(
         table: String, values: [String: StaffJSON], keys: [String], column: String
     ) async throws {}
+    func remove(table: String, column: String, equals id: String) async throws {}
 }
 
 @Suite("Second facteur")

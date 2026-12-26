@@ -46,17 +46,25 @@ extension StaffGateway {
      non lu fait échouer la lecture entière : l'écran dirait sinon « Prêt à publier ».
      */
     func blockers(_ list: ReferenceList, _ ids: [String]) async throws -> [String: String] {
-        guard let entity = list.entity, list.explainsPublishing || list == .faq else { return [:] }
-        return try await withThrowingTaskGroup(of: (String, String?).self) { group in
-            for id in ids {
-                group.addTask {
-                    let blocker =
-                        list == .faq
-                        ? try await self.deleteBlocker(entity, id: id)
-                        : try await self.publishBlocker(entity, id: id)
-                    return (id, blocker)
-                }
-            }
+        guard let entity = list.entity else { return [:] }
+        if list == .faq {
+            return try await blockers(ids) { try await self.deleteBlocker(entity, id: $0) }
+        }
+        return list.explainsPublishing ? try await publishBlockers(entity, ids) : [:]
+    }
+
+    /// Ce qui empêche de publier chacune de ces lignes.
+    func publishBlockers(
+        _ entity: ContentEntity, _ ids: [String]
+    ) async throws -> [String: String] {
+        try await blockers(ids) { try await self.publishBlocker(entity, id: $0) }
+    }
+
+    private func blockers(
+        _ ids: [String], _ ask: @escaping @Sendable (String) async throws -> String?
+    ) async throws -> [String: String] {
+        try await withThrowingTaskGroup(of: (String, String?).self) { group in
+            for id in ids { group.addTask { (id, try await ask(id)) } }
             var result: [String: String] = [:]
             for try await (id, blocker) in group { result[id] = blocker }
             return result
@@ -102,10 +110,7 @@ extension StaffGateway {
     // --------------------------------------------------------------- le site public
 
     func siteImages() async throws -> [AdminMedia] {
-        try await list(
-            AdminListQuery(
-                table: ContentEntity.media.table, columns: "id,path,alt,status",
-                order: "created_at"))
+        try await list(MediaForm.query)
     }
 
     /// L'image du bandeau, ou une chaîne vide : l'accueil réel de l'élève.

@@ -24,8 +24,8 @@ public enum AdminEntry: String, Sendable, CaseIterable, Hashable, Identifiable {
      le menu et les raccourcis du tableau de bord suivent tous les deux.
      */
     public static let available: Set<AdminEntry> = [
-        .home, .exercises, .texts, .lessons, .site, .faq, .subjects, .levels, .themes,
-        .strings, .badges, .avatar, .security,
+        .home, .exercises, .texts, .lessons, .media, .importContent, .site, .faq, .subjects,
+        .levels, .themes, .strings, .badges, .avatar, .security,
     ]
 
     public var isAvailable: Bool { Self.available.contains(self) }

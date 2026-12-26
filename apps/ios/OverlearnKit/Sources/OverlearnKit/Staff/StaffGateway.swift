@@ -158,7 +158,7 @@ public struct ContentFilters: Sendable, Equatable {
 }
 
 /**
- LA PASSERELLE DE L'ADMINISTRATION : SIX GESTES, ET RIEN DE PLUS.
+ LA PASSERELLE DE L'ADMINISTRATION : SEPT GESTES, ET RIEN DE PLUS.
 
  Elle rend les octets de PostgREST, et les lectures typées sont des extensions
  (en bas de ce fichier pour le lot A1). Un lot suivant ajoute donc ses lectures
@@ -188,6 +188,9 @@ public protocol StaffGateway: Sendable {
     func upsert(
         table: String, values: [String: StaffJSON], keys: [String], column: String
     ) async throws
+    /// Supprime UNE ligne, ou lève. Seulement là où le site supprime sans fonction :
+    /// un contenu passe par `delete`, qui demande d'abord à la base.
+    func remove(table: String, column: String, equals id: String) async throws
 }
 
 /**
@@ -324,6 +327,19 @@ public final class SupabaseStaffGateway: StaffGateway {
                 try await client
                 .from(table)
                 .upsert(values, onConflict: keys.joined(separator: ","))
+                .select(column)
+                .execute()
+            _ = try StaffWrite.identifier(in: response.data, column: column)
+        }
+    }
+
+    public func remove(table: String, column: String, equals id: String) async throws {
+        try await perform("suppression \(table)") { client in
+            let response: PostgrestResponse<Void> =
+                try await client
+                .from(table)
+                .delete(returning: .representation)
+                .eq(column, value: id)
                 .select(column)
                 .execute()
             _ = try StaffWrite.identifier(in: response.data, column: column)

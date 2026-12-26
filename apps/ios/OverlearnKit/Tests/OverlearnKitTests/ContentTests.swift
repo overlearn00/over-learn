@@ -450,6 +450,8 @@ final class RecordingStaff: StaffGateway, @unchecked Sendable {
         "paginate_body": #"["Page un.","Page deux."]"#,
     ]
     var refusal: OverlearnRequestFailure?
+    /// Une panne des lectures, à part des refus d'écriture.
+    var readFailure: OverlearnRequestFailure?
     private var log: [String] = []
     private var patches: [ContentPatch] = []
 
@@ -457,6 +459,7 @@ final class RecordingStaff: StaffGateway, @unchecked Sendable {
     var calls: [String] { lock.withLock { log } }
 
     func rows(_ query: AdminListQuery) async throws -> Data {
+        if let readFailure { throw readFailure }
         lock.withLock { log.append("\(query.table) \(query.filters.sorted { $0.key < $1.key })") }
         return Data((tables[query.table] ?? "[]").utf8)
     }
@@ -486,6 +489,10 @@ final class RecordingStaff: StaffGateway, @unchecked Sendable {
             log.append("upsert \(table) \(keys.joined(separator: ","))")
             patches.append(values)
         }
+    }
+    func remove(table: String, column: String, equals id: String) async throws {
+        if let refusal { throw refusal }
+        lock.withLock { log.append("remove \(table) \(id)") }
     }
 }
 
