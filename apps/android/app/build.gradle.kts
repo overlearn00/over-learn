@@ -62,7 +62,10 @@ android {
         // qui permet au code parental de REFUSER d'être enregistré (ADR 0068).
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
+        // Play exige un numéro strictement croissant à chaque envoi :
+        // `scripts/android-bundle.sh` donne ici le nombre de commits, comme
+        // `scripts/ios-archive.sh`. Hors magasin, 1 suffit.
+        versionCode = reglage("overlearn.versionCode", "OVERLEARN_VERSION_CODE").toIntOrNull() ?: 1
         versionName = "0.1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
