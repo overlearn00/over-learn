@@ -73,6 +73,28 @@ test("corriger un libellé se voit tout de suite dans l'application", async ({ p
   await expect(page.getByRole('heading', { level: 1, name: original })).toBeVisible();
 });
 
+test('au-delà de mille textes, aucun ne manque', async ({ page }) => {
+  // La base coupe une réponse à mille lignes sans le dire. `site.nav.how` est
+  // rangé après la millième : il restait en français sur le site en anglais.
+  await page.goto('/');
+  await page.context().addCookies([{ name: 'ol_locale', value: 'en', url: page.url() }]);
+  await page.goto('/');
+  await expect(page.getByText('How it works').first()).toBeVisible();
+  await expect(page.getByText('Comment ça marche')).toHaveCount(0);
+  await page.context().clearCookies();
+
+  // Et l'écran qui range les textes par page ne l'avait pas non plus.
+  await signInAs(page, EDITOR, 'demo-editeur');
+  await page.goto('/admin/site');
+  await expect(page.getByRole('cell', { name: 'site.nav.how', includeHidden: true })).toHaveCount(
+    1,
+  );
+
+  // Une virgule dans la recherche n'est pas un séparateur.
+  await page.goto(`/admin/textes-interface?lang=fr&q=${encodeURIComponent('français, en')}`);
+  await expect(page.getByText('welcome.tagline')).toBeVisible();
+});
+
 test('les traductions manquantes se voient, et se remplissent', async ({ page }) => {
   await signInAs(page, EDITOR, 'demo-editeur');
 

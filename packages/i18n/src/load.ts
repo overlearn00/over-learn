@@ -1,5 +1,5 @@
 /**
- * Chargement des textes depuis Postgres. Une seule requête : on prend le
+ * Chargement des textes depuis Postgres. Une seule lecture : on prend le
  * français ET la langue demandée, parce qu'un repli qui exige un second
  * aller-retour réseau ne sert à rien hors-ligne.
  *
@@ -86,10 +86,54 @@ export interface LoadedUiStrings {
 const NOTHING_READ: UiStrings = Object.freeze({});
 
 /** Une ligne de `ui_strings` réduite à ce que la cascade utilise. */
-interface Row {
+export interface UiStringValue {
   key: string;
   lang: string;
   value: string;
+}
+
+/** Le plafond d'une réponse de PostgREST (`max_rows`). */
+const PAGE_SIZE = 1000;
+
+/**
+ * TOUTES les lignes de ces langues, par tranches.
+ *
+ * PostgREST coupe une réponse à mille lignes SANS erreur. Passé ce nombre, le
+ * site servait la moitié de l'anglais en français, et une correction publiée en
+ * base pouvait ne jamais paraître (vu en ligne le 2026-12-26 ; les deux
+ * applications lisaient déjà par tranches). La première réponse annonce le
+ * total, les suivantes partent ensemble : deux allers-retours, jamais plus.
+ *
+ * Lève si une tranche échoue ou si le compte n'y est pas : un corpus incomplet
+ * ne se voit pas à l'écran, il doit donc se dire.
+ */
+export async function readAllUiStrings(
+  client: SupabaseClient,
+  langs: readonly string[],
+): Promise<UiStringValue[]> {
+  const read = async (from: number) => {
+    const { data, error, count } = await client
+      .from('ui_strings')
+      .select('key, lang, value', { count: 'exact' })
+      .in('lang', [...langs])
+      .order('lang')
+      .order('key')
+      .range(from, from + PAGE_SIZE - 1);
+    // `error` rempli : on jette `data` même s'il porte des lignes (voir en-tête).
+    if (error) throw error;
+    return { rows: data ?? [], total: count ?? 0 };
+  };
+
+  const first = await read(0);
+  const offsets: number[] = [];
+  for (let from = PAGE_SIZE; from < first.total; from += PAGE_SIZE) offsets.push(from);
+  const others = await Promise.all(offsets.map(read));
+
+  const rows = [first, ...others].flatMap((page) => page.rows);
+  if (rows.length < first.total) {
+    throw new Error(`${rows.length} lignes lues sur ${first.total}`);
+  }
+  return rows;
 }
 
 function traceFailure(locale: Locale, reason: string, code?: string): LoadedUiStrings {
@@ -108,22 +152,16 @@ export async function loadUiStrings(
 ): Promise<LoadedUiStrings> {
   const langs = locale === DEFAULT_LOCALE ? [DEFAULT_LOCALE] : [locale, DEFAULT_LOCALE];
 
-  let rows: readonly Row[];
+  let rows: readonly UiStringValue[];
   try {
-    const { data, error } = await client
-      .from('ui_strings')
-      .select('key, lang, value')
-      .in('lang', langs);
-
-    // `error` rempli : on jette `data` même s'il porte des lignes (voir en-tête).
-    if (error) return traceFailure(locale, error.message, error.code);
-    rows = data ?? [];
+    rows = await readAllUiStrings(client, langs);
   } catch (cause) {
     // supabase-js emballe d'ordinaire la panne réseau dans `error`, mais pas
     // toujours : une URL absente, un client mal construit ou une requête
     // abandonnée lèvent avant d'avoir un objet de réponse. Ces chemins
     // produisaient aussi un 500, et pour la même mauvaise raison.
-    return traceFailure(locale, cause instanceof Error ? cause.message : String(cause));
+    const { message, code } = (cause ?? {}) as { message?: string; code?: string };
+    return traceFailure(locale, message ?? String(cause), code);
   }
 
   const french: Record<string, string> = {};
