@@ -14,6 +14,8 @@ struct DashboardView: View {
     let translations: TranslationStore
     let open: (AdminEntry) -> Void
     let create: (ContentEntity) -> Void
+    /// Un nombre ouvre sa liste, déjà filtrée sur ce statut.
+    let filter: (ContentEntity, ContentStatus) -> Void
 
     @Environment(\.colorScheme) private var scheme
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -176,8 +178,18 @@ struct DashboardView: View {
             VStack(alignment: .leading, spacing: OverLearnSpace.stackXs) {
                 SectionTitle(key: titleKey, translator: translator, scheme: scheme)
                 ForEach(ContentStatus.allCases, id: \.self) { status in
-                    AdminText(text: describe(entity, status), scheme: scheme)
-                        .accessibilityIdentifier("compte-\(entity.rawValue)-\(status.rawValue)")
+                    Button { filter(entity, status) } label: {
+                        AdminText(
+                            text: describe(entity, status), scheme: scheme, color: .textLink
+                        )
+                        .frame(
+                            maxWidth: .infinity, minHeight: OverLearnSize.touchTarget,
+                            alignment: .leading
+                        )
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("compte-\(entity.rawValue)-\(status.rawValue)")
                 }
                 AdminLink(
                     title: translator(entry.labelKey), entry: entry, translator: translator,

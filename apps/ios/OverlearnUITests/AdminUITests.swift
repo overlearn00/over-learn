@@ -251,6 +251,16 @@ final class AdminUITests: XCTestCase {
         capture(app, "admin-exercice-enregistre")
     }
 
+    func testUnNombreOuvreLaListeFiltree() {
+        let app = openAdministration(role: "admin")
+        waitFor(app, "ecran-tableau-de-bord")
+        scrollAndTap(app, "compte-exercise-published")
+        waitFor(app, "liste-exercise")
+        waitFor(app, "ligne-ex-2")
+        XCTAssertFalse(element(app, "ligne-ex-1").exists)
+        capture(app, "admin-exercices-publies")
+    }
+
     func testCreerUnExerciceDepuisLeTableauDeBord() {
         let app = openAdministration(role: "admin")
         waitFor(app, "ecran-tableau-de-bord")

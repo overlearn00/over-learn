@@ -111,6 +111,8 @@ struct AdminView: View {
     @State private var entry: AdminEntry
     @State private var column: NavigationSplitViewColumn = .detail
     @State private var path: [ContentRoute] = []
+    /// Le statut demandé par un nombre du tableau de bord.
+    @State private var listStatus: ContentStatus?
 
     init(
         role: StaffRole, user: OverlearnUser, session: AccountSession,
@@ -159,7 +161,8 @@ struct AdminView: View {
         switch entry {
         case .home:
             DashboardView(
-                role: role, staff: staff, translations: translations, open: open, create: create)
+                role: role, staff: staff, translations: translations, open: open, create: create,
+                filter: filter)
         case .exercises:
             list(.exercise)
         case .texts:
@@ -191,13 +194,14 @@ struct AdminView: View {
         }
     }
 
-    /// Une identité par contenu : passer des textes aux leçons repart de zéro.
+    /// Une identité par contenu et par statut demandé : passer des textes aux
+    /// leçons repart de zéro.
     private func list(_ entity: ContentEntity) -> some View {
         ContentListView(
-            entity: entity, role: role, staff: staff, translations: translations,
-            go: { path.append($0) }, open: open
+            entity: entity, status: listStatus, role: role, staff: staff,
+            translations: translations, go: { path.append($0) }, open: open
         )
-        .id(entity)
+        .id([entity.rawValue, listStatus?.rawValue ?? ""])
     }
 
     @ViewBuilder private func content(_ route: ContentRoute) -> some View {
@@ -228,10 +232,16 @@ struct AdminView: View {
         path = [.create(entity)]
     }
 
+    private func filter(_ entity: ContentEntity, _ status: ContentStatus) {
+        open(ContentWords(entity).entry)
+        listStatus = status
+    }
+
     private func open(_ next: AdminEntry) {
         guard next.isAvailable, next.isVisible(to: role) else { return }
         if next != entry { staff.announce(nil) }
         path.removeAll()
+        listStatus = nil
         entry = next
         column = .detail
     }

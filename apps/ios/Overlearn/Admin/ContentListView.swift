@@ -20,7 +20,7 @@ struct ContentListView: View {
     @State private var list: ContentListStore
 
     init(
-        entity: ContentEntity, role: StaffRole, staff: StaffStore,
+        entity: ContentEntity, status: ContentStatus?, role: StaffRole, staff: StaffStore,
         translations: TranslationStore, go: @escaping (ContentRoute) -> Void,
         open: @escaping (AdminEntry) -> Void
     ) {
@@ -30,7 +30,9 @@ struct ContentListView: View {
         self.translations = translations
         self.go = go
         self.open = open
-        _list = State(initialValue: ContentListStore(entity: entity, gateway: staff.gateway))
+        let list = ContentListStore(entity: entity, gateway: staff.gateway)
+        list.filters.status = status
+        _list = State(initialValue: list)
     }
 
     private var translator: Translator { translations.translator }

@@ -257,11 +257,21 @@ struct StaffPicker: View {
     let scheme: ColorScheme
     var hint: String?
 
+    /// Une valeur absente des options (matière fermée depuis, texte au-delà du
+    /// plafond) reste choisie et visible, au lieu d'une ligne blanche.
+    private var known: [(value: String, label: String)] {
+        let chosen = form.wrappedValue[field]
+        guard !chosen.isEmpty, !options.contains(where: { $0.value == chosen }) else {
+            return options
+        }
+        return options + [(chosen, chosen)]
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: OverLearnSpace.stack2xs) {
             TokenPicker(
                 titleKey: titleKey, titleVars: titleVars, selection: form.field(field),
-                options: options, translator: translator, scheme: scheme, hint: hint,
+                options: known, translator: translator, scheme: scheme, hint: hint,
                 identifier: "choix-\(field)")
             FieldReproach(field: field, form: form.wrappedValue, translator: translator, scheme: scheme)
         }
