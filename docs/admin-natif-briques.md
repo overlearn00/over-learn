@@ -90,6 +90,23 @@ dans une traduction serait écartée sans un mot.
 - **Un CSV se décode strictement en UTF-8** (la marque en tête est permise). Au
   premier octet impossible, le fichier est refusé avant d'être lu, avec
   `admin.import.badEncoding`. On ne devine pas l'encodage d'origine.
+- **Un exercice à plus de quatre propositions reste hors de l'export**, jamais coupé,
+  et son nombre s'affiche avant que le fichier soit remis (`splitByChoices` sur le
+  site, `Export.lignes` sur Android).
+- **Ce qui s'importe est la demande qui a été vérifiée**, gardée telle quelle : mêmes
+  lignes, même option. Rien n'est relu entre le rapport et le bouton.
+
+## Images : quatre pièges
+
+- **Une seule adresse impossible rend toute la liste illisible.** Le stockage répond
+  `null` pour un fichier disparu, et la bibliothèque Kotlin attend un texte. La
+  passerelle coupe la liste en deux jusqu'à isoler le fichier.
+- **Le nom d'une photo peut porter une date ou un prénom** : de la photothèque, elle
+  s'appelle toujours `image`. Aucun chemin n'entre dans le journal.
+- **L'orientation part avec les métadonnées** : elle s'applique aux pixels avant
+  l'écriture, sinon l'image s'affiche couchée.
+- **Une réponse perdue n'est pas un refus.** Avant de retirer le fichier d'une fiche
+  refusée, on regarde si la fiche existe : sinon elle montrerait une image disparue.
 
 ## Pas de pagination
 
