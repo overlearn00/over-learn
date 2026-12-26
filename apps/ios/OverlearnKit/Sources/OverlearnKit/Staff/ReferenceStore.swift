@@ -82,7 +82,6 @@ public final class ReferenceEditor: StaffScreen {
     public private(set) var item: ReferenceItem?
     public private(set) var cited: [ReferenceItem] = []
     public private(set) var counts = LevelCounts()
-    public private(set) var workflow = WorkflowSettings()
     public private(set) var blocker: String?
     public var form: StaffForm {
         didSet { staff.keep(form, list.table, id: id) }
@@ -107,7 +106,6 @@ public final class ReferenceEditor: StaffScreen {
     func reread() async throws {
         let (gateway, list) = (self.gateway, self.list)
         async let cited = gateway.itemsCited(by: list)
-        async let workflow = gateway.workflowSettings()
         if let id {
             let item = try await gateway.referenceItem(list, id: id)
             blocker = try await gateway.blockers(list, [id])[id]
@@ -115,7 +113,7 @@ public final class ReferenceEditor: StaffScreen {
             self.item = item
             if !form.isDirty { form = ReferenceForm.edit(list, item) }
         }
-        (self.cited, self.workflow) = try await (cited, workflow)
+        self.cited = try await cited
     }
 
     func refused(_ refusal: ContentRefusal) {
@@ -151,14 +149,5 @@ public final class ReferenceEditor: StaffScreen {
     private func accept(_ key: String) {
         form.accept()
         state.say(list == .faq ? "admin.faq.saved" : key)
-    }
-
-    public func setStatus(_ status: ContentStatus) async {
-        guard let id, let entity = list.entity else { return }
-        await work {
-            form.clearMessage()
-            try await gateway.setStatus(status, of: entity, id: id)
-            state.say("admin.statusChanged")
-        }
     }
 }

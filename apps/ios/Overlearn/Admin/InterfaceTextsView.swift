@@ -59,9 +59,9 @@ struct InterfaceTextsView: View {
                 scheme: scheme, identifier: "champ-recherche"
             )
             .submitLabel(.search)
-            .onSubmit(submit)
+            .onSubmit { submit() }
             note("admin.strings.search.hint")
-            Button(action: submit) { Text(translator("admin.filter.submit")) }
+            Button { submit() } label: { Text(translator("admin.filter.submit")) }
                 .buttonStyle(SecondaryButtonStyle(scheme: scheme))
                 .accessibilityIdentifier("bouton-chercher")
         }

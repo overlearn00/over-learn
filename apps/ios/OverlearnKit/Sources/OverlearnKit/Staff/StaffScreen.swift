@@ -54,7 +54,7 @@ extension StaffScreen {
     /// Un geste, puis la relecture. Le geste réussi reste annoncé même si la relecture
     /// échoue : il a eu lieu. Rend vrai quand le geste a réussi.
     @discardableResult
-    func work(_ gesture: () async throws -> Void) async -> Bool {
+    func work(_ gesture: @MainActor () async throws -> Void) async -> Bool {
         guard !state.isWorking else { return false }
         state.isWorking = true
         defer { state.isWorking = false }
