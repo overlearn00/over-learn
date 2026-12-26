@@ -54,6 +54,14 @@ final class AdminUITests: XCTestCase {
         target.tap()
     }
 
+    /// La CI publie ces images : c'est ainsi que l'écran se regarde sans appareil.
+    private func capture(_ app: XCUIApplication, _ name: String) {
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
     private func enterCode(_ app: XCUIApplication, _ code: String) {
         scrollAndTap(app, "champ-second-facteur")
         element(app, "champ-second-facteur").typeText(code)
@@ -83,6 +91,7 @@ final class AdminUITests: XCTestCase {
         enterCode(app, wrongCode)
         scrollAndTap(app, "bouton-verifier-second-facteur")
         waitFor(app, "message-erreur")
+        capture(app, "admin-code-refuse")
         XCTAssertFalse(element(app, "ecran-tableau-de-bord").exists)
 
         enterCode(app, rightCode)
@@ -90,6 +99,10 @@ final class AdminUITests: XCTestCase {
         waitFor(app, "ecran-tableau-de-bord")
         waitFor(app, "message-succes")
         waitFor(app, "tuile-publie")
+        for page in 1...5 {
+            capture(app, "admin-tableau-\(page)")
+            app.swipeUp()
+        }
     }
 
     func testInscrireUnePremiereCle() {
@@ -99,6 +112,7 @@ final class AdminUITests: XCTestCase {
         waitFor(app, "cle-second-facteur")
         waitFor(app, "bouton-copier-cle")
         enterCode(app, rightCode)
+        capture(app, "admin-inscription")
         scrollAndTap(app, "bouton-confirmer-inscription")
         waitFor(app, "ecran-tableau-de-bord")
     }
@@ -115,12 +129,16 @@ final class AdminUITests: XCTestCase {
         waitFor(app, "menu-exercises")
         XCTAssertFalse(app.buttons["menu-exercises"].exists)
         XCTAssertTrue(app.buttons["menu-home"].exists)
+        capture(app, "admin-menu-haut")
+        app.swipeUp()
+        capture(app, "admin-menu-bas")
     }
 
     func testUnRoleSupportNeVoitQueSesEntrees() {
         let app = openAdministration(role: "support")
         // Le tableau de bord n'est pas pour ce rôle : il arrive sur Sécurité.
         waitFor(app, "bouton-inscrire-seconde-cle")
+        capture(app, "admin-securite")
         openMenu(app)
         waitFor(app, "menu-families")
         XCTAssertFalse(element(app, "menu-home").exists)
