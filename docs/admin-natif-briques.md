@@ -32,10 +32,26 @@ l'[ADR 0092](adr/0092-l-administration-est-native-dans-les-deux-applications.md)
 | lien, ou « pas encore »                   | `AdminLink`                     | `LienDEntree`                             |
 | message de succès                         | `StaffStore.announce`           | `EquipeViewModel.annoncer`                |
 
+### Ajouté par le lot A2, sur iOS
+
+| Besoin                                       | iOS                                |
+| -------------------------------------------- | ---------------------------------- |
+| créer une ligne                              | `StaffGateway.insert`              |
+| champ long, aide, étiquette à trou           | `StaffField` (`lines`, `hint`)     |
+| liste déroulante de formulaire               | `StaffPicker`                      |
+| filtre par matière ou par niveau             | `CodeFilter`                       |
+| supprimer, ou le motif du refus              | `DeleteButton`                     |
+| date à l'heure du compte                     | `PublishAt`, `PublishAtField`      |
+| identifiant d'adresse                        | `ContentSlug`                      |
+| un formulaire par langue, refus et relecture | `ContentEditor`                    |
+| historique et restauration                   | `ContentHistoryStore`              |
+| aperçu dans les vrais écrans de l'enfant     | `ContentPreview`, `PreviewGateway` |
+| aller d'une liste à un contenu               | `ContentRoute` dans `AdminView`    |
+
 ## Quatre règles à garder
 
 - **La passerelle a peu de gestes** : lire des lignes, appeler une fonction,
-  compter, modifier. Un lot ajoute ses lectures typées dans **son** fichier, en
+  compter, modifier, créer. Un lot ajoute ses lectures typées dans **son** fichier, en
   extension, sans toucher à l'interface ni à ses doublures.
 - **Un refus garde la saisie.** `refuser` ne touche jamais aux valeurs. Le code
   `OLxxx` devient la même phrase que sur le site, par la même table que l'espace
