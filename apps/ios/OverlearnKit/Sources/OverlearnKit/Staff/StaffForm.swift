@@ -49,9 +49,15 @@ public struct StaffForm: Sendable, Equatable {
     }
 
     public mutating func accept() {
+        clearMessage()
+        saved = values
+    }
+
+    /// Un autre geste a parlé depuis : le reproche précédent s'efface, la saisie
+    /// reste à enregistrer.
+    public mutating func clearMessage() {
         messageKey = nil
         fieldErrors = [:]
-        saved = values
     }
 }
 

@@ -87,7 +87,7 @@ public struct ContentFilters: Sendable, Equatable {
 }
 
 /**
- LA PASSERELLE DE L'ADMINISTRATION : QUATRE GESTES, ET RIEN DE PLUS.
+ LA PASSERELLE DE L'ADMINISTRATION : CINQ GESTES, ET RIEN DE PLUS.
 
  Elle rend les octets de PostgREST, et les lectures typées sont des extensions
  (en bas de ce fichier pour le lot A1). Un lot suivant ajoute donc ses lectures
@@ -106,7 +106,11 @@ public protocol StaffGateway: Sendable {
     func update(
         table: String, values: [String: StaffJSON], column: String, equals id: String
     ) async throws
+    /// Crée une ligne et rend son identifiant : l'écran continue dessus.
+    func insert(table: String, values: [String: StaffJSON]) async throws -> String
 }
+
+private struct CreatedRow: Decodable { let id: String }
 
 public final class SupabaseStaffGateway: StaffGateway {
     private let client: PostgrestClient
@@ -194,6 +198,19 @@ public final class SupabaseStaffGateway: StaffGateway {
                 .update(values, returning: .minimal)
                 .eq(column, value: id)
                 .execute()
+        }
+    }
+
+    public func insert(table: String, values: [String: StaffJSON]) async throws -> String {
+        try await perform("création \(table)") { client in
+            let response: PostgrestResponse<CreatedRow> =
+                try await client
+                .from(table)
+                .insert(values, returning: .representation)
+                .select("id")
+                .single()
+                .execute()
+            return response.value.id
         }
     }
 }

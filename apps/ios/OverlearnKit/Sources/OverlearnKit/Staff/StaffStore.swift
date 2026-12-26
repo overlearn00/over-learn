@@ -37,6 +37,9 @@ public final class StaffStore {
     public let secondFactor: SecondFactorStore
     /// Pour les modèles des lots A2 à A5, qui y ajoutent leurs lectures.
     public let gateway: any StaffGateway
+    /// Les octets d'une illustration, pour l'aperçu d'un texte. L'équipe lit le
+    /// même seau que l'enfant, avec son propre jeton.
+    public let illustration: @Sendable (String) async throws -> Data
 
     public private(set) var dashboard = Dashboard()
     public private(set) var isLoading = false
@@ -45,8 +48,14 @@ public final class StaffStore {
     /// vérifié »). Il part avec le premier changement d'écran.
     public private(set) var noticeKey: String?
 
-    public init(gateway: any StaffGateway, auth: any AuthGateway) {
+    public init(
+        gateway: any StaffGateway, auth: any AuthGateway,
+        illustration: @escaping @Sendable (String) async throws -> Data = { _ in
+            throw OverlearnRequestFailure(errorKey: "error.notFound")
+        }
+    ) {
         self.gateway = gateway
+        self.illustration = illustration
         self.secondFactor = SecondFactorStore(gateway: auth)
     }
 
