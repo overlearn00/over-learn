@@ -207,6 +207,16 @@ public enum class VideNomme(
         famille = FamilleDeVide.RIEN_A_METTRE_ENCORE,
         fichier = "apps/android/app/src/main/kotlin/fr/overlearn/app/ui/parent/MessagesEcran.kt",
     ),
+
+    // ------------------------------------------------- côté équipe
+
+    /** LE JOURNAL DU TABLEAU DE BORD, avant la première action de l'équipe. */
+    ADMIN_ACTIVITE(
+        cleDuTitre = null,
+        cleDuTexte = "admin.home.activity.empty",
+        famille = FamilleDeVide.RIEN_A_METTRE_ENCORE,
+        fichier = "apps/android/app/src/main/kotlin/fr/overlearn/app/ui/admin/TableauDeBordEcran.kt",
+    ),
     ;
 
     public companion object {
