@@ -51,8 +51,8 @@ final class AdminUITests: AdminUITestCase {
         waitFor(app, "role-equipe")
         waitFor(app, "etat-second-facteur")
         // Du texte, pas un bouton mort.
-        waitFor(app, "menu-media")
-        XCTAssertFalse(app.buttons["menu-media"].exists)
+        waitFor(app, "menu-families")
+        XCTAssertFalse(app.buttons["menu-families"].exists)
         XCTAssertTrue(app.buttons["menu-home"].exists)
         XCTAssertTrue(app.buttons["menu-exercises"].exists)
         capture(app, "admin-menu-haut")

@@ -169,6 +169,12 @@ struct AdminView: View {
             list(.text)
         case .lessons:
             list(.lesson)
+        case .media:
+            MediaView(
+                role: role, authorId: user.id, staff: staff, translations: translations,
+                edit: { path.append(.media(id: $0.id)) })
+        case .importContent:
+            ImportView(bulk: staff.bulk, translations: translations)
         case .subjects:
             references(.subjects)
         case .levels:
@@ -241,6 +247,10 @@ struct AdminView: View {
         case .interfaceText(let key, let language):
             InterfaceTextView(
                 key: key, language: language, staff: staff, translations: translations)
+        case .media(let id):
+            MediaEditorView(
+                id: id, role: role, staff: staff, translations: translations,
+                deleted: { path.removeAll() })
         }
     }
 

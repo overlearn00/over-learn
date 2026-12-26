@@ -59,6 +59,22 @@ class AdminUITestCase: XCTestCase {
             thenHoldForDuration: 0.1)
     }
 
+    /// Descend jusqu'à une carte. Hors de l'écran, une liste ne la dessine pas : elle
+    /// n'existe pas encore.
+    @discardableResult
+    func seek(_ app: XCUIApplication, _ identifier: String) -> XCUIElement {
+        let target = element(app, identifier)
+        _ = target.waitForExistence(timeout: 5)
+        for _ in 0..<10 where !target.exists {
+            let low = app.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.8))
+            let high = app.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.4))
+            low.press(
+                forDuration: 0.05, thenDragTo: high, withVelocity: .default,
+                thenHoldForDuration: 0.1)
+        }
+        return waitFor(app, identifier, 5)
+    }
+
     /// Attend que la page ne bouge plus : un toucher pendant qu'elle rebondit
     /// arrête le défilement et n'atteint pas le bouton.
     func settle(_ target: XCUIElement) {

@@ -13,6 +13,7 @@ enum AdminRoute: Hashable {
     /// `nil` : une ligne à créer.
     case reference(ReferenceList, id: String?)
     case interfaceText(String, EditLanguage)
+    case media(id: String)
 }
 
 /// Ce qui change d'un contenu à l'autre dans des écrans par ailleurs identiques.

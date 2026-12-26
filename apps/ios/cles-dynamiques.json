@@ -129,6 +129,30 @@
         "accessory",
         "background"
       ]
+    },
+    {
+      "prefixe": "admin.export.column.",
+      "fabriquePar": "BulkExport.heading",
+      "pourquoi": "L'en-tete lisible d'une colonne du classeur. Les colonnes viennent de content_import_columns, en base ; choice_1 a choice_4 partagent « choice ». Une colonne sans texte garde son nom technique, comme sur le web (app/admin/export).",
+      "valeurs": [
+        "body_fr",
+        "choice",
+        "code",
+        "correct",
+        "explanation_fr",
+        "level_code",
+        "prompt_fr",
+        "section_body_fr",
+        "section_heading_fr",
+        "section_kind",
+        "slug",
+        "subject_code",
+        "summary_fr",
+        "text_slug",
+        "theme_slug",
+        "title_fr",
+        "type"
+      ]
     }
   ],
   "clesAttendues": [
@@ -208,6 +232,14 @@
     {
       "valeur": "auth.confirm",
       "pourquoi": "Un DEBUT de cle, et non une cle : SiteGroup.prefixes range les textes du site par page (SITE_GROUPS du web), et ne l'affiche jamais."
+    },
+    {
+      "valeur": "styles.xml",
+      "pourquoi": "Nom d'un fichier a l'interieur d'un classeur .xlsx (Workbook.swift), pas un texte d'interface."
+    },
+    {
+      "valeur": "sharedStrings.xml",
+      "pourquoi": "Nom d'un fichier a l'interieur d'un classeur .xlsx (Workbook.swift), pas un texte d'interface."
     }
   ],
   "indirections": [
@@ -322,6 +354,16 @@
       "identifiant": "editKey",
       "produitPar": "ContentWords.editKey (apps/ios/Overlearn/Admin/ContentWords.swift)",
       "pourquoi": "Trois litteraux, un par contenu (exercice, texte, lecon) : le titre de l'ecran d'edition, avec createKey pour la creation. Verifies par la passe de forme la ou ils sont ecrits."
+    },
+    {
+      "identifiant": "failureKey",
+      "produitPar": "BulkStore.failureKey et ImportState.failureKey",
+      "pourquoi": "Des litteraux ecrits dans BulkContent.swift et BulkStore.swift ('admin.import.badEncoding', 'error.OL051'), ou la cle d'un refus de la base, fabriquee sous le prefixe 'error.' : verifies la ou ils sont ecrits."
+    },
+    {
+      "identifiant": "refusalKey",
+      "produitPar": "SupabaseMediaStorage.send (MediaStorage.swift)",
+      "pourquoi": "Le litteral 'admin.media.uploadFailed' passe par upload, ou OverlearnErrorKeys.generic : verifies la ou ils sont ecrits."
     }
   ]
 }

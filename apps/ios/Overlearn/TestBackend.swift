@@ -156,6 +156,7 @@
         static let correctSecondFactor = "123456"
 
         static let staff = FakeStaffGateway()
+        static let media = FakeMediaStorage()
         static let site = FakePublicGateway()
         static let auth = FakeAuthGateway()
         static let parent = FakeParentGateway()
@@ -165,6 +166,57 @@
         /// Les textes : aucun réseau, donc le repli embarqué prend la main —
         /// exactement ce qui se passe au premier lancement d'un parent.
         static let strings = EmptyUIStringsGateway()
+
+        /// Ce que la personne aurait choisi. Les sélecteurs appartiennent au système :
+        /// une suite ne les pilote pas, et leur contenu change d'un simulateur à l'autre.
+        enum ChosenFile { case image, data }
+
+        /// `nil` hors du montage : le vrai sélecteur s'ouvre.
+        static func chosenFile(_ kind: ChosenFile) -> URL? {
+            guard isRequested else { return nil }
+            let folder = FileManager.default.temporaryDirectory
+            let url = folder.appendingPathComponent(kind == .image ? "Étal.png" : BulkKind.text.templateName)
+            let csv = """
+                slug;title_fr
+                les-abeilles;Les abeilles
+                au-marche;Au marché
+                sans-titre;
+                """
+            try? (kind == .image ? picture() : Data(csv.utf8)).write(to: url)
+            return url
+        }
+
+        /// Un dessin, dans les couleurs de la charte.
+        static func picture() -> Data {
+            let side = OverLearnComponent.childMeasure
+            return UIGraphicsImageRenderer(size: CGSize(width: side, height: side / 2)).pngData {
+                context in
+                UIColor(OverLearnTheme.Light.surfaceBrandSubtle).setFill()
+                context.fill(CGRect(x: 0, y: 0, width: side, height: side / 2))
+                UIColor(OverLearnTheme.Light.surfaceAccentSubtle).setFill()
+                context.cgContext.fillEllipse(
+                    in: CGRect(x: side / 4, y: side / 8, width: side / 2, height: side / 4))
+            }
+        }
+    }
+
+    /// Le stockage des images, rejoué. Un chemin qui contient « absente » n'a pas de
+    /// fichier, comme après une suppression à la main.
+    struct FakeMediaStorage: MediaStorage {
+        func addresses(of paths: [String]) async throws -> [String: URL] {
+            if TestBackend.isOffline { throw TestBackend.offlineFailure }
+            return paths.filter { !$0.contains("absente") }.reduce(into: [:]) { result, path in
+                result[path] = URL(string: "https://stockage.exemple.test/\(path)")
+            }
+        }
+
+        func read(_ address: URL) async throws -> Data { TestBackend.picture() }
+
+        func upload(_ bytes: Data, as format: ImageFormat, to path: String) async throws {
+            if TestBackend.isOffline { throw TestBackend.offlineFailure }
+        }
+
+        func remove(_ path: String) async {}
     }
 
     /// Une porte d'authentification déjà ouverte : la suite n'a pas à taper un
@@ -347,6 +399,33 @@
                     tables[Self.table(text("p_entity"))]?.removeAll { $0["id"] as? String == id }
                 }
                 result = nil
+            case "content_import_columns":
+                result = Self.columns[text("p_kind")]
+            case "staff_exercise_answers":
+                result = ["ex-1": 2, "ex-2": 1]
+            case "validate_content_import":
+                // La dernière ligne est refusée, les autres passent.
+                let total = (given["p_rows"] as? [Row])?.count ?? 0
+                let isUpdate = given["p_update_existing"] as? Bool == true
+                result =
+                    [
+                        "total": total, "valid": max(0, total - 1), "rejected": min(1, total),
+                        "published_updates": isUpdate ? 1 : 0,
+                        "rows": [
+                            ["line": total + 1, "ok": false, "errors": ["le titre est vide"]]
+                        ],
+                    ] as Row
+            case "import_content":
+                let total = (given["p_rows"] as? [Row])?.count ?? 0
+                let updated = given["p_update_existing"] as? Bool == true ? 1 : 0
+                result =
+                    [
+                        "imported": total - 1, "created": total - 1 - updated,
+                        "updated": updated,
+                        "rejected": [
+                            ["line": total + 1, "ok": false, "errors": ["le titre est vide"]]
+                        ],
+                    ] as Row
             case "paginate_body":
                 result = text("p_body").components(separatedBy: "\n\n")
             default:
@@ -390,6 +469,22 @@
             }
         }
 
+        func remove(table: String, column: String, equals id: String) async throws {
+            lock.withLock { tables[table]?.removeAll { $0[column] as? String == id } }
+        }
+
+        private static let columns = [
+            "text": ["slug", "subject_code", "level_code", "theme_slug", "title_fr", "body_fr"],
+            "exercise": [
+                "code", "type", "subject_code", "level_code", "text_slug", "prompt_fr",
+                "choice_1", "choice_2", "choice_3", "choice_4", "correct", "explanation_fr",
+            ],
+            "lesson": [
+                "slug", "subject_code", "level_code", "title_fr", "summary_fr",
+                "section_heading_fr", "section_body_fr", "section_kind",
+            ],
+        ]
+
         /// L'échange de rang de `move_faq_item` ; au bout de la liste, rien ne bouge.
         private func move(_ table: String, _ id: String, up isUp: Bool) {
             lock.withLock {
@@ -414,7 +509,8 @@
             // Les défauts de la table.
             let defaults: Row = [
                 "id": id, "status": "draft", "updated_at": "2026-12-06T10:00:00+00:00",
-                "publish_at": NSNull(), "media_id": NSNull(),
+                "created_at": "2026-12-06T10:00:00+00:00", "publish_at": NSNull(),
+                "media_id": NSNull(),
             ]
             let row = defaults.merging(try Self.plain(values)) { $1 }
             lock.withLock { tables[table, default: []].insert(row, at: 0) }
@@ -518,7 +614,9 @@
               {"key":"site_hero_media_id","value":""}],
              "media":[
               {"id":"img-1","path":"illustrations/marche.webp","status":"published",
-               "created_at":"2026-12-01T09:30:00+00:00","alt":{"fr":"Un étal de fruits"}}],
+               "created_at":"2026-12-01T09:30:00+00:00","alt":{"fr":"Un étal de fruits"}},
+              {"id":"img-2","path":"illustrations/absente.jpg","status":"draft",
+               "created_at":"2026-11-30T09:30:00+00:00","alt":{"fr":"Une ruche au printemps"}}],
              "exercises":[
               {"id":"ex-1","type":"reformulation","subject_code":"francais","level_code":"cm1",
                "text_id":null,"status":"draft","correct_choice_id":"b",
@@ -533,7 +631,14 @@
                "updated_at":"2026-12-04T08:00:00+00:00","publish_at":null,
                "content":{"fr":{"prompt":"Où se passe l'histoire ?",
                 "explanation":"Le texte parle d'un marché dès la première phrase.",
-                "choices":[{"id":"a","label":"Au marché"},{"id":"b","label":"À l'école"}]}}}],
+                "choices":[{"id":"a","label":"Au marché"},{"id":"b","label":"À l'école"}]}}},
+              {"id":"ex-3","type":"positioning","subject_code":"maths","level_code":"cm1",
+               "text_id":null,"status":"draft","correct_choice_id":"c",
+               "updated_at":"2026-12-01T08:00:00+00:00","publish_at":null,
+               "content":{"fr":{"prompt":"Combien font sept fois huit ?",
+                "explanation":"Sept fois huit font cinquante-six.",
+                "choices":[{"id":"a","label":"48"},{"id":"b","label":"54"},
+                 {"id":"c","label":"56"},{"id":"d","label":"63"},{"id":"e","label":"64"}]}}}],
              "texts":[
               {"id":"txt-1","slug":"au-marche","subject_code":"francais","level_code":"cm2",
                "theme_slug":"vie-quotidienne","status":"draft","media_id":null,

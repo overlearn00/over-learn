@@ -337,6 +337,8 @@ struct StatusMessage: View {
     enum Tone { case error, success, info }
 
     let key: String?
+    /// Les trous de la phrase, pour un message qui compte.
+    var vars: MessageVars?
     let tone: Tone
     let translator: Translator
     let scheme: ColorScheme
@@ -372,7 +374,10 @@ struct StatusMessage: View {
                 // pas laquelle il affiche, donc il demande toujours avec le
                 // repli que la table nomme. Pour une clé ordinaire, `fallback`
                 // rend la clé elle-même et rien ne change.
-                Text(translator(key, orElse: OverlearnErrorKeys.fallback(for: key)))
+                Text(
+                    vars.map { translator(key, $0) }
+                        ?? translator(key, orElse: OverlearnErrorKeys.fallback(for: key))
+                )
                     .font(.overlearnBody(OverLearnTypography.textBodySmall))
                     .foregroundStyle(OverLearnTheme.color(foreground, scheme))
                     .overlearnLeading(
