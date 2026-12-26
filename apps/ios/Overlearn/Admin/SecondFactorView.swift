@@ -10,7 +10,7 @@ import UniformTypeIdentifiers
  l'administration, quand la session n'a pas présenté de clé, et dans le menu,
  sous « Sécurité ».
  */
-struct SecondFactorView: View {
+struct SecondFactorView<Footer: View>: View {
     let store: SecondFactorStore
     let role: StaffRole?
     /// Le succès du geste précédent, porté par `StaffStore`.
@@ -20,6 +20,9 @@ struct SecondFactorView: View {
     let verified: () async -> Void
     /// Une clé est partie : la session a pu retomber en `aal1`.
     let removed: () async -> Void
+    /// Ce qui suit, DANS la page. Épinglé en bas, il montait avec le clavier et
+    /// recouvrait « Vérifier » : le code tapé ne pouvait plus partir.
+    @ViewBuilder let footer: () -> Footer
 
     @Environment(\.colorScheme) private var scheme
     @State private var code = ""
@@ -76,6 +79,8 @@ struct SecondFactorView: View {
                     Task { await store.load() }
                 }
             }
+
+            footer()
         }
         .task { await store.load() }
         // Quitter l'écran oublie la clé affichée : elle ne se montre qu'une fois.

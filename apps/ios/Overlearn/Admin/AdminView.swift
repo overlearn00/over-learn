@@ -51,8 +51,7 @@ struct StaffFlowView: View {
             if store.route.verifiedRole == nil { await staff.secondFactor.load() }
         } removed: {
             await store.loadRoute()
-        }
-        .safeAreaInset(edge: .bottom) {
+        } footer: {
             // Les deux sorties du site : l'espace parent, et la déconnexion. Un
             // téléphone perdu ne doit pas enfermer un parent sur cet écran.
             VStack(spacing: OverLearnSpace.stackXs) {
@@ -60,10 +59,6 @@ struct StaffFlowView: View {
                     session: session, translator: translations.translator, scheme: scheme,
                     store: store, openFamily: openFamily)
             }
-            .padding(OverLearnSpace.pageGutter)
-            .frame(maxWidth: OverLearnComponent.formMeasure)
-            .frame(maxWidth: .infinity)
-            .background(OverLearnTheme.color(OverLearnComponent.bubbleBg, scheme))
         }
     }
 }
@@ -167,6 +162,8 @@ struct AdminView: View {
                 // Si la clé retirée avait ouvert cette session, la base répond
                 // `aal1`, et l'aiguillage ramène à la porte.
                 await store.loadRoute()
+            } footer: {
+                EmptyView()
             }
         default:
             PageScaffold(
