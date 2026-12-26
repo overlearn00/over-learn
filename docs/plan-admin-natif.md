@@ -86,12 +86,13 @@ La colonne « Côté serveur » dit ce qui ne peut pas partir du téléphone.
   deux apps et comparée au web. Puis nouvelles versions TestFlight et Google
   Play.
 
-## Une question ouverte, avant A5
+## Les trois gestes qui exigent une clé secrète
 
-Trois gestes exigent une clé secrète : inviter un membre, créer une famille de
-test, aligner une formule sur Stripe. `CLAUDE.md` place ce code dans des Edge
-Functions Supabase ; il vit aujourd'hui dans le site, sur Vercel, avec ses clés
-déjà posées. À trancher par Ibrahima avant A5 ; rien d'autre n'en dépend.
+Inviter un membre, créer une famille de test, aligner une formule sur Stripe.
+Ibrahima a tranché le 2026-12-26 : **« Oui, par le site »**. Les trois points d'entrée
+existent depuis le lot A5-S ; voir
+l'[ADR 0093](adr/0093-trois-gestes-de-l-administration-native-passent-par-le-site.md) et
+le contrat dans [`admin-natif-briques.md`](admin-natif-briques.md).
 
 ## Suivi de parité
 
