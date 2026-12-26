@@ -31,11 +31,15 @@ l'[ADR 0092](adr/0092-l-administration-est-native-dans-les-deux-applications.md)
 | confirmer un retrait                      | `confirmDestructive`            | `ConfirmationDeRetrait`                   |
 | lien, ou « pas encore »                   | `AdminLink`                     | `LienDEntree`                             |
 | message de succès                         | `StaffStore.announce`           | `EquipeViewModel.annoncer`                |
+| texte long, avec aide et reproche         |                                 | `ChampDeTexteLong`                        |
+| liste déroulante, reliée à un champ       |                                 | `ListeDeroulante`, `ChampDeListe`         |
+| date dans le fuseau du compte             |                                 | `ChampDeDate`                             |
+| cadre d'une longue liste                  |                                 | `CadreDeListe`                            |
 
 ## Quatre règles à garder
 
 - **La passerelle a peu de gestes** : lire des lignes, appeler une fonction,
-  compter, modifier. Un lot ajoute ses lectures typées dans **son** fichier, en
+  compter, modifier, et sur Android créer. Un lot ajoute ses lectures typées dans **son** fichier, en
   extension, sans toucher à l'interface ni à ses doublures.
 - **Un refus garde la saisie.** `refuser` ne touche jamais aux valeurs. Le code
   `OLxxx` devient la même phrase que sur le site, par la même table que l'espace

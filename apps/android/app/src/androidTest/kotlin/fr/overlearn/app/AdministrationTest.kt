@@ -17,6 +17,7 @@ import fr.overlearn.app.donnees.ModeDeTheme
 import fr.overlearn.app.i18n.LocalTextes
 import fr.overlearn.app.ui.admin.AdministrationEcran
 import fr.overlearn.app.ui.admin.BoutonsDeStatut
+import fr.overlearn.app.ui.admin.DemandeDeContenu
 import fr.overlearn.app.ui.admin.EtatEquipe
 import fr.overlearn.app.ui.admin.EtiquettesAdmin
 import fr.overlearn.app.ui.admin.GestesDuSecondFacteur
@@ -24,6 +25,7 @@ import fr.overlearn.app.ui.admin.SecondFacteurEcran
 import fr.overlearn.app.ui.theme.ThemeOverLearn
 import fr.overlearn.core.admin.CleDeSecurite
 import fr.overlearn.core.admin.EcranDuSecondFacteur
+import fr.overlearn.core.admin.EntiteDeContenu
 import fr.overlearn.core.admin.EntreeDAdministration
 import fr.overlearn.core.admin.EtatDuSecondFacteur
 import fr.overlearn.core.admin.GroupeDuMenu
@@ -85,7 +87,11 @@ class AdministrationTest {
         oublierLeSecret = oublier,
     )
 
-    private fun poserLAdministration(role: RoleDEquipe, onFamille: () -> Unit = {}) = poser {
+    private fun poserLAdministration(
+        role: RoleDEquipe,
+        onFamille: () -> Unit = {},
+        onDemande: (DemandeDeContenu) -> Unit = {},
+    ) = poser {
         AdministrationEcran(
             role = role,
             adresse = "equipe@example.test",
@@ -97,6 +103,8 @@ class AdministrationTest {
             gestesDuSecondFacteur = { sansEffet },
             onFamille = onFamille,
             onSeDeconnecter = {},
+            onDemande = onDemande,
+            contenus = { _, _ -> },
         )
     }
 
@@ -170,6 +178,29 @@ class AdministrationTest {
         regle.onNodeWithTag(EtiquettesAdmin.tuile("publie"))
             .performScrollTo()
             .assertTextContains("[[admin.home.kpi.unavailable]]")
+    }
+
+    @Test
+    fun un_nombre_ouvre_sa_liste_et_un_raccourci_la_creation() {
+        val demandes = mutableListOf<DemandeDeContenu>()
+        poserLAdministration(RoleDEquipe.ADMIN, onDemande = { demandes += it })
+
+        regle.onNodeWithTag(
+            EtiquettesAdmin.compte(EntiteDeContenu.TEXTE, StatutDeContenu.RELECTURE),
+        ).performScrollTo().performClick()
+        ouvrirLeMenu()
+        regle.onNodeWithTag(EtiquettesAdmin.entree(EntreeDAdministration.ACCUEIL))
+            .performScrollTo().performClick()
+        regle.onNodeWithTag(EtiquettesAdmin.raccourci(EntreeDAdministration.LECONS))
+            .performScrollTo().performClick()
+
+        assertEquals(
+            listOf(
+                DemandeDeContenu(EntiteDeContenu.TEXTE, statut = StatutDeContenu.RELECTURE),
+                DemandeDeContenu(EntiteDeContenu.LECON, creation = true),
+            ),
+            demandes,
+        )
     }
 
     @Test

@@ -98,7 +98,7 @@ déjà posées. À trancher par Ibrahima avant A5 ; rien d'autre n'en dépend.
 | Lot | Web | iPhone                               | Android                              |
 | --- | --- | ------------------------------------ | ------------------------------------ |
 | A1  | oui | écrit, pas encore vu sur un appareil | écrit, pas encore vu sur un appareil |
-| A2  | oui | à faire                              | à faire                              |
+| A2  | oui | à faire                              | écrit, pas encore vu sur un appareil |
 | A3  | oui | à faire                              | à faire                              |
 | A4  | oui | à faire                              | à faire                              |
 | A5  | oui | à faire                              | à faire                              |
@@ -127,3 +127,49 @@ encore dans l'application » et deviendront des boutons avec eux.
 **Ce que le plan ne disait pas**, trouvé en lisant le web : une assistance ou un
 tutorat n'a pas droit au tableau de bord. Dans le lot A1, ces deux rôles arrivent
 sur « Sécurité ».
+
+### A2 sur Android, ligne par ligne
+
+Ajouté par le lot A2, le 2026-12-26. « Oui » a le même sens qu'au lot A1 : écrit et
+compilé, pas vu sur un appareil.
+
+| Ce que fait le web                                                                   | Android                                       |
+| ------------------------------------------------------------------------------------ | --------------------------------------------- |
+| listes : colonnes, ordre, plafond de 200, nombre de lignes, vide                     | oui, une carte par ligne                      |
+| filtres de statut, de matière et de niveau                                           | oui, appliqués au choix                       |
+| depuis une ligne : modifier, historique, changer de statut                           | oui                                           |
+| tableau de bord : un nombre ouvre sa liste filtrée, un raccourci ouvre la création   | oui                                           |
+| créer un exercice, un texte, une leçon                                               | oui                                           |
+| les modifier, mêmes champs, mêmes contrôles, mêmes messages                          | oui                                           |
+| type d'exercice, seulement tant qu'il n'a servi à personne                           | oui, et il s'enregistre (voir plus bas)       |
+| identifiant d'adresse, seulement en brouillon                                        | oui                                           |
+| garder la saisie après un refus                                                      | oui, et d'une langue ou d'un écran à l'autre  |
+| propositions : un trou au milieu, la bonne réponse suit                              | oui, traductions comprises (voir plus bas)    |
+| sections d'une leçon, vingt au plus, incomplètes retirées                            | oui                                           |
+| édition par langue, avis de langue vide, langue vidée retirée                        | oui                                           |
+| date de mise en ligne dans le fuseau du compte                                       | oui, calendrier puis heure                    |
+| bonne réponse lue par `staff_exercise_answer`                                        | oui                                           |
+| transitions, motif avant de publier, suppression confirmée ou refusée avec sa raison | oui                                           |
+| historique et restauration                                                           | oui                                           |
+| aperçu, avec le confort de lecture                                                   | oui, par les écrans de l'enfant               |
+| choisir une image de la bibliothèque                                                 | oui, par sa description, sans vignette        |
+| envoyer une image, exporter                                                          | « Pas encore dans l'application », jusqu'à A4 |
+
+**Où l'application ne fait pas comme le site**, et c'est voulu :
+
+- **Une proposition vide au milieu ne déplace pas la bonne réponse.** Le site
+  recalcule la bonne réponse comme si les propositions s'étaient tassées, mais
+  enregistre leurs anciens identifiants. Propositions 1, 3 et 4 remplies, la 4
+  cochée : il enregistre la 3 comme bonne réponse. L'application tasse les deux.
+- **Une proposition retirée en français l'est aussi dans les traductions**, qui
+  gardent chacune leur phrase. Sur le site, la base refuse alors
+  l'enregistrement.
+- **Le type choisi s'enregistre.** Sur le site, la liste s'affiche à la modification
+  mais `updateExerciseAction` n'écrit pas sa valeur.
+- **Une valeur absente d'une liste reste choisie** (matière fermée depuis, texte
+  au-delà des deux cents). Le site affiche la première et l'enregistre.
+- **Un motif qui n'a pas pu être lu est une erreur**, avec « Réessayer ». Le site
+  affiche « Prêt à publier ».
+
+Ajouter en français une proposition à un exercice déjà traduit reste refusé par la
+base, sur les deux : elle exige les mêmes propositions dans toutes les langues.

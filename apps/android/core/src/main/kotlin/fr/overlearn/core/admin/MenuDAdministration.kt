@@ -46,6 +46,15 @@ public enum class EntreeDAdministration(
 
     public fun estVisiblePour(role: RoleDEquipe): Boolean = role in roles
 
+    /** Le contenu que cette entrée liste et modifie (lot A2). */
+    public val contenu: EntiteDeContenu?
+        get() = when (this) {
+            EXERCICES -> EntiteDeContenu.EXERCICE
+            TEXTES -> EntiteDeContenu.TEXTE
+            LECONS -> EntiteDeContenu.LECON
+            else -> null
+        }
+
     public companion object {
         /**
          * LA SEULE LISTE À TOUCHER QUAND UN LOT LIVRE UN ÉCRAN.
@@ -55,7 +64,9 @@ public enum class EntreeDAdministration(
          * `AdministrationEcran`, suffit : le menu et les raccourcis du tableau
          * de bord suivent tous les deux.
          */
-        public val DISPONIBLES: Set<EntreeDAdministration> by lazy { setOf(ACCUEIL, SECURITE) }
+        public val DISPONIBLES: Set<EntreeDAdministration> by lazy {
+            setOf(ACCUEIL, EXERCICES, TEXTES, LECONS, SECURITE)
+        }
 
         /**
          * L'ÉCRAN D'ARRIVÉE : la première entrée visible ET construite.

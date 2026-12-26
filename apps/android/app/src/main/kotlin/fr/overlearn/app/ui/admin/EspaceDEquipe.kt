@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import fr.overlearn.app.AppContainer
@@ -51,6 +52,18 @@ internal fun EspaceDEquipe(
     }
 
     if (verifie && role != null) {
+        // Le fuseau est dans la clé : un formulaire écrit ses dates dans celui du
+        // compte, et il se règle depuis l'espace parent.
+        val contenus: ContenuViewModel = viewModel(
+            key = "contenus-$visite-${compte.timezone}",
+            factory = ContenuViewModel.fabrique(
+                conteneur.passerelleEquipe,
+                conteneur.passerelleEnfant,
+                compte.timezone,
+            ),
+        )
+        val etatDesContenus by contenus.etat.collectAsStateWithLifecycle()
+        val gestesDeContenu = remember(contenus) { GestesDeContenu(contenus) }
         AdministrationEcran(
             role = role,
             adresse = adresse,
@@ -79,6 +92,18 @@ internal fun EspaceDEquipe(
             },
             onFamille = versLaFamille,
             onSeDeconnecter = onSeDeconnecter,
+            onDemande = contenus::demander,
+            contenus = { entite, versLEntree ->
+                ContenusEcran(
+                    entite = entite,
+                    etat = etatDesContenus,
+                    role = role,
+                    langue = compte.langueDuCompte,
+                    fuseau = compte.timezone,
+                    gestes = gestesDeContenu,
+                    onEntree = versLEntree,
+                )
+            },
         )
         return
     }

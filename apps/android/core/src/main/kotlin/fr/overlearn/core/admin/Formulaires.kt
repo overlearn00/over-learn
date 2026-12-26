@@ -41,6 +41,38 @@ public data class FormulaireDEquipe(
 
     public fun accepter(): FormulaireDEquipe =
         copy(cleDuMessage = null, reproches = emptyMap(), enregistrees = valeurs)
+
+    /**
+     * Reporte sur ce formulaire, relu en base, les seuls champs que la personne
+     * avait changés dans [ancien]. Les autres gardent ce que la base vient de
+     * rendre : un collègue a pu passer entre-temps.
+     */
+    public fun reprendre(ancien: FormulaireDEquipe): FormulaireDEquipe = copy(
+        valeurs = valeurs + ancien.valeurs.filter { (champ, valeur) ->
+            champ in valeurs && valeur != ancien.enregistrees[champ]
+        },
+    )
+
+    /** Revenir à ce qui est enregistré. */
+    public fun annuler(): FormulaireDEquipe = FormulaireDEquipe(enregistrees)
+
+    /**
+     * Change des champs de nom, la saisie et ses reproches avec eux. Un champ dont
+     * la nouvelle place est `null` disparaît ; un champ absent de [places] reste.
+     */
+    public fun deplacer(places: Map<String, String?>): FormulaireDEquipe {
+        fun suivre(ici: Map<String, String>): Map<String, String> = buildMap {
+            for ((champ, valeur) in ici) {
+                val place = if (champ in places) places[champ] else champ
+                if (place != null) put(place, valeur)
+            }
+        }
+        return copy(
+            valeurs = suivre(valeurs),
+            enregistrees = suivre(enregistrees),
+            reproches = suivre(reproches),
+        )
+    }
 }
 
 /** Les deux langues d'édition du site (`EDIT_LANGS`). */

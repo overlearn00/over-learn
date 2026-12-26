@@ -55,6 +55,8 @@ internal fun TableauDeBordEcran(
     fuseau: String?,
     onCharger: () -> Unit,
     onOuvrir: (EntreeDAdministration) -> Unit,
+    /** Ouvrir une entrée sur une création, ou sur sa liste filtrée. */
+    onDemander: (EntreeDAdministration, DemandeDeContenu) -> Unit,
 ) {
     // Relu à chaque arrivée : un collègue a pu publier entre-temps.
     LaunchedEffect(Unit) { onCharger() }
@@ -72,8 +74,8 @@ internal fun TableauDeBordEcran(
         } else {
             Tuiles(tableau)
             CouvertureDuContenu(tableau.couverture, langue)
-            ComptesDuContenu(tableau, onOuvrir)
-            Raccourcis(onOuvrir)
+            ComptesDuContenu(tableau, onOuvrir, onDemander)
+            Raccourcis(onOuvrir, onDemander)
             if (role == RoleDEquipe.ADMIN) DernieresActions(tableau, langue, fuseau, onOuvrir)
 
             // Le site se recharge ; un écran natif offre le geste. Il sert surtout
@@ -126,7 +128,7 @@ private fun Tuile(cle: String, valeur: Int?, nom: String, modifier: Modifier) {
 
 /** Un nombre seul, écrit dans la langue de l'écran. */
 @Composable
-private fun nombre(valeur: Int): String =
+internal fun nombre(valeur: Int): String =
     Numbers.format(valeur.toLong(), LocalTextes.current.locale)
 
 // ---------------------------------------------------------------- couverture
@@ -191,6 +193,7 @@ private fun CaseDeCouverture(niveau: String, case: LigneDeCouverture) {
 private fun ComptesDuContenu(
     tableau: TableauDeBord,
     onOuvrir: (EntreeDAdministration) -> Unit,
+    onDemander: (EntreeDAdministration, DemandeDeContenu) -> Unit,
 ) {
     listOf(
         Triple("admin.counts.exercises", EntiteDeContenu.EXERCICE, EntreeDAdministration.EXERCICES),
@@ -202,14 +205,15 @@ private fun ComptesDuContenu(
             StatutDeContenu.entries.forEach { statut ->
                 val libelle = texte(statut.cle)
                 val compte = tableau.comptes[entite]?.get(statut)
-                Text(
-                    text = if (compte == null) {
+                // Chaque nombre ouvre les contenus qu'il compte, comme sur le site.
+                LienSecondaire(
+                    libelle = if (compte == null) {
                         texte("admin.counts.unavailable", mapOf("label" to libelle))
                     } else {
                         texte("admin.counts.value", mapOf("label" to libelle, "count" to compte))
                     },
-                    style = MaterialTheme.typography.bodyLarge,
-                    modifier = Modifier.testTag(EtiquettesAdmin.compte(entite, statut)),
+                    onClick = { onDemander(entree, DemandeDeContenu(entite, statut = statut)) },
+                    etiquetteDeTest = EtiquettesAdmin.compte(entite, statut),
                 )
             }
             LienDEntree(texte(entree.cle), entree, EtiquettesAdmin.lien(entree), onOuvrir)
@@ -220,7 +224,10 @@ private fun ComptesDuContenu(
 // ----------------------------------------------------------- actions rapides
 
 @Composable
-private fun Raccourcis(onOuvrir: (EntreeDAdministration) -> Unit) {
+private fun Raccourcis(
+    onOuvrir: (EntreeDAdministration) -> Unit,
+    onDemander: (EntreeDAdministration, DemandeDeContenu) -> Unit,
+) {
     TitreDeSection(texte("admin.home.quick.title"))
     listOf(
         "admin.exercises.new" to EntreeDAdministration.EXERCICES,
@@ -233,7 +240,15 @@ private fun Raccourcis(onOuvrir: (EntreeDAdministration) -> Unit) {
             libelle = texte(cle),
             entree = entree,
             etiquetteDeTest = EtiquettesAdmin.raccourci(entree),
-            onOuvrir = onOuvrir,
+            // « Nouvel exercice » ouvre la création, pas la liste.
+            onOuvrir = { choisie ->
+                val contenu = choisie.contenu
+                if (contenu == null) {
+                    onOuvrir(choisie)
+                } else {
+                    onDemander(choisie, DemandeDeContenu(contenu, creation = true))
+                }
+            },
             principal = entree == EntreeDAdministration.EXERCICES,
         )
     }

@@ -42,6 +42,7 @@ import fr.overlearn.app.i18n.texte
 import fr.overlearn.app.ui.composants.CadreDEcran
 import fr.overlearn.app.ui.composants.LienSecondaire
 import fr.overlearn.app.ui.theme.LocalPalette
+import fr.overlearn.core.admin.EntiteDeContenu
 import fr.overlearn.core.admin.EntreeDAdministration
 import fr.overlearn.core.admin.GroupeDuMenu
 import fr.overlearn.core.admin.RoleDEquipe
@@ -69,6 +70,10 @@ internal fun AdministrationEcran(
     gestesDuSecondFacteur: (retourALAccueil: () -> Unit) -> GestesDuSecondFacteur,
     onFamille: () -> Unit,
     onSeDeconnecter: () -> Unit,
+    /** Ce que les exercices, textes et leçons doivent montrer (lot A2). */
+    onDemande: (DemandeDeContenu) -> Unit,
+    /** Leurs écrans, et le geste qui ouvre une autre entrée du menu. */
+    contenus: @Composable (EntiteDeContenu, (EntreeDAdministration) -> Unit) -> Unit,
 ) {
     val arrivee = EntreeDAdministration.arrivee(role)
     var choisie by rememberSaveable { mutableStateOf(arrivee) }
@@ -77,9 +82,12 @@ internal fun AdministrationEcran(
     // se referme.
     val entree = choisie.takeIf { it.estDisponible && it.estVisiblePour(role) } ?: arrivee
 
-    fun ouvrir(suivante: EntreeDAdministration) {
+    fun ouvrir(suivante: EntreeDAdministration, demande: DemandeDeContenu? = null) {
         if (!suivante.estDisponible || !suivante.estVisiblePour(role)) return
         if (suivante != entree) onChangementDEcran()
+        // Le menu mène à la liste, même depuis une fiche ouverte ; le tableau de
+        // bord peut demander une création ou un statut.
+        suivante.contenu?.let { onDemande(demande ?: DemandeDeContenu(it)) }
         choisie = suivante
         menuOuvert = false
     }
@@ -94,7 +102,7 @@ internal fun AdministrationEcran(
             role = role,
             adresse = adresse,
             entree = entree,
-            onOuvrir = ::ouvrir,
+            onOuvrir = { ouvrir(it) },
             onFamille = onFamille,
             onSeDeconnecter = onSeDeconnecter,
             modifier = modifier,
@@ -114,7 +122,8 @@ internal fun AdministrationEcran(
                 langue = langue,
                 fuseau = fuseau,
                 onCharger = onChargerLeTableau,
-                onOuvrir = ::ouvrir,
+                onOuvrir = { ouvrir(it) },
+                onDemander = { suivante, demande -> ouvrir(suivante, demande) },
             )
 
             EntreeDAdministration.SECURITE -> {
@@ -128,11 +137,15 @@ internal fun AdministrationEcran(
                 )
             }
 
-            else -> CadreDEcran(
-                titre = texte(entree.cle),
-                etiquette = EtiquettesAdmin.entree(entree),
-                intro = texte("admin.nav.notYet"),
-            ) {}
+            else -> when (val contenu = entree.contenu) {
+                null -> CadreDEcran(
+                    titre = texte(entree.cle),
+                    etiquette = EtiquettesAdmin.entree(entree),
+                    intro = texte("admin.nav.notYet"),
+                ) {}
+
+                else -> contenus(contenu) { ouvrir(it) }
+            }
         }
     }
 

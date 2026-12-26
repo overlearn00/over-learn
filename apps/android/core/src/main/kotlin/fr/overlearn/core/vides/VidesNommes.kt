@@ -217,6 +217,38 @@ public enum class VideNomme(
         famille = FamilleDeVide.RIEN_A_METTRE_ENCORE,
         fichier = "apps/android/app/src/main/kotlin/fr/overlearn/app/ui/admin/TableauDeBordEcran.kt",
     ),
+
+    /** LA LISTE DES EXERCICES, quand aucun ne répond au filtre. */
+    ADMIN_EXERCICES(
+        cleDuTitre = null,
+        cleDuTexte = "admin.exercises.empty",
+        famille = FamilleDeVide.RIEN_A_METTRE_ENCORE,
+        fichier = "apps/android/app/src/main/kotlin/fr/overlearn/app/ui/admin/ListeDeContenuEcran.kt",
+    ),
+
+    /** LA LISTE DES TEXTES, quand aucun ne répond au filtre. */
+    ADMIN_TEXTES(
+        cleDuTitre = null,
+        cleDuTexte = "admin.texts.empty",
+        famille = FamilleDeVide.RIEN_A_METTRE_ENCORE,
+        fichier = "apps/android/app/src/main/kotlin/fr/overlearn/app/ui/admin/ListeDeContenuEcran.kt",
+    ),
+
+    /** LA LISTE DES LEÇONS, quand aucune ne répond au filtre. */
+    ADMIN_LECONS(
+        cleDuTitre = null,
+        cleDuTexte = "admin.lessons.empty",
+        famille = FamilleDeVide.RIEN_A_METTRE_ENCORE,
+        fichier = "apps/android/app/src/main/kotlin/fr/overlearn/app/ui/admin/ListeDeContenuEcran.kt",
+    ),
+
+    /** L'HISTORIQUE d'un contenu que personne n'a modifié. */
+    ADMIN_HISTORIQUE(
+        cleDuTitre = null,
+        cleDuTexte = "admin.history.empty",
+        famille = FamilleDeVide.RIEN_A_METTRE_ENCORE,
+        fichier = "apps/android/app/src/main/kotlin/fr/overlearn/app/ui/admin/HistoriqueDeContenuEcran.kt",
+    ),
     ;
 
     public companion object {
