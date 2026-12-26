@@ -65,6 +65,23 @@ public protocol AuthGateway: Sendable {
     /// pas arrivée : une réponse du serveur ne se répète pas à l'écran, elle
     /// dirait quelles adresses ont un compte.
     func requestPasswordReset(email: String) async throws
+
+    // ------------------------------------- le second facteur (ADR 0029, 0092)
+
+    /// Les clés du compte, CONFIRMÉES OU NON, relues au serveur. Une clé non
+    /// confirmée est une inscription abandonnée : elle se remplace.
+    func secondFactors() async throws -> [SecondFactor]
+    /// La session en cours a-t-elle présenté un second facteur (`aal2`) ? Sert à
+    /// choisir l'écran, jamais à accorder un droit : la base relit le jeton.
+    func sessionHasSecondFactor() async -> Bool
+    /// Inscrire une clé. Le secret rendu n'est lisible qu'ICI et qu'UNE FOIS.
+    func enrollSecondFactor(name: String) async throws -> PendingSecondFactor
+    /// Confirmer une inscription, ou vérifier une clé déjà inscrite : c'est le
+    /// même appel. La session `aal2` remplace la précédente dans le Trousseau.
+    func verifySecondFactor(id: String, code: String) async throws
+    /// Retirer une clé, puis rafraîchir la session : si c'est elle qui avait
+    /// ouvert l'administration, l'accès tombe tout de suite.
+    func removeSecondFactor(id: String) async throws
 }
 
 /**
@@ -87,6 +104,19 @@ extension AuthGateway {
         throw OverlearnAuthFailure(code: nil)
     }
     public func requestPasswordReset(email: String) async throws {
+        throw OverlearnAuthFailure(code: nil)
+    }
+    public func secondFactors() async throws -> [SecondFactor] {
+        throw OverlearnAuthFailure(code: nil)
+    }
+    public func sessionHasSecondFactor() async -> Bool { false }
+    public func enrollSecondFactor(name: String) async throws -> PendingSecondFactor {
+        throw OverlearnAuthFailure(code: nil)
+    }
+    public func verifySecondFactor(id: String, code: String) async throws {
+        throw OverlearnAuthFailure(code: nil)
+    }
+    public func removeSecondFactor(id: String) async throws {
         throw OverlearnAuthFailure(code: nil)
     }
 }
@@ -326,6 +356,85 @@ public final class SupabaseAuthGateway: AuthGateway {
                     geste: "mot de passe", issue: "echec",
                     detail: String(describing: type(of: error)))
             #endif
+            throw OverlearnAuthFailure(code: nil)
+        }
+    }
+
+    // ------------------------------------------------------- second facteur
+
+    /**
+     LES CLÉS, RELUES AU SERVEUR.
+
+     `client.mfa.listFactors()` existe et NE CONVIENT PAS : il lit l'utilisateur
+     gardé dans la session, donc l'état d'avant la dernière inscription. Une clé
+     confirmée à l'instant n'y serait pas, et l'écran proposerait de la refaire.
+     `user()` interroge GoTrue.
+     */
+    public func secondFactors() async throws -> [SecondFactor] {
+        try await mfa("second facteur, lecture") {
+            try await client.user().factors ?? []
+        }
+        .filter { $0.factorType == "totp" }
+        .sorted { $0.createdAt < $1.createdAt }
+        .map { SecondFactor(id: $0.id, isVerified: $0.status == .verified) }
+    }
+
+    public func sessionHasSecondFactor() async -> Bool {
+        let level = try? await client.mfa.getAuthenticatorAssuranceLevel()
+        return level?.currentLevel == "aal2"
+    }
+
+    public func enrollSecondFactor(name: String) async throws -> PendingSecondFactor {
+        let response = try await mfa("second facteur, inscription") {
+            try await client.mfa.enroll(params: MFATotpEnrollParams(friendlyName: name))
+        }
+        guard let secret = response.totp?.secret else { throw OverlearnAuthFailure(code: nil) }
+        return PendingSecondFactor(id: response.id, secret: secret)
+    }
+
+    public func verifySecondFactor(id: String, code: String) async throws {
+        // `challengeAndVerify` enregistre la session rendue par GoTrue avec le
+        // même gestionnaire que la connexion : le jeton `aal2` remplace le
+        // précédent dans le Trousseau, et survit donc à une relance.
+        try await mfa("second facteur, verification") {
+            _ = try await client.mfa.challengeAndVerify(
+                params: MFAChallengeAndVerifyParams(factorId: id, code: code))
+        }
+    }
+
+    public func removeSecondFactor(id: String) async throws {
+        try await mfa("second facteur, retrait") {
+            _ = try await client.mfa.unenroll(params: MFAUnenrollParams(factorId: id))
+        }
+        // GoTrue ramène à `aal1` les sessions ouvertes par cette clé, mais le
+        // jeton déjà émis ne l'apprend qu'au rafraîchissement suivant. On le
+        // demande tout de suite. S'il échoue (réseau coupé), le jeton expire de
+        // lui-même dans l'heure : ce n'est pas un échec du retrait, qui a eu lieu.
+        _ = try? await client.refreshSession()
+    }
+
+    /// Un appel MFA, ses refus réduits à leur code. Le journal de développement
+    /// reçoit le geste et le code : jamais le secret, ni le code à six chiffres.
+    private func mfa<T>(_ geste: String, _ call: () async throws -> T) async throws -> T {
+        do {
+            let value = try await call()
+            #if DEBUG
+                OverlearnLog.session(geste: geste, issue: "faite")
+            #endif
+            return value
+        } catch let error as AuthError {
+            #if DEBUG
+                OverlearnLog.session(
+                    geste: geste, issue: "refusee", detail: error.errorCode.rawValue)
+            #endif
+            throw OverlearnAuthFailure(code: error.errorCode.rawValue)
+        } catch {
+            #if DEBUG
+                OverlearnLog.session(
+                    geste: geste, issue: "echec", detail: String(describing: type(of: error)))
+            #endif
+            // La panne de réseau garde son type : elle a sa propre phrase.
+            if OverlearnErrorKeys.isOffline(error) { throw error }
             throw OverlearnAuthFailure(code: nil)
         }
     }

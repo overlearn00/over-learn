@@ -660,6 +660,39 @@ struct ParentRouteTests {
             displayName: "Camille", needsConsent: false, needsPin: false, childrenCount: 1)
         #expect(ParentRoute(state) == .childPicker)
     }
+
+    // ------------------------------------------------- l'équipe (ADR 0092)
+
+    @Test("un membre d'équipe vérifié arrive dans l'administration", arguments: StaffRole.allCases)
+    func verifiedStaff(role: StaffRole) {
+        // Même avec une famille à mettre en route : elle attend l'espace parent.
+        let state = AccountState(needsConsent: true, needsPin: true, staffRole: role.rawValue)
+        #expect(ParentRoute(state) == .admin(role))
+        #expect(ParentRoute(state).verifiedRole == role)
+    }
+
+    @Test("un enfant a la main : ni l'administration, ni le second facteur")
+    func childLockClosesTheStaffSide() {
+        let verified = AccountState(childrenCount: 1, staffRole: "admin")
+        let unverified = AccountState(childrenCount: 1, staffRole: "admin", staffNeedsMfa: true)
+        #expect(ParentRoute(verified, childHasTheDevice: true) == .childPicker)
+        #expect(ParentRoute(unverified, childHasTheDevice: true) == .childPicker)
+    }
+
+    @Test("l'espace parent demandé suit l'ordre ordinaire")
+    func staffChoosesFamily() {
+        let state = AccountState(needsPin: true, staffRole: "editor")
+        #expect(ParentRoute(state, prefersFamily: true) == .createPin)
+        let unverified = AccountState(childrenCount: 1, staffRole: "editor", staffNeedsMfa: true)
+        #expect(ParentRoute(unverified, prefersFamily: true) == .childPicker)
+    }
+
+    @Test("un parent, ou un rôle inconnu, ne voit jamais l'administration")
+    func noAdministrationForParents() {
+        #expect(ParentRoute(AccountState(childrenCount: 1)).verifiedRole == nil)
+        #expect(
+            ParentRoute(AccountState(childrenCount: 1, staffRole: "owner")) == .childPicker)
+    }
 }
 
 @Suite("Forme du code parental")
