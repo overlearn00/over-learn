@@ -115,7 +115,10 @@ class ReglagesEtFormulesTest {
         val formulaire = RedactionDeTexteLegal.formulaire(brouillon)
             .avec(ChampsDeTexteLegal.TITRE, "Nouveau")
         val ecrites = valeurs(RedactionDeTexteLegal.rediger(formulaire, brouillon))
-        assertEquals("""{"fr":"Nouveau","en":"Title"}""", ecrites["title"].toString())
+        // Comparé en objet : l'ordre des langues ne compte pas en base.
+        assertEquals(
+            Json.parseToJsonElement("""{"fr":"Nouveau","en":"Title"}"""), ecrites["title"],
+        )
         assertEquals(setOf("title", "body"), ecrites.keys)
     }
 
