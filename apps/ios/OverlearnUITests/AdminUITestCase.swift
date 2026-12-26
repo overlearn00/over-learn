@@ -59,6 +59,15 @@ class AdminUITestCase: XCTestCase {
             thenHoldForDuration: 0.1)
     }
 
+    /// Sous le clavier ou contre le bord bas, XCTest dit la cible « touchable », mais le
+    /// toucher tombe sur une touche ou sur la barre d'accueil : c'est son centre qui compte.
+    func isWithinReach(_ app: XCUIApplication, _ target: XCUIElement) -> Bool {
+        guard target.isHittable else { return false }
+        let keyboard = app.keyboards.firstMatch
+        let bottom = keyboard.exists ? keyboard.frame.minY - 20 : app.frame.height - 34
+        return target.frame.midY < bottom
+    }
+
     /// Descend jusqu'à une carte. Hors de l'écran, une liste ne la dessine pas : elle
     /// n'existe pas encore.
     @discardableResult
@@ -102,7 +111,7 @@ class AdminUITestCase: XCTestCase {
         line: UInt = #line
     ) {
         let target = waitFor(app, identifier, file: file, line: line)
-        for _ in 0..<12 where !target.isHittable { bring(app, target) }
+        for _ in 0..<12 where !isWithinReach(app, target) { bring(app, target) }
         settle(target)
         XCTAssertTrue(target.isHittable, "\(identifier) hors d'atteinte", file: file, line: line)
         target.tap()
@@ -113,7 +122,7 @@ class AdminUITestCase: XCTestCase {
         let card = seek(app, row)
         let target = card.descendants(matching: .any).matching(identifier: identifier).firstMatch
         XCTAssertTrue(target.waitForExistence(timeout: 10), "\(identifier) absent de \(row)")
-        for _ in 0..<12 where !target.isHittable { bring(app, target) }
+        for _ in 0..<12 where !isWithinReach(app, target) { bring(app, target) }
         settle(target)
         target.tap()
     }
