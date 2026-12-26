@@ -140,7 +140,9 @@ class ReferentielsTest {
                  "published_resources":0,"draft_exercises":0,"draft_resources":4}]""",
         )
         val lus = ComptesDesNiveaux.depuis(couverture, listOf(EnfantsDuNiveau("cp", 4)))
-        assertEquals(ContenuDuNiveau(exercices = 5, ressources = 1, enAttente = 5), lus.contenu("cp"))
+        assertEquals(
+            ContenuDuNiveau(exercices = 5, ressources = 1, enAttente = 5), lus.contenu("cp"),
+        )
         assertEquals(4, lus.enfants("cp"))
         // La base a répondu, et n'a personne à ce niveau.
         assertEquals(0, lus.enfants("ce1"))
@@ -260,7 +262,9 @@ class ReferentielsTest {
             phrase("""{"type":"streak_days","count":3}"""),
         )
         assertEquals(
-            PhraseDeRegle("badge.rule.mastery", mapOf("pct" to 80, "subject" to "Maths", "min" to 10)),
+            PhraseDeRegle(
+                "badge.rule.mastery", mapOf("pct" to 80, "subject" to "Maths", "min" to 10),
+            ),
             phrase(
                 """{"type":"subject_mastery","subject_code":"maths","threshold_pct":80,
                     "min_answers":10}""",
