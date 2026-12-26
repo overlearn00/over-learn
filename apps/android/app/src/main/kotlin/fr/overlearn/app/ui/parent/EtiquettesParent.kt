@@ -163,6 +163,7 @@ public object EtiquettesParent {
     // Messages
     public const val ERREUR: String = "parent.erreur"
     public const val SUCCES: String = "parent.succes"
-    public const val EQUIPE_SANS_FACTEUR: String = "parent.equipe"
+    /** Le lien vers l'administration, montré à l'équipe seulement. */
+    public const val ADMINISTRATION: String = "parent.administration"
     public const val CHARGEMENT: String = "parent.chargement"
 }

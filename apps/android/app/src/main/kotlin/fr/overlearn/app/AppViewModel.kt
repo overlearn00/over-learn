@@ -11,10 +11,9 @@ import fr.overlearn.core.i18n.mergeStrings
 import io.github.jan.supabase.auth.status.SessionStatus
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
@@ -29,7 +28,13 @@ public sealed interface EtatApplication {
     public data object Chargement : EtatApplication
     public data object NonConfigure : EtatApplication
     public data object Deconnecte : EtatApplication
-    public data class Connecte(val adresse: String) : EtatApplication
+
+    /**
+     * [visite] change à chaque connexion. Les modèles d'écran vivent aussi
+     * longtemps que l'activité : sans ce numéro dans leur clé, le compte suivant
+     * retrouvait l'état du précédent, verrou parental et administration compris.
+     */
+    public data class Connecte(val adresse: String, val visite: Int = 0) : EtatApplication
 }
 
 /**
@@ -57,6 +62,9 @@ public class AppViewModel(private val conteneur: AppContainer) : ViewModel() {
     /** La clé du dernier refus de chargement des textes, jamais son message. */
     private val _problemeDeTextes = MutableStateFlow<String?>(null)
     public val problemeDeTextes: StateFlow<String?> = _problemeDeTextes.asStateFlow()
+
+    private val _enfantQuiJoue = MutableStateFlow<String?>(null)
+    private var visites = 0
 
     init {
         viewModelScope.launch { suivreLeTheme() }
@@ -113,11 +121,23 @@ public class AppViewModel(private val conteneur: AppContainer) : ViewModel() {
             _etat.value = EtatApplication.NonConfigure
             return
         }
+        // LE VERROU ENFANT D'ABORD. Il est lu sur le disque, la session aussi, et
+        // rien ne disait lequel arriverait le premier : annoncer « connecté »
+        // avant lui ouvrait un instant la surface adulte, donc l'administration
+        // d'un compte d'équipe, à l'enfant qui tenait l'appareil.
+        _enfantQuiJoue.value = conteneur.reglages.enfantQuiJoue.first()
+        viewModelScope.launch {
+            conteneur.reglages.enfantQuiJoue.collect { _enfantQuiJoue.value = it }
+        }
         authentification.attendreInitialisation()
         authentification.statut.collect { statut ->
             _etat.value = when (statut) {
-                is SessionStatus.Authenticated ->
-                    EtatApplication.Connecte(statut.session.user?.email.orEmpty())
+                is SessionStatus.Authenticated -> {
+                    // Un jeton rafraîchi, ou une session passée en `aal2`, n'est
+                    // pas une nouvelle connexion.
+                    if (_etat.value !is EtatApplication.Connecte) visites += 1
+                    EtatApplication.Connecte(statut.session.user?.email.orEmpty(), visites)
+                }
                 is SessionStatus.Initializing -> EtatApplication.Chargement
                 else -> EtatApplication.Deconnecte
             }
@@ -130,8 +150,7 @@ public class AppViewModel(private val conteneur: AppContainer) : ViewModel() {
      * processus, sinon le système fait sortir l'enfant du mode enfant à la
      * place du code parental.
      */
-    public val enfantQuiJoue: StateFlow<String?> = conteneur.reglages.enfantQuiJoue
-        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    public val enfantQuiJoue: StateFlow<String?> = _enfantQuiJoue.asStateFlow()
 
     public fun choisirLEnfantQuiJoue(id: String?) {
         viewModelScope.launch { conteneur.reglages.retenirLEnfantQuiJoue(id) }

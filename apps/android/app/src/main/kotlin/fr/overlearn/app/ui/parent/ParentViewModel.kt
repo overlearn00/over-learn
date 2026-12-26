@@ -53,6 +53,10 @@ public data class EtatEspaceParent(
     /** Le verrou parental a été passé pour cette session d'écran. */
     val verrouOuvert: Boolean = false,
     val enCours: Boolean = false,
+    /** Un membre d'équipe a demandé son espace parent (ADR 0092). */
+    val prefereLaFamille: Boolean = false,
+    /** Il en vient : le code parental se demande tout de suite. */
+    val verrouAttendu: Boolean = false,
 ) {
     val langue: String get() = compte?.langueDuCompte ?: "fr"
 }
@@ -76,9 +80,10 @@ public data class EtatDuFormulaire(
  */
 public class ParentViewModel(
     private val passerelle: PasserelleParent,
+    prefereLaFamille: Boolean = false,
 ) : ViewModel() {
 
-    private val _etat = MutableStateFlow(EtatEspaceParent())
+    private val _etat = MutableStateFlow(EtatEspaceParent(prefereLaFamille = prefereLaFamille))
     public val etat: StateFlow<EtatEspaceParent> = _etat.asStateFlow()
 
     private val _formulaire = MutableStateFlow(EtatDuFormulaire())
@@ -101,7 +106,6 @@ public class ParentViewModel(
             _etat.update { it.copy(chargement = true, cleDErreurGlobale = null) }
             try {
                 val compte = passerelle.etatDuCompte()
-                val route = RouteParent.depuis(compte)
                 // Les listes ne sont lues que si l'écran courant peut en avoir
                 // besoin : un compte en attente de consentement n'a pas à
                 // demander la liste de ses enfants, que la RLS lui rendrait
@@ -113,7 +117,7 @@ public class ParentViewModel(
                     it.copy(
                         chargement = false,
                         compte = compte,
-                        route = route,
+                        route = RouteParent.depuis(compte, it.prefereLaFamille),
                         enfants = enfants,
                         niveaux = niveaux,
                         documents = documents,
@@ -125,6 +129,51 @@ public class ParentViewModel(
                 _etat.update { it.copy(chargement = false, cleDErreurGlobale = refus.cle) }
             }
         }
+    }
+
+    // --------------------------------------------------- l'équipe et sa famille
+
+    /**
+     * ALLER À SON ESPACE PARENT — par la même porte que les autres.
+     *
+     * Le second facteur ne remplace pas le code parental. Une famille pas encore
+     * mise en route passe d'abord par le consentement et le choix du code. Le
+     * choix vit en mémoire : à la prochaine ouverture, ce compte retrouve
+     * l'administration, comme après une connexion sur le site.
+     */
+    public fun ouvrirLaFamille() {
+        _etat.update {
+            val compte = it.compte ?: return@update it
+            it.copy(
+                prefereLaFamille = true,
+                verrouAttendu = true,
+                verrouOuvert = false,
+                route = RouteParent.depuis(compte, prefereLaFamille = true),
+            )
+        }
+    }
+
+    public fun verrouPresente() {
+        _etat.update { it.copy(verrouAttendu = false) }
+    }
+
+    /**
+     * REVENIR À L'ADMINISTRATION. Le compte est RELU derrière : un rôle retiré ou
+     * une session retombée en `aal1` entre-temps ferment ce qui vient de s'ouvrir.
+     * D'ici là l'écran n'a rien à montrer que la base ne lui accorde.
+     */
+    public fun ouvrirLAdministration() {
+        if (_etat.value.compte?.role == null) return
+        _etat.update {
+            val compte = it.compte ?: return@update it
+            it.copy(
+                prefereLaFamille = false,
+                verrouAttendu = false,
+                verrouOuvert = false,
+                route = RouteParent.depuis(compte),
+            )
+        }
+        recharger()
     }
 
     /**
@@ -356,7 +405,10 @@ public class ParentViewModel(
     }
 
     public companion object {
-        public fun fabrique(passerelle: PasserelleParent?): ViewModelProvider.Factory =
+        public fun fabrique(
+            passerelle: PasserelleParent?,
+            prefereLaFamille: Boolean = false,
+        ): ViewModelProvider.Factory =
             object : ViewModelProvider.Factory {
                 override fun <T : ViewModel> create(
                     modelClass: Class<T>,
@@ -370,7 +422,7 @@ public class ParentViewModel(
                             "l'application n'est pas configurée."
                     }
                     @Suppress("UNCHECKED_CAST")
-                    return ParentViewModel(passerelle) as T
+                    return ParentViewModel(passerelle, prefereLaFamille) as T
                 }
             }
 

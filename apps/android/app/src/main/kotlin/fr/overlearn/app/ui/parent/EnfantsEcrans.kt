@@ -253,6 +253,8 @@ public fun EspaceParentEcran(
     onProgres: (ProfilEnfant) -> Unit = {},
     onMessages: () -> Unit = {},
     onModeEnfant: () -> Unit = {},
+    /** `null` pour un parent : le lien n'existe que pour l'équipe. */
+    onAdministration: (() -> Unit)? = null,
 ) {
     Column(
         modifier = Modifier
@@ -397,5 +399,16 @@ public fun EspaceParentEcran(
             onClick = onAbonnement,
             etiquetteDeTest = EtiquettesParent.ABONNEMENT,
         )
+        if (onAdministration != null) LienDAdministration(onAdministration)
     }
+}
+
+/** Le retour d'un membre d'équipe vers l'administration (ADR 0092). */
+@Composable
+internal fun LienDAdministration(onClick: () -> Unit) {
+    LienSecondaire(
+        libelle = texte("admin.title"),
+        onClick = onClick,
+        etiquetteDeTest = EtiquettesParent.ADMINISTRATION,
+    )
 }

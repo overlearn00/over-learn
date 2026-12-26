@@ -1,0 +1,125 @@
+package fr.overlearn.app.ui.admin
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import fr.overlearn.app.AppContainer
+import fr.overlearn.app.i18n.texte
+import fr.overlearn.app.ui.composants.LienSecondaire
+import fr.overlearn.core.parent.EtatDuCompte
+import fr.overlearn.designtokens.OverLearnSpace
+
+/**
+ * LE CÔTÉ ÉQUIPE DE L'APPLICATION (ADR 0092). Le jumeau iOS est `StaffFlowView`.
+ *
+ * Deux états, choisis par `RouteParent` : la porte du second facteur, puis
+ * l'administration. Le modèle vit au-dessus des deux : « second facteur retiré »
+ * doit se lire sur l'écran qui suit le retrait.
+ */
+@Composable
+internal fun EspaceDEquipe(
+    conteneur: AppContainer,
+    visite: Int,
+    adresse: String,
+    compte: EtatDuCompte,
+    /** La base voit une session `aal2`. */
+    verifie: Boolean,
+    /** L'aiguillage est en train d'être relu. */
+    relecture: Boolean,
+    cleDErreur: String?,
+    onRelire: () -> Unit,
+    onFamille: () -> Unit,
+    onSeDeconnecter: () -> Unit,
+) {
+    val modele: EquipeViewModel = viewModel(
+        key = "equipe-$visite",
+        factory = EquipeViewModel.fabrique(
+            conteneur.passerelleEquipe,
+            conteneur.porteDuSecondFacteur,
+        ),
+    )
+    val etat by modele.etat.collectAsStateWithLifecycle()
+    val role = compte.role
+    // Un message de l'administration ne s'y relit pas au retour de la famille.
+    val versLaFamille = {
+        modele.annoncer(null)
+        onFamille()
+    }
+
+    if (verifie && role != null) {
+        AdministrationEcran(
+            role = role,
+            adresse = adresse,
+            etat = etat,
+            langue = compte.langueDuCompte,
+            fuseau = compte.timezone,
+            onChargerLeTableau = { modele.chargerLeTableau(role) },
+            onChangementDEcran = { modele.annoncer(null) },
+            gestesDuSecondFacteur = { retourALAccueil ->
+                GestesDuSecondFacteur(
+                    charger = modele::chargerLeSecondFacteur,
+                    presenter = { id, code -> modele.presenterUneCle(id, code, onRelire) },
+                    commencer = modele::commencerUneInscription,
+                    confirmer = { code ->
+                        // Comme le site : une clé confirmée ramène à l'accueil.
+                        modele.confirmerLInscription(code) {
+                            retourALAccueil()
+                            modele.chargerLeSecondFacteur()
+                        }
+                    },
+                    // Si la clé retirée avait ouvert cette session, la base répond
+                    // `aal1`, et l'aiguillage ramène à la porte.
+                    retirer = { id -> modele.retirerUneCle(id, onRelire) },
+                    oublierLeSecret = modele::oublierLeSecret,
+                )
+            },
+            onFamille = versLaFamille,
+            onSeDeconnecter = onSeDeconnecter,
+        )
+        return
+    }
+
+    // Après chaque relecture de l'aiguillage aussi : si la base ne voit pas encore
+    // la session vérifiée, l'écran se relit au lieu de rester sur son attente.
+    LaunchedEffect(relecture) {
+        if (!relecture) modele.chargerLeSecondFacteur()
+    }
+    SecondFacteurEcran(
+        etat = etat.secondFacteur,
+        role = role,
+        cleDeSucces = etat.cleDeSucces,
+        cleDErreur = cleDErreur,
+        gestes = GestesDuSecondFacteur(
+            charger = modele::chargerLeSecondFacteur,
+            presenter = { id, code -> modele.presenterUneCle(id, code, onRelire) },
+            commencer = modele::commencerUneInscription,
+            confirmer = { code -> modele.confirmerLInscription(code, onRelire) },
+            retirer = { id -> modele.retirerUneCle(id, onRelire) },
+            oublierLeSecret = modele::oublierLeSecret,
+        ),
+    ) {
+        // Un téléphone perdu ne doit pas enfermer un parent sur cet écran.
+        SortiesDeLEquipe(versLaFamille, onSeDeconnecter)
+    }
+}
+
+/** « Espace parent » et « Se déconnecter » : le menu de compte du site. */
+@Composable
+internal fun SortiesDeLEquipe(onFamille: () -> Unit, onSeDeconnecter: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(OverLearnSpace.stackXs)) {
+        LienSecondaire(
+            libelle = texte("nav.parentArea"),
+            onClick = onFamille,
+            etiquetteDeTest = EtiquettesAdmin.ESPACE_PARENT,
+        )
+        LienSecondaire(
+            libelle = texte("common.signOut"),
+            onClick = onSeDeconnecter,
+            etiquetteDeTest = EtiquettesAdmin.DECONNEXION,
+        )
+    }
+}
