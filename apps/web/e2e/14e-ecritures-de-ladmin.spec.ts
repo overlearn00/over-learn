@@ -315,3 +315,59 @@ test('n° 10 — un exercice à six propositions les garde toutes', async ({ pag
   });
   await expect(page.locator('select[name="correct"]')).toHaveValue('f');
 });
+
+test('n° 11 — un export rend plus de mille lignes', async ({ page }) => {
+  const admin = adminClient();
+  const prefix = unique('export-w1');
+  const texts = Array.from({ length: 1001 }, (_, index) => ({
+    slug: `${prefix}-${index}`,
+    subject_code: 'francais',
+    level_code: 'ce2',
+    title: { fr: `Texte ${index}` },
+    body: { fr: 'Un corps.' },
+  }));
+  const { error } = await admin.from('texts').insert(texts);
+  expect(error).toBeNull();
+
+  try {
+    const response = await page.request.get('/admin/export/text');
+    expect(response.status()).toBe(200);
+    const slugs = (await response.text())
+      .split('\r\n')
+      .map((line) => line.split(';')[0] ?? '')
+      .filter((slug) => slug.startsWith(prefix));
+    expect(slugs).toHaveLength(1001);
+    expect(new Set(slugs).size).toBe(1001);
+  } finally {
+    const { error: left } = await admin.from('texts').delete().like('slug', `${prefix}-%`);
+    expect(left).toBeNull();
+  }
+});
+
+test('n° 12 — un export qui échoue ramène à une page, avec le motif', async ({ page }) => {
+  await page.goto('/admin/export/inconnu');
+  await expect(page).toHaveURL(/\/admin\/import\?e=error\.OL035$/);
+  await expect(page.getByText("Type d'élément inconnu.")).toBeVisible();
+});
+
+test('n° 13 — un CSV qui n’est pas en UTF-8 est refusé avant d’être lu', async ({ page }) => {
+  const line = `${unique('accents-w1')};francais;ce2;vie-quotidienne;L'élève;Un corps relevé.`;
+  const content = `slug;subject_code;level_code;theme_slug;title_fr;body_fr\r\n${line}\r\n`;
+
+  await page.goto('/admin/import');
+  const panel = page.locator('div.ol-card').filter({ has: page.locator('#fichier-text') });
+  const choose = (encoding: 'latin1' | 'utf8') =>
+    panel.locator('input[type="file"]').setInputFiles({
+      name: 'textes.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from(content, encoding),
+    });
+
+  await choose('latin1');
+  await expect(panel.getByText('enregistrez-le au format « CSV UTF-8 »')).toBeVisible();
+  await expect(panel.getByRole('button', { name: /Importer/ })).toBeHidden();
+
+  await choose('utf8');
+  await expect(panel.getByText('1 ligne lue : 1 prête, 0 à corriger.')).toBeVisible();
+  await expect(panel.getByText('enregistrez-le au format « CSV UTF-8 »')).toBeHidden();
+});

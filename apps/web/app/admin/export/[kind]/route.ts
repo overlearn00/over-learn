@@ -1,8 +1,11 @@
 import { redirect } from 'next/navigation';
+import type { PostgrestError } from '@over-learn/db';
 import { readExerciseBody, readLessonBody } from '@/lib/admin';
 import { buildCsv, csvHeaders } from '@/lib/csv';
+import { dbErrorKey } from '@/lib/errors';
 import { buildCsvRows, buildExportSheet, type ExportValue } from '@/lib/export-sheet';
 import { getPage } from '@/lib/i18n';
+import { readPages } from '@/lib/read-pages';
 import { requireStaff } from '@/lib/staff';
 import { buildXlsx, xlsxHeaders } from '@/lib/xlsx';
 
@@ -50,31 +53,30 @@ import { buildXlsx, xlsxHeaders } from '@/lib/xlsx';
  * lignes d'exercices — un tableau dont chaque cellule était sous la mauvaise
  * colonne, et qu'aucun message n'annonçait. Le genre inconnu, lui, était déjà
  * écarté plus haut par `content_import_columns`, qui rend `null`.
+ *
+ * TOUT OU RIEN. Chaque table est lue par pages jusqu'au bout (`readPages`), et
+ * une lecture qui échoue ramène à `/admin/import` avec le motif. Un fichier
+ * partiel, ou sans ses bonnes réponses, aurait l'air complet — et serait
+ * réimporté comme tel.
  */
 export const dynamic = 'force-dynamic';
 
-export async function GET(
-  request: Request,
-  { params }: { params: Promise<{ kind: string }> },
-): Promise<Response> {
-  const { kind } = await params;
-  const asWorkbook = new URL(request.url).searchParams.get('format') === 'xlsx';
+type StaffClient = Awaited<ReturnType<typeof requireStaff>>['client'];
 
-  const { client, state } = await requireStaff();
-
-  const { data: columns } = await client.rpc('content_import_columns', { p_kind: kind });
-  const header = (columns as string[] | null) ?? null;
-  if (!header) redirect('/admin/export?e=error.OL035');
-
+/** Les lignes d'un genre de contenu. Lève l'erreur de la base si une lecture échoue. */
+async function readRows(client: StaffClient, kind: string): Promise<ExportValue[][]> {
   const rows: ExportValue[][] = [];
 
   if (kind === 'text') {
-    const { data } = await client
-      .from('texts')
-      .select('slug, subject_code, level_code, theme_slug, title, body')
-      .order('slug');
+    const texts = await readPages((from, to) =>
+      client
+        .from('texts')
+        .select('slug, subject_code, level_code, theme_slug, title, body')
+        .order('slug')
+        .range(from, to),
+    );
 
-    for (const row of data ?? []) {
+    for (const row of texts) {
       const title = row.title as Record<string, string> | null;
       const body = row.body as Record<string, string> | null;
       rows.push([
@@ -97,12 +99,15 @@ export async function GET(
       colonnes de tête et ses colonnes de section vides. Un export qui ferait
       disparaître une leçon en silence laisserait croire qu'elle n'existe pas.
     */
-    const { data } = await client
-      .from('lessons')
-      .select('slug, subject_code, level_code, title, content')
-      .order('slug');
+    const lessons = await readPages((from, to) =>
+      client
+        .from('lessons')
+        .select('slug, subject_code, level_code, title, content')
+        .order('slug')
+        .range(from, to),
+    );
 
-    for (const row of data ?? []) {
+    for (const row of lessons) {
       const title = row.title as Record<string, string> | null;
       const parsed = readLessonBody(row.content, 'fr');
       const head = [row.slug, row.subject_code, row.level_code, title?.fr ?? ''];
@@ -117,18 +122,23 @@ export async function GET(
       }
     }
   } else {
-    const [{ data }, { data: answers }] = await Promise.all([
+    // `id` départage les exercices nés au même instant, ceux d'un même import.
+    const exercises = await readPages((from, to) =>
       client
         .from('exercises')
         .select('id, code, type, subject_code, level_code, content, texts(slug)')
-        .order('created_at'),
-      client.rpc('staff_exercise_answers'),
-    ]);
+        .order('created_at')
+        .order('id')
+        .range(from, to),
+    );
 
-    // Un objet { identifiant : rang }, lu une fois pour tout le fichier.
+    // Un objet { identifiant : rang }, lu une fois pour tout le fichier, et
+    // APRÈS les exercices : aucun de ceux qu'on a lus ne peut y manquer.
+    const { data: answers, error } = await client.rpc('staff_exercise_answers');
+    if (error) throw error;
     const correctOf = (answers ?? {}) as Record<string, number>;
 
-    for (const row of data ?? []) {
+    for (const row of exercises) {
       const parsed = readExerciseBody(row.content, 'fr');
       const labels = [0, 1, 2, 3].map((index) => parsed?.choices[index]?.label ?? '');
       const attached = row.texts as { slug: string } | null;
@@ -150,6 +160,31 @@ export async function GET(
         parsed?.explanation ?? '',
       ]);
     }
+  }
+
+  return rows;
+}
+
+export async function GET(
+  request: Request,
+  { params }: { params: Promise<{ kind: string }> },
+): Promise<Response> {
+  const { kind } = await params;
+  const asWorkbook = new URL(request.url).searchParams.get('format') === 'xlsx';
+
+  const { client, state } = await requireStaff();
+
+  const { data: columns, error } = await client.rpc('content_import_columns', { p_kind: kind });
+  if (error) redirect(`/admin/import?e=${dbErrorKey(error)}`);
+  const header = (columns as string[] | null) ?? null;
+  if (!header) redirect('/admin/import?e=error.OL035');
+
+  let rows: ExportValue[][];
+  try {
+    rows = await readRows(client, kind);
+  } catch (cause) {
+    console.error(`[export] lecture de « ${kind} » impossible`, cause);
+    redirect(`/admin/import?e=${dbErrorKey(cause as PostgrestError)}`);
   }
 
   if (asWorkbook) {

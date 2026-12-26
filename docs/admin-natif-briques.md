@@ -82,6 +82,15 @@ exactement les propositions du français, même s'il y en a moins de quatre, et 
 libellé se retrouve par son identifiant, pas par sa place : une proposition ajoutée
 dans une traduction serait écartée sans un mot.
 
+## Import et export : ce que le lot A4 reprend
+
+- **Un export lit chaque table jusqu'au bout**, par pages, avec un ordre qui finit
+  par une clé unique, jusqu'à une page vide. Une page en erreur, ou des bonnes
+  réponses illisibles, font échouer l'export : jamais de fichier partiel.
+- **Un CSV se décode strictement en UTF-8** (la marque en tête est permise). Au
+  premier octet impossible, le fichier est refusé avant d'être lu, avec
+  `admin.import.badEncoding`. On ne devine pas l'encodage d'origine.
+
 ## Pas de pagination
 
 Le site ne pagine pas : il plafonne (200 contenus, 100 lignes de journal, 60

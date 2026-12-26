@@ -39,6 +39,7 @@ export default async function AdminImportPage({
     file: t('admin.import.file'),
     fileHint: t('admin.import.file.hint'),
     empty: t('admin.import.empty'),
+    badEncoding: t('admin.import.badEncoding'),
     report: t('admin.import.report'),
     line: t('admin.import.line'),
     confirm: t('admin.import.confirm'),
