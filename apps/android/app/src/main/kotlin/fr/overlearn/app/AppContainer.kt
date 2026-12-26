@@ -9,6 +9,8 @@ import fr.overlearn.app.donnees.FichiersDeLAppareil
 import fr.overlearn.app.donnees.FichiersDuSysteme
 import fr.overlearn.app.donnees.PasserelleDImages
 import fr.overlearn.app.donnees.PasserelleDImagesSupabase
+import fr.overlearn.app.donnees.PasserelleDuSite
+import fr.overlearn.app.donnees.PasserelleDuSiteHttp
 import fr.overlearn.app.donnees.PasserelleEnfant
 import fr.overlearn.app.donnees.PasserelleEnfantSupabase
 import fr.overlearn.app.donnees.PasserelleEquipe
@@ -25,6 +27,7 @@ import fr.overlearn.app.i18n.PasserelleSupabase
 import fr.overlearn.app.i18n.ReplisEmbarques
 import fr.overlearn.app.donnees.PasserelleVisiteur
 import fr.overlearn.app.donnees.PasserelleVisiteurSupabase
+import fr.overlearn.core.admin.AdresseDuSite
 import fr.overlearn.core.admin.PorteDuSecondFacteur
 import io.github.jan.supabase.SupabaseClient
 
@@ -86,6 +89,14 @@ public class AppContainer(contexte: Context) {
 
     /** Les images de l'équipe : le seau privé, avec le même jeton. */
     public val passerelleDImages: PasserelleDImages? = client?.let { PasserelleDImagesSupabase(it) }
+
+    /**
+     * Les gestes qui exigent une clé secrète passent par le site, qui la garde (lot A5).
+     * `null` : aucune adresse en HTTPS n'est réglée, et les écrans le disent.
+     */
+    public val passerelleDuSite: PasserelleDuSite? = client?.let { ouvert ->
+        AdresseDuSite.lire(environnement.urlDuSite)?.let { PasserelleDuSiteHttp(ouvert, it) }
+    }
 
     /** Les fichiers qu'un membre de l'équipe désigne, pour importer ou exporter. */
     public val fichiersDeLAppareil: FichiersDeLAppareil = FichiersDuSysteme(contexte.contentResolver)

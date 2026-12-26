@@ -5,7 +5,6 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.os.PersistableBundle
-import android.view.WindowManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -277,11 +276,7 @@ private fun InscrireUneCle(
     val contexte = LocalContext.current
     var copiee by remember { mutableStateOf(false) }
 
-    val fenetre = (LocalView.current.context as? Activity)?.window
-    DisposableEffect(fenetre) {
-        fenetre?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        onDispose { fenetre?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }
-    }
+    EcranSansCapture()
 
     CarteDAdministration {
         TitreDeSection(texte("admin.mfa.enroll.title"))

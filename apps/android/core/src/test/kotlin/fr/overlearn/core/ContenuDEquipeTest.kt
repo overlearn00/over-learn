@@ -6,7 +6,6 @@ import fr.overlearn.core.admin.ContenuDExercice
 import fr.overlearn.core.admin.ContenuDeLecon
 import fr.overlearn.core.admin.DateDeMiseEnLigne
 import fr.overlearn.core.admin.EntiteDeContenu
-import fr.overlearn.core.admin.EntreeDAdministration
 import fr.overlearn.core.admin.FicheDeContenu
 import fr.overlearn.core.admin.FiltresDeContenu
 import fr.overlearn.core.admin.FormulaireDEquipe
@@ -477,12 +476,6 @@ class ContenuDEquipeTest {
             assertFalse(requete.colonnes.any { it == "*" || it == "correct_choice_id" })
             assertEquals(mapOf("id" to "x"), RequetesDeContenu.fiche(entite, "x").filtres)
         }
-        val entrees = setOf(
-            EntreeDAdministration.EXERCICES,
-            EntreeDAdministration.TEXTES,
-            EntreeDAdministration.LECONS,
-        )
-        assertTrue(EntreeDAdministration.DISPONIBLES.containsAll(entrees))
     }
 
     @Test

@@ -42,6 +42,15 @@ public data class FormulaireDEquipe(
     public fun accepter(): FormulaireDEquipe =
         copy(cleDuMessage = null, reproches = emptyMap(), enregistrees = valeurs)
 
+    /** Un seul champ vient d'être enregistré : les autres restent à enregistrer. */
+    public fun accepter(champ: String): FormulaireDEquipe = copy(
+        cleDuMessage = null,
+        reproches = reproches - champ,
+        enregistrees = enregistrees + (champ to this[champ]),
+    )
+
+    public fun estModifie(champ: String): Boolean = valeurs[champ] != enregistrees[champ]
+
     /**
      * Reporte sur ce formulaire, relu en base, les seuls champs que la personne
      * avait changés dans [ancien]. Les autres gardent ce que la base vient de

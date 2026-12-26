@@ -36,6 +36,10 @@ public object Numbers {
     /** Espace fine insécable (U+202F) — le séparateur de milliers du français. */
     public const val NARROW_NBSP: Char = ' '
 
+    /** Espace insécable (U+00A0), entre un montant et sa devise. */
+    private const val NBSP = "\u00A0"
+    private const val EURO = "\u20AC"
+
     private data class Symbols(val group: Char, val decimal: Char)
 
     private val SYMBOLS: Map<OverlearnLocale, Symbols> = mapOf(
@@ -71,6 +75,29 @@ public object Numbers {
 
     public fun format(value: Long, locale: OverlearnLocale): String =
         format(value.toDouble(), locale)
+
+    /**
+     * UN PRIX, DEPUIS DES CENTIMES ENTIERS — `formatPriceFromCents` du web. Toujours
+     * deux décimales, et jamais de flottant : un prix ne s'arrondit pas.
+     *
+     * L'euro est la seule devise que la base accepte. Une autre s'écrirait par son code.
+     */
+    public fun prix(centimes: Int, devise: String, locale: OverlearnLocale): String {
+        val symboles = SYMBOLS.getValue(locale)
+        val montant = group((centimes / 100).toString(), symboles.group) +
+            symboles.decimal + decimales(centimes)
+        val euro = devise.equals("EUR", ignoreCase = true)
+        return when (locale) {
+            OverlearnLocale.FR -> montant + NBSP + if (euro) EURO else devise
+            OverlearnLocale.EN -> if (euro) EURO + montant else devise + NBSP + montant
+        }
+    }
+
+    /** Le même montant tel qu'il se tape : « 9,90 », sans séparateur ni devise. */
+    public fun prixASaisir(centimes: Int, locale: OverlearnLocale): String =
+        "${centimes / 100}${SYMBOLS.getValue(locale).decimal}${decimales(centimes)}"
+
+    private fun decimales(centimes: Int): String = (centimes % 100).toString().padStart(2, '0')
 
     /**
      * La représentation décimale « nue » d'un nombre : pas de notation

@@ -9,9 +9,9 @@ l'[ADR 0092](adr/0092-l-administration-est-native-dans-les-deux-applications.md)
    `apps/android/app/src/main/kotlin/fr/overlearn/app/ui/admin/`.
 2. Le brancher : un cas dans `AdminView.destination` (iOS) et dans
    `AdministrationEcran` (Android).
-3. Ajouter l'entrée à **la seule liste** : `AdminEntry.available` (iOS) et
-   `EntreeDAdministration.DISPONIBLES` (Android). Le menu et les raccourcis du
-   tableau de bord suivent.
+3. Sur iOS, ajouter l'entrée à **la seule liste** : `AdminEntry.available`. Le menu
+   et les raccourcis du tableau de bord suivent. Android n'a plus de liste : depuis
+   A5, toutes les entrées sont là.
 4. Sur iOS, `pnpm ios:project` puis commiter le `.xcodeproj`.
 5. Mettre à jour le suivi de parité du plan.
 
@@ -29,7 +29,7 @@ l'[ADR 0092](adr/0092-l-administration-est-native-dans-les-deux-applications.md)
 | étiquette de statut                       | `StatusTag`                     | `EtiquetteDeStatut`                       |
 | boutons de statut et motif de refus       | `TransitionButtons`             | `BoutonsDeStatut`                         |
 | confirmer un retrait                      | `confirmDestructive`            | `ConfirmationDeRetrait`                   |
-| lien, ou « pas encore »                   | `AdminLink`                     | `LienDEntree`                             |
+| lien vers une autre entrée                | `AdminLink`                     | `LienDEntree`                             |
 | message de succès                         | `StaffStore.announce`           | `EquipeViewModel.annoncer`                |
 | texte long, avec aide et reproche         |                                 | `ChampDeTexteLong`                        |
 | liste déroulante, reliée à un champ       |                                 | `ListeDeroulante`, `ChampDeListe`         |
@@ -40,6 +40,9 @@ l'[ADR 0092](adr/0092-l-administration-est-native-dans-les-deux-applications.md)
 | une lecture et une écriture à la fois     |                                 | `ModeleDEquipe`                           |
 | recherche dans plusieurs colonnes         |                                 | `RechercheDeListe`                        |
 | lire plus de mille lignes                 |                                 | `toutesLesLignes`                         |
+| appeler le site                           |                                 | `PasserelleDuSite`                        |
+| geste à confirmer, avec son sujet         |                                 | `GesteAConfirmer`                         |
+| champ secret, écran sans capture          |                                 | `ChampSecret`, `EcranSansCapture`         |
 
 ### Ajouté par le lot A2, sur iOS
 
@@ -181,6 +184,20 @@ des **données** et non une phrase :
   affichée.
 - Demander l'état à l'ouverture et après un enregistrement ou un alignement, pas en
   boucle : chaque appel interroge Stripe une fois par formule.
+
+## Suivi et système : ce que le lot A5 tient
+
+- **Un secret n'entre pas dans un formulaire.** Un formulaire se garde et se relit. Le
+  mot de passe et le code parental restent dans la composition de l'écran, traversent
+  le modèle, et s'effacent dès que la demande part.
+- **Une adresse cherchée part avec l'écran.** Changer d'entrée ou quitter
+  l'administration efface l'adresse et le dossier. Une rotation, non : elle
+  obligerait à refaire une recherche tracée.
+- **Pas de réponse n'est pas un refus.** L'état Stripe est « non vérifié », jamais
+  « synchronisé ». Après une invitation sans réponse, le bouton reste fermé tant que
+  la liste n'est pas relue.
+- **La version légale publiée est celle qui est à l'écran** : elle est relue juste
+  avant, et un texte changé entre-temps annule la publication.
 
 ## Import et export : ce que le lot A4 reprend
 

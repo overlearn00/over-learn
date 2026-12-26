@@ -3,7 +3,6 @@ package fr.overlearn.app
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertHasClickAction
-import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
@@ -45,7 +44,7 @@ import org.junit.Test
  * L'ADMINISTRATION, SUR UN VRAI APPAREIL (ADR 0092).
  *
  * Ce que ces tests défendent, et qu'une relecture ne tient pas : le menu suit le
- * rôle, une entrée à venir ne se touche pas, un nombre non répondu ne s'écrit pas
+ * rôle, chaque entrée mène à son écran, un nombre non répondu ne s'écrit pas
  * zéro, un retrait se confirme, et la clé montrée une fois part avec l'écran.
  *
  * Aucun serveur, aucun compte : des valeurs fabriquées et des gestes notés.
@@ -133,16 +132,24 @@ class AdministrationTest {
     }
 
     @Test
-    fun une_entree_a_venir_le_dit_et_ne_se_touche_pas() {
+    fun chaque_entree_du_menu_se_touche() {
         poserLAdministration(RoleDEquipe.ADMIN)
         ouvrirLeMenu()
 
+        EntreeDAdministration.entries.forEach { entree ->
+            regle.onNodeWithTag(EtiquettesAdmin.entree(entree)).assertHasClickAction()
+        }
+    }
+
+    @Test
+    fun une_entree_du_suivi_s_ouvre_depuis_le_menu() {
+        val ouvertes = mutableListOf<EntreeDAdministration>()
+        poserLAdministration(RoleDEquipe.ADMIN, onReference = { ouvertes += it })
+        ouvrirLeMenu()
+
         regle.onNodeWithTag(EtiquettesAdmin.entree(EntreeDAdministration.TEXTES_LEGAUX))
-            .performScrollTo()
-            .assertHasNoClickAction()
-            .assertTextContains("[[admin.nav.notYet]]")
-        regle.onNodeWithTag(EtiquettesAdmin.entree(EntreeDAdministration.SECURITE))
-            .assertHasClickAction()
+            .performScrollTo().performClick()
+        assertEquals(listOf(EntreeDAdministration.TEXTES_LEGAUX), ouvertes)
     }
 
     @Test

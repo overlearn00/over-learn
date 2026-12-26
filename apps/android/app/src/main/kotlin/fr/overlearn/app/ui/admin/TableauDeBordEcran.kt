@@ -301,7 +301,7 @@ private fun CarteDAction(
             .semantics(mergeDescendants = true) {}
             .testTag(EtiquettesAdmin.action(action.id)),
     ) {
-        Text(texte(action.cle), style = MaterialTheme.typography.bodyLarge)
+        Text(nomDeLAction(action), style = MaterialTheme.typography.bodyLarge)
         action.sujet?.let { TexteDAppoint(it) }
         TexteDAppoint(auteur ?: texte("admin.journal.system"))
         action.quand?.let {

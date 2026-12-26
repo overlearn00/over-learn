@@ -72,6 +72,7 @@ internal fun PiedDeFormulaire(
     onActualiser: () -> Unit,
     onAnnuler: () -> Unit,
     onEnregistrer: () -> Unit,
+    cleDuBouton: String = "common.save",
 ) {
     MessagesDeContenu(suivi.cleDeSucces, formulaire?.cleDuMessage ?: suivi.cleDErreur)
     if (suivi.cleDErreur != null) Actualiser(suivi.enCours, onActualiser)
@@ -85,7 +86,7 @@ internal fun PiedDeFormulaire(
         )
     }
     BoutonPrincipal(
-        libelle = texte(if (suivi.enEcriture) "common.loading" else "common.save"),
+        libelle = texte(if (suivi.enEcriture) "common.loading" else cleDuBouton),
         onClick = onEnregistrer,
         actif = !suivi.enCours,
         etiquetteDeTest = EtiquettesAdmin.ENREGISTRER,
@@ -325,7 +326,7 @@ private fun Question(formulaire: FormulaireDEquipe, onChange: (FormulaireDEquipe
 }
 
 @Composable
-private fun ChampDeNombre(
+internal fun ChampDeNombre(
     champ: String,
     libelle: String,
     formulaire: FormulaireDEquipe,
@@ -338,7 +339,7 @@ private fun ChampDeNombre(
 }
 
 @Composable
-private fun ChampACocher(
+internal fun ChampACocher(
     champ: String,
     libelle: String,
     formulaire: FormulaireDEquipe,
