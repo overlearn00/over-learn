@@ -3,7 +3,13 @@ import type { PostgrestError } from '@over-learn/db';
 import { readExerciseBody, readLessonBody } from '@/lib/admin';
 import { buildCsv, csvHeaders } from '@/lib/csv';
 import { dbErrorKey } from '@/lib/errors';
-import { buildCsvRows, buildExportSheet, type ExportValue } from '@/lib/export-sheet';
+import {
+  buildCsvRows,
+  buildExportSheet,
+  EXPORTED_CHOICES,
+  splitByChoices,
+  type ExportValue,
+} from '@/lib/export-sheet';
 import { getPage } from '@/lib/i18n';
 import { readPages } from '@/lib/read-pages';
 import { requireStaff } from '@/lib/staff';
@@ -58,14 +64,26 @@ import { buildXlsx, xlsxHeaders } from '@/lib/xlsx';
  * une lecture qui échoue ramène à `/admin/import` avec le motif. Un fichier
  * partiel, ou sans ses bonnes réponses, aurait l'air complet — et serait
  * réimporté comme tel.
+ *
+ * LES EXERCICES À PLUS DE QUATRE PROPOSITIONS (lot A4) ne vont pas dans le
+ * fichier, et on ne le donne pas sans l'avoir dit : la route ramène à
+ * `/admin/import` avec leur nombre, et le bouton de cette page rappelle la même
+ * adresse avec `?confirme=1`.
  */
 export const dynamic = 'force-dynamic';
 
 type StaffClient = Awaited<ReturnType<typeof requireStaff>>['client'];
 
+interface ExportRows {
+  rows: ExportValue[][];
+  /** Les exercices laissés hors du fichier (voir `splitByChoices`). */
+  tooLong: number;
+}
+
 /** Les lignes d'un genre de contenu. Lève l'erreur de la base si une lecture échoue. */
-async function readRows(client: StaffClient, kind: string): Promise<ExportValue[][]> {
+async function readRows(client: StaffClient, kind: string): Promise<ExportRows> {
   const rows: ExportValue[][] = [];
+  let tooLong = 0;
 
   if (kind === 'text') {
     const texts = await readPages((from, to) =>
@@ -138,9 +156,18 @@ async function readRows(client: StaffClient, kind: string): Promise<ExportValue[
     if (error) throw error;
     const correctOf = (answers ?? {}) as Record<string, number>;
 
-    for (const row of exercises) {
+    const split = splitByChoices(
+      exercises,
+      (row) => readExerciseBody(row.content, 'fr')?.choices.length ?? 0,
+    );
+    tooLong = split.tooLong;
+
+    for (const row of split.kept) {
       const parsed = readExerciseBody(row.content, 'fr');
-      const labels = [0, 1, 2, 3].map((index) => parsed?.choices[index]?.label ?? '');
+      const labels = Array.from(
+        { length: EXPORTED_CHOICES },
+        (_, index) => parsed?.choices[index]?.label ?? '',
+      );
       const attached = row.texts as { slug: string } | null;
       const correct = correctOf[row.id];
 
@@ -162,7 +189,7 @@ async function readRows(client: StaffClient, kind: string): Promise<ExportValue[
     }
   }
 
-  return rows;
+  return { rows, tooLong };
 }
 
 export async function GET(
@@ -170,7 +197,8 @@ export async function GET(
   { params }: { params: Promise<{ kind: string }> },
 ): Promise<Response> {
   const { kind } = await params;
-  const asWorkbook = new URL(request.url).searchParams.get('format') === 'xlsx';
+  const query = new URL(request.url).searchParams;
+  const asWorkbook = query.get('format') === 'xlsx';
 
   const { client, state } = await requireStaff();
 
@@ -179,12 +207,17 @@ export async function GET(
   const header = (columns as string[] | null) ?? null;
   if (!header) redirect('/admin/import?e=error.OL035');
 
-  let rows: ExportValue[][];
+  let read: ExportRows;
   try {
-    rows = await readRows(client, kind);
+    read = await readRows(client, kind);
   } catch (cause) {
     console.error(`[export] lecture de « ${kind} » impossible`, cause);
     redirect(`/admin/import?e=${dbErrorKey(cause as PostgrestError)}`);
+  }
+
+  const { rows, tooLong } = read;
+  if (tooLong > 0 && query.get('confirme') !== '1') {
+    redirect(`/admin/import?laisses=${tooLong}${asWorkbook ? '&format=xlsx' : ''}`);
   }
 
   if (asWorkbook) {

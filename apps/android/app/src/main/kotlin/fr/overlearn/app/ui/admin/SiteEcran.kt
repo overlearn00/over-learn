@@ -98,6 +98,7 @@ private fun VoirLeSite(url: String) {
 @Composable
 private fun Bandeau(etat: EtatDuSite, role: RoleDEquipe, langue: String, gestes: GestesDuSite) {
     val aucune = texte("admin.site.hero.none")
+    val chemins = etat.images.associate { it.id to it.path }
     CarteDAdministration {
         TitreDeSection(texte("admin.site.hero.title"))
         TexteDAppoint(texte("admin.site.hero.intro"))
@@ -111,6 +112,7 @@ private fun Bandeau(etat: EtatDuSite, role: RoleDEquipe, langue: String, gestes:
                 options = listOf("" to aucune) + proposees.map { it.id to it.nom(langue) },
                 onChoisir = gestes.choisirLeBandeau,
                 etiquetteDeTest = EtiquettesAdmin.BANDEAU,
+                vignette = vignettesDesChoix(chemins),
             )
             LienSecondaire(
                 libelle = texte("common.save"),
@@ -124,6 +126,7 @@ private fun Bandeau(etat: EtatDuSite, role: RoleDEquipe, langue: String, gestes:
                 texte("admin.site.hero.title"),
                 image?.nom(langue) ?: etat.bandeau.ifEmpty { aucune },
             )
+            image?.let { Vignette(it.path, chemins.values.toList(), description = null) }
         }
     }
 }

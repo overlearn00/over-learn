@@ -22,11 +22,14 @@ export const dynamic = 'force-dynamic';
 export default async function AdminImportPage({
   searchParams,
 }: {
-  searchParams: Promise<{ e?: string; ok?: string }>;
+  searchParams: Promise<{ e?: string; ok?: string; laisses?: string; format?: string }>;
 }) {
-  const { e, ok } = await searchParams;
+  const { e, ok, laisses, format } = await searchParams;
   const { client, state, role } = await requireStaff();
   const { locale, t } = await getPage(client, state.locale);
+
+  // L'export des exercices attend une confirmation : il en laisse de côté.
+  const leftOut = /^[1-9]\d{0,5}$/u.test(laisses ?? '') ? laisses : undefined;
 
   // La clé publiable est publique par construction : c'est la RLS qui protège
   // les données. Elle est passée au composant client plutôt que lue par lui.
@@ -61,7 +64,24 @@ export default async function AdminImportPage({
       t={t}
     >
       <h1>{t('admin.import.title')}</h1>
-      <FormStatus errorKey={e} successKey={ok} t={t} />
+      <FormStatus
+        errorKey={e}
+        infoKey={leftOut ? 'admin.export.tooManyChoices' : undefined}
+        successKey={ok}
+        t={t}
+        vars={leftOut ? { count: leftOut } : undefined}
+      />
+      {leftOut ? (
+        <p className="ol-row">
+          <Link
+            className="ol-button"
+            href={`/admin/export/exercise?confirme=1${format === 'xlsx' ? '&format=xlsx' : ''}`}
+            prefetch={false}
+          >
+            {t('admin.export.withoutThem')}
+          </Link>
+        </p>
+      ) : null}
 
       <p className="ol-muted">{t('admin.import.intro')}</p>
       <p className="ol-alert ol-alert--info">{t('admin.import.draftOnly')}</p>

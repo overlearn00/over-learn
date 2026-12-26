@@ -3,6 +3,7 @@ package fr.overlearn.app.ui.admin
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -78,80 +79,120 @@ internal fun EspaceDEquipe(
         )
         val etatDuSite by site.etat.collectAsStateWithLifecycle()
         val gestesDuSite = remember(site) { GestesDuSite(site) }
-        AdministrationEcran(
-            role = role,
-            adresse = adresse,
-            etat = etat,
-            langue = compte.langueDuCompte,
-            fuseau = compte.timezone,
-            onChargerLeTableau = { modele.chargerLeTableau(role) },
-            onChangementDEcran = { modele.annoncer(null) },
-            gestesDuSecondFacteur = { retourALAccueil ->
-                GestesDuSecondFacteur(
-                    charger = modele::chargerLeSecondFacteur,
-                    presenter = { id, code -> modele.presenterUneCle(id, code, onRelire) },
-                    commencer = modele::commencerUneInscription,
-                    confirmer = { code ->
-                        // Comme le site : une clé confirmée ramène à l'accueil.
-                        modele.confirmerLInscription(code) {
-                            retourALAccueil()
-                            modele.chargerLeSecondFacteur()
-                        }
-                    },
-                    // Si la clé retirée avait ouvert cette session, la base répond
-                    // `aal1`, et l'aiguillage ramène à la porte.
-                    retirer = { id -> modele.retirerUneCle(id, onRelire) },
-                    oublierLeSecret = modele::oublierLeSecret,
-                )
-            },
-            onFamille = versLaFamille,
-            onSeDeconnecter = onSeDeconnecter,
-            onDemande = contenus::demander,
-            contenus = { entite, versLEntree ->
-                ContenusEcran(
-                    entite = entite,
-                    etat = etatDesContenus,
-                    role = role,
-                    langue = compte.langueDuCompte,
-                    fuseau = compte.timezone,
-                    gestes = gestesDeContenu,
-                    onEntree = versLEntree,
-                )
-            },
-            onReference = { entree ->
-                val referentiel = entree.referentiel
-                if (referentiel != null) referentiels.arriver(referentiel) else site.arriver(entree)
-            },
-            references = { entree, versLEntree ->
-                val referentiel = entree.referentiel
-                when {
-                    referentiel != null -> ReferentielsEcran(
-                        referentiel = referentiel,
-                        etat = etatDesReferentiels,
-                        role = role,
-                        langue = compte.langueDuCompte,
-                        gestes = gestesDeReferentiel,
-                    )
-
-                    entree == EntreeDAdministration.SITE -> SiteEcran(
-                        etat = etatDuSite,
-                        role = role,
-                        langue = compte.langueDuCompte,
-                        urlDuSite = conteneur.environnement.urlDuSite,
-                        gestes = gestesDuSite,
-                        onEntree = versLEntree,
-                    )
-
-                    else -> LibellesEcran(
-                        etat = etatDuSite,
-                        langue = compte.langueDuCompte,
-                        fuseau = compte.timezone,
-                        gestes = gestesDuSite,
-                        onEntree = versLEntree,
-                    )
-                }
+        val stockage = requireNotNull(conteneur.passerelleDImages)
+        val medias: MediasViewModel = viewModel(
+            key = "medias-$visite",
+            factory = fabriqueDeModele {
+                MediasViewModel(passerelle, stockage, conteneur.fichiersDeLAppareil)
             },
         )
+        val etatDesMedias by medias.etat.collectAsStateWithLifecycle()
+        val gestesDesMedias = remember(medias) { GestesDesMedias(medias) }
+        val imports: ImportViewModel = viewModel(
+            key = "import-$visite",
+            factory = fabriqueDeModele {
+                ImportViewModel(passerelle, conteneur.fichiersDeLAppareil)
+            },
+        )
+        val etatDesImports by imports.etat.collectAsStateWithLifecycle()
+        val gestesDImport = remember(imports) { GestesDImport(imports) }
+        val vignettes: VignettesViewModel = viewModel(
+            key = "vignettes-$visite",
+            factory = fabriqueDeModele { VignettesViewModel(stockage) },
+        )
+        CompositionLocalProvider(LocalVignettes provides vignettes) {
+            AdministrationEcran(
+                role = role,
+                adresse = adresse,
+                etat = etat,
+                langue = compte.langueDuCompte,
+                fuseau = compte.timezone,
+                onChargerLeTableau = { modele.chargerLeTableau(role) },
+                onChangementDEcran = { modele.annoncer(null) },
+                gestesDuSecondFacteur = { retourALAccueil ->
+                    GestesDuSecondFacteur(
+                        charger = modele::chargerLeSecondFacteur,
+                        presenter = { id, code -> modele.presenterUneCle(id, code, onRelire) },
+                        commencer = modele::commencerUneInscription,
+                        confirmer = { code ->
+                            // Comme le site : une clé confirmée ramène à l'accueil.
+                            modele.confirmerLInscription(code) {
+                                retourALAccueil()
+                                modele.chargerLeSecondFacteur()
+                            }
+                        },
+                        // Si la clé retirée avait ouvert cette session, la base répond
+                        // `aal1`, et l'aiguillage ramène à la porte.
+                        retirer = { id -> modele.retirerUneCle(id, onRelire) },
+                        oublierLeSecret = modele::oublierLeSecret,
+                    )
+                },
+                onFamille = versLaFamille,
+                onSeDeconnecter = onSeDeconnecter,
+                onDemande = contenus::demander,
+                contenus = { entite, versLEntree ->
+                    ContenusEcran(
+                        entite = entite,
+                        etat = etatDesContenus,
+                        role = role,
+                        langue = compte.langueDuCompte,
+                        fuseau = compte.timezone,
+                        gestes = gestesDeContenu,
+                        onEntree = versLEntree,
+                    )
+                },
+                onReference = { entree ->
+                    val referentiel = entree.referentiel
+                    when {
+                        referentiel != null -> referentiels.arriver(referentiel)
+                        entree == EntreeDAdministration.MEDIAS -> medias.arriver()
+                        entree == EntreeDAdministration.IMPORT -> imports.arriver()
+                        else -> site.arriver(entree)
+                    }
+                },
+                references = { entree, versLEntree ->
+                    val referentiel = entree.referentiel
+                    when {
+                        referentiel != null -> ReferentielsEcran(
+                            referentiel = referentiel,
+                            etat = etatDesReferentiels,
+                            role = role,
+                            langue = compte.langueDuCompte,
+                            gestes = gestesDeReferentiel,
+                        )
+
+                        entree == EntreeDAdministration.MEDIAS -> MediasEcran(
+                            etat = etatDesMedias,
+                            role = role,
+                            langue = compte.langueDuCompte,
+                            gestes = gestesDesMedias,
+                        )
+
+                        entree == EntreeDAdministration.IMPORT -> ImportEcran(
+                            etat = etatDesImports,
+                            gestes = gestesDImport,
+                        )
+
+                        entree == EntreeDAdministration.SITE -> SiteEcran(
+                            etat = etatDuSite,
+                            role = role,
+                            langue = compte.langueDuCompte,
+                            urlDuSite = conteneur.environnement.urlDuSite,
+                            gestes = gestesDuSite,
+                            onEntree = versLEntree,
+                        )
+
+                        else -> LibellesEcran(
+                            etat = etatDuSite,
+                            langue = compte.langueDuCompte,
+                            fuseau = compte.timezone,
+                            gestes = gestesDuSite,
+                            onEntree = versLEntree,
+                        )
+                    }
+                },
+            )
+        }
         return
     }
 

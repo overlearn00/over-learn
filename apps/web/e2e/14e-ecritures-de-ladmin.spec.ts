@@ -314,6 +314,18 @@ test('n° 10 — un exercice à six propositions les garde toutes', async ({ pag
     fr: { prompt: 'Six choix', explanation: 'Oui.', choices },
   });
   await expect(page.locator('select[name="correct"]')).toHaveValue('f');
+
+  // L'export n'a que quatre colonnes : il le dit avant de donner le fichier, et
+  // l'exercice n'y est pas coupé, il n'y est pas.
+  await page.goto('/admin/export/exercise');
+  await expect(page).toHaveURL(/\/admin\/import\?laisses=[1-9]\d*$/);
+  await expect(page.getByText('plus de quatre propositions')).toBeVisible();
+  const others = page.getByRole('link', { name: 'Exporter les autres exercices' });
+  const response = await page.request.get((await others.getAttribute('href')) ?? '');
+  expect(response.headers()['content-type']).toContain('text/csv');
+  const csv = await response.text();
+  expect(csv).toContain('choice_4');
+  expect(csv).not.toContain('Six choix');
 });
 
 test('n° 11 — un export rend plus de mille lignes', async ({ page }) => {
