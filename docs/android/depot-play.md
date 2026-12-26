@@ -23,19 +23,10 @@ changent : avant un dépôt, relire les deux ou trois qui portent une décision.
 Aucune ne peut être prise par un agent. Elles sont dans l'ordre où elles
 bloquent : la première bloque tout, la dernière bloque la vitrine.
 
-### 1. Un projet Supabase de production
+### 1. Une seule base — tranché
 
-**C'est le vrai verrou d'aujourd'hui, et il n'est pas de Google.**
-`.github/cibles.json` déclare la cible `production` avec ses trois champs
-**vides** (`url_web`, `projet_vercel`, `ref_supabase`), et le dépôt n'a que les
-environnements GitHub `recette` et `recette-depart`. Tout vit sur Recette, y
-compris la clé publiable que l'application Android lit au moment de la
-compilation (`apps/android/app/build.gradle.kts:70-79`).
-
-**Si elle n'est pas prise** : techniquement l'envoi passerait et l'application
-fonctionnerait — c'est précisément ce qui la rend dangereuse. Les données des
-premières familles atterriraient dans la base où la recette écrit et efface.
-**Aucun binaire ne part tant que cette ligne est vide.**
+La recette et la production partagent la même base (ADR 0091). Ce point ne
+bloque plus rien.
 
 ### 2. Du contenu publié aux niveaux que l'application propose
 
@@ -81,22 +72,10 @@ enfants » pour éviter les règles Familles — elle est fausse, et Google le d
 considered targeting children, this may impact Google Play's assessment of your
 declared target audience ».
 
-### 4. La règle du `versionCode`
+### 4. La règle du `versionCode` — réglée
 
-`versionCode = 1`, écrit à la main dans `apps/android/app/build.gradle.kts:65`.
-Play exige un `versionCode` **strictement croissant** d'un téléversement à
-l'autre pour un même `applicationId`.
-
-Côté iOS, ce problème est déjà réglé et la raison est écrite : un nombre tapé à
-la main « s'oublie exactement une fois, au deuxième envoi, après les dix minutes
-de téléversement ». `scripts/ios-archive.sh` le calcule avec
-`git rev-list --count HEAD`. **Android n'a pas d'équivalent** : ni script
-d'archive, ni règle. C'est l'asymétrie la plus coûteuse entre les deux
-plateformes aujourd'hui.
-
-**Si elle n'est pas prise** : le deuxième téléversement est refusé par la Play
-Console, avec un message qui parle de `versionCode` et pas de la cause. C'est
-dix minutes perdues, puis une recompilation, puis dix minutes encore.
+`scripts/android-bundle.sh` donne le nombre de commits, comme
+`scripts/ios-archive.sh`. Hors de ce script, une compilation porte 1.
 
 ### 5. La clé d'envoi (upload key)
 
@@ -565,11 +544,8 @@ Chaque étape dit **ce qu'on voit à l'écran quand elle a réussi** : si ce n'e
 pas ce qui s'affiche, ne pas continuer — l'étape suivante échouerait plus loin,
 avec un message qui ne parlerait plus de la vraie cause.
 
-> **L'étape 8 ne se fait pas aujourd'hui.** Les étapes 1 à 7 préparent la fiche
-> et peuvent se faire tout de suite : elles n'envoient rien. L'étape 8 envoie un
-> binaire, et elle est **bloquée par la décision 1** — la base de production
-> n'existe pas. Une application distribuée qui parle à Recette met de vraies
-> familles dans une base de test.
+> Pour le seul **test interne**, les étapes 2 et 8 suffisent : les
+> déclarations et la vitrine servent aux autres pistes.
 
 ### Étape 1 — Lire ce que la Play Console dit de ce compte
 
@@ -694,17 +670,17 @@ rien, et c'est voulu.
 
 ### Étape 8 — Fabriquer et envoyer le binaire
 
-**Bloquée par la décision 1.** Quand la production existera, dans l'ordre :
+1. Dans un terminal, depuis la racine du dépôt :
 
-1. Créer la clé d'envoi (§ 6) — Android Studio → **Build** → **Generate Signed
-   App Bundle** → **Create new…**. Le mot de passe est tapé par Ibrahima et ne
-   va dans aucun fichier du dépôt.
-2. Régler le `versionCode` selon la règle de la décision 4.
-3. Renseigner l'URL et la clé publiable de **production** dans
-   `local.properties` (non versionné) ou dans l'environnement.
-4. Produire le bundle : `./gradlew :app:bundleRelease` depuis `apps/android`.
-5. Play Console → **Tests** → **Test interne** → **Créer une version** →
-   téléverser le `.aab`.
+   ```bash
+   bash scripts/android-bundle.sh
+   ```
+
+   Au premier lancement, il fabrique la clé d'envoi (§ 6) et demande d'en
+   choisir le mot de passe. Il est tapé par Ibrahima et n'est écrit nulle part.
+
+2. Play Console → **Tests** → **Test interne** → **Créer une version** →
+   déposer le `.aab` que le script vient de nommer (dans `~/.overlearn/play`).
 
 > **Réussi quand** : la version apparaît avec son `versionCode` et la mention
 > que Play a signé l'application. Le test **interne** ne passe par aucune revue :
@@ -716,11 +692,6 @@ probables ici : un **`versionCode` déjà utilisé** (décision 4), et un bundle
 
 ## 8. Ce qui reste ouvert côté technique, et qui n'attend personne
 
-- **Pas de script d'archive Android.** iOS a `scripts/ios-archive.sh`, qui
-  calcule le numéro de build et signe. Android n'a rien d'équivalent : le bundle
-  se fabrique à la main, et le `versionCode` aussi (décision 4). C'est le
-  candidat le plus évident à un prochain lot, et il réglerait les décisions 4
-  et 5 d'un coup.
 - **Aucune barrière ne lit le manifeste FUSIONNÉ.** Le § 1 prouve l'absence
   d'`AD_ID` par deux chemins — le manifeste source et le catalogue de
   dépendances — mais une permission arrive par la fusion, qui n'existe qu'après
