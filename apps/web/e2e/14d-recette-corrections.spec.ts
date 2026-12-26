@@ -64,6 +64,35 @@ test('n° 4 — un exercice refusé garde la consigne déjà tapée', async ({ p
   await page.waitForURL(/\/admin\/exercices\/[0-9a-f-]+\?ok=/);
 });
 
+test('une proposition vide au milieu ne déplace pas la bonne réponse', async ({ page }) => {
+  await staffSignIn(page, EDITOR, 'demo-editeur');
+
+  await page.goto('/admin/exercices/nouveau');
+  await page.getByLabel("Type d'exercice").selectOption('reformulation');
+  await page.getByLabel('Matière', { exact: true }).selectOption('francais');
+  await page.getByLabel('Niveau', { exact: true }).selectOption('ce2');
+  await page.getByLabel('Consigne').fill(unique('Un trou au milieu'));
+  await page.getByLabel('Proposition 1').fill('Première');
+  await page.getByLabel('Proposition 3').fill('Troisième');
+  await page.getByLabel('Proposition 4').fill('La bonne');
+  await page.locator('select[name="correct"]').selectOption('d');
+  await page.getByLabel('Explication').fill('Une explication.');
+  await inMain(page).getByRole('button', { name: 'Enregistrer' }).click();
+  await page.waitForURL(/\/admin\/exercices\/[0-9a-f-]+\?ok=/);
+
+  // Relu depuis la base : les propositions sont remontées d'un rang, et la
+  // bonne réponse les a suivies.
+  await expect(page.getByLabel('Proposition 3')).toHaveValue('La bonne');
+  await expect(page.locator('select[name="correct"]')).toHaveValue('c');
+
+  // Jamais publié ni tenté : son type se corrige encore, et s'enregistre.
+  await page.getByLabel("Type d'exercice").selectOption('positioning');
+  await inMain(page).getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(page.getByText('Modifications enregistrées.')).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel("Type d'exercice")).toHaveValue('positioning');
+});
+
 test("n° 5 — l'adresse d'un texte se corrige en brouillon, et se fige publiée", async ({
   page,
 }) => {

@@ -117,10 +117,17 @@ export function ExerciseForm({
   // retrouver l'index de l'identifiant enregistré, pas l'identifiant lui-même.
   const correctIndex = body?.choices.findIndex((choice) => choice.id === answer) ?? -1;
 
-  const choiceOptions = Array.from({ length: MAX_CHOICES }, (_, index) => ({
-    value: CHOICE_IDS[index] ?? String(index),
-    label: labels.choices[index] ?? String(index + 1),
-  }));
+  // Une bonne réponse qu'on n'a pas pu relire reste À CHOISIR : présélectionner
+  // la première la changerait en silence au premier enregistrement.
+  const answerUnknown = mode === 'update' && correctIndex < 0;
+
+  const choiceOptions = [
+    ...(answerUnknown ? [{ value: '', label: labels.textNone }] : []),
+    ...Array.from({ length: MAX_CHOICES }, (_, index) => ({
+      value: CHOICE_IDS[index] ?? String(index),
+      label: labels.choices[index] ?? String(index + 1),
+    })),
+  ];
 
   // L'aperçu reflète ces champs-là. La liste est littérale et non calculée :
   // c'est ce qui la rend stable d'un rendu à l'autre côté client.
@@ -231,7 +238,7 @@ export function ExerciseForm({
           <SelectField
             defaultValue={value(
               'correct',
-              choiceOptions[Math.max(correctIndex, 0)]?.value ?? CHOICE_IDS[0],
+              answerUnknown ? '' : (CHOICE_IDS[Math.max(correctIndex, 0)] ?? CHOICE_IDS[0]),
             )}
             hint={labels.correctHint}
             key={`correct-${revision}`}
