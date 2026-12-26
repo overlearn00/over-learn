@@ -82,6 +82,25 @@ const ICONES = {
   book: 'book',
   medal: 'medal',
   award: 'award',
+  // LE MENU DE L'ADMINISTRATION (ADR 0092), aux noms du registre web. Les
+  // entrées qui partagent un dessin avec la famille n'en ont pas un second :
+  // `families` est `home`, `team` est `children`, `plans` est `billing`,
+  // `lessons` est `courses`, `badges` est `award`.
+  dashboard: 'layout-dashboard',
+  texts: 'file-text',
+  media: 'image',
+  import: 'upload',
+  site: 'layout-template',
+  help: 'circle-question-mark',
+  subjects: 'shapes',
+  levels: 'graduation-cap',
+  themes: 'tags',
+  strings: 'languages',
+  avatar: 'face-slightly-smiling', // « Smile » du registre web, renommé par lucide
+  journal: 'scroll-text',
+  simulation: 'flask-conical',
+  legal: 'scale',
+  security: 'shield-check',
 };
 
 /** Le paquet lucide installé, quelle que soit sa version résolue par pnpm. */
