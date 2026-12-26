@@ -57,9 +57,10 @@ internal fun FicheDeContenuEcran(
             // Sous le formulaire, et toujours visible : le message d'un refus ne
             // demande pas de remonter dix écrans.
             MessagesDeContenu(etat.cleDeSucces, formulaire?.cleDuMessage ?: etat.cleDErreur)
-            if (formulaire == null) {
-                if (!etat.enLecture) Actualiser(etat, gestes)
-            } else {
+            // Un formulaire resté à l'écran après une relecture ratée montre un
+            // statut et un motif d'avant : le geste de relire reste offert.
+            if (etat.cleDErreur != null) Actualiser(etat, gestes)
+            if (formulaire != null) {
                 if (formulaire.estModifie) {
                     LienSecondaire(
                         libelle = texte("common.cancel"),
