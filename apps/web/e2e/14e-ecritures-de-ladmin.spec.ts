@@ -323,6 +323,7 @@ test('n° 11 — un export rend plus de mille lignes', async ({ page }) => {
     slug: `${prefix}-${index}`,
     subject_code: 'francais',
     level_code: 'ce2',
+    theme_slug: 'vie-quotidienne',
     title: { fr: `Texte ${index}` },
     body: { fr: 'Un corps.' },
   }));
