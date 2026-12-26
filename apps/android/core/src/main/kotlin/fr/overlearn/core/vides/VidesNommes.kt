@@ -249,6 +249,54 @@ public enum class VideNomme(
         famille = FamilleDeVide.RIEN_A_METTRE_ENCORE,
         fichier = "apps/android/app/src/main/kotlin/fr/overlearn/app/ui/admin/HistoriqueDeContenuEcran.kt",
     ),
+
+    /** LES THÈMES, avant le premier. */
+    ADMIN_THEMES(
+        cleDuTitre = null,
+        cleDuTexte = "admin.themes.empty",
+        famille = FamilleDeVide.RIEN_A_METTRE_ENCORE,
+        fichier = "apps/android/app/src/main/kotlin/fr/overlearn/app/ui/admin/ReferentielsEcran.kt",
+    ),
+
+    /** LES PIÈCES D'AVATAR, avant la première. */
+    ADMIN_AVATAR(
+        cleDuTitre = null,
+        cleDuTexte = "admin.avatar.empty",
+        famille = FamilleDeVide.RIEN_A_METTRE_ENCORE,
+        fichier = "apps/android/app/src/main/kotlin/fr/overlearn/app/ui/admin/ReferentielsEcran.kt",
+    ),
+
+    /** LES QUESTIONS FRÉQUENTES : sans elles, le site n'en montre pas la section. */
+    ADMIN_QUESTIONS(
+        cleDuTitre = null,
+        cleDuTexte = "admin.faq.empty",
+        famille = FamilleDeVide.RIEN_A_METTRE_ENCORE,
+        fichier = "apps/android/app/src/main/kotlin/fr/overlearn/app/ui/admin/ReferentielsEcran.kt",
+    ),
+
+    /** LES TEXTES D'INTERFACE, quand aucun ne répond à la recherche. */
+    ADMIN_LIBELLES(
+        cleDuTitre = null,
+        cleDuTexte = "admin.strings.empty",
+        famille = FamilleDeVide.RIEN_A_METTRE_ENCORE,
+        fichier = "apps/android/app/src/main/kotlin/fr/overlearn/app/ui/admin/LibellesEcran.kt",
+    ),
+
+    /** LES TRADUCTIONS MANQUANTES, quand il n'en manque pas. */
+    ADMIN_TRADUCTIONS(
+        cleDuTitre = null,
+        cleDuTexte = "admin.strings.missing.none",
+        famille = FamilleDeVide.RIEN_A_METTRE_ENCORE,
+        fichier = "apps/android/app/src/main/kotlin/fr/overlearn/app/ui/admin/LibellesEcran.kt",
+    ),
+
+    /** L'HISTORIQUE d'un texte que personne n'a modifié. */
+    ADMIN_VERSIONS(
+        cleDuTitre = null,
+        cleDuTexte = "admin.strings.history.none",
+        famille = FamilleDeVide.RIEN_A_METTRE_ENCORE,
+        fichier = "apps/android/app/src/main/kotlin/fr/overlearn/app/ui/admin/LibellesEcran.kt",
+    ),
     ;
 
     public companion object {

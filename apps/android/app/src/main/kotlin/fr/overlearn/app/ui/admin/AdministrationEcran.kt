@@ -74,6 +74,10 @@ internal fun AdministrationEcran(
     onDemande: (DemandeDeContenu) -> Unit,
     /** Leurs écrans, et le geste qui ouvre une autre entrée du menu. */
     contenus: @Composable (EntiteDeContenu, (EntreeDAdministration) -> Unit) -> Unit,
+    /** Une entrée du lot A3 s'ouvre : elle montre sa liste depuis le début. */
+    onReference: (EntreeDAdministration) -> Unit,
+    /** Listes de référence, textes d'interface et site public (lot A3). */
+    references: @Composable (EntreeDAdministration, (EntreeDAdministration) -> Unit) -> Unit,
 ) {
     val arrivee = EntreeDAdministration.arrivee(role)
     var choisie by rememberSaveable { mutableStateOf(arrivee) }
@@ -88,6 +92,7 @@ internal fun AdministrationEcran(
         // Le menu mène à la liste, même depuis une fiche ouverte ; le tableau de
         // bord peut demander une création ou un statut.
         suivante.contenu?.let { onDemande(demande ?: DemandeDeContenu(it)) }
+        if (suivante.estUneReference) onReference(suivante)
         choisie = suivante
         menuOuvert = false
     }
@@ -137,14 +142,17 @@ internal fun AdministrationEcran(
                 )
             }
 
-            else -> when (val contenu = entree.contenu) {
-                null -> CadreDEcran(
-                    titre = texte(entree.cle),
-                    etiquette = EtiquettesAdmin.entree(entree),
-                    intro = texte("admin.nav.notYet"),
-                ) {}
-
-                else -> contenus(contenu) { ouvrir(it) }
+            else -> {
+                val contenu = entree.contenu
+                when {
+                    contenu != null -> contenus(contenu) { ouvrir(it) }
+                    entree.estUneReference -> references(entree) { ouvrir(it) }
+                    else -> CadreDEcran(
+                        titre = texte(entree.cle),
+                        etiquette = EtiquettesAdmin.entree(entree),
+                        intro = texte("admin.nav.notYet"),
+                    ) {}
+                }
             }
         }
     }

@@ -55,6 +55,14 @@ public enum class EntreeDAdministration(
             else -> null
         }
 
+    /** La liste de référence que cette entrée montre et modifie (lot A3). */
+    public val referentiel: Referentiel?
+        get() = Referentiel.entries.firstOrNull { it.entree == this }
+
+    /** Les huit entrées du lot A3 : ces listes, les textes d'interface et le site. */
+    public val estUneReference: Boolean
+        get() = referentiel != null || this == LIBELLES || this == SITE
+
     public companion object {
         /**
          * LA SEULE LISTE À TOUCHER QUAND UN LOT LIVRE UN ÉCRAN.
@@ -65,7 +73,10 @@ public enum class EntreeDAdministration(
          * de bord suivent tous les deux.
          */
         public val DISPONIBLES: Set<EntreeDAdministration> by lazy {
-            setOf(ACCUEIL, EXERCICES, TEXTES, LECONS, SECURITE)
+            setOf(
+                ACCUEIL, EXERCICES, TEXTES, LECONS, SITE, QUESTIONS, MATIERES, NIVEAUX,
+                THEMES, LIBELLES, BADGES, AVATAR, SECURITE,
+            )
         }
 
         /**

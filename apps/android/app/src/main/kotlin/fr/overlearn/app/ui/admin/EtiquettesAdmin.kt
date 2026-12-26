@@ -74,4 +74,24 @@ public object EtiquettesAdmin {
     public const val VERSIONS: String = "admin.versions"
     public const val AUCUNE_VERSION: String = "admin.versions.vide"
     public fun restaurer(numero: Int): String = "admin.versions.$numero.restaurer"
+
+    public const val REFERENTIEL: String = "admin.referentiel"
+    public const val ENFANTS: String = "admin.referentiel.enfants"
+    public fun publiePourPersonne(cle: String): String = "admin.referentiel.$cle.ferme"
+    public fun monter(cle: String): String = "admin.referentiel.$cle.monter"
+    public fun descendre(cle: String): String = "admin.referentiel.$cle.descendre"
+    public fun supprimer(cle: String): String = "admin.referentiel.$cle.supprimer"
+
+    public const val LIBELLES: String = "admin.libelles"
+    public const val RECHERCHE: String = "admin.libelles.recherche"
+    public const val CHERCHER: String = "admin.libelles.chercher"
+    public const val REFERENCE_FRANCAISE: String = "admin.libelles.francais"
+    public const val RIEN_NE_MANQUE: String = "admin.libelles.rienNeManque"
+    public fun manquant(cle: String): String = "admin.libelles.manquant.$cle"
+
+    public const val SITE: String = "admin.site"
+    public const val VOIR_LE_SITE: String = "admin.site.voir"
+    public const val BANDEAU: String = "admin.site.bandeau"
+    public const val ENREGISTRER_LE_BANDEAU: String = "admin.site.bandeau.enregistrer"
+    public fun groupe(code: String): String = "admin.site.groupe.$code"
 }

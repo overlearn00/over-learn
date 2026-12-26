@@ -99,7 +99,7 @@ déjà posées. À trancher par Ibrahima avant A5 ; rien d'autre n'en dépend.
 | --- | --- | ------------------------------------ | ------------------------------------ |
 | A1  | oui | écrit, pas encore vu sur un appareil | écrit, pas encore vu sur un appareil |
 | A2  | oui | à faire                              | écrit, pas encore vu sur un appareil |
-| A3  | oui | à faire                              | à faire                              |
+| A3  | oui | à faire                              | écrit, pas encore vu sur un appareil |
 | A4  | oui | à faire                              | à faire                              |
 | A5  | oui | à faire                              | à faire                              |
 
@@ -173,3 +173,44 @@ compilé, pas vu sur un appareil.
 
 Ajouter en français une proposition à un exercice déjà traduit reste refusé par la
 base, sur les deux : elle exige les mêmes propositions dans toutes les langues.
+
+### A3 sur Android, ligne par ligne
+
+Ajouté par le lot A3, le 2026-12-26. « Oui » a le même sens qu'au lot A1 : écrit et
+compilé, pas vu sur un appareil.
+
+| Ce que fait le web                                                                            | Android                                          |
+| --------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| matières : liste, libellé, libellé court, ordre, proposée ou non ; ni création ni suppression | oui                                              |
+| niveaux : cycle, contenu publié, enfants inscrits, état ; ouvrir ou fermer seulement          | oui                                              |
+| niveau fermé avec du contenu : avis ; enfants rappelés à côté de la case                      | oui                                              |
+| compte non répondu : « Non disponible », jamais zéro                                          | oui                                              |
+| thèmes : liste, création, modification, statut, motif avant de publier                        | oui                                              |
+| badges : liste avec la condition en une phrase, création, modification, statut, motif         | oui                                              |
+| condition d'un badge : trois genres, et les seuls champs du genre envoyés                     | oui, et les seuls affichés                       |
+| avatar : liste, badge qui débloque, statut seulement                                          | oui                                              |
+| textes d'interface : recherche, langue, soixante au plus, traductions manquantes              | oui                                              |
+| corriger un texte : français en référence, vingt versions précédentes                         | oui, sans perdre la saisie                       |
+| questions : liste, langues remplies, création, modification, ordre, statut, suppression       | oui                                              |
+| site : textes par page, langue, questions publiées, lien vers les questions                   | oui, une page dépliée à la fois                  |
+| image du bandeau : administrateur seulement, images publiées, vide permis                     | oui, par sa description, sans vignette           |
+| voir le site public                                                                           | oui, dans le navigateur, si l'adresse est connue |
+| formules d'abonnement, depuis la page du site                                                 | « Pas encore dans l'application », jusqu'à A5    |
+
+**Où l'application ne fait pas comme le site**, et c'est voulu :
+
+- **Une modification qui ne change aucune ligne est un refus.** La base ne renvoie
+  pas d'erreur quand ses droits écartent la ligne : le site annonce alors
+  « Enregistré ». L'application relit l'identifiant de ce qu'elle vient d'écrire.
+  Cela vaut aussi pour les écrans du lot A2.
+- **Vider un libellé court ou une description retire le champ entier.** Le site
+  n'enlève que le français. Quand une autre langue est remplie, la base refuse
+  l'enregistrement, et le message ne dit pas pourquoi.
+- **Une question garde ses autres langues.** Le site réécrit la question avec le
+  français et l'anglais seuls.
+- **Une question se supprime toujours par `delete_content`**, après sa vérification.
+  Depuis la fiche, le site la supprime directement, même publiée.
+- **Modifier un badge sans condition ne lui en donne pas.** Le site présélectionne
+  « une bonne réponse » et l'enregistre avec le reste.
+- **La matière d'un compte de bonnes réponses s'affiche.** La phrase du site ne la
+  dit pas.
