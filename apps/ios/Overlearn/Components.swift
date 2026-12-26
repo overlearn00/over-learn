@@ -150,6 +150,8 @@ enum TokenFieldFill {
 /// la cible tactile de la charte.
 struct TokenField: View {
     let titleKey: String
+    /// Les trous de l'étiquette : « Proposition {n} ».
+    var titleVars: MessageVars?
     let text: Binding<String>
     let translator: Translator
     let scheme: ColorScheme
@@ -160,16 +162,26 @@ struct TokenField: View {
     /// La majuscule automatique. `.never` par défaut — une adresse et un code
     /// n'en veulent pas ; un prénom, oui, et il le dit au site d'appel.
     var capitalisation: TextInputAutocapitalization = .never
+    /// Au-delà d'une ligne, le champ grandit avec le texte et la touche Retour va
+    /// à la ligne. Il commence à cette hauteur.
+    var lines = 1
+    /// De la prose à rédiger : le correcteur du téléphone y est utile. Partout
+    /// ailleurs (adresse, code, identifiant) il abîme la saisie.
+    var corrects = false
     var identifier: String
 
     var body: some View {
         VStack(alignment: .leading, spacing: OverLearnSpace.stack2xs) {
-            Text(translator(titleKey))
+            Text(translator(titleKey, titleVars))
                 .font(.overlearnBody(OverLearnTypography.textLabel, OverLearnTypography.weightMedium))
                 .foregroundStyle(OverLearnTheme.color(.textSecondary, scheme))
             Group {
                 if isSecure {
                     SecureField("", text: text)
+                } else if lines > 1 {
+                    TextField("", text: text, axis: .vertical)
+                        .lineLimit(lines...)
+                        .padding(.vertical, OverLearnSpace.stackSm)
                 } else {
                     TextField("", text: text)
                 }
@@ -193,7 +205,7 @@ struct TokenField: View {
             .keyboardType(keyboard)
             .textContentType(remplissage.contentType)
             .textInputAutocapitalization(capitalisation)
-            .autocorrectionDisabled()
+            .autocorrectionDisabled(!corrects)
             .font(.overlearnBody(OverLearnTypography.textBody))
             .foregroundStyle(OverLearnTheme.color(OverLearnComponent.fieldFg, scheme))
             .padding(.horizontal, OverLearnSpace.inlineMd)
@@ -210,7 +222,7 @@ struct TokenField: View {
             )
             // L'étiquette est déjà au-dessus du champ : VoiceOver doit la lire
             // AVEC le champ, sinon il annonce « champ de texte » et rien de plus.
-            .accessibilityLabel(translator(titleKey))
+            .accessibilityLabel(translator(titleKey, titleVars))
             .accessibilityIdentifier(identifier)
         }
     }
@@ -396,6 +408,7 @@ struct StatusMessage: View {
  */
 struct TokenPicker: View {
     let titleKey: String
+    var titleVars: MessageVars?
     let selection: Binding<String>
     let options: [(value: String, label: String)]
     let translator: Translator
@@ -406,14 +419,14 @@ struct TokenPicker: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: OverLearnSpace.stack2xs) {
-            Text(translator(titleKey))
+            Text(translator(titleKey, titleVars))
                 .font(
                     .overlearnBody(
                         OverLearnTypography.textLabel, OverLearnTypography.weightMedium)
                 )
                 .foregroundStyle(OverLearnTheme.color(.textSecondary, scheme))
 
-            Picker(translator(titleKey), selection: selection) {
+            Picker(translator(titleKey, titleVars), selection: selection) {
                 ForEach(options, id: \.value) { option in
                     Text(option.label).tag(option.value)
                 }
@@ -434,7 +447,7 @@ struct TokenPicker: View {
                         OverLearnTheme.color(OverLearnComponent.fieldBorder, scheme),
                         lineWidth: OverLearnShape.borderHairline)
             )
-            .accessibilityLabel(translator(titleKey))
+            .accessibilityLabel(translator(titleKey, titleVars))
             .accessibilityIdentifier(identifier)
 
             if let hint {
@@ -531,6 +544,9 @@ struct PageScaffold<Content: View>: View {
      rien ne se passe alors.
      */
     var messageTick: Int?
+    /// L'`id` du bloc qui porte le message, quand il n'est pas en haut de page :
+    /// un code refusé se dit à côté du champ où l'on va retaper.
+    var messageAnchor: String?
     @ViewBuilder var content: Content
 
     /// L'ancre du haut de page. Posée sur l'en-tête, qui est le premier enfant
@@ -566,7 +582,7 @@ struct PageScaffold<Content: View>: View {
             .onChange(of: messageTick) { _, nouveau in
                 guard nouveau != nil else { return }
                 withAnimation(.easeOut(duration: OverLearnMotion.durationFast)) {
-                    proxy.scrollTo(Self.hautDePage, anchor: .top)
+                    proxy.scrollTo(messageAnchor ?? Self.hautDePage, anchor: .top)
                 }
             }
         }
