@@ -147,6 +147,8 @@ internal fun ListeDeroulante(
     options: List<Pair<String, String>>,
     onChoisir: (String) -> Unit,
     etiquetteDeTest: String,
+    /** L'image d'une valeur, à côté de son nom (voir [vignettesDesChoix]). */
+    vignette: (@Composable (valeur: String, dansLaListe: Boolean) -> Unit)? = null,
 ) {
     var ouverte by rememberSaveable { mutableStateOf(false) }
     val connues = remember(options, choisi) {
@@ -175,6 +177,7 @@ internal fun ListeDeroulante(
             text = connues.firstOrNull { it.first == choisi }?.second.orEmpty(),
             style = MaterialTheme.typography.bodyLarge,
         )
+        if (choisi.isNotEmpty()) vignette?.invoke(choisi, false)
     }
 
     if (ouverte) {
@@ -184,7 +187,7 @@ internal fun ListeDeroulante(
                 title = { Text(libelle) },
                 text = {
                     ContenuDeBoite {
-                        OptionsDeListe(connues, choisi) {
+                        OptionsDeListe(connues, choisi, vignette) {
                             ouverte = false
                             if (it != choisi) onChoisir(it)
                         }
@@ -204,6 +207,7 @@ internal fun ListeDeroulante(
 private fun OptionsDeListe(
     options: List<Pair<String, String>>,
     choisi: String,
+    vignette: (@Composable (valeur: String, dansLaListe: Boolean) -> Unit)?,
     onChoisir: (String) -> Unit,
 ) {
     val rang = options.indexOfFirst { it.first == choisi }.coerceAtLeast(0)
@@ -226,6 +230,7 @@ private fun OptionsDeListe(
                     .testTag(EtiquettesAdmin.option(valeur)),
             ) {
                 RadioButton(selected = valeur == choisi, onClick = null)
+                if (valeur.isNotEmpty()) vignette?.invoke(valeur, true)
                 Text(text = nom, style = MaterialTheme.typography.bodyLarge)
             }
         }
@@ -241,6 +246,7 @@ internal fun ChampDeListe(
     formulaire: FormulaireDEquipe,
     onChange: (FormulaireDEquipe) -> Unit,
     aide: String? = null,
+    vignette: (@Composable (valeur: String, dansLaListe: Boolean) -> Unit)? = null,
 ) {
     AutourDuChamp(champ, formulaire, aide) {
         ListeDeroulante(
@@ -249,6 +255,7 @@ internal fun ChampDeListe(
             options = options,
             onChoisir = { onChange(formulaire.avec(champ, it)) },
             etiquetteDeTest = EtiquettesAdmin.champ(champ),
+            vignette = vignette,
         )
     }
 }

@@ -5,6 +5,10 @@ import fr.overlearn.app.config.Environnement
 import fr.overlearn.app.donnees.Authentification
 import fr.overlearn.app.donnees.CoffreKeystore
 import fr.overlearn.app.donnees.CoffreSecurise
+import fr.overlearn.app.donnees.FichiersDeLAppareil
+import fr.overlearn.app.donnees.FichiersDuSysteme
+import fr.overlearn.app.donnees.PasserelleDImages
+import fr.overlearn.app.donnees.PasserelleDImagesSupabase
 import fr.overlearn.app.donnees.PasserelleEnfant
 import fr.overlearn.app.donnees.PasserelleEnfantSupabase
 import fr.overlearn.app.donnees.PasserelleEquipe
@@ -79,6 +83,12 @@ public class AppContainer(contexte: Context) {
      * d'équipe connecté. Aucune clé de service n'entre dans l'application.
      */
     public val passerelleEquipe: PasserelleEquipe? = client?.let { PasserelleEquipeSupabase(it) }
+
+    /** Les images de l'équipe : le seau privé, avec le même jeton. */
+    public val passerelleDImages: PasserelleDImages? = client?.let { PasserelleDImagesSupabase(it) }
+
+    /** Les fichiers qu'un membre de l'équipe désigne, pour importer ou exporter. */
+    public val fichiersDeLAppareil: FichiersDeLAppareil = FichiersDuSysteme(contexte.contentResolver)
 
     public val porteDuSecondFacteur: PorteDuSecondFacteur? =
         client?.let { SecondFacteurSupabase(it) }

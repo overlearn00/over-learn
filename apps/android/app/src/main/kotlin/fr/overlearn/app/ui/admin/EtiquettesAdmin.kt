@@ -94,4 +94,26 @@ public object EtiquettesAdmin {
     public const val BANDEAU: String = "admin.site.bandeau"
     public const val ENREGISTRER_LE_BANDEAU: String = "admin.site.bandeau.enregistrer"
     public fun groupe(code: String): String = "admin.site.groupe.$code"
+
+    public const val IMAGES: String = "admin.images"
+    public const val PHOTOTHEQUE: String = "admin.images.phototheque"
+    public const val FICHIER: String = "admin.images.fichier"
+    public const val IMAGE_CHOISIE: String = "admin.images.choisie"
+    public const val ENVOYER: String = "admin.images.envoyer"
+    public const val IMAGE_ILLISIBLE: String = "admin.images.illisible"
+
+    public const val IMPORT: String = "admin.import"
+    public const val EXPORT_LAISSES: String = "admin.export.laisses"
+    public const val EXPORTER_SANS_EUX: String = "admin.export.sansEux"
+    public fun modele(code: String): String = "admin.import.$code.modele"
+    public fun fichier(code: String): String = "admin.import.$code.fichier"
+    public fun mettreAJour(code: String): String = "admin.import.$code.mettreAJour"
+    public fun rapport(code: String): String = "admin.import.$code.rapport"
+    public fun enLigne(code: String): String = "admin.import.$code.enLigne"
+    public fun ligneRefusee(code: String, rang: Int): String = "admin.import.$code.refus.$rang"
+    public fun importer(code: String): String = "admin.import.$code.importer"
+    public fun resultat(code: String): String = "admin.import.$code.resultat"
+    public fun erreurDImport(code: String): String = "admin.import.$code.erreur"
+    public fun exporter(code: String, extension: String): String =
+        "admin.export.$code.$extension"
 }

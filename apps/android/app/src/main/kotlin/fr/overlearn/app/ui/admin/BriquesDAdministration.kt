@@ -117,6 +117,21 @@ internal fun PastilleDAdministration(
     )
 }
 
+/** Ce qu'il faut savoir avant d'agir : ni un refus, ni un succès. */
+@Composable
+internal fun Avis(texte: String, modifier: Modifier = Modifier) {
+    val palette = LocalPalette.current
+    Text(
+        text = texte,
+        style = MaterialTheme.typography.bodyLarge,
+        color = palette.feedbackInfoFg,
+        modifier = modifier
+            .fillMaxWidth()
+            .background(palette.feedbackInfoBg, RoundedCornerShape(OverLearnShape.radiusControl))
+            .padding(horizontal = OverLearnSpace.inlineMd, vertical = OverLearnSpace.stackXs),
+    )
+}
+
 /**
  * L'étiquette d'un statut. Mêmes tons que `StatusPill` : le texte porte le sens,
  * la couleur ne fait que l'accompagner.
