@@ -16,13 +16,24 @@
  * de production la contrainte d'un outil de test, et ne serait vérifiable que
  * par un `next build` complet.
  *
+ * Deux écritures du site s'y ajoutent, que Next résout lui-même : l'alias `@/`,
+ * et `server-only`, qui n'est qu'une marque (un import dans un composant client
+ * fait échouer la construction) et n'exporte rien.
+ *
  * Chargé par `--import`, donc avant le code testé. `registerHooks` est
  * synchrone et dans le même fil : pas de thread de chargement à attendre.
  */
 import { registerHooks } from 'node:module';
 
+const SITE = new URL('../apps/web/', import.meta.url);
+const MARQUE_VIDE = { url: 'data:text/javascript,', format: 'module', shortCircuit: true };
+
 registerHooks({
   resolve(specifier, context, nextResolve) {
+    if (specifier === 'server-only') return MARQUE_VIDE;
+    if (specifier.startsWith('@/')) {
+      return nextResolve(new URL(`${specifier.slice(2)}.ts`, SITE).href, context);
+    }
     let result;
     try {
       result = nextResolve(specifier, context);
