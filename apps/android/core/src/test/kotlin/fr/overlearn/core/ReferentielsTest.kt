@@ -430,10 +430,7 @@ class ReferentielsTest {
 
     @Test
     fun `chaque liste de reference a son entree, et l'avatar se range par categorie`() {
-        assertTrue(Referentiel.entries.all { it.entree.estDisponible })
-        assertTrue(EntreeDAdministration.SITE.estDisponible)
-        assertTrue(EntreeDAdministration.LIBELLES.estDisponible)
-        assertFalse(EntreeDAdministration.FORMULES.estDisponible)
+        assertTrue(Referentiel.entries.all { it.entree.repartDuDebut })
         assertEquals(Referentiel.BADGE, EntreeDAdministration.BADGES.referentiel)
         assertEquals("category", Referentiel.AVATAR.liste.ordre)
         assertEquals("sort_order", Referentiel.AVATAR.liste.puis)

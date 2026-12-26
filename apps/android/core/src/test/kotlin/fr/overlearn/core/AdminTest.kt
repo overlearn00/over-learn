@@ -225,14 +225,18 @@ class AdminTest {
     }
 
     @Test
-    fun `l'ecran d'arrivee est visible et construit`() {
+    fun `l'ecran d'arrivee est visible pour chaque role`() {
         for (role in RoleDEquipe.entries) {
             val arrivee = EntreeDAdministration.arrivee(role)
-            assertTrue(arrivee.estDisponible && arrivee.estVisiblePour(role))
+            assertTrue(arrivee.estVisiblePour(role))
         }
         assertEquals(
             EntreeDAdministration.ACCUEIL,
             EntreeDAdministration.arrivee(RoleDEquipe.EDITEUR),
+        )
+        assertEquals(
+            EntreeDAdministration.FAMILLES,
+            EntreeDAdministration.arrivee(RoleDEquipe.ASSISTANCE),
         )
     }
 

@@ -193,12 +193,7 @@ public fun ConfirmationDeRetrait(
     )
 }
 
-/**
- * UN LIEN VERS UNE ENTRÉE DU MENU, OU L'AVEU QU'ELLE N'EST PAS LÀ.
- *
- * Tant que l'entrée n'est pas dans `DISPONIBLES`, ce n'est pas un bouton grisé
- * mais du texte : rien à toucher, et TalkBack lit la raison avec le nom.
- */
+/** Un lien vers une autre entrée du menu. */
 @Composable
 internal fun LienDEntree(
     libelle: String,
@@ -208,40 +203,19 @@ internal fun LienDEntree(
     /** Le geste qui fait avancer l'écran. Un seul par écran. */
     principal: Boolean = false,
 ) {
-    when {
-        !entree.estDisponible -> Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = OverLearnSize.control)
-                .semantics(mergeDescendants = true) {}
-                .testTag(etiquetteDeTest),
-            verticalArrangement = Arrangement.Center,
-        ) {
-            Text(text = libelle, style = MaterialTheme.typography.bodyLarge)
-            PasEncore()
-        }
-
-        principal -> BoutonPrincipal(
+    if (principal) {
+        BoutonPrincipal(
             libelle = libelle,
             onClick = { onOuvrir(entree) },
             etiquetteDeTest = etiquetteDeTest,
         )
-
-        else -> LienSecondaire(
+    } else {
+        LienSecondaire(
             libelle = libelle,
             onClick = { onOuvrir(entree) },
             etiquetteDeTest = etiquetteDeTest,
         )
     }
-}
-
-@Composable
-internal fun PasEncore() {
-    Text(
-        text = texte("admin.nav.notYet"),
-        style = MaterialTheme.typography.bodyMedium,
-        color = LocalPalette.current.textMuted,
-    )
 }
 
 /**

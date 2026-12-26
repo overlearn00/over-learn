@@ -305,6 +305,62 @@ public enum class VideNomme(
         famille = FamilleDeVide.RIEN_A_METTRE_ENCORE,
         fichier = "apps/android/app/src/main/kotlin/fr/overlearn/app/ui/admin/LibellesEcran.kt",
     ),
+
+    /** LE JOURNAL ENTIER, avant la première action. */
+    ADMIN_JOURNAL(
+        cleDuTitre = null,
+        cleDuTexte = "admin.journal.empty",
+        famille = FamilleDeVide.RIEN_A_METTRE_ENCORE,
+        fichier = "apps/android/app/src/main/kotlin/fr/overlearn/app/ui/admin/JournalEcran.kt",
+    ),
+
+    /** UNE FAMILLE SANS PROFIL ENFANT, vue par l'assistance. */
+    ADMIN_ENFANTS(
+        cleDuTitre = null,
+        cleDuTexte = "admin.families.children.none",
+        famille = FamilleDeVide.RIEN_A_METTRE_ENCORE,
+        fichier = "apps/android/app/src/main/kotlin/fr/overlearn/app/ui/admin/FamillesEcran.kt",
+    ),
+
+    /** LES FORMULES D'ABONNEMENT, avant la première. */
+    ADMIN_FORMULES(
+        cleDuTitre = null,
+        cleDuTexte = "admin.plans.empty",
+        famille = FamilleDeVide.RIEN_A_METTRE_ENCORE,
+        fichier = "apps/android/app/src/main/kotlin/fr/overlearn/app/ui/admin/FormulesEcran.kt",
+    ),
+
+    /** LES TEXTES LÉGAUX, avant la première version. */
+    ADMIN_TEXTES_LEGAUX(
+        cleDuTitre = null,
+        cleDuTexte = "admin.legal.empty",
+        famille = FamilleDeVide.RIEN_A_METTRE_ENCORE,
+        fichier = "apps/android/app/src/main/kotlin/fr/overlearn/app/ui/admin/TextesLegauxEcran.kt",
+    ),
+
+    /** L'ÉQUIPE, quand la liste ne rend personne. */
+    ADMIN_EQUIPE(
+        cleDuTitre = null,
+        cleDuTexte = "admin.team.empty",
+        famille = FamilleDeVide.RIEN_A_METTRE_ENCORE,
+        fichier = "apps/android/app/src/main/kotlin/fr/overlearn/app/ui/admin/MembresEcran.kt",
+    ),
+
+    /** LES FAMILLES DE TEST, avant la première. */
+    ADMIN_FAMILLES_DE_TEST(
+        cleDuTitre = null,
+        cleDuTexte = "admin.simulation.none",
+        famille = FamilleDeVide.RIEN_A_METTRE_ENCORE,
+        fichier = "apps/android/app/src/main/kotlin/fr/overlearn/app/ui/admin/SimulationEcran.kt",
+    ),
+
+    /** LES BADGES D'UN ENFANT DE TEST qui n'en a gagné aucun. */
+    ADMIN_BADGES_DE_L_ENFANT(
+        cleDuTitre = null,
+        cleDuTexte = "admin.simulation.child.noBadge",
+        famille = FamilleDeVide.PAS_ENCORE_COMMENCE,
+        fichier = "apps/android/app/src/main/kotlin/fr/overlearn/app/ui/admin/VueDeLEnfantEcran.kt",
+    ),
     ;
 
     public companion object {

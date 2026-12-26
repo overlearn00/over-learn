@@ -8,6 +8,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
 
 /**
  * LE VOCABULAIRE DE L'ADMINISTRATION — port de `apps/web/lib/staff.ts`,
@@ -59,6 +60,10 @@ public enum class EntiteDeContenu(
     ELEMENT_D_AVATAR("avatar_item", "avatar_items", "key"),
     MEDIA("media", "media", porteSonAuteur = true),
     QUESTION_FREQUENTE("faq_item", "faq_items"),
+    FORMULE("plan", "plans"),
+
+    /** N'a ni statut ni suppression : seul son nom de table sert. */
+    TEXTE_LEGAL("legal_document", "legal_documents"),
     ;
 
     public companion object {
@@ -139,6 +144,9 @@ public data class LigneDeReglageDEquipe(
     public val liste: List<String>?
         get() = (valeur as? JsonArray)
             ?.map { (it as? JsonPrimitive)?.contentOrNull ?: return null }
+
+    public val nombre: Int?
+        get() = (valeur as? JsonPrimitive)?.takeIf { !it.isString }?.intOrNull
 }
 
 /** Le bouton d'une transition : son texte, et s'il retire quelque chose. */
@@ -251,15 +259,63 @@ public data class ActionDuJournal(
 
     /** La phrase de l'action. Sa clé est écrite par la base, comme sur le site. */
     public val cle: String get() = "admin.journal.action.$action"
+
+    /**
+     * Ce que l'action a changé — port de `detail`, page du journal. `null` : rien à
+     * ajouter. Le titre n'y est pas, il est déjà dans [sujet].
+     */
+    public val detail: DetailDuJournal?
+        get() {
+            val lus = details as? JsonObject ?: return null
+            return when {
+                "from" in lus && "to" in lus -> DetailDuJournal.Phrase(
+                    "admin.journal.change",
+                    mapOf("from" to lus["from"].enTexte(), "to" to lus["to"].enTexte()),
+                )
+                "role" in lus -> DetailDuJournal.Valeur(lus["role"].enTexte())
+                "version" in lus -> DetailDuJournal.Valeur(lus["version"].enTexte())
+                "revision" in lus -> DetailDuJournal.Phrase(
+                    "admin.journal.revision",
+                    mapOf("n" to ((lus["revision"] as? JsonPrimitive)?.intOrNull ?: 0)),
+                )
+                else -> null
+            }
+        }
+
+    public companion object {
+        /** Une action que cette version ne connaît pas : jamais sa clé brute. */
+        public const val CLE_INCONNUE: String = "admin.journal.action.unknown"
+
+        /** Les plus récentes d'abord. */
+        public fun liste(plafond: Int): RequeteDeListe = RequeteDeListe(
+            table = "admin_audit_log",
+            colonnes = listOf(
+                "id", "actor_id", "action", "entity_type", "entity_id", "details", "occurred_at",
+            ),
+            ordre = "occurred_at",
+            plafond = plafond,
+        )
+    }
 }
 
-/** Un membre de l'équipe (`staff_list()`), réduit à ce que ce lot affiche. */
+public sealed interface DetailDuJournal {
+    public data class Phrase(val cle: String, val variables: Map<String, Any>) : DetailDuJournal
+    public data class Valeur(val texte: String) : DetailDuJournal
+}
+
+/** Un membre de l'équipe (`staff_list()`). */
 @Serializable
 public data class MembreDEquipe(
     @SerialName("user_id") val id: String,
     @SerialName("email") val adresse: String? = null,
     val role: String,
-)
+    @SerialName("since") val depuis: String? = null,
+) {
+    /** Un membre dont l'adresse n'est plus lisible garde un nom. */
+    public val nom: String get() = adresse ?: id
+
+    public val cleDuRole: String get() = "admin.role.$role"
+}
 
 /** Tout ce que montre le tableau de bord. `null` : n'a pas été répondu. */
 public data class TableauDeBord(

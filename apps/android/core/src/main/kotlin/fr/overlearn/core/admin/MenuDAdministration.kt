@@ -42,8 +42,6 @@ public enum class EntreeDAdministration(
     SECURITE("admin.nav.security", RoleDEquipe.entries.toSet()),
     ;
 
-    public val estDisponible: Boolean get() = this in DISPONIBLES
-
     public fun estVisiblePour(role: RoleDEquipe): Boolean = role in roles
 
     /** Le contenu que cette entrée liste et modifie (lot A2). */
@@ -63,37 +61,27 @@ public enum class EntreeDAdministration(
     public val estUneReference: Boolean
         get() = referentiel != null || this == LIBELLES || this == SITE
 
-    /** Une entrée qui montre son écran depuis le début à chaque ouverture (lots A3, A4). */
+    /** Les sept entrées du lot A5 : le suivi et le système. */
+    public val estUnSuivi: Boolean
+        get() = when (this) {
+            FAMILLES, JOURNAL, SIMULATION, REGLAGES, FORMULES, TEXTES_LEGAUX, EQUIPE -> true
+            else -> false
+        }
+
+    /** Une entrée qui montre son écran depuis le début à chaque ouverture (lots A3 à A5). */
     public val repartDuDebut: Boolean
-        get() = estUneReference || this == MEDIAS || this == IMPORT
+        get() = estUneReference || estUnSuivi || this == MEDIAS || this == IMPORT
 
     public companion object {
         /**
-         * LA SEULE LISTE À TOUCHER QUAND UN LOT LIVRE UN ÉCRAN.
+         * L'ÉCRAN D'ARRIVÉE : la première entrée visible.
          *
-         * Une entrée absente d'ici s'affiche avec « Pas encore dans
-         * l'application » et ne se touche pas. L'y ajouter, avec son écran dans
-         * `AdministrationEcran`, suffit : le menu et les raccourcis du tableau
-         * de bord suivent tous les deux.
-         */
-        public val DISPONIBLES: Set<EntreeDAdministration> by lazy {
-            setOf(
-                ACCUEIL, EXERCICES, TEXTES, LECONS, MEDIAS, IMPORT, SITE, QUESTIONS,
-                MATIERES, NIVEAUX, THEMES, LIBELLES, BADGES, AVATAR, SECURITE,
-            )
-        }
-
-        /**
-         * L'ÉCRAN D'ARRIVÉE : la première entrée visible ET construite.
-         *
-         * Le tableau de bord est réservé à l'administrateur et à l'éditeur. Un
-         * compte d'assistance ou de tutorat arrive donc, dans ce lot, sur la
-         * sécurité. La règle le mènera aux familles le jour où cette entrée sera
-         * disponible, sans toucher à ce code.
+         * Le tableau de bord est réservé à l'administrateur et à l'éditeur. Un compte
+         * d'assistance arrive donc sur les familles, et un compte de tutorat sur la
+         * sécurité.
          */
         public fun arrivee(role: RoleDEquipe): EntreeDAdministration =
-            GroupeDuMenu.pour(role).flatMap { it.entrees }.firstOrNull { it.estDisponible }
-                ?: SECURITE
+            GroupeDuMenu.pour(role).flatMap { it.entrees }.firstOrNull() ?: SECURITE
     }
 }
 

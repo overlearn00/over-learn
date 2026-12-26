@@ -39,7 +39,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import fr.overlearn.app.R
 import fr.overlearn.app.i18n.texte
-import fr.overlearn.app.ui.composants.CadreDEcran
 import fr.overlearn.app.ui.composants.LienSecondaire
 import fr.overlearn.app.ui.theme.LocalPalette
 import fr.overlearn.core.admin.EntiteDeContenu
@@ -74,9 +73,9 @@ internal fun AdministrationEcran(
     onDemande: (DemandeDeContenu) -> Unit,
     /** Leurs écrans, et le geste qui ouvre une autre entrée du menu. */
     contenus: @Composable (EntiteDeContenu, (EntreeDAdministration) -> Unit) -> Unit,
-    /** Une entrée des lots A3 et A4 s'ouvre : elle montre son écran depuis le début. */
+    /** Une entrée des lots A3 à A5 s'ouvre : elle montre son écran depuis le début. */
     onReference: (EntreeDAdministration) -> Unit,
-    /** Listes de référence, textes d'interface et site (A3), images et import (A4). */
+    /** Listes de référence, textes d'interface et site (A3), images et import (A4), suivi (A5). */
     references: @Composable (EntreeDAdministration, (EntreeDAdministration) -> Unit) -> Unit,
 ) {
     val arrivee = EntreeDAdministration.arrivee(role)
@@ -84,10 +83,10 @@ internal fun AdministrationEcran(
     var menuOuvert by rememberSaveable { mutableStateOf(false) }
     // Un rôle peut changer entre deux relectures : un écran qui n'est plus à lui
     // se referme.
-    val entree = choisie.takeIf { it.estDisponible && it.estVisiblePour(role) } ?: arrivee
+    val entree = choisie.takeIf { it.estVisiblePour(role) } ?: arrivee
 
     fun ouvrir(suivante: EntreeDAdministration, demande: DemandeDeContenu? = null) {
-        if (!suivante.estDisponible || !suivante.estVisiblePour(role)) return
+        if (!suivante.estVisiblePour(role)) return
         if (suivante != entree) onChangementDEcran()
         // Le menu mène à la liste, même depuis une fiche ouverte ; le tableau de
         // bord peut demander une création ou un statut.
@@ -114,8 +113,6 @@ internal fun AdministrationEcran(
         )
     }
 
-    // CE QU'UN LOT SUIVANT AJOUTE : un cas ici, et son entrée dans
-    // `EntreeDAdministration.DISPONIBLES`.
     val ecran: @Composable () -> Unit = {
         when (entree) {
             EntreeDAdministration.ACCUEIL -> TableauDeBordEcran(
@@ -144,14 +141,10 @@ internal fun AdministrationEcran(
 
             else -> {
                 val contenu = entree.contenu
-                when {
-                    contenu != null -> contenus(contenu) { ouvrir(it) }
-                    entree.repartDuDebut -> references(entree) { ouvrir(it) }
-                    else -> CadreDEcran(
-                        titre = texte(entree.cle),
-                        etiquette = EtiquettesAdmin.entree(entree),
-                        intro = texte("admin.nav.notYet"),
-                    ) {}
+                if (contenu != null) {
+                    contenus(contenu) { ouvrir(it) }
+                } else {
+                    references(entree) { ouvrir(it) }
                 }
             }
         }
@@ -250,7 +243,6 @@ private fun LigneDuMenu(
     onOuvrir: (EntreeDAdministration) -> Unit,
 ) {
     val palette = LocalPalette.current
-    val encre = if (entree.estDisponible) palette.textPrimary else palette.textMuted
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(OverLearnSpace.inlineSm),
@@ -259,17 +251,10 @@ private fun LigneDuMenu(
             .heightIn(min = OverLearnSize.control)
             .clip(RoundedCornerShape(OverLearnShape.radiusControl))
             .background(if (choisie) palette.surfaceSunken else Color.Transparent)
-            .then(
-                // Pas encore là : du texte, rien à toucher (voir `LienDEntree`).
-                if (entree.estDisponible) {
-                    Modifier.selectable(
-                        selected = choisie,
-                        role = Role.Tab,
-                        onClick = { onOuvrir(entree) },
-                    )
-                } else {
-                    Modifier.semantics(mergeDescendants = true) {}
-                },
+            .selectable(
+                selected = choisie,
+                role = Role.Tab,
+                onClick = { onOuvrir(entree) },
             )
             .testTag(EtiquettesAdmin.entree(entree))
             .padding(horizontal = OverLearnSpace.inlineSm),
@@ -277,13 +262,14 @@ private fun LigneDuMenu(
         Icon(
             painter = painterResource(dessinDe(entree)),
             contentDescription = null,
-            tint = encre,
+            tint = palette.textPrimary,
             modifier = Modifier.size(OverLearnSize.icon),
         )
-        Column {
-            Text(texte(entree.cle), style = MaterialTheme.typography.bodyLarge, color = encre)
-            if (!entree.estDisponible) PasEncore()
-        }
+        Text(
+            text = texte(entree.cle),
+            style = MaterialTheme.typography.bodyLarge,
+            color = palette.textPrimary,
+        )
     }
 }
 

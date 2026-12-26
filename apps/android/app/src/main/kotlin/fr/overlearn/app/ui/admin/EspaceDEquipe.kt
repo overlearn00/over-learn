@@ -36,6 +36,8 @@ internal fun EspaceDEquipe(
     cleDErreur: String?,
     onRelire: () -> Unit,
     onFamille: () -> Unit,
+    /** La personne a retiré son propre rôle : elle quitte l'administration aussitôt. */
+    onRoleRetire: () -> Unit,
     onSeDeconnecter: () -> Unit,
 ) {
     val modele: EquipeViewModel = viewModel(
@@ -100,6 +102,7 @@ internal fun EspaceDEquipe(
             key = "vignettes-$visite",
             factory = fabriqueDeModele { VignettesViewModel(stockage) },
         )
+        val suivi = modelesDeSuivi(conteneur, passerelle, visite, compte.langueDuCompte)
         CompositionLocalProvider(LocalVignettes provides vignettes) {
             AdministrationEcran(
                 role = role,
@@ -108,7 +111,10 @@ internal fun EspaceDEquipe(
                 langue = compte.langueDuCompte,
                 fuseau = compte.timezone,
                 onChargerLeTableau = { modele.chargerLeTableau(role) },
-                onChangementDEcran = { modele.annoncer(null) },
+                onChangementDEcran = {
+                    modele.annoncer(null)
+                    suivi.oublier()
+                },
                 gestesDuSecondFacteur = { retourALAccueil ->
                     GestesDuSecondFacteur(
                         charger = modele::chargerLeSecondFacteur,
@@ -145,6 +151,7 @@ internal fun EspaceDEquipe(
                     val referentiel = entree.referentiel
                     when {
                         referentiel != null -> referentiels.arriver(referentiel)
+                        entree.estUnSuivi -> suivi.arriver(entree)
                         entree == EntreeDAdministration.MEDIAS -> medias.arriver()
                         entree == EntreeDAdministration.IMPORT -> imports.arriver()
                         else -> site.arriver(entree)
@@ -159,6 +166,16 @@ internal fun EspaceDEquipe(
                             role = role,
                             langue = compte.langueDuCompte,
                             gestes = gestesDeReferentiel,
+                        )
+
+                        entree.estUnSuivi -> SuiviEcrans(
+                            entree = entree,
+                            modeles = suivi,
+                            langue = compte.langueDuCompte,
+                            fuseau = compte.timezone,
+                            avecSite = conteneur.passerelleDuSite != null,
+                            onEntree = versLEntree,
+                            onRoleRetire = onRoleRetire,
                         )
 
                         entree == EntreeDAdministration.MEDIAS -> MediasEcran(

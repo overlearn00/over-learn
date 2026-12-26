@@ -188,18 +188,8 @@ public suspend fun PasserelleEquipe.lignesDeCouverture(
     ),
 )
 
-public suspend fun PasserelleEquipe.journal(plafond: Int): List<ActionDuJournal> = decoder(
-    lignes(
-        RequeteDeListe(
-            table = "admin_audit_log",
-            colonnes = listOf(
-                "id", "actor_id", "action", "entity_type", "entity_id", "details", "occurred_at",
-            ),
-            ordre = "occurred_at",
-            plafond = plafond,
-        ),
-    ),
-)
+public suspend fun PasserelleEquipe.journal(plafond: Int): List<ActionDuJournal> =
+    decoder(lignes(ActionDuJournal.liste(plafond)))
 
 public suspend fun PasserelleEquipe.equipe(): List<MembreDEquipe> =
     decoder(appeler("staff_list", JsonObject(emptyMap())))
