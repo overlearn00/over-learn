@@ -8,8 +8,16 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { SupabaseClient } from '@over-learn/db';
 import type Stripe from 'stripe';
-import { adminEntry, alignPlan, parseInvitation, parsePlan, parseTestFamily } from './admin-entry';
-import { alignPlanWithStripe } from './plan-stripe';
+import {
+  adminEntry,
+  alignPlan,
+  parseInvitation,
+  parsePlan,
+  parseTestFamily,
+  planStates,
+} from './admin-entry';
+import { findFamily } from './pilotage';
+import { alignPlanWithStripe, readPlanStates } from './plan-stripe';
 import { inviteStaff } from './staff-invitation';
 import { createTestFamily } from './test-family';
 
@@ -458,4 +466,139 @@ test('ne pas avoir aligné est un refus pour l’application', async () => {
     await alignPlanWithStripe(client, 'x', fakeStripe().client),
     'admin.plans.stripe.skipped',
   );
+});
+
+// ---------------------------------------------------------- état des formules
+/** Une session qui sait aussi lire `plans`, et note qu'on l'a lue. */
+function planReader(calls: string[], answer: Answer, rpc: Record<string, Answer> = {}) {
+  const ordered = { order: () => ({ order: async () => answer }) };
+  return {
+    ...session(calls, { rpc }),
+    from: (name: string) => {
+      calls.push(name);
+      return { select: () => ordered };
+    },
+  } as unknown as SupabaseClient;
+}
+
+/** Un Stripe où l'on ne peut QUE lire : toute écriture ferait échouer l'épreuve. */
+function readOnlyStripe(calls: string[], prices: Record<string, object | Error>) {
+  return () => {
+    calls.push('stripeKey');
+    return {
+      prices: {
+        list: async ({ lookup_keys: [key] }: { lookup_keys: [string] }) => {
+          const price = prices[key];
+          if (price instanceof Error) throw price;
+          return { data: price ? [price] : [] };
+        },
+      },
+    } as unknown as Stripe;
+  };
+}
+
+const MONTHLY = { currency: 'eur', recurring: { interval: 'month', interval_count: 1 } };
+const ROWS = [
+  { ...PLAN, code: 'juste', stripe_lookup_key: 'juste', stripe_price_id: 'price_1' },
+  { ...PLAN, code: 'autre-montant', stripe_lookup_key: 'autre', stripe_price_id: 'price_2' },
+  { ...PLAN, code: 'sans-prix', stripe_lookup_key: 'absent' },
+  { ...PLAN, code: 'en-panne', stripe_lookup_key: 'panne', stripe_price_id: 'price_3' },
+  { ...PLAN, code: 'sans-montant', amount_cents: null },
+  { ...PLAN, code: 'sans-cle', stripe_lookup_key: null },
+];
+const PRICES = {
+  juste: { id: 'price_1', unit_amount: 990, ...MONTHLY },
+  autre: { id: 'price_2', unit_amount: 1290, ...MONTHLY },
+  panne: new Error('Stripe ne répond pas'),
+};
+
+function statesEntry(calls: string[], client: SupabaseClient) {
+  return adminEntry(
+    () => ({}),
+    (admin) =>
+      planStates(
+        admin,
+        () => true,
+        (plans) => readPlanStates(plans, readOnlyStripe(calls, PRICES)),
+      ),
+    () => client,
+  );
+}
+
+test('l’état des formules : les états et rien d’autre, le doute n’est jamais « synchronisé »', async () => {
+  const calls: string[] = [];
+  const response = await statesEntry(calls, planReader(calls, ok(ROWS)))(post({}));
+  assert.deepEqual(await read(response), [
+    200,
+    {
+      stripe: true,
+      plans: {
+        juste: 'synced',
+        'autre-montant': 'unsynced',
+        'sans-prix': 'unsynced',
+        'en-panne': 'unsynced',
+        'sans-montant': null,
+        'sans-cle': null,
+      },
+    },
+  ]);
+  assert.deepEqual(calls, ['getUser', 'is_staff', 'plans', 'stripeKey']);
+});
+
+test('l’état des formules : ni la base ni Stripe ne sont lus pour un non-administrateur', async () => {
+  const calls: string[] = [];
+  const client = planReader(calls, ok(ROWS), { is_staff: ok(false) });
+  assert.deepEqual(await read(await statesEntry(calls, client)(post({}))), [
+    403,
+    { error: 'error.OL032' },
+  ]);
+  assert.deepEqual(calls, ['getUser', 'is_staff']);
+});
+
+test('l’état des formules : une lecture ratée n’est pas « aucune formule »', async () => {
+  const calls: string[] = [];
+  const client = planReader(calls, ko({ code: '57014' }));
+  assert.deepEqual(await read(await statesEntry(calls, client)(post({}))), [
+    502,
+    { error: 'error.generic' },
+  ]);
+  assert.equal(calls.includes('stripeKey'), false);
+});
+
+test('sans Stripe, seule une formule sans prix enregistré est « non synchronisée »', async () => {
+  const answer = await planStates(
+    planReader([], ok(ROWS)),
+    () => false,
+    (plans) => readPlanStates(plans, () => null),
+  );
+  assert.deepEqual(answer, {
+    data: {
+      stripe: false,
+      plans: {
+        juste: null,
+        'autre-montant': null,
+        'sans-prix': 'unsynced',
+        'en-panne': null,
+        'sans-montant': null,
+        'sans-cle': null,
+      },
+    },
+  });
+});
+
+// ------------------------------------------------------- recherche de famille
+test('une recherche de famille ratée n’est pas « aucun compte »', async () => {
+  const search = (find_family: Answer) =>
+    findFamily(session([], { rpc: { find_family } }), 'parent@exemple.test');
+
+  assert.deepEqual(await search(ok(null)), { family: null, errorKey: null });
+  for (const [code, errorKey] of [
+    ['57014', 'error.generic'],
+    ['OL032', 'error.OL032'],
+  ] as const) {
+    assert.deepEqual(await search(ko({ code })), { family: null, errorKey });
+  }
+  const found = await search(ok({ parent_id: 'p1', subscription_status: 'none', children: null }));
+  assert.equal(found.family?.parentId, 'p1');
+  assert.deepEqual([found.family?.children, found.errorKey], [[], null]);
 });

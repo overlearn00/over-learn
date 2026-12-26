@@ -105,7 +105,9 @@ dans une traduction serait écartée sans un mot.
 
 Pour le lot A5. Le pourquoi est dans
 l'[ADR 0093](adr/0093-trois-gestes-de-l-administration-native-passent-par-le-site.md).
-Tout le reste de A5 va droit à la base et n'a pas de point d'entrée.
+Un quatrième point d'entrée **lit** l'état des formules chez Stripe ; il est décrit à la
+fin de cette section. Tout le reste de A5 va droit à la base et n'a pas de point
+d'entrée.
 
 **L'adresse du site est déjà dans les applications** : `OverlearnConfig.siteURL` sur
 iOS (`OVERLEARN_SITE_URL`, dans `Overlearn.xcconfig`), `Environnement.urlDuSite` sur
@@ -154,6 +156,34 @@ La réponse est `{"ok": "<clé>"}` ou `{"error": "<clé>"}`. La clé se cherche 
   résultat : un rôle, un prix. Pour une famille, le second répond `emailTaken`.
 - Ne jamais écrire dans un journal, ni garder après l'appel : le mot de passe, le code
   parental, le jeton, l'adresse.
+
+### Lire l'état des formules chez Stripe
+
+`POST /api/admin/formules-etat`, corps `{}`, mêmes en-têtes. Il ne change rien. Il rend
+des **données** et non une phrase :
+
+```json
+{
+  "stripe": true,
+  "plans": { "famille-mois": "synced", "famille-an": "unsynced", "decouverte": null }
+}
+```
+
+- `stripe` : Stripe est-il configuré sur le site ? À `false`, montrer
+  `admin.plans.stripe.off` et cacher « resynchroniser ».
+- `plans` : une entrée par formule, par son **code**.
+  - `synced` : le prix actif chez Stripe est celui de la formule. Pastille
+    `admin.plans.state.synced`.
+  - `unsynced` : son paiement est refusé, ou Stripe n'a pas répondu pour elle. Pastille
+    `admin.plans.state.unsynced`, et « resynchroniser » si `stripe` est vrai.
+  - `null` : rien à comparer (ni montant ni clé, ou Stripe absent). **Aucune pastille.**
+- Une formule absente de la réponse, ou une valeur inconnue : l'état n'est pas connu, et
+  l'écran le dit. Ne jamais supposer `synced`.
+- Un refus garde la forme `{"error": "<clé>"}` : `error.OL004` (401), `error.OL032`
+  (403), `error.generic` (400, 502). La liste des formules, lue droit en base, reste
+  affichée.
+- Demander l'état à l'ouverture et après un enregistrement ou un alignement, pas en
+  boucle : chaque appel interroge Stripe une fois par formule.
 
 ## Suivi et système : ce que le lot A5 tient
 

@@ -1,5 +1,6 @@
 import type { Json, SupabaseClient } from '@over-learn/db';
 import type { ContentStatus } from '@/lib/admin';
+import { rpcErrorKey } from '@/lib/errors';
 
 /**
  * LECTURES DE PILOTAGE (phase 3b) : textes d'interface, réglages, badges,
@@ -430,13 +431,17 @@ export interface FamilyRecord {
  * par erreur.
  *
  * Chaque consultation est inscrite au journal, côté base.
+ *
+ * « Aucun compte » et « la lecture a échoué » sont deux réponses. Les confondre
+ * faisait dire à une famille qu'elle n'avait pas de compte pendant une panne.
  */
 export async function findFamily(
   client: SupabaseClient,
   email: string,
-): Promise<FamilyRecord | null> {
-  const { data } = await client.rpc('find_family', { p_email: email });
-  if (!data) return null;
+): Promise<{ family: FamilyRecord | null; errorKey: string | null }> {
+  const { data, error } = await client.rpc('find_family', { p_email: email });
+  if (error) return { family: null, errorKey: rpcErrorKey(error) };
+  if (!data) return { family: null, errorKey: null };
 
   const row = data as {
     parent_id: string;
@@ -450,13 +455,16 @@ export async function findFamily(
   };
 
   return {
-    parentId: row.parent_id,
-    displayName: row.display_name,
-    locale: row.locale,
-    isTestAccount: row.is_test_account,
-    createdAt: row.created_at,
-    consentIsCurrent: row.consent_is_current,
-    subscriptionStatus: row.subscription_status,
-    children: row.children ?? [],
+    family: {
+      parentId: row.parent_id,
+      displayName: row.display_name,
+      locale: row.locale,
+      isTestAccount: row.is_test_account,
+      createdAt: row.created_at,
+      consentIsCurrent: row.consent_is_current,
+      subscriptionStatus: row.subscription_status,
+      children: row.children ?? [],
+    },
+    errorKey: null,
   };
 }
