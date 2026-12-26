@@ -129,10 +129,10 @@ public enum ContentSlug {
         slug.matches("[a-z0-9]+(?:-[a-z0-9]+)*")
     }
 
-    static func read(_ form: StaffForm) throws -> String {
-        let slug = form.trimmed("slug")
+    static func read(_ form: StaffForm, field: String = "slug") throws -> String {
+        let slug = form.trimmed(field)
         guard isValid(slug) else {
-            throw ContentRefusal("admin.error.slug", ["slug": "admin.error.slug"])
+            throw ContentRefusal("admin.error.slug", [field: "admin.error.slug"])
         }
         return slug
     }
@@ -148,17 +148,37 @@ private func filing(_ form: StaffForm) -> ContentPatch {
     return patch
 }
 
-private func localisedJSON(_ text: LocalisedText) -> StaffJSON {
+func localisedJSON(_ text: LocalisedText) -> StaffJSON {
     .object(text.mapValues { .text($0) })
 }
 
 // ----------------------------------------------------------------- les exercices
 
 public enum ExerciseForm {
-    /// Quatre propositions au plus. Leur identifiant est leur POSITION.
-    public static let choiceIDs = ["a", "b", "c", "d"]
+    /// Six propositions au plus. Leur identifiant est leur POSITION.
+    public static let choiceIDs = ["a", "b", "c", "d", "e", "f"]
+    /// Un nouvel exercice en montre quatre.
+    static let minSlots = 4
 
     public static func choiceField(_ slot: Int) -> String { "choice_\(slot)" }
+
+    /**
+     Les champs à montrer. En français, autant que de propositions enregistrées,
+     quatre au moins et six au plus : à quatre fixes, la cinquième d'un exercice
+     importé disparaissait au premier enregistrement. Dans une traduction,
+     exactement celles du français.
+     */
+    static func slots(
+        _ form: StaffForm, language: EditLanguage, saved: [String: ExerciseBody]
+    ) -> Range<Int> {
+        let count = min(
+            saved[EditLanguage.fr.rawValue]?.choices.count ?? 0, choiceIDs.count)
+        guard language.isRequired else { return 0..<count }
+        // Une proposition tapée reste montrée, même si le français enregistré en a
+        // perdu entre-temps : elle partirait sans être vue.
+        let typed = (labels(form).lastIndex { !$0.isEmpty } ?? -1) + 1
+        return 0..<max(count, typed, minSlots)
+    }
 
     public static func blank(subject: String, level: String) -> StaffForm {
         StaffForm([
@@ -186,7 +206,7 @@ public enum ExerciseForm {
             }
         }
         if language.isRequired {
-            // Réponse illisible, ou hors des quatre champs : RIEN n'est coché, et
+            // Réponse illisible, ou hors des champs : RIEN n'est coché, et
             // l'enregistrement la demande. Cocher la première changerait la bonne
             // réponse sans que personne l'ait décidé.
             let slot = french?.choices.firstIndex { $0.id == answer }
@@ -276,8 +296,11 @@ public enum ExerciseForm {
         let kept = compact(labels(french))
         let typed = choiceIDs.indices.map { translation[choiceField($0)] }
         for rank in choiceIDs.indices {
-            translation[choiceField(rank)] =
-                kept.indices.contains(rank) ? typed[kept[rank].slot] : ""
+            if kept.indices.contains(rank) {
+                translation[choiceField(rank)] = typed[kept[rank].slot]
+            } else {
+                translation.remove(choiceField(rank))
+            }
         }
     }
 
@@ -446,9 +469,8 @@ public enum LessonForm {
         return StaffForm(values)
     }
 
-    /// Les sections qui partiront : titre ET contenu. Une section à moitié
-    /// remplie n'est pas une section, comme sur le site ; un trou au milieu
-    /// n'emporte pas les suivantes.
+    /// Les sections qui partiront : titre ET contenu. Un trou au milieu n'emporte
+    /// pas les suivantes.
     static func sections(_ form: StaffForm) -> [LessonSection] {
         (1...maxSections).compactMap { number in
             let heading = form.trimmed(headingField(number))
@@ -486,6 +508,23 @@ public enum LessonForm {
         .object(content.mapValues(\.json))
     }
 
+    /**
+     UNE SECTION À MOITIÉ REMPLIE EST REFUSÉE, dans toutes les langues.
+
+     Laissée de côté sans rien dire, elle faisait perdre un texte tapé. Vide des
+     deux côtés, elle reste ignorée, même avec une nature choisie.
+     */
+    private static func requireWholeSections(_ form: StaffForm) throws {
+        var missing: [String: String] = [:]
+        for number in 1...maxSections {
+            let (heading, body) = (headingField(number), bodyField(number))
+            let isUntitled = form.trimmed(heading).isEmpty
+            guard isUntitled != form.trimmed(body).isEmpty else { continue }
+            missing[isUntitled ? heading : body] = "common.required"
+        }
+        if !missing.isEmpty { throw ContentRefusal("common.required", missing) }
+    }
+
     private static func requireFrench(_ form: StaffForm) throws {
         guard !form.trimmed("heading").isEmpty, !form.trimmed("summary").isEmpty,
             !sections(form).isEmpty
@@ -498,6 +537,7 @@ public enum LessonForm {
 
     public static func create(_ form: StaffForm) throws -> ContentPatch {
         let slug = try ContentSlug.read(form)
+        try requireWholeSections(form)
         try requireFrench(form)
         return [
             "slug": .text(slug),
@@ -514,6 +554,7 @@ public enum LessonForm {
         _ form: StaffForm, language: EditLanguage, current: AdminLesson, timeZone: String
     ) throws -> ContentPatch {
         var patch = try PublishAt.patch(form, timeZone: timeZone)
+        try requireWholeSections(form)
         if language.isRequired { try requireFrench(form) }
         patch["title"] = localisedJSON(
             LocalisedEdit.write(current.title, language, form["heading"]))

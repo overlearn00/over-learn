@@ -48,14 +48,18 @@ public final class StaffStore {
     /// vérifié »). Il part avec le premier changement d'écran.
     public private(set) var noticeKey: String?
 
+    /// Le site public, ou `nil` quand cette construction ne le connaît pas.
+    public let siteURL: URL?
+
     public init(
-        gateway: any StaffGateway, auth: any AuthGateway,
+        gateway: any StaffGateway, auth: any AuthGateway, siteURL: URL? = nil,
         illustration: @escaping @Sendable (String) async throws -> Data = { _ in
             throw OverlearnRequestFailure(errorKey: "error.notFound")
         }
     ) {
         self.gateway = gateway
         self.illustration = illustration
+        self.siteURL = siteURL
         self.secondFactor = SecondFactorStore(gateway: auth)
     }
 
@@ -64,8 +68,8 @@ public final class StaffStore {
     // -------------------------------------------------- les saisies en attente
 
     private struct DraftKey: Hashable {
-        let entity: ContentEntity
-        /// `nil` : un contenu qui n'existe pas encore.
+        let table: String
+        /// `nil` : une ligne qui n'existe pas encore.
         let id: String?
         let language: EditLanguage
     }
@@ -75,23 +79,25 @@ public final class StaffStore {
     /// écrit sur le téléphone. Aucun écran ne s'affiche d'après ces valeurs.
     @ObservationIgnored private var drafts: [DraftKey: StaffForm] = [:]
 
-    func draft(_ entity: ContentEntity, id: String?, _ language: EditLanguage) -> StaffForm? {
-        drafts[DraftKey(entity: entity, id: id, language: language)]
+    /// `language` reste au français pour un formulaire qui n'en a qu'une, ou qui les
+    /// montre toutes ensemble.
+    func draft(_ table: String, id: String?, _ language: EditLanguage = .fr) -> StaffForm? {
+        drafts[DraftKey(table: table, id: id, language: language)]
     }
 
     /// Garde une saisie, ou l'oublie quand elle n'a plus rien à enregistrer.
     func keep(
-        _ form: StaffForm?, _ entity: ContentEntity, id: String?, _ language: EditLanguage
+        _ form: StaffForm?, _ table: String, id: String?, _ language: EditLanguage = .fr
     ) {
         var form = form
         // Le reproche d'une visite passée n'a plus rien à dire à la suivante.
         form?.clearMessage()
-        drafts[DraftKey(entity: entity, id: id, language: language)] =
+        drafts[DraftKey(table: table, id: id, language: language)] =
             form?.isDirty == true ? form : nil
     }
 
-    func forgetDrafts(_ entity: ContentEntity, id: String?) {
-        drafts = drafts.filter { $0.key.entity != entity || $0.key.id != id }
+    func forgetDrafts(_ table: String, id: String?) {
+        drafts = drafts.filter { $0.key.table != table || $0.key.id != id }
     }
 
     /// À la déconnexion : le compte suivant n'a pas à lire ces textes.

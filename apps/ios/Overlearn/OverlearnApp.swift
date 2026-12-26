@@ -75,6 +75,7 @@ final class Composition {
     /// La passerelle de l'administration. Elle porte le jeton du compte connecté,
     /// comme les deux autres : aucune clé de service n'entre dans l'application.
     private let staff: (any StaffGateway)?
+    private let siteURL: URL?
     private let flags: DeviceFlags
     /**
      CE QUI SE PASSE APRÈS LA RELECTURE DU TROUSSEAU, et presque toujours rien.
@@ -107,6 +108,7 @@ final class Composition {
                 self.parent = parent
                 self.child = TestBackend.child
                 self.staff = TestBackend.staff
+                self.siteURL = URL(string: "https://site.exemple.test")
                 self.site = PublicStore(gateway: TestBackend.site)
                 // Trousseau remplacé par de la mémoire : une suite ne doit pas
                 // laisser de traces sur le poste, et deux exécutions
@@ -131,6 +133,7 @@ final class Composition {
             self.parent = SupabaseParentGateway(config: config, tokens: auth)
             self.child = SupabaseChildGateway(config: config, tokens: auth)
             self.staff = SupabaseStaffGateway(config: config, tokens: auth)
+            self.siteURL = config.siteURL
             self.site = PublicStore(gateway: SupabasePublicGateway(config: config))
             self.flags = DeviceFlags()
             #if DEBUG
@@ -147,6 +150,7 @@ final class Composition {
             self.parent = nil
             self.child = nil
             self.staff = nil
+            self.siteURL = nil
             self.site = PublicStore(gateway: NoPublicGateway())
             self.flags = DeviceFlags()
             // Sans configuration, il n'y a pas d'hôte à comparer, donc aucune
@@ -204,8 +208,8 @@ final class Composition {
     /// Le modèle de l'administration, fabriqué à chaque visite et jeté avec elle.
     func makeStaffStore() -> StaffStore? {
         guard let staff, let auth else { return nil }
-        guard let child else { return StaffStore(gateway: staff, auth: auth) }
-        return StaffStore(gateway: staff, auth: auth) { path in
+        guard let child else { return StaffStore(gateway: staff, auth: auth, siteURL: siteURL) }
+        return StaffStore(gateway: staff, auth: auth, siteURL: siteURL) { path in
             try await child.illustrationBytes(path: path)
         }
     }

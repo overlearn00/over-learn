@@ -45,6 +45,12 @@ public struct StaffForm: Sendable, Equatable {
         values.filter { !$0.value.isEmpty } != saved.filter { !$0.value.isEmpty }
     }
 
+    /// Retire un champ que l'écran ne montre plus.
+    mutating func remove(_ field: String) {
+        values[field] = nil
+        fieldErrors[field] = nil
+    }
+
     public mutating func refuse(_ messageKey: String, fields: [String: String] = [:]) {
         self.messageKey = messageKey
         fieldErrors = fields

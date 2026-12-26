@@ -109,7 +109,8 @@ struct ExerciseFormTests {
 
         var typed = exerciseForm(["One", "Two", "Three"], correct: "a")
         ExerciseForm.realign(&typed, after: exerciseForm(["Un", "", "Trois"], correct: "a"))
-        #expect(ExerciseForm.labels(typed) == ["One", "Three", "", ""])
+        #expect(ExerciseForm.labels(typed) == ["One", "Three", "", "", "", ""])
+        #expect(typed.values["choice_2"] == nil)
     }
 
     @Test("une traduction garde les identifiants français, même anciens")
@@ -144,6 +145,41 @@ struct ExerciseFormTests {
             #expect((patch["type"] != nil) == editable)
             #expect(patch["subject_code"] == .text("francais"))
         }
+    }
+
+    @Test("un exercice à six propositions les montre et les garde toutes")
+    func six() throws {
+        let labels = ExerciseForm.choiceIDs.map { ($0, "Choix \($0)") }
+        let current = [
+            "fr": body("Q", labels), "en": body("Q", labels.map { ($0.0, "Choice \($0.0)") }),
+        ]
+        let choices = labels.map { "{\"id\":\"\($0.0)\",\"label\":\"\($0.1)\"}" }
+            .joined(separator: ",")
+        let item: AdminExercise = try decode(
+            exercise(
+                "{\"fr\":{\"prompt\":\"Q\",\"explanation\":\"Parce que.\",\"choices\":[\(choices)]}}"))
+        let form = ExerciseForm.edit(item, answer: "f", language: .fr, timeZone: paris)
+        #expect(ExerciseForm.slots(form, language: .fr, saved: current) == 0..<6)
+        let patch = try ExerciseForm.update(
+            form, language: .fr, current: current, typeIsEditable: false, timeZone: paris)
+        #expect(patch["correct_choice_id"] == .text("f"))
+        #expect(patch["content"] == .object(current.mapValues { $0.json }))
+    }
+
+    @Test("quatre champs au moins en français, ceux du français dans une traduction")
+    func slots() {
+        func count(_ saved: Int, _ language: EditLanguage, _ form: StaffForm = StaffForm())
+            -> Int
+        {
+            let choices = ExerciseForm.choiceIDs.prefix(saved).map { ($0, "Choix") }
+            return ExerciseForm.slots(
+                form, language: language, saved: ["fr": body("Q", choices)]
+            ).count
+        }
+        #expect([0, 3, 5, 6].map { count($0, .fr) } == [4, 4, 5, 6])
+        #expect([0, 3, 5, 6].map { count($0, .en) } == [0, 3, 5, 6])
+        // Le français enregistré a perdu une proposition pendant la saisie.
+        #expect(count(4, .fr, StaffForm(["choice_4": "Tapée"])) == 5)
     }
 
     @Test("le formulaire coche la POSITION de la bonne réponse enregistrée")
@@ -264,12 +300,42 @@ struct ReadingFormTests {
             ])
     }
 
-    @Test("une section à moitié remplie n'est pas une section")
-    func half() {
+    @Test("une section à moitié remplie est refusée, dans toutes les langues")
+    func half() throws {
         #expect(LessonForm.sectionCount(lesson([1], half: 2)) == 1)
-        let refused = refusal { try LessonForm.create(lesson([], half: 1)) }
-        #expect(refused?.messageKey == "admin.error.frRequired")
-        #expect(refused?.fields == ["section_body_1": "common.required"])
+        var form = lesson([1], half: 2)
+        form["section_heading_4"] = "  "
+        form["section_body_4"] = "Un contenu seul"
+        // Une nature sans rien d'écrit n'est pas une section.
+        form["section_kind_5"] = "astuce"
+        let expected = ContentRefusal(
+            "common.required",
+            ["section_body_2": "common.required", "section_heading_4": "common.required"])
+        #expect(refusal { try LessonForm.create(form) } == expected)
+
+        let saved: AdminLesson = try decode(
+            """
+            {"id":"l-1","slug":"les-fractions","subject_code":"maths","level_code":"cm1",
+             "status":"draft","title":{"fr":"Fractions"},
+             "content":{"fr":{"summary":"R","sections":[{"heading":"H","body":"B"}]}},
+             "updated_at":null,"publish_at":null}
+            """)
+        for language in EditLanguage.allCases {
+            let refused = refusal {
+                try LessonForm.update(form, language: language, current: saved, timeZone: paris)
+            }
+            #expect(refused == expected)
+        }
+
+        // L'identifiant se dit avant elle, et le français obligatoire après.
+        form["slug"] = "Les Fractions"
+        #expect(refusal { try LessonForm.create(form) }?.messageKey == "admin.error.slug")
+        #expect(
+            refusal { try LessonForm.create(lesson([])) }
+                == ContentRefusal(
+                    "admin.error.frRequired",
+                    ["section_heading_1": "common.required", "section_body_1": "common.required"])
+        )
     }
 
     @Test("les emplacements : six au moins, vingt au plus")
@@ -375,7 +441,7 @@ struct RevisionTests {
 
 /// Une base minuscule : des réponses par table et par fonction, et ce qu'on y a
 /// écrit.
-private final class RecordingStaff: StaffGateway, @unchecked Sendable {
+final class RecordingStaff: StaffGateway, @unchecked Sendable {
     private let lock = NSLock()
     var tables: [String: String] = [:]
     var functions: [String: String] = [
@@ -405,14 +471,25 @@ private final class RecordingStaff: StaffGateway, @unchecked Sendable {
         if let refusal { throw refusal }
         lock.withLock { patches.append(values) }
     }
-    func insert(table: String, values: [String: StaffJSON]) async throws -> String {
+    func insert(
+        table: String, values: [String: StaffJSON], column: String
+    ) async throws -> String {
         if let refusal { throw refusal }
         lock.withLock { patches.append(values) }
         return "ex-1"
     }
+    func upsert(
+        table: String, values: [String: StaffJSON], keys: [String], column: String
+    ) async throws {
+        if let refusal { throw refusal }
+        lock.withLock {
+            log.append("upsert \(table) \(keys.joined(separator: ","))")
+            patches.append(values)
+        }
+    }
 }
 
-private final class NoAuth: AuthGateway, @unchecked Sendable {
+final class NoAuth: AuthGateway, @unchecked Sendable {
     func restore() async -> OverlearnUser? { nil }
     func signIn(email: String, password: String) async throws -> OverlearnUser {
         OverlearnUser(id: "u-1", email: email)

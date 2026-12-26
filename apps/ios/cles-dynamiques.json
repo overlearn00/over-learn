@@ -107,6 +107,28 @@
         "test_family_reset",
         "test_time_offset_set"
       ]
+    },
+    {
+      "prefixe": "admin.cycle.",
+      "fabriquePar": "ReferenceListView, depuis ReferenceItem.cycle",
+      "pourquoi": "Le cycle d'un niveau scolaire (school_levels.cycle en base, type school_cycle). Les trois valeurs sont celles de la base, et le web construit la meme cle (app/admin/niveaux/page.tsx).",
+      "valeurs": [
+        "primaire",
+        "college",
+        "lycee"
+      ]
+    },
+    {
+      "prefixe": "admin.avatar.category.",
+      "fabriquePar": "ReferenceListView, depuis ReferenceItem.category",
+      "pourquoi": "Les cinq categories de pieces d'avatar (avatar_items.category en base, type avatar_category), dites a l'equipe et non a l'enfant. Le web construit la meme cle (app/admin/avatar/page.tsx).",
+      "valeurs": [
+        "skin",
+        "hair",
+        "outfit",
+        "accessory",
+        "background"
+      ]
     }
   ],
   "clesAttendues": [
@@ -170,6 +192,22 @@
     {
       "valeur": "children.reading_preferences",
       "pourquoi": "Nom d'appel ecrit dans le journal de diagnostic de ReadingStore (la lecture de la colonne reading_preferences de la table children), pas un texte d'interface."
+    },
+    {
+      "valeur": "auth.signIn",
+      "pourquoi": "Un DEBUT de cle, et non une cle : SiteGroup.prefixes range les textes du site par page (SITE_GROUPS du web), et ne l'affiche jamais."
+    },
+    {
+      "valeur": "auth.signUp",
+      "pourquoi": "Un DEBUT de cle, et non une cle : SiteGroup.prefixes range les textes du site par page (SITE_GROUPS du web), et ne l'affiche jamais."
+    },
+    {
+      "valeur": "auth.reset",
+      "pourquoi": "Un DEBUT de cle, et non une cle : SiteGroup.prefixes range les textes du site par page (SITE_GROUPS du web), et ne l'affiche jamais."
+    },
+    {
+      "valeur": "auth.confirm",
+      "pourquoi": "Un DEBUT de cle, et non une cle : SiteGroup.prefixes range les textes du site par page (SITE_GROUPS du web), et ne l'affiche jamais."
     }
   ],
   "indirections": [

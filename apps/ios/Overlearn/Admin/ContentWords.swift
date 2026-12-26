@@ -7,6 +7,14 @@ enum ContentRoute: Hashable {
     case history(ContentEntity, id: String)
 }
 
+/// Où l'on va dans l'administration.
+enum AdminRoute: Hashable {
+    case content(ContentRoute)
+    /// `nil` : une ligne à créer.
+    case reference(ReferenceList, id: String?)
+    case interfaceText(String, EditLanguage)
+}
+
 /// Ce qui change d'un contenu à l'autre dans des écrans par ailleurs identiques.
 struct ContentWords {
     let entry: AdminEntry

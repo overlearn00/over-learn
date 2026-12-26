@@ -101,7 +101,7 @@ lecture seule, dit si chaque formule correspond à son prix chez Stripe.
 | --- | --- | ------------------------------------ | ------------------------------------ |
 | A1  | oui | écrit, pas encore vu sur un appareil | écrit, pas encore vu sur un appareil |
 | A2  | oui | écrit, pas encore vu sur un appareil | écrit, pas encore vu sur un appareil |
-| A3  | oui | à faire                              | écrit, pas encore vu sur un appareil |
+| A3  | oui | écrit, pas encore vu sur un appareil | écrit, pas encore vu sur un appareil |
 | A4  | oui | à faire                              | écrit, pas encore vu sur un appareil |
 | A5  | oui | à faire                              | écrit, pas encore vu sur un appareil |
 
@@ -183,8 +183,9 @@ mais la base accepterait le changement.
 **La saisie reste en mémoire** le temps de la visite, par contenu et par langue : revenir à
 la liste ne la perd pas. Le web, lui, la perd sans prévenir.
 
-**Défaut commun aux deux**, laissé tel quel : une section à moitié remplie n'est pas
-enregistrée et rien ne le dit.
+**Trois règles ajoutées avec le lot A3** : une écriture qui ne change aucune ligne est un
+refus, une section à moitié remplie est refusée sur le champ vide, un exercice à cinq ou
+six propositions les montre et les garde toutes.
 
 ### A2 sur Android, ligne par ligne
 
@@ -225,6 +226,37 @@ liste, les propositions 5 et 6 et les sections à moitié remplies par le lot W1
 
 Ajouter en français une proposition à un exercice déjà traduit reste refusé par la
 base, sur les deux : elle exige les mêmes propositions dans toutes les langues.
+
+### A3 sur iPhone, ligne par ligne
+
+Ajouté par le lot A3, le 2026-12-26. « Oui » a le même sens qu'au lot A1 : écrit et
+compilé, pas vu sur un appareil.
+
+| Ce que fait le web                                                                            | iPhone                                           |
+| --------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| matières : liste, libellé, libellé court, ordre, proposée ou non ; ni création ni suppression | oui                                              |
+| niveaux : cycle, contenu publié, enfants inscrits, état ; ouvrir ou fermer seulement          | oui                                              |
+| niveau fermé avec du contenu : avis ; enfants rappelés à côté de la case                      | oui                                              |
+| compte non répondu : « Non disponible », jamais zéro                                          | oui                                              |
+| thèmes : liste, création, modification, statut, motif avant de publier                        | oui                                              |
+| badges : liste avec la condition en une phrase, création, modification, statut, motif         | oui                                              |
+| condition d'un badge : trois genres, et les seuls champs du genre envoyés                     | oui, et les seuls affichés                       |
+| avatar : liste, badge qui débloque, statut seulement                                          | oui                                              |
+| textes d'interface : recherche, langue, soixante au plus, traductions manquantes              | oui                                              |
+| corriger un texte : français en référence, vingt versions précédentes                         | oui, sans perdre la saisie                       |
+| questions : liste, langues remplies, création, modification, ordre, statut, suppression       | oui, statut et suppression depuis la liste       |
+| site : textes par page, langue, questions publiées, lien vers les questions                   | oui, une page dépliée à la fois                  |
+| image du bandeau : administrateur seulement, images publiées, vide permis                     | oui, par sa description, sans vignette           |
+| voir le site public                                                                           | oui, dans le navigateur, si l'adresse est connue |
+| formules d'abonnement, depuis la page du site                                                 | « Pas encore dans l'application », jusqu'à A5    |
+
+Le site suit les mêmes règles depuis le lot W1 (voir la fin du tableau d'Android). Un écart
+reste, voulu : le nombre de questions publiées dit « Non disponible » quand la base n'a pas
+répondu.
+
+**Vu sur les captures et laissé tel quel**, parce que le site fait pareil : un contenu déjà
+publié affiche encore « Prêt à publier ». L'aide de la recherche parle du « texte français »
+alors que les deux cherchent dans la langue choisie.
 
 ### A3 sur Android, ligne par ligne
 

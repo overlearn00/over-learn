@@ -3,7 +3,7 @@ import PostgREST
 
 /// Une valeur JSON à envoyer : les écritures de l'administration portent des
 /// textes par langue, des listes et des nombres dans la même ligne.
-public enum StaffJSON: Encodable, Sendable, Equatable {
+public enum StaffJSON: Codable, Sendable, Equatable {
     case null
     case bool(Bool)
     case number(Double)
@@ -24,6 +24,42 @@ public enum StaffJSON: Encodable, Sendable, Equatable {
         case .object(let value): try box.encode(value)
         }
     }
+
+    public init(from decoder: any Decoder) throws {
+        let box = try decoder.singleValueContainer()
+        if box.decodeNil() {
+            self = .null
+        } else if let value = try? box.decode(Bool.self) {
+            self = .bool(value)
+        } else if let value = try? box.decode(Int.self) {
+            self = .integer(value)
+        } else if let value = try? box.decode(Double.self) {
+            self = .number(value)
+        } else if let value = try? box.decode(String.self) {
+            self = .text(value)
+        } else if let value = try? box.decode([StaffJSON].self) {
+            self = .list(value)
+        } else {
+            self = .object(try box.decode([String: StaffJSON].self))
+        }
+    }
+
+    /// Une valeur d'un objet, lue selon son type. `nil` : absente, ou d'un autre
+    /// type.
+    subscript(_ key: String) -> StaffJSON? {
+        guard case .object(let values) = self else { return nil }
+        return values[key]
+    }
+
+    var asText: String? {
+        guard case .text(let value) = self else { return nil }
+        return value
+    }
+
+    var asInteger: Int? {
+        guard case .integer(let value) = self else { return nil }
+        return value
+    }
 }
 
 /**
@@ -33,6 +69,32 @@ public enum StaffJSON: Encodable, Sendable, Equatable {
  plafond est atteint. Les plafonds sont les siens.
  */
 public struct AdminListQuery: Sendable, Equatable {
+    /**
+     Un texte cherché dans plusieurs colonnes.
+
+     PostgREST sépare ses conditions par des virgules et les groupe par des
+     parenthèses : tapé tel quel, « Bonjour, (toi) » casserait la requête. Le motif
+     part donc entre guillemets.
+     */
+    public struct Search: Sendable, Equatable {
+        public let columns: [String]
+        public let text: String
+
+        public init(columns: [String], text: String) {
+            self.columns = columns
+            self.text = text
+        }
+
+        /// Ce que PostgREST reçoit dans `or=(…)`.
+        var condition: String {
+            let quoted =
+                text
+                .replacingOccurrences(of: "\\", with: "\\\\")
+                .replacingOccurrences(of: "\"", with: "\\\"")
+            return columns.map { "\($0).ilike.\"%\(quoted)%\"" }.joined(separator: ",")
+        }
+    }
+
     /// `listAdminExercises` et ses sœurs.
     public static let contentLimit = 200
     /// `listAuditLog`, page du journal.
@@ -44,19 +106,28 @@ public struct AdminListQuery: Sendable, Equatable {
     public let columns: String
     public var filters: [String: String]
     public var order: String
+    /// La seconde colonne de tri, croissante : sans elle, deux lignes de même rang
+    /// changeraient de place d'une lecture à l'autre.
+    public var then: String?
     public var ascending: Bool
     public var limit: Int
+    public var search: Search?
+    /// La première ligne voulue, pour lire une table par tranches (`everyRow`).
+    public var offset = 0
 
     public init(
         table: String, columns: String, filters: [String: String] = [:],
-        order: String = "updated_at", ascending: Bool = false, limit: Int = contentLimit
+        order: String = "updated_at", then: String? = nil, ascending: Bool = false,
+        limit: Int = contentLimit, search: Search? = nil
     ) {
         self.table = table
         self.columns = columns
         self.filters = filters
         self.order = order
+        self.then = then
         self.ascending = ascending
         self.limit = limit
+        self.search = search
     }
 
     /// Le plafond est atteint : il y en a peut-être d'autres.
@@ -87,7 +158,7 @@ public struct ContentFilters: Sendable, Equatable {
 }
 
 /**
- LA PASSERELLE DE L'ADMINISTRATION : CINQ GESTES, ET RIEN DE PLUS.
+ LA PASSERELLE DE L'ADMINISTRATION : SIX GESTES, ET RIEN DE PLUS.
 
  Elle rend les octets de PostgREST, et les lectures typées sont des extensions
  (en bas de ce fichier pour le lot A1). Un lot suivant ajoute donc ses lectures
@@ -103,14 +174,40 @@ public protocol StaffGateway: Sendable {
     /// Le nombre de lignes, compté par Postgres. Lève si la réponse ne le porte
     /// pas : zéro serait une réponse crédible, donc un mensonge.
     func count(_ entity: ContentEntity, status: ContentStatus) async throws -> Int
+    /// Modifie UNE ligne, ou lève : zéro ligne modifiée est un refus (`StaffWrite`).
     func update(
         table: String, values: [String: StaffJSON], column: String, equals id: String
     ) async throws
-    /// Crée une ligne et rend son identifiant : l'écran continue dessus.
-    func insert(table: String, values: [String: StaffJSON]) async throws -> String
+    /// Crée une ligne et rend son identifiant, lu dans `column` : l'écran continue
+    /// dessus.
+    func insert(
+        table: String, values: [String: StaffJSON], column: String
+    ) async throws -> String
+    /// Crée la ligne, ou remplace celle qui porte déjà ces `keys`. Lève quand rien
+    /// n'est écrit, comme `update`.
+    func upsert(
+        table: String, values: [String: StaffJSON], keys: [String], column: String
+    ) async throws
 }
 
-private struct CreatedRow: Decodable { let id: String }
+/**
+ LA PREUVE QU'UNE ÉCRITURE A EU LIEU.
+
+ Quand la RLS cache une ligne, PostgREST la modifie zéro fois et ne rend AUCUNE
+ erreur : l'écran annonçait « Modifications enregistrées. » sans que rien n'ait
+ changé. Chaque écriture redemande donc l'identifiant de la ligne, et rien
+ d'autre : une ligne d'exercice entière serait refusée, la bonne réponse n'étant
+ lisible par aucun client.
+ */
+enum StaffWrite {
+    /// L'identifiant de la ligne écrite, ou un refus quand aucune ne l'a été.
+    static func identifier(in rows: Data, column: String) throws -> String {
+        guard
+            let id = try JSONDecoder().decode([[String: String]].self, from: rows).first?[column]
+        else { throw OverlearnRequestFailure(errorKey: "error.forbidden") }
+        return id
+    }
+}
 
 public final class SupabaseStaffGateway: StaffGateway {
     private let client: PostgrestClient
@@ -152,10 +249,12 @@ public final class SupabaseStaffGateway: StaffGateway {
             for (column, value) in query.filters.sorted(by: { $0.key < $1.key }) {
                 request = request.eq(column, value: value)
             }
+            if let search = query.search { request = request.or(search.condition) }
+            var sorted = request.order(query.order, ascending: query.ascending)
+            if let then = query.then { sorted = sorted.order(then) }
             let response: PostgrestResponse<Void> =
-                try await request
-                .order(query.order, ascending: query.ascending)
-                .limit(query.limit)
+                try await sorted
+                .range(from: query.offset, to: query.offset + query.limit - 1)
                 .execute()
             return response.data
         }
@@ -192,25 +291,42 @@ public final class SupabaseStaffGateway: StaffGateway {
         table: String, values: [String: StaffJSON], column: String, equals id: String
     ) async throws {
         try await perform("écriture \(table)") { client in
-            let _: PostgrestResponse<Void> =
+            let response: PostgrestResponse<Void> =
                 try await client
                 .from(table)
-                .update(values, returning: .minimal)
+                .update(values, returning: .representation)
                 .eq(column, value: id)
+                .select(column)
                 .execute()
+            _ = try StaffWrite.identifier(in: response.data, column: column)
         }
     }
 
-    public func insert(table: String, values: [String: StaffJSON]) async throws -> String {
+    public func insert(
+        table: String, values: [String: StaffJSON], column: String
+    ) async throws -> String {
         try await perform("création \(table)") { client in
-            let response: PostgrestResponse<CreatedRow> =
+            let response: PostgrestResponse<Void> =
                 try await client
                 .from(table)
                 .insert(values, returning: .representation)
-                .select("id")
-                .single()
+                .select(column)
                 .execute()
-            return response.value.id
+            return try StaffWrite.identifier(in: response.data, column: column)
+        }
+    }
+
+    public func upsert(
+        table: String, values: [String: StaffJSON], keys: [String], column: String
+    ) async throws {
+        try await perform("écriture \(table)") { client in
+            let response: PostgrestResponse<Void> =
+                try await client
+                .from(table)
+                .upsert(values, onConflict: keys.joined(separator: ","))
+                .select(column)
+                .execute()
+            _ = try StaffWrite.identifier(in: response.data, column: column)
         }
     }
 }
@@ -246,6 +362,25 @@ extension StaffGateway {
         try decode(try await rows(query))
     }
 
+    /**
+     TOUTES les lignes, tranche par tranche.
+
+     PostgREST coupe une réponse à mille lignes SANS erreur : au-delà, une seule
+     lecture perdrait la fin en silence. On avance de ce qui est vraiment arrivé et
+     on s'arrête sur une tranche vide, pas sur une tranche courte : le serveur peut
+     couper plus tôt que demandé.
+     */
+    public func everyRow<Row: Decodable>(_ query: AdminListQuery) async throws -> [Row] {
+        var query = query
+        var all: [Row] = []
+        while true {
+            query.offset = all.count
+            let slice: [Row] = try await list(query)
+            if slice.isEmpty { return all }
+            all += slice
+        }
+    }
+
     public func value<T: Decodable>(
         _ function: String, _ parameters: [String: StaffJSON] = [:]
     ) async throws -> T {
@@ -255,9 +390,11 @@ extension StaffGateway {
     // --------------------------------------------------- tableau de bord (A1)
 
     public func coverage() async throws -> Coverage {
-        Coverage(
-            try await value("content_coverage", ["p_include_closed": .bool(false)])
-                as [CoverageRow])
+        Coverage(try await coverageRows(includingClosed: false))
+    }
+
+    func coverageRows(includingClosed: Bool) async throws -> [CoverageRow] {
+        try await value("content_coverage", ["p_include_closed": .bool(includingClosed)])
     }
 
     public func journal(limit: Int) async throws -> [AuditEntry] {

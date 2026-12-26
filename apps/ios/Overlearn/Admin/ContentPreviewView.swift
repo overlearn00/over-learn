@@ -20,6 +20,7 @@ struct ContentPreviewView: View {
     @State private var rereading: ReadingStore?
 
     private var translator: Translator { translations.translator }
+    private var showsReader: Bool { rereading != nil || reading?.reading != nil }
 
     var body: some View {
         NavigationStack {
@@ -28,9 +29,12 @@ struct ContentPreviewView: View {
                 .navigationTitle(translator("admin.preview.title"))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button(translator("common.back"), action: close)
-                            .accessibilityIdentifier("fermer-apercu")
+                    // Le lecteur a déjà son « Retour », en tête de page.
+                    if !showsReader {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button(translator("common.back"), action: close)
+                                .accessibilityIdentifier("fermer-apercu")
+                        }
                     }
                 }
         }

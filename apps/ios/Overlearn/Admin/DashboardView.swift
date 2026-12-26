@@ -131,7 +131,10 @@ struct DashboardView: View {
                                 text: localised(level.label, locale, fallback: level.id),
                                 scheme: scheme)
                             AdminText(
-                                text: describe(cell), scheme: scheme,
+                                text: translator.coverage(
+                                    exercises: cell.publishedExercises,
+                                    resources: cell.publishedResources, waiting: cell.waiting),
+                                scheme: scheme,
                                 color: cell.isGap ? .feedbackErrorFg : .textSecondary,
                                 size: OverLearnTypography.textBodySmall)
                         }
@@ -142,23 +145,6 @@ struct DashboardView: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("couverture-\(subject.id)")
-    }
-
-    private func describe(_ cell: CoverageRow) -> String {
-        func count(_ key: String, _ value: Int) -> String {
-            translator(key, ["count": .number(Double(value))])
-        }
-        var parts: [String] =
-            cell.isGap
-            ? [translator("admin.home.coverage.none")]
-            : [
-                count("admin.home.coverage.exercises", cell.publishedExercises),
-                count("admin.home.coverage.resources", cell.publishedResources),
-            ]
-        if cell.waiting > 0 {
-            parts.append(count("admin.home.coverage.waiting", cell.waiting))
-        }
-        return parts.joined(separator: ", ")
     }
 
     // ------------------------------------------------------ nombre par statut

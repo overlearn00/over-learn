@@ -60,15 +60,29 @@ l'[ADR 0092](adr/0092-l-administration-est-native-dans-les-deux-applications.md)
 | aperçu dans les vrais écrans de l'enfant     | `ContentPreview`, `PreviewGateway` |
 | aller d'une liste à un contenu               | `ContentRoute` dans `AdminView`    |
 
+### Ajouté par le lot A3, sur iOS
+
+| Besoin                                        | iOS                                      |
+| --------------------------------------------- | ---------------------------------------- |
+| écrire une ligne, qu'elle existe ou non       | `StaffGateway.upsert`                    |
+| recherche dans plusieurs colonnes             | `AdminListQuery.Search`                  |
+| lire plus de mille lignes                     | `everyRow`                               |
+| une lecture et une écriture à la fois         | `StaffScreen`, `ScreenState`             |
+| messages, attente et « Réessayer » d'un écran | `ScreenMessages`                         |
+| case à cocher, nombre                         | `StaffCheckbox`, `StaffField(keyboard:)` |
+| une colonne de tableau sur une carte          | `AdminColumn`                            |
+| fermer le clavier avant d'enregistrer         | `closeKeyboard`                          |
+| habit de bouton pour un menu, et son chevron  | `secondaryButtonLook`, `MenuMark`        |
+| aller à une fiche ou à un texte               | `AdminRoute` dans `AdminView`            |
+
 ## Cinq règles à garder
 
 - **La passerelle a peu de gestes** : lire des lignes, appeler une fonction,
-  compter, modifier, créer, et sur Android poser (écrire une ligne, qu'elle existe ou
-  non). Un lot ajoute ses lectures typées dans **son** fichier, en
+  compter, modifier, créer, poser (écrire une ligne, qu'elle existe ou non). Un lot ajoute ses lectures typées dans **son** fichier, en
   extension, sans toucher à l'interface ni à ses doublures.
 - **Une écriture relit l'identifiant de sa ligne.** Aucune ligne rendue : la base a
-  refusé sans le dire. Fait sur Android dans la passerelle, donc pour tous les lots, et
-  sur le site par `writeErrorKey`.
+  refusé sans le dire. Fait dans la passerelle des deux applications, donc pour tous les
+  lots, et sur le site par `writeErrorKey`.
 - **Un refus garde la saisie.** `refuser` ne touche jamais aux valeurs. Le code
   `OLxxx` devient la même phrase que sur le site, par la même table que l'espace
   parent.
@@ -79,8 +93,8 @@ l'[ADR 0092](adr/0092-l-administration-est-native-dans-les-deux-applications.md)
 
 ## Leçons et propositions : le même comportement partout
 
-Fixé par le lot W1, le 2026-12-26, sur le site et sur Android. À recopier tel quel
-sur iOS.
+Fixé par le lot W1, le 2026-12-26, sur le site et sur Android, et repris tel quel sur
+iOS par le lot A3.
 
 **Une section de leçon à moitié remplie est refusée.** Une section qui a un titre
 sans contenu, ou un contenu sans titre (des espaces ne comptent pas), arrête

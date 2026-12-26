@@ -276,15 +276,43 @@
 
         func rows(_ query: AdminListQuery) async throws -> Data {
             if TestBackend.isOffline { throw TestBackend.offlineFailure }
-            let rows = lock.withLock { tables[query.table] ?? [] }.filter { row in
-                query.filters.allSatisfy { column, value in
+            var rows = lock.withLock { tables[query.table] ?? [] }.filter { row in
+                Self.matches(row, query.search) && query.filters.allSatisfy { column, value in
                     // Un booléen de PostgREST s'écrit `true` dans l'adresse.
                     guard let stored = row[column] else { return true }
                     if let flag = stored as? Bool { return "\(flag)" == value }
                     return "\(stored)" == value
                 }
             }
-            return try JSONSerialization.data(withJSONObject: rows)
+            // La seconde colonne de tri est toujours croissante.
+            rows.sort { one, other in
+                let first = Self.compare(one[query.order], other[query.order])
+                if first != .orderedSame {
+                    return (first == .orderedAscending) == query.ascending
+                }
+                guard let then = query.then else { return false }
+                return Self.compare(one[then], other[then]) == .orderedAscending
+            }
+            let page = rows.dropFirst(query.offset).prefix(query.limit)
+            return try JSONSerialization.data(withJSONObject: Array(page))
+        }
+
+        /// `ilike`, sur l'une des colonnes.
+        private static func matches(_ row: Row, _ search: AdminListQuery.Search?) -> Bool {
+            guard let search else { return true }
+            return search.columns.contains {
+                (row[$0] as? String)?.localizedCaseInsensitiveContains(search.text) == true
+            }
+        }
+
+        private static func compare(_ one: Any?, _ other: Any?) -> ComparisonResult {
+            if let one = one as? String, let other = other as? String {
+                return one.compare(other)
+            }
+            if let one = one as? NSNumber, let other = other as? NSNumber {
+                return one.compare(other)
+            }
+            return .orderedSame
         }
 
         func call(_ function: String, _ parameters: [String: StaffJSON]) async throws -> Data {
@@ -292,7 +320,8 @@
             func text(_ name: String) -> String { given[name] as? String ?? "" }
             let result: Any?
             switch function {
-            case "content_coverage", "staff_list":
+            case "content_coverage", "staff_list", "children_count_by_level",
+                "ui_strings_missing":
                 return try JSONSerialization.data(
                     withJSONObject: lock.withLock { tables[function] ?? [] })
             case "staff_exercise_answer":
@@ -301,8 +330,14 @@
                 result = find("exercises", text("p_exercise_id"))?["status"] as? String == "draft"
             case "content_publish_check":
                 result =
-                    text("p_entity") == "text"
-                    ? "l'image d'illustration est encore en brouillon" : nil
+                    switch text("p_entity") {
+                    case "text": "l'image d'illustration est encore en brouillon"
+                    case "badge" where text("p_id") == "or": "il manque la condition"
+                    default: nil
+                    }
+            case "move_faq_item":
+                move("faq_items", text("p_id"), up: text("p_direction") == "up")
+                result = nil
             case "content_delete_check":
                 let row = find(Self.table(text("p_entity")), text("p_id"))
                 result = row?["status"] as? String == "draft" ? nil : "il a déjà été publié"
@@ -337,7 +372,44 @@
             }
         }
 
-        func insert(table: String, values: [String: StaffJSON]) async throws -> String {
+        func upsert(
+            table: String, values: [String: StaffJSON], keys: [String], column: String
+        ) async throws {
+            let written = try Self.plain(values)
+            lock.withLock {
+                var rows = tables[table] ?? []
+                let same = rows.firstIndex { row in
+                    keys.allSatisfy { row[$0] as? String == written[$0] as? String }
+                }
+                if let same {
+                    rows[same].merge(written) { $1 }
+                } else {
+                    rows.append(written)
+                }
+                tables[table] = rows
+            }
+        }
+
+        /// L'échange de rang de `move_faq_item` ; au bout de la liste, rien ne bouge.
+        private func move(_ table: String, _ id: String, up isUp: Bool) {
+            lock.withLock {
+                var rows = tables[table] ?? []
+                rows.sort { Self.compare($0["sort_order"], $1["sort_order"]) == .orderedAscending }
+                guard let from = rows.firstIndex(where: { $0["id"] as? String == id }) else {
+                    return
+                }
+                let to = from + (isUp ? -1 : 1)
+                guard rows.indices.contains(to) else { return }
+                let rank = rows[from]["sort_order"]
+                rows[from]["sort_order"] = rows[to]["sort_order"]
+                rows[to]["sort_order"] = rank
+                tables[table] = rows
+            }
+        }
+
+        func insert(
+            table: String, values: [String: StaffJSON], column: String
+        ) async throws -> String {
             let id = "neuf-\(table)"
             // Les défauts de la table.
             let defaults: Row = [
@@ -346,7 +418,7 @@
             ]
             let row = defaults.merging(try Self.plain(values)) { $1 }
             lock.withLock { tables[table, default: []].insert(row, at: 0) }
-            return id
+            return row[column] as? String ?? id
         }
 
         private func find(_ table: String, _ id: String) -> Row? {
@@ -390,18 +462,63 @@
               {"user_id":"00000000-0000-0000-0000-000000000001",
                "email":"equipe@exemple.test","role":"admin","since":null}],
              "subjects":[
-              {"code":"francais","label":{"fr":"Français","en":"French"},"is_active":true},
-              {"code":"maths","label":{"fr":"Mathématiques","en":"Maths"},"is_active":true}],
+              {"code":"francais","label":{"fr":"Français","en":"French"},"short_label":null,
+               "sort_order":1,"is_active":true},
+              {"code":"maths","label":{"fr":"Mathématiques","en":"Maths"},
+               "short_label":{"fr":"Maths","en":"Maths"},"sort_order":2,"is_active":true}],
              "school_levels":[
-              {"code":"cm1","label":{"fr":"CM1"},"is_active":true},
-              {"code":"cm2","label":{"fr":"CM2"},"is_active":true},
-              {"code":"terminale","label":{"fr":"Terminale"},"is_active":false}],
+              {"code":"cm1","label":{"fr":"CM1"},"cycle":"primaire","sort_order":4,
+               "is_active":true},
+              {"code":"cm2","label":{"fr":"CM2"},"cycle":"primaire","sort_order":5,
+               "is_active":true},
+              {"code":"terminale","label":{"fr":"Terminale"},"cycle":"lycee","sort_order":12,
+               "is_active":false}],
+             "children_count_by_level":[{"level_code":"cm1","children":4}],
              "themes":[
-              {"slug":"vie-quotidienne","label":{"fr":"Vie quotidienne"}},
-              {"slug":"nature","label":{"fr":"Nature"}}],
+              {"slug":"vie-quotidienne","label":{"fr":"Vie quotidienne"},
+               "description":{"fr":"Le marché, la maison, l'école."},"sort_order":1,
+               "is_active":true,"status":"published"},
+              {"slug":"nature","label":{"fr":"Nature"},"description":null,"sort_order":2,
+               "is_active":true,"status":"draft"}],
+             "badges":[
+              {"code":"trois-jours","label":{"fr":"Trois jours de suite"},
+               "description":{"fr":"Reviens trois jours d'affilée."},"icon_name":"flame",
+               "status":"published","sort_order":1,"rule":{"type":"streak_days","count":3}},
+              {"code":"as-des-maths","label":{"fr":"As des maths"},
+               "description":{"fr":"Réussis presque tout en maths."},"icon_name":"target",
+               "status":"draft","sort_order":2,
+               "rule":{"type":"subject_mastery","subject_code":"maths","threshold_pct":80,
+                "min_answers":10}},
+              {"code":"or","label":{"fr":"Or"},"description":{"fr":"Un badge à finir."},
+               "icon_name":"medal","status":"draft","sort_order":3,"rule":null}],
+             "avatar_items":[
+              {"key":"teint-3","category":"skin","label":{"fr":"Teint 3"},"shape_key":"skin-3",
+               "unlock_badge_code":null,"sort_order":3,"status":"published"},
+              {"key":"lunettes","category":"accessory","label":{"fr":"Lunettes"},
+               "shape_key":"acc-lunettes","unlock_badge_code":"trois-jours","sort_order":1,
+               "status":"draft"}],
+             "faq_items":[
+              {"id":"faq-1","question":{"fr":"Faut-il un abonnement ?"},
+               "answer":{"fr":"Non, on peut essayer avant."},"sort_order":10,
+               "status":"published"},
+              {"id":"faq-2","question":{"fr":"Pour quels niveaux ?","en":"Which levels?"},
+               "answer":{"fr":"Du CP à la Terminale.","en":"All of them."},"sort_order":20,
+               "status":"draft"}],
+             "ui_strings":[
+              {"key": "common.save", "lang": "fr", "value": "Enregistrer", "context": "Le bouton qui enregistre un formulaire"},
+              {"key": "common.cancel", "lang": "fr", "value": "Annuler", "context": null},
+              {"key": "welcome.tagline", "lang": "fr", "value": "S'entraîner en français, en anglais et en mathématiques, du CP à la Terminale.", "context": null},
+              {"key": "welcome.intro", "lang": "fr", "value": "Un compte pour le parent, un profil par enfant. Des exercices courts, toujours accompagnés de leur explication.", "context": null},
+              {"key": "common.save", "lang": "en", "value": "Save", "context": null}],
+             "ui_strings_missing":[{"key":"common.cancel","french":"Annuler"}],
+             "ui_string_revisions":[
+              {"id":"texte-1","key":"common.save","lang":"fr","revision":1,
+               "previous_value":"Valider","changed_at":"2026-12-01T09:30:00+00:00"}],
+             "app_settings":[
+              {"key":"site_hero_media_id","value":""}],
              "media":[
-              {"id":"img-1","path":"illustrations/marche.webp",
-               "alt":{"fr":"Un étal de fruits"}}],
+              {"id":"img-1","path":"illustrations/marche.webp","status":"published",
+               "created_at":"2026-12-01T09:30:00+00:00","alt":{"fr":"Un étal de fruits"}}],
              "exercises":[
               {"id":"ex-1","type":"reformulation","subject_code":"francais","level_code":"cm1",
                "text_id":null,"status":"draft","correct_choice_id":"b",
