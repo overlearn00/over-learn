@@ -57,7 +57,7 @@ struct StaffFlowView: View {
             VStack(spacing: OverLearnSpace.stackXs) {
                 StaffExits(
                     session: session, translator: translations.translator, scheme: scheme,
-                    store: store, openFamily: openFamily)
+                    store: store, staff: staff, openFamily: openFamily)
             }
         }
     }
@@ -69,6 +69,7 @@ struct StaffExits: View {
     let translator: Translator
     let scheme: ColorScheme
     let store: ParentStore
+    let staff: StaffStore
     let openFamily: () -> Void
 
     var body: some View {
@@ -78,7 +79,10 @@ struct StaffExits: View {
         .buttonStyle(SecondaryButtonStyle(scheme: scheme))
         .accessibilityIdentifier("bouton-espace-parent")
         Button {
-            Task { await store.signOut(session) }
+            Task {
+                await store.signOut(session)
+                staff.forgetDrafts()
+            }
         } label: {
             NavigationLabel(key: "common.signOut", icone: "signOut", translator: translator)
         }
@@ -107,8 +111,6 @@ struct AdminView: View {
     @State private var entry: AdminEntry
     @State private var column: NavigationSplitViewColumn = .detail
     @State private var path: [ContentRoute] = []
-    /// Le contenu dont une version vient d'être restaurée.
-    @State private var restored: String?
 
     init(
         role: StaffRole, user: OverlearnUser, session: AccountSession,
@@ -131,6 +133,7 @@ struct AdminView: View {
         NavigationSplitView(preferredCompactColumn: $column) {
             AdminMenuView(
                 role: role, email: user.email, current: entry, session: session, store: store,
+                staff: staff,
                 translator: translator, scheme: scheme, openFamily: openFamily, open: open
             )
             .pageBackground(scheme)
@@ -205,8 +208,7 @@ struct AdminView: View {
             editor(entity, id: id)
         case .history(let entity, let id):
             ContentHistoryView(
-                entity: entity, id: id, role: role, staff: staff, translations: translations
-            ) { restored = id }
+                entity: entity, id: id, role: role, staff: staff, translations: translations)
         }
     }
 
@@ -214,7 +216,7 @@ struct AdminView: View {
         ContentEditorView(
             entity: entity, id: id, role: role, authorId: user.id,
             timeZone: store.account?.timezone, staff: staff, translations: translations,
-            restored: $restored, go: { path.append($0) }, open: open,
+            go: { path.append($0) }, open: open,
             deleted: { path.removeAll() })
     }
 
@@ -242,6 +244,7 @@ private struct AdminMenuView: View {
     let current: AdminEntry
     let session: AccountSession
     let store: ParentStore
+    let staff: StaffStore
     let translator: Translator
     let scheme: ColorScheme
     let openFamily: () -> Void
@@ -264,7 +267,7 @@ private struct AdminMenuView: View {
                 VStack(spacing: OverLearnSpace.stackSm) {
                     StaffExits(
                         session: session, translator: translator, scheme: scheme, store: store,
-                        openFamily: openFamily)
+                        staff: staff, openFamily: openFamily)
                 }
             }
             .padding(OverLearnSpace.pageGutter)

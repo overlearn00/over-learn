@@ -4,21 +4,18 @@ import SwiftUI
 /// Les versions enregistrées d'un contenu — port de `historique/page.tsx`.
 struct ContentHistoryView: View {
     let translations: TranslationStore
-    /// Le contenu a changé : l'écran d'édition doit oublier ce qui y était tapé.
-    let restored: () -> Void
 
     @Environment(\.colorScheme) private var scheme
     @State private var history: ContentHistoryStore
 
     init(
         entity: ContentEntity, id: String, role: StaffRole, staff: StaffStore,
-        translations: TranslationStore, restored: @escaping () -> Void
+        translations: TranslationStore
     ) {
         self.translations = translations
-        self.restored = restored
         _history = State(
             initialValue: ContentHistoryStore(
-                entity: entity, id: id, role: role, gateway: staff.gateway))
+                entity: entity, id: id, role: role, staff: staff))
     }
 
     private var translator: Translator { translations.translator }
@@ -82,7 +79,7 @@ struct ContentHistoryView: View {
                     scheme: scheme, color: .textSecondary, size: OverLearnTypography.textBodySmall)
                 if !preview.isEmpty { AdminText(text: preview, scheme: scheme) }
                 Button {
-                    Task { if await history.restore(revision) { restored() } }
+                    Task { await history.restore(revision) }
                 } label: {
                     Text(translator("admin.history.restore"))
                 }

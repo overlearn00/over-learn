@@ -530,6 +530,80 @@ struct ContentEditorTests {
         #expect(editor.form["prompt"] == "Tapé")
     }
 
+    @Test("quitter l'écran garde la saisie, l'enregistrer l'oublie")
+    func drafts() async {
+        let gateway = makeGateway()
+        let staff = StaffStore(gateway: gateway, auth: NoAuth())
+        func visit(_ id: String?) async -> ContentEditor {
+            let editor = ContentEditor(
+                entity: .exercise, id: id, authorId: "u-1", timeZone: nil, staff: staff)
+            await editor.load()
+            return editor
+        }
+        let first = await visit("ex-1")
+        first.form["prompt"] = "Tapé puis quitté"
+        first.language = .en
+        first.form["prompt"] = "Typed"
+
+        let back = await visit("ex-1")
+        #expect(back.form["prompt"] == "Tapé puis quitté" && back.form.isDirty)
+        // Un nouvel exercice ne récupère pas la saisie d'un autre.
+        let new = await visit(nil)
+        #expect(new.form["prompt"] == "")
+        new.form["prompt"] = "Pas encore créé"
+        #expect(await visit(nil).form["prompt"] == "Pas encore créé")
+
+        await back.save()
+        #expect(back.noticeKey == "admin.saved")
+        let saved = await visit("ex-1")
+        #expect(saved.form["prompt"] == "Que choisir ?" && !saved.form.isDirty)
+        // L'anglais, lui, n'a pas été enregistré.
+        saved.language = .en
+        #expect(saved.form["prompt"] == "Typed")
+
+        staff.forgetDrafts()
+        let after = await visit("ex-1")
+        after.language = .en
+        #expect(after.form["prompt"] == "")
+    }
+
+    @Test("créer, supprimer ou restaurer oublie la saisie")
+    func forgottenDrafts() async throws {
+        let gateway = makeGateway()
+        gateway.tables["content_revisions"] =
+            #"[{"id":"r-1","revision":1,"changed_at":null,"changed_by":null,"snapshot":null}]"#
+        let staff = StaffStore(gateway: gateway, auth: NoAuth())
+        func visit(_ id: String?) async -> ContentEditor {
+            let editor = ContentEditor(
+                entity: .exercise, id: id, authorId: "u-1", timeZone: nil, staff: staff)
+            await editor.load()
+            return editor
+        }
+        let new = await visit(nil)
+        for (field, value) in [
+            "prompt": "Q", "explanation": "E", "choice_0": "Un", "choice_1": "Deux",
+        ] { new.form[field] = value }
+        await new.save()
+        #expect(!new.isNew)
+        #expect(await visit(nil).form["prompt"] == "")
+
+        let deleted = await visit("ex-1")
+        deleted.form["prompt"] = "Tapé"
+        #expect(await deleted.delete())
+        #expect(await visit("ex-1").form["prompt"] == "Que choisir ?")
+
+        // L'éditeur resté sous l'historique oublie aussi, à son retour.
+        let under = await visit("ex-1")
+        under.form["prompt"] = "Tapé avant de restaurer"
+        let history = ContentHistoryStore(
+            entity: .exercise, id: "ex-1", role: .editor, staff: staff)
+        await history.load()
+        await history.restore(try #require(history.revisions.first))
+        #expect(history.noticeKey == "admin.history.restored")
+        await under.load()
+        #expect(under.form["prompt"] == "Que choisir ?")
+    }
+
     @Test("les filtres partent à la base, et rien d'autre")
     func filters() async {
         let gateway = makeGateway()

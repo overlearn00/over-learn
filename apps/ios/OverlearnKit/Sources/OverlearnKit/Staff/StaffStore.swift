@@ -61,6 +61,42 @@ public final class StaffStore {
 
     public func announce(_ key: String?) { noticeKey = key }
 
+    // -------------------------------------------------- les saisies en attente
+
+    private struct DraftKey: Hashable {
+        let entity: ContentEntity
+        /// `nil` : un contenu qui n'existe pas encore.
+        let id: String?
+        let language: EditLanguage
+    }
+
+    /// CE QUI EST TAPÉ ET PAS ENREGISTRÉ, le temps de la visite. Revenir à la
+    /// liste ou changer d'entrée ne perd rien. En mémoire seulement : rien n'est
+    /// écrit sur le téléphone. Aucun écran ne s'affiche d'après ces valeurs.
+    @ObservationIgnored private var drafts: [DraftKey: StaffForm] = [:]
+
+    func draft(_ entity: ContentEntity, id: String?, _ language: EditLanguage) -> StaffForm? {
+        drafts[DraftKey(entity: entity, id: id, language: language)]
+    }
+
+    /// Garde une saisie, ou l'oublie quand elle n'a plus rien à enregistrer.
+    func keep(
+        _ form: StaffForm?, _ entity: ContentEntity, id: String?, _ language: EditLanguage
+    ) {
+        var form = form
+        // Le reproche d'une visite passée n'a plus rien à dire à la suivante.
+        form?.clearMessage()
+        drafts[DraftKey(entity: entity, id: id, language: language)] =
+            form?.isDirty == true ? form : nil
+    }
+
+    func forgetDrafts(_ entity: ContentEntity, id: String?) {
+        drafts = drafts.filter { $0.key.entity != entity || $0.key.id != id }
+    }
+
+    /// À la déconnexion : le compte suivant n'a pas à lire ces textes.
+    public func forgetDrafts() { drafts = [:] }
+
     /**
      LES MÊMES LECTURES QUE LE SITE, ENSEMBLE.
 

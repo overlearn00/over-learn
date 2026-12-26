@@ -13,8 +13,6 @@ struct ContentEditorView: View {
     let role: StaffRole
     let staff: StaffStore
     let translations: TranslationStore
-    /// L'identifiant d'un contenu qu'on vient de restaurer depuis son historique.
-    let restored: Binding<String?>
     let go: (ContentRoute) -> Void
     let open: (AdminEntry) -> Void
     /// Le contenu est supprimé : retour à la liste.
@@ -27,14 +25,13 @@ struct ContentEditorView: View {
     init(
         entity: ContentEntity, id: String?, role: StaffRole, authorId: String,
         timeZone: String?, staff: StaffStore, translations: TranslationStore,
-        restored: Binding<String?>, go: @escaping (ContentRoute) -> Void,
-        open: @escaping (AdminEntry) -> Void, deleted: @escaping () -> Void
+        go: @escaping (ContentRoute) -> Void, open: @escaping (AdminEntry) -> Void,
+        deleted: @escaping () -> Void
     ) {
         self.entity = entity
         self.role = role
         self.staff = staff
         self.translations = translations
-        self.restored = restored
         self.go = go
         self.open = open
         self.deleted = deleted
@@ -87,13 +84,7 @@ struct ContentEditorView: View {
             }
         }
         .scrollDismissesKeyboard(.interactively)
-        .task {
-            if let id = restored.wrappedValue, id == editor.item?.id {
-                editor.forgetTyping()
-                restored.wrappedValue = nil
-            }
-            await editor.load()
-        }
+        .task { await editor.load() }
         .fullScreenCover(item: $preview) { preview in
             ContentPreviewView(
                 preview: preview, translations: translations,

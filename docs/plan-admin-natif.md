@@ -162,9 +162,10 @@ sans rien enregistrer.
 
 **Où l'iPhone s'écarte du web, et pourquoi.**
 
-- **Une proposition vide au milieu.** Le web garde les identifiants `a` et `c` mais
-  désigne la bonne réponse par `b` : la base refuse, avec un message général. L'iPhone
-  renumérote les propositions.
+- **Une proposition vide au milieu.** Le web désignait la bonne réponse par son rang sans
+  renuméroter les propositions : la base refusait, ou enregistrait une mauvaise réponse.
+  L'iPhone renumérote. La PR 134 corrige le web, avec les deux points suivants sur
+  l'anglais vidé et le type.
 - **Une traduction suit sa proposition.** Retirer une proposition française retire aussi
   sa traduction. Sur le web, la base refuse dès que les deux langues n'ont plus les
   mêmes propositions.
@@ -178,5 +179,8 @@ sans rien enregistrer.
 l'identifiant d'un texte figé après le brouillon. L'iPhone cache le champ comme le web,
 mais la base accepterait le changement.
 
-**Défauts communs aux deux**, laissés tels quels : une section à moitié remplie n'est pas
-enregistrée et rien ne le dit ; quitter l'écran perd la saisie sans prévenir.
+**La saisie reste en mémoire** le temps de la visite, par contenu et par langue : revenir à
+la liste ne la perd pas. Le web, lui, la perd sans prévenir.
+
+**Défaut commun aux deux**, laissé tel quel : une section à moitié remplie n'est pas
+enregistrée et rien ne le dit.

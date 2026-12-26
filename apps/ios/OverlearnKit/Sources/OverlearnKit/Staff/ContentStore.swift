@@ -104,14 +104,14 @@ public final class ContentHistoryStore {
 
     private let gateway: any StaffGateway
     private let role: StaffRole
+    private let staff: StaffStore
 
-    public init(
-        entity: ContentEntity, id: String, role: StaffRole, gateway: any StaffGateway
-    ) {
+    public init(entity: ContentEntity, id: String, role: StaffRole, staff: StaffStore) {
         self.entity = entity
         self.id = id
         self.role = role
-        self.gateway = gateway
+        self.staff = staff
+        self.gateway = staff.gateway
     }
 
     /// Qui a modifié : l'adresse, à défaut l'identifiant, `nil` pour le système.
@@ -138,20 +138,20 @@ public final class ContentHistoryStore {
         }
     }
 
-    /// Restaurer garde une version de l'état actuel : le geste s'annule.
-    public func restore(_ revision: ContentRevision) async -> Bool {
-        guard !isWorking else { return false }
+    /// Restaurer garde une version de l'état actuel : le geste s'annule. Ce qui
+    /// était tapé porte sur l'état d'avant et le recouvrirait : on l'oublie.
+    public func restore(_ revision: ContentRevision) async {
+        guard !isWorking else { return }
         isWorking = true
         defer { isWorking = false }
         do {
             try await gateway.restore(entity, id: id, revision: revision.revision)
+            staff.forgetDrafts(entity, id: id)
             noticeKey = "admin.history.restored"
             messageTick += 1
             await load()
-            return true
         } catch {
             refuse(error)
-            return false
         }
     }
 
@@ -167,8 +167,9 @@ public final class ContentHistoryStore {
 /**
  ÉCRIRE UN CONTENU : le créer, puis le modifier une langue à la fois.
 
- Un formulaire PAR LANGUE, gardé tant que l'écran vit : passer du français à
- l'anglais ne perd rien. Un refus non plus — la saisie reste, avec sa phrase.
+ Un formulaire PAR LANGUE, et ce qui est tapé reste dans `StaffStore` le temps de
+ la visite : passer du français à l'anglais ou quitter l'écran ne perd rien. Un
+ refus non plus — la saisie reste, avec sa phrase.
  */
 @Observable
 @MainActor
@@ -196,6 +197,7 @@ public final class ContentEditor {
     private var id: String?
     private var answer: String?
     private let gateway: any StaffGateway
+    private let staff: StaffStore
     private let authorId: String
     private let illustration: @Sendable (String) async throws -> Data
 
@@ -207,13 +209,24 @@ public final class ContentEditor {
         self.id = id
         self.authorId = authorId
         self.timeZone = timeZone ?? PublishAt.defaultTimeZone
+        self.staff = staff
         self.gateway = staff.gateway
         self.illustration = staff.illustration
+        for language in EditLanguage.allCases {
+            forms[language] = staff.draft(entity, id: id, language)
+        }
     }
 
     public var form: StaffForm {
         get { forms[language] ?? StaffForm() }
-        set { forms[language] = newValue }
+        set {
+            forms[language] = newValue
+            remember(language)
+        }
+    }
+
+    private func remember(_ language: EditLanguage) {
+        staff.keep(forms[language], entity, id: id, language)
     }
 
     public var isNew: Bool { id == nil }
@@ -226,6 +239,11 @@ public final class ContentEditor {
         // Revenir de l'historique relit sans effacer l'écran.
         if phase == .failed { phase = .loading }
         noticeKey = nil
+        // Une version restaurée depuis l'historique a fait oublier les saisies :
+        // cet écran, resté dessous, les oublie aussi.
+        forms = forms.filter { language, form in
+            !form.isDirty || staff.draft(entity, id: id, language) != nil
+        }
         do {
             references = try await gateway.references(for: entity)
             if id != nil {
@@ -241,10 +259,6 @@ public final class ContentEditor {
             if phase == .loading { phase = .failed }
         }
     }
-
-    /// Une version vient d'être restaurée : ce qui était tapé porte sur l'état
-    /// d'avant, et le recouvrirait au prochain enregistrement.
-    public func forgetTyping() { forms = [:] }
 
     /// Relit le contenu et ce que la base en dit. Une langue en cours de saisie
     /// garde ce qui est tapé.
@@ -308,12 +322,15 @@ public final class ContentEditor {
                 {
                     ExerciseForm.realign(&english, after: french)
                     forms[.en] = english
+                    remember(.en)
                 }
                 accept("admin.saved")
             } else {
                 var values = try creation()
                 values["created_by"] = .text(authorId)
-                id = try await gateway.insert(table: entity.table, values: values)
+                let created = try await gateway.insert(table: entity.table, values: values)
+                staff.forgetDrafts(entity, id: nil)
+                id = created
                 accept("admin.created")
             }
         }
@@ -357,6 +374,7 @@ public final class ContentEditor {
         defer { isWorking = false }
         do {
             try await gateway.delete(entity, id: id)
+            staff.forgetDrafts(entity, id: id)
             return true
         } catch {
             refuse(error)
@@ -391,6 +409,7 @@ public final class ContentEditor {
 
     private func accept(_ key: String) {
         forms[language]?.accept()
+        remember(language)
         say(key)
     }
 
