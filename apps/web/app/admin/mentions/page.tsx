@@ -74,13 +74,17 @@ export default async function AdminLegalPage({
             <>
               <form action={updateLegalVersionAction} className="ol-stack ol-stack--tight">
                 <input name="id" type="hidden" value={document.id} />
+                {/* Un brouillon et le formulaire du bas portent les mêmes champs :
+                    sans `id` propre, une étiquette désignait celui de l'autre. */}
                 <Field
                   defaultValue={lineFor(document.title, 'fr')}
+                  id={`title-${document.id}`}
                   label={t('admin.text.heading')}
                   name="title"
                 />
                 <TextArea
                   defaultValue={lineFor(document.body, 'fr')}
+                  id={`body-${document.id}`}
                   label={t('admin.text.body')}
                   name="body"
                   rows={14}
