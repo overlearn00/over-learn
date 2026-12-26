@@ -178,7 +178,7 @@ struct DashboardView: View {
                     .accessibilityIdentifier("compte-\(entity.rawValue)-\(status.rawValue)")
                 }
                 AdminLink(
-                    title: translator(entry.labelKey), entry: entry, translator: translator,
+                    title: translator(entry.labelKey), entry: entry,
                     scheme: scheme, identifier: "lien-\(entry.rawValue)", open: open)
             }
         }
@@ -213,7 +213,7 @@ struct DashboardView: View {
         open: @escaping (AdminEntry) -> Void
     ) -> some View {
         AdminLink(
-            title: title, entry: entry, translator: translator, scheme: scheme,
+            title: title, entry: entry, scheme: scheme,
             isAccent: isAccent, identifier: "commencer-\(entry.rawValue)", open: open)
     }
 
@@ -241,14 +241,14 @@ struct DashboardView: View {
             }
             AdminLink(
                 title: translator("admin.home.activity.more"), entry: .journal,
-                translator: translator, scheme: scheme, identifier: "lien-journal", open: open)
+                scheme: scheme, identifier: "lien-journal", open: open)
         }
     }
 
     private func activityCard(_ entry: AuditEntry) -> some View {
         TokenCard(scheme: scheme) {
             VStack(alignment: .leading, spacing: OverLearnSpace.stack2xs) {
-                AdminText(text: translator(entry.actionKey), scheme: scheme)
+                AdminText(text: translator.action(entry), scheme: scheme)
                 if let subject = entry.subject {
                     AdminText(
                         text: subject, scheme: scheme, color: .textSecondary,

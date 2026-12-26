@@ -6,11 +6,17 @@ public struct ScreenState: Sendable, Equatable {
     public internal(set) var isWorking = false
     public internal(set) var failure: ContentFailure?
     public internal(set) var noticeKey: String?
+    /// Les trous de la phrase : « 3 exercices supprimés ».
+    public private(set) var noticeVars: MessageVars?
+    /// Le geste a eu lieu, et il manque quelque chose.
+    public private(set) var isCaution = false
     /// Change à chaque message : l'écran remonte jusqu'à lui.
     public internal(set) var messageTick = 0
 
-    mutating func say(_ key: String) {
+    mutating func say(_ key: String, _ vars: MessageVars? = nil, isCaution: Bool = false) {
         noticeKey = key
+        noticeVars = vars
+        self.isCaution = isCaution
         failure = nil
         messageTick += 1
     }

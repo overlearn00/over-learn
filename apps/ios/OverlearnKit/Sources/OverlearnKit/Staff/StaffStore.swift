@@ -57,10 +57,13 @@ public final class StaffStore {
 
     /// Le site public, ou `nil` quand cette construction ne le connaît pas.
     public let siteURL: URL?
+    /// Les gestes qui passent par le site, ou `nil` : leurs boutons disparaissent alors, et
+    /// l'écran dit pourquoi.
+    let site: (any SiteGateway)?
 
     public init(
         gateway: any StaffGateway, auth: any AuthGateway, siteURL: URL? = nil,
-        storage: (any MediaStorage)? = nil,
+        site: (any SiteGateway)? = nil, storage: (any MediaStorage)? = nil,
         illustration: @escaping @Sendable (String) async throws -> Data = { _ in
             throw OverlearnRequestFailure(errorKey: "error.notFound")
         }
@@ -68,6 +71,7 @@ public final class StaffStore {
         self.gateway = gateway
         self.illustration = illustration
         self.siteURL = siteURL
+        self.site = site
         let storage = storage ?? NoMediaStorage()
         self.storage = storage
         self.thumbnails = Thumbnails(storage: storage)
@@ -75,7 +79,22 @@ public final class StaffStore {
         self.secondFactor = SecondFactorStore(gateway: auth)
     }
 
-    public func announce(_ key: String?) { noticeKey = key }
+    /// Ce message dit une réussite incomplète.
+    @ObservationIgnored private var noticeIsCaution = false
+
+    public func announce(_ key: String?) { announce(key, isCaution: false) }
+
+    func announce(_ key: String?, isCaution: Bool) {
+        noticeKey = key
+        noticeIsCaution = isCaution
+    }
+
+    /// Le message laissé par l'écran qu'on vient de quitter. Il se dit une fois.
+    func handNotice(to state: inout ScreenState) {
+        guard let noticeKey else { return }
+        state.say(noticeKey, isCaution: noticeIsCaution)
+        announce(nil)
+    }
 
     // -------------------------------------------------- les saisies en attente
 
@@ -157,8 +176,7 @@ public final class StaffStore {
     private nonisolated static func people(
         _ gateway: any StaffGateway, _ role: StaffRole
     ) async -> [String: String] {
-        guard role == .admin, let staff = try? await gateway.staff() else { return [:] }
-        return staff.reduce(into: [:]) { names, member in names[member.userId] = member.email }
+        role == .admin ? await gateway.staffNames() : [:]
     }
 
     private nonisolated static func counts(

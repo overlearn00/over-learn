@@ -155,8 +155,6 @@ struct AdminView: View {
         .tint(OverLearnTheme.color(.textLink, scheme))
     }
 
-    /// CE QU'UN LOT SUIVANT AJOUTE : un cas ici, et son entrée dans
-    /// `AdminEntry.available`.
     @ViewBuilder private var destination: some View {
         switch entry {
         case .home:
@@ -211,11 +209,24 @@ struct AdminView: View {
             } footer: {
                 EmptyView()
             }
-        default:
-            PageScaffold(
-                titleKey: entry.labelKey, translator: translator, scheme: scheme,
-                identifier: "ecran-pas-encore", introKey: "admin.nav.notYet"
-            ) { EmptyView() }
+        case .families:
+            FamiliesView(
+                gateway: staff.gateway, noticeKey: staff.noticeKey, translations: translations)
+        case .journal:
+            JournalView(gateway: staff.gateway, translations: translations)
+        case .simulation:
+            SimulationView(staff: staff, translations: translations, go: { path.append($0) })
+        case .settings:
+            SettingsListView(staff: staff, translations: translations, open: open)
+        case .plans:
+            PlansView(staff: staff, translations: translations, go: { path.append($0) })
+        case .legal:
+            LegalView(staff: staff, translations: translations, go: { path.append($0) })
+        case .team:
+            TeamView(
+                userId: user.id, staff: staff, translations: translations,
+                // Son rôle n'existe plus : l'aiguillage ramène à l'espace parent.
+                leave: { await store.loadRoute() })
         }
     }
 
@@ -251,6 +262,16 @@ struct AdminView: View {
             MediaEditorView(
                 id: id, role: role, staff: staff, translations: translations,
                 deleted: { path.removeAll() })
+        case .plan(let id):
+            PlanEditorView(
+                id: id, staff: staff, translations: translations, close: { path.removeAll() })
+        case .legal(let id):
+            LegalEditorView(
+                id: id, staff: staff, translations: translations, close: { path.removeAll() })
+        case .testFamily:
+            TestFamilyView(staff: staff, translations: translations) { path.removeAll() }
+        case .testChild(let id):
+            TestChildScreen(id: id, gateway: staff.gateway, translations: translations)
         }
     }
 
@@ -288,7 +309,7 @@ struct AdminView: View {
     }
 
     private func open(_ next: AdminEntry) {
-        guard next.isAvailable, next.isVisible(to: role) else { return }
+        guard next.isVisible(to: role) else { return }
         if next != entry { staff.announce(nil) }
         path.removeAll()
         listStatus = nil
@@ -362,18 +383,12 @@ private struct AdminMenuView: View {
         }
     }
 
-    @ViewBuilder private func row(_ entry: AdminEntry) -> some View {
+    private func row(_ entry: AdminEntry) -> some View {
         let isCurrent = entry == current
-        if entry.isAvailable {
-            Button { open(entry) } label: { label(entry, isCurrent: isCurrent) }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(isCurrent ? .isSelected : [])
-                .accessibilityIdentifier("menu-\(entry.rawValue)")
-        } else {
-            label(entry, isCurrent: false)
-                .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("menu-\(entry.rawValue)")
-        }
+        return Button { open(entry) } label: { label(entry, isCurrent: isCurrent) }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(isCurrent ? .isSelected : [])
+            .accessibilityIdentifier("menu-\(entry.rawValue)")
     }
 
     private func label(_ entry: AdminEntry, isCurrent: Bool) -> some View {
@@ -383,18 +398,9 @@ private struct AdminMenuView: View {
                 .resizable()
                 .scaledToFit()
                 .frame(width: OverLearnSize.icon, height: OverLearnSize.icon)
-                .foregroundStyle(
-                    OverLearnTheme.color(entry.isAvailable ? .textPrimary : .textMuted, scheme)
-                )
+                .foregroundStyle(OverLearnTheme.color(.textPrimary, scheme))
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 0) {
-                AdminText(
-                    text: translator(entry.labelKey), scheme: scheme,
-                    color: entry.isAvailable ? .textPrimary : .textMuted)
-                if !entry.isAvailable {
-                    NotYetNote(translator: translator, scheme: scheme)
-                }
-            }
+            AdminText(text: translator(entry.labelKey), scheme: scheme)
         }
         .padding(.horizontal, OverLearnSpace.inlineSm)
         .frame(maxWidth: .infinity, minHeight: OverLearnSize.touchTarget, alignment: .leading)

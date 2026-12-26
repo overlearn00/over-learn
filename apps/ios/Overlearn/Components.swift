@@ -334,7 +334,7 @@ struct DangerButtonStyle: ButtonStyle {
  l'aveugle.
  */
 struct StatusMessage: View {
-    enum Tone { case error, success, info }
+    enum Tone { case error, success, info, warning }
 
     let key: String?
     /// Les trous de la phrase, pour un message qui compte.
@@ -363,6 +363,7 @@ struct StatusMessage: View {
         case .error: return (.feedbackErrorBg, .feedbackErrorFg)
         case .success: return (.feedbackSuccessBg, .feedbackSuccessFg)
         case .info: return (.feedbackInfoBg, .feedbackInfoFg)
+        case .warning: return (.feedbackWarningBg, .feedbackWarningFg)
         }
     }
 
@@ -531,7 +532,9 @@ struct TokenPicker: View {
  de texte. La cible tactile vient du token, comme partout.
  */
 struct TokenCheckbox: View {
-    let titleKey: String
+    var titleKey = ""
+    /// Une étiquette déjà traduite, quand sa clé se compose.
+    var title: String?
     let isOn: Binding<Bool>
     let translator: Translator
     let scheme: ColorScheme
@@ -539,7 +542,7 @@ struct TokenCheckbox: View {
 
     var body: some View {
         Toggle(isOn: isOn) {
-            Text(translator(titleKey))
+            Text(title ?? translator(titleKey))
                 .font(.overlearnBody(OverLearnTypography.textBodySmall))
                 .foregroundStyle(OverLearnTheme.color(.textPrimary, scheme))
                 .overlearnLeading(
@@ -553,12 +556,14 @@ struct TokenCheckbox: View {
 
 /// Un intertitre de section. Fraunces, parce que c'est un titre.
 struct SectionTitle: View {
-    let key: String
+    var key = ""
+    /// Un titre qui n'est pas une phrase d'interface : le nom d'une ligne.
+    var title: String?
     let translator: Translator
     let scheme: ColorScheme
 
     var body: some View {
-        Text(translator(key))
+        Text(title ?? translator(key))
             .font(.overlearnTitle(OverLearnTypography.textCardTitle))
             .foregroundStyle(OverLearnTheme.color(.textPrimary, scheme))
             .frame(maxWidth: .infinity, alignment: .leading)

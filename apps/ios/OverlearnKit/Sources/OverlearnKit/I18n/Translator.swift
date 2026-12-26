@@ -118,6 +118,14 @@ public struct Translator: Sendable {
         missing.record(key)
         return callAsFunction(fallbackKey, vars)
     }
+
+    /// Le texte, ou `nil` s'il n'est pas écrit. Pour une valeur que la base peut inventer
+    /// avant sa phrase : une action du journal, un groupe de réglages.
+    public func ifWritten(_ key: String) -> String? {
+        (strings[key] ?? frenchStrings[key] ?? bundled[key]).map {
+            applyTypography(formatMessage($0, nil, locale), locale)
+        }
+    }
 }
 
 /// Fusionne les lignes de `ui_strings` : le français d'abord, la langue

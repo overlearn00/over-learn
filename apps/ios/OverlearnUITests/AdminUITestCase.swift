@@ -17,10 +17,10 @@ class AdminUITestCase: XCTestCase {
         continueAfterFailure = false
     }
 
-    func launch(role: String?, keys: Int = 0) -> XCUIApplication {
+    func launch(role: String?, keys: Int = 0, _ options: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments += ["-AppleLanguages", "(fr)", "-AppleLocale", "fr_FR"]
-        app.launchArguments += ["-OLFakeBackend", "1"]
+        app.launchArguments += ["-OLFakeBackend", "1"] + options
         if let role {
             app.launchArguments += ["-OLFakeStaff", role, "-OLFakeStaffKeys", "\(keys)"]
         }
@@ -108,6 +108,16 @@ class AdminUITestCase: XCTestCase {
         target.tap()
     }
 
+    /// Un bouton d'une ligne : le même nom se répète d'une ligne à l'autre.
+    func tap(_ app: XCUIApplication, _ identifier: String, in row: String) {
+        let card = seek(app, row)
+        let target = card.descendants(matching: .any).matching(identifier: identifier).firstMatch
+        XCTAssertTrue(target.waitForExistence(timeout: 10), "\(identifier) absent de \(row)")
+        for _ in 0..<12 where !target.isHittable { bring(app, target) }
+        settle(target)
+        target.tap()
+    }
+
     /// La CI publie ces images : c'est ainsi que l'écran se regarde sans appareil.
     func capture(_ app: XCUIApplication, _ name: String) {
         let attachment = XCTAttachment(screenshot: app.screenshot())
@@ -121,8 +131,8 @@ class AdminUITestCase: XCTestCase {
         element(app, "champ-second-facteur").typeText(code)
     }
 
-    func openAdministration(role: String) -> XCUIApplication {
-        let app = launch(role: role, keys: 1)
+    func openAdministration(role: String, _ options: [String] = []) -> XCUIApplication {
+        let app = launch(role: role, keys: 1, options)
         waitFor(app, "ecran-second-facteur")
         enterCode(app, rightCode)
         scrollAndTap(app, "bouton-verifier-second-facteur")
@@ -138,8 +148,10 @@ class AdminUITestCase: XCTestCase {
     }
 
     /// Ouvre une entrée du menu depuis le tableau de bord.
-    func openList(_ entry: String, _ screen: String) -> XCUIApplication {
-        let app = openAdministration(role: "admin")
+    func openList(
+        _ entry: String, _ screen: String, _ options: [String] = []
+    ) -> XCUIApplication {
+        let app = openAdministration(role: "admin", options)
         waitFor(app, "ecran-tableau-de-bord")
         openMenu(app)
         scrollAndTap(app, "menu-\(entry)")
@@ -155,5 +167,16 @@ class AdminUITestCase: XCTestCase {
     func fill(_ app: XCUIApplication, _ field: String, _ text: String) {
         scrollAndTap(app, "champ-\(field)")
         element(app, "champ-\(field)").typeText(text)
+    }
+
+    /// Remplace ce que porte un champ d'une ligne.
+    func refill(_ app: XCUIApplication, _ field: String, _ text: String) {
+        scrollAndTap(app, "champ-\(field)")
+        let target = element(app, "champ-\(field)")
+        let current = target.value as? String ?? ""
+        // Au bout du texte : les effacements partent du curseur.
+        target.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        target.typeText(
+            String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count) + text)
     }
 }

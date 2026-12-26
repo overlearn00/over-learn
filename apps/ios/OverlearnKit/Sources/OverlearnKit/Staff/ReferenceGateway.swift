@@ -60,7 +60,7 @@ extension StaffGateway {
         try await blockers(ids) { try await self.publishBlocker(entity, id: $0) }
     }
 
-    private func blockers(
+    func blockers(
         _ ids: [String], _ ask: @escaping @Sendable (String) async throws -> String?
     ) async throws -> [String: String] {
         try await withThrowingTaskGroup(of: (String, String?).self) { group in

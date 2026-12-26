@@ -77,6 +77,9 @@ final class Composition {
     private let staff: (any StaffGateway)?
     private let media: (any MediaStorage)?
     private let siteURL: URL?
+    /// Les trois gestes de l'équipe qui exigent une clé que seul le site a. `nil` sans
+    /// adresse de site : leurs boutons disparaissent.
+    private let siteCalls: (any SiteGateway)?
     private let flags: DeviceFlags
     /**
      CE QUI SE PASSE APRÈS LA RELECTURE DU TROUSSEAU, et presque toujours rien.
@@ -111,6 +114,7 @@ final class Composition {
                 self.staff = TestBackend.staff
                 self.media = TestBackend.media
                 self.siteURL = URL(string: "https://site.exemple.test")
+                self.siteCalls = TestBackend.siteCalls
                 self.site = PublicStore(gateway: TestBackend.site)
                 // Trousseau remplacé par de la mémoire : une suite ne doit pas
                 // laisser de traces sur le poste, et deux exécutions
@@ -137,6 +141,7 @@ final class Composition {
             self.staff = SupabaseStaffGateway(config: config, tokens: auth)
             self.media = SupabaseMediaStorage(config: config, tokens: auth)
             self.siteURL = config.siteURL
+            self.siteCalls = SiteCalls(siteURL: config.siteURL, tokens: auth)
             self.site = PublicStore(gateway: SupabasePublicGateway(config: config))
             self.flags = DeviceFlags()
             #if DEBUG
@@ -155,6 +160,7 @@ final class Composition {
             self.staff = nil
             self.media = nil
             self.siteURL = nil
+            self.siteCalls = nil
             self.site = PublicStore(gateway: NoPublicGateway())
             self.flags = DeviceFlags()
             // Sans configuration, il n'y a pas d'hôte à comparer, donc aucune
@@ -213,9 +219,12 @@ final class Composition {
     func makeStaffStore() -> StaffStore? {
         guard let staff, let auth else { return nil }
         guard let child else {
-            return StaffStore(gateway: staff, auth: auth, siteURL: siteURL, storage: media)
+            return StaffStore(
+                gateway: staff, auth: auth, siteURL: siteURL, site: siteCalls, storage: media)
         }
-        return StaffStore(gateway: staff, auth: auth, siteURL: siteURL, storage: media) { path in
+        return StaffStore(
+            gateway: staff, auth: auth, siteURL: siteURL, site: siteCalls, storage: media
+        ) { path in
             try await child.illustrationBytes(path: path)
         }
     }

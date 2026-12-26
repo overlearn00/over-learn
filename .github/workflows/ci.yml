@@ -651,8 +651,8 @@ jobs:
         # demandent leur propre script (`scripts/ios-captures.sh`).
         include:
           #
-          # L'arrêt forcé tombe à vingt minutes ; ces trois-là en prennent quinze au
-          # plus. Une nouvelle classe de l'administration va dans `references`, avec
+          # L'arrêt forcé tombe à vingt minutes ; ces morceaux-là en prennent seize
+          # au plus. Une nouvelle classe de l'administration va dans `gestion`, avec
           # sa ligne `-skip-testing` dans `reste`.
           - morceau: contenus
             choix: >-
@@ -661,11 +661,15 @@ jobs:
             choix: >-
               -only-testing:OverlearnUITests/AdminReferenceUITests
               -only-testing:OverlearnUITests/AdminMediaImportUITests
+          - morceau: gestion
+            choix: >-
+              -only-testing:OverlearnUITests/AdminOfficeUITests
           - morceau: reste
             choix: >-
               -skip-testing:OverlearnUITests/AdminUITests
               -skip-testing:OverlearnUITests/AdminReferenceUITests
               -skip-testing:OverlearnUITests/AdminMediaImportUITests
+              -skip-testing:OverlearnUITests/AdminOfficeUITests
               -skip-testing:OverlearnUITests/CaptureScreens
               -skip-testing:OverlearnUITests/DemoVideo
     env:

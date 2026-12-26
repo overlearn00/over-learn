@@ -450,6 +450,8 @@ final class RecordingStaff: StaffGateway, @unchecked Sendable {
         "paginate_body": #"["Page un.","Page deux."]"#,
     ]
     var refusal: OverlearnRequestFailure?
+    /// Les fonctions que la base refuse, et pourquoi.
+    var refused: [String: OverlearnRequestFailure] = [:]
     /// Une panne des lectures, à part des refus d'écriture.
     var readFailure: OverlearnRequestFailure?
     private var log: [String] = []
@@ -465,6 +467,7 @@ final class RecordingStaff: StaffGateway, @unchecked Sendable {
     }
     func call(_ function: String, _ parameters: [String: StaffJSON]) async throws -> Data {
         lock.withLock { log.append(function) }
+        if let refusal = refused[function] { throw refusal }
         return Data((functions[function] ?? "null").utf8)
     }
     func count(_ entity: ContentEntity, status: ContentStatus) async throws -> Int { 0 }

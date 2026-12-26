@@ -60,6 +60,32 @@ public enum StaffJSON: Codable, Sendable, Equatable {
         guard case .integer(let value) = self else { return nil }
         return value
     }
+
+    var asFlag: Bool? {
+        guard case .bool(let value) = self else { return nil }
+        return value
+    }
+
+    var asList: [StaffJSON]? {
+        guard case .list(let values) = self else { return nil }
+        return values
+    }
+
+    /// En mots simples, et vide quand il n'y a rien à dire.
+    var inWords: String {
+        switch self {
+        case .null: return ""
+        case .bool(let value): return String(value)
+        case .number(let value): return String(value)
+        case .integer(let value): return String(value)
+        case .text(let value): return value
+        case .list(let values): return values.map(\.inWords).joined(separator: ", ")
+        case .object:
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = .sortedKeys
+            return (try? encoder.encode(self)).map { String(decoding: $0, as: UTF8.self) } ?? ""
+        }
+    }
 }
 
 /**
@@ -414,11 +440,12 @@ extension StaffGateway {
     }
 
     public func journal(limit: Int) async throws -> [AuditEntry] {
-        try await list(
-            AdminListQuery(
-                table: "admin_audit_log",
-                columns: "id,actor_id,action,entity_type,entity_id,details,occurred_at",
-                order: "occurred_at", limit: limit))
+        try await list(AuditEntry.query(limit: limit))
+    }
+
+    /// L'adresse de chaque membre. Pas répondue, le journal montre des identifiants.
+    func staffNames() async -> [String: String] {
+        ((try? await staff()) ?? []).reduce(into: [:]) { $0[$1.userId] = $1.email }
     }
 
     public func staff() async throws -> [StaffMember] {

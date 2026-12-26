@@ -153,6 +153,33 @@
         "title_fr",
         "type"
       ]
+    },
+    {
+      "prefixe": "admin.settings.group.",
+      "fabriquePar": "SettingsListView",
+      "pourquoi": "Le groupe d'un reglage vient de app_settings.editor, en base. Lu par Translator.ifWritten : un groupe sans phrase montre son nom, comme sur le site. Les valeurs sont celles que la base emploie aujourd'hui.",
+      "valeurs": [
+        "abonnement",
+        "avatar",
+        "conservation",
+        "contenu",
+        "exercices",
+        "famille",
+        "lecture",
+        "notifications",
+        "positionnement",
+        "site",
+        "suivi"
+      ]
+    },
+    {
+      "prefixe": "admin.settings.role.",
+      "fabriquePar": "SettingsListView",
+      "pourquoi": "Les roles proposes par un reglage viennent de app_settings.editor.options, en base. Lu par Translator.ifWritten, puis le nom du role : jamais la cle.",
+      "valeurs": [
+        "admin",
+        "editor"
+      ]
     }
   ],
   "clesAttendues": [
@@ -331,11 +358,6 @@
       "pourquoi": "Ce n'est pas une cle de texte : c'est une LayoutValueKey de SwiftUI, le canal par lequel une vue dit a la mise en page qu'elle ferme la ligne (fin de paragraphe). Rien n'est affiche, et la barriere ne peut pas suivre un '.self'."
     },
     {
-      "identifiant": "actionKey",
-      "produitPar": "AuditEntry.actionKey",
-      "pourquoi": "Fabriquee sous le prefixe 'admin.journal.action.' declare plus haut, dont chaque valeur est verifiee."
-    },
-    {
       "identifiant": "newKey",
       "produitPar": "ContentWords.newKey (apps/ios/Overlearn/Admin/ContentWords.swift)",
       "pourquoi": "Trois litteraux, un par contenu (exercice, texte, lecon) : le bouton de creation. Verifies par la passe de forme la ou ils sont ecrits."
@@ -364,6 +386,21 @@
       "identifiant": "refusalKey",
       "produitPar": "SupabaseMediaStorage.send (MediaStorage.swift)",
       "pourquoi": "Le litteral 'admin.media.uploadFailed' passe par upload, ou OverlearnErrorKeys.generic : verifies la ou ils sont ecrits."
+    },
+    {
+      "identifiant": "consentKey",
+      "produitPar": "FamilyRecord.consentKey",
+      "pourquoi": "Deux litteraux ecrits dans FamilyFollowUp.swift, vus par la passe de FORME."
+    },
+    {
+      "identifiant": "typeKey",
+      "produitPar": "LegalDocumentType.typeKey",
+      "pourquoi": "Deux litteraux ecrits dans LegalVersions.swift, vus par la passe de FORME."
+    },
+    {
+      "identifiant": "priceKey",
+      "produitPar": "BillingInterval.priceKey",
+      "pourquoi": "Deux litteraux ecrits dans SubscriptionPlans.swift, vus par la passe de FORME."
     }
   ]
 }

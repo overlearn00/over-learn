@@ -126,7 +126,7 @@ struct SiteView: View {
 
     private func link(_ entry: AdminEntry) -> some View {
         AdminLink(
-            title: translator("admin.site.open"), entry: entry, translator: translator,
+            title: translator("admin.site.open"), entry: entry,
             scheme: scheme, identifier: "lien-\(entry.rawValue)", open: open
         )
         // « Ouvrir » seul ne dit pas quoi à VoiceOver.

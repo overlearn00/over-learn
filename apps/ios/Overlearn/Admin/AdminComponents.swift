@@ -52,16 +52,10 @@ struct StatusTag: View {
     }
 }
 
-/**
- UN LIEN VERS UNE ENTRÉE DU MENU, OU L'AVEU QU'ELLE N'EST PAS LÀ.
-
- Tant que l'entrée n'est pas dans `AdminEntry.available`, ce n'est pas un bouton
- grisé mais du texte : rien à toucher, et VoiceOver lit la raison avec le nom.
- */
+/// Un lien vers une entrée du menu.
 struct AdminLink: View {
     let title: String
     let entry: AdminEntry
-    let translator: Translator
     let scheme: ColorScheme
     /// Le geste qui fait avancer l'écran. Un seul par écran.
     var isAccent = false
@@ -69,34 +63,35 @@ struct AdminLink: View {
     let open: (AdminEntry) -> Void
 
     var body: some View {
-        if entry.isAvailable {
-            Button { open(entry) } label: { Text(title) }
-                .buttonStyle(
-                    isAccent
-                        ? AnyButtonStyle(AccentButtonStyle(scheme: scheme))
-                        : AnyButtonStyle(SecondaryButtonStyle(scheme: scheme))
-                )
-                .accessibilityIdentifier(identifier)
-        } else {
-            VStack(alignment: .leading, spacing: OverLearnSpace.stack2xs) {
-                AdminText(text: title, scheme: scheme)
-                NotYetNote(translator: translator, scheme: scheme)
-            }
-            .frame(minHeight: OverLearnSize.touchTarget)
-            .accessibilityElement(children: .combine)
+        Button { open(entry) } label: { Text(title) }
+            .buttonStyle(
+                isAccent
+                    ? AnyButtonStyle(AccentButtonStyle(scheme: scheme))
+                    : AnyButtonStyle(SecondaryButtonStyle(scheme: scheme))
+            )
             .accessibilityIdentifier(identifier)
-        }
     }
 }
 
-struct NotYetNote: View {
-    let translator: Translator
+/// Une phrase d'aide ou un détail, plus discret que le texte courant.
+struct AdminNote: View {
+    let text: String
     let scheme: ColorScheme
+    var identifier: String?
 
     var body: some View {
         AdminText(
-            text: translator("admin.nav.notYet"), scheme: scheme, color: .textMuted,
-            size: OverLearnTypography.textMeta)
+            text: text, scheme: scheme, color: .textSecondary,
+            size: OverLearnTypography.textBodySmall
+        )
+        .accessibilityIdentifier(identifier ?? "")
+    }
+}
+
+extension Translator {
+    /// Une action que cette version ne connaît pas reste une phrase, jamais une clé.
+    func action(_ entry: AuditEntry) -> String {
+        ifWritten(entry.actionKey) ?? self("admin.journal.action.unknown")
     }
 }
 
@@ -336,7 +331,8 @@ struct ScreenMessages: View {
 
     var body: some View {
         StatusMessage(
-            key: state.noticeKey, tone: .success, translator: translator, scheme: scheme,
+            key: state.noticeKey, vars: state.noticeVars,
+            tone: state.isCaution ? .warning : .success, translator: translator, scheme: scheme,
             identifier: "message-succes")
         StatusMessage(
             key: formMessageKey ?? state.failure?.key, tone: .error, translator: translator,
@@ -360,7 +356,7 @@ func closeKeyboard() {
         #selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
 }
 
-private struct FieldReproach: View {
+struct FieldReproach: View {
     let field: String
     let form: StaffForm
     let translator: Translator
@@ -435,6 +431,31 @@ struct PublishAtField: View {
     }
 }
 
+/// Un geste irréversible : le bouton, puis la confirmation qui dit sur quoi il porte.
+struct DangerConfirmation: View {
+    let titleKey: String
+    /// Ce qu'il faut savoir avant de confirmer, déjà traduit.
+    var message: String?
+    let isEnabled: Bool
+    let identifier: String
+    let translator: Translator
+    let scheme: ColorScheme
+    let confirm: () -> Void
+
+    @State private var toConfirm: Bool?
+
+    var body: some View {
+        Button { toConfirm = true } label: { Text(translator(titleKey)) }
+            .buttonStyle(DangerButtonStyle(scheme: scheme))
+            .disabled(!isEnabled)
+            .accessibilityIdentifier(identifier)
+            .confirmDestructive(
+                item: $toConfirm, translator: translator,
+                title: { _ in translator(titleKey) }, message: message
+            ) { _ in confirm() }
+    }
+}
+
 /// Supprimer, ou la raison pour laquelle la base refuserait.
 struct DeleteButton: View {
     var titleKey = "admin.action.delete"
@@ -446,15 +467,12 @@ struct DeleteButton: View {
     let scheme: ColorScheme
     let delete: () -> Void
 
-    @State private var toConfirm: Bool?
-
     var body: some View {
         VStack(alignment: .leading, spacing: OverLearnSpace.stackXs) {
-            Button { toConfirm = true } label: { Text(translator(titleKey)) }
-                .buttonStyle(DangerButtonStyle(scheme: scheme))
-                .opacity(blocker == nil ? 1 : 0.6)
-                .disabled(isWorking || blocker != nil)
-                .accessibilityIdentifier("bouton-supprimer")
+            DangerConfirmation(
+                titleKey: titleKey, message: message, isEnabled: !isWorking && blocker == nil,
+                identifier: "bouton-supprimer", translator: translator, scheme: scheme,
+                confirm: delete)
             if let blocker {
                 AdminText(
                     text: translator("admin.delete.blocked", ["reason": .text(blocker)]),
@@ -464,10 +482,6 @@ struct DeleteButton: View {
                 .accessibilityIdentifier("motif-non-supprimable")
             }
         }
-        .confirmDestructive(
-            item: $toConfirm, translator: translator,
-            title: { _ in translator(titleKey) }, message: message
-        ) { _ in delete() }
     }
 }
 

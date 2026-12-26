@@ -103,7 +103,7 @@ lecture seule, dit si chaque formule correspond à son prix chez Stripe.
 | A2  | oui | écrit, pas encore vu sur un appareil | écrit, pas encore vu sur un appareil |
 | A3  | oui | écrit, pas encore vu sur un appareil | écrit, pas encore vu sur un appareil |
 | A4  | oui | écrit, pas encore vu sur un appareil | écrit, pas encore vu sur un appareil |
-| A5  | oui | à faire                              | écrit, pas encore vu sur un appareil |
+| A5  | oui | écrit, pas encore vu sur un appareil | écrit, pas encore vu sur un appareil |
 
 ### A1, ligne par ligne
 
@@ -248,7 +248,7 @@ compilé, pas vu sur un appareil.
 | site : textes par page, langue, questions publiées, lien vers les questions                   | oui, une page dépliée à la fois                  |
 | image du bandeau : administrateur seulement, images publiées, vide permis                     | oui, avec sa vignette depuis A4                  |
 | voir le site public                                                                           | oui, dans le navigateur, si l'adresse est connue |
-| formules d'abonnement, depuis la page du site                                                 | « Pas encore dans l'application », jusqu'à A5    |
+| formules d'abonnement, depuis la page du site                                                 | oui, depuis A5                                   |
 
 Le site suit les mêmes règles depuis le lot W1 (voir la fin du tableau d'Android). Un écart
 reste, voulu : le nombre de questions publiées dit « Non disponible » quand la base n'a pas
@@ -356,6 +356,51 @@ comme ici. Coupé à quatre, il aurait l'air entier, et le réimporter avec « M
 jour » effacerait les autres propositions, même en ligne. L'écran dit combien il y en
 a avant de remettre le fichier.
 
+### A5 sur iPhone, ligne par ligne
+
+Ajouté par le lot A5, le 2026-12-26. « Oui » a le même sens qu'au lot A1 : écrit et
+compilé, pas vu sur un appareil.
+
+| Ce que fait le web                                                              | iPhone                                                                   |
+| ------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| familles : recherche par adresse exacte, chaque appel tracé en base             | oui, au bouton ou à la touche « Rechercher » seulement                   |
+| familles : consentement, abonnement, compte de test, enfants et niveaux         | oui                                                                      |
+| familles : « aucun compte » et « la lecture a échoué »                          | oui, deux messages différents                                            |
+| journal : cent dernières lignes, sujet, détail, auteur, date et heure           | oui, une carte par ligne                                                 |
+| journal : action inconnue                                                       | « Autre action », jamais la clé                                          |
+| réglages : champ, bornes et groupe décrits par la base                          | oui, aucune clé et aucune borne dans l'application                       |
+| réglages : `readonly`, `media`, nature inconnue                                 | la valeur seule, jamais envoyée                                          |
+| réglages : chacun s'enregistre seul                                             | oui, relu juste avant, et les autres saisies restent                     |
+| textes légaux : liste, brouillon, correction, version publiée figée             | oui, la correction sur son propre écran                                  |
+| textes légaux : publier                                                         | oui, après confirmation, et jamais avec une saisie non enregistrée       |
+| formules : liste, prix, état, démonstration, prix Stripe en cours               | oui                                                                      |
+| formules : créer, modifier, mettre en vente, déplacer, supprimer avec son motif | oui                                                                      |
+| formules : alignement Stripe après l'enregistrement                             | oui, par le site ; les deux résultats se disent                          |
+| formules : état Stripe                                                          | oui, par `/api/admin/formules-etat` ; sans réponse, « non vérifié »      |
+| équipe : adresse, rôle, depuis quand, dernier administrateur                    | oui                                                                      |
+| équipe : inviter                                                                | oui, par le site ; sans réponse, la liste se relit avant un nouvel essai |
+| équipe : retirer un rôle                                                        | oui, après confirmation ; le sien fait quitter l'administration          |
+| simulation : outils fermés                                                      | la phrase, rien d'autre                                                  |
+| simulation : créer une famille                                                  | oui, par le site, sur son propre écran                                   |
+| simulation : décaler, heure réelle, remettre à zéro, contenu de démonstration   | oui                                                                      |
+| simulation : ce que voit l'enfant                                               | oui, avec le dessin d'avatar de l'enfant                                 |
+
+**Ce que l'iPhone fait autrement que le site**, comme Android :
+
+- une confirmation avant de retirer un rôle, de remettre une famille à zéro, de
+  supprimer la démonstration et de publier un texte légal ; le site n'en a pas ;
+- un nombre vidé est refusé dans les réglages, là où le site écrit zéro ; un décalage
+  vidé est refusé, là où le site revient à l'heure réelle, qui a son bouton ;
+- déplacer une formule renumérote les rangs égaux, que le site peut sauter ;
+- le rôle d'une invitation n'est pas choisi d'avance.
+
+**Sans l'adresse du site dans la construction**, inviter, créer une famille de test et
+aligner une formule disparaissent, et l'écran dit pourquoi. Le jeton ne part qu'à cette
+adresse, en HTTPS, et une redirection n'est pas suivie.
+
+**Plus aucune entrée du menu n'est en attente.** Le texte `admin.nav.notYet` ne sert plus
+à aucune application : il peut quitter la base par une migration.
+
 ### A5 sur Android, ligne par ligne
 
 Ajouté par le lot A5, le 2026-12-26. « Oui » a le même sens qu'au lot A1 : écrit et
@@ -394,6 +439,4 @@ compilé, pas vu sur un appareil.
 - déplacer une formule renumérote les rangs égaux, que le site peut sauter ;
 - le rôle d'une invitation n'est pas choisi d'avance.
 
-**Plus aucune entrée du menu n'est en attente sur Android.** Le texte
-`admin.nav.notYet` ne sert plus qu'à l'iPhone (`AdminComponents.swift`,
-`AdminView.swift`) : il part avec le lot A5 de l'iPhone.
+**Plus aucune entrée du menu n'est en attente sur Android.**

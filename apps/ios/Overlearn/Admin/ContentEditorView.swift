@@ -307,7 +307,7 @@ private struct TextFields: View {
                     thumbnails: thumbnails, translator: translator, scheme: scheme,
                     hint: translator("admin.text.media.hint"), identifier: "choix-media_id")
                 AdminLink(
-                    title: translator("admin.media.new"), entry: .media, translator: translator,
+                    title: translator("admin.media.new"), entry: .media,
                     scheme: scheme, identifier: "lien-ajouter-image", open: open)
             }
         }
