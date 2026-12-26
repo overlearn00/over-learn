@@ -292,6 +292,61 @@ struct ParentStoreTests {
         #expect(store.route == .failed("error.generic"))
     }
 
+    // ------------------------------------------------- l'équipe (ADR 0092)
+
+    @Test("un membre d'équipe passe de l'administration à sa famille, et revient")
+    func staffGoesToFamilyAndBack() async {
+        let (store, gateway, _) = makeStore()
+        gateway.state = AccountState(childrenCount: 1, staffRole: "editor")
+        await store.loadRoute()
+        #expect(store.route == .admin(.editor))
+        #expect(store.canOpenAdministration)
+
+        store.openFamily()
+        #expect(store.route == .childPicker)
+        // Une relecture (un enfant ajouté, un consentement) ne l'en sort pas.
+        await store.loadRoute()
+        #expect(store.route == .childPicker)
+
+        // Et le rôle est relu au retour : retiré entre-temps, il ne rouvre rien.
+        await store.openAdministration()
+        #expect(store.route == .admin(.editor))
+        store.openFamily()
+        gateway.state = AccountState(childrenCount: 1)
+        await store.openAdministration()
+        #expect(store.route == .childPicker)
+        #expect(!store.canOpenAdministration)
+    }
+
+    @Test("un enfant a la main : l'administration reste fermée, même après une relance")
+    func childLockSurvivesRelaunch() async {
+        let staff = AccountState(childrenCount: 1, staffRole: "admin")
+        let (store, gateway, _) = makeStore()
+        gateway.state = staff
+        await store.loadRoute()
+        store.openFamily()
+        #expect(await store.selectChild(id: "enfant-1"))
+        #expect(!store.canOpenAdministration)
+        await store.openAdministration()
+        #expect(store.route == .childPicker)
+
+        let relaunchedGateway = FakeParentGateway()
+        relaunchedGateway.state = staff
+        let relaunched = ParentStore(
+            gateway: relaunchedGateway, auth: StubAuthGateway(), accountId: "compte-1",
+            flags: store.flags)
+        await relaunched.loadRoute()
+        #expect(relaunched.route == .childPicker)
+        #expect(!relaunched.canOpenAdministration)
+
+        // Le code rend la main à l'adulte. Il reste dans sa famille, et le lien
+        // vers l'administration réapparaît.
+        #expect(await relaunched.verifyPin("1234"))
+        await relaunched.loadRoute()
+        #expect(relaunched.route == .childPicker)
+        #expect(relaunched.canOpenAdministration)
+    }
+
     // ------------------------------------------------------------ consentement
 
     @Test("les deux cases sont exigées, et le refus ne part même pas au serveur")

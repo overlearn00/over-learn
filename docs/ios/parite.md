@@ -139,9 +139,9 @@ fiche :
   5. sinon `/qui-joue`.
 - **Point dur iOS** : ce n'est pas un écran mais une **machine d'aiguillage**.
   Sur iOS, c'est la racine de l'app : une vue qui lit `account_state` et choisit
-  la destination. Le cas 1 (équipe sans second facteur) n'a pas de destination
-  iOS, puisque l'administration reste web — l'app doit alors afficher un
-  message et renvoyer vers le site, pas boucler.
+  la destination. Le cas 1 (équipe sans second facteur) mène à l'écran du second
+  facteur de l'application ; avec, à l'administration native
+  ([ADR 0092](../adr/0092-l-administration-est-native-dans-les-deux-applications.md)).
 
 ### `/mentions/[type]` — `cgu` et `confidentialite`
 
@@ -631,16 +631,19 @@ unlock_badge_code`) · `children.avatar` · `listChildBadges()` pour savoir ce
 
 ## 5. Hors périmètre iOS
 
+L'administration (`app/admin/**`) était dans cette liste. Elle en est sortie le
+2026-12-26 : elle est portée en natif, lot par lot, et suivie dans
+[`docs/plan-admin-natif.md`](../plan-admin-natif.md) (ADR 0092).
+
 À ne pas porter, et à ne pas laisser arriver par un lien :
 
-| Hors périmètre                 | Pourquoi                                                                                                                                                                  |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `app/admin/**`                 | L'administration **reste web** (plan iOS, « SCOPE »). Elle est derrière un second facteur et un marqueur de verrou ; la porter doublerait la surface d'attaque pour rien. |
-| `app/etablissements`           | Page de prospection pour les établissements : elle s'adresse à des acheteurs publics, pas à une famille sur un téléphone.                                                 |
-| `app/dev/**`                   | Pages de preuve fermées par drapeau d'environnement (`/dev/couleurs`, anciennement `/dev/themes`).                                                                        |
-| `app/foundations`              | Page de preuve des tokens et des composants. Son équivalent iOS, s'il en faut un, sera un aperçu Xcode.                                                                   |
-| Le contenu **visiteur** de `/` | Bandeau, étapes, exemple de question, parents, établissements, tarifs, FAQ : c'est une page de vente. Seul l'état « parent connecté » intéresse iOS.                      |
-| `app/api/stripe/webhook`       | Gestionnaire serveur, clé `service_role`. Ne doit jamais approcher un client.                                                                                             |
+| Hors périmètre                 | Pourquoi                                                                                                                                             |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `app/etablissements`           | Page de prospection pour les établissements : elle s'adresse à des acheteurs publics, pas à une famille sur un téléphone.                            |
+| `app/dev/**`                   | Pages de preuve fermées par drapeau d'environnement (`/dev/couleurs`, anciennement `/dev/themes`).                                                   |
+| `app/foundations`              | Page de preuve des tokens et des composants. Son équivalent iOS, s'il en faut un, sera un aperçu Xcode.                                              |
+| Le contenu **visiteur** de `/` | Bandeau, étapes, exemple de question, parents, établissements, tarifs, FAQ : c'est une page de vente. Seul l'état « parent connecté » intéresse iOS. |
+| `app/api/stripe/webhook`       | Gestionnaire serveur, clé `service_role`. Ne doit jamais approcher un client.                                                                        |
 
 ---
 

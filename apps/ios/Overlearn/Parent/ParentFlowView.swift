@@ -43,6 +43,8 @@ struct ParentFlowView: View {
     /// mode enfant, et jeté avec lui : l'accueil l'affiche dès son premier
     /// rendu, et aucun badge n'a le droit de survivre à une sortie.
     let makeRewardsStore: (ChildProfile, OverlearnLocale) -> RewardsStore?
+    /// Le modèle de l'administration, fabriqué à l'arrivée d'un compte d'équipe.
+    let makeStaffStore: () -> StaffStore?
 
     @Environment(\.colorScheme) private var scheme
     @Environment(\.scenePhase) private var scenePhase
@@ -101,13 +103,21 @@ struct ParentFlowView: View {
                 ) {
                     Task { await store.loadRoute() }
                 }
-            case .staffNeedsMfa:
-                StaffOnWebView(
-                    session: session, translations: translations, store: store)
+            case .staffNeedsMfa, .admin:
+                // UN SEUL CAS POUR LES DEUX : SwiftUI garde alors la même vue,
+                // donc le même modèle, quand la session change de niveau.
+                StaffFlowView(
+                    verifiedRole: store.route.verifiedRole, user: user, session: session,
+                    translations: translations, store: store, makeStaffStore: makeStaffStore
+                ) {
+                    openFamily()
+                }
             case .consent:
                 ConsentView(store: store, translations: translations)
+                    .safeAreaInset(edge: .bottom) { returnToAdministration }
             case .createPin:
                 CreatePinView(store: store, translations: translations)
+                    .safeAreaInset(edge: .bottom) { returnToAdministration }
             case .firstChild, .childPicker:
                 /*
                   LES DEUX ROUTES PARTAGENT LA MÊME SURFACE, ET C'EST LA
@@ -406,6 +416,41 @@ struct ParentFlowView: View {
         }
     }
 
+    /**
+     UN MEMBRE D'ÉQUIPE VA À SON ESPACE PARENT — par la même porte que les autres.
+
+     Son second facteur ne remplace pas le code parental : la fenêtre de trente
+     minutes est regardée ici comme partout. Un compte d'équipe qui n'a encore ni
+     consenti ni choisi de code passe d'abord par ces écrans, et la porte ne se
+     pose pas devant eux.
+     */
+    private func openFamily() {
+        store.openFamily()
+        switch store.route {
+        case .firstChild, .childPicker: openParentArea()
+        default: break
+        }
+    }
+
+    /// Le retour, depuis la mise en route : sans lui, un membre d'équipe qui n'a
+    /// jamais eu de famille ici ne pourrait que se déconnecter.
+    @ViewBuilder private var returnToAdministration: some View {
+        if store.canOpenAdministration {
+            Button {
+                Task { await store.openAdministration() }
+            } label: {
+                NavigationLabel(
+                    key: "admin.title", icone: "dashboard", translator: translator)
+            }
+            .buttonStyle(SecondaryButtonStyle(scheme: scheme))
+            .accessibilityIdentifier("lien-administration")
+            .padding(OverLearnSpace.pageGutter)
+            .frame(maxWidth: OverLearnComponent.formMeasure)
+            .frame(maxWidth: .infinity)
+            .background(OverLearnTheme.color(OverLearnComponent.bubbleBg, scheme))
+        }
+    }
+
     /// LE SEUL CHEMIN VERS L'ESPACE PARENT. Il regarde le drapeau, et le
     /// drapeau seul : un parent qui a tapé son code il y a moins de trente
     /// minutes entre directement, les autres passent par la porte.
@@ -510,47 +555,5 @@ struct RouteFailureView: View {
         .frame(maxWidth: OverLearnComponent.formMeasure)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .accessibilityIdentifier("ecran-echec-aiguillage")
-    }
-}
-
-/**
- UN COMPTE D'ÉQUIPE SANS SECOND FACTEUR.
-
- Le web l'enverrait vers `/admin/securite` pour inscrire son facteur.
- L'administration reste web (ADR 0054), donc l'application n'a aucune
- destination à lui offrir — et une application qui le renverrait en boucle vers
- un écran d'aiguillage serait pire que muette.
-
- Elle le dit donc, et propose la seule sortie qu'elle possède : se déconnecter.
-
- `staff.onWeb.title` et `staff.onWeb.body` n'existaient pas quand cet écran a
- été écrit — la situation n'existait pas côté web. **Elles existent depuis la
- migration du 2026-12-07** et sont dans les deux exemplaires du repli : cet
- écran parle. Le commentaire d'avant disait encore qu'elles manquaient, sur la
- branche qui les a semées.
- */
-struct StaffOnWebView: View {
-    let session: AccountSession
-    let translations: TranslationStore
-    let store: ParentStore
-
-    @Environment(\.colorScheme) private var scheme
-
-    private var translator: Translator { translations.translator }
-
-    var body: some View {
-        PageScaffold(
-            titleKey: "staff.onWeb.title", translator: translator, scheme: scheme,
-            identifier: "ecran-equipe-sur-le-site", introKey: "staff.onWeb.body"
-        ) {
-            Button {
-                Task { await store.signOut(session) }
-            } label: {
-                Text(translator("common.signOut"))
-            }
-            .buttonStyle(SecondaryButtonStyle(scheme: scheme))
-            .disabled(session.isWorking)
-            .accessibilityIdentifier("bouton-deconnexion")
-        }
     }
 }

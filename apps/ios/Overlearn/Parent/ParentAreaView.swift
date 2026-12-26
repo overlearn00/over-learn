@@ -106,6 +106,18 @@ struct ParentAreaView: View {
                     link("notifications.title", .messages, "lien-messages", icone: "notifications")
                     link("nav.settings", .settings, "lien-reglages", icone: "settings")
                     link("billing.menu", .subscription, "lien-abonnement", icone: "billing")
+                    // Comme le menu de compte du site : visible de l'équipe
+                    // seulement, et jamais tant qu'un enfant a la main.
+                    if store.canOpenAdministration {
+                        Button {
+                            Task { await store.openAdministration() }
+                        } label: {
+                            NavigationLabel(
+                                key: "admin.title", icone: "dashboard", translator: translator)
+                        }
+                        .buttonStyle(SecondaryButtonStyle(scheme: scheme))
+                        .accessibilityIdentifier("lien-administration")
+                    }
                 }
 
                 // LE SEUL ACCENT DE L'ÉCRAN : repasser la main à l'enfant est

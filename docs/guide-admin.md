@@ -18,6 +18,13 @@ fichiers `*-admin-*.png`), aux quatre tailles d'écran.
 2. Entrez votre adresse électronique et votre mot de passe.
 3. L'administration est à l'adresse **/admin**.
 
+Sur iPhone et sur Android, connectez-vous dans l'application avec le même compte :
+l'administration s'ouvre après le code à six chiffres. Tout n'y est pas encore. Ce
+qui manque est écrit « Pas encore dans l'application » et se fait sur le site.
+
+Avant de prêter votre téléphone à un enfant, passez par **Espace parent** et
+choisissez son profil : tant qu'il a la main, l'administration est fermée.
+
 ### Le code à six chiffres (second facteur)
 
 Un compte d'équipe donne accès au contenu que lisent des enfants, aux réglages

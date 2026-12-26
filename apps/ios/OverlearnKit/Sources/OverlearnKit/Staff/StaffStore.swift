@@ -1,0 +1,116 @@
+import Foundation
+import Observation
+
+/// Tout ce que montre le tableau de bord. Une valeur `nil` n'a pas été
+/// répondue : l'écran dit « non disponible », jamais zéro.
+public struct Dashboard: Sendable, Equatable {
+    public var counts: [ContentEntity: StatusCounts] = [:]
+    public var coverage: Coverage?
+    /// `nil` : refusé ou en panne. Vide : il ne s'est rien passé.
+    public var activity: [AuditEntry]?
+    public var people: [String: String] = [:]
+
+    public init() {}
+
+    public var totals: StatusCounts {
+        StatusCounts.total(ContentEntity.counted.map { counts[$0] ?? StatusCounts() })
+    }
+
+    /// Qui a agi : l'adresse, à défaut l'identifiant, et `nil` pour le système.
+    public func actor(of entry: AuditEntry) -> String? {
+        entry.actorId.map { people[$0] ?? $0 }
+    }
+}
+
+/**
+ L'ADMINISTRATION D'UN COMPTE D'ÉQUIPE, pour la durée d'une visite.
+
+ Fabriqué quand l'aiguillage mène à l'administration et jeté avec elle : rien de
+ ce qu'il tient ne survit à un retour à l'espace parent.
+ */
+@Observable
+@MainActor
+public final class StaffStore {
+    /// Les huit dernières actions, comme `app/admin/page.tsx`.
+    public nonisolated static let recentActions = 8
+
+    public let secondFactor: SecondFactorStore
+    /// Pour les modèles des lots A2 à A5, qui y ajoutent leurs lectures.
+    public let gateway: any StaffGateway
+
+    public private(set) var dashboard = Dashboard()
+    public private(set) var isLoading = false
+    public private(set) var hasLoaded = false
+    /// Le message qui accompagne l'arrivée sur un écran (« second facteur
+    /// vérifié »). Il part avec le premier changement d'écran.
+    public private(set) var noticeKey: String?
+
+    public init(gateway: any StaffGateway, auth: any AuthGateway) {
+        self.gateway = gateway
+        self.secondFactor = SecondFactorStore(gateway: auth)
+    }
+
+    public func announce(_ key: String?) { noticeKey = key }
+
+    /**
+     LES MÊMES LECTURES QUE LE SITE, ENSEMBLE.
+
+     Douze comptes, la couverture et, pour un administrateur seulement, le
+     journal et les noms. Chacune échoue seule : une panne du journal ne doit pas
+     vider les tuiles. Le rôle évite deux appels que la base refuserait ; il ne
+     remplace pas ce refus.
+     */
+    public func loadDashboard(role: StaffRole) async {
+        guard !isLoading else { return }
+        isLoading = true
+        defer {
+            isLoading = false
+            hasLoaded = true
+        }
+        let gateway = self.gateway
+        async let counts = Self.counts(gateway)
+        async let coverage = try? await gateway.coverage()
+        async let activity = Self.activity(gateway, role)
+        async let people = Self.people(gateway, role)
+
+        var next = Dashboard()
+        next.counts = await counts
+        next.coverage = await coverage
+        next.activity = await activity
+        next.people = await people
+        dashboard = next
+    }
+
+    private nonisolated static func activity(
+        _ gateway: any StaffGateway, _ role: StaffRole
+    ) async -> [AuditEntry]? {
+        guard role == .admin else { return nil }
+        return try? await gateway.journal(limit: recentActions)
+    }
+
+    private nonisolated static func people(
+        _ gateway: any StaffGateway, _ role: StaffRole
+    ) async -> [String: String] {
+        guard role == .admin, let staff = try? await gateway.staff() else { return [:] }
+        return staff.reduce(into: [:]) { names, member in names[member.userId] = member.email }
+    }
+
+    private nonisolated static func counts(
+        _ gateway: any StaffGateway
+    ) async -> [ContentEntity: StatusCounts] {
+        await withTaskGroup(of: (ContentEntity, ContentStatus, Int?).self) { group in
+            for entity in ContentEntity.counted {
+                for status in ContentStatus.allCases {
+                    group.addTask {
+                        (entity, status, try? await gateway.count(entity, status: status))
+                    }
+                }
+            }
+            var result: [ContentEntity: StatusCounts] = [:]
+            for await (entity, status, count) in group {
+                result[entity, default: StatusCounts()][status] = count
+            }
+            return result
+        }
+    }
+}

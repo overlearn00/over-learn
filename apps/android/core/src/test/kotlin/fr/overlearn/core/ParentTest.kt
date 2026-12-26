@@ -1,5 +1,6 @@
 package fr.overlearn.core
 
+import fr.overlearn.core.admin.RoleDEquipe
 import fr.overlearn.core.api.ErrorKeys
 import fr.overlearn.core.enfant.AccessoireDAvatar
 import fr.overlearn.core.enfant.FormeDAvatar
@@ -12,6 +13,7 @@ import fr.overlearn.core.parent.EtatDuCompte
 import fr.overlearn.core.parent.ProfilEnfant
 import fr.overlearn.core.parent.RouteParent
 import fr.overlearn.core.parent.SuppressionDuCompte
+import fr.overlearn.core.parent.SurfaceDeFamille
 import fr.overlearn.core.parent.VerdictDuCode
 import fr.overlearn.core.parent.traduire
 import kotlinx.serialization.json.Json
@@ -46,15 +48,56 @@ class ParentTest {
 
     @Test
     fun `l'equipe sans second facteur passe avant tout le reste`() {
-        // Un compte d'équipe qui serait AUSSI en retard de consentement doit
-        // lire le message d'équipe : l'administration est web, l'application
-        // n'a rien à lui ouvrir.
+        // Même en retard de consentement : sa famille attendra qu'il ouvre son
+        // espace parent.
         val etat = EtatDuCompte(
             equipeSansSecondFacteur = true,
             consentementRequis = true,
             codeParentalRequis = true,
         )
         assertEquals(RouteParent.EQUIPE_SANS_SECOND_FACTEUR, RouteParent.depuis(etat))
+    }
+
+    @Test
+    fun `un membre d'equipe verifie arrive dans l'administration`() {
+        for (role in RoleDEquipe.entries) {
+            val etat = EtatDuCompte(roleDEquipe = role.code, consentementRequis = true)
+            assertEquals(RouteParent.ADMINISTRATION, RouteParent.depuis(etat))
+            assertEquals(role, etat.role)
+        }
+    }
+
+    @Test
+    fun `l'espace parent demande suit l'ordre ordinaire, verifie ou non`() {
+        for (sansFacteur in listOf(true, false)) {
+            val etat = EtatDuCompte(
+                roleDEquipe = "editor",
+                equipeSansSecondFacteur = sansFacteur,
+                codeParentalRequis = true,
+            )
+            assertEquals(
+                RouteParent.CHOISIR_LE_CODE,
+                RouteParent.depuis(etat, prefereLaFamille = true),
+            )
+        }
+    }
+
+    @Test
+    fun `un parent ou un role inconnu ne voit jamais l'administration`() {
+        for (role in listOf(null, "owner", "")) {
+            val etat = EtatDuCompte(roleDEquipe = role, nombreDEnfants = 1)
+            assertEquals(RouteParent.QUI_JOUE, RouteParent.depuis(etat))
+        }
+    }
+
+    @Test
+    fun `tant qu'un enfant a la main il n'y a pas de surface adulte`() {
+        assertEquals(SurfaceDeFamille.ENFANT, SurfaceDeFamille.depuis("e1", "e1"))
+        // Après une relance, le profil n'est plus connu : on le relit, sans
+        // passer par l'espace parent ni par l'administration.
+        assertEquals(SurfaceDeFamille.REPRISE, SurfaceDeFamille.depuis("e1", null))
+        assertEquals(SurfaceDeFamille.REPRISE, SurfaceDeFamille.depuis("e1", "e2"))
+        assertEquals(SurfaceDeFamille.ADULTE, SurfaceDeFamille.depuis(null, "e1"))
     }
 
     @Test

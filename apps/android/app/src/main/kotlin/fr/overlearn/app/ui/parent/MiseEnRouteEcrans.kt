@@ -1,13 +1,6 @@
 package fr.overlearn.app.ui.parent
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -16,8 +9,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
 import fr.overlearn.app.i18n.texte
 import fr.overlearn.app.ui.composants.BoutonPrincipal
 import fr.overlearn.app.ui.composants.CadreDEcran
@@ -27,7 +18,6 @@ import fr.overlearn.app.ui.composants.Encart
 import fr.overlearn.app.ui.composants.LienSecondaire
 import fr.overlearn.core.parent.DocumentLegal
 import fr.overlearn.core.visiteur.TypeDeTexteLegal
-import fr.overlearn.designtokens.OverLearnSpace
 
 /**
  * LES TROIS PORTES DE LA MISE EN ROUTE : consentement, code parental, premier
@@ -214,26 +204,5 @@ public fun CodeParentalEcran(
             derniereAction = true,
             etiquetteDeTest = EtiquettesParent.CODE_CONFIRMATION,
         )
-    }
-}
-
-/**
- * L'ÉCRAN D'ÉQUIPE SANS SECOND FACTEUR.
- *
- * L'administration reste web (ADR 0054) : l'application n'a rien à ouvrir à un
- * membre d'équipe sans second facteur. Elle le DIT et s'arrête là, plutôt que
- * de boucler sur un écran qui redemanderait un facteur qu'elle ne sait pas
- * inscrire.
- */
-@Composable
-public fun EquipeSansSecondFacteurEcran() {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(OverLearnSpace.panelPadding)
-            .testTag(EtiquettesParent.EQUIPE_SANS_FACTEUR),
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Text(text = texte("error.OL032"), style = MaterialTheme.typography.bodyLarge)
     }
 }

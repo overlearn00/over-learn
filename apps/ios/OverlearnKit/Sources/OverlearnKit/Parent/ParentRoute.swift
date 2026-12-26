@@ -12,17 +12,26 @@ import Foundation
  Ici, le même ordre, dans une fonction pure, testée. Le reproduire dans chaque
  vue serait le reproduire faux une fois.
 
- LE PREMIER CAS N'A PAS DE DESTINATION iOS. Un membre d'équipe connecté sans
- second facteur est renvoyé par le web vers `/admin/securite` ; l'administration
- reste web (ADR 0054), donc l'application n'a rien à lui ouvrir. Elle le DIT et
- s'arrête là, au lieu de boucler sur un écran qui redemanderait un facteur
- qu'elle ne sait pas inscrire.
+ L'ÉQUIPE PASSE EN PREMIER (ADR 0092). Un membre d'équipe sans second facteur va
+ à l'écran du second facteur ; avec, il arrive dans l'administration. Deux
+ choses l'en écartent, et elles priment toutes les deux sur son rôle :
+
+   - UN ENFANT A LA MAIN SUR L'APPAREIL. C'est `requireAdultAtScreen` du site :
+     le drapeau est dans le Trousseau, donc il survit à une relance. Le compte
+     suit alors le chemin des familles, qui mène au mode enfant ou au code ;
+   - IL A DEMANDÉ SON ESPACE PARENT. Un membre d'équipe est aussi, souvent, un
+     parent. Il y va, et en revient par le lien « Administration ».
+
+ Aucune de ces lignes n'accorde un droit : la base refuse tout appel
+ d'administration sans rôle ni second facteur, quel que soit l'écran affiché.
  */
 public enum ParentRoute: Equatable, Sendable {
     /// `account_state()` n'a pas encore répondu.
     case loading
-    /// Compte d'équipe sans second facteur : l'administration est sur le site.
+    /// Compte d'équipe sans second facteur : l'inscrire, ou le présenter.
     case staffNeedsMfa
+    /// Compte d'équipe vérifié : l'administration, pour ce rôle.
+    case admin(StaffRole)
     /// `needs_consent` — CGU et confidentialité, avant tout le reste.
     case consent
     /// `needs_pin` — choix du code parental.
@@ -34,10 +43,21 @@ public enum ParentRoute: Equatable, Sendable {
     /// La lecture a échoué : la clé du message, et un bouton pour réessayer.
     case failed(String)
 
+    /// Le rôle, une fois le second facteur présenté. `nil` partout ailleurs.
+    public var verifiedRole: StaffRole? {
+        if case .admin(let role) = self { return role }
+        return nil
+    }
+
     /// L'ordre de `docs/ios/parite.md`, § « /apres-connexion », à la ligne.
-    public init(_ state: AccountState) {
-        if state.staffNeedsMfa {
+    public init(
+        _ state: AccountState, childHasTheDevice: Bool = false, prefersFamily: Bool = false
+    ) {
+        let opensStaffSide = !childHasTheDevice && !prefersFamily
+        if opensStaffSide, state.staffNeedsMfa {
             self = .staffNeedsMfa
+        } else if opensStaffSide, let role = state.staff {
+            self = .admin(role)
         } else if state.needsConsent {
             self = .consent
         } else if state.needsPin {

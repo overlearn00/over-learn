@@ -60,6 +60,7 @@ public fun ChampDeTexte(
     motDePasse: Boolean = false,
     derniereAction: Boolean = false,
     etiquetteDeTest: String? = null,
+    clavier: KeyboardType = if (motDePasse) KeyboardType.Password else KeyboardType.Email,
 ) {
     OutlinedTextField(
         value = valeur,
@@ -69,7 +70,7 @@ public fun ChampDeTexte(
         visualTransformation =
             if (motDePasse) PasswordVisualTransformation() else VisualTransformation.None,
         keyboardOptions = KeyboardOptions(
-            keyboardType = if (motDePasse) KeyboardType.Password else KeyboardType.Email,
+            keyboardType = clavier,
             imeAction = if (derniereAction) ImeAction.Done else ImeAction.Next,
         ),
         modifier = modifier
