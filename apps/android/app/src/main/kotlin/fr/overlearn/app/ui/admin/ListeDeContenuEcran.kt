@@ -81,7 +81,7 @@ internal fun ListeDeContenuEcran(
                 if (lignes != null) {
                     PiedDeListe(lignes.size, RequetesDeContenu.liste(entite, etat.filtres))
                 }
-                Actualiser(etat, gestes)
+                Actualiser(etat.enCours, gestes.actualiser)
                 LienDEntree(
                     libelle = texte(mots.export),
                     entree = EntreeDAdministration.IMPORT,
@@ -147,12 +147,12 @@ internal fun MessagesDeContenu(cleDeSucces: String?, cleDErreur: String?) {
 
 /** Relire l'écran : un collègue a pu passer, ou la lecture a échoué. */
 @Composable
-internal fun Actualiser(etat: EtatDesContenus, gestes: GestesDeContenu) {
+internal fun Actualiser(enCours: Boolean, onActualiser: () -> Unit) {
     LienSecondaire(
-        libelle = texte(if (etat.enCours) "common.loading" else "site.sample.again"),
-        onClick = gestes.actualiser,
+        libelle = texte(if (enCours) "common.loading" else "site.sample.again"),
+        onClick = onActualiser,
         etiquetteDeTest = EtiquettesAdmin.ACTUALISER,
-        actif = !etat.enCours,
+        actif = !enCours,
     )
 }
 

@@ -11,6 +11,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import fr.overlearn.app.AppContainer
 import fr.overlearn.app.i18n.texte
 import fr.overlearn.app.ui.composants.LienSecondaire
+import fr.overlearn.core.admin.EntreeDAdministration
 import fr.overlearn.core.parent.EtatDuCompte
 import fr.overlearn.designtokens.OverLearnSpace
 
@@ -64,6 +65,19 @@ internal fun EspaceDEquipe(
         )
         val etatDesContenus by contenus.etat.collectAsStateWithLifecycle()
         val gestesDeContenu = remember(contenus) { GestesDeContenu(contenus) }
+        val passerelle = requireNotNull(conteneur.passerelleEquipe)
+        val referentiels: ReferentielsViewModel = viewModel(
+            key = "referentiels-$visite",
+            factory = fabriqueDeModele { ReferentielsViewModel(passerelle) },
+        )
+        val etatDesReferentiels by referentiels.etat.collectAsStateWithLifecycle()
+        val gestesDeReferentiel = remember(referentiels) { GestesDeReferentiel(referentiels) }
+        val site: SiteViewModel = viewModel(
+            key = "site-$visite",
+            factory = fabriqueDeModele { SiteViewModel(passerelle) },
+        )
+        val etatDuSite by site.etat.collectAsStateWithLifecycle()
+        val gestesDuSite = remember(site) { GestesDuSite(site) }
         AdministrationEcran(
             role = role,
             adresse = adresse,
@@ -103,6 +117,39 @@ internal fun EspaceDEquipe(
                     gestes = gestesDeContenu,
                     onEntree = versLEntree,
                 )
+            },
+            onReference = { entree ->
+                val referentiel = entree.referentiel
+                if (referentiel != null) referentiels.arriver(referentiel) else site.arriver(entree)
+            },
+            references = { entree, versLEntree ->
+                val referentiel = entree.referentiel
+                when {
+                    referentiel != null -> ReferentielsEcran(
+                        referentiel = referentiel,
+                        etat = etatDesReferentiels,
+                        role = role,
+                        langue = compte.langueDuCompte,
+                        gestes = gestesDeReferentiel,
+                    )
+
+                    entree == EntreeDAdministration.SITE -> SiteEcran(
+                        etat = etatDuSite,
+                        role = role,
+                        langue = compte.langueDuCompte,
+                        urlDuSite = conteneur.environnement.urlDuSite,
+                        gestes = gestesDuSite,
+                        onEntree = versLEntree,
+                    )
+
+                    else -> LibellesEcran(
+                        etat = etatDuSite,
+                        langue = compte.langueDuCompte,
+                        fuseau = compte.timezone,
+                        gestes = gestesDuSite,
+                        onEntree = versLEntree,
+                    )
+                }
             },
         )
         return

@@ -2,6 +2,7 @@ package fr.overlearn.app.donnees
 
 import fr.overlearn.core.admin.ActionDuJournal
 import fr.overlearn.core.admin.Couverture
+import fr.overlearn.core.admin.EcritureDEquipe
 import fr.overlearn.core.admin.EntiteDeContenu
 import fr.overlearn.core.admin.LigneDeCouverture
 import fr.overlearn.core.admin.LigneDeReglageDEquipe
@@ -11,20 +12,20 @@ import fr.overlearn.core.admin.RequeteDeListe
 import fr.overlearn.core.admin.StatutDeContenu
 import fr.overlearn.core.api.ErrorKeys
 import io.github.jan.supabase.SupabaseClient
+import io.github.jan.supabase.annotations.SupabaseExperimental
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Columns
 import io.github.jan.supabase.postgrest.query.Count
 import io.github.jan.supabase.postgrest.query.Order
-import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
 /**
- * LA PASSERELLE DE L'ADMINISTRATION : CINQ GESTES, ET RIEN DE PLUS (ADR 0092).
+ * LA PASSERELLE DE L'ADMINISTRATION : SIX GESTES, ET RIEN DE PLUS (ADR 0092).
  *
  * Elle rend le JSON de PostgREST, et les lectures typées sont des extensions (en
  * bas de ce fichier pour le lot A1). Un lot suivant ajoute donc ses lectures dans
@@ -46,26 +47,40 @@ public interface PasserelleEquipe {
      */
     public suspend fun compter(entite: EntiteDeContenu, statut: StatutDeContenu): Int
 
+    /** Lève `error.forbidden` si aucune ligne n'a changé (voir [EcritureDEquipe]). */
     public suspend fun modifier(table: String, valeurs: JsonObject, colonne: String, id: String)
 
     /**
-     * Crée une ligne et rend son `id`. L'auteur (`created_by`) est posé ici, à
-     * partir de la session : aucun écran n'a à connaître cet identifiant.
+     * Crée une ligne et rend son identifiant. L'auteur (`created_by`), quand la
+     * table en a un, est posé ici à partir de la session : aucun écran n'a à le
+     * connaître.
      */
-    public suspend fun creer(table: String, valeurs: JsonObject): String
+    public suspend fun creer(entite: EntiteDeContenu, valeurs: JsonObject): String
+
+    /**
+     * Écrit une ligne, qu'elle existe déjà ou non. [cles] : les colonnes qui la
+     * désignent à elles toutes, comme la clé et la langue d'un texte d'interface.
+     */
+    public suspend fun poser(table: String, valeurs: JsonObject, cles: List<String>)
 }
 
 public class PasserelleEquipeSupabase(private val client: SupabaseClient) : PasserelleEquipe {
 
+    // `params` : la condition `or` part telle que `RechercheDeListe` l'écrit, entre
+    // guillemets, donc telle que les tests de `:core` la vérifient.
+    @OptIn(SupabaseExperimental::class)
     override suspend fun lignes(requete: RequeteDeListe): String =
         executerOuRefuser("liste ${requete.table}") {
             client.from(requete.table).select(Columns.list(requete.colonnes)) {
                 filter { requete.filtres.forEach { (colonne, valeur) -> eq(colonne, valeur) } }
+                requete.recherche?.let { params["or"] = listOf(it.condition) }
                 order(
                     requete.ordre,
                     if (requete.croissant) Order.ASCENDING else Order.DESCENDING,
                 )
-                limit(requete.plafond.toLong())
+                requete.puis?.let { order(it, Order.ASCENDING) }
+                val premiere = requete.depart.toLong()
+                range(premiere, premiere + requete.plafond - 1)
             }.data
         }
 
@@ -98,28 +113,50 @@ public class PasserelleEquipeSupabase(private val client: SupabaseClient) : Pass
         colonne: String,
         id: String,
     ) {
-        executerOuRefuser("écriture $table") {
-            client.from(table).update(valeurs) { filter { eq(colonne, id) } }
+        val rendues = executerOuRefuser("écriture $table") {
+            client.from(table).update(valeurs) {
+                filter { eq(colonne, id) }
+                select(Columns.list(colonne))
+            }.data
         }
+        ligneEcrite("écriture $table", rendues, colonne)
     }
 
-    override suspend fun creer(table: String, valeurs: JsonObject): String {
-        val auteur = client.auth.currentUserOrNull()?.id
-            ?: throw RefusDuServeur(ErrorKeys.GENERIC, "création $table → aucune session")
-        // Seul l'identifiant revient : redemander la ligne entière d'un exercice
-        // serait refusé, la bonne réponse n'étant lisible par aucun client.
-        val donnees = executerOuRefuser("création $table") {
-            client.from(table)
-                .insert(JsonObject(valeurs + ("created_by" to JsonPrimitive(auteur)))) {
-                    select(Columns.list("id"))
-                }.data
+    override suspend fun creer(entite: EntiteDeContenu, valeurs: JsonObject): String {
+        val nom = "création ${entite.table}"
+        val signees = if (entite.porteSonAuteur) {
+            val auteur = client.auth.currentUserOrNull()?.id
+                ?: throw RefusDuServeur(ErrorKeys.GENERIC, "$nom → aucune session")
+            JsonObject(valeurs + ("created_by" to JsonPrimitive(auteur)))
+        } else {
+            valeurs
         }
-        return decoder<List<LigneCreee>>(donnees).firstOrNull()?.id
-            ?: throw RefusDuServeur(ErrorKeys.GENERIC, "création $table → sans identifiant")
+        val rendues = executerOuRefuser(nom) {
+            client.from(entite.table).insert(signees) {
+                select(Columns.list(entite.colonneId))
+            }.data
+        }
+        return ligneEcrite(nom, rendues, entite.colonneId)
     }
 
-    @Serializable
-    private data class LigneCreee(val id: String)
+    override suspend fun poser(table: String, valeurs: JsonObject, cles: List<String>) {
+        val rendues = executerOuRefuser("écriture $table") {
+            client.from(table).upsert(valeurs) {
+                onConflict = cles.joinToString(",")
+                select(Columns.list(cles))
+            }.data
+        }
+        ligneEcrite("écriture $table", rendues, cles.first())
+    }
+
+    /** Hors d'[executerOuRefuser], qui prendrait ce refus pour une panne. */
+    private fun ligneEcrite(nom: String, rendues: String, colonne: String): String =
+        EcritureDEquipe.identifiant(decoder(rendues), colonne)
+            ?: throw RefusDuServeur(INTERDIT, "$nom → aucune ligne")
+
+    private companion object {
+        const val INTERDIT = "error.forbidden"
+    }
 }
 
 // --------------------------------------------------------- les lectures typées
@@ -139,12 +176,15 @@ internal fun parametres(vararg paires: Pair<String, String>): JsonObject =
 
 // ------------------------------------------------------- tableau de bord (A1)
 
-public suspend fun PasserelleEquipe.couverture(): Couverture = Couverture(
-    decoder<List<LigneDeCouverture>>(
-        appeler(
-            "content_coverage",
-            JsonObject(mapOf("p_include_closed" to JsonPrimitive(false))),
-        ),
+public suspend fun PasserelleEquipe.couverture(): Couverture =
+    Couverture(lignesDeCouverture(niveauxFermes = false))
+
+public suspend fun PasserelleEquipe.lignesDeCouverture(
+    niveauxFermes: Boolean,
+): List<LigneDeCouverture> = decoder(
+    appeler(
+        "content_coverage",
+        JsonObject(mapOf("p_include_closed" to JsonPrimitive(niveauxFermes))),
     ),
 )
 

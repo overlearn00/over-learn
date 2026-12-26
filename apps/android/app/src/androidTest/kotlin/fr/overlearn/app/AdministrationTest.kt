@@ -91,6 +91,7 @@ class AdministrationTest {
         role: RoleDEquipe,
         onFamille: () -> Unit = {},
         onDemande: (DemandeDeContenu) -> Unit = {},
+        onReference: (EntreeDAdministration) -> Unit = {},
     ) = poser {
         AdministrationEcran(
             role = role,
@@ -105,6 +106,8 @@ class AdministrationTest {
             onSeDeconnecter = {},
             onDemande = onDemande,
             contenus = { _, _ -> },
+            onReference = onReference,
+            references = { _, _ -> },
         )
     }
 
@@ -167,6 +170,20 @@ class AdministrationTest {
         ouvrirLeMenu()
         regle.onNodeWithTag(EtiquettesAdmin.ESPACE_PARENT).performScrollTo().performClick()
         assertTrue(famille)
+    }
+
+    /** Depuis une fiche ouverte aussi, le menu ramène à la liste. */
+    @Test
+    fun le_menu_ouvre_une_liste_de_reference_depuis_son_debut() {
+        val ouvertes = mutableListOf<EntreeDAdministration>()
+        poserLAdministration(RoleDEquipe.ADMIN, onReference = { ouvertes += it })
+
+        repeat(2) {
+            ouvrirLeMenu()
+            regle.onNodeWithTag(EtiquettesAdmin.entree(EntreeDAdministration.THEMES))
+                .performScrollTo().performClick()
+        }
+        assertEquals(List(2) { EntreeDAdministration.THEMES }, ouvertes)
     }
 
     // ------------------------------------------------------- tableau de bord

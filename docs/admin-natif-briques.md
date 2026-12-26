@@ -35,6 +35,11 @@ l'[ADR 0092](adr/0092-l-administration-est-native-dans-les-deux-applications.md)
 | liste déroulante, reliée à un champ       |                                 | `ListeDeroulante`, `ChampDeListe`         |
 | date dans le fuseau du compte             |                                 | `ChampDeDate`                             |
 | cadre d'une longue liste                  |                                 | `CadreDeListe`                            |
+| case à cocher, nombre                     |                                 | `estCoche`, `ChampDeTexteLong(clavier)`   |
+| bas d'un formulaire : message, annuler    |                                 | `PiedDeFormulaire`                        |
+| une lecture et une écriture à la fois     |                                 | `ModeleDEquipe`                           |
+| recherche dans plusieurs colonnes         |                                 | `RechercheDeListe`                        |
+| lire plus de mille lignes                 |                                 | `toutesLesLignes`                         |
 
 ### Ajouté par le lot A2, sur iOS
 
@@ -52,11 +57,14 @@ l'[ADR 0092](adr/0092-l-administration-est-native-dans-les-deux-applications.md)
 | aperçu dans les vrais écrans de l'enfant     | `ContentPreview`, `PreviewGateway` |
 | aller d'une liste à un contenu               | `ContentRoute` dans `AdminView`    |
 
-## Quatre règles à garder
+## Cinq règles à garder
 
 - **La passerelle a peu de gestes** : lire des lignes, appeler une fonction,
-  compter, modifier, créer. Un lot ajoute ses lectures typées dans **son** fichier, en
+  compter, modifier, créer, et sur Android poser (écrire une ligne, qu'elle existe ou
+  non). Un lot ajoute ses lectures typées dans **son** fichier, en
   extension, sans toucher à l'interface ni à ses doublures.
+- **Une écriture relit l'identifiant de sa ligne.** Aucune ligne rendue : la base a
+  refusé sans le dire. Fait sur Android dans la passerelle, donc pour tous les lots.
 - **Un refus garde la saisie.** `refuser` ne touche jamais aux valeurs. Le code
   `OLxxx` devient la même phrase que sur le site, par la même table que l'espace
   parent.
@@ -70,3 +78,7 @@ l'[ADR 0092](adr/0092-l-administration-est-native-dans-les-deux-applications.md)
 Le site ne pagine pas : il plafonne (200 contenus, 100 lignes de journal, 60
 libellés) et invite à affiner. Les applications font pareil. Une vraie pagination
 serait à décider pour les trois clients ensemble.
+
+Une exception : les textes d'interface, plus de mille par langue. PostgREST coupe
+toute réponse à mille lignes sans le dire. L'écran du site public, qui les range par
+page, les lit donc par tranches jusqu'à une tranche vide.

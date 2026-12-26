@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@over-learn/db';
+import { readAllUiStrings } from '@over-learn/i18n';
 
 /**
  * LE CONTENU DU SITE PUBLIC, RASSEMBLÉ PAR PAGE.
@@ -54,22 +55,18 @@ export interface SiteGroupStrings extends SiteGroup {
 /**
  * Les textes de chaque groupe, pour une langue.
  *
- * UNE SEULE REQUÊTE, filtrée ensuite en mémoire. Un `or(...)` de vingt
+ * UNE SEULE LECTURE, filtrée ensuite en mémoire. Un `or(...)` de vingt
  * `like` serait plus long à écrire, plus fragile (une clé avec un point
  * n'est pas un motif anodin) et pas plus rapide : la table entière d'une
- * langue fait quelques centaines de lignes courtes.
+ * langue fait un gros millier de lignes courtes.
  */
 export async function listSiteStrings(
   client: SupabaseClient,
   lang: string,
 ): Promise<SiteGroupStrings[]> {
-  const { data } = await client
-    .from('ui_strings')
-    .select('key, value')
-    .eq('lang', lang)
-    .order('key');
-
-  const rows = data ?? [];
+  // Par tranches : au-delà de mille clés, une lecture simple s'arrêtait à la
+  // lettre R, et les pages `site.*` et `welcome.*` paraissaient vides.
+  const rows = await readAllUiStrings(client, [lang]);
 
   return SITE_GROUPS.map((group) => ({
     ...group,

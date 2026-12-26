@@ -27,16 +27,23 @@ const BASE_VALUE = 'Corriger';
 interface Read {
   data: unknown;
   error: unknown;
+  count?: number;
 }
 
 /** Client Supabase réduit à ce que `loadUiStrings` appelle. */
-function fakeClient(read: () => Promise<Read>): SupabaseClient {
-  const client = { from: () => ({ select: () => ({ in: () => read() }) }) };
-  return client as unknown as SupabaseClient;
+function fakeClient(read: (from: number, to: number) => Promise<Read>): SupabaseClient {
+  const query = { in: () => query, order: () => query, range: read };
+  return { from: () => ({ select: () => query }) } as unknown as SupabaseClient;
 }
 
-function rows(entries: { key: string; lang: string; value: string }[]): () => Promise<Read> {
-  return () => Promise.resolve({ data: entries, error: null });
+/** Comme PostgREST : mille lignes au plus par réponse, et le total annoncé. */
+function rows(entries: { key: string; lang: string; value: string }[]) {
+  return (from: number, to: number): Promise<Read> =>
+    Promise.resolve({
+      data: entries.slice(from, Math.min(to + 1, from + 1000)),
+      error: null,
+      count: entries.length,
+    });
 }
 
 /** Exécute en captant la sortie d'erreur du serveur : la trace fait partie du contrat. */
@@ -136,6 +143,34 @@ test('lecture partielle : des lignes accompagnées d’une erreur sont jetées e
   // Pas de page mi-base mi-fichier : le fichier embarqué porte TOUT.
   assert.equal(t(KEY), BUNDLED_VALUE);
   assert.equal(lines.length, 1);
+});
+
+test('au-delà de mille lignes, tous les textes sont lus', async () => {
+  const many = ['en', 'fr'].flatMap((lang) =>
+    Array.from({ length: 1187 }, (_, n) => ({ key: `cle.${n}`, lang, value: `${lang} ${n}` })),
+  );
+
+  const { value, lines } = await withErrorLog(() => loadUiStrings(fakeClient(rows(many)), 'en'));
+
+  assert.equal(Object.keys(value.requested).length, 1187);
+  assert.equal(Object.keys(value.french).length, 1187);
+  assert.equal(value.french['cle.1186'], 'fr 1186');
+  assert.equal(lines.length, 0);
+});
+
+test('une réponse coupée se dit, au lieu de passer pour complète', async () => {
+  const client = fakeClient(() =>
+    Promise.resolve({
+      data: [{ key: KEY, lang: 'fr', value: BASE_VALUE }],
+      error: null,
+      count: 2,
+    }),
+  );
+
+  const { value, lines } = await withErrorLog(() => loadUiStrings(client, 'fr'));
+
+  assert.equal(value.degraded, true);
+  assert.match(lines[0] ?? '', /1 lignes lues sur 2/);
 });
 
 test('une valeur vide en base ne masque pas le texte embarqué', async () => {
