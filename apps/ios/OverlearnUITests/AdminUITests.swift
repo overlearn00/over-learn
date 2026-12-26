@@ -44,12 +44,27 @@ final class AdminUITests: XCTestCase {
         return found
     }
 
+    /// Fait défiler VERS la cible. Loin, d'un grand geste ; près, d'un petit et
+    /// sans élan : clavier ouvert, un grand geste sauterait par-dessus un champ,
+    /// et il faut alors pouvoir remonter.
+    private func bring(_ app: XCUIApplication, _ target: XCUIElement) {
+        let (screen, frame) = (app.frame.height, target.frame)
+        if frame.minY > screen * 1.5 { return app.swipeUp() }
+        let isAbove = frame.midY < screen * 0.25
+        // Dans la marge, pour ne toucher ni un champ ni un bouton.
+        let high = app.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.25))
+        let low = app.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5))
+        (isAbove ? high : low).press(
+            forDuration: 0.05, thenDragTo: isAbove ? low : high, withVelocity: .default,
+            thenHoldForDuration: 0.1)
+    }
+
     private func scrollAndTap(
         _ app: XCUIApplication, _ identifier: String, file: StaticString = #filePath,
         line: UInt = #line
     ) {
         let target = waitFor(app, identifier, file: file, line: line)
-        for _ in 0..<8 where !target.isHittable { app.swipeUp() }
+        for _ in 0..<12 where !target.isHittable { bring(app, target) }
         XCTAssertTrue(target.isHittable, "\(identifier) hors d'atteinte", file: file, line: line)
         target.tap()
     }
@@ -246,6 +261,14 @@ final class AdminUITests: XCTestCase {
         capture(app, "admin-exercice-refuse")
 
         fill(app, "prompt", "Que choisir")
+        // Quitter l'écran ne perd pas ce qui est tapé.
+        goBack(app)
+        waitFor(app, "ecran-tableau-de-bord")
+        scrollAndTap(app, "commencer-exercises")
+        waitFor(app, "edition-exercise")
+        XCTAssertEqual(waitFor(app, "champ-prompt").value as? String, "Que choisir")
+        capture(app, "admin-exercice-repris")
+
         fill(app, "choice_0", "Un")
         fill(app, "choice_1", "Deux")
         fill(app, "explanation", "Parce que")
