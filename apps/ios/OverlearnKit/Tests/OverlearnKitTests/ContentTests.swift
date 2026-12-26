@@ -157,6 +157,17 @@ struct ExerciseFormTests {
         let form = ExerciseForm.edit(item, answer: "c", language: .fr, timeZone: paris)
         #expect(form["correct"] == "b")
         #expect(form["choice_1"] == "Trois")
+        // Réponse absente ou inconnue : rien n'est coché, et rien ne part ainsi.
+        for unknown in [nil, "z"] as [String?] {
+            let blank = ExerciseForm.edit(item, answer: unknown, language: .fr, timeZone: paris)
+            #expect(blank["correct"] == "")
+            let refused = refusal {
+                try ExerciseForm.update(
+                    blank, language: .fr, current: item.content, typeIsEditable: true,
+                    timeZone: paris)
+            }
+            #expect(refused?.messageKey == "admin.error.correct")
+        }
         let english = ExerciseForm.edit(item, answer: "c", language: .en, timeZone: paris)
         #expect(english.values["publish_at"] == nil && english.values["correct"] == nil)
     }

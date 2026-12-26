@@ -186,8 +186,12 @@ public enum ExerciseForm {
             }
         }
         if language.isRequired {
-            let slot = french?.choices.firstIndex { $0.id == answer } ?? 0
-            values["correct"] = choiceIDs.indices.contains(slot) ? choiceIDs[slot] : choiceIDs[0]
+            // Réponse illisible, ou hors des quatre champs : RIEN n'est coché, et
+            // l'enregistrement la demande. Cocher la première changerait la bonne
+            // réponse sans que personne l'ait décidé.
+            let slot = french?.choices.firstIndex { $0.id == answer }
+            values["correct"] =
+                slot.flatMap { choiceIDs.indices.contains($0) ? choiceIDs[$0] : nil } ?? ""
             values["type"] = item.type.rawValue
             values["subject_code"] = item.subjectCode
             values["level_code"] = item.levelCode

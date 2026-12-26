@@ -256,9 +256,7 @@ private struct ExerciseFields: View {
         if isFrench {
             StaffPicker(
                 titleKey: "admin.exercise.correct", field: "correct", form: form,
-                options: ExerciseForm.choiceIDs.enumerated().map { slot, id in
-                    (id, translator("admin.exercise.choice", number(slot)))
-                },
+                options: answers,
                 translator: translator, scheme: scheme,
                 hint: translator("admin.exercise.correct.hint"))
         }
@@ -266,6 +264,17 @@ private struct ExerciseFields: View {
             titleKey: "admin.exercise.explanation", field: "explanation", form: form,
             translator: translator, scheme: scheme,
             hint: translator("admin.exercise.explanation.hint"), lines: 3)
+    }
+
+    /// Une bonne réponse que la base n'a pas su dire reste à choisir : la ligne
+    /// vide n'existe que dans ce cas.
+    private var answers: [(value: String, label: String)] {
+        let choices: [(value: String, label: String)] =
+            ExerciseForm.choiceIDs.enumerated().map { slot, id in
+                (id, translator("admin.exercise.choice", number(slot)))
+            }
+        guard form.wrappedValue["correct"].isEmpty else { return choices }
+        return [("", translator("common.required"))] + choices
     }
 
     private func number(_ slot: Int) -> MessageVars { ["n": .number(Double(slot + 1))] }
