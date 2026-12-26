@@ -74,6 +74,7 @@ test('les écrans publics tiennent dans 320 px', async ({ page }) => {
     '/inscription',
     '/mot-de-passe-oublie',
     '/mentions/cgu',
+    '/suppression-compte',
   ]) {
     await page.goto(path);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
