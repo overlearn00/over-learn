@@ -105,9 +105,11 @@ final class AdminOfficeUITests: AdminUITestCase {
         capture(app, "admin-formules")
         seek(app, "resynchroniser-formule-2")
         XCTAssertFalse(element(app, "resynchroniser-formule-1").exists)
-        capture(app, "admin-formules-2")
         scrollAndTap(app, "monter-formule-2")
-        expectVisible(app, "message-succes")
+        // Déplacer ne dit rien, comme sur le site : c'est l'ordre qui change.
+        XCTAssertTrue(element(app, "monter-formule-1").waitForExistence(timeout: 10))
+        XCTAssertFalse(element(app, "monter-formule-2").exists)
+        capture(app, "admin-formules-2")
 
         seek(app, "modifier-formule-2")
         scrollAndTap(app, "modifier-formule-2")
