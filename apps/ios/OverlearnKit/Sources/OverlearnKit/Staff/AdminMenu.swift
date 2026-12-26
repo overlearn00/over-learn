@@ -20,8 +20,7 @@ public enum AdminEntry: String, Sendable, CaseIterable, Hashable, Identifiable {
      LA SEULE LISTE À TOUCHER QUAND UN LOT LIVRE UN ÉCRAN.
 
      Une entrée absente d'ici s'affiche avec « Pas encore dans l'application »
-     et ne se touche pas. L'y ajouter, avec son écran dans `AdminDestinationView`,
-     suffit : le menu et les raccourcis du tableau de bord suivent tous les deux.
+     et ne se touche pas. L'y ajouter, avec son écran dans `AdminView`, suffit : le menu et les raccourcis du tableau de bord suivent tous les deux.
      */
     public static let available: Set<AdminEntry> = [.home, .security]
 

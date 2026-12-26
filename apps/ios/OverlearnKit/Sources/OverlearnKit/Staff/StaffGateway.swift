@@ -200,6 +200,21 @@ public final class SupabaseStaffGateway: StaffGateway {
 
 // ------------------------------------------------------- les lectures typées
 
+/// Une ligne d'`app_settings`, dont la valeur est un booléen, une liste, ou autre
+/// chose que cette lecture ignore.
+private struct WorkflowRow: Decodable {
+    let key: String
+    let flag: Bool?
+    let roles: [String]?
+    enum CodingKeys: String, CodingKey { case key, value }
+    init(from decoder: any Decoder) throws {
+        let box = try decoder.container(keyedBy: CodingKeys.self)
+        key = try box.decode(String.self, forKey: .key)
+        flag = try? box.decode(Bool.self, forKey: .value)
+        roles = try? box.decode([String].self, forKey: .value)
+    }
+}
+
 extension StaffGateway {
     /// Décode une réponse. Illisible, elle est notre faute : clé générique.
     public func decode<T: Decodable>(_ data: Data, as type: T.Type = T.self) throws -> T {
@@ -243,21 +258,9 @@ extension StaffGateway {
     // ------------------------------------- publier, retirer, supprimer (A2-A5)
 
     public func workflowSettings() async throws -> WorkflowSettings {
-        struct Row: Decodable {
-            let key: String
-            let flag: Bool?
-            let roles: [String]?
-            enum CodingKeys: String, CodingKey { case key, value }
-            init(from decoder: any Decoder) throws {
-                let box = try decoder.container(keyedBy: CodingKeys.self)
-                key = try box.decode(String.self, forKey: .key)
-                flag = try? box.decode(Bool.self, forKey: .value)
-                roles = try? box.decode([String].self, forKey: .value)
-            }
-        }
         // Trois lignes sur une table publique d'une trentaine de réglages : les
         // lire toutes évite un cinquième geste (`in`) pour ce seul appel.
-        let rows: [Row] = try await list(
+        let rows: [WorkflowRow] = try await list(
             AdminListQuery(
                 table: "app_settings", columns: "key,value", order: "key", ascending: true))
         let byKey = Dictionary(rows.map { ($0.key, $0) }, uniquingKeysWith: { first, _ in first })
