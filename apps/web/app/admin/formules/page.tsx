@@ -11,9 +11,8 @@ import { Card, Checkbox, Field, FormStatus, SelectField, Submit, TextArea } from
 import { deleteBlocker } from '@/lib/admin';
 import { stripeIsConfigured } from '@/lib/env';
 import { getPage } from '@/lib/i18n';
-import { planSyncState } from '@/lib/plan-price';
+import { readPlanStates } from '@/lib/plan-stripe';
 import { listAllPlans, type PlanRow } from '@/lib/plans';
-import { findActivePrice, getStripe } from '@/lib/stripe';
 import { requireStaff } from '@/lib/staff';
 import { formatPriceFromCents } from '@over-learn/i18n';
 
@@ -59,34 +58,10 @@ export default async function PlansAdminPage({
 
   const plans = await listAllPlans(client);
 
-  /*
-    L'ÉTAT STRIPE DE CHAQUE FORMULE (audit de la PR 21, point 1).
-
-    Une formule n'est « synchronisée » que si le prix ACTIF pour sa clé est
-    bien celui qu'elle a enregistré, et dit le même montant, la même devise et
-    la même période. Sinon le paiement de cette formule est refusé — et l'écran
-    doit le montrer avant qu'une famille ne le découvre.
-
-    Lu à l'ouverture de l'écran, côté serveur, une requête Stripe par formule
-    vendable. Sans Stripe configuré, on ne peut rien vérifier : une formule
-    sans prix enregistré est « non synchronisée », les autres sans pastille.
-    Une formule sans montant ni clé n'a rien à synchroniser.
-  */
-  const stripe = getStripe();
-  const syncState = new Map(
-    await Promise.all(
-      plans.map(async (plan): Promise<[string, 'synced' | 'unsynced' | null]> => {
-        if (plan.amountCents === null || !plan.stripeLookupKey) return [plan.code, null];
-        if (!stripe) return [plan.code, plan.stripePriceId ? null : 'unsynced'];
-        try {
-          const active = await findActivePrice(stripe, plan.stripeLookupKey);
-          return [plan.code, planSyncState(active, plan)];
-        } catch {
-          return [plan.code, 'unsynced'];
-        }
-      }),
-    ),
-  );
+  // Lu à l'ouverture de l'écran, côté serveur. Les applications demandent le même
+  // calcul au site : elles n'ont pas la clé de Stripe (ADR 0093).
+  const stripeOn = stripeIsConfigured();
+  const syncState = await readPlanStates(plans);
   // Le motif de non-suppression, une formule par ligne. Il y en a trois ou
   // quatre : le coût de ces appels est sans objet.
   const removable = new Map(
@@ -132,9 +107,7 @@ export default async function PlansAdminPage({
 
       <FormStatus errorKey={e} successKey={ok} t={t} />
 
-      {stripeIsConfigured() ? null : (
-        <p className="ol-alert ol-alert--info">{t('admin.plans.stripe.off')}</p>
-      )}
+      {stripeOn ? null : <p className="ol-alert ol-alert--info">{t('admin.plans.stripe.off')}</p>}
 
       {/* ----------------------------------------------------- la liste */}
       {plans.length === 0 ? (
@@ -190,7 +163,7 @@ export default async function PlansAdminPage({
 
                   {/* Le recours, sur la formule même : tant qu'elle n'est pas
                       resynchronisée, son paiement est refusé. */}
-                  {syncState.get(plan.code) === 'unsynced' && stripe ? (
+                  {syncState.get(plan.code) === 'unsynced' && stripeOn ? (
                     <form action={resyncPlanAction}>
                       <input name="code" type="hidden" value={plan.code} />
                       <Submit label={t('admin.plans.resync')} variant="primary" />

@@ -1,7 +1,9 @@
 import 'server-only';
 import { createTokenClient, type SupabaseClient } from '@over-learn/db';
 import { refusal, type Outcome } from '@/lib/admin-outcome';
-import { alignPlanWithStripe, PLAN_CODE } from '@/lib/plan-stripe';
+import { stripeIsConfigured } from '@/lib/env';
+import { alignPlanWithStripe, PLAN_CODE, readPlanStates, type PlanState } from '@/lib/plan-stripe';
+import { readAllPlans } from '@/lib/plans';
 import { inviteStaff, isStaffRole, type StaffRole } from '@/lib/staff-invitation';
 import {
   createTestFamily,
@@ -11,10 +13,11 @@ import {
 } from '@/lib/test-family';
 
 /**
- * LES TROIS POINTS D'ENTRÉE DES APPLICATIONS (ADR 0093).
+ * LES QUATRE POINTS D'ENTRÉE DES APPLICATIONS (ADR 0093).
  *
- * Trois gestes de l'administration exigent une clé secrète, et cette clé n'entre
- * jamais dans une application. Les applications les demandent donc au site.
+ * Trois gestes de l'administration exigent une clé secrète, et une lecture aussi :
+ * l'état des formules chez Stripe. Cette clé n'entre jamais dans une application.
+ * Les applications les demandent donc au site.
  * Tout le reste va droit à la base, et n'a RIEN à faire ici.
  *
  * QUI PEUT APPELER, dans cet ordre :
@@ -53,9 +56,12 @@ const MAX_CODE_LENGTH = 64;
 
 type Body = Record<string, unknown>;
 type TokenClient = (token: string) => SupabaseClient;
+/** Un geste rend une phrase ; une lecture rend des données, telles quelles. */
+type Answer = Outcome | { data: object };
 
-function reply(outcome: Outcome): Response {
+function reply(outcome: Answer): Response {
   const headers = { 'cache-control': 'no-store' };
+  if ('data' in outcome) return Response.json(outcome.data, { headers });
   return 'ok' in outcome
     ? Response.json({ ok: outcome.ok }, { headers })
     : Response.json({ error: outcome.error }, { status: outcome.status, headers });
@@ -120,7 +126,7 @@ async function readBody(request: Request): Promise<Body | null> {
  */
 export function adminEntry<Input extends object>(
   parse: (body: Body) => Input | Outcome,
-  run: (client: SupabaseClient, input: Input) => Promise<Outcome>,
+  run: (client: SupabaseClient, input: Input) => Promise<Answer>,
   tokenClient: TokenClient = createTokenClient,
 ): (request: Request) => Promise<Response> {
   return async (request) => {
@@ -213,6 +219,25 @@ export async function alignPlan(
   return { ok: key };
 }
 
+export interface PlanStates {
+  /** Stripe est-il configuré sur le site ? Sinon, le bouton « resynchroniser » se cache. */
+  stripe: boolean;
+  /** L'état de chaque formule, par code. */
+  plans: Record<string, PlanState>;
+}
+
+/** Lecture seule. Ni clé, ni objet Stripe, ni montant : seulement les états. */
+export async function planStates(
+  client: SupabaseClient,
+  configured: () => boolean = stripeIsConfigured,
+  readStates: typeof readPlanStates = readPlanStates,
+): Promise<Outcome | { data: PlanStates }> {
+  const plans = await readAllPlans(client);
+  if (!plans) return refusal('error.generic');
+  const states = await readStates(plans);
+  return { data: { stripe: configured(), plans: Object.fromEntries(states) } };
+}
+
 export const invitationEntry = adminEntry(parseInvitation, (client, input) =>
   inviteStaff(client, input),
 );
@@ -220,3 +245,7 @@ export const testFamilyEntry = adminEntry(parseTestFamily, (client, input) =>
   createTestFamily(client, input),
 );
 export const planEntry = adminEntry(parsePlan, (client, input) => alignPlan(client, input));
+export const planStatesEntry = adminEntry(
+  () => ({}),
+  (client) => planStates(client),
+);

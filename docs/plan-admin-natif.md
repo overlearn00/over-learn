@@ -92,7 +92,8 @@ Inviter un membre, créer une famille de test, aligner une formule sur Stripe.
 Ibrahima a tranché le 2026-12-26 : **« Oui, par le site »**. Les trois points d'entrée
 existent depuis le lot A5-S ; voir
 l'[ADR 0093](adr/0093-trois-gestes-de-l-administration-native-passent-par-le-site.md) et
-le contrat dans [`admin-natif-briques.md`](admin-natif-briques.md).
+le contrat dans [`admin-natif-briques.md`](admin-natif-briques.md). Un quatrième, en
+lecture seule, dit si chaque formule correspond à son prix chez Stripe.
 
 ## Suivi de parité
 
