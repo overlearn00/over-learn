@@ -72,6 +72,20 @@ l'[ADR 0092](adr/0092-l-administration-est-native-dans-les-deux-applications.md)
 | habit de bouton pour un menu, et son chevron  | `secondaryButtonLook`, `MenuMark`        |
 | aller à une fiche ou à un texte               | `AdminRoute` dans `AdminView`            |
 
+### Ajouté par le lot A4, sur iOS
+
+| Besoin                                          | iOS                                    |
+| ----------------------------------------------- | -------------------------------------- |
+| supprimer une ligne                             | `StaffGateway.remove`                  |
+| fichiers du seau `media`                        | `MediaStorage`, `SupabaseMediaStorage` |
+| vignettes d'une liste, un seul appel            | `Thumbnails`, `Thumbnail`              |
+| choisir une image à vue                         | `MediaPicker`                          |
+| nettoyer et réduire une image                   | `ImageCleaner`, `OutgoingImage`        |
+| lire un fichier choisi sans dépasser une limite | `BoundedFile`                          |
+| lire et écrire un CSV, écrire un classeur       | `CSVFile`, `Workbook`                  |
+| vérifier puis importer, exporter                | `ImportState`, `BulkStore`             |
+| message avec un nombre                          | `StatusMessage(vars:)`                 |
+
 ## Cinq règles à garder
 
 - **La passerelle a peu de gestes** : lire des lignes, appeler une fonction,
