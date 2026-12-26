@@ -24,6 +24,7 @@ import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.AlertDialog
@@ -51,6 +52,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardType
 import fr.overlearn.app.i18n.texte
 import fr.overlearn.app.ui.composants.ContenuDeBoite
 import fr.overlearn.app.ui.composants.LienSecondaire
@@ -112,6 +114,7 @@ internal fun ChampDeTexteLong(
     aide: String? = null,
     /** La hauteur de départ ; le champ grandit avec le texte. */
     lignes: Int = 1,
+    clavier: KeyboardType = KeyboardType.Text,
 ) {
     AutourDuChamp(champ, formulaire, aide) {
         OutlinedTextField(
@@ -119,6 +122,7 @@ internal fun ChampDeTexteLong(
             onValueChange = { onChange(formulaire.avec(champ, it)) },
             label = { Text(libelle) },
             minLines = lignes,
+            keyboardOptions = KeyboardOptions(keyboardType = clavier),
             isError = champ in formulaire.reproches,
             modifier = Modifier
                 .fillMaxWidth()

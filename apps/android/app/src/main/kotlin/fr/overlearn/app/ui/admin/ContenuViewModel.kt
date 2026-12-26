@@ -368,9 +368,6 @@ public class ContenuViewModel(
 
     // -------------------------------------------------------------- écritures
 
-    /** Un champ mal rempli, trouvé avant d'écrire. */
-    private class SaisieRefusee(val refus: Redaction.Refusee) : Exception(refus.cle)
-
     /**
      * UNE ÉCRITURE À LA FOIS.
      *
@@ -617,9 +614,6 @@ public class ContenuViewModel(
     }
 
     public companion object {
-        /** « Élément ou version introuvable. » */
-        private const val INTROUVABLE = "error.OL034"
-
         public fun fabrique(
             passerelle: PasserelleEquipe?,
             images: PasserelleEnfant?,

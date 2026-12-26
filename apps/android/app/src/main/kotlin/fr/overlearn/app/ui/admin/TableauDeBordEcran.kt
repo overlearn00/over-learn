@@ -163,24 +163,32 @@ private fun CouvertureDuContenu(couverture: Couverture?, langue: String) {
     }
 }
 
+/** Ce qui est publié, puis ce qui attend. Sert aussi à la liste des niveaux. */
 @Composable
-private fun CaseDeCouverture(niveau: String, case: LigneDeCouverture) {
+internal fun couvertureEnMots(exercices: Int, ressources: Int, enAttente: Int): String {
     val parties = buildList {
-        if (case.estUnTrou) {
+        if (exercices + ressources == 0) {
             add(texte("admin.home.coverage.none"))
         } else {
-            add(texte("admin.home.coverage.exercises", mapOf("count" to case.exercicesPublies)))
-            add(texte("admin.home.coverage.resources", mapOf("count" to case.ressourcesPubliees)))
+            add(texte("admin.home.coverage.exercises", mapOf("count" to exercices)))
+            add(texte("admin.home.coverage.resources", mapOf("count" to ressources)))
         }
-        if (case.enAttente > 0) {
-            add(texte("admin.home.coverage.waiting", mapOf("count" to case.enAttente)))
+        if (enAttente > 0) {
+            add(texte("admin.home.coverage.waiting", mapOf("count" to enAttente)))
         }
     }
+    return parties.joinToString(", ")
+}
+
+@Composable
+private fun CaseDeCouverture(niveau: String, case: LigneDeCouverture) {
     val palette = LocalPalette.current
     Column(modifier = Modifier.semantics(mergeDescendants = true) {}) {
         Text(niveau, style = MaterialTheme.typography.bodyLarge)
         Text(
-            text = parties.joinToString(", "),
+            text = couvertureEnMots(
+                case.exercicesPublies, case.ressourcesPubliees, case.enAttente,
+            ),
             style = MaterialTheme.typography.bodyMedium,
             color = if (case.estUnTrou) palette.feedbackErrorFg else palette.textSecondary,
         )

@@ -59,6 +59,10 @@ public enum class EntreeDAdministration(
     public val referentiel: Referentiel?
         get() = Referentiel.entries.firstOrNull { it.entree == this }
 
+    /** Les huit entrées du lot A3 : ces listes, les textes d'interface et le site. */
+    public val estUneReference: Boolean
+        get() = referentiel != null || this == LIBELLES || this == SITE
+
     public companion object {
         /**
          * LA SEULE LISTE À TOUCHER QUAND UN LOT LIVRE UN ÉCRAN.

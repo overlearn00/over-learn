@@ -52,7 +52,7 @@ internal fun HistoriqueDeContenuEcran(
                 CarteDeVersion(revision, etat, langue, fuseau, gestes)
             }
         }
-        item(key = "pied") { Actualiser(etat, gestes) }
+        item(key = "pied") { Actualiser(etat.enCours, gestes.actualiser) }
     }
 }
 

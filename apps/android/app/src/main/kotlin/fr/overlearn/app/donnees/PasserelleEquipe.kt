@@ -12,6 +12,7 @@ import fr.overlearn.core.admin.RequeteDeListe
 import fr.overlearn.core.admin.StatutDeContenu
 import fr.overlearn.core.api.ErrorKeys
 import io.github.jan.supabase.SupabaseClient
+import io.github.jan.supabase.annotations.SupabaseExperimental
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.postgrest
@@ -24,7 +25,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
 /**
- * LA PASSERELLE DE L'ADMINISTRATION : CINQ GESTES, ET RIEN DE PLUS (ADR 0092).
+ * LA PASSERELLE DE L'ADMINISTRATION : SIX GESTES, ET RIEN DE PLUS (ADR 0092).
  *
  * Elle rend le JSON de PostgREST, et les lectures typées sont des extensions (en
  * bas de ce fichier pour le lot A1). Un lot suivant ajoute donc ses lectures dans
@@ -55,19 +56,31 @@ public interface PasserelleEquipe {
      * connaître.
      */
     public suspend fun creer(entite: EntiteDeContenu, valeurs: JsonObject): String
+
+    /**
+     * Écrit une ligne, qu'elle existe déjà ou non. [cles] : les colonnes qui la
+     * désignent à elles toutes, comme la clé et la langue d'un texte d'interface.
+     */
+    public suspend fun poser(table: String, valeurs: JsonObject, cles: List<String>)
 }
 
 public class PasserelleEquipeSupabase(private val client: SupabaseClient) : PasserelleEquipe {
 
+    // `params` : la condition `or` part telle que `RechercheDeListe` l'écrit, entre
+    // guillemets, donc telle que les tests de `:core` la vérifient.
+    @OptIn(SupabaseExperimental::class)
     override suspend fun lignes(requete: RequeteDeListe): String =
         executerOuRefuser("liste ${requete.table}") {
             client.from(requete.table).select(Columns.list(requete.colonnes)) {
                 filter { requete.filtres.forEach { (colonne, valeur) -> eq(colonne, valeur) } }
+                requete.recherche?.let { params["or"] = listOf(it.condition) }
                 order(
                     requete.ordre,
                     if (requete.croissant) Order.ASCENDING else Order.DESCENDING,
                 )
-                limit(requete.plafond.toLong())
+                requete.puis?.let { order(it, Order.ASCENDING) }
+                val premiere = requete.depart.toLong()
+                range(premiere, premiere + requete.plafond - 1)
             }.data
         }
 
@@ -126,6 +139,16 @@ public class PasserelleEquipeSupabase(private val client: SupabaseClient) : Pass
         return ligneEcrite(nom, rendues, entite.colonneId)
     }
 
+    override suspend fun poser(table: String, valeurs: JsonObject, cles: List<String>) {
+        val rendues = executerOuRefuser("écriture $table") {
+            client.from(table).upsert(valeurs) {
+                onConflict = cles.joinToString(",")
+                select(Columns.list(cles))
+            }.data
+        }
+        ligneEcrite("écriture $table", rendues, cles.first())
+    }
+
     /** Hors d'[executerOuRefuser], qui prendrait ce refus pour une panne. */
     private fun ligneEcrite(nom: String, rendues: String, colonne: String): String =
         EcritureDEquipe.identifiant(decoder(rendues), colonne)
@@ -153,12 +176,15 @@ internal fun parametres(vararg paires: Pair<String, String>): JsonObject =
 
 // ------------------------------------------------------- tableau de bord (A1)
 
-public suspend fun PasserelleEquipe.couverture(): Couverture = Couverture(
-    decoder<List<LigneDeCouverture>>(
-        appeler(
-            "content_coverage",
-            JsonObject(mapOf("p_include_closed" to JsonPrimitive(false))),
-        ),
+public suspend fun PasserelleEquipe.couverture(): Couverture =
+    Couverture(lignesDeCouverture(niveauxFermes = false))
+
+public suspend fun PasserelleEquipe.lignesDeCouverture(
+    niveauxFermes: Boolean,
+): List<LigneDeCouverture> = decoder(
+    appeler(
+        "content_coverage",
+        JsonObject(mapOf("p_include_closed" to JsonPrimitive(niveauxFermes))),
     ),
 )
 

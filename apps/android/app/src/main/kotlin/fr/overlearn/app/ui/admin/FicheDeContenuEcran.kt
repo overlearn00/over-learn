@@ -59,7 +59,7 @@ internal fun FicheDeContenuEcran(
             MessagesDeContenu(etat.cleDeSucces, formulaire?.cleDuMessage ?: etat.cleDErreur)
             // Un formulaire resté à l'écran après une relecture ratée montre un
             // statut et un motif d'avant : le geste de relire reste offert.
-            if (etat.cleDErreur != null) Actualiser(etat, gestes)
+            if (etat.cleDErreur != null) Actualiser(etat.enCours, gestes.actualiser)
             if (formulaire != null) {
                 if (formulaire.estModifie) {
                     LienSecondaire(
