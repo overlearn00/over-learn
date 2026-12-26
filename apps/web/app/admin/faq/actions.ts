@@ -1,8 +1,11 @@
 'use server';
 
 import { redirect } from 'next/navigation';
-import { dbErrorKey, rpcErrorKey } from '@/lib/errors';
+import { dbErrorKey, rpcErrorKey, writeErrorKey } from '@/lib/errors';
+import { refused, typedFields, type FormState } from '@/lib/form-state';
+import { getPage } from '@/lib/i18n';
 import { requireStaff } from '@/lib/staff';
+import { mergeLanguages } from '@/lib/translatable';
 
 /**
  * ÉCRITURE DES QUESTIONS FRÉQUENTES — rôle éditorial.
@@ -18,6 +21,10 @@ import { requireStaff } from '@/lib/staff';
  * ailleurs. La FAQ appelle une fonction SQL : iOS et Android réordonneront
  * avec le même appel, et deux éditeurs qui cliquent en même temps ne peuvent
  * pas inverser la même paire deux fois.
+ *
+ * LA SUPPRESSION N'EST PAS ICI : elle passe par `deleteContentAction`, comme
+ * pour tout contenu, depuis la liste comme depuis la fiche. `delete_content`
+ * vérifie que la question n'a jamais été publiée, et l'inscrit au journal.
  */
 
 const PAGE = '/admin/faq';
@@ -30,30 +37,45 @@ function withQuery(path: string, key: string, value: string): string {
   return `${path}${path.includes('?') ? '&' : '?'}${key}=${value}`;
 }
 
-export async function saveFaqItemAction(formData: FormData): Promise<void> {
+export async function saveFaqItemAction(
+  previous: FormState,
+  formData: FormData,
+): Promise<FormState> {
   const id = text(formData, 'id');
-  const questionFr = text(formData, 'question_fr');
-  const questionEn = text(formData, 'question_en');
-  const answerFr = text(formData, 'answer_fr');
-  const answerEn = text(formData, 'answer_en');
+  const question = { fr: text(formData, 'question_fr'), en: text(formData, 'question_en') };
+  const answer = { fr: text(formData, 'answer_fr'), en: text(formData, 'answer_en') };
+
+  const { client, state } = await requireStaff(['admin', 'editor'], PAGE);
+  const { t } = await getPage(client, state.locale);
+  const no = (key: string): FormState => refused(previous, t(key), typedFields(formData));
 
   // Le français est la référence du produit : une question sans français
   // s'afficherait vide pour presque tous les visiteurs. La base refuse aussi,
   // mais son message parle de contrainte.
-  if (questionFr.length === 0 || answerFr.length === 0) {
-    redirect(withQuery(PAGE, 'e', 'admin.error.frRequired'));
-  }
-
-  const { client } = await requireStaff(['admin', 'editor'], PAGE);
-
-  const row = {
-    question: questionEn ? { fr: questionFr, en: questionEn } : { fr: questionFr },
-    answer: answerEn ? { fr: answerFr, en: answerEn } : { fr: answerFr },
-  };
+  if (question.fr.length === 0 || answer.fr.length === 0) return no('admin.error.frRequired');
 
   if (id) {
-    const { error } = await client.from('faq_items').update(row).eq('id', id);
-    if (error) redirect(withQuery(PAGE, 'e', dbErrorKey(error)));
+    // Relue avant d'écrire : l'écran ne montre que le français et l'anglais, et
+    // la réécrire avec ces deux-là effacerait toutes les autres langues.
+    const { data: current } = await client
+      .from('faq_items')
+      .select('question, answer')
+      .eq('id', id)
+      .maybeSingle();
+
+    if (!current) return no('error.OL034');
+
+    const refusal = writeErrorKey(
+      await client
+        .from('faq_items')
+        .update({
+          question: mergeLanguages(current.question, question) ?? question,
+          answer: mergeLanguages(current.answer, answer) ?? answer,
+        })
+        .eq('id', id)
+        .select('id'),
+    );
+    if (refusal) return no(refusal);
   } else {
     /*
       LE RANG D'UNE NOUVELLE QUESTION : À LA FIN.
@@ -70,10 +92,12 @@ export async function saveFaqItemAction(formData: FormData): Promise<void> {
       .limit(1)
       .maybeSingle();
 
-    const { error } = await client
-      .from('faq_items')
-      .insert({ ...row, sort_order: (last?.sort_order ?? 0) + 10 });
-    if (error) redirect(withQuery(PAGE, 'e', dbErrorKey(error)));
+    const { error } = await client.from('faq_items').insert({
+      question: mergeLanguages(null, question) ?? question,
+      answer: mergeLanguages(null, answer) ?? answer,
+      sort_order: (last?.sort_order ?? 0) + 10,
+    });
+    if (error) return no(dbErrorKey(error));
   }
 
   redirect(withQuery(PAGE, 'ok', 'admin.faq.saved'));
@@ -92,24 +116,4 @@ export async function moveFaqItemAction(formData: FormData): Promise<void> {
 
   if (error) redirect(withQuery(PAGE, 'e', rpcErrorKey(error)));
   redirect(withQuery(PAGE, 'ok', 'admin.faq.moved'));
-}
-
-/**
- * SUPPRESSION — et non « retrait de la vente » comme pour une formule.
- *
- * La différence est réelle : une formule supprimée laisserait des abonnés
- * rattachés à rien, une question supprimée ne laisse rien derrière elle. Le
- * geste reste irréversible, donc l'écran le dit à côté du bouton et propose
- * l'alternative : remettre en brouillon retire la question du site en la
- * gardant.
- */
-export async function deleteFaqItemAction(formData: FormData): Promise<void> {
-  const id = text(formData, 'id');
-  if (id.length === 0) redirect(withQuery(PAGE, 'e', 'error.generic'));
-
-  const { client } = await requireStaff(['admin', 'editor'], PAGE);
-  const { error } = await client.from('faq_items').delete().eq('id', id);
-
-  if (error) redirect(withQuery(PAGE, 'e', dbErrorKey(error)));
-  redirect(withQuery(PAGE, 'ok', 'admin.faq.deleted'));
 }

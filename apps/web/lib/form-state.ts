@@ -48,17 +48,38 @@ export interface FormState {
    * plutôt qu'une empreinte des valeurs.
    */
   revision: number;
+  /** Le reproche fait à un champ précis, par nom de champ. Déjà traduit. */
+  errors: Record<string, string>;
 }
 
-export const EMPTY_FORM_STATE: FormState = { message: null, values: {}, revision: 0 };
+export const EMPTY_FORM_STATE: FormState = { message: null, values: {}, revision: 0, errors: {} };
 
 /** Un refus : le message, et ce que la personne avait tapé. */
 export function refused(
   previous: FormState,
   message: string,
   values: Record<string, string> = {},
+  errors: Record<string, string> = {},
 ): FormState {
-  return { message, values, revision: previous.revision + 1 };
+  return { message, values, revision: previous.revision + 1, errors };
+}
+
+/**
+ * Tout ce qui a été tapé, pour le rendre après un refus.
+ *
+ * Une case décochée n'est PAS envoyée par le navigateur : sans la nommer, elle
+ * reviendrait cochée. Les champs que React ajoute (`$ACTION_…`) ne sont pas de
+ * la saisie. À n'employer que sur un formulaire sans secret.
+ */
+export function typedFields(
+  formData: FormData,
+  checkboxes: readonly string[] = [],
+): Record<string, string> {
+  const values: Record<string, string> = Object.fromEntries(checkboxes.map((name) => [name, '']));
+  for (const [name, value] of formData.entries()) {
+    if (typeof value === 'string' && !name.startsWith('$')) values[name] = value;
+  }
+  return values;
 }
 
 /**

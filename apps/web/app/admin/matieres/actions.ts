@@ -1,8 +1,11 @@
 'use server';
 
 import { redirect } from 'next/navigation';
-import { dbErrorKey } from '@/lib/errors';
+import { writeErrorKey } from '@/lib/errors';
+import { refused, typedFields, type FormState } from '@/lib/form-state';
+import { getPage } from '@/lib/i18n';
 import { requireStaff } from '@/lib/staff';
+import { mergeLanguages } from '@/lib/translatable';
 
 /**
  * ÉCRITURE D'UNE MATIÈRE.
@@ -17,33 +20,29 @@ import { requireStaff } from '@/lib/staff';
  * Ce que cet écran règle : les deux libellés, l'ordre d'affichage, et le fait
  * qu'elle soit proposée aux élèves. Retirer une matière du produit, c'est la
  * décocher.
+ *
+ * Un refus répond, il ne redirige pas : la saisie revient dans le formulaire
+ * (voir lib/form-state.ts).
  */
 
 const LIST = '/admin/matieres';
 
-/** Remplace une langue dans un champ traduisible, en gardant les autres. */
-function merge(existing: unknown, value: string): Record<string, string> | null {
-  const byLang = ((existing as Record<string, string> | null) ?? {}) as Record<string, string>;
-
-  // Un libellé court vidé est RETIRÉ, pas écrit vide : l'écran doit retomber
-  // sur le libellé complet, pas afficher un blanc.
-  if (value.length === 0) {
-    const rest = Object.fromEntries(Object.entries(byLang).filter(([code]) => code !== 'fr'));
-    return Object.keys(rest).length > 0 ? rest : null;
-  }
-  return { ...byLang, fr: value };
-}
-
-export async function updateSubjectAction(formData: FormData): Promise<void> {
+export async function updateSubjectAction(
+  previous: FormState,
+  formData: FormData,
+): Promise<FormState> {
   const code = String(formData.get('code') ?? '');
   const label = String(formData.get('label') ?? '').trim();
   const shortLabel = String(formData.get('short_label') ?? '').trim();
   const sortOrder = Number(formData.get('sort_order') ?? 0);
   const isActive = formData.get('is_active') === '1';
 
-  if (label.length === 0) redirect(`${LIST}?e=admin.error.frRequired`);
+  const { client, state } = await requireStaff();
+  const { t } = await getPage(client, state.locale);
+  const no = (key: string): FormState =>
+    refused(previous, t(key), typedFields(formData, ['is_active']));
 
-  const { client } = await requireStaff();
+  if (label.length === 0) return no('admin.error.frRequired');
 
   const { data: current } = await client
     .from('subjects')
@@ -51,19 +50,23 @@ export async function updateSubjectAction(formData: FormData): Promise<void> {
     .eq('code', code)
     .maybeSingle();
 
-  if (!current) redirect(`${LIST}?e=error.OL034`);
+  if (!current) return no('error.OL034');
 
-  const { error } = await client
-    .from('subjects')
-    .update({
-      label: merge(current.label, label) ?? { fr: label },
-      short_label: merge(current.short_label, shortLabel),
-      sort_order: Number.isFinite(sortOrder) ? Math.trunc(sortOrder) : 0,
-      is_active: isActive,
-    })
-    .eq('code', code);
-
-  if (error) redirect(`${LIST}?e=${dbErrorKey(error)}`);
+  const refusal = writeErrorKey(
+    await client
+      .from('subjects')
+      .update({
+        label: mergeLanguages(current.label, { fr: label }) ?? { fr: label },
+        // Vidé, le champ ENTIER vaut `null` : l'écran retombe sur le libellé
+        // complet. Une traduction restée seule serait refusée par la base.
+        short_label: mergeLanguages(current.short_label, { fr: shortLabel }),
+        sort_order: Number.isFinite(sortOrder) ? Math.trunc(sortOrder) : 0,
+        is_active: isActive,
+      })
+      .eq('code', code)
+      .select('code'),
+  );
+  if (refusal) return no(refusal);
 
   redirect(`${LIST}?ok=admin.saved`);
 }

@@ -180,10 +180,17 @@ public data class ContenuDExercice(
 ) {
     public companion object {
         /** Au-delà de quatre, l'enfant lit une liste, pas une question. */
-        public const val PROPOSITIONS: Int = 4
+        private const val PROPOSITIONS = 4
 
-        /** Fixes et positionnels : les mêmes dans toutes les langues. */
-        public val IDENTIFIANTS: List<String> = listOf("a", "b", "c", "d")
+        /** Fixes et positionnels : les mêmes dans toutes les langues. Six au plus. */
+        public val IDENTIFIANTS: List<String> = listOf("a", "b", "c", "d", "e", "f")
+
+        /**
+         * Les champs que montre le français : quatre, ou autant que l'exercice en a
+         * déjà. Un champ absent serait une proposition effacée à l'enregistrement.
+         */
+        public fun emplacements(existantes: Int): Int =
+            existantes.coerceIn(PROPOSITIONS, IDENTIFIANTS.size)
 
         public fun lire(contenu: JsonObject?, langue: LangueDEdition): ContenuDExercice? {
             val corps = contenu?.get(langue.code) as? JsonObject ?: return null
@@ -338,8 +345,9 @@ public data class ContenuDeLecon(
         }
 
         /**
-         * Réécrit une langue en gardant les autres. Les sections incomplètes sont
-         * retirées, comme sur le site ; sans résumé ou sans section, la langue
+         * Réécrit une langue en gardant les autres. Les emplacements vides sont
+         * retirés ; une section à moitié remplie n'arrive pas ici, elle est refusée
+         * avant ([RedactionDeContenu]). Sans résumé ou sans section, la langue
          * entière est retirée, pour que le repli serve le français.
          */
         public fun ecrire(

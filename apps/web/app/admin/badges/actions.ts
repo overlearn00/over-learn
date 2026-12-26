@@ -1,9 +1,13 @@
 'use server';
 
 import { redirect } from 'next/navigation';
-import { dbErrorKey } from '@/lib/errors';
-import { buildBadgeRule, isRuleKind } from '@/lib/pilotage';
+import type { Translator } from '@over-learn/i18n';
+import { dbErrorKey, writeErrorKey } from '@/lib/errors';
+import { refused, typedFields, type FormState } from '@/lib/form-state';
+import { getPage } from '@/lib/i18n';
+import { buildBadgeRule, isRuleKind, type RuleKind } from '@/lib/pilotage';
 import { requireStaff } from '@/lib/staff';
+import { mergeLanguages } from '@/lib/translatable';
 
 /**
  * ÉCRITURE D'UN BADGE.
@@ -15,6 +19,9 @@ import { requireStaff } from '@/lib/staff';
  * Pourquoi ce n'est pas une rigidité : une règle d'un type inconnu serait
  * acceptée par la colonne mais jamais évaluée. Le badge existerait, personne
  * ne le gagnerait, et personne ne comprendrait pourquoi.
+ *
+ * Un refus répond, il ne redirige pas : la saisie revient dans le formulaire
+ * (voir lib/form-state.ts).
  */
 
 const PAGE = '/admin/badges';
@@ -38,21 +45,43 @@ function readRule(formData: FormData): RuleInput {
   };
 }
 
-export async function createBadgeAction(formData: FormData): Promise<void> {
+/** Un taux de réussite se mesure dans UNE matière : sans elle, rien à évaluer. */
+function lacksSubject(kind: RuleKind, rule: RuleInput): boolean {
+  return kind === 'subject_mastery' && rule.subjectCode.length === 0;
+}
+
+function missingSubject(
+  previous: FormState,
+  t: Translator,
+  values: Record<string, string>,
+): FormState {
+  const required = t('common.required');
+  return refused(previous, `${t('admin.badge.rule.subject')} · ${required}`, values, {
+    rule_subject: required,
+  });
+}
+
+export async function createBadgeAction(
+  previous: FormState,
+  formData: FormData,
+): Promise<FormState> {
   const code = String(formData.get('code') ?? '').trim();
   const label = String(formData.get('label') ?? '').trim();
   const description = String(formData.get('description') ?? '').trim();
   const iconName = String(formData.get('icon_name') ?? '').trim();
   const sortOrder = Math.trunc(Number(formData.get('sort_order') ?? 0));
   const kind = formData.get('rule_kind');
+  const rule = readRule(formData);
 
-  if (!CODE.test(code)) redirect(`${PAGE}?e=admin.error.slug`);
-  if (label.length === 0 || description.length === 0) {
-    redirect(`${PAGE}?e=admin.error.frRequired`);
-  }
-  if (!isRuleKind(kind)) redirect(`${PAGE}?e=error.generic`);
+  const { client, state } = await requireStaff();
+  const { t } = await getPage(client, state.locale);
+  const values = typedFields(formData, ['rule_without_hints']);
+  const no = (key: string): FormState => refused(previous, t(key), values);
 
-  const { client } = await requireStaff();
+  if (!CODE.test(code)) return no('admin.error.slug');
+  if (label.length === 0 || description.length === 0) return no('admin.error.frRequired');
+  if (!isRuleKind(kind)) return no('error.generic');
+  if (lacksSubject(kind, rule)) return missingSubject(previous, t, values);
 
   const { error } = await client.from('badges').insert({
     code,
@@ -60,28 +89,41 @@ export async function createBadgeAction(formData: FormData): Promise<void> {
     description: { fr: description },
     icon_name: iconName.length > 0 ? iconName : 'star',
     sort_order: Number.isFinite(sortOrder) ? sortOrder : 0,
-    rule: buildBadgeRule(kind, readRule(formData)),
+    rule: buildBadgeRule(kind, rule),
   });
 
-  if (error) redirect(`${PAGE}?e=${dbErrorKey(error)}`);
+  if (error) return no(dbErrorKey(error));
 
   redirect(`${PAGE}?ok=admin.created`);
 }
 
-export async function updateBadgeAction(formData: FormData): Promise<void> {
+export async function updateBadgeAction(
+  previous: FormState,
+  formData: FormData,
+): Promise<FormState> {
   const code = String(formData.get('code') ?? '');
   const label = String(formData.get('label') ?? '').trim();
   const description = String(formData.get('description') ?? '').trim();
   const iconName = String(formData.get('icon_name') ?? '').trim();
   const sortOrder = Math.trunc(Number(formData.get('sort_order') ?? 0));
-  const kind = formData.get('rule_kind');
+  const kind = String(formData.get('rule_kind') ?? '');
+  const rule = readRule(formData);
 
-  if (label.length === 0 || description.length === 0) {
-    redirect(`${PAGE}?e=admin.error.frRequired`);
+  const { client, state } = await requireStaff();
+  const { t } = await getPage(client, state.locale);
+  const values = typedFields(formData, ['rule_without_hints']);
+  const no = (key: string): FormState => refused(previous, t(key), values);
+
+  if (label.length === 0 || description.length === 0) return no('admin.error.frRequired');
+
+  // Un badge sans condition le RESTE tant que personne n'en choisit une :
+  // corriger son nom ne doit pas lui en donner une au passage. Le formulaire
+  // n'offre ce choix vide que dans ce cas.
+  if (kind.length > 0 && !isRuleKind(kind)) return no('error.generic');
+  const chosen = isRuleKind(kind) ? kind : null;
+  if (chosen && lacksSubject(chosen, rule)) {
+    return missingSubject(previous, t, values);
   }
-  if (!isRuleKind(kind)) redirect(`${PAGE}?e=error.generic`);
-
-  const { client } = await requireStaff();
 
   const { data: current } = await client
     .from('badges')
@@ -89,23 +131,24 @@ export async function updateBadgeAction(formData: FormData): Promise<void> {
     .eq('code', code)
     .maybeSingle();
 
-  if (!current) redirect(`${PAGE}?e=error.OL034`);
+  if (!current) return no('error.OL034');
 
-  const existingLabel = (current.label as Record<string, string> | null) ?? {};
-  const existingDescription = (current.description as Record<string, string> | null) ?? {};
-
-  const { error } = await client
-    .from('badges')
-    .update({
-      label: { ...existingLabel, fr: label },
-      description: { ...existingDescription, fr: description },
-      ...(iconName.length > 0 ? { icon_name: iconName } : {}),
-      sort_order: Number.isFinite(sortOrder) ? sortOrder : 0,
-      rule: buildBadgeRule(kind, readRule(formData)),
-    })
-    .eq('code', code);
-
-  if (error) redirect(`${PAGE}?e=${dbErrorKey(error)}`);
+  const refusal = writeErrorKey(
+    await client
+      .from('badges')
+      .update({
+        label: mergeLanguages(current.label, { fr: label }) ?? { fr: label },
+        description: mergeLanguages(current.description, { fr: description }) ?? {
+          fr: description,
+        },
+        ...(iconName.length > 0 ? { icon_name: iconName } : {}),
+        sort_order: Number.isFinite(sortOrder) ? sortOrder : 0,
+        ...(chosen ? { rule: buildBadgeRule(chosen, rule) } : {}),
+      })
+      .eq('code', code)
+      .select('code'),
+  );
+  if (refusal) return no(refusal);
 
   redirect(`${PAGE}?ok=admin.saved`);
 }

@@ -14,7 +14,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(42);
+select plan(44);
 
 -- ------------------------------------------------------------- fixtures
 insert into auth.users (
@@ -340,9 +340,25 @@ select lives_ok(
   'Monter la première question ne lève rien'
 );
 
-select lives_ok(
+-- La suppression passe par `delete_content`, qui vérifie d'abord que la
+-- question n'a jamais été publiée. Le chemin direct est fermé, même à l'équipe.
+select throws_ok(
   $$delete from public.faq_items where question ->> 'fr' = 'B5 ajoutée'$$,
-  'Un éditeur supprime une question'
+  '42501',
+  null,
+  'Un éditeur ne supprime pas une question directement dans la table'
+);
+
+select lives_ok(
+  $$select public.delete_content(
+      'faq_item', (select id from public.faq_items where question ->> 'fr' = 'B5 ajoutée'))$$,
+  'Un éditeur supprime un brouillon de question par la fonction'
+);
+
+select is(
+  (select count(*)::int from public.faq_items where question ->> 'fr' = 'B5 ajoutée'),
+  0,
+  'La question est vraiment partie, sans le droit direct'
 );
 
 -- ======================================================================

@@ -1,7 +1,7 @@
 'use server';
 
 import { redirect } from 'next/navigation';
-import { dbErrorKey } from '@/lib/errors';
+import { dbErrorKey, writeErrorKey } from '@/lib/errors';
 import { isAllowedImageType, MAX_IMAGE_BYTES, reencodeImage } from '@/lib/image';
 import { mediaPath, MEDIA_BUCKET } from '@/lib/media';
 import { requireStaff } from '@/lib/staff';
@@ -95,12 +95,14 @@ export async function updateMediaAltAction(formData: FormData): Promise<void> {
 
   const existing = (current.alt as Record<string, string> | null) ?? {};
 
-  const { error } = await client
-    .from('media')
-    .update({ alt: { ...existing, fr: alt } })
-    .eq('id', id);
-
-  if (error) redirect(`${PAGE}?e=${dbErrorKey(error)}`);
+  const refusal = writeErrorKey(
+    await client
+      .from('media')
+      .update({ alt: { ...existing, fr: alt } })
+      .eq('id', id)
+      .select('id'),
+  );
+  if (refusal) redirect(`${PAGE}?e=${refusal}`);
 
   redirect(`${PAGE}?ok=admin.saved`);
 }
@@ -121,8 +123,10 @@ export async function deleteMediaAction(formData: FormData): Promise<void> {
   const { data: media } = await client.from('media').select('path').eq('id', id).maybeSingle();
   if (!media) redirect(`${PAGE}?e=error.OL034`);
 
-  const { error } = await client.from('media').delete().eq('id', id);
-  if (error) redirect(`${PAGE}?e=${dbErrorKey(error)}`);
+  // Prouvée AVANT de retirer le fichier : une fiche que la base a gardée
+  // pointerait sinon une image disparue.
+  const refusal = writeErrorKey(await client.from('media').delete().eq('id', id).select('id'));
+  if (refusal) redirect(`${PAGE}?e=${refusal}`);
 
   await client.storage.from(MEDIA_BUCKET).remove([media.path]);
 

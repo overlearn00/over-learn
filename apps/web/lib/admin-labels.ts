@@ -1,9 +1,14 @@
 import type { Translator } from '@over-learn/i18n';
 import type { PreviewLabels } from '@/components/editor-preview';
+import type { BadgeFormLabels } from '@/components/badge-form';
 import type { ExerciseFormLabels } from '@/components/exercise-form';
+import type { FaqFormLabels } from '@/components/faq-form';
 import type { LessonFormLabels } from '@/components/lesson-form';
+import type { SubjectFormLabels } from '@/components/subject-form';
 import type { TextFormLabels } from '@/components/text-form';
+import type { ThemeFormLabels } from '@/components/theme-form';
 import { EXERCISE_TYPES, LESSON_SECTION_KINDS, lessonSectionSlots, MAX_CHOICES } from '@/lib/admin';
+import { RULE_KINDS } from '@/lib/pilotage';
 
 /**
  * LES LIBELLÉS DES FORMULAIRES CLIENTS.
@@ -128,5 +133,59 @@ export function lessonFormLabels(
     save: t('common.save'),
     previewTitle: t('admin.preview.title'),
     preview: previewLabels(t),
+  };
+}
+
+export function subjectFormLabels(t: Translator): SubjectFormLabels {
+  return {
+    label: t('admin.subject.label'),
+    shortLabel: t('admin.subject.shortLabel'),
+    shortLabelHint: t('admin.subject.shortLabel.hint'),
+    order: t('admin.subject.order'),
+    active: t('admin.subject.active'),
+    save: t('common.save'),
+  };
+}
+
+export function themeFormLabels(t: Translator): ThemeFormLabels {
+  return {
+    slug: t('admin.theme.slug'),
+    label: t('admin.theme.label'),
+    description: t('admin.theme.description'),
+    order: t('admin.theme.order'),
+    active: t('admin.theme.active'),
+    save: t('common.save'),
+  };
+}
+
+export function faqFormLabels(t: Translator): FaqFormLabels {
+  return {
+    questionFr: `${t('admin.faq.question')} · ${t('admin.lang.fr')}`,
+    answerFr: `${t('admin.faq.answer')} · ${t('admin.lang.fr')}`,
+    questionEn: `${t('admin.faq.question')} · ${t('admin.lang.en')}`,
+    answerEn: `${t('admin.faq.answer')} · ${t('admin.lang.en')}`,
+    save: t('common.save'),
+  };
+}
+
+export function badgeFormLabels(t: Translator): BadgeFormLabels {
+  return {
+    code: t('admin.badge.code'),
+    label: t('admin.badge.label'),
+    description: t('admin.badge.description'),
+    icon: t('admin.badge.icon'),
+    iconHint: t('admin.badge.icon.hint'),
+    order: t('admin.theme.order'),
+    rule: t('admin.badge.rule'),
+    ruleNone: t('admin.exercise.text.none'),
+    ruleKinds: RULE_KINDS.map((value) => ({ value, label: t(`admin.badge.rule.${value}`) })),
+    count: t('admin.badge.rule.count'),
+    withoutHints: t('admin.badge.rule.withoutHints'),
+    subject: t('admin.badge.rule.subject'),
+    subjectAny: t('admin.badge.rule.subject.any'),
+    threshold: t('admin.badge.rule.threshold'),
+    minAnswers: t('admin.badge.rule.minAnswers'),
+    minAnswersHint: t('admin.badge.rule.minAnswers.hint'),
+    save: t('common.save'),
   };
 }

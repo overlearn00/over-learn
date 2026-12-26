@@ -67,6 +67,49 @@ export async function getStaffLevels(
   });
 }
 
+export interface StaffSubject {
+  value: string;
+  label: string;
+  isActive: boolean;
+}
+
+/**
+ * Toutes les matières, fermées comprises. La politique `subjects_write_staff`
+ * donne déjà ce droit de lecture à l'équipe éditoriale, et à elle seule.
+ */
+export async function getStaffSubjects(
+  client: SupabaseClient,
+  locale: Locale,
+): Promise<StaffSubject[]> {
+  const { data } = await client
+    .from('subjects')
+    .select('code, label, is_active')
+    .order('sort_order');
+
+  return (data ?? []).map((row) => {
+    const label = row.label as Record<string, string> | null;
+    return {
+      value: row.code,
+      label: label?.[locale] ?? label?.[DEFAULT_LOCALE] ?? row.code,
+      isActive: row.is_active,
+    };
+  });
+}
+
+/**
+ * Les matières qu'un formulaire propose : les ouvertes, plus celle qui est
+ * ENREGISTRÉE, même fermée depuis. Sans elle, la liste affichait la première
+ * matière et l'enregistrait — un exercice changeait de matière pour une virgule.
+ */
+export function subjectChoices(
+  subjects: StaffSubject[],
+  stored: string,
+): { value: string; label: string }[] {
+  return subjects
+    .filter((subject) => subject.isActive || subject.value === stored)
+    .map(({ value, label }) => ({ value, label }));
+}
+
 /**
  * LES NIVEAUX PROPOSÉS DANS LA FICHE D'UN ENFANT DÉJÀ INSCRIT.
  *

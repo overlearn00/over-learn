@@ -1,7 +1,7 @@
 'use server';
 
 import { redirect } from 'next/navigation';
-import { dbErrorKey } from '@/lib/errors';
+import { writeErrorKey } from '@/lib/errors';
 import { getPlanByCode } from '@/lib/plans';
 import { requireStaff } from '@/lib/staff';
 import { getStripe, syncPlanPrice } from '@/lib/stripe';
@@ -95,13 +95,15 @@ export async function savePlanAction(formData: FormData): Promise<void> {
     is_active: isActive,
   };
 
-  const { error } = id
-    ? await client.from('plans').update(row).eq('id', id)
-    : await client
-        .from('plans')
-        .insert({ ...row, sort_order: Math.trunc(Number(text(formData, 'sort_order') || '0')) });
-
-  if (error) redirect(`${PAGE}?e=${dbErrorKey(error)}`);
+  const refusal = writeErrorKey(
+    id
+      ? await client.from('plans').update(row).eq('id', id).select('id')
+      : await client
+          .from('plans')
+          .insert({ ...row, sort_order: Math.trunc(Number(text(formData, 'sort_order') || '0')) })
+          .select('id'),
+  );
+  if (refusal) redirect(`${PAGE}?e=${refusal}`);
 
   redirect(`${PAGE}?ok=${await syncWithStripe(code)}`);
 }
@@ -133,7 +135,16 @@ async function syncWithStripe(code: string): Promise<string> {
     });
 
     if (priceId !== plan.stripePriceId) {
-      await client.from('plans').update({ stripe_price_id: priceId }).eq('code', code);
+      const refusal = writeErrorKey(
+        await client
+          .from('plans')
+          .update({ stripe_price_id: priceId })
+          .eq('code', code)
+          .select('code'),
+      );
+      // Le prix existe chez Stripe mais la formule ne le connaît pas : son
+      // paiement serait refusé, et l'écran ne doit pas la dire synchronisée.
+      if (refusal) return 'admin.plans.stripe.failed';
     }
 
     return created ? 'admin.plans.stripe.synced' : 'admin.plans.stripe.unchanged';
@@ -148,9 +159,15 @@ export async function togglePlanAction(formData: FormData): Promise<void> {
   const active = formData.get('active') === '1';
 
   const { client } = await requireStaff(['admin'], PAGE);
-  const { error } = await client.from('plans').update({ is_active: active }).eq('id', id);
+  const written = await client
+    .from('plans')
+    .update({ is_active: active })
+    .eq('id', id)
+    .select('id');
 
-  if (error) redirect(`${PAGE}?e=admin.plans.error.activeNeedsAmount`);
+  if (written.error) redirect(`${PAGE}?e=admin.plans.error.activeNeedsAmount`);
+  const refusal = writeErrorKey(written);
+  if (refusal) redirect(`${PAGE}?e=${refusal}`);
   redirect(`${PAGE}?ok=admin.plans.saved`);
 }
 
@@ -182,10 +199,14 @@ export async function movePlanAction(formData: FormData): Promise<void> {
   const selfOrder = self.sort_order === other.sort_order ? index : self.sort_order;
   const otherOrder = self.sort_order === other.sort_order ? index + direction : other.sort_order;
 
-  const first = await client.from('plans').update({ sort_order: otherOrder }).eq('id', self.id);
-  const second = await client.from('plans').update({ sort_order: selfOrder }).eq('id', other.id);
-
-  if (first.error || second.error) redirect(`${PAGE}?e=error.generic`);
+  const first = writeErrorKey(
+    await client.from('plans').update({ sort_order: otherOrder }).eq('id', self.id).select('id'),
+  );
+  const second = writeErrorKey(
+    await client.from('plans').update({ sort_order: selfOrder }).eq('id', other.id).select('id'),
+  );
+  const refusal = first ?? second;
+  if (refusal) redirect(`${PAGE}?e=${refusal}`);
   redirect(PAGE);
 }
 

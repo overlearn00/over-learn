@@ -28,6 +28,22 @@
 
 const BOM = '﻿';
 
+/**
+ * Les octets d'un fichier en texte, ou `null` s'il n'est pas en UTF-8.
+ *
+ * `File.text()` ne refuse jamais : un accent écrit par Excel dans son CSV
+ * ordinaire (Windows-1252, ou Mac) devient « � », et l'import l'enregistrait
+ * ainsi. Une lecture STRICTE s'arrête au premier octet impossible. On ne devine
+ * pas l'encodage d'origine : se tromper abîmerait les accents autrement.
+ */
+export function decodeCsv(bytes: ArrayBuffer | Uint8Array): string | null {
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    return null;
+  }
+}
+
 /** Le séparateur d'un fichier : celui qui apparaît le plus dans sa première ligne. */
 function detectSeparator(firstLine: string): string {
   const semicolons = (firstLine.match(/;/gu) ?? []).length;

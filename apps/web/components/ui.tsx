@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import type { Translator } from '@over-learn/i18n';
+import { withStoredOption, type SelectOption } from '@/lib/select-options';
 
 /**
  * Briques d'interface de la phase 1.
@@ -37,6 +38,28 @@ export interface FieldProps {
   minLength?: number;
   maxLength?: number;
   autoFocus?: boolean;
+  /** Le reproche fait à CE champ, déjà traduit. */
+  error?: string | undefined;
+}
+
+/** Ce qui décrit un champ : son aide, puis le reproche qui lui est fait. */
+function describe(fieldId: string, hint?: string, error?: string) {
+  const hintId = hint ? `${fieldId}-hint` : undefined;
+  const errorId = error ? `${fieldId}-error` : undefined;
+  return {
+    hintId,
+    errorId,
+    describedBy: [hintId, errorId].filter(Boolean).join(' ') || undefined,
+  };
+}
+
+function FieldError({ id, error }: { id: string | undefined; error: string | undefined }) {
+  if (!error) return null;
+  return (
+    <span className="ol-alert ol-alert--error" id={id}>
+      {error}
+    </span>
+  );
 }
 
 export function Field({
@@ -53,9 +76,10 @@ export function Field({
   minLength,
   maxLength,
   autoFocus,
+  error,
 }: FieldProps) {
   const fieldId = id ?? name;
-  const hintId = hint ? `${fieldId}-hint` : undefined;
+  const { hintId, errorId, describedBy } = describe(fieldId, hint, error);
   return (
     <p className="ol-field">
       <label htmlFor={fieldId}>{label}</label>
@@ -72,8 +96,10 @@ export function Field({
         minLength={minLength}
         maxLength={maxLength}
         autoFocus={autoFocus}
-        aria-describedby={hintId}
+        aria-describedby={describedBy}
+        aria-invalid={error ? true : undefined}
       />
+      <FieldError error={error} id={errorId} />
       {hint ? (
         <span className="ol-hint" id={hintId}>
           {hint}
@@ -92,6 +118,8 @@ export interface TextAreaProps {
   hint?: string;
   required?: boolean;
   rows?: number;
+  /** Le reproche fait à CE champ, déjà traduit. */
+  error?: string | undefined;
 }
 
 /**
@@ -108,14 +136,16 @@ export function TextArea({
   hint,
   required = true,
   rows = 4,
+  error,
 }: TextAreaProps) {
   const fieldId = id ?? name;
-  const hintId = hint ? `${fieldId}-hint` : undefined;
+  const { hintId, errorId, describedBy } = describe(fieldId, hint, error);
   return (
     <p className="ol-field">
       <label htmlFor={fieldId}>{label}</label>
       <textarea
-        aria-describedby={hintId}
+        aria-describedby={describedBy}
+        aria-invalid={error ? true : undefined}
         className="ol-input"
         defaultValue={defaultValue}
         id={fieldId}
@@ -123,6 +153,7 @@ export function TextArea({
         required={required}
         rows={rows}
       />
+      <FieldError error={error} id={errorId} />
       {hint ? (
         <span className="ol-hint" id={hintId}>
           {hint}
@@ -135,12 +166,19 @@ export function TextArea({
 export interface SelectFieldProps {
   name: string;
   label: string;
-  options: { value: string; label: string }[];
+  options: SelectOption[];
   defaultValue?: string;
   required?: boolean;
   hint?: string;
+  /** Le reproche fait à CE champ, déjà traduit. */
+  error?: string | undefined;
 }
 
+/**
+ * Une liste déroulante, qui n'oublie jamais la valeur ENREGISTRÉE : absente des
+ * options, elle est ajoutée. Un navigateur à qui l'on demande une valeur
+ * inconnue sélectionne la première, et l'enregistrement suivant l'écrit.
+ */
 export function SelectField({
   name,
   label,
@@ -148,25 +186,28 @@ export function SelectField({
   defaultValue,
   required = true,
   hint,
+  error,
 }: SelectFieldProps) {
-  const hintId = hint ? `${name}-hint` : undefined;
+  const { hintId, errorId, describedBy } = describe(name, hint, error);
   return (
     <p className="ol-field">
       <label htmlFor={name}>{label}</label>
       <select
-        aria-describedby={hintId}
+        aria-describedby={describedBy}
+        aria-invalid={error ? true : undefined}
         className="ol-input"
         defaultValue={defaultValue}
         id={name}
         name={name}
         required={required}
       >
-        {options.map((option) => (
+        {withStoredOption(options, defaultValue).map((option) => (
           <option key={option.value} value={option.value}>
             {option.label}
           </option>
         ))}
       </select>
+      <FieldError error={error} id={errorId} />
       {hint ? (
         <span className="ol-hint" id={hintId}>
           {hint}

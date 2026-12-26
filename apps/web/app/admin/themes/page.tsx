@@ -9,7 +9,8 @@ import {
   RowHead,
   StatusPill,
 } from '@/components/admin-table';
-import { Card, Checkbox, Field, FormStatus, Submit, TextArea } from '@/components/ui';
+import { ThemeForm } from '@/components/theme-form';
+import { Card, FormStatus } from '@/components/ui';
 import {
   allowedTransitions,
   getWorkflowSettings,
@@ -17,7 +18,8 @@ import {
   publishBlocker,
   type AdminTheme,
 } from '@/lib/admin';
-import { createThemeAction, updateThemeAction } from '@/app/admin/themes/actions';
+import { themeFormLabels } from '@/lib/admin-labels';
+import { noticeFrom } from '@/lib/form-state';
 import { getPage } from '@/lib/i18n';
 import { requireStaff } from '@/lib/staff';
 
@@ -67,7 +69,7 @@ export default async function AdminThemesPage({
   const editing: AdminTheme | null = modifier
     ? (themes.find((theme) => theme.slug === modifier) ?? null)
     : null;
-  const creating = nouveau === '1';
+  const creating = !editing && nouveau === '1';
 
   const columns = [
     { label: t('admin.theme.label') },
@@ -97,7 +99,8 @@ export default async function AdminThemesPage({
         </Link>
       </header>
 
-      <FormStatus errorKey={e} successKey={ok} t={t} />
+      {/* Formulaire ouvert, c'est LUI qui porte la seule zone `aria-live`. */}
+      {editing || creating ? null : <FormStatus errorKey={e} successKey={ok} t={t} />}
 
       <DataTable caption={t('admin.table.rows', { count: themes.length })} columns={columns}>
         {themes.length === 0 ? (
@@ -142,33 +145,18 @@ export default async function AdminThemesPage({
           <p className="ol-hint">{editing.slug}</p>
           <PublishState blocker={blockerOf.get(editing.slug) ?? null} t={t} />
 
-          <form action={updateThemeAction} className="ol-stack ol-stack--tight">
-            <input name="slug" type="hidden" value={editing.slug} />
-            <Field
-              defaultValue={lineFor(editing.label, 'fr')}
-              label={t('admin.theme.label')}
-              name="label"
-            />
-            <TextArea
-              defaultValue={lineFor(editing.description, 'fr')}
-              label={t('admin.theme.description')}
-              name="description"
-              required={false}
-              rows={2}
-            />
-            <Field
-              defaultValue={String(editing.sortOrder)}
-              inputMode="numeric"
-              label={t('admin.theme.order')}
-              name="sort_order"
-            />
-            <Checkbox
-              defaultChecked={editing.isActive}
-              label={t('admin.theme.active')}
-              name="is_active"
-            />
-            <Submit label={t('common.save')} />
-          </form>
+          <ThemeForm
+            key={editing.slug}
+            labels={themeFormLabels(t)}
+            notice={noticeFrom(t, e, ok)}
+            stored={{
+              slug: editing.slug,
+              label: lineFor(editing.label, 'fr'),
+              description: lineFor(editing.description, 'fr'),
+              sortOrder: editing.sortOrder,
+              isActive: editing.isActive,
+            }}
+          />
 
           <nav className="ol-row">
             <Link href={PAGE}>{t('common.back')}</Link>
@@ -179,23 +167,7 @@ export default async function AdminThemesPage({
       {creating ? (
         <Card>
           <h2>{t('admin.themes.new')}</h2>
-          <form action={createThemeAction} className="ol-stack ol-stack--tight">
-            <Field autoComplete="off" label={t('admin.theme.slug')} name="slug" />
-            <Field label={t('admin.theme.label')} name="label" />
-            <TextArea
-              label={t('admin.theme.description')}
-              name="description"
-              required={false}
-              rows={2}
-            />
-            <Field
-              defaultValue="0"
-              inputMode="numeric"
-              label={t('admin.theme.order')}
-              name="sort_order"
-            />
-            <Submit label={t('common.save')} variant="primary" />
-          </form>
+          <ThemeForm labels={themeFormLabels(t)} notice={noticeFrom(t, e, ok)} />
 
           <nav className="ol-row">
             <Link href={PAGE}>{t('common.back')}</Link>
