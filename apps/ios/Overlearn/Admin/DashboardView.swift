@@ -13,6 +13,7 @@ struct DashboardView: View {
     let staff: StaffStore
     let translations: TranslationStore
     let open: (AdminEntry) -> Void
+    let create: (ContentEntity) -> Void
 
     @Environment(\.colorScheme) private var scheme
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -199,15 +200,20 @@ struct DashboardView: View {
     private var quickActions: some View {
         VStack(alignment: .leading, spacing: OverLearnSpace.stackSm) {
             SectionTitle(key: "admin.home.quick.title", translator: translator, scheme: scheme)
-            quick(translator("admin.exercises.new"), .exercises, isAccent: true)
-            quick(translator("admin.texts.new"), .texts)
-            quick(translator("admin.lessons.new"), .lessons)
-            quick(translator("admin.nav.import"), .importContent)
-            quick(translator("admin.nav.site"), .site)
+            quick(translator("admin.exercises.new"), .exercises, isAccent: true) { _ in
+                create(.exercise)
+            }
+            quick(translator("admin.texts.new"), .texts) { _ in create(.text) }
+            quick(translator("admin.lessons.new"), .lessons) { _ in create(.lesson) }
+            quick(translator("admin.nav.import"), .importContent, open: open)
+            quick(translator("admin.nav.site"), .site, open: open)
         }
     }
 
-    private func quick(_ title: String, _ entry: AdminEntry, isAccent: Bool = false) -> some View {
+    private func quick(
+        _ title: String, _ entry: AdminEntry, isAccent: Bool = false,
+        open: @escaping (AdminEntry) -> Void
+    ) -> some View {
         AdminLink(
             title: title, entry: entry, translator: translator, scheme: scheme,
             isAccent: isAccent, identifier: "commencer-\(entry.rawValue)", open: open)

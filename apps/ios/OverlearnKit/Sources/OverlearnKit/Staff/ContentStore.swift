@@ -223,7 +223,9 @@ public final class ContentEditor {
     // -------------------------------------------------------------- la lecture
 
     public func load() async {
-        phase = .loading
+        // Revenir de l'historique relit sans effacer l'écran.
+        if phase == .failed { phase = .loading }
+        noticeKey = nil
         do {
             references = try await gateway.references(for: entity)
             if id != nil {
@@ -236,9 +238,13 @@ public final class ContentEditor {
         } catch {
             guard !Task.isCancelled else { return }
             refuse(error)
-            phase = .failed
+            if phase == .loading { phase = .failed }
         }
     }
+
+    /// Une version vient d'être restaurée : ce qui était tapé porte sur l'état
+    /// d'avant, et le recouvrirait au prochain enregistrement.
+    public func forgetTyping() { forms = [:] }
 
     /// Relit le contenu et ce que la base en dit. Une langue en cours de saisie
     /// garde ce qui est tapé.

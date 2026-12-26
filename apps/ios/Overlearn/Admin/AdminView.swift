@@ -106,6 +106,9 @@ struct AdminView: View {
     @Environment(\.colorScheme) private var scheme
     @State private var entry: AdminEntry
     @State private var column: NavigationSplitViewColumn = .detail
+    @State private var path: [ContentRoute] = []
+    /// Le contenu dont une version vient d'être restaurée.
+    @State private var restored: String?
 
     init(
         role: StaffRole, user: OverlearnUser, session: AccountSession,
@@ -134,9 +137,14 @@ struct AdminView: View {
             .navigationTitle(translator("admin.title"))
             .navigationBarTitleDisplayMode(.inline)
         } detail: {
-            NavigationStack {
+            NavigationStack(path: $path) {
                 destination
                     .pageBackground(scheme)
+                    .navigationDestination(for: ContentRoute.self) { route in
+                        content(route)
+                            .pageBackground(scheme)
+                            .navigationBarTitleDisplayMode(.inline)
+                    }
             }
         }
         .tint(OverLearnTheme.color(.textLink, scheme))
@@ -147,7 +155,14 @@ struct AdminView: View {
     @ViewBuilder private var destination: some View {
         switch entry {
         case .home:
-            DashboardView(role: role, staff: staff, translations: translations, open: open)
+            DashboardView(
+                role: role, staff: staff, translations: translations, open: open, create: create)
+        case .exercises:
+            list(.exercise)
+        case .texts:
+            list(.text)
+        case .lessons:
+            list(.lesson)
         case .security:
             SecondFactorView(
                 store: staff.secondFactor, role: role, noticeKey: staff.noticeKey,
@@ -173,9 +188,48 @@ struct AdminView: View {
         }
     }
 
+    /// Une identité par contenu : passer des textes aux leçons repart de zéro.
+    private func list(_ entity: ContentEntity) -> some View {
+        ContentListView(
+            entity: entity, role: role, staff: staff, translations: translations,
+            go: { path.append($0) }, open: open
+        )
+        .id(entity)
+    }
+
+    @ViewBuilder private func content(_ route: ContentRoute) -> some View {
+        switch route {
+        case .create(let entity):
+            editor(entity, id: nil)
+        case .edit(let entity, let id):
+            editor(entity, id: id)
+        case .history(let entity, let id):
+            ContentHistoryView(
+                entity: entity, id: id, role: role, staff: staff, translations: translations
+            ) { restored = id }
+        }
+    }
+
+    private func editor(_ entity: ContentEntity, id: String?) -> some View {
+        ContentEditorView(
+            entity: entity, id: id, role: role, authorId: user.id,
+            timeZone: store.account?.timezone, staff: staff, translations: translations,
+            restored: $restored, go: { path.append($0) }, open: open,
+            deleted: { path.removeAll() })
+    }
+
+    /// Un raccourci du tableau de bord : la liste, puis la création devant elle.
+    private func create(_ entity: ContentEntity) {
+        let next = ContentWords(entity).entry
+        guard next.isVisible(to: role) else { return }
+        open(next)
+        path = [.create(entity)]
+    }
+
     private func open(_ next: AdminEntry) {
         guard next.isAvailable, next.isVisible(to: role) else { return }
         if next != entry { staff.announce(nil) }
+        path.removeAll()
         entry = next
         column = .detail
     }

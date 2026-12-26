@@ -418,7 +418,7 @@ struct ContentEditorTests {
                "choices":[{"id":"a","label":"Un"},{"id":"b","label":"Deux"}]}}
         """)
 
-    private func gateway() -> RecordingStaff {
+    private func makeGateway() -> RecordingStaff {
         let gateway = RecordingStaff()
         gateway.tables = [
             "exercises": "[\(Self.saved)]",
@@ -428,7 +428,7 @@ struct ContentEditorTests {
         return gateway
     }
 
-    private func editor(
+    private func makeEditor(
         _ gateway: RecordingStaff, _ entity: ContentEntity = .exercise, id: String? = "ex-1"
     ) -> ContentEditor {
         ContentEditor(
@@ -438,8 +438,8 @@ struct ContentEditorTests {
 
     @Test("la bonne réponse vient de la fonction, jamais de la table")
     func answer() async {
-        let gateway = gateway()
-        let editor = editor(gateway)
+        let gateway = makeGateway()
+        let editor = makeEditor(gateway)
         await editor.load()
         #expect(editor.phase == .ready)
         #expect(editor.form["correct"] == "a")
@@ -450,8 +450,8 @@ struct ContentEditorTests {
 
     @Test("un refus garde la saisie, qu'il vienne du téléphone ou de la base")
     func refusals() async {
-        let gateway = gateway()
-        let editor = editor(gateway)
+        let gateway = makeGateway()
+        let editor = makeEditor(gateway)
         await editor.load()
         editor.form["prompt"] = "Une consigne de quinze lignes"
         editor.form["choice_1"] = ""
@@ -477,7 +477,7 @@ struct ContentEditorTests {
 
     @Test("changer de langue garde ce qui est tapé dans l'autre")
     func languages() async {
-        let editor = editor(gateway())
+        let editor = makeEditor(makeGateway())
         await editor.load()
         editor.form["prompt"] = "Nouvelle consigne"
         editor.language = .en
@@ -492,8 +492,8 @@ struct ContentEditorTests {
 
     @Test("créer, puis continuer sur ce qui vient de naître")
     func creation() async {
-        let gateway = gateway()
-        let editor = editor(gateway, id: nil)
+        let gateway = makeGateway()
+        let editor = makeEditor(gateway, id: nil)
         await editor.load()
         #expect(editor.form["subject_code"] == "francais" && editor.isNew)
         editor.form["prompt"] = "Que choisir ?"
@@ -509,8 +509,8 @@ struct ContentEditorTests {
 
     @Test("un contenu supprimé entre-temps se dit, sans perdre la saisie")
     func gone() async {
-        let gateway = gateway()
-        let editor = editor(gateway)
+        let gateway = makeGateway()
+        let editor = makeEditor(gateway)
         await editor.load()
         editor.form["prompt"] = "Tapé"
         gateway.tables["exercises"] = "[]"
@@ -521,7 +521,7 @@ struct ContentEditorTests {
 
     @Test("les filtres partent à la base, et rien d'autre")
     func filters() async {
-        let gateway = gateway()
+        let gateway = makeGateway()
         let list = ContentListStore(entity: .exercise, gateway: gateway)
         list.filters = ContentFilters(status: .draft, levelCode: "cm1")
         await list.load()
@@ -534,8 +534,8 @@ struct ContentEditorTests {
 
     @Test("l'aperçu d'un exercice joue la saisie, et n'écrit rien")
     func exercisePreview() async throws {
-        let gateway = gateway()
-        let editor = editor(gateway)
+        let gateway = makeGateway()
+        let editor = makeEditor(gateway)
         await editor.load()
         editor.form["prompt"] = "Pas encore enregistrée"
         editor.form["correct"] = "b"
@@ -569,7 +569,7 @@ struct ContentEditorTests {
 
     @Test("un brouillon sans proposition n'a pas d'aperçu")
     func nothingToPreview() async {
-        let editor = editor(gateway(), id: nil)
+        let editor = makeEditor(makeGateway(), id: nil)
         await editor.load()
         #expect(!editor.canPreview)
         #expect(await editor.preview() == nil)
@@ -577,8 +577,8 @@ struct ContentEditorTests {
 
     @Test("l'aperçu d'un texte suit les pages de la base, et n'enregistre pas la lecture")
     func textPreview() async throws {
-        let gateway = gateway()
-        let editor = editor(gateway, .text, id: nil)
+        let gateway = makeGateway()
+        let editor = makeEditor(gateway, .text, id: nil)
         await editor.load()
         editor.form["heading"] = "Au marché"
         editor.form["body"] = "Page un.\n\nPage deux."
@@ -595,7 +595,7 @@ struct ContentEditorTests {
 
     @Test("une section de leçon fait une page, avec sa mention")
     func lessonPreview() async throws {
-        let editor = editor(gateway(), .lesson, id: nil)
+        let editor = makeEditor(makeGateway(), .lesson, id: nil)
         await editor.load()
         editor.form["summary"] = "Partager."
         editor.form["section_heading_1"] = "Un tiers"

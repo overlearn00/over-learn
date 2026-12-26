@@ -254,7 +254,7 @@ public enum ContentItem: Sendable, Equatable {
         switch self {
         case .exercise(let item): return item.content[language.rawValue] == nil
         case .text(let item):
-            return item.title[language.rawValue] == nil || item.body[language.rawValue] == nil
+            return item.title[language.rawValue] == nil && item.body[language.rawValue] == nil
         case .lesson(let item): return item.content[language.rawValue] == nil
         }
     }

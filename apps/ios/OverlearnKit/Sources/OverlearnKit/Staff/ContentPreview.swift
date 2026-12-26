@@ -11,7 +11,8 @@ import Foundation
  avancement, ni réglage de confort ne peut sortir d'ici. Et il lit ce qui est
  saisi, donc un brouillon se voit avant d'être enregistré.
  */
-public struct ContentPreview: Sendable {
+public struct ContentPreview: Sendable, Identifiable {
+    public let id = UUID()
     public let child: ChildProfile
     public let gateway: PreviewGateway
     /// La ressource à ouvrir, ou `nil` pour un exercice.

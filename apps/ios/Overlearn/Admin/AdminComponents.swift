@@ -215,29 +215,164 @@ struct EditLanguagePicker: View {
     }
 }
 
-/// Un champ de formulaire et son reproche, lu avec lui.
+/// Un champ de formulaire, son aide et son reproche.
 struct StaffField: View {
     let titleKey: String
+    var titleVars: MessageVars?
     let field: String
     let form: Binding<StaffForm>
     let translator: Translator
     let scheme: ColorScheme
+    /// La phrase d'aide, déjà traduite.
+    var hint: String?
+    var lines = 1
+    /// Faux pour un identifiant : ni majuscule automatique, ni correcteur.
+    var isProse = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: OverLearnSpace.stack2xs) {
             TokenField(
-                titleKey: titleKey,
-                text: Binding(
-                    get: { form.wrappedValue[field] }, set: { form.wrappedValue[field] = $0 }),
-                translator: translator, scheme: scheme, capitalisation: .sentences, identifier: "champ-\(field)")
-            if let errorKey = form.wrappedValue.fieldErrors[field] {
+                titleKey: titleKey, titleVars: titleVars, text: form.field(field),
+                translator: translator, scheme: scheme,
+                capitalisation: isProse ? .sentences : .never, lines: lines, corrects: isProse,
+                identifier: "champ-\(field)")
+            if let hint {
                 AdminText(
-                    text: translator(errorKey), scheme: scheme, color: .feedbackErrorFg,
+                    text: hint, scheme: scheme, color: .textSecondary,
+                    size: OverLearnTypography.textMeta)
+            }
+            FieldReproach(field: field, form: form.wrappedValue, translator: translator, scheme: scheme)
+        }
+    }
+}
+
+/// Une liste déroulante de formulaire, son aide et son reproche.
+struct StaffPicker: View {
+    let titleKey: String
+    var titleVars: MessageVars?
+    let field: String
+    let form: Binding<StaffForm>
+    let options: [(value: String, label: String)]
+    let translator: Translator
+    let scheme: ColorScheme
+    var hint: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: OverLearnSpace.stack2xs) {
+            TokenPicker(
+                titleKey: titleKey, titleVars: titleVars, selection: form.field(field),
+                options: options, translator: translator, scheme: scheme, hint: hint,
+                identifier: "choix-\(field)")
+            FieldReproach(field: field, form: form.wrappedValue, translator: translator, scheme: scheme)
+        }
+    }
+}
+
+private struct FieldReproach: View {
+    let field: String
+    let form: StaffForm
+    let translator: Translator
+    let scheme: ColorScheme
+
+    var body: some View {
+        if let errorKey = form.fieldErrors[field] {
+            AdminText(
+                text: translator(errorKey), scheme: scheme, color: .feedbackErrorFg,
+                size: OverLearnTypography.textBodySmall
+            )
+            .accessibilityIdentifier("reproche-\(field)")
+        }
+    }
+}
+
+extension Binding where Value == StaffForm {
+    /// Un champ du formulaire, pour les briques qui éditent une chaîne.
+    @MainActor func field(_ name: String) -> Binding<String> {
+        Binding<String>(
+            get: { wrappedValue[name] },
+            set: { if $0 != wrappedValue[name] { wrappedValue[name] = $0 } })
+    }
+}
+
+/**
+ LA DATE DE MISE EN LIGNE, à l'heure du COMPTE.
+
+ Une case et un sélecteur, parce que « pas de date » est une vraie réponse : le
+ sélecteur du système n'a pas d'état vide. L'aide nomme le fuseau.
+ */
+struct PublishAtField: View {
+    let form: Binding<StaffForm>
+    let timeZone: String
+    let translator: Translator
+    let scheme: ColorScheme
+
+    private var typed: Binding<String> { form.field(PublishAt.field) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: OverLearnSpace.stackXs) {
+            TokenCheckbox(
+                titleKey: "admin.content.publishAt",
+                isOn: Binding(
+                    get: { !typed.wrappedValue.isEmpty },
+                    // Le point de départ du sélecteur, que la personne règle.
+                    set: {
+                        typed.wrappedValue =
+                            $0 ? PublishAt.typed(from: Date(), timeZone: timeZone) : ""
+                    }),
+                translator: translator, scheme: scheme, identifier: "case-date-de-mise-en-ligne")
+            if !typed.wrappedValue.isEmpty {
+                DatePicker(
+                    translator("admin.content.publishAt"),
+                    selection: Binding(
+                        get: {
+                            PublishAt.date(from: typed.wrappedValue, timeZone: timeZone) ?? Date()
+                        },
+                        set: { typed.wrappedValue = PublishAt.typed(from: $0, timeZone: timeZone) })
+                )
+                .labelsHidden()
+                .frame(minHeight: OverLearnSize.touchTarget)
+                .environment(\.timeZone, PublishAt.calendar(timeZone).timeZone)
+                .environment(\.calendar, PublishAt.calendar(timeZone))
+                .environment(\.locale, translator.locale.foundation)
+                .accessibilityIdentifier("date-de-mise-en-ligne")
+            }
+            AdminText(
+                text: translator("admin.content.publishAt.hint", ["zone": .text(timeZone)]),
+                scheme: scheme, color: .textSecondary, size: OverLearnTypography.textMeta)
+        }
+    }
+}
+
+/// Supprimer, ou la raison pour laquelle la base refuserait.
+struct DeleteButton: View {
+    let blocker: String?
+    let isWorking: Bool
+    let translator: Translator
+    let scheme: ColorScheme
+    let delete: () -> Void
+
+    @State private var toConfirm: Bool?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: OverLearnSpace.stackXs) {
+            Button { toConfirm = true } label: { Text(translator("admin.action.delete")) }
+                .buttonStyle(DangerButtonStyle(scheme: scheme))
+                .opacity(blocker == nil ? 1 : 0.6)
+                .disabled(isWorking || blocker != nil)
+                .accessibilityIdentifier("bouton-supprimer")
+            if let blocker {
+                AdminText(
+                    text: translator("admin.delete.blocked", ["reason": .text(blocker)]),
+                    scheme: scheme, color: .textSecondary,
                     size: OverLearnTypography.textBodySmall
                 )
-                .accessibilityIdentifier("reproche-\(field)")
+                .accessibilityIdentifier("motif-non-supprimable")
             }
         }
+        .confirmDestructive(
+            item: $toConfirm, translator: translator,
+            title: { _ in translator("admin.action.delete") }, message: nil
+        ) { _ in delete() }
     }
 }
 
@@ -256,6 +391,26 @@ struct ListFooter: View {
             scheme: scheme, color: .textSecondary, size: OverLearnTypography.textMeta
         )
         .accessibilityIdentifier("pied-de-liste")
+    }
+}
+
+/// Un filtre par matière ou par niveau, « Tous » compris.
+struct CodeFilter: View {
+    let titleKey: String
+    let selection: Binding<String?>
+    let options: [(value: String, label: String)]
+    let translator: Translator
+    let scheme: ColorScheme
+    let identifier: String
+
+    var body: some View {
+        TokenPicker(
+            titleKey: titleKey,
+            selection: Binding(
+                get: { selection.wrappedValue ?? "" },
+                set: { selection.wrappedValue = $0.isEmpty ? nil : $0 }),
+            options: [("", translator("admin.filter.any"))] + options,
+            translator: translator, scheme: scheme, identifier: identifier)
     }
 }
 
