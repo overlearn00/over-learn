@@ -88,7 +88,8 @@ final class AdminMediaImportUITests: AdminUITestCase {
         capture(app, "admin-import-1")
         scrollAndTap(app, "fichier-text")
         waitFor(app, "rapport-text")
-        waitFor(app, "refus-text-0")
+        // Les lignes refusées ne se dessinent qu'à l'écran : on descend jusqu'à elles.
+        seek(app, "refus-text-0")
         XCTAssertFalse(element(app, "en-ligne-text").exists)
 
         // La case change : le fichier gardé est vérifié à nouveau, et ce qui serait
