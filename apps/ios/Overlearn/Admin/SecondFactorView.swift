@@ -28,6 +28,9 @@ struct SecondFactorView<Footer: View>: View {
     @State private var code = ""
     @State private var chosenFactor = ""
     @State private var toRemove: SecondFactor?
+    @FocusState private var codeIsFocused: Bool
+
+    private static var codeBlock: String { "saisie-du-code" }
 
     private var translator: Translator { translations.translator }
 
@@ -35,7 +38,8 @@ struct SecondFactorView<Footer: View>: View {
         PageScaffold(
             titleKey: "admin.mfa.title", translator: translator, scheme: scheme,
             identifier: "ecran-second-facteur", introKey: "admin.mfa.why",
-            messageTick: store.messageTick
+            messageTick: store.messageTick,
+            messageAnchor: asksForCode && store.errorKey != nil ? Self.codeBlock : nil
         ) {
             if let role {
                 TokenChip(
@@ -49,10 +53,7 @@ struct SecondFactorView<Footer: View>: View {
                     key: noticeKey, tone: .success, translator: translator, scheme: scheme,
                     identifier: "message-succes")
             }
-            StatusMessage(
-                key: store.errorKey, tone: .error, translator: translator, scheme: scheme,
-                identifier: "message-erreur",
-                retry: store.screen == .failed ? { Task { await store.load() } } : nil)
+            if !asksForCode { refusal }
 
             switch store.screen {
             case .loading:
@@ -69,9 +70,11 @@ struct SecondFactorView<Footer: View>: View {
                 active(factors)
             case .enrolling(let pending):
                 EnrolmentCard(
-                    secret: pending.secret, code: $code, isWorking: store.isWorking,
+                    secret: pending.secret, isWorking: store.isWorking,
                     translator: translator, scheme: scheme
                 ) {
+                    codeEntry
+                } confirm: {
                     submit { await store.confirmEnrolment(code: $0) }
                 } cancel: {
                     code = ""
@@ -130,7 +133,7 @@ struct SecondFactorView<Footer: View>: View {
                         translator: translator, scheme: scheme,
                         hint: translator("admin.mfa.which.hint"), identifier: "choix-cle")
                 }
-                SecondFactorCodeField(code: $code, translator: translator, scheme: scheme)
+                codeEntry
                 Button {
                     let factor = selected(in: factors)
                     submit { await store.verify(factorId: factor, code: $0) }
@@ -185,6 +188,41 @@ struct SecondFactorView<Footer: View>: View {
 
     // ----------------------------------------------------------------- outils
 
+    /// Un code est demandé : son refus se lit à côté du champ, pas en haut.
+    private var asksForCode: Bool {
+        switch store.screen {
+        case .challenge, .enrolling: return true
+        case .loading, .failed, .noKey, .active: return false
+        }
+    }
+
+    private var refusal: some View {
+        StatusMessage(
+            key: store.errorKey, tone: .error, translator: translator, scheme: scheme,
+            identifier: "message-erreur",
+            retry: store.screen == .failed ? { Task { await store.load() } } : nil)
+    }
+
+    /**
+     LE REFUS ET LE CHAMP, D'UN SEUL BLOC.
+
+     Après un code refusé, la page remontait jusqu'au message et le clavier
+     recouvrait le champ. C'est donc ce bloc qui vient en haut de l'écran : la
+     raison, puis le champ vide et actif.
+     */
+    private var codeEntry: some View {
+        VStack(alignment: .leading, spacing: OverLearnSpace.stackMd) {
+            refusal
+            TokenField(
+                titleKey: "admin.mfa.code", text: $code, translator: translator, scheme: scheme,
+                keyboard: .numberPad, remplissage: .codeUnique,
+                identifier: "champ-second-facteur"
+            )
+            .focused($codeIsFocused)
+        }
+        .id(Self.codeBlock)
+    }
+
     private func keyName(_ index: Int) -> String {
         translator("admin.mfa.key.nth", ["n": .number(Double(index + 1))])
     }
@@ -200,20 +238,12 @@ struct SecondFactorView<Footer: View>: View {
         Task {
             let accepted = await send(typed)
             code = ""
-            if accepted { await verified() }
+            if accepted {
+                await verified()
+            } else {
+                codeIsFocused = true
+            }
         }
-    }
-}
-
-struct SecondFactorCodeField: View {
-    let code: Binding<String>
-    let translator: Translator
-    let scheme: ColorScheme
-
-    var body: some View {
-        TokenField(
-            titleKey: "admin.mfa.code", text: code, translator: translator, scheme: scheme,
-            keyboard: .numberPad, remplissage: .codeUnique, identifier: "champ-second-facteur")
     }
 }
 
@@ -231,19 +261,19 @@ struct SecondFactorCodeField: View {
 
  iOS n'offre aucun moyen d'interdire une capture d'écran volontaire.
  */
-private struct EnrolmentCard: View {
+private struct EnrolmentCard<CodeEntry: View>: View {
     let secret: String
-    let code: Binding<String>
     let isWorking: Bool
     let translator: Translator
     let scheme: ColorScheme
+    @ViewBuilder let codeEntry: () -> CodeEntry
     let confirm: () -> Void
     let cancel: () -> Void
 
     @Environment(\.scenePhase) private var scenePhase
     @State private var copied = false
 
-    private static let clipboardLifetime: TimeInterval = 120
+    private static var clipboardLifetime: TimeInterval { 120 }
 
     var body: some View {
         TokenCard(scheme: scheme) {
@@ -279,7 +309,7 @@ private struct EnrolmentCard: View {
                     key: copied ? "admin.mfa.enroll.copied" : nil, tone: .info,
                     translator: translator, scheme: scheme, identifier: "message-cle-copiee")
 
-                SecondFactorCodeField(code: code, translator: translator, scheme: scheme)
+                codeEntry()
                 Button(action: confirm) { Text(translator("admin.mfa.enroll.confirm")) }
                     .buttonStyle(AccentButtonStyle(scheme: scheme))
                     .disabled(isWorking)

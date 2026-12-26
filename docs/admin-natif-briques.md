@@ -41,11 +41,27 @@ l'[ADR 0092](adr/0092-l-administration-est-native-dans-les-deux-applications.md)
 | recherche dans plusieurs colonnes         |                                 | `RechercheDeListe`                        |
 | lire plus de mille lignes                 |                                 | `toutesLesLignes`                         |
 
+### Ajouté par le lot A2, sur iOS
+
+| Besoin                                       | iOS                                |
+| -------------------------------------------- | ---------------------------------- |
+| créer une ligne                              | `StaffGateway.insert`              |
+| champ long, aide, étiquette à trou           | `StaffField` (`lines`, `hint`)     |
+| liste déroulante de formulaire               | `StaffPicker`                      |
+| filtre par matière ou par niveau             | `CodeFilter`                       |
+| supprimer, ou le motif du refus              | `DeleteButton`                     |
+| date à l'heure du compte                     | `PublishAt`, `PublishAtField`      |
+| identifiant d'adresse                        | `ContentSlug`                      |
+| un formulaire par langue, refus et relecture | `ContentEditor`                    |
+| historique et restauration                   | `ContentHistoryStore`              |
+| aperçu dans les vrais écrans de l'enfant     | `ContentPreview`, `PreviewGateway` |
+| aller d'une liste à un contenu               | `ContentRoute` dans `AdminView`    |
+
 ## Cinq règles à garder
 
 - **La passerelle a peu de gestes** : lire des lignes, appeler une fonction,
-  compter, modifier, et sur Android créer et poser (écrire une ligne, qu'elle
-  existe ou non). Un lot ajoute ses lectures typées dans **son** fichier, en
+  compter, modifier, créer, et sur Android poser (écrire une ligne, qu'elle existe ou
+  non). Un lot ajoute ses lectures typées dans **son** fichier, en
   extension, sans toucher à l'interface ni à ses doublures.
 - **Une écriture relit l'identifiant de sa ligne.** Aucune ligne rendue : la base a
   refusé sans le dire. Fait sur Android dans la passerelle, donc pour tous les lots, et

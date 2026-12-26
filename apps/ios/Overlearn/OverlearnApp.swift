@@ -204,7 +204,10 @@ final class Composition {
     /// Le modèle de l'administration, fabriqué à chaque visite et jeté avec elle.
     func makeStaffStore() -> StaffStore? {
         guard let staff, let auth else { return nil }
-        return StaffStore(gateway: staff, auth: auth)
+        guard let child else { return StaffStore(gateway: staff, auth: auth) }
+        return StaffStore(gateway: staff, auth: auth) { path in
+            try await child.illustrationBytes(path: path)
+        }
     }
 
     /// Le modèle de l'espace parent, fabriqué une fois par compte connecté :

@@ -44,12 +44,50 @@ final class AdminUITests: XCTestCase {
         return found
     }
 
+    /// Fait défiler VERS la cible. Loin, d'un grand geste ; près, d'un petit et
+    /// sans élan : clavier ouvert, un grand geste sauterait par-dessus un champ,
+    /// et il faut alors pouvoir remonter.
+    private func bring(_ app: XCUIApplication, _ target: XCUIElement) {
+        let (screen, frame) = (app.frame.height, target.frame)
+        if frame.minY > screen * 1.5 { return app.swipeUp() }
+        let isAbove = frame.midY < screen * 0.25
+        // Dans la marge, pour ne toucher ni un champ ni un bouton.
+        let high = app.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.25))
+        let low = app.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5))
+        (isAbove ? high : low).press(
+            forDuration: 0.05, thenDragTo: isAbove ? low : high, withVelocity: .default,
+            thenHoldForDuration: 0.1)
+    }
+
+    /// Attend que la page ne bouge plus : un toucher pendant qu'elle rebondit
+    /// arrête le défilement et n'atteint pas le bouton.
+    private func settle(_ target: XCUIElement) {
+        var last = target.frame
+        for _ in 0..<10 {
+            RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+            let now = target.frame
+            if now == last { return }
+            last = now
+        }
+    }
+
+    /// Un message doit se VOIR : écrit deux écrans plus haut, il ne dit rien.
+    private func expectVisible(
+        _ app: XCUIApplication, _ identifier: String, file: StaticString = #filePath,
+        line: UInt = #line
+    ) {
+        let message = waitFor(app, identifier, file: file, line: line)
+        settle(message)
+        XCTAssertTrue(message.isHittable, "\(identifier) hors de vue", file: file, line: line)
+    }
+
     private func scrollAndTap(
         _ app: XCUIApplication, _ identifier: String, file: StaticString = #filePath,
         line: UInt = #line
     ) {
         let target = waitFor(app, identifier, file: file, line: line)
-        for _ in 0..<8 where !target.isHittable { app.swipeUp() }
+        for _ in 0..<12 where !target.isHittable { bring(app, target) }
+        settle(target)
         XCTAssertTrue(target.isHittable, "\(identifier) hors d'atteinte", file: file, line: line)
         target.tap()
     }
@@ -94,7 +132,13 @@ final class AdminUITests: XCTestCase {
         capture(app, "admin-code-refuse")
         XCTAssertFalse(element(app, "ecran-tableau-de-bord").exists)
 
-        enterCode(app, rightCode)
+        // Le champ est vide, visible au-dessus du clavier, et déjà actif : le
+        // bon code se tape sans rien toucher.
+        let field = element(app, "champ-second-facteur")
+        XCTAssertTrue(field.isHittable, "le champ du code est recouvert")
+        XCTAssertTrue(app.keyboards.firstMatch.exists, "le champ n'est plus actif")
+        XCTAssertLessThanOrEqual(field.frame.maxY, app.keyboards.firstMatch.frame.minY)
+        field.typeText(rightCode)
         scrollAndTap(app, "bouton-verifier-second-facteur")
         waitFor(app, "ecran-tableau-de-bord")
         waitFor(app, "message-succes")
@@ -126,9 +170,10 @@ final class AdminUITests: XCTestCase {
         waitFor(app, "role-equipe")
         waitFor(app, "etat-second-facteur")
         // Du texte, pas un bouton mort.
-        waitFor(app, "menu-exercises")
-        XCTAssertFalse(app.buttons["menu-exercises"].exists)
+        waitFor(app, "menu-media")
+        XCTAssertFalse(app.buttons["menu-media"].exists)
         XCTAssertTrue(app.buttons["menu-home"].exists)
+        XCTAssertTrue(app.buttons["menu-exercises"].exists)
         capture(app, "admin-menu-haut")
         app.swipeUp()
         capture(app, "admin-menu-bas")
@@ -182,5 +227,162 @@ final class AdminUITests: XCTestCase {
         waitFor(app, "ecran-qui-joue")
         XCTAssertFalse(element(app, "lien-administration").exists)
         XCTAssertFalse(element(app, "ecran-second-facteur").exists)
+    }
+
+    // ------------------------------------------------------------- les contenus
+
+    /// Ouvre une entrée du menu depuis le tableau de bord.
+    private func openList(_ entry: String, _ screen: String) -> XCUIApplication {
+        let app = openAdministration(role: "admin")
+        waitFor(app, "ecran-tableau-de-bord")
+        openMenu(app)
+        scrollAndTap(app, "menu-\(entry)")
+        waitFor(app, screen)
+        return app
+    }
+
+    /// Le retour de la barre de navigation.
+    private func goBack(_ app: XCUIApplication) {
+        app.navigationBars.buttons.firstMatch.tap()
+    }
+
+    private func fill(_ app: XCUIApplication, _ field: String, _ text: String) {
+        scrollAndTap(app, "champ-\(field)")
+        element(app, "champ-\(field)").typeText(text)
+    }
+
+    func testModifierUnExercice() {
+        let app = openList("exercises", "liste-exercise")
+        waitFor(app, "ligne-ex-1")
+        capture(app, "admin-exercices-haut")
+        app.swipeUp()
+        capture(app, "admin-exercices-bas")
+        scrollAndTap(app, "modifier-ex-1")
+
+        waitFor(app, "edition-exercise")
+        waitFor(app, "pret-a-publier")
+        capture(app, "admin-exercice-1")
+        for page in 2...4 {
+            app.swipeUp()
+            capture(app, "admin-exercice-\(page)")
+        }
+
+        // Une quatrième proposition s'ajoute aux trois autres.
+        fill(app, "choice_3", "Quatrieme")
+        scrollAndTap(app, "bouton-enregistrer")
+        expectVisible(app, "message-succes")
+        capture(app, "admin-exercice-enregistre")
+    }
+
+    func testUnNombreOuvreLaListeFiltree() {
+        let app = openAdministration(role: "admin")
+        waitFor(app, "ecran-tableau-de-bord")
+        scrollAndTap(app, "compte-exercise-published")
+        waitFor(app, "liste-exercise")
+        waitFor(app, "ligne-ex-2")
+        XCTAssertFalse(element(app, "ligne-ex-1").exists)
+        capture(app, "admin-exercices-publies")
+    }
+
+    func testCreerUnExerciceDepuisLeTableauDeBord() {
+        let app = openAdministration(role: "admin")
+        waitFor(app, "ecran-tableau-de-bord")
+        scrollAndTap(app, "commencer-exercises")
+        waitFor(app, "edition-exercise")
+        scrollAndTap(app, "bouton-enregistrer")
+        expectVisible(app, "message-erreur")
+        capture(app, "admin-exercice-refuse")
+
+        fill(app, "prompt", "Que choisir")
+        // Quitter l'écran ne perd pas ce qui est tapé. Derrière la création, il y
+        // a la liste.
+        goBack(app)
+        waitFor(app, "liste-exercise")
+        scrollAndTap(app, "bouton-creer")
+        waitFor(app, "edition-exercise")
+        XCTAssertEqual(waitFor(app, "champ-prompt").value as? String, "Que choisir")
+        capture(app, "admin-exercice-repris")
+
+        fill(app, "choice_0", "Un")
+        fill(app, "choice_1", "Deux")
+        fill(app, "explanation", "Parce que")
+        scrollAndTap(app, "bouton-enregistrer")
+        // L'exercice existe : son statut et ses gestes apparaissent.
+        waitFor(app, "statut-draft")
+        waitFor(app, "bouton-supprimer")
+        expectVisible(app, "message-succes")
+        capture(app, "admin-exercice-cree")
+    }
+
+    func testLApercuJoueLeVraiEcranDeLEnfant() {
+        let app = openList("exercises", "liste-exercise")
+        scrollAndTap(app, "modifier-ex-1")
+        waitFor(app, "edition-exercise")
+        scrollAndTap(app, "bouton-apercu")
+        waitFor(app, "ecran-serie")
+        capture(app, "admin-apercu-exercice")
+        waitFor(app, "fermer-apercu").tap()
+        waitFor(app, "edition-exercise")
+    }
+
+    func testLHistoriqueSeRestaure() {
+        let app = openList("exercises", "liste-exercise")
+        scrollAndTap(app, "modifier-ex-1")
+        scrollAndTap(app, "bouton-historique")
+        waitFor(app, "ecran-historique")
+        waitFor(app, "version-2")
+        capture(app, "admin-historique")
+        scrollAndTap(app, "restaurer-2")
+        waitFor(app, "message-succes")
+        goBack(app)
+        waitFor(app, "edition-exercise")
+    }
+
+    func testSupprimerRameneALaListe() {
+        let app = openList("exercises", "liste-exercise")
+        scrollAndTap(app, "modifier-ex-1")
+        scrollAndTap(app, "bouton-supprimer")
+        waitFor(app, "annuler-geste")
+        element(app, "confirmer-geste").tap()
+        waitFor(app, "liste-exercise")
+        waitFor(app, "message-succes")
+        XCTAssertFalse(element(app, "ligne-ex-1").exists)
+    }
+
+    func testUnTexteSaDateEtSonApercu() {
+        let app = openList("texts", "liste-text")
+        waitFor(app, "ligne-txt-1")
+        capture(app, "admin-textes")
+        scrollAndTap(app, "modifier-txt-1")
+        waitFor(app, "edition-text")
+        // Le motif vient de la base, et se lit avant de toucher « Publier ».
+        waitFor(app, "motif-non-publiable")
+        capture(app, "admin-texte-1")
+        for page in 2...4 {
+            app.swipeUp()
+            capture(app, "admin-texte-\(page)")
+        }
+        waitFor(app, "date-de-mise-en-ligne")
+        scrollAndTap(app, "bouton-apercu")
+        waitFor(app, "fermer-apercu")
+        capture(app, "admin-apercu-texte")
+    }
+
+    func testUneLeconEtSonApercu() {
+        let app = openList("lessons", "liste-lesson")
+        waitFor(app, "ligne-lec-1")
+        capture(app, "admin-lecons")
+        scrollAndTap(app, "modifier-lec-1")
+        waitFor(app, "edition-lesson")
+        // Publiée : la base refuserait de la supprimer, et le dit.
+        waitFor(app, "motif-non-supprimable")
+        capture(app, "admin-lecon-1")
+        for page in 2...3 {
+            app.swipeUp()
+            capture(app, "admin-lecon-\(page)")
+        }
+        scrollAndTap(app, "bouton-apercu")
+        waitFor(app, "fermer-apercu")
+        capture(app, "admin-apercu-lecon")
     }
 }

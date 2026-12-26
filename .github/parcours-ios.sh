@@ -105,6 +105,10 @@ jouer() {
     jq -r '.[].attachments[] | [.exportedFileName, .suggestedHumanReadableName] | @tsv' \
       "$RUNNER_TEMP/brut-$nom/manifest.json" |
       while IFS=$'\t' read -r fichier lisible; do
+        # GitHub refuse TOUT l'envoi pour un seul guillemet dans un nom, et Xcode
+        # en met un quand une attente échoue : les captures d'un échec se
+        # perdaient, justement celles-là.
+        lisible="$(printf '%s' "$lisible" | tr -d '"<>|*?:/\\\r\n')"
         cp "$RUNNER_TEMP/brut-$nom/$fichier" "$sortie/$lisible"
       done
   fi
