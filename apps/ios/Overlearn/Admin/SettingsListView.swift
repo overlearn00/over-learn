@@ -73,6 +73,7 @@ struct SettingsListView: View {
                     Text(translator("common.save"))
                 }
                 .buttonStyle(SecondaryButtonStyle(scheme: scheme))
+                .opacity(canSave ? 1 : 0.6)
                 .disabled(!canSave)
                 .accessibilityHint(setting.key)
                 .accessibilityIdentifier("enregistrer-\(setting.key)")

@@ -48,6 +48,7 @@ struct FamiliesView: View {
                     AdminNote(text: translator("admin.families.search.hint"), scheme: scheme)
                     Button(action: search) { Text(translator("admin.filter.submit")) }
                         .buttonStyle(SecondaryButtonStyle(scheme: scheme))
+                        .opacity(store.canSearch ? 1 : 0.6)
                         .disabled(!store.canSearch)
                         .accessibilityIdentifier("bouton-chercher-famille")
                 }
