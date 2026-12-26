@@ -293,6 +293,11 @@ sans fichier montrerait une image disparue.
 supprimer une image est réservé à l'administrateur sur le site et dans les applications,
 mais la base l'accepte d'un éditeur (`media_write_staff`).
 
+**À garder pour la comparaison finale (A6), sur le site et dans les deux applications :**
+quand la réponse d'un import se perd, appuyer de nouveau peut créer deux fois les mêmes
+exercices si leur colonne `code` est vide. Ce sont des brouillons : rien n'atteint un
+enfant.
+
 ### A3 sur Android, ligne par ligne
 
 Ajouté par le lot A3, le 2026-12-26. « Oui » a le même sens qu'au lot A1 : écrit et

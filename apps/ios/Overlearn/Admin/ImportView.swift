@@ -42,28 +42,30 @@ struct ImportView: View {
                     translator: translator, scheme: scheme
                 ) { openFiles(kind) }
             }
+            // LE SÉLECTEUR QUI RANGE EST ICI, celui qui ouvre est sur la page : deux
+            // sélecteurs de fichiers sur la même vue, et iOS a pu ne garder que le dernier.
             export
+                .fileExporter(
+                    isPresented: Binding(
+                        get: { bulk.delivery.isPlacing && !Self.isRehearsed },
+                        set: { if !$0 { bulk.pickerClosed() } }),
+                    document: bulk.delivery.file.map { BulkDocument($0) },
+                    contentTypes: bulk.delivery.file.map { [$0.format.contentType] } ?? [],
+                    defaultFilename: bulk.delivery.file?.name
+                ) { result in
+                    switch result {
+                    case .success: bulk.placed()
+                    case .failure(let error): bulk.placingFailed(error)
+                    }
+                } onCancellation: {
+                    bulk.abandon()
+                }
         }
         .onDisappear { bulk.leave() }
         // Tous les fichiers, et non les seuls CSV : selon le tableur, un CSV arrive sans
         // son type et resterait grisé. La base refuse ce qui n'en est pas un.
         .fileImporter(isPresented: $isFileOpen, allowedContentTypes: [.data]) { result in
             if let url = try? result.get() { choose(awaited, url) }
-        }
-        .fileExporter(
-            isPresented: Binding(
-                get: { bulk.delivery.isPlacing && !Self.isRehearsed },
-                set: { if !$0 { bulk.pickerClosed() } }),
-            document: bulk.delivery.file.map { BulkDocument($0) },
-            contentTypes: bulk.delivery.file.map { [$0.format.contentType] } ?? [],
-            defaultFilename: bulk.delivery.file?.name
-        ) { result in
-            switch result {
-            case .success: bulk.placed()
-            case .failure(let error): bulk.placingFailed(error)
-            }
-        } onCancellation: {
-            bulk.abandon()
         }
         .onChange(of: bulk.delivery.isPlacing) { _, isPlacing in
             if isPlacing, Self.isRehearsed { bulk.placed() }
