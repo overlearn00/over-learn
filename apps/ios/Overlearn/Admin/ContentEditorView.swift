@@ -1,6 +1,5 @@
 import OverlearnKit
 import SwiftUI
-import UIKit
 
 /**
  CRÉER OU MODIFIER UN CONTENU — port des pages `nouveau` et `[id]` des exercices,
@@ -94,12 +93,8 @@ struct ContentEditorView: View {
         }
     }
 
-    /// La saisie se ferme D'ABORD. Un champ resté actif reprenait la main une fois
-    /// l'enregistrement fini, et ramenait la page à lui : « enregistré » se disait
-    /// en haut, hors de vue.
     private func save() {
-        UIApplication.shared.sendAction(
-            #selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+        closeKeyboard()
         Task { await editor.save() }
     }
 
@@ -248,7 +243,7 @@ private struct ExerciseFields: View {
         StaffField(
             titleKey: "admin.exercise.prompt", field: "prompt", form: form,
             translator: translator, scheme: scheme, lines: 3)
-        ForEach(ExerciseForm.choiceIDs.indices, id: \.self) { slot in
+        ForEach(editor.choiceSlots, id: \.self) { slot in
             StaffField(
                 titleKey: "admin.exercise.choice", titleVars: number(slot),
                 field: ExerciseForm.choiceField(slot), form: form, translator: translator,
@@ -271,8 +266,11 @@ private struct ExerciseFields: View {
     /// vide n'existe que dans ce cas.
     private var answers: [(value: String, label: String)] {
         let choices: [(value: String, label: String)] =
-            ExerciseForm.choiceIDs.enumerated().map { slot, id in
-                (id, translator("admin.exercise.choice", number(slot)))
+            editor.choiceSlots.map { slot in
+                (
+                    ExerciseForm.choiceIDs[slot],
+                    translator("admin.exercise.choice", number(slot))
+                )
             }
         guard form.wrappedValue["correct"].isEmpty else { return choices }
         return [("", translator("common.required"))] + choices

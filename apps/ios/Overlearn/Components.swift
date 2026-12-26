@@ -71,6 +71,15 @@ struct SecondaryButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
+            .secondaryButtonLook(scheme)
+            .opacity(configuration.isPressed ? 0.85 : 1)
+    }
+}
+
+extension View {
+    /// L'habit de ce bouton, pour un `Menu` : lui ne prend pas de `ButtonStyle`.
+    func secondaryButtonLook(_ scheme: ColorScheme) -> some View {
+        self
             .font(.overlearnBody(OverLearnTypography.textBody, OverLearnTypography.weightMedium))
             .foregroundStyle(OverLearnTheme.color(OverLearnComponent.buttonSecondaryFg, scheme))
             .padding(.vertical, OverLearnComponent.buttonPaddingBlock)
@@ -86,7 +95,6 @@ struct SecondaryButtonStyle: ButtonStyle {
                         OverLearnTheme.color(OverLearnComponent.buttonSecondaryBorder, scheme),
                         lineWidth: OverLearnShape.borderControl)
             )
-            .opacity(configuration.isPressed ? 0.85 : 1)
     }
 }
 
@@ -150,6 +158,8 @@ enum TokenFieldFill {
 /// la cible tactile de la charte.
 struct TokenField: View {
     let titleKey: String
+    /// Une étiquette composée de deux textes, déjà traduite.
+    var title: String?
     /// Les trous de l'étiquette : « Proposition {n} ».
     var titleVars: MessageVars?
     let text: Binding<String>
@@ -172,7 +182,7 @@ struct TokenField: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: OverLearnSpace.stack2xs) {
-            Text(translator(titleKey, titleVars))
+            Text(title ?? translator(titleKey, titleVars))
                 .font(.overlearnBody(OverLearnTypography.textLabel, OverLearnTypography.weightMedium))
                 .foregroundStyle(OverLearnTheme.color(.textSecondary, scheme))
             Group {
@@ -222,7 +232,7 @@ struct TokenField: View {
             )
             // L'étiquette est déjà au-dessus du champ : VoiceOver doit la lire
             // AVEC le champ, sinon il annonce « champ de texte » et rien de plus.
-            .accessibilityLabel(translator(titleKey, titleVars))
+            .accessibilityLabel(title ?? translator(titleKey, titleVars))
             .accessibilityIdentifier(identifier)
         }
     }
@@ -399,6 +409,33 @@ struct StatusMessage: View {
     }
 }
 
+/// « Ceci s'ouvre » : un chevron vers le bas, le seul que le registre d'icônes
+/// admette, parce qu'il dit la même chose dans une langue écrite de droite à gauche.
+struct MenuMark: View {
+    let scheme: ColorScheme
+
+    private struct Chevron: Shape {
+        func path(in rect: CGRect) -> Path {
+            var path = Path()
+            path.move(to: CGPoint(x: rect.minX, y: rect.minY))
+            path.addLine(to: CGPoint(x: rect.midX, y: rect.maxY))
+            path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
+            return path
+        }
+    }
+
+    var body: some View {
+        Chevron()
+            .stroke(
+                OverLearnTheme.color(.textSecondary, scheme),
+                style: StrokeStyle(
+                    lineWidth: OverLearnShape.borderControl, lineCap: .round, lineJoin: .round)
+            )
+            .frame(width: OverLearnSize.icon / 2, height: OverLearnSize.icon / 4)
+            .accessibilityHidden(true)
+    }
+}
+
 /**
  Un choix dans une liste (niveau scolaire, langue).
 
@@ -417,6 +454,10 @@ struct TokenPicker: View {
     var hint: String?
     var identifier: String
 
+    private var chosen: String {
+        options.first { $0.value == selection.wrappedValue }?.label ?? ""
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: OverLearnSpace.stack2xs) {
             Text(translator(titleKey, titleVars))
@@ -426,17 +467,31 @@ struct TokenPicker: View {
                 )
                 .foregroundStyle(OverLearnTheme.color(.textSecondary, scheme))
 
-            Picker(translator(titleKey, titleVars), selection: selection) {
-                ForEach(options, id: \.value) { option in
-                    Text(option.label).tag(option.value)
+            // La valeur est dessinée ICI, et non par le `Picker` : iOS l'écrit dans
+            // sa propre police et ajoute son retrait au nôtre, si bien qu'une liste
+            // n'était pas alignée sur le champ de texte du dessus.
+            Menu {
+                Picker(translator(titleKey, titleVars), selection: selection) {
+                    ForEach(options, id: \.value) { option in
+                        Text(option.label).tag(option.value)
+                    }
                 }
+                .pickerStyle(.inline)
+                .labelsHidden()
+            } label: {
+                HStack(spacing: OverLearnSpace.inlineSm) {
+                    Text(chosen)
+                        .font(.overlearnBody(OverLearnTypography.textBody))
+                        .foregroundStyle(OverLearnTheme.color(OverLearnComponent.fieldFg, scheme))
+                        .multilineTextAlignment(.leading)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    MenuMark(scheme: scheme)
+                }
+                .padding(.horizontal, OverLearnSpace.inlineMd)
+                .padding(.vertical, OverLearnSpace.stack2xs)
+                .frame(maxWidth: .infinity, minHeight: OverLearnSize.control)
+                .contentShape(Rectangle())
             }
-            .pickerStyle(.menu)
-            .labelsHidden()
-            .font(.overlearnBody(OverLearnTypography.textBody))
-            .tint(OverLearnTheme.color(.textPrimary, scheme))
-            .padding(.horizontal, OverLearnSpace.inlineMd)
-            .frame(maxWidth: .infinity, minHeight: OverLearnSize.control, alignment: .leading)
             .background(
                 RoundedRectangle(cornerRadius: OverLearnComponent.fieldRadius)
                     .fill(OverLearnTheme.color(OverLearnComponent.fieldBg, scheme))
@@ -448,6 +503,7 @@ struct TokenPicker: View {
                         lineWidth: OverLearnShape.borderHairline)
             )
             .accessibilityLabel(translator(titleKey, titleVars))
+            .accessibilityValue(chosen)
             .accessibilityIdentifier(identifier)
 
             if let hint {

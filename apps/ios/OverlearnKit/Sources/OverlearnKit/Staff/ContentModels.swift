@@ -277,6 +277,8 @@ public struct AdminMedia: Decodable, Sendable, Equatable, Identifiable {
     public let id: String
     public let path: String
     public let alt: LocalisedText?
+    /// `nil` quand la lecture ne l'a pas demandé.
+    public let status: ContentStatus?
 
     public func name(_ locale: OverlearnLocale) -> String {
         localised(alt, locale, fallback: path)

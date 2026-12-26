@@ -651,16 +651,18 @@ jobs:
         # demandent leur propre script (`scripts/ios-captures.sh`).
         include:
           #
-          # Deux morceaux de durée proche (douze minutes environ) : l'arrêt forcé
-          # tombe à vingt. Les parcours de l'administration sont dans `reste`.
-          - morceau: espace-parent
+          # Deux morceaux de durée proche (quinze minutes environ) : l'arrêt forcé
+          # tombe à vingt. Au lot suivant de l'administration, en ouvrir un troisième.
+          - morceau: parent-et-referentiels
             choix: >-
               -only-testing:OverlearnUITests/ParentAreaUITests
-              -only-testing:OverlearnUITests/PariteUITests
+              -only-testing:OverlearnUITests/AccessibiliteUITests
+              -only-testing:OverlearnUITests/AdminReferenceUITests
           - morceau: reste
             choix: >-
               -skip-testing:OverlearnUITests/ParentAreaUITests
-              -skip-testing:OverlearnUITests/PariteUITests
+              -skip-testing:OverlearnUITests/AccessibiliteUITests
+              -skip-testing:OverlearnUITests/AdminReferenceUITests
               -skip-testing:OverlearnUITests/CaptureScreens
               -skip-testing:OverlearnUITests/DemoVideo
     env:

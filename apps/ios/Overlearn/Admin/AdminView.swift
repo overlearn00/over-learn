@@ -110,7 +110,7 @@ struct AdminView: View {
     @Environment(\.colorScheme) private var scheme
     @State private var entry: AdminEntry
     @State private var column: NavigationSplitViewColumn = .detail
-    @State private var path: [ContentRoute] = []
+    @State private var path: [AdminRoute] = []
     /// Le statut demandé par un nombre du tableau de bord.
     @State private var listStatus: ContentStatus?
 
@@ -145,8 +145,8 @@ struct AdminView: View {
             NavigationStack(path: $path) {
                 destination
                     .pageBackground(scheme)
-                    .navigationDestination(for: ContentRoute.self) { route in
-                        content(route)
+                    .navigationDestination(for: AdminRoute.self) { route in
+                        screen(route)
                             .pageBackground(scheme)
                             .navigationBarTitleDisplayMode(.inline)
                     }
@@ -169,6 +169,25 @@ struct AdminView: View {
             list(.text)
         case .lessons:
             list(.lesson)
+        case .subjects:
+            references(.subjects)
+        case .levels:
+            references(.levels)
+        case .themes:
+            references(.themes)
+        case .badges:
+            references(.badges)
+        case .avatar:
+            references(.avatar)
+        case .faq:
+            references(.faq)
+        case .strings:
+            InterfaceTextsView(
+                staff: staff, translations: translations, edit: { path.append($0) })
+        case .site:
+            SiteView(
+                role: role, staff: staff, translations: translations, open: open,
+                edit: { path.append($0) })
         case .security:
             SecondFactorView(
                 store: staff.secondFactor, role: role, noticeKey: staff.noticeKey,
@@ -199,9 +218,30 @@ struct AdminView: View {
     private func list(_ entity: ContentEntity) -> some View {
         ContentListView(
             entity: entity, status: listStatus, role: role, staff: staff,
-            translations: translations, go: { path.append($0) }, open: open
+            translations: translations, go: { path.append(.content($0)) }, open: open
         )
         .id([entity.rawValue, listStatus?.rawValue ?? ""])
+    }
+
+    /// Une identité par liste : passer des thèmes aux badges repart de zéro.
+    private func references(_ list: ReferenceList) -> some View {
+        ReferenceListView(
+            kind: list, role: role, staff: staff, translations: translations,
+            go: { path.append($0) }
+        )
+        .id(list)
+    }
+
+    @ViewBuilder private func screen(_ route: AdminRoute) -> some View {
+        switch route {
+        case .content(let route):
+            content(route)
+        case .reference(let list, let id):
+            ReferenceEditorView(kind: list, id: id, staff: staff, translations: translations)
+        case .interfaceText(let key, let language):
+            InterfaceTextView(
+                key: key, language: language, staff: staff, translations: translations)
+        }
     }
 
     @ViewBuilder private func content(_ route: ContentRoute) -> some View {
@@ -220,7 +260,7 @@ struct AdminView: View {
         ContentEditorView(
             entity: entity, id: id, role: role, authorId: user.id,
             timeZone: store.account?.timezone, staff: staff, translations: translations,
-            go: { path.append($0) }, open: open,
+            go: { path.append(.content($0)) }, open: open,
             deleted: { path.removeAll() })
     }
 
@@ -229,7 +269,7 @@ struct AdminView: View {
         let next = ContentWords(entity).entry
         guard next.isVisible(to: role) else { return }
         open(next)
-        path = [.create(entity)]
+        path = [.content(.create(entity))]
     }
 
     private func filter(_ entity: ContentEntity, _ status: ContentStatus) {

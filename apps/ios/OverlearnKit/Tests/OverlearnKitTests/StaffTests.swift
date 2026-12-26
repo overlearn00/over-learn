@@ -69,7 +69,12 @@ private struct FakeStaff: StaffGateway {
     func update(
         table: String, values: [String: StaffJSON], column: String, equals id: String
     ) async throws {}
-    func insert(table: String, values: [String: StaffJSON]) async throws -> String { "neuf" }
+    func insert(
+        table: String, values: [String: StaffJSON], column: String
+    ) async throws -> String { "neuf" }
+    func upsert(
+        table: String, values: [String: StaffJSON], keys: [String], column: String
+    ) async throws {}
 }
 
 @Suite("Second facteur")

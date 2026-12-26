@@ -146,7 +146,7 @@ public final class ContentHistoryStore {
         defer { isWorking = false }
         do {
             try await gateway.restore(entity, id: id, revision: revision.revision)
-            staff.forgetDrafts(entity, id: id)
+            staff.forgetDrafts(entity.table, id: id)
             noticeKey = "admin.history.restored"
             messageTick += 1
             await load()
@@ -213,7 +213,7 @@ public final class ContentEditor {
         self.gateway = staff.gateway
         self.illustration = staff.illustration
         for language in EditLanguage.allCases {
-            forms[language] = staff.draft(entity, id: id, language)
+            forms[language] = staff.draft(entity.table, id: id, language)
         }
     }
 
@@ -226,7 +226,14 @@ public final class ContentEditor {
     }
 
     private func remember(_ language: EditLanguage) {
-        staff.keep(forms[language], entity, id: id, language)
+        staff.keep(forms[language], entity.table, id: id, language)
+    }
+
+    /// Les champs de proposition à montrer dans cette langue.
+    public var choiceSlots: Range<Int> {
+        var saved: [String: ExerciseBody] = [:]
+        if case .exercise(let item) = item { saved = item.content }
+        return ExerciseForm.slots(form, language: language, saved: saved)
     }
 
     public var isNew: Bool { id == nil }
@@ -242,7 +249,7 @@ public final class ContentEditor {
         // Une version restaurée depuis l'historique a fait oublier les saisies :
         // cet écran, resté dessous, les oublie aussi.
         forms = forms.filter { language, form in
-            !form.isDirty || staff.draft(entity, id: id, language) != nil
+            !form.isDirty || staff.draft(entity.table, id: id, language) != nil
         }
         do {
             references = try await gateway.references(for: entity)
@@ -328,8 +335,9 @@ public final class ContentEditor {
             } else {
                 var values = try creation()
                 values["created_by"] = .text(authorId)
-                let created = try await gateway.insert(table: entity.table, values: values)
-                staff.forgetDrafts(entity, id: nil)
+                let created = try await gateway.insert(
+                    table: entity.table, values: values, column: "id")
+                staff.forgetDrafts(entity.table, id: nil)
                 id = created
                 accept("admin.created")
             }
@@ -374,7 +382,7 @@ public final class ContentEditor {
         defer { isWorking = false }
         do {
             try await gateway.delete(entity, id: id)
-            staff.forgetDrafts(entity, id: id)
+            staff.forgetDrafts(entity.table, id: id)
             return true
         } catch {
             refuse(error)

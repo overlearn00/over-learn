@@ -1,5 +1,6 @@
 import OverlearnKit
 import SwiftUI
+import UIKit
 
 /**
  LES BRIQUES D'ÉCRAN DE L'ADMINISTRATION (ADR 0092).
@@ -218,6 +219,8 @@ struct EditLanguagePicker: View {
 /// Un champ de formulaire, son aide et son reproche.
 struct StaffField: View {
     let titleKey: String
+    /// Une étiquette composée de deux textes, déjà traduite.
+    var title: String?
     var titleVars: MessageVars?
     let field: String
     let form: Binding<StaffForm>
@@ -228,12 +231,13 @@ struct StaffField: View {
     var lines = 1
     /// Faux pour un identifiant : ni majuscule automatique, ni correcteur.
     var isProse = true
+    var keyboard: UIKeyboardType = .default
 
     var body: some View {
         VStack(alignment: .leading, spacing: OverLearnSpace.stack2xs) {
             TokenField(
-                titleKey: titleKey, titleVars: titleVars, text: form.field(field),
-                translator: translator, scheme: scheme,
+                titleKey: titleKey, title: title, titleVars: titleVars, text: form.field(field),
+                translator: translator, scheme: scheme, keyboard: keyboard,
                 capitalisation: isProse ? .sentences : .never, lines: lines, corrects: isProse,
                 identifier: "champ-\(field)")
             if let hint {
@@ -276,6 +280,84 @@ struct StaffPicker: View {
             FieldReproach(field: field, form: form.wrappedValue, translator: translator, scheme: scheme)
         }
     }
+}
+
+/// Une case à cocher de formulaire, et son aide.
+struct StaffCheckbox: View {
+    let titleKey: String
+    let field: String
+    let form: Binding<StaffForm>
+    let translator: Translator
+    let scheme: ColorScheme
+    var hint: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: OverLearnSpace.stack2xs) {
+            TokenCheckbox(
+                titleKey: titleKey,
+                isOn: Binding(
+                    get: { form.wrappedValue.isChecked(field) },
+                    set: { form.wrappedValue[field] = ReferenceField.checked($0) }),
+                translator: translator, scheme: scheme, identifier: "case-\(field)")
+            if let hint {
+                AdminText(
+                    text: hint, scheme: scheme, color: .textSecondary,
+                    size: OverLearnTypography.textMeta)
+            }
+        }
+    }
+}
+
+/// Une colonne des tableaux du site : son nom, et sa valeur.
+struct AdminColumn: View {
+    let title: String
+    let value: String
+    let scheme: ColorScheme
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            AdminText(
+                text: title, scheme: scheme, color: .textSecondary,
+                size: OverLearnTypography.textMeta)
+            AdminText(text: value, scheme: scheme, size: OverLearnTypography.textBodySmall)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Le succès, puis l'échec, en haut de chaque écran du lot A3.
+struct ScreenMessages: View {
+    let state: ScreenState
+    /// Le reproche du formulaire passe avant l'échec de l'écran.
+    var formMessageKey: String?
+    let translator: Translator
+    let scheme: ColorScheme
+    let retry: () -> Void
+
+    var body: some View {
+        StatusMessage(
+            key: state.noticeKey, tone: .success, translator: translator, scheme: scheme,
+            identifier: "message-succes")
+        StatusMessage(
+            key: formMessageKey ?? state.failure?.key, tone: .error, translator: translator,
+            scheme: scheme, identifier: "message-erreur",
+            retry: formMessageKey == nil && (state.failure?.isOffline == true || !state.hasLoaded)
+                ? retry : nil)
+        if !state.hasLoaded, state.failure == nil {
+            ProgressView()
+                .frame(maxWidth: .infinity)
+                .accessibilityLabel(translator("common.loading"))
+        }
+    }
+}
+
+/// La saisie se ferme AVANT d'enregistrer. Un champ resté actif reprenait la main
+/// une fois l'enregistrement fini, et ramenait la page à lui : « enregistré » se
+/// disait en haut, hors de vue.
+@MainActor
+func closeKeyboard() {
+    UIApplication.shared.sendAction(
+        #selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
 }
 
 private struct FieldReproach: View {
@@ -355,6 +437,9 @@ struct PublishAtField: View {
 
 /// Supprimer, ou la raison pour laquelle la base refuserait.
 struct DeleteButton: View {
+    var titleKey = "admin.action.delete"
+    /// Ce qu'il faut savoir avant de confirmer, déjà traduit.
+    var message: String?
     let blocker: String?
     let isWorking: Bool
     let translator: Translator
@@ -365,7 +450,7 @@ struct DeleteButton: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: OverLearnSpace.stackXs) {
-            Button { toConfirm = true } label: { Text(translator("admin.action.delete")) }
+            Button { toConfirm = true } label: { Text(translator(titleKey)) }
                 .buttonStyle(DangerButtonStyle(scheme: scheme))
                 .opacity(blocker == nil ? 1 : 0.6)
                 .disabled(isWorking || blocker != nil)
@@ -381,7 +466,7 @@ struct DeleteButton: View {
         }
         .confirmDestructive(
             item: $toConfirm, translator: translator,
-            title: { _ in translator("admin.action.delete") }, message: nil
+            title: { _ in translator(titleKey) }, message: message
         ) { _ in delete() }
     }
 }

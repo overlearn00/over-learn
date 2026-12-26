@@ -185,11 +185,14 @@ private struct ContentRow: View {
                 }
             }
         } label: {
-            Text(translator("admin.table.actions"))
-                .font(.overlearnBody(OverLearnTypography.textBody))
-                .foregroundStyle(OverLearnTheme.color(.textLink, scheme))
-                .frame(maxWidth: .infinity, minHeight: OverLearnSize.touchTarget)
-                .contentShape(Rectangle())
+            HStack(spacing: OverLearnSpace.inlineSm) {
+                Text(translator("admin.table.actions"))
+                MenuMark(scheme: scheme)
+            }
+            // Le contour des autres boutons : sans lui, « Actions » se lisait comme
+            // du texte.
+            .secondaryButtonLook(scheme)
+            .contentShape(Rectangle())
         }
         .disabled(isWorking)
         .accessibilityLabel("\(translator("admin.table.actions")), \(title)")
