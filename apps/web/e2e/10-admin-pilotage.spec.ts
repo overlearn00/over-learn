@@ -134,6 +134,40 @@ test("un réglage changé à l'écran change le produit", async ({ page }) => {
   await expect(page.getByText('Modifications enregistrées.')).toBeVisible();
 });
 
+test("l'adresse de contact se règle à l'écran, et la base refuse une fausse", async ({ page }) => {
+  await signInAs(page, ADMIN, 'demo-admin');
+  await page.goto('/admin/reglages');
+
+  const form = page.locator('form', {
+    has: page.getByRole('heading', { name: 'support_email' }),
+  });
+  const field = form.getByLabel('Adresse électronique');
+  const save = form.getByRole('button', { name: 'Enregistrer' });
+  const original = await field.inputValue();
+
+  try {
+    // `nom@domaine` passe le contrôle du navigateur, pas celui de la base :
+    // c'est donc bien elle qui refuse ici.
+    await field.fill('nom@domaine');
+    await save.click();
+    await expect(page.getByText(/Réessayez/)).toBeVisible();
+    // Relu sur une page neuve : un champ non rechargé garderait la saisie.
+    await page.goto('/admin/reglages');
+    await expect(field).toHaveValue(original);
+
+    // Vide est une valeur : « ne rien afficher ».
+    await field.fill('');
+    await save.click();
+    await expect(page.getByText('Modifications enregistrées.')).toBeVisible();
+    await expect(field).toHaveValue('');
+  } finally {
+    await page.goto('/admin/reglages');
+    await field.fill(original);
+    await save.click();
+    await expect(page.getByText('Modifications enregistrées.')).toBeVisible();
+  }
+});
+
 test('une version de CGU publiée ne se réécrit plus', async ({ page }) => {
   await signInAs(page, ADMIN, 'demo-admin');
 

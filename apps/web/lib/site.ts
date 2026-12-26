@@ -1,14 +1,14 @@
 import type { SupabaseClient } from '@over-learn/db';
 import { publicEnv } from '@/lib/env';
-import { getAppSettingBool } from '@/lib/reference';
+import { getAppSettingBool, getAppSettingText } from '@/lib/reference';
 
 /**
  * LES RÉGLAGES DU SITE PUBLIC.
  *
- * Quatre valeurs lues en base et modifiables depuis `/admin/reglages` —
- * l'inscription est-elle ouverte, la démonstration est-elle ouverte, et quel
- * tarif annonce-t-on — plus une cinquième, qui ne vient pas de notre base :
- * l'inscription est-elle ouverte CÔTÉ SUPABASE.
+ * Trois valeurs lues en base et modifiables depuis `/admin/reglages` —
+ * l'inscription est-elle ouverte, la démonstration est-elle ouverte, et à
+ * quelle adresse nous écrire — plus une quatrième, qui ne vient pas de notre
+ * base : l'inscription est-elle ouverte CÔTÉ SUPABASE.
  *
  * Pourquoi les deux. Le réglage `public_signup_open` décide de ce que le site
  * RACONTE ; l'interrupteur de GoTrue décide de ce que le serveur
@@ -25,6 +25,8 @@ import { getAppSettingBool } from '@/lib/reference';
 export interface SiteSettings {
   signUpOpen: boolean;
   demoOpen: boolean;
+  /** Adresse de contact publique. Vide : aucun lien de contact n'est affiché. */
+  supportEmail: string;
 }
 
 /**
@@ -63,11 +65,14 @@ export async function getSiteSettings(client: SupabaseClient): Promise<SiteSetti
   // elle-même (`listActivePlans`). Un repli codé ici (« 990 ») affichait un
   // prix inventé dès que le réglage manquait — c'est exactement ce qu'un prix
   // ne doit jamais être.
-  const [settingOpen, authOpen, demoOpen] = await Promise.all([
+  const [settingOpen, authOpen, demoOpen, supportEmail] = await Promise.all([
     getAppSettingBool(client, 'public_signup_open', false),
     authAllowsSignUp(),
     getAppSettingBool(client, 'demo_mode_enabled', true),
+    // Repli VIDE, et non l'adresse de la migration : une adresse périmée écrite
+    // dans le code enverrait quelqu'un écrire dans le vide.
+    getAppSettingText(client, 'support_email', ''),
   ]);
 
-  return { signUpOpen: settingOpen && authOpen, demoOpen };
+  return { signUpOpen: settingOpen && authOpen, demoOpen, supportEmail };
 }

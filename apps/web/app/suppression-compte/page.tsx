@@ -124,6 +124,16 @@ export default async function AccountDeletionPage() {
             <Link href="/mot-de-passe-oublie">{t('auth.signIn.forgotPassword')}</Link>
           </p>
           <p className="ol-prose">{t('deletion.page.help.pin')}</p>
+          {/* L'adresse est ÉCRITE, pas seulement liée : sans logiciel de
+              courriel réglé sur l'appareil, un lien `mailto:` ne fait rien. */}
+          {settings.supportEmail === '' ? null : (
+            <>
+              <p className="ol-prose">{t('deletion.page.help.contact')}</p>
+              <p className="ol-address">
+                <a href={`mailto:${settings.supportEmail}`}>{settings.supportEmail}</a>
+              </p>
+            </>
+          )}
         </div>
       </section>
     </SiteShell>

@@ -206,6 +206,52 @@ test('la page de suppression de compte s’ouvre sans session', async ({ page })
   );
 });
 
+/**
+ * L'ADRESSE DE CONTACT vient d'un réglage : posée, elle apparaît aux deux
+ * endroits ; vide, il ne reste ni lien mort ni phrase qui invite à écrire.
+ */
+test('l’adresse de contact suit son réglage, et disparaît quand il est vide', async ({ page }) => {
+  const service = adminClient();
+  const setEmail = async (value: string): Promise<void> => {
+    const { error } = await service
+      .from('app_settings')
+      .update({ value })
+      .eq('key', 'support_email');
+    expect(error).toBeNull();
+  };
+
+  const { data } = await service
+    .from('app_settings')
+    .select('value')
+    .eq('key', 'support_email')
+    .single();
+  const original = String(data?.value ?? '');
+  const footer = page.locator('.ol-site-footer');
+  const main = page.locator('#contenu');
+
+  try {
+    await setEmail('aide@overlearn.test');
+    await page.goto('/suppression-compte');
+    await expect(main.getByRole('link', { name: 'aide@overlearn.test' })).toHaveAttribute(
+      'href',
+      'mailto:aide@overlearn.test',
+    );
+    await expect(main).toContainText('jamais votre mot de passe');
+    await expect(footer.getByRole('link', { name: 'Nous écrire' })).toHaveAttribute(
+      'href',
+      'mailto:aide@overlearn.test',
+    );
+
+    await setEmail('');
+    await page.goto('/suppression-compte');
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(page.locator('a[href^="mailto:"]')).toHaveCount(0);
+    await expect(main).not.toContainText('jamais votre mot de passe');
+  } finally {
+    await setEmail(original);
+  }
+});
+
 test('son bouton mène, par la connexion, au formulaire de suppression', async ({ page }) => {
   const email = uniqueEmail('page-suppression');
   await signUpAndConfirm(page, email);

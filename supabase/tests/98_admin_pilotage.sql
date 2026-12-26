@@ -6,7 +6,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(27);
+select plan(35);
 
 -- ------------------------------------------------------------- fixtures
 insert into auth.users (
@@ -89,6 +89,57 @@ select throws_ok(
   '23514',
   null,
   'Et la borne tient : neuf essais sont refusés par la base, pas seulement par l''écran'
+);
+
+-- ----------------------------- l'adresse de contact, nature `email`
+-- Elle finit derrière `mailto:` sur une page publique : la base refuse tout ce
+-- qui y ajouterait un destinataire, et accepte le vide (« ne rien afficher »).
+select is(
+  (select editor ->> 'kind' from public.app_settings where key = 'support_email'),
+  'email',
+  'L''adresse de contact est un réglage, avec sa nature'
+);
+
+select lives_ok(
+  $$update public.app_settings set value = '"aide+site@overlearn.test"' where key = 'support_email'$$,
+  'Un administrateur change l''adresse de contact'
+);
+
+select throws_ok(
+  $$update public.app_settings set value = '"pas une adresse"' where key = 'support_email'$$,
+  '23514', null,
+  'Une phrase n''est pas une adresse'
+);
+
+select throws_ok(
+  $$update public.app_settings set value = '"aide@overlearn.test?bcc=autre@overlearn.test"' where key = 'support_email'$$,
+  '23514', null,
+  'Une adresse qui ajoute un destinataire est refusée'
+);
+
+select throws_ok(
+  $$update public.app_settings set value = '12' where key = 'support_email'$$,
+  '23514', null,
+  'Un nombre n''est pas une adresse'
+);
+
+set local role anon;
+select is(
+  (select value #>> '{}' from public.app_settings where key = 'support_email'),
+  'aide+site@overlearn.test',
+  'Un visiteur sans compte lit l''adresse de contact'
+);
+
+select throws_ok(
+  $$update public.app_settings set value = '""' where key = 'support_email'$$,
+  '42501', null,
+  'Mais il ne la change pas'
+);
+set local role authenticated;
+
+select lives_ok(
+  $$update public.app_settings set value = '""' where key = 'support_email'$$,
+  'Vide est accepté : le site n''affiche alors aucun contact'
 );
 
 -- ====================================== les textes d'interface

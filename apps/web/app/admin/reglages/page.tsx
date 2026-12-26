@@ -109,6 +109,21 @@ function SettingField({
     );
   }
 
+  if (editor.kind === 'email') {
+    return (
+      <Field
+        autoComplete="off"
+        defaultValue={String(current)}
+        hint={t('admin.settings.email.hint')}
+        inputMode="email"
+        label={t('common.email')}
+        name={name}
+        required={false}
+        type="email"
+      />
+    );
+  }
+
   return (
     <Field
       autoComplete="off"

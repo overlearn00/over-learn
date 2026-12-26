@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import {
   acceptConsent,
   addFirstChild,
+  adminClient,
   createPin,
   DEMO_ADMIN,
   signUpAndConfirm,
@@ -79,6 +80,31 @@ test('les écrans publics tiennent dans 320 px', async ({ page }) => {
     await page.goto(path);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await expectNoSideScroll(page, path);
+  }
+});
+
+test('une longue adresse de contact se coupe au lieu de déborder', async ({ page }) => {
+  const service = adminClient();
+  const { data } = await service
+    .from('app_settings')
+    .select('value')
+    .eq('key', 'support_email')
+    .single();
+  const original = String(data?.value ?? '');
+  const long = 'une-adresse-de-contact-vraiment-tres-longue@un-domaine-tres-long.overlearn.test';
+
+  try {
+    const { error } = await service
+      .from('app_settings')
+      .update({ value: long })
+      .eq('key', 'support_email');
+    expect(error).toBeNull();
+
+    await page.goto('/suppression-compte');
+    await expect(page.getByRole('link', { name: long })).toBeVisible();
+    await expectNoSideScroll(page, '/suppression-compte');
+  } finally {
+    await service.from('app_settings').update({ value: original }).eq('key', 'support_email');
   }
 });
 
