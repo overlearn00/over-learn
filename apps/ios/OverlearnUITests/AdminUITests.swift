@@ -59,12 +59,25 @@ final class AdminUITests: XCTestCase {
             thenHoldForDuration: 0.1)
     }
 
+    /// Attend que la page ne bouge plus : un toucher pendant qu'elle rebondit
+    /// arrête le défilement et n'atteint pas le bouton.
+    private func settle(_ target: XCUIElement) {
+        var last = target.frame
+        for _ in 0..<10 {
+            RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+            let now = target.frame
+            if now == last { return }
+            last = now
+        }
+    }
+
     private func scrollAndTap(
         _ app: XCUIApplication, _ identifier: String, file: StaticString = #filePath,
         line: UInt = #line
     ) {
         let target = waitFor(app, identifier, file: file, line: line)
         for _ in 0..<12 where !target.isHittable { bring(app, target) }
+        settle(target)
         XCTAssertTrue(target.isHittable, "\(identifier) hors d'atteinte", file: file, line: line)
         target.tap()
     }
@@ -271,10 +284,11 @@ final class AdminUITests: XCTestCase {
         capture(app, "admin-exercice-refuse")
 
         fill(app, "prompt", "Que choisir")
-        // Quitter l'écran ne perd pas ce qui est tapé.
+        // Quitter l'écran ne perd pas ce qui est tapé. Derrière la création, il y
+        // a la liste.
         goBack(app)
-        waitFor(app, "ecran-tableau-de-bord")
-        scrollAndTap(app, "commencer-exercises")
+        waitFor(app, "liste-exercise")
+        scrollAndTap(app, "bouton-creer")
         waitFor(app, "edition-exercise")
         XCTAssertEqual(waitFor(app, "champ-prompt").value as? String, "Que choisir")
         capture(app, "admin-exercice-repris")
