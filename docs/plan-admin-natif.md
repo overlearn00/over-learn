@@ -24,30 +24,30 @@ pour mot :
 
 ## Les 22 rubriques du menu
 
-| Rubrique            | Rôles            | Lot |
-| ------------------- | ---------------- | --- |
-| Tableau de bord     | admin, éditeur   | A1  |
-| Sécurité            | toute l'équipe   | A1  |
-| Exercices           | admin, éditeur   | A2  |
-| Textes              | admin, éditeur   | A2  |
-| Leçons              | admin, éditeur   | A2  |
-| Matières            | admin, éditeur   | A3  |
-| Niveaux             | admin, éditeur   | A3  |
-| Thèmes              | admin, éditeur   | A3  |
-| Badges              | admin, éditeur   | A3  |
-| Avatar              | admin, éditeur   | A3  |
-| Textes d'interface  | admin, éditeur   | A3  |
-| Foire aux questions | admin, éditeur   | A3  |
-| Site public         | admin, éditeur   | A3  |
-| Médias              | admin, éditeur   | A4  |
-| Import, export      | admin, éditeur   | A4  |
+| Rubrique            | Rôles             | Lot |
+| ------------------- | ----------------- | --- |
+| Tableau de bord     | admin, éditeur    | A1  |
+| Sécurité            | toute l'équipe    | A1  |
+| Exercices           | admin, éditeur    | A2  |
+| Textes              | admin, éditeur    | A2  |
+| Leçons              | admin, éditeur    | A2  |
+| Matières            | admin, éditeur    | A3  |
+| Niveaux             | admin, éditeur    | A3  |
+| Thèmes              | admin, éditeur    | A3  |
+| Badges              | admin, éditeur    | A3  |
+| Avatar              | admin, éditeur    | A3  |
+| Textes d'interface  | admin, éditeur    | A3  |
+| Foire aux questions | admin, éditeur    | A3  |
+| Site public         | admin, éditeur    | A3  |
+| Médias              | admin, éditeur    | A4  |
+| Import, export      | admin, éditeur    | A4  |
 | Familles            | admin, assistance | A5  |
-| Journal             | admin            | A5  |
-| Réglages            | admin            | A5  |
-| Formules            | admin            | A5  |
-| Mentions légales    | admin            | A5  |
-| Équipe              | admin            | A5  |
-| Simulation          | admin            | A5  |
+| Journal             | admin             | A5  |
+| Réglages            | admin             | A5  |
+| Formules            | admin             | A5  |
+| Mentions légales    | admin             | A5  |
+| Équipe              | admin             | A5  |
+| Simulation          | admin             | A5  |
 
 (L'export n'est pas une entrée de menu ; il se fait depuis les listes.)
 
@@ -55,22 +55,22 @@ pour mot :
 
 La colonne « Côté serveur » dit ce qui ne peut pas partir du téléphone.
 
-| Lot | Actions du web                                                                                                             | Côté serveur                    |
-| --- | -------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
-| A1  | `verifyFactorAction`, `unenrollFactorAction`, inscription du facteur                                                       | non                             |
-| A2  | `createExerciseAction`, `updateExerciseAction`                                                                             | non                             |
-| A2  | `createTextAction`, `updateTextAction`, `createLessonAction`, `updateLessonAction`                                         | non                             |
-| A2  | `changeStatusAction`, `restoreRevisionAction`, `deleteContentAction`, historique, aperçu, traduction, date de mise en ligne | non                             |
-| A3  | `updateSubjectAction`, `updateLevelAction`, `createThemeAction`, `updateThemeAction`                                       | non                             |
-| A3  | `createBadgeAction`, `updateBadgeAction`, statut des pièces d'avatar, `updateUiStringAction`                                | non                             |
-| A3  | `saveFaqItemAction`, `moveFaqItemAction`, `deleteFaqItemAction`, `updateHeroMediaAction`                                   | non                             |
-| A4  | `uploadMediaAction` (image réencodée **sur l'appareil** avant l'envoi), `updateMediaAltAction`, `deleteMediaAction`        | non                             |
-| A4  | import (modèle, vérification, envoi), export                                                                               | à trancher en A4                |
-| A5  | recherche de famille, journal, `updateSettingAction`                                                                       | non                             |
-| A5  | `createLegalVersionAction`, `updateLegalVersionAction`, `publishLegalVersionAction`                                        | non                             |
-| A5  | `savePlanAction`, `togglePlanAction`, `movePlanAction`, `resyncPlanAction`                                                 | **oui** : alignement Stripe     |
-| A5  | `inviteStaffAction`, `revokeStaffRoleAction`                                                                               | **oui** : invitation            |
-| A5  | `createTestFamilyAction`, `setTestTimeAction`, `resetTestFamilyAction`, `deleteDemoContentAction`, vue enfant               | **oui** : création du compte    |
+| Lot | Actions du web                                                                                                              | Côté serveur                 |
+| --- | --------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
+| A1  | `verifyFactorAction`, `unenrollFactorAction`, inscription du facteur                                                        | non                          |
+| A2  | `createExerciseAction`, `updateExerciseAction`                                                                              | non                          |
+| A2  | `createTextAction`, `updateTextAction`, `createLessonAction`, `updateLessonAction`                                          | non                          |
+| A2  | `changeStatusAction`, `restoreRevisionAction`, `deleteContentAction`, historique, aperçu, traduction, date de mise en ligne | non                          |
+| A3  | `updateSubjectAction`, `updateLevelAction`, `createThemeAction`, `updateThemeAction`                                        | non                          |
+| A3  | `createBadgeAction`, `updateBadgeAction`, statut des pièces d'avatar, `updateUiStringAction`                                | non                          |
+| A3  | `saveFaqItemAction`, `moveFaqItemAction`, `deleteFaqItemAction`, `updateHeroMediaAction`                                    | non                          |
+| A4  | `uploadMediaAction` (image réencodée **sur l'appareil** avant l'envoi), `updateMediaAltAction`, `deleteMediaAction`         | non                          |
+| A4  | import (modèle, vérification, envoi), export                                                                                | à trancher en A4             |
+| A5  | recherche de famille, journal, `updateSettingAction`                                                                        | non                          |
+| A5  | `createLegalVersionAction`, `updateLegalVersionAction`, `publishLegalVersionAction`                                         | non                          |
+| A5  | `savePlanAction`, `togglePlanAction`, `movePlanAction`, `resyncPlanAction`                                                  | **oui** : alignement Stripe  |
+| A5  | `inviteStaffAction`, `revokeStaffRoleAction`                                                                                | **oui** : invitation         |
+| A5  | `createTestFamilyAction`, `setTestTimeAction`, `resetTestFamilyAction`, `deleteDemoContentAction`, vue enfant               | **oui** : création du compte |
 
 ## Les lots
 
@@ -95,8 +95,8 @@ déjà posées. À trancher par Ibrahima avant A5 ; rien d'autre n'en dépend.
 
 ## Suivi de parité
 
-| Lot | Web | iPhone | Android |
-| --- | --- | ------ | ------- |
+| Lot | Web | iPhone  | Android |
+| --- | --- | ------- | ------- |
 | A1  | oui | à faire | à faire |
 | A2  | oui | à faire | à faire |
 | A3  | oui | à faire | à faire |
