@@ -640,10 +640,10 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 35
     strategy:
-      # Un morceau rouge n'arrête pas l'autre : on lit tout en une fois.
+      # Un morceau rouge n'arrête pas les autres : on lit tout en une fois.
       fail-fast: false
       matrix:
-        # `reste` prend TOUT ce que l'autre morceau ne nomme pas. Une classe de
+        # `reste` prend TOUT ce que les autres ne nomment pas. Une classe de
         # test ajoutée demain y tombe donc d'elle-même : la somme des morceaux
         # est la liste entière, sans que personne ait à y penser.
         #
@@ -651,17 +651,18 @@ jobs:
         # demandent leur propre script (`scripts/ios-captures.sh`).
         include:
           #
-          # Deux morceaux de durée proche (quinze minutes environ) : l'arrêt forcé
-          # tombe à vingt. Au lot suivant de l'administration, en ouvrir un troisième.
-          - morceau: parent-et-referentiels
+          # L'arrêt forcé tombe à vingt minutes ; ces trois-là en prennent quinze au
+          # plus. Une nouvelle classe de l'administration va dans `references`, avec
+          # sa ligne `-skip-testing` dans `reste`.
+          - morceau: contenus
             choix: >-
-              -only-testing:OverlearnUITests/ParentAreaUITests
-              -only-testing:OverlearnUITests/AccessibiliteUITests
+              -only-testing:OverlearnUITests/AdminUITests
+          - morceau: references
+            choix: >-
               -only-testing:OverlearnUITests/AdminReferenceUITests
           - morceau: reste
             choix: >-
-              -skip-testing:OverlearnUITests/ParentAreaUITests
-              -skip-testing:OverlearnUITests/AccessibiliteUITests
+              -skip-testing:OverlearnUITests/AdminUITests
               -skip-testing:OverlearnUITests/AdminReferenceUITests
               -skip-testing:OverlearnUITests/CaptureScreens
               -skip-testing:OverlearnUITests/DemoVideo
