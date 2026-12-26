@@ -126,7 +126,7 @@ struct TransitionButtons: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: OverLearnSpace.stackXs) {
+        VStack(alignment: .leading, spacing: OverLearnSpace.stackSm) {
             ForEach(actions, id: \.target) { action in
                 button(action)
             }

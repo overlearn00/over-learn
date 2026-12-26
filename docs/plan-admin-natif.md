@@ -65,7 +65,7 @@ La colonne « Côté serveur » dit ce qui ne peut pas partir du téléphone.
 | A3  | `createBadgeAction`, `updateBadgeAction`, statut des pièces d'avatar, `updateUiStringAction`                                | non                          |
 | A3  | `saveFaqItemAction`, `moveFaqItemAction`, `deleteFaqItemAction`, `updateHeroMediaAction`                                    | non                          |
 | A4  | `uploadMediaAction` (image réencodée **sur l'appareil** avant l'envoi), `updateMediaAltAction`, `deleteMediaAction`         | non                          |
-| A4  | import (modèle, vérification, envoi), export                                                                                | à trancher en A4             |
+| A4  | import (modèle, vérification, envoi), export                                                                                | non, la base fait le travail |
 | A5  | recherche de famille, journal, `updateSettingAction`                                                                        | non                          |
 | A5  | `createLegalVersionAction`, `updateLegalVersionAction`, `publishLegalVersionAction`                                         | non                          |
 | A5  | `savePlanAction`, `togglePlanAction`, `movePlanAction`, `resyncPlanAction`                                                  | **oui** : alignement Stripe  |
@@ -86,12 +86,14 @@ La colonne « Côté serveur » dit ce qui ne peut pas partir du téléphone.
   deux apps et comparée au web. Puis nouvelles versions TestFlight et Google
   Play.
 
-## Une question ouverte, avant A5
+## Les trois gestes qui exigent une clé secrète
 
-Trois gestes exigent une clé secrète : inviter un membre, créer une famille de
-test, aligner une formule sur Stripe. `CLAUDE.md` place ce code dans des Edge
-Functions Supabase ; il vit aujourd'hui dans le site, sur Vercel, avec ses clés
-déjà posées. À trancher par Ibrahima avant A5 ; rien d'autre n'en dépend.
+Inviter un membre, créer une famille de test, aligner une formule sur Stripe.
+Ibrahima a tranché le 2026-12-26 : **« Oui, par le site »**. Les trois points d'entrée
+existent depuis le lot A5-S ; voir
+l'[ADR 0093](adr/0093-trois-gestes-de-l-administration-native-passent-par-le-site.md) et
+le contrat dans [`admin-natif-briques.md`](admin-natif-briques.md). Un quatrième, en
+lecture seule, dit si chaque formule correspond à son prix chez Stripe.
 
 ## Suivi de parité
 
@@ -100,7 +102,7 @@ déjà posées. À trancher par Ibrahima avant A5 ; rien d'autre n'en dépend.
 | A1  | oui | écrit, pas encore vu sur un appareil | écrit, pas encore vu sur un appareil |
 | A2  | oui | écrit, pas encore vu sur un appareil | écrit, pas encore vu sur un appareil |
 | A3  | oui | écrit, pas encore vu sur un appareil | écrit, pas encore vu sur un appareil |
-| A4  | oui | écrit, pas encore vu sur un appareil | à faire                              |
+| A4  | oui | écrit, pas encore vu sur un appareil | écrit, pas encore vu sur un appareil |
 | A5  | oui | à faire                              | à faire                              |
 
 ### A1, ligne par ligne
@@ -122,8 +124,8 @@ celles d'Android, elle ne fait que les compiler.
 | raccourcis « Commencer »                                 | texte  | texte   |
 
 Les raccourcis mènent à des écrans des lots A2 à A4 : ils s'affichent avec « Pas
-encore dans l'application » et deviendront des boutons avec eux. Sur iPhone, ils le sont
-tous depuis A4.
+encore dans l'application » et deviendront des boutons avec eux. Sur iPhone et sur
+Android, ils le sont tous depuis A4.
 
 **Ce que le plan ne disait pas**, trouvé en lisant le web : une assistance ou un
 tutorat n'a pas droit au tableau de bord. Dans le lot A1, ces deux rôles arrivent
@@ -190,27 +192,27 @@ six propositions les montre et les garde toutes.
 Ajouté par le lot A2, le 2026-12-26. « Oui » a le même sens qu'au lot A1 : écrit et
 compilé, pas vu sur un appareil.
 
-| Ce que fait le web                                                                   | Android                                       |
-| ------------------------------------------------------------------------------------ | --------------------------------------------- |
-| listes : colonnes, ordre, plafond de 200, nombre de lignes, vide                     | oui, une carte par ligne                      |
-| filtres de statut, de matière et de niveau                                           | oui, appliqués au choix                       |
-| depuis une ligne : modifier, historique, changer de statut                           | oui                                           |
-| tableau de bord : un nombre ouvre sa liste filtrée, un raccourci ouvre la création   | oui                                           |
-| créer un exercice, un texte, une leçon                                               | oui                                           |
-| les modifier, mêmes champs, mêmes contrôles, mêmes messages                          | oui                                           |
-| type d'exercice, seulement tant qu'il n'a servi à personne                           | oui, et il s'enregistre (voir plus bas)       |
-| identifiant d'adresse, seulement en brouillon                                        | oui                                           |
-| garder la saisie après un refus                                                      | oui, et d'une langue ou d'un écran à l'autre  |
-| propositions : un trou au milieu, la bonne réponse suit                              | oui, traductions comprises (voir plus bas)    |
-| sections d'une leçon, vingt au plus, à moitié remplies refusées                      | oui                                           |
-| édition par langue, avis de langue vide, langue vidée retirée                        | oui                                           |
-| date de mise en ligne dans le fuseau du compte                                       | oui, calendrier puis heure                    |
-| bonne réponse lue par `staff_exercise_answer`                                        | oui                                           |
-| transitions, motif avant de publier, suppression confirmée ou refusée avec sa raison | oui                                           |
-| historique et restauration                                                           | oui                                           |
-| aperçu, avec le confort de lecture                                                   | oui, par les écrans de l'enfant               |
-| choisir une image de la bibliothèque                                                 | oui, par sa description, sans vignette        |
-| envoyer une image, exporter                                                          | « Pas encore dans l'application », jusqu'à A4 |
+| Ce que fait le web                                                                   | Android                                      |
+| ------------------------------------------------------------------------------------ | -------------------------------------------- |
+| listes : colonnes, ordre, plafond de 200, nombre de lignes, vide                     | oui, une carte par ligne                     |
+| filtres de statut, de matière et de niveau                                           | oui, appliqués au choix                      |
+| depuis une ligne : modifier, historique, changer de statut                           | oui                                          |
+| tableau de bord : un nombre ouvre sa liste filtrée, un raccourci ouvre la création   | oui                                          |
+| créer un exercice, un texte, une leçon                                               | oui                                          |
+| les modifier, mêmes champs, mêmes contrôles, mêmes messages                          | oui                                          |
+| type d'exercice, seulement tant qu'il n'a servi à personne                           | oui, et il s'enregistre (voir plus bas)      |
+| identifiant d'adresse, seulement en brouillon                                        | oui                                          |
+| garder la saisie après un refus                                                      | oui, et d'une langue ou d'un écran à l'autre |
+| propositions : un trou au milieu, la bonne réponse suit                              | oui, traductions comprises (voir plus bas)   |
+| sections d'une leçon, vingt au plus, à moitié remplies refusées                      | oui                                          |
+| édition par langue, avis de langue vide, langue vidée retirée                        | oui                                          |
+| date de mise en ligne dans le fuseau du compte                                       | oui, calendrier puis heure                   |
+| bonne réponse lue par `staff_exercise_answer`                                        | oui                                          |
+| transitions, motif avant de publier, suppression confirmée ou refusée avec sa raison | oui                                          |
+| historique et restauration                                                           | oui                                          |
+| aperçu, avec le confort de lecture                                                   | oui, par les écrans de l'enfant              |
+| choisir une image de la bibliothèque                                                 | oui, avec sa vignette depuis A4              |
+| envoyer une image, exporter                                                          | oui, depuis A4                               |
 
 **Où l'application ne fait pas comme le site**, et c'est voulu :
 
@@ -310,7 +312,7 @@ compilé, pas vu sur un appareil.
 | corriger un texte : français en référence, vingt versions précédentes                         | oui, sans perdre la saisie                       |
 | questions : liste, langues remplies, création, modification, ordre, statut, suppression       | oui                                              |
 | site : textes par page, langue, questions publiées, lien vers les questions                   | oui, une page dépliée à la fois                  |
-| image du bandeau : administrateur seulement, images publiées, vide permis                     | oui, par sa description, sans vignette           |
+| image du bandeau : administrateur seulement, images publiées, vide permis                     | oui, avec sa vignette depuis A4                  |
 | voir le site public                                                                           | oui, dans le navigateur, si l'adresse est connue |
 | formules d'abonnement, depuis la page du site                                                 | « Pas encore dans l'application », jusqu'à A5    |
 
@@ -319,3 +321,37 @@ maintenant l'application : une modification qui ne change aucune ligne est un re
 vider un libellé court ou une description retire le champ entier ; une question garde
 ses autres langues et ne se supprime que par `delete_content` ; un badge sans
 condition n'en reçoit pas ; la matière d'un compte de bonnes réponses s'affiche.
+
+### A4 sur Android, ligne par ligne
+
+Ajouté par le lot A4, le 2026-12-26. « Oui » a le même sens qu'au lot A1 : écrit et
+compilé, pas vu sur un appareil.
+
+**Décidé : pas de point d'entrée serveur.** La base fait le travail, avec la session
+du membre de l'équipe : `content_import_columns`, `validate_content_import`,
+`import_content`, `staff_exercise_answers`, la table `media` et son seau privé.
+L'application découpe un fichier en lignes et montre le rapport. Elle ne juge aucune
+règle de contenu.
+
+| Ce que fait le web                                                       | Android                                                 |
+| ------------------------------------------------------------------------ | ------------------------------------------------------- |
+| images : vignette, description, statut, motif, changement de statut      | oui                                                     |
+| vignettes par adresse signée d'une heure, un seul appel                  | oui, en mémoire seulement                               |
+| image illisible : le texte le dit                                        | oui                                                     |
+| envoyer une image, description obligatoire, en brouillon                 | oui, photothèque ou fichier                             |
+| retirer les métadonnées avant l'envoi                                    | oui, sur l'appareil                                     |
+| refuser une image de plus de deux mégaoctets                             | non : elle est réduite jusqu'à tenir                    |
+| corriger la description, sans perdre les autres langues                  | oui                                                     |
+| supprimer : administrateur seulement                                     | oui, après confirmation                                 |
+| import des textes, exercices et leçons : vérification, rapport, résultat | oui                                                     |
+| « Mettre à jour » décochée au départ ; la changer efface le rapport      | oui, et le fichier se vérifie à nouveau seul            |
+| contenus en ligne qui changeraient, annoncés avant le bouton             | oui                                                     |
+| fichier qui n'est pas en UTF-8 refusé                                    | oui                                                     |
+| trois modèles à remplir                                                  | oui                                                     |
+| six exports, trois classeurs et trois CSV                                | oui, à l'emplacement choisi                             |
+| exercices à plus de quatre propositions                                  | hors du fichier, et annoncés avant ; pareil sur le site |
+
+**Un exercice à cinq ou six propositions ne va pas dans le fichier**, sur le site
+comme ici. Coupé à quatre, il aurait l'air entier, et le réimporter avec « Mettre à
+jour » effacerait les autres propositions, même en ligne. L'écran dit combien il y en
+a avant de remettre le fichier.

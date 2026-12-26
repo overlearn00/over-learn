@@ -486,6 +486,17 @@ struct ReferenceStoreTests {
                 == ["key": .text("common.save"), "lang": .text("fr"), "value": .text("Garder")])
     }
 
+    @Test("le français ne sert de référence que pour une autre langue")
+    func frenchReference() async {
+        let editor = InterfaceTextEditor(
+            key: "common.save", language: .fr, staff: makeStaff(makeGateway()))
+        await editor.load()
+        #expect(editor.reference == nil)
+        editor.language = .en
+        await editor.load()
+        #expect(editor.reference?.value == "Enregistrer")
+    }
+
     @Test("les traductions manquantes ne se demandent pas pour le français")
     func missing() async {
         let gateway = makeGateway()

@@ -274,6 +274,14 @@ public enum class VideNomme(
         fichier = "apps/android/app/src/main/kotlin/fr/overlearn/app/ui/admin/ReferentielsEcran.kt",
     ),
 
+    /** LES IMAGES : la médiathèque avant le premier envoi. */
+    ADMIN_IMAGES(
+        cleDuTitre = null,
+        cleDuTexte = "admin.media.empty",
+        famille = FamilleDeVide.RIEN_A_METTRE_ENCORE,
+        fichier = "apps/android/app/src/main/kotlin/fr/overlearn/app/ui/admin/MediasEcran.kt",
+    ),
+
     /** LES TEXTES D'INTERFACE, quand aucun ne répond à la recherche. */
     ADMIN_LIBELLES(
         cleDuTitre = null,

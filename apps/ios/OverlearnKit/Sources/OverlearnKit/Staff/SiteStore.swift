@@ -47,7 +47,7 @@ public final class InterfaceTextEditor: StaffScreen {
     public var language: EditLanguage {
         didSet { if language != oldValue { state = ScreenState() } }
     }
-    public private(set) var french: InterfaceText?
+    private var french: InterfaceText?
     public private(set) var revisions: [InterfaceTextRevision] = []
     /// Le texte enregistré, par langue. Absent : cette langue n'est pas écrite.
     private var saved: [EditLanguage: InterfaceText] = [:]
@@ -75,6 +75,9 @@ public final class InterfaceTextEditor: StaffScreen {
     }
 
     public var languageIsMissing: Bool { saved[language] == nil }
+    /// Le français à garder sous les yeux quand on traduit. `nil` quand c'est lui
+    /// qu'on corrige : il est déjà dans le champ.
+    public var reference: InterfaceText? { language.isRequired ? nil : french }
     /// Où ce texte apparaît.
     public var context: String? {
         let context = saved[language]?.context ?? french?.context

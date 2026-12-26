@@ -126,6 +126,90 @@ exactement les propositions du français, même s'il y en a moins de quatre, et 
 libellé se retrouve par son identifiant, pas par sa place : une proposition ajoutée
 dans une traduction serait écartée sans un mot.
 
+## Les trois gestes qui passent par le site
+
+Pour le lot A5. Le pourquoi est dans
+l'[ADR 0093](adr/0093-trois-gestes-de-l-administration-native-passent-par-le-site.md).
+Un quatrième point d'entrée **lit** l'état des formules chez Stripe ; il est décrit à la
+fin de cette section. Tout le reste de A5 va droit à la base et n'a pas de point
+d'entrée.
+
+**L'adresse du site est déjà dans les applications** : `OverlearnConfig.siteURL` sur
+iOS (`OVERLEARN_SITE_URL`, dans `Overlearn.xcconfig`), `Environnement.urlDuSite` sur
+Android (`BuildConfig.WEB_URL`). Vide, les trois boutons ne se montrent pas.
+
+Chaque appel est un `POST`, avec ces en-têtes :
+
+```
+Authorization: Bearer <jeton d'accès de la session, en aal2>
+Content-Type: application/json
+```
+
+Rafraîchir le jeton **avant** l'appel s'il va expirer. Ne suivre aucune redirection :
+le jeton partirait avec elle. Le corps fait 4 096 octets au plus.
+
+| Chemin                      | Corps                                                                                       | Réussite (200)                                               |
+| --------------------------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| `/api/admin/invitation`     | `email`, `role` (`admin`, `editor`, `support`, `tutor`)                                     | `admin.team.invited`, ou `admin.team.granted` (compte connu) |
+| `/api/admin/famille-test`   | `display_name`, `email`, `password`, `pin`, `children` : `[{ "first_name", "level_code" }]` | `admin.simulation.created`                                   |
+| `/api/admin/formule-stripe` | `code` de la formule                                                                        | `admin.plans.stripe.synced`, `admin.plans.stripe.unchanged`  |
+
+- `display_name` et `first_name` : 80 caractères au plus. `password` : 72 octets au
+  plus, dix caractères au moins. `pin` : un **texte** de quatre à six chiffres.
+  `children` : de un à trois, chacun complet ; une ligne vide ne s'envoie pas.
+- Un champ de trop est ignoré. Un montant envoyé avec la formule n'est donc pas lu.
+
+La réponse est `{"ok": "<clé>"}` ou `{"error": "<clé>"}`. La clé se cherche dans
+`ui_strings`, comme pour un refus de la base.
+
+| Statut | Ce que cela veut dire                        | Clés possibles                                                                                                                            |
+| ------ | -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| 400    | ce qui est envoyé ne convient pas            | `error.generic`, `auth.error.invalidEmail`, `admin.simulation.noChild`, `error.OL052`, `error.OL055`                                      |
+| 401    | jeton absent, expiré ou révoqué              | `error.OL004`                                                                                                                             |
+| 403    | pas administrateur, ou pas de second facteur | `error.OL032`, `error.OL033`, `error.forbidden`                                                                                           |
+| 409    | refusé dans l'état actuel                    | `admin.simulation.emailTaken`, `error.OL054`, `error.OL056`, `error.lastAdmin`, `admin.plans.stripe.skipped`, et tout autre `error.OLxxx` |
+| 502    | un service extérieur n'a pas répondu         | `error.generic`, `auth.error.generic`, `auth.error.rateLimit`, `admin.plans.stripe.failed`                                                |
+
+- Une réponse sans clé lisible, ou pas de réponse : `error.generic`. L'invitation est
+  peut-être partie : relire la liste avant de proposer de recommencer.
+- **Sur un 401**, rafraîchir la session une fois et recommencer. Ne pas déconnecter sur
+  un 502.
+- **`skipped` est une réussite sur le site et un refus ici.** Le site le dit d'une
+  formule qu'il vient d'enregistrer ; l'application n'a demandé que l'alignement. Après
+  un enregistrement fait droit en base, montrer la phrase sans la peindre en échec.
+- Bloquer le bouton pendant l'appel. Deux appels identiques laissent quand même le même
+  résultat : un rôle, un prix. Pour une famille, le second répond `emailTaken`.
+- Ne jamais écrire dans un journal, ni garder après l'appel : le mot de passe, le code
+  parental, le jeton, l'adresse.
+
+### Lire l'état des formules chez Stripe
+
+`POST /api/admin/formules-etat`, corps `{}`, mêmes en-têtes. Il ne change rien. Il rend
+des **données** et non une phrase :
+
+```json
+{
+  "stripe": true,
+  "plans": { "famille-mois": "synced", "famille-an": "unsynced", "decouverte": null }
+}
+```
+
+- `stripe` : Stripe est-il configuré sur le site ? À `false`, montrer
+  `admin.plans.stripe.off` et cacher « resynchroniser ».
+- `plans` : une entrée par formule, par son **code**.
+  - `synced` : le prix actif chez Stripe est celui de la formule. Pastille
+    `admin.plans.state.synced`.
+  - `unsynced` : son paiement est refusé, ou Stripe n'a pas répondu pour elle. Pastille
+    `admin.plans.state.unsynced`, et « resynchroniser » si `stripe` est vrai.
+  - `null` : rien à comparer (ni montant ni clé, ou Stripe absent). **Aucune pastille.**
+- Une formule absente de la réponse, ou une valeur inconnue : l'état n'est pas connu, et
+  l'écran le dit. Ne jamais supposer `synced`.
+- Un refus garde la forme `{"error": "<clé>"}` : `error.OL004` (401), `error.OL032`
+  (403), `error.generic` (400, 502). La liste des formules, lue droit en base, reste
+  affichée.
+- Demander l'état à l'ouverture et après un enregistrement ou un alignement, pas en
+  boucle : chaque appel interroge Stripe une fois par formule.
+
 ## Import et export : ce que le lot A4 reprend
 
 - **Un export lit chaque table jusqu'au bout**, par pages, avec un ordre qui finit
@@ -134,6 +218,23 @@ dans une traduction serait écartée sans un mot.
 - **Un CSV se décode strictement en UTF-8** (la marque en tête est permise). Au
   premier octet impossible, le fichier est refusé avant d'être lu, avec
   `admin.import.badEncoding`. On ne devine pas l'encodage d'origine.
+- **Un exercice à plus de quatre propositions reste hors de l'export**, jamais coupé,
+  et son nombre s'affiche avant que le fichier soit remis (`splitByChoices` sur le
+  site, `Export.lignes` sur Android).
+- **Ce qui s'importe est la demande qui a été vérifiée**, gardée telle quelle : mêmes
+  lignes, même option. Rien n'est relu entre le rapport et le bouton.
+
+## Images : quatre pièges
+
+- **Une seule adresse impossible rend toute la liste illisible.** Le stockage répond
+  `null` pour un fichier disparu, et la bibliothèque Kotlin attend un texte. La
+  passerelle coupe la liste en deux jusqu'à isoler le fichier.
+- **Le nom d'une photo peut porter une date ou un prénom** : de la photothèque, elle
+  s'appelle toujours `image`. Aucun chemin n'entre dans le journal.
+- **L'orientation part avec les métadonnées** : elle s'applique aux pixels avant
+  l'écriture, sinon l'image s'affiche couchée.
+- **Une réponse perdue n'est pas un refus.** Avant de retirer le fichier d'une fiche
+  refusée, on regarde si la fiche existe : sinon elle montrerait une image disparue.
 
 ## Pas de pagination
 

@@ -314,6 +314,9 @@ private fun Texte(
             formulaire = formulaire,
             onChange = onChange,
             aide = texte("admin.text.media.hint"),
+            vignette = vignettesDesChoix(
+                etat.references.images.associate { it.valeur to it.path.orEmpty() },
+            ),
         )
         LienDEntree(
             libelle = texte("admin.media.new"),

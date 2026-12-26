@@ -4,9 +4,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.test.assertHasNoClickAction
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -222,13 +221,12 @@ class ContenusTest {
     }
 
     @Test
-    fun envoyer_une_image_n_est_pas_encore_la() {
+    fun la_fiche_d_un_texte_mene_aux_images() {
         poser(ficheOuverte(EntiteDeContenu.TEXTE, texte))
 
         regle.onNodeWithTag(EtiquettesAdmin.ENVOYER_UNE_IMAGE)
             .performScrollTo()
-            .assertHasNoClickAction()
-            .assertTextContains("[[admin.nav.notYet]]")
+            .assertHasClickAction()
     }
 
     // ---------------------------------------------------------------- aperçu
