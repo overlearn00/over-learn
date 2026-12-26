@@ -42,6 +42,20 @@ beyond 1000 rows and search with a comma (PR 135).
 iPhone gets 9 and 10 from its own session. Describe the exact behaviour you chose, in
 a short paragraph of `docs/admin-natif-briques.md`, so that it can be copied.
 
+## Added by the lead the same day (import and export)
+
+11. **The export stops at 1000 rows without a word** (`export/[kind]/route.ts`): the
+    API cuts every answer. Read by pages until an empty one, with a stable order, for
+    the three kinds. A failed page, or unreadable correct answers, fails the export
+    instead of handing over a partial file.
+12. **An export that fails goes to `/admin/export`, which has no page.** Send it back
+    to `/admin/import`, where the message is shown.
+13. **A CSV that is not UTF-8 is imported with broken accents**, into published
+    content when "update existing" is on. Decode strictly and refuse, with one new
+    text that says to save as « CSV UTF-8 » in the spreadsheet. Key
+    `admin.import.badEncoding`, French and English, migration
+    `20261227210000_ui_strings_import_bad_encoding.sql`. Lot A4 reuses it.
+
 ## Rules
 
 - Branch `fix/admin-web-defects` from an up-to-date `origin/main`. One pull request.
@@ -55,5 +69,5 @@ a short paragraph of `docs/admin-natif-briques.md`, so that it can be copied.
 
 ## Done means
 
-CI green, and a short final report in French: each of the ten points, done or not, how
+CI green, and a short final report in French: each of the thirteen points, done or not, how
 it is proved, and the reason for anything not delivered.
