@@ -65,9 +65,14 @@ struct ContentEditorView: View {
                     publication(item)
                     EditLanguagePicker(
                         selection: $editor.language, isEmpty: editor.languageIsMissing,
-                        translator: translator, scheme: scheme)
+                        translator: translator, scheme: scheme
+                    )
+                    .disabled(editor.isWorking)
                 }
-                fields
+                // Ce qui serait tapé pendant l'enregistrement serait écrasé par
+                // la relecture qui le suit.
+                Group { fields }
+                    .disabled(editor.isWorking)
                 Button { Task { await editor.save() } } label: { Text(translator("common.save")) }
                     .buttonStyle(AccentButtonStyle(scheme: scheme))
                     .disabled(editor.isWorking)
