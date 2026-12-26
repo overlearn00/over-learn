@@ -55,7 +55,9 @@ public enum class EntreeDAdministration(
          * `AdministrationEcran`, suffit : le menu et les raccourcis du tableau
          * de bord suivent tous les deux.
          */
-        public val DISPONIBLES: Set<EntreeDAdministration> by lazy { setOf(ACCUEIL, SECURITE) }
+        public val DISPONIBLES: Set<EntreeDAdministration> by lazy {
+            setOf(ACCUEIL, EXERCICES, TEXTES, LECONS, SECURITE)
+        }
 
         /**
          * L'ÉCRAN D'ARRIVÉE : la première entrée visible ET construite.
