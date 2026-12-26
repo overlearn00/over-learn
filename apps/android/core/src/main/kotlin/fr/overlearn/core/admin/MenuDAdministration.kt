@@ -46,6 +46,15 @@ public enum class EntreeDAdministration(
 
     public fun estVisiblePour(role: RoleDEquipe): Boolean = role in roles
 
+    /** Le contenu que cette entrée liste et modifie (lot A2). */
+    public val contenu: EntiteDeContenu?
+        get() = when (this) {
+            EXERCICES -> EntiteDeContenu.EXERCICE
+            TEXTES -> EntiteDeContenu.TEXTE
+            LECONS -> EntiteDeContenu.LECON
+            else -> null
+        }
+
     public companion object {
         /**
          * LA SEULE LISTE À TOUCHER QUAND UN LOT LIVRE UN ÉCRAN.

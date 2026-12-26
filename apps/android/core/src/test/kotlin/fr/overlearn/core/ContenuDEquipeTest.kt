@@ -20,6 +20,7 @@ import fr.overlearn.core.admin.RevisionDeContenu
 import fr.overlearn.core.admin.SectionDeLecon
 import fr.overlearn.core.admin.StatutDeContenu
 import fr.overlearn.core.enfant.ChoixDeReponse
+import fr.overlearn.core.enfant.ConfortDeLecture
 import java.util.TimeZone
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
@@ -476,5 +477,48 @@ class ContenuDEquipeTest {
             fr,
         )
         assertEquals(listOf("lesson.kind.exemple"), pages.map { it.cleDuGenre })
+    }
+
+    @Test
+    fun `l'apercu d'une traduction connait la bonne reponse, sans champ pour la changer`() {
+        val francais = formulaireDExercice()
+        assertEquals("c", ApercuDeContenu.bonneReponse(francais, exercice, "a"))
+        assertEquals("a", ApercuDeContenu.bonneReponse(formulaireDExercice(en), exercice, "a"))
+        assertNull(ApercuDeContenu.bonneReponse(formulaireDExercice(en), exercice, null))
+    }
+
+    @Test
+    fun `le confort de l'apercu reste dans les bornes de la base`() {
+        val serre = (1..20).fold(ConfortDeLecture.DEFAUT) { confort, _ ->
+            ApercuDeContenu.borner(confort.avecInterligne(-1.0).avecLettres(1.0).avecVitesse(1.0))
+        }
+        assertEquals(ConfortDeLecture(interligne = 1.4, lettres = 0.12, vitesse = 1.4), serre)
+    }
+
+    // ----------------------------------------------------------- brouillons
+
+    @Test
+    fun `reprendre une saisie ne remet que les champs changes`() {
+        val saisie = FormulaireDEquipe(mapOf("heading" to "Ancien", "body" to "Ancien"))
+            .avec("heading", "Le mien").avec("slug", "parti")
+        val relu = FormulaireDEquipe(mapOf("heading" to "Ancien", "body" to "Du collègue"))
+        val repris = relu.reprendre(saisie)
+        assertEquals(mapOf("heading" to "Le mien", "body" to "Du collègue"), repris.valeurs)
+        assertTrue(repris.estModifie)
+        assertFalse(relu.reprendre(FormulaireDEquipe(relu.valeurs)).estModifie)
+        assertEquals(relu.valeurs, repris.annuler().valeurs)
+        assertFalse(repris.annuler().estModifie)
+    }
+
+    @Test
+    fun `une traduction en cours suit le tassement du francais`() {
+        val francais = formulaireDExercice().avec(ChampsDeContenu.choix(1), "")
+        val saisie = formulaireDExercice(en).avec(ChampsDeContenu.choix(2), "Third")
+            .deplacer(RedactionDeContenu.tassement(francais))
+        assertEquals("One", saisie[ChampsDeContenu.choix(0)])
+        assertEquals("Third", saisie[ChampsDeContenu.choix(1)])
+        assertFalse(ChampsDeContenu.choix(2) in saisie.valeurs)
+        assertTrue(saisie.estModifie)
+        assertEquals("Prompt", saisie[ChampsDeContenu.CONSIGNE])
     }
 }

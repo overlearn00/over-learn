@@ -1,9 +1,12 @@
 package fr.overlearn.core.admin
 
 import fr.overlearn.core.enfant.ChoixDeReponse
+import fr.overlearn.core.enfant.ConfortDeLecture
+import fr.overlearn.core.enfant.EntreeDeBibliotheque
 import fr.overlearn.core.enfant.PageDeRessource
 import fr.overlearn.core.enfant.QuestionDExercice
 import fr.overlearn.core.enfant.TypeDExercice
+import fr.overlearn.core.enfant.TypeDeRessource
 import fr.overlearn.core.i18n.OverlearnLocale
 import fr.overlearn.core.i18n.applyTypography
 import fr.overlearn.core.parent.TexteTraduit
@@ -192,6 +195,19 @@ public object RedactionDeContenu {
 
     public fun libelles(formulaire: FormulaireDEquipe): List<String> =
         List(ContenuDExercice.PROPOSITIONS) { formulaire[ChampsDeContenu.choix(it)] }
+
+    /**
+     * Où va chaque proposition quand le français se tasse, `null` si elle est
+     * retirée. Sert à déplacer une traduction encore en cours de saisie : sans
+     * cela, « Three » se poserait sur la quatrième proposition.
+     */
+    public fun tassement(francais: FormulaireDEquipe): Map<String, String?> {
+        var rang = 0
+        return libelles(francais).withIndex().associate { (position, libelle) ->
+            ChampsDeContenu.choix(position) to
+                if (libelle.isBlank()) null else ChampsDeContenu.choix(rang++)
+        }
+    }
 
     /** Tous les emplacements, trous compris : les numéros de l'écran tiennent. */
     public fun sections(formulaire: FormulaireDEquipe): List<SectionDeLecon> =
@@ -451,6 +467,49 @@ public object ApercuDeContenu {
             )
         }
 
-    public fun ligne(texte: String, langue: LangueDEdition): String =
-        applyTypography(texte.trim(), locale(langue))
+    /** La carte de la bibliothèque, jamais commencée : c'est là que vit le résumé. */
+    public fun ressource(
+        entite: EntiteDeContenu,
+        formulaire: FormulaireDEquipe,
+        langue: LangueDEdition,
+        matiere: String,
+    ): EntreeDeBibliotheque = EntreeDeBibliotheque(
+        idDeLaRessource = "",
+        type = if (entite == EntiteDeContenu.LECON) TypeDeRessource.LECON else TypeDeRessource.TEXTE,
+        slug = "",
+        titre = applyTypography(formulaire[ChampsDeContenu.TITRE].trim(), locale(langue)),
+        resume = applyTypography(formulaire[ChampsDeContenu.RESUME].trim(), locale(langue)),
+        codeDeMatiere = matiere,
+        codeDeNiveau = "",
+        pagesEnTout = 0,
+        pagesLues = 0,
+        dernierePage = 1,
+        terminee = false,
+    )
+
+    /**
+     * La position de la bonne réponse, écrite comme [question] écrit ses choix.
+     * Une traduction n'a pas ce champ : la réponse vient alors de la fiche.
+     */
+    public fun bonneReponse(
+        formulaire: FormulaireDEquipe,
+        fiche: FicheDeContenu?,
+        enregistree: String?,
+    ): String? = formulaire.valeurs[ChampsDeContenu.BONNE_REPONSE]
+        ?: ContenuDExercice.lire(fiche?.content, LangueDEdition.FRANCAIS)?.choix
+            ?.indexOfFirst { it.id == enregistree }
+            ?.let { ContenuDExercice.IDENTIFIANTS.getOrNull(it) }
+
+    /**
+     * LES BORNES DU CONFORT, POUR L'APERÇU SEULEMENT.
+     *
+     * Chez l'enfant, `set_reading_preferences` borne et l'écran affiche ce qu'elle
+     * retient. L'aperçu n'écrit rien, donc n'appelle pas la base : il recopie ses
+     * bornes, sans quoi un interligne descendrait sous zéro.
+     */
+    public fun borner(confort: ConfortDeLecture): ConfortDeLecture = confort.copy(
+        interligne = confort.interligne.coerceIn(1.4, 2.6),
+        lettres = confort.lettres.coerceIn(0.0, 0.12),
+        vitesse = confort.vitesse.coerceIn(0.5, 1.4),
+    )
 }
