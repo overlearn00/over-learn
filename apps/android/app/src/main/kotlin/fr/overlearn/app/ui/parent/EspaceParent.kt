@@ -202,6 +202,7 @@ public fun EspaceParentComplet(
                         cleDErreur = etat.cleDErreurGlobale,
                         onRelire = modele::recharger,
                         onFamille = modele::ouvrirLaFamille,
+                        onRoleRetire = modele::quitterLEquipe,
                         onSeDeconnecter = onSeDeconnecter,
                     )
 

@@ -20,7 +20,10 @@ import kotlinx.coroutines.withContext
  * mémoire à l'emplacement choisi.
  */
 public interface FichiersDeLAppareil {
-    /** `null` : le fichier dépasse [maximum]. Lève s'il ne se lit pas. */
+    /**
+     * `null` : le fichier dépasse [maximum], ou la mémoire de cet appareil. Lève s'il ne
+     * se lit pas.
+     */
     public suspend fun lire(adresse: Uri, maximum: Int): ByteArray?
 
     public suspend fun nom(adresse: Uri): String?
@@ -42,7 +45,13 @@ public class FichiersDuSysteme(
             null
         } else {
             val flux = resolveur.openInputStream(adresse) ?: throw IOException("aucun flux")
-            flux.use { jusqua(it, maximum) }
+            try {
+                flux.use { jusqua(it, maximum) }
+            } catch (_: OutOfMemoryError) {
+                // Sous le plafond, mais trop gros pour ce téléphone : même réponse. Le
+                // tampon de lecture est déjà rendu quand cette ligne s'exécute.
+                null
+            }
         }
     }
 

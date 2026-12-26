@@ -153,6 +153,16 @@ public class ParentViewModel(
         }
     }
 
+    /**
+     * LE MEMBRE A RETIRÉ SON PROPRE RÔLE : l'administration se ferme tout de suite, sans
+     * attendre la relecture, qui peut échouer. La base, elle, refuse déjà tout.
+     */
+    public fun quitterLEquipe() {
+        _etat.update { it.copy(compte = it.compte?.copy(roleDEquipe = null)) }
+        ouvrirLaFamille()
+        recharger()
+    }
+
     public fun verrouPresente() {
         _etat.update { it.copy(verrouAttendu = false) }
     }

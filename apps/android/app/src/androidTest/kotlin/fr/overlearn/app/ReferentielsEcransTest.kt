@@ -5,9 +5,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -343,12 +341,11 @@ class ReferentielsEcransTest {
     }
 
     @Test
-    fun les_formules_ne_sont_pas_encore_la() {
+    fun le_site_mene_aux_formules() {
         poserLeSite(siteLu)
         val lien = EtiquettesAdmin.lien(EntreeDAdministration.FORMULES)
         amener(EtiquettesAdmin.SITE, lien)
-        regle.onNodeWithTag(lien)
-            .assertHasNoClickAction()
-            .assertTextContains("[[admin.nav.notYet]]")
+        regle.onNodeWithTag(lien).performClick()
+        assertEquals(listOf("entree FORMULES"), appels)
     }
 }
