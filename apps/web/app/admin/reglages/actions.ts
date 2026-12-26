@@ -2,7 +2,7 @@
 
 import { redirect } from 'next/navigation';
 import type { Json } from '@over-learn/db';
-import { dbErrorKey } from '@/lib/errors';
+import { writeErrorKey } from '@/lib/errors';
 import { listSettings, type SettingKind } from '@/lib/pilotage';
 import { requireStaff } from '@/lib/staff';
 
@@ -62,8 +62,10 @@ export async function updateSettingAction(formData: FormData): Promise<void> {
   const value = toJson(setting.editor.kind, formData, key);
   if (value === null) redirect(`${PAGE}?e=error.generic`);
 
-  const { error } = await client.from('app_settings').update({ value }).eq('key', key);
-  if (error) redirect(`${PAGE}?e=${dbErrorKey(error)}`);
+  const refusal = writeErrorKey(
+    await client.from('app_settings').update({ value }).eq('key', key).select('key'),
+  );
+  if (refusal) redirect(`${PAGE}?e=${refusal}`);
 
   redirect(`${PAGE}?ok=admin.saved`);
 }

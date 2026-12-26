@@ -17,11 +17,10 @@ import {
   themeLabel,
 } from '@/lib/admin';
 import { textFormLabels } from '@/lib/admin-labels';
-import { getActiveSubjects } from '@/lib/content';
 import { noticeFrom } from '@/lib/form-state';
 import { getPage } from '@/lib/i18n';
 import { toLocalInput } from '@/lib/publish-at';
-import { getStaffLevels } from '@/lib/reference';
+import { getStaffLevels, getStaffSubjects, subjectChoices } from '@/lib/reference';
 import { listMedia, mediaAlt } from '@/lib/media';
 import { requireStaff } from '@/lib/staff';
 
@@ -65,7 +64,7 @@ export default async function EditTextPage({
     getWorkflowSettings(client),
     listAdminThemes(client),
     listMedia(client),
-    getActiveSubjects(client, locale),
+    getStaffSubjects(client, locale),
     getStaffLevels(client, locale, t),
   ]);
 
@@ -140,7 +139,7 @@ export default async function EditTextPage({
           levels={levels}
           media={media.map((item) => ({ value: item.id, label: mediaAlt(item, locale) }))}
           mode="update"
-          subjects={subjects.map((subject) => ({ value: subject.code, label: subject.label }))}
+          subjects={subjectChoices(subjects, text.subjectCode)}
           themes={themes.map((theme) => ({ value: theme.slug, label: themeLabel(theme, locale) }))}
         />
       </Card>

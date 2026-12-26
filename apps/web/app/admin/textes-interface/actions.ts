@@ -1,7 +1,7 @@
 'use server';
 
 import { redirect } from 'next/navigation';
-import { dbErrorKey } from '@/lib/errors';
+import { writeErrorKey } from '@/lib/errors';
 import { requireStaff } from '@/lib/staff';
 
 /**
@@ -42,11 +42,13 @@ export async function updateUiStringAction(formData: FormData): Promise<void> {
 
   // `upsert` et non `update` : traduire une clé qui n'existe pas encore dans
   // cette langue est le cas le plus courant de cet écran.
-  const { error } = await client
-    .from('ui_strings')
-    .upsert({ key, lang, value }, { onConflict: 'key,lang' });
-
-  if (error) redirect(`${target}&e=${dbErrorKey(error)}`);
+  const refusal = writeErrorKey(
+    await client
+      .from('ui_strings')
+      .upsert({ key, lang, value }, { onConflict: 'key,lang' })
+      .select('key'),
+  );
+  if (refusal) redirect(`${target}&e=${refusal}`);
 
   redirect(`${target}&ok=admin.saved`);
 }

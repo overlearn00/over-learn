@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { ExerciseForm } from '@/components/exercise-form';
 import { AdminShell } from '@/components/admin-shell';
 import { Card } from '@/components/ui';
-import { listAdminTexts, textTitle } from '@/lib/admin';
+import { choiceFields, listAdminTexts, textTitle } from '@/lib/admin';
 import { exerciseFormLabels } from '@/lib/admin-labels';
 import { getActiveSubjects } from '@/lib/content';
 import { noticeFrom } from '@/lib/form-state';
@@ -56,6 +56,7 @@ export default async function NewExercisePage({
             levelCode: levels[0]?.value ?? '',
             textId: null,
             body: null,
+            choices: choiceFields(null, 'fr'),
             publishAt: '',
           }}
           labels={exerciseFormLabels(t, state.timezone)}

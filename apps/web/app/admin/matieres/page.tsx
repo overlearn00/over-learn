@@ -1,8 +1,10 @@
 import Link from 'next/link';
 import { AdminShell } from '@/components/admin-shell';
 import { DataTable, EmptyRow, Pill, RowActions, RowHead } from '@/components/admin-table';
-import { Card, Checkbox, Field, FormStatus, Submit } from '@/components/ui';
-import { updateSubjectAction } from '@/app/admin/matieres/actions';
+import { SubjectForm } from '@/components/subject-form';
+import { Card, FormStatus } from '@/components/ui';
+import { subjectFormLabels } from '@/lib/admin-labels';
+import { noticeFrom } from '@/lib/form-state';
 import { getPage } from '@/lib/i18n';
 import { requireStaff } from '@/lib/staff';
 
@@ -72,7 +74,8 @@ export default async function AdminSubjectsPage({
         </div>
       </header>
 
-      <FormStatus errorKey={e} successKey={ok} t={t} />
+      {/* Formulaire ouvert, c'est LUI qui porte la seule zone `aria-live`. */}
+      {editing ? null : <FormStatus errorKey={e} successKey={ok} t={t} />}
 
       <DataTable caption={t('admin.table.rows', { count: subjects.length })} columns={columns}>
         {subjects.length === 0 ? (
@@ -107,33 +110,18 @@ export default async function AdminSubjectsPage({
           <h2>{lineFor(editing.label)}</h2>
           <p className="ol-hint">{editing.code}</p>
 
-          <form action={updateSubjectAction} className="ol-stack ol-stack--tight">
-            <input name="code" type="hidden" value={editing.code} />
-            <Field
-              defaultValue={lineFor(editing.label)}
-              label={t('admin.subject.label')}
-              name="label"
-            />
-            <Field
-              defaultValue={lineFor(editing.short_label)}
-              hint={t('admin.subject.shortLabel.hint')}
-              label={t('admin.subject.shortLabel')}
-              name="short_label"
-              required={false}
-            />
-            <Field
-              defaultValue={String(editing.sort_order)}
-              inputMode="numeric"
-              label={t('admin.subject.order')}
-              name="sort_order"
-            />
-            <Checkbox
-              defaultChecked={editing.is_active}
-              label={t('admin.subject.active')}
-              name="is_active"
-            />
-            <Submit label={t('common.save')} />
-          </form>
+          <SubjectForm
+            key={editing.code}
+            labels={subjectFormLabels(t)}
+            notice={noticeFrom(t, e, ok)}
+            stored={{
+              code: editing.code,
+              label: lineFor(editing.label),
+              shortLabel: lineFor(editing.short_label),
+              sortOrder: editing.sort_order,
+              isActive: editing.is_active,
+            }}
+          />
 
           <nav className="ol-row">
             <Link href={PAGE}>{t('common.back')}</Link>

@@ -6,7 +6,9 @@ import { AdminShell } from '@/components/admin-shell';
 import { Card } from '@/components/ui';
 import {
   allowedTransitions,
+  choiceFields,
   EDIT_LANGS,
+  getAdminText,
   getExercise,
   getExerciseAnswer,
   deleteBlocker,
@@ -19,11 +21,10 @@ import {
   textTitle,
 } from '@/lib/admin';
 import { exerciseFormLabels } from '@/lib/admin-labels';
-import { getActiveSubjects } from '@/lib/content';
 import { noticeFrom } from '@/lib/form-state';
 import { getPage } from '@/lib/i18n';
 import { toLocalInput } from '@/lib/publish-at';
-import { getStaffLevels } from '@/lib/reference';
+import { getStaffLevels, getStaffSubjects, subjectChoices } from '@/lib/reference';
 import { requireStaff } from '@/lib/staff';
 
 /**
@@ -69,10 +70,16 @@ export default async function EditExercisePage({
       deleteBlocker(client, 'exercise', id),
       exerciseIsUntouched(client, id),
       getWorkflowSettings(client),
-      getActiveSubjects(client, locale),
+      getStaffSubjects(client, locale),
       getStaffLevels(client, locale, t),
       listAdminTexts(client, {}),
     ]);
+
+  // La liste des textes s'arrête à deux cents : le texte lié peut ne pas y être.
+  const linked =
+    exercise.textId && !texts.some((text) => text.id === exercise.textId)
+      ? await getAdminText(client, exercise.textId)
+      : null;
 
   const body = readExerciseBody(exercise.content, lang);
   const here = `/admin/exercices/${id}`;
@@ -135,6 +142,7 @@ export default async function EditExercisePage({
             levelCode: exercise.levelCode,
             textId: exercise.textId,
             body,
+            choices: choiceFields(exercise.content, lang),
             publishAt: toLocalInput(exercise.publishAt, state.timezone),
           }}
           labels={exerciseFormLabels(t, state.timezone)}
@@ -142,8 +150,11 @@ export default async function EditExercisePage({
           lang={lang}
           levels={levels}
           mode="update"
-          subjects={subjects.map((subject) => ({ value: subject.code, label: subject.label }))}
-          texts={texts.map((text) => ({ value: text.id, label: textTitle(text, locale) }))}
+          subjects={subjectChoices(subjects, exercise.subjectCode)}
+          texts={[...texts, ...(linked ? [linked] : [])].map((text) => ({
+            value: text.id,
+            label: textTitle(text, locale),
+          }))}
         />
       </Card>
 

@@ -7,7 +7,7 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { correctAfterCompaction, readExerciseBody, writeExerciseBody } from './admin';
+import { choiceFields, correctAfterCompaction, readExerciseBody, writeExerciseBody } from './admin';
 
 const TEXTS = { prompt: 'Consigne', explanation: 'Explication' };
 const choices = (content: unknown, lang: 'fr' | 'en') => readExerciseBody(content, lang)?.choices;
@@ -88,4 +88,37 @@ test('une traduction entièrement vidée est retirée', () => {
     labels: ['', '', '', ''],
   });
   assert.deepEqual(content, { fr: BILINGUAL.fr });
+});
+
+/** Six propositions, le plafond de la base. */
+const SIX = ['Un', 'Deux', 'Trois', 'Quatre', 'Cinq', 'Six'];
+
+test('un exercice à six propositions les montre et les garde toutes', () => {
+  const stored = writeExerciseBody(null, 'fr', { ...TEXTS, labels: SIX });
+  assert.deepEqual(
+    choices(stored, 'fr')?.map((choice) => choice.id),
+    ['a', 'b', 'c', 'd', 'e', 'f'],
+  );
+  assert.deepEqual(choiceFields(stored, 'fr'), SIX);
+  assert.equal(answered(SIX, 'f'), 'Six');
+
+  // Enregistrer sans rien changer rend exactement le même contenu.
+  const labels = choiceFields(stored, 'fr');
+  assert.deepEqual(writeExerciseBody(stored, 'fr', { ...TEXTS, labels }), stored);
+});
+
+test('le formulaire montre quatre champs au moins, et autant que l’exercice en a', () => {
+  assert.deepEqual(choiceFields(null, 'fr'), ['', '', '', '']);
+  assert.deepEqual(choiceFields(BILINGUAL, 'fr'), ['Un', 'Deux', 'Trois', '']);
+  const five = writeExerciseBody(null, 'fr', { ...TEXTS, labels: SIX.slice(0, 5) });
+  assert.equal(choiceFields(five, 'fr').length, 5);
+});
+
+test('une traduction offre les propositions du français, retrouvées par identifiant', () => {
+  const shuffled = {
+    ...BILINGUAL,
+    en: { ...BILINGUAL.en, choices: [...BILINGUAL.en.choices].reverse() },
+  };
+  assert.deepEqual(choiceFields(shuffled, 'en'), ['One', 'Two', 'Three']);
+  assert.deepEqual(choiceFields({ fr: BILINGUAL.fr }, 'en'), ['', '', '']);
 });

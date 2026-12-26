@@ -1,11 +1,14 @@
 import Link from 'next/link';
-import { deleteFaqItemAction, moveFaqItemAction, saveFaqItemAction } from '@/app/admin/faq/actions';
+import { moveFaqItemAction } from '@/app/admin/faq/actions';
 import { DeleteAction, StatusActions } from '@/components/admin-nav';
 import { AdminShell } from '@/components/admin-shell';
 import { DataTable, EmptyRow, RowActions, RowHead, StatusPill } from '@/components/admin-table';
-import { Card, Field, FormStatus, Submit, TextArea } from '@/components/ui';
+import { FaqForm } from '@/components/faq-form';
+import { Card, FormStatus, Submit } from '@/components/ui';
 import { allowedTransitions, deleteBlocker, getWorkflowSettings } from '@/lib/admin';
+import { faqFormLabels } from '@/lib/admin-labels';
 import { listFaqItems, type FaqItem } from '@/lib/faq';
+import { noticeFrom } from '@/lib/form-state';
 import { getPage } from '@/lib/i18n';
 import { requireStaff } from '@/lib/staff';
 
@@ -63,7 +66,7 @@ export default async function AdminFaqPage({
   const editing: FaqItem | null = modifier
     ? (items.find((item) => item.id === modifier) ?? null)
     : null;
-  const creating = nouvelle === '1';
+  const creating = !editing && nouvelle === '1';
   const published = items.filter((item) => item.status === 'published').length;
 
   const columns = [
@@ -94,7 +97,8 @@ export default async function AdminFaqPage({
         </Link>
       </header>
 
-      <FormStatus errorKey={e} successKey={ok} t={t} />
+      {/* Formulaire ouvert, c'est LUI qui porte la seule zone `aria-live`. */}
+      {editing || creating ? null : <FormStatus errorKey={e} successKey={ok} t={t} />}
 
       <p className="ol-muted">{t('admin.site.faq.count', { count: published })}</p>
 
@@ -162,44 +166,34 @@ export default async function AdminFaqPage({
           <h2>{creating ? t('admin.faq.new') : t('admin.action.edit')}</h2>
           <p className="ol-hint">{t('admin.faq.lang.hint')}</p>
 
-          <form action={saveFaqItemAction} className="ol-stack ol-stack--tight">
-            <input name="id" type="hidden" value={editing?.id ?? ''} />
-
-            <Field
-              defaultValue={editing?.question.fr ?? ''}
-              label={`${t('admin.faq.question')} · ${t('admin.lang.fr')}`}
-              name="question_fr"
-            />
-            <TextArea
-              defaultValue={editing?.answer.fr ?? ''}
-              label={`${t('admin.faq.answer')} · ${t('admin.lang.fr')}`}
-              name="answer_fr"
-              rows={4}
-            />
-            <Field
-              defaultValue={editing?.question.en ?? ''}
-              label={`${t('admin.faq.question')} · ${t('admin.lang.en')}`}
-              name="question_en"
-              required={false}
-            />
-            <TextArea
-              defaultValue={editing?.answer.en ?? ''}
-              label={`${t('admin.faq.answer')} · ${t('admin.lang.en')}`}
-              name="answer_en"
-              required={false}
-              rows={4}
-            />
-
-            <Submit label={t('common.save')} variant="primary" />
-          </form>
+          <FaqForm
+            key={editing?.id ?? 'nouvelle'}
+            labels={faqFormLabels(t)}
+            notice={noticeFrom(t, e, ok)}
+            {...(editing
+              ? {
+                  stored: {
+                    id: editing.id,
+                    question: editing.question,
+                    answer: editing.answer,
+                  },
+                }
+              : {})}
+          />
 
           {editing ? (
             <>
               <p className="ol-alert ol-alert--error">{t('admin.faq.delete.warning')}</p>
-              <form action={deleteFaqItemAction}>
-                <input name="id" type="hidden" value={editing.id} />
-                <Submit label={t('admin.faq.delete')} variant="danger" />
-              </form>
+              {/* Le même geste que dans la liste, avec la même vérification :
+                  une question déjà publiée ne se supprime pas d'ici non plus. */}
+              <DeleteAction
+                blocker={removable.get(editing.id) ?? null}
+                entity="faq_item"
+                id={editing.id}
+                next={PAGE}
+                reasonId="suppression-bloquee"
+                t={t}
+              />
             </>
           ) : null}
 

@@ -260,11 +260,15 @@ export function describeBadgeRule(
     });
   }
 
-  if (parsed.without_hints === true) {
-    return t('badge.rule.correctNoHints', { count: Number(parsed.count ?? 0) });
-  }
+  const sentence = t(
+    parsed.without_hints === true ? 'badge.rule.correctNoHints' : 'badge.rule.correct',
+    { count: Number(parsed.count ?? 0) },
+  );
 
-  return t('badge.rule.correct', { count: Number(parsed.count ?? 0) });
+  // La phrase ne dit pas la matière, alors qu'elle change ce qu'il faut faire
+  // pour gagner le badge. Elle est donc nommée à côté.
+  const subject = String(parsed.subject_code ?? '');
+  return subject.length > 0 ? `${sentence} · ${subjectLabel(subject)}` : sentence;
 }
 
 // ----------------------------------------------------------- pièces d'avatar

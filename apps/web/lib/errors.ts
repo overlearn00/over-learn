@@ -116,6 +116,26 @@ export function dbErrorKey(error: Pick<PostgrestError, 'code' | 'message'> | nul
   return 'error.generic';
 }
 
+/**
+ * LA PREUVE QU'UNE ÉCRITURE A EU LIEU, ou la clé du refus.
+ *
+ * Sur un `update` ou un `delete`, la RLS refuse en SILENCE : la ligne est
+ * écartée, `error` est nul, et l'écran annonçait « Enregistré » pour zéro ligne
+ * touchée. On demande donc l'identifiant de la ligne en retour — l'identifiant,
+ * jamais `*`, que les privilèges de colonne d'`exercises` refuseraient :
+ *
+ *   const refusal = writeErrorKey(
+ *     await client.from('themes').update(row).eq('slug', slug).select('slug'),
+ *   );
+ */
+export function writeErrorKey(result: {
+  data: readonly unknown[] | null;
+  error: Pick<PostgrestError, 'code' | 'message'> | null;
+}): string | null {
+  if (result.error) return dbErrorKey(result.error);
+  return result.data && result.data.length > 0 ? null : 'error.forbidden';
+}
+
 export function authErrorKey(error: AuthError | null): string {
   if (!error) return 'error.generic';
   const code = error.code ?? '';

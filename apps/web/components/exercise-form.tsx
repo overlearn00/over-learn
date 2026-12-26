@@ -5,7 +5,7 @@ import { createExerciseAction, updateExerciseAction } from '@/app/admin/exercice
 import { EditorPreview, type PreviewField, type PreviewLabels } from '@/components/editor-preview';
 import { ActionStatus, Field, SelectField, Submit, TextArea } from '@/components/ui';
 import { EMPTY_FORM_STATE, type Notice } from '@/lib/form-state';
-import { CHOICE_IDS, MAX_CHOICES, type ExerciseBody, type ExerciseType } from '@/lib/admin';
+import { CHOICE_IDS, type ExerciseBody, type ExerciseType } from '@/lib/admin';
 
 /**
  * Formulaire d'exercice, partagé par la création et la modification.
@@ -15,7 +15,7 @@ import { CHOICE_IDS, MAX_CHOICES, type ExerciseBody, type ExerciseType } from '@
  * plus souvent, n'existe pas encore — et rendrait invisible la seule règle qui
  * compte : le français est obligatoire, le reste est un bonus.
  *
- * Les identifiants de proposition (`a`, `b`, `c`, `d`) ne sont jamais
+ * Les identifiants de proposition (`a` à `f`) ne sont jamais
  * modifiables : ils relient la bonne réponse enregistrée aux étiquettes de
  * toutes les langues. Les laisser changer casserait l'exercice en silence.
  *
@@ -78,6 +78,8 @@ export function ExerciseForm({
     levelCode: string;
     textId: string | null;
     body: ExerciseBody | null;
+    /** Un champ par proposition, dans la langue éditée (voir `choiceFields`). */
+    choices: string[];
     /** Déjà écrite dans le fuseau du compte, prête pour le champ. */
     publishAt: string;
   };
@@ -123,7 +125,7 @@ export function ExerciseForm({
 
   const choiceOptions = [
     ...(answerUnknown ? [{ value: '', label: labels.textNone }] : []),
-    ...Array.from({ length: MAX_CHOICES }, (_, index) => ({
+    ...defaults.choices.map((_, index) => ({
       value: CHOICE_IDS[index] ?? String(index),
       label: labels.choices[index] ?? String(index + 1),
     })),
@@ -137,6 +139,8 @@ export function ExerciseForm({
     { name: 'choice_1', as: 'choice' },
     { name: 'choice_2', as: 'choice' },
     { name: 'choice_3', as: 'choice' },
+    { name: 'choice_4', as: 'choice' },
+    { name: 'choice_5', as: 'choice' },
   ];
 
   const formId = 'exercice';
@@ -221,9 +225,9 @@ export function ExerciseForm({
           rows={3}
         />
 
-        {Array.from({ length: MAX_CHOICES }, (_, index) => (
+        {defaults.choices.map((stored, index) => (
           <Field
-            defaultValue={value(`choice_${index}`, body?.choices[index]?.label ?? '')}
+            defaultValue={value(`choice_${index}`, stored)}
             key={`choice-${index}-${revision}`}
             label={labels.choices[index] ?? String(index + 1)}
             name={`choice_${index}`}

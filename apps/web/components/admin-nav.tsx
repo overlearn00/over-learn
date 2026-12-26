@@ -147,6 +147,7 @@ export function DeleteAction({
   next,
   blocker,
   t,
+  reasonId = `${entity}-${id}-undeletable`,
 }: {
   entity: 'exercise' | 'text' | 'lesson' | 'faq_item' | 'plan';
   id: string;
@@ -154,9 +155,9 @@ export function DeleteAction({
   next: string;
   blocker: string | null;
   t: Translator;
+  /** À donner quand le même élément a deux boutons sur la page. */
+  reasonId?: string;
 }) {
-  const reasonId = `${entity}-${id}-undeletable`;
-
   return (
     <div className="ol-row">
       <form action={deleteContentAction}>

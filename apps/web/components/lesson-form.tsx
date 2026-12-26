@@ -184,6 +184,7 @@ export function LessonForm({
               <div className="ol-stack ol-stack--tight" key={number}>
                 <Field
                   defaultValue={value(`section_heading_${number}`, section?.heading ?? '')}
+                  error={state.errors[`section_heading_${number}`]}
                   key={`sh-${number}-${revision}`}
                   label={labels.sectionHeadings[index] ?? String(number)}
                   name={`section_heading_${number}`}
@@ -191,6 +192,7 @@ export function LessonForm({
                 />
                 <TextArea
                   defaultValue={value(`section_body_${number}`, section?.body ?? '')}
+                  error={state.errors[`section_body_${number}`]}
                   key={`sb-${number}-${revision}`}
                   label={labels.sectionBodies[index] ?? String(number)}
                   name={`section_body_${number}`}
