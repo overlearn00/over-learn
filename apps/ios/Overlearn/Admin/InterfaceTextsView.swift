@@ -53,14 +53,16 @@ struct InterfaceTextsView: View {
     }
 
     private var search: some View {
-        VStack(alignment: .leading, spacing: OverLearnSpace.stackXs) {
-            TokenField(
-                titleKey: "admin.strings.search", text: $typed, translator: translator,
-                scheme: scheme, identifier: "champ-recherche"
-            )
-            .submitLabel(.search)
-            .onSubmit { submit() }
-            note("admin.strings.search.hint")
+        VStack(alignment: .leading, spacing: OverLearnSpace.stackSm) {
+            VStack(alignment: .leading, spacing: OverLearnSpace.stackXs) {
+                TokenField(
+                    titleKey: "admin.strings.search", text: $typed, translator: translator,
+                    scheme: scheme, identifier: "champ-recherche"
+                )
+                .submitLabel(.search)
+                .onSubmit { submit() }
+                note("admin.strings.search.hint")
+            }
             Button { submit() } label: { Text(translator("admin.filter.submit")) }
                 .buttonStyle(SecondaryButtonStyle(scheme: scheme))
                 .accessibilityIdentifier("bouton-chercher")
@@ -183,7 +185,7 @@ struct InterfaceTextView: View {
     }
 
     @ViewBuilder private var fields: some View {
-        if let french = editor.french {
+        if let french = editor.reference {
             TokenCard(scheme: scheme) {
                 AdminColumn(
                     title: translator(EditLanguage.fr.labelKey), value: french.value,
