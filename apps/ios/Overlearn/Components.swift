@@ -404,7 +404,7 @@ struct StatusMessage: View {
                     .accessibilityIdentifier("bouton-reessayer")
                 }
             }
-            .padding(.vertical, OverLearnSpace.stackXs)
+            .padding(.vertical, OverLearnSpace.stackSm)
             .padding(.horizontal, OverLearnSpace.inlineMd)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(
