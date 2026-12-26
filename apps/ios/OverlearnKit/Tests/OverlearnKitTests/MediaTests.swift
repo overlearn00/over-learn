@@ -18,10 +18,11 @@ private func drawing(
         }
     }
     let provider = try #require(CGDataProvider(data: Data(pixels) as CFData))
+    let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
     return try #require(
         CGImage(
             width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32,
-            bytesPerRow: width * 4, space: try #require(CGColorSpace(name: CGColorSpace.sRGB)),
+            bytesPerRow: width * 4, space: space,
             bitmapInfo: CGBitmapInfo(rawValue: alpha.rawValue), provider: provider, decode: nil,
             shouldInterpolate: false, intent: .defaultIntent))
 }
@@ -45,11 +46,11 @@ private func properties(_ bytes: Data) throws -> [CFString: Any] {
 private func isRed(_ bytes: Data, _ x: Int, _ y: Int) throws -> Bool {
     let source = try #require(CGImageSourceCreateWithData(bytes as CFData, nil))
     let image = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
+    let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
     let canvas = try #require(
         CGContext(
             data: nil, width: image.width, height: image.height, bitsPerComponent: 8,
-            bytesPerRow: image.width * 4,
-            space: try #require(CGColorSpace(name: CGColorSpace.sRGB)),
+            bytesPerRow: image.width * 4, space: space,
             bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
     canvas.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
     let pixels = try #require(canvas.data).assumingMemoryBound(to: UInt8.self)
