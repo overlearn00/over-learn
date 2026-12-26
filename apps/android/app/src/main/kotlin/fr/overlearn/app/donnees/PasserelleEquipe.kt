@@ -11,18 +11,20 @@ import fr.overlearn.core.admin.RequeteDeListe
 import fr.overlearn.core.admin.StatutDeContenu
 import fr.overlearn.core.api.ErrorKeys
 import io.github.jan.supabase.SupabaseClient
+import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Columns
 import io.github.jan.supabase.postgrest.query.Count
 import io.github.jan.supabase.postgrest.query.Order
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
 /**
- * LA PASSERELLE DE L'ADMINISTRATION : QUATRE GESTES, ET RIEN DE PLUS (ADR 0092).
+ * LA PASSERELLE DE L'ADMINISTRATION : CINQ GESTES, ET RIEN DE PLUS (ADR 0092).
  *
  * Elle rend le JSON de PostgREST, et les lectures typées sont des extensions (en
  * bas de ce fichier pour le lot A1). Un lot suivant ajoute donc ses lectures dans
@@ -45,6 +47,12 @@ public interface PasserelleEquipe {
     public suspend fun compter(entite: EntiteDeContenu, statut: StatutDeContenu): Int
 
     public suspend fun modifier(table: String, valeurs: JsonObject, colonne: String, id: String)
+
+    /**
+     * Crée une ligne et rend son `id`. L'auteur (`created_by`) est posé ici, à
+     * partir de la session : aucun écran n'a à connaître cet identifiant.
+     */
+    public suspend fun creer(table: String, valeurs: JsonObject): String
 }
 
 public class PasserelleEquipeSupabase(private val client: SupabaseClient) : PasserelleEquipe {
@@ -94,6 +102,24 @@ public class PasserelleEquipeSupabase(private val client: SupabaseClient) : Pass
             client.from(table).update(valeurs) { filter { eq(colonne, id) } }
         }
     }
+
+    override suspend fun creer(table: String, valeurs: JsonObject): String {
+        val auteur = client.auth.currentUserOrNull()?.id
+            ?: throw RefusDuServeur(ErrorKeys.GENERIC, "création $table → aucune session")
+        // Seul l'identifiant revient : redemander la ligne entière d'un exercice
+        // serait refusé, la bonne réponse n'étant lisible par aucun client.
+        val donnees = executerOuRefuser("création $table") {
+            client.from(table)
+                .insert(JsonObject(valeurs + ("created_by" to JsonPrimitive(auteur)))) {
+                    select(Columns.list("id"))
+                }.data
+        }
+        return decoder<List<LigneCreee>>(donnees).firstOrNull()?.id
+            ?: throw RefusDuServeur(ErrorKeys.GENERIC, "création $table → sans identifiant")
+    }
+
+    @Serializable
+    private data class LigneCreee(val id: String)
 }
 
 // --------------------------------------------------------- les lectures typées
@@ -108,7 +134,7 @@ public inline fun <reified T> decoder(donnees: String): T = try {
     throw RefusDuServeur(ErrorKeys.GENERIC, "réponse illisible")
 }
 
-private fun parametres(vararg paires: Pair<String, String>): JsonObject =
+internal fun parametres(vararg paires: Pair<String, String>): JsonObject =
     JsonObject(paires.associate { (cle, valeur) -> cle to JsonPrimitive(valeur) })
 
 // ------------------------------------------------------- tableau de bord (A1)

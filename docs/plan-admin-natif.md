@@ -98,7 +98,7 @@ déjà posées. À trancher par Ibrahima avant A5 ; rien d'autre n'en dépend.
 | Lot | Web | iPhone                               | Android                              |
 | --- | --- | ------------------------------------ | ------------------------------------ |
 | A1  | oui | écrit, pas encore vu sur un appareil | écrit, pas encore vu sur un appareil |
-| A2  | oui | écrit, pas encore vu sur un appareil | à faire                              |
+| A2  | oui | écrit, pas encore vu sur un appareil | écrit, pas encore vu sur un appareil |
 | A3  | oui | à faire                              | à faire                              |
 | A4  | oui | à faire                              | à faire                              |
 | A5  | oui | à faire                              | à faire                              |
@@ -128,32 +128,33 @@ encore dans l'application » et deviendront des boutons avec eux.
 tutorat n'a pas droit au tableau de bord. Dans le lot A1, ces deux rôles arrivent
 sur « Sécurité ».
 
-### A2, ligne par ligne
+### A2 sur iPhone, ligne par ligne
 
 Ajouté par le lot A2, le 2026-12-26. Même sens de « oui » que ci-dessus.
 
-| Ce que fait le web                                             | iPhone         | Android |
-| -------------------------------------------------------------- | -------------- | ------- |
-| trois listes : mêmes colonnes, ordre, plafond de 200, compte   | oui            | à faire |
-| filtres par statut, matière et niveau, niveau fermé annoncé    | oui            | à faire |
-| liste vide, plafond atteint                                    | oui            | à faire |
-| changer le statut depuis la liste                              | oui            | à faire |
-| créer un exercice, un texte, une leçon                         | oui            | à faire |
-| type d'un exercice modifiable tant qu'il n'a pas servi         | oui            | à faire |
-| identifiant d'un texte modifiable tant qu'il est en brouillon  | oui            | à faire |
-| texte rattaché, propositions, bonne réponse, explication       | oui            | à faire |
-| leçon : 20 sections au plus, nature de chacune                 | oui            | à faire |
-| éditer langue par langue, langue vide signalée                 | oui            | à faire |
-| saisie gardée après un refus, mêmes phrases                    | oui            | à faire |
-| date de mise en ligne, dans le fuseau du compte                | oui            | à faire |
-| motif de non-publication et de non-suppression, lus en base    | oui            | à faire |
-| supprimer, avec confirmation                                   | oui            | à faire |
-| historique : date, auteur, début du texte, restauration        | oui            | à faire |
-| aperçu de ce qui est saisi                                     | vrais écrans   | à faire |
-| choisir l'image d'un texte                                     | oui            | à faire |
-| ajouter une image (lot A4)                                     | « pas encore » | à faire |
-| exporter (lot A4)                                              | « pas encore » | à faire |
-| raccourcis « Commencer » vers un exercice, un texte, une leçon | oui            | à faire |
+| Ce que fait le web                                             | iPhone         |
+| -------------------------------------------------------------- | -------------- |
+| trois listes : mêmes colonnes, ordre, plafond de 200, compte   | oui            |
+| filtres par statut, matière et niveau, niveau fermé annoncé    | oui            |
+| liste vide, plafond atteint                                    | oui            |
+| changer le statut depuis la liste                              | oui            |
+| créer un exercice, un texte, une leçon                         | oui            |
+| type d'un exercice modifiable tant qu'il n'a pas servi         | oui            |
+| identifiant d'un texte modifiable tant qu'il est en brouillon  | oui            |
+| texte rattaché, propositions, bonne réponse, explication       | oui            |
+| leçon : 20 sections au plus, nature de chacune                 | oui            |
+| éditer langue par langue, langue vide signalée                 | oui            |
+| saisie gardée après un refus, mêmes phrases                    | oui            |
+| date de mise en ligne, dans le fuseau du compte                | oui            |
+| motif de non-publication et de non-suppression, lus en base    | oui            |
+| supprimer, avec confirmation                                   | oui            |
+| historique : date, auteur, début du texte, restauration        | oui            |
+| aperçu de ce qui est saisi                                     | vrais écrans   |
+| choisir l'image d'un texte                                     | oui            |
+| ajouter une image (lot A4)                                     | « pas encore » |
+| exporter (lot A4)                                              | « pas encore » |
+| tableau de bord : un nombre ouvre sa liste filtrée             | oui            |
+| raccourcis « Commencer » vers un exercice, un texte, une leçon | oui            |
 
 **Ce qui change de forme sur iPhone.** Une carte par contenu au lieu d'une ligne de
 tableau, avec l'historique et les statuts derrière un bouton « Actions ». Les filtres
@@ -162,18 +163,15 @@ sans rien enregistrer.
 
 **Où l'iPhone s'écarte du web, et pourquoi.**
 
-- **Une proposition vide au milieu.** Le web désignait la bonne réponse par son rang sans
-  renuméroter les propositions : la base refusait, ou enregistrait une mauvaise réponse.
-  L'iPhone renumérote. La PR 134 corrige le web, avec les deux points suivants sur
-  l'anglais vidé et le type.
 - **Une traduction suit sa proposition.** Retirer une proposition française retire aussi
   sa traduction. Sur le web, la base refuse dès que les deux langues n'ont plus les
   mêmes propositions.
-- **L'anglais d'un exercice peut être vidé.** Le web envoie une langue vide, que le schéma
-  refuse. L'iPhone la retire.
-- **Le type modifié est enregistré.** Le web affiche le champ sur un exercice qui n'a pas
-  servi, mais n'envoie pas la valeur.
+- **Une valeur absente d'une liste reste choisie**, comme sur Android.
 - **L'historique d'une leçon montre son résumé.** Le web n'affiche que le titre.
+
+Trois défauts du web trouvés en portant ce lot y sont corrigés par la PR 134 : la bonne
+réponse décalée par une proposition vide, l'anglais impossible à vider, le type jamais
+enregistré.
 
 **Une règle qui n'existe que dans Next.js**, à descendre en base si elle compte :
 l'identifiant d'un texte figé après le brouillon. L'iPhone cache le champ comme le web,
@@ -184,3 +182,49 @@ la liste ne la perd pas. Le web, lui, la perd sans prévenir.
 
 **Défaut commun aux deux**, laissé tel quel : une section à moitié remplie n'est pas
 enregistrée et rien ne le dit.
+
+### A2 sur Android, ligne par ligne
+
+Ajouté par le lot A2, le 2026-12-26. « Oui » a le même sens qu'au lot A1 : écrit et
+compilé, pas vu sur un appareil.
+
+| Ce que fait le web                                                                   | Android                                       |
+| ------------------------------------------------------------------------------------ | --------------------------------------------- |
+| listes : colonnes, ordre, plafond de 200, nombre de lignes, vide                     | oui, une carte par ligne                      |
+| filtres de statut, de matière et de niveau                                           | oui, appliqués au choix                       |
+| depuis une ligne : modifier, historique, changer de statut                           | oui                                           |
+| tableau de bord : un nombre ouvre sa liste filtrée, un raccourci ouvre la création   | oui                                           |
+| créer un exercice, un texte, une leçon                                               | oui                                           |
+| les modifier, mêmes champs, mêmes contrôles, mêmes messages                          | oui                                           |
+| type d'exercice, seulement tant qu'il n'a servi à personne                           | oui, et il s'enregistre (voir plus bas)       |
+| identifiant d'adresse, seulement en brouillon                                        | oui                                           |
+| garder la saisie après un refus                                                      | oui, et d'une langue ou d'un écran à l'autre  |
+| propositions : un trou au milieu, la bonne réponse suit                              | oui, traductions comprises (voir plus bas)    |
+| sections d'une leçon, vingt au plus, incomplètes retirées                            | oui                                           |
+| édition par langue, avis de langue vide, langue vidée retirée                        | oui                                           |
+| date de mise en ligne dans le fuseau du compte                                       | oui, calendrier puis heure                    |
+| bonne réponse lue par `staff_exercise_answer`                                        | oui                                           |
+| transitions, motif avant de publier, suppression confirmée ou refusée avec sa raison | oui                                           |
+| historique et restauration                                                           | oui                                           |
+| aperçu, avec le confort de lecture                                                   | oui, par les écrans de l'enfant               |
+| choisir une image de la bibliothèque                                                 | oui, par sa description, sans vignette        |
+| envoyer une image, exporter                                                          | « Pas encore dans l'application », jusqu'à A4 |
+
+**Où l'application ne fait pas comme le site**, et c'est voulu :
+
+- **Une proposition vide au milieu ne déplace pas la bonne réponse.** Le site
+  recalcule la bonne réponse comme si les propositions s'étaient tassées, mais
+  enregistre leurs anciens identifiants. Propositions 1, 3 et 4 remplies, la 4
+  cochée : il enregistre la 3 comme bonne réponse. L'application tasse les deux.
+- **Une proposition retirée en français l'est aussi dans les traductions**, qui
+  gardent chacune leur phrase. Sur le site, la base refuse alors
+  l'enregistrement.
+- **Le type choisi s'enregistre.** Sur le site, la liste s'affiche à la modification
+  mais `updateExerciseAction` n'écrit pas sa valeur.
+- **Une valeur absente d'une liste reste choisie** (matière fermée depuis, texte
+  au-delà des deux cents). Le site affiche la première et l'enregistre.
+- **Un motif qui n'a pas pu être lu est une erreur**, avec « Réessayer ». Le site
+  affiche « Prêt à publier ».
+
+Ajouter en français une proposition à un exercice déjà traduit reste refusé par la
+base, sur les deux : elle exige les mêmes propositions dans toutes les langues.

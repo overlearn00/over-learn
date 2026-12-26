@@ -72,13 +72,28 @@ export function readExerciseBody(content: unknown, lang: EditLang): ExerciseBody
   };
 }
 
+/** Une proposition remplie : le champ d'où elle vient, et ce qu'il contient. */
+function filledChoices(labels: string[]): { slot: number; label: string }[] {
+  return labels
+    .map((label, slot) => ({ slot, label: label.trim() }))
+    .filter((choice) => choice.label.length > 0);
+}
+
 /**
- * Remplace une langue dans le contenu, en laissant les autres intactes.
+ * Remplace une langue dans le contenu.
  *
- * Les identifiants de proposition viennent de la POSITION, jamais du
- * formulaire : si l'anglais renommait `a` en `1`, la bonne réponse
- * enregistrée ne désignerait plus rien et l'exercice deviendrait
- * incorrigeable.
+ * LES IDENTIFIANTS SUIVENT LA POSITION APRÈS TASSEMENT : si la proposition 2
+ * est vide, la 3 devient `b`. `correctAfterCompaction` compte de la même façon.
+ * Quand les deux comptaient différemment, « A, vide, C, D » avec D cochée
+ * enregistrait `c`, donc C : une mauvaise réponse donnée pour bonne.
+ *
+ * LES TRADUCTIONS SUIVENT LEUR PROPOSITION quand le français se tasse. La base
+ * exige les mêmes identifiants dans toutes les langues, mais elle ne peut pas
+ * voir qu'une traduction est restée sous l'identifiant d'une autre phrase.
+ *
+ * Une traduction, elle, ne change pas la structure : elle garde les
+ * identifiants du français. Entièrement vidée, elle est retirée, et le produit
+ * retombe sur le français.
  */
 export function writeExerciseBody(
   content: unknown,
@@ -86,19 +101,54 @@ export function writeExerciseBody(
   body: { prompt: string; explanation: string; labels: string[] },
 ): NonNullable<Json> {
   const existing = (content as Record<string, Json> | null) ?? {};
+  const reference = readExerciseBody(content, 'fr')?.choices ?? [];
+  const prompt = body.prompt.trim();
+  const explanation = body.explanation.trim();
 
-  const choices = body.labels
-    .map((label, index) => ({ id: CHOICE_IDS[index] ?? String(index), label: label.trim() }))
-    .filter((choice) => choice.label.length > 0);
+  if (lang !== 'fr') {
+    const choices = reference.flatMap((choice, slot) => {
+      const label = (body.labels[slot] ?? '').trim();
+      return label.length > 0 ? [{ id: choice.id, label }] : [];
+    });
+    if (prompt.length === 0 && explanation.length === 0 && choices.length === 0) {
+      return Object.fromEntries(Object.entries(existing).filter(([code]) => code !== lang));
+    }
+    return { ...existing, [lang]: { prompt, explanation, choices } };
+  }
+
+  const kept = filledChoices(body.labels).map((choice, rank) => ({
+    ...choice,
+    id: CHOICE_IDS[rank] ?? String(rank),
+  }));
+
+  const translations = Object.fromEntries(
+    Object.entries(existing)
+      .filter(([code]) => code !== 'fr')
+      .map(([code, value]) => {
+        const translated = (value ?? {}) as Record<string, Json>;
+        const old = (translated.choices ?? []) as unknown as ExerciseChoice[];
+        const choices = kept.flatMap(({ slot, id }) => {
+          const label = old.find((choice) => choice.id === reference[slot]?.id)?.label;
+          return label ? [{ id, label }] : [];
+        });
+        return [code, { ...translated, choices }];
+      }),
+  );
 
   return {
-    ...existing,
-    [lang]: {
-      prompt: body.prompt.trim(),
-      explanation: body.explanation.trim(),
-      choices,
-    },
+    ...translations,
+    fr: { prompt, explanation, choices: kept.map(({ id, label }) => ({ id, label })) },
   };
+}
+
+/**
+ * La bonne réponse, recalculée depuis la POSITION cochée. `null` quand elle
+ * désigne un champ vide, ou qu'aucune n'est cochée.
+ */
+export function correctAfterCompaction(labels: string[], correct: string): string | null {
+  const slot = CHOICE_IDS.indexOf(correct as (typeof CHOICE_IDS)[number]);
+  const rank = filledChoices(labels).findIndex((choice) => choice.slot === slot);
+  return CHOICE_IDS[rank] ?? null;
 }
 
 // ------------------------------------------------------------------- exercices

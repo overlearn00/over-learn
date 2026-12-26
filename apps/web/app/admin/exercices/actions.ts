@@ -3,13 +3,13 @@
 import { redirect } from 'next/navigation';
 import type { Json } from '@over-learn/db';
 import {
-  CHOICE_IDS,
+  correctAfterCompaction,
   isEditLang,
   isExerciseType,
   MAX_CHOICES,
-  readExerciseBody,
   writeExerciseBody,
   type EditLang,
+  type ExerciseType,
 } from '@/lib/admin';
 import { dbErrorKey } from '@/lib/errors';
 import { refused, type FormState } from '@/lib/form-state';
@@ -114,20 +114,6 @@ function typedValues(formData: FormData, parsed: Parsed): Record<string, string>
   return values;
 }
 
-/**
- * Les champs vides au milieu sont tolérés à la saisie mais tassés à
- * l'écriture : si la proposition 2 est vide et la 3 remplie, l'identifiant de
- * la 3 devient `b`. C'est pour cela que la bonne réponse est recalculée à
- * partir de la POSITION cochée, et non du caractère.
- */
-function correctAfterCompaction(labels: string[], correct: string): string | null {
-  const chosen = CHOICE_IDS.indexOf(correct as (typeof CHOICE_IDS)[number]);
-  if (chosen < 0 || (labels[chosen] ?? '').length === 0) return null;
-
-  const rank = labels.slice(0, chosen + 1).filter((label) => label.length > 0).length - 1;
-  return CHOICE_IDS[rank] ?? null;
-}
-
 export async function createExerciseAction(
   previous: FormState,
   formData: FormData,
@@ -195,15 +181,15 @@ export async function updateExerciseAction(
   const schedule = publishAtPatch(formData, state.timezone);
   if (schedule === 'invalid') return no('admin.error.publishAt');
 
-  // On ne demande QUE `content`. `correct_choice_id` n'est pas lisible dans la
-  // table — l'audit de la phase 2 a retiré ce privilège de colonne, parce
-  // qu'un enfant connecté pouvait lire la bonne réponse avant de répondre.
+  // Jamais `correct_choice_id` : il n'est pas lisible dans la table — l'audit
+  // de la phase 2 a retiré ce privilège de colonne, parce qu'un enfant connecté
+  // pouvait lire la bonne réponse avant de répondre.
   // Le demander ici ferait échouer toute la requête avec un refus de
   // privilège, et l'écran annoncerait « élément introuvable » sur un exercice
   // qui existe.
   const { data: current } = await client
     .from('exercises')
-    .select('content')
+    .select('content, type')
     .eq('id', id)
     .maybeSingle();
 
@@ -215,28 +201,19 @@ export async function updateExerciseAction(
     return no('admin.error.frRequired');
   }
 
-  // Les identifiants de proposition viennent du français. Une autre langue
-  // traduit des étiquettes, elle ne change pas la structure.
-  const reference = readExerciseBody(current.content, 'fr');
-  const labels =
-    parsed.lang === 'fr'
-      ? parsed.labels
-      : parsed.labels.map((label, index) =>
-          (reference?.choices[index]?.label ?? '').length > 0 ? label : '',
-        );
-
   if (parsed.lang === 'fr' && parsed.filled < 2) return no('admin.error.choices');
 
   const content = writeExerciseBody(current.content, parsed.lang, {
     prompt: parsed.prompt,
     explanation: parsed.explanation,
-    labels,
+    labels: parsed.labels,
   });
 
   // La bonne réponse ne se règle qu'en français : elle désigne une position,
   // pas un mot, et la changer depuis l'anglais serait un piège.
   const patch: {
     content: NonNullable<Json>;
+    type?: ExerciseType;
     correct_choice_id?: string;
     subject_code?: string;
     level_code?: string;
@@ -265,12 +242,16 @@ export async function updateExerciseAction(
     if (subjectCode.length > 0) patch.subject_code = subjectCode;
     if (levelCode.length > 0) patch.level_code = levelCode;
 
+    // Écrit seulement s'il change : la base fige le type d'un exercice qui a
+    // déjà servi (OL066), et refuserait sinon une simple virgule corrigée.
+    const type = formData.get('type');
+    if (isExerciseType(type) && type !== current.type) patch.type = type;
+
     if (formData.has('text_id')) {
       const textId = String(formData.get('text_id') ?? '');
       // Une question de compréhension sans texte serait posée sur un passage
       // que l'enfant n'a pas : la base refuse, autant le dire ici.
-      const type = formData.get('type');
-      if (isExerciseType(type) && type === 'comprehension' && textId.length === 0) {
+      if ((patch.type ?? current.type) === 'comprehension' && textId.length === 0) {
         return no('admin.error.comprehensionNeedsText');
       }
       patch.text_id = textId.length > 0 ? textId : null;

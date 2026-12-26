@@ -31,6 +31,10 @@ l'[ADR 0092](adr/0092-l-administration-est-native-dans-les-deux-applications.md)
 | confirmer un retrait                      | `confirmDestructive`            | `ConfirmationDeRetrait`                   |
 | lien, ou « pas encore »                   | `AdminLink`                     | `LienDEntree`                             |
 | message de succès                         | `StaffStore.announce`           | `EquipeViewModel.annoncer`                |
+| texte long, avec aide et reproche         |                                 | `ChampDeTexteLong`                        |
+| liste déroulante, reliée à un champ       |                                 | `ListeDeroulante`, `ChampDeListe`         |
+| date dans le fuseau du compte             |                                 | `ChampDeDate`                             |
+| cadre d'une longue liste                  |                                 | `CadreDeListe`                            |
 
 ### Ajouté par le lot A2, sur iOS
 
