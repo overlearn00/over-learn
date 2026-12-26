@@ -375,8 +375,9 @@ public class ContenuViewModel(
      * UNE ÉCRITURE À LA FOIS.
      *
      * [suite] dit quoi montrer ensuite, et n'a lieu que si la personne est encore
-     * là. Partie entre-temps, elle n'est pas ramenée : la liste, si c'est elle
-     * qu'elle regarde, se relit et l'annonce.
+     * là. Partie entre-temps, elle n'est pas ramenée : la liste, ou la fiche du
+     * même contenu, se relit et l'annonce. Sans cela, une fiche rouverte pendant
+     * une restauration garderait l'ancien texte et l'enregistrerait par-dessus.
      */
     private fun <T> ecrire(
         cleDeSucces: String,
@@ -390,6 +391,7 @@ public class ContenuViewModel(
         lecture?.cancel()
         val ici = visite
         val entite = _etat.value.entite
+        val id = _etat.value.id
         _etat.update {
             it.copy(enLecture = false, enEcriture = true, cleDeSucces = null, cleDErreur = null)
         }
@@ -412,6 +414,11 @@ public class ContenuViewModel(
                     suite(resultat)
                 } else if (etat.ecran == EcranDeContenu.LISTE && etat.entite == entite) {
                     chargerLaListe(cleDeSucces)
+                } else if (
+                    etat.ecran == EcranDeContenu.FICHE && etat.entite == entite &&
+                    id != null && etat.id == id
+                ) {
+                    chargerLaFiche(cleDeSucces)
                 }
             } catch (refus: RefusDuServeur) {
                 echouer(Redaction.Refusee(refus.cle, emptyList()))
@@ -509,7 +516,7 @@ public class ContenuViewModel(
             suite = { _: Unit -> versLaListe("admin.deleted") },
         ) {
             passerelle.supprimer(entite, id)
-            saisies.keys.filter { it.entite == entite && it.id == id }.forEach { saisies.remove(it) }
+            oublierLesSaisies(entite, id)
         }
     }
 
@@ -519,7 +526,15 @@ public class ContenuViewModel(
         ecrire(
             cleDeSucces = "admin.history.restored",
             suite = { _: Unit -> chargerLHistorique("admin.history.restored") },
-        ) { passerelle.restaurer(entite, id, numero) }
+        ) {
+            passerelle.restaurer(entite, id, numero)
+            // Une saisie d'avant se reposerait sur la version restaurée.
+            oublierLesSaisies(entite, id)
+        }
+    }
+
+    private fun oublierLesSaisies(entite: EntiteDeContenu, id: String) {
+        saisies.keys.filter { it.entite == entite && it.id == id }.forEach { saisies.remove(it) }
     }
 
     // ---------------------------------------------------------------- aperçu
