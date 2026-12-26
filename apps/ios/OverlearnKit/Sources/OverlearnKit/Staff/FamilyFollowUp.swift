@@ -166,7 +166,8 @@ public enum TestOffset {
 
     /// Ce que la phrase dit, deux décimales au plus.
     public static func rounded(_ seconds: Int) -> Double {
-        NSDecimalNumber(decimal: days(seconds, 2)).doubleValue
+        // Par le texte : `doubleValue` rend 0,32999999999999996 pour 0,33.
+        Double(days(seconds, 2).description) ?? 0
     }
 
     /// La saisie en secondes, virgule acceptée. `nil` si elle ne veut rien dire : un champ
