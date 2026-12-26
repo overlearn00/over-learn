@@ -356,6 +356,12 @@
     white-space: pre-wrap;
   }
 
+  /* Une adresse électronique est un seul mot, réglable en base : elle doit se
+     couper plutôt que d'élargir la page sur un petit téléphone. */
+  .ol-address {
+    overflow-wrap: anywhere;
+  }
+
   /* Un choix de QCM est une cible tactile entière, pas un petit rond : un
      enfant vise le texte, pas le bouton radio. */
   .ol-choice {

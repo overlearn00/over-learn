@@ -85,6 +85,8 @@ export function Field({
 
 export interface TextAreaProps {
   name: string;
+  /** À donner quand le même champ apparaît deux fois sur la page. */
+  id?: string;
   label: string;
   defaultValue?: string;
   hint?: string;
@@ -100,21 +102,23 @@ export interface TextAreaProps {
  */
 export function TextArea({
   name,
+  id,
   label,
   defaultValue,
   hint,
   required = true,
   rows = 4,
 }: TextAreaProps) {
-  const hintId = hint ? `${name}-hint` : undefined;
+  const fieldId = id ?? name;
+  const hintId = hint ? `${fieldId}-hint` : undefined;
   return (
     <p className="ol-field">
-      <label htmlFor={name}>{label}</label>
+      <label htmlFor={fieldId}>{label}</label>
       <textarea
         aria-describedby={hintId}
         className="ol-input"
         defaultValue={defaultValue}
-        id={name}
+        id={fieldId}
         name={name}
         required={required}
         rows={rows}
