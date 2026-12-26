@@ -297,6 +297,12 @@ Si la réponse est non, il manque une page publique « supprimer mon compte ».
 **C'est une page à écrire, pas une case à cocher** — et ce n'est pas une
 décision d'agent de dire qu'elle existe.
 
+**Réponse, 2026-12-26 : la page est écrite**, à l'adresse `/suppression-compte`
+du site (`apps/web/app/suppression-compte/page.tsx`). Elle s'ouvre sans compte
+et sans l'application, donne les étapes, dit ce qui est effacé et ce qui peut
+rester. L'adresse à coller dans le formulaire est celle du site publié, à
+ouvrir une fois en navigation privée avant de la déclarer.
+
 **b. Faut-il demander le badge « Committed to follow the Play Families
 Policy » ?** Il est optionnel et il se demande (page 10787469). Il est cohérent
 avec la décision 3, mais il engage publiquement : c'est une décision d'Ibrahima,
@@ -710,7 +716,8 @@ probables ici : un **`versionCode` déjà utilisé** (décision 4), et un bundle
   quel que soit le lot**, et l'étape qui retire le canal alpha est sautée
   (elle est conditionnée au succès). Cela demande son propre lot : c'est
   l'écran des licences de polices qu'il faut regarder, pas la vitrine.
-- **La page publique de suppression de compte** (§ 2.5 a) n'existe peut-être
-  pas. À regarder avant de remplir le formulaire, pas après.
+- **La page publique de suppression de compte** (§ 2.5 a) est écrite :
+  `/suppression-compte`. À ouvrir sur le site publié avant de remplir le
+  formulaire, pas après.
 - **Le texte de la fiche n'est pas tranché** : `docs/fiches-magasins.md` en
   propose deux jeux, Aïda et Ibrahima choisissent.

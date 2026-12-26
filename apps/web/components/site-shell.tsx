@@ -169,6 +169,10 @@ export async function SiteShell({
           <p className="ol-site-footer__links">
             <Link href="/mentions/cgu">{t('legal.terms.link')}</Link>
             <Link href="/mentions/confidentialite">{t('legal.privacy.link')}</Link>
+            <Link href="/suppression-compte">{t('deletion.page.link')}</Link>
+            {settings.supportEmail === '' ? null : (
+              <a href={`mailto:${settings.supportEmail}`}>{t('site.footer.contact')}</a>
+            )}
             <Link href="/etablissements">{t('site.nav.schools')}</Link>
           </p>
         </div>

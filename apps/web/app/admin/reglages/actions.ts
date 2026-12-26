@@ -40,6 +40,8 @@ function toJson(kind: SettingKind, formData: FormData, key: string): Json | null
   }
 
   const text = String(formData.get(`value_${key}`) ?? '').trim();
+  // Une adresse vide veut dire « ne rien afficher » : c'est une valeur.
+  if (kind === 'email') return text;
   return text.length > 0 ? text : null;
 }
 

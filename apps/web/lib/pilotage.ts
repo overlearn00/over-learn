@@ -105,8 +105,11 @@ export async function listMissingTranslations(
  * dessiné dans l'écran des réglages mais dans « Contenu du site », où la liste
  * des images publiées a du sens — un identifiant tapé à la main n'en aurait
  * aucun.
+ *
+ * `email` : une adresse électronique, ou rien. Le vide est une VALEUR (« ne
+ * rien afficher »), contrairement à `text` que la base refuse vide.
  */
-export type SettingKind = 'int' | 'bool' | 'enum' | 'text' | 'roles' | 'media';
+export type SettingKind = 'int' | 'bool' | 'enum' | 'text' | 'roles' | 'media' | 'email';
 
 export interface SettingEditor {
   kind: SettingKind;

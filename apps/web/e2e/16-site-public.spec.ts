@@ -6,6 +6,7 @@ import {
   adminClient,
   createPin,
   signUpAndConfirm,
+  STRONG_PASSWORD,
   uniqueEmail,
 } from './helpers';
 
@@ -170,6 +171,115 @@ test('la démonstration s’ouvre sans compte et n’enregistre rien', async ({ 
   await expect(page).toHaveURL(/\/connexion/);
 });
 
+/**
+ * LA PAGE DE SUPPRESSION DE COMPTE, celle que Google Play demande.
+ *
+ * Deux choses comptent : elle s'ouvre SANS session, depuis le pied de page, et
+ * son bouton mène vraiment au formulaire de suppression. Le geste lui-même est
+ * éprouvé par `04-suppression-du-compte.spec.ts`.
+ */
+test('la page de suppression de compte s’ouvre sans session', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('.ol-site-footer').getByRole('link', { name: 'Supprimer mon compte' }).click();
+
+  await expect(page).toHaveURL(/\/suppression-compte$/);
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Supprimer un compte');
+
+  // Google demande que le nom du produit figure sur la page elle-même, et non
+  // dans la seule barre du haut.
+  await expect(page.getByRole('heading', { level: 1 })).toContainText(/over.learn/i);
+
+  for (const heading of ['Les étapes', 'Ce qui est effacé', 'Ce qui peut rester']) {
+    await expect(page.getByRole('heading', { name: heading })).toBeVisible();
+  }
+
+  // Les étapes nomment les libellés des réglages : un trou non rempli se
+  // verrait ici, pas chez un parent.
+  const main = page.locator('#contenu');
+  await expect(main).toContainText('SUPPRIMER');
+  await expect(main).toContainText('Supprimer définitivement mon compte');
+  await expect(main).not.toContainText('{');
+
+  await expect(main.getByRole('link', { name: 'Mot de passe oublié' })).toHaveAttribute(
+    'href',
+    '/mot-de-passe-oublie',
+  );
+});
+
+/**
+ * L'ADRESSE DE CONTACT vient d'un réglage : posée, elle apparaît aux deux
+ * endroits ; vide, il ne reste ni lien mort ni phrase qui invite à écrire.
+ */
+test('l’adresse de contact suit son réglage, et disparaît quand il est vide', async ({ page }) => {
+  const service = adminClient();
+  const setEmail = async (value: string): Promise<void> => {
+    const { error } = await service
+      .from('app_settings')
+      .update({ value })
+      .eq('key', 'support_email');
+    expect(error).toBeNull();
+  };
+
+  const { data } = await service
+    .from('app_settings')
+    .select('value')
+    .eq('key', 'support_email')
+    .single();
+  const original = String(data?.value ?? '');
+  const footer = page.locator('.ol-site-footer');
+  const main = page.locator('#contenu');
+
+  try {
+    await setEmail('aide@overlearn.test');
+    await page.goto('/suppression-compte');
+    await expect(main.getByRole('link', { name: 'aide@overlearn.test' })).toHaveAttribute(
+      'href',
+      'mailto:aide@overlearn.test',
+    );
+    await expect(main).toContainText('jamais votre mot de passe');
+    await expect(footer.getByRole('link', { name: 'Nous écrire' })).toHaveAttribute(
+      'href',
+      'mailto:aide@overlearn.test',
+    );
+
+    await setEmail('');
+    await page.goto('/suppression-compte');
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(page.locator('a[href^="mailto:"]')).toHaveCount(0);
+    await expect(main).not.toContainText('jamais votre mot de passe');
+  } finally {
+    await setEmail(original);
+  }
+});
+
+test('son bouton mène, par la connexion, au formulaire de suppression', async ({ page }) => {
+  const email = uniqueEmail('page-suppression');
+  await signUpAndConfirm(page, email);
+  await acceptConsent(page);
+  await createPin(page, '5318');
+
+  // L'écran suivant prouve que le code est ENREGISTRÉ : effacer les cookies
+  // pendant que l'envoi est encore en vol laisserait un compte sans code.
+  await expect(page.getByRole('heading', { name: 'Ajouter un premier enfant' })).toBeVisible();
+
+  // Sans session : c'est la situation de quelqu'un qui a désinstallé l'app.
+  await page.context().clearCookies();
+
+  await page.goto('/suppression-compte');
+  await page.getByRole('link', { name: 'Me connecter pour supprimer' }).click();
+  await expect(page).toHaveURL(/\/connexion\?next=/);
+
+  await page.getByLabel('Adresse électronique').fill(email);
+  await page.getByLabel('Mot de passe', { exact: true }).fill(STRONG_PASSWORD);
+  await page.getByRole('button', { name: 'Se connecter' }).click();
+
+  await expect(page).toHaveURL(/\/espace-parent\/reglages$/);
+  await expect(page.getByRole('heading', { name: 'Supprimer le compte' })).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Supprimer définitivement mon compte' }),
+  ).toBeVisible();
+});
+
 test('inscription fermée : le site le dit, et propose la démonstration', async ({ page }) => {
   const service = adminClient();
 
@@ -251,6 +361,7 @@ const ACCENT_EXPECTED: { path: string; action: string }[] = [
   { path: '/mot-de-passe-oublie', action: 'Envoyer le lien' },
   { path: '/demo', action: 'Créer un compte' },
   { path: '/etablissements', action: 'Essayer la démo' },
+  { path: '/suppression-compte', action: 'Me connecter pour supprimer' },
 ];
 
 for (const { path, action } of ACCENT_EXPECTED) {
