@@ -25,7 +25,7 @@ par le site pour ces trois actions ? » Sa réponse : **« Oui, par le site »**
 
 ## Décision
 
-Le site ouvre **trois points d'entrée, et trois seulement**, sous `/api/admin/`. Le
+Le site ouvre **un point d'entrée par geste, et aucun autre**, sous `/api/admin/`. Le
 contrat, pour écrire les applications, est dans
 [`docs/admin-natif-briques.md`](../admin-natif-briques.md).
 
@@ -56,6 +56,17 @@ La page du site et le point d'entrée appellent la même fonction : `inviteStaff
 Aligner deux fois en même temps créait deux prix chez Stripe, dont un que plus rien ne
 désignait. La création porte maintenant une clé d'idempotence, pour le site aussi.
 
+### 4. Une lecture, pour la même raison
+
+_Ajouté le 2026-12-26, avant les écrans du lot A5._
+
+L'écran des formules dit si chacune correspond à son prix chez Stripe. Le savoir demande
+la clé secrète de Stripe : sans réponse du site, une application montrerait comme bonne
+une formule dont le paiement est refusé. Un quatrième point d'entrée,
+`/api/admin/formules-etat`, rend donc cet état par code de formule, et si Stripe est
+configuré. Ni clé, ni objet Stripe, ni montant. Il passe par les mêmes contrôles, ne
+change rien, et partage son calcul avec la page (`readPlanStates`).
+
 ## Ce qui a été écarté
 
 - **Des Edge Functions Supabase.** C'est la place que `CLAUDE.md` leur donne. Il aurait
@@ -65,7 +76,7 @@ désignait. La création porte maintenant une clé d'idempotence, pour le site a
 
 ## Conséquences
 
-- **Une exception à « pas dans Next.js », et une seule.** Un quatrième point d'entrée
+- **Une exception à « pas dans Next.js », et une seule.** Un point d'entrée de plus
   demande la même raison : une clé secrète. Une règle métier n'en est pas une.
 - **Si le site est arrêté, ces trois gestes le sont aussi dans les applications.** Le
   reste de l'administration continue : il ne passe pas par lui.

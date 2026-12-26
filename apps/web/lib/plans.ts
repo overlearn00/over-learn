@@ -100,10 +100,22 @@ export async function listActivePlans(client: SupabaseClient, locale: Locale): P
   return ((data ?? []) as Raw[]).map((raw) => localize(toRow(raw), locale));
 }
 
-/** Toutes les formules, brutes : pour l'administration (la RLS réserve aux admins). */
+/**
+ * Toutes les formules, brutes : pour l'administration (la RLS réserve aux admins).
+ *
+ * `null` quand la lecture a échoué : ce n'est pas la même chose qu'aucune formule.
+ */
+export async function readAllPlans(client: SupabaseClient): Promise<PlanRow[] | null> {
+  const { data, error } = await client
+    .from('plans')
+    .select(COLUMNS)
+    .order('sort_order')
+    .order('code');
+  return error ? null : ((data ?? []) as Raw[]).map(toRow);
+}
+
 export async function listAllPlans(client: SupabaseClient): Promise<PlanRow[]> {
-  const { data } = await client.from('plans').select(COLUMNS).order('sort_order').order('code');
-  return ((data ?? []) as Raw[]).map(toRow);
+  return (await readAllPlans(client)) ?? [];
 }
 
 export async function getPlanByCode(client: SupabaseClient, code: string): Promise<PlanRow | null> {

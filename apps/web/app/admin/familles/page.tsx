@@ -39,8 +39,8 @@ export default async function AdminFamiliesPage({
   const { client, state, role } = await requireStaff(['admin', 'support']);
   const { locale, t } = await getPage(client, state.locale);
 
-  const [family, levels] = await Promise.all([
-    email.length > 0 ? findFamily(client, email) : Promise.resolve(null),
+  const [{ family, errorKey }, levels] = await Promise.all([
+    email.length > 0 ? findFamily(client, email) : { family: null, errorKey: null },
     getStaffLevels(client, locale, t),
   ]);
 
@@ -58,7 +58,7 @@ export default async function AdminFamiliesPage({
       t={t}
     >
       <h1>{t('admin.families.title')}</h1>
-      <FormStatus errorKey={params.e} successKey={params.ok} t={t} />
+      <FormStatus errorKey={errorKey ?? params.e} successKey={params.ok} t={t} />
 
       <p className="ol-alert ol-alert--info">{t('admin.families.intro')}</p>
 
@@ -76,7 +76,7 @@ export default async function AdminFamiliesPage({
         </form>
       </Card>
 
-      {email.length > 0 && !family ? (
+      {email.length > 0 && !family && !errorKey ? (
         <p className="ol-muted">{t('admin.families.notFound')}</p>
       ) : null}
 

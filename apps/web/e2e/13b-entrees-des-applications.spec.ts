@@ -21,7 +21,9 @@ import {
  * formule existante n'est alignée.
  */
 
-const PATHS = ['invitation', 'famille-test', 'formule-stripe'].map((name) => `/api/admin/${name}`);
+const PATHS = ['invitation', 'famille-test', 'formule-stripe', 'formules-etat'].map(
+  (name) => `/api/admin/${name}`,
+);
 const RECONNECT = { error: 'error.OL004' };
 const NOT_ADMIN = { error: 'error.OL032' };
 
@@ -153,4 +155,28 @@ test('un administrateur vérifié crée une famille, une seule fois', async ({ p
     409,
     { error: 'admin.plans.stripe.skipped' },
   ]);
+});
+
+test('un administrateur vérifié lit l’état de chaque formule, et rien de plus', async ({
+  page,
+  request,
+}) => {
+  await staffSignIn(page, DEMO_ADMIN.email, DEMO_ADMIN.password);
+  const response = await request.post('/api/admin/formules-etat', {
+    headers: bearer(await browserToken(page)),
+    data: {},
+  });
+  expect(response.status()).toBe(200);
+  expect(response.headers()['cache-control']).toBe('no-store');
+
+  const body = (await response.json()) as { stripe: unknown; plans: Record<string, unknown> };
+  expect(Object.keys(body).sort()).toEqual(['plans', 'stripe']);
+  expect(typeof body.stripe).toBe('boolean');
+
+  const { data: plans } = await adminClient().from('plans').select('code');
+  expect(plans?.length).toBeGreaterThan(0);
+  expect(Object.keys(body.plans).sort()).toEqual((plans ?? []).map(({ code }) => code).sort());
+  for (const state of Object.values(body.plans)) {
+    expect(['synced', 'unsynced', null]).toContain(state);
+  }
 });
