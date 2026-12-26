@@ -39,7 +39,9 @@ export async function searchUiStrings(
     .limit(limit);
 
   if (needle.length > 0) {
-    const pattern = `%${needle}%`;
+    // ENTRE GUILLEMETS : dans un `or(...)`, une virgule ou une parenthèse sépare
+    // les conditions. Sans eux, chercher « Salut, Lina » ne trouvait rien.
+    const pattern = `"%${needle.replace(/["\\]/gu, '\\$&')}%"`;
     query = query.or(`key.ilike.${pattern},value.ilike.${pattern}`);
   }
 
