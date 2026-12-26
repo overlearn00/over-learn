@@ -85,6 +85,21 @@ export function createAnonClient(): SupabaseClient {
   return createClient<Database>(url, key, { auth: { persistSession: false } });
 }
 
+/**
+ * Client lié à un jeton d'accès reçu dans une requête, sans cookie ni session
+ * gardée : la RLS et `is_staff()` voient la personne à qui ce jeton appartient.
+ *
+ * Il ne PROUVE rien à lui seul. L'appelant fait valider le jeton par
+ * `auth.getUser(token)` avant de s'en servir.
+ */
+export function createTokenClient(token: string): SupabaseClient {
+  const { url, key } = publicConfig();
+  return createClient<Database>(url, key, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    global: { headers: { Authorization: `Bearer ${token}` } },
+  });
+}
+
 /** Contourne la RLS. Jamais importé depuis un composant client. */
 export function createServiceClient(): SupabaseClient {
   if (typeof window !== 'undefined') {

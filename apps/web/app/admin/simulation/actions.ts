@@ -1,66 +1,26 @@
 'use server';
 
 import { redirect } from 'next/navigation';
-import { createServiceClient } from '@over-learn/db';
+import { outcomePath } from '@/lib/admin-outcome';
 import { rpcErrorKey } from '@/lib/errors';
 import { SECONDS_PER_DAY } from '@/lib/simulation';
 import { requireStaff } from '@/lib/staff';
+import { createTestFamily, MAX_TEST_CHILDREN, type TestChild } from '@/lib/test-family';
 
 /**
- * LES TROIS GESTES DE LA SIMULATION.
+ * LES GESTES DE LA SIMULATION, depuis la page du site.
  *
- * LA CLÉ DE SERVICE EST UTILISÉE ICI, et c'est le seul endroit de
- * l'administration où cela arrive. Raison : créer un compte
- * d'authentification. La base ne sait pas fabriquer un mot de passe utilisable
- * par GoTrue, et `grant_staff_role` dit déjà pourquoi on ne crée pas de compte
- * à la place de quelqu'un — ici, justement, il n'y a personne : le compte
- * n'appartient à aucune vraie famille, il sert à jouer un scénario.
- *
- * Trois précautions autour de cet usage :
- *
- *   1. `requireStaff(['admin'])` AVANT tout. La clé n'est donc pas une porte
- *      dérobée : il faut déjà être administrateur, second facteur compris.
- *   2. Le reste du travail passe par la session de l'administrateur, pas par
- *      la clé : `setup_test_family` vérifie `is_staff()` elle-même. La clé
- *      sert à UNE chose, créer le compte, et s'arrête là.
- *   3. SI LA PRÉPARATION ÉCHOUE, LE COMPTE EST SUPPRIMÉ. Sans cela, un refus
- *      (code à trois chiffres, aucun enfant) laisserait un compte
- *      d'authentification sans profil, invisible dans l'administration et
- *      impossible à reprendre : l'adresse serait « déjà prise » pour toujours.
- *
- * ET DEPUIS L'AUDIT DE LA PHASE 4, UNE QUATRIÈME : l'adresse est VÉRIFIÉE
- * AVANT la création du compte. `createUser` accepte n'importe quelle adresse —
- * y compris celle d'une famille réelle qui n'aurait pas encore de compte, ou
- * une adresse de production saisie par erreur. La vérification est demandée à
- * la base (`test_account_email_allowed`), pas écrite ici : la liste des
- * domaines réservés est un réglage, et une liste recopiée dans le code
- * divergerait le jour où quelqu'un le change.
- *
- * Elle vient avant `createUser` et non après : un refus prononcé après la
- * création laisserait un compte GoTrue orphelin et une adresse « déjà prise ».
+ * Créer une famille de test exige la clé de service : la règle et ses
+ * précautions vivent dans `lib/test-family.ts`, que les applications emploient
+ * aussi. Les autres gestes n'emploient que la session de l'administrateur.
  */
 
 const PAGE = '/admin/simulation';
 
-/** Au plus trois enfants depuis cet écran : une fratrie de test, pas une classe. */
-const MAX_CHILDREN = 3;
+function readChildren(formData: FormData): TestChild[] {
+  const children: TestChild[] = [];
 
-/**
- * Une ligne enfant telle qu'elle part vers la base.
- *
- * Signature d'index plutôt qu'un type fermé : `jsonb` est typé `Json` côté
- * client, et un objet sans signature d'index n'est pas assignable à `Json`.
- */
-interface ChildInput {
-  [key: string]: string;
-  first_name: string;
-  level_code: string;
-}
-
-function readChildren(formData: FormData): ChildInput[] {
-  const children: ChildInput[] = [];
-
-  for (let index = 1; index <= MAX_CHILDREN; index += 1) {
+  for (let index = 1; index <= MAX_TEST_CHILDREN; index += 1) {
     const firstName = String(formData.get(`child_${index}_name`) ?? '').trim();
     const levelCode = String(formData.get(`child_${index}_level`) ?? '').trim();
 
@@ -89,45 +49,8 @@ export async function createTestFamilyAction(formData: FormData): Promise<void> 
   if (children.length === 0) redirect(`${PAGE}?e=admin.simulation.noChild`);
 
   const { client } = await requireStaff(['admin']);
-
-  // AVANT toute création : l'adresse est-elle dans un domaine réservé aux
-  // comptes de test ? La base répond, et refuse aussi si les outils de
-  // simulation sont fermés sur cet environnement.
-  const { data: allowed, error: checkError } = await client.rpc('test_account_email_allowed', {
-    p_email: email,
-  });
-
-  if (checkError) redirect(`${PAGE}?e=${rpcErrorKey(checkError)}`);
-  if (!allowed) redirect(`${PAGE}?e=error.OL055`);
-
-  const service = createServiceClient();
-
-  // Compte confirmé d'emblée : un testeur n'a pas à relever une boîte pour
-  // commencer, et le parcours d'inscription par courriel est déjà vérifié
-  // ailleurs de bout en bout.
-  const { data: created, error: authError } = await service.auth.admin.createUser({
-    email,
-    password,
-    email_confirm: true,
-  });
-
-  if (authError || !created.user) {
-    redirect(`${PAGE}?e=admin.simulation.emailTaken`);
-  }
-
-  const { error } = await client.rpc('setup_test_family', {
-    p_user_id: created.user.id,
-    p_display_name: displayName,
-    p_pin: pin,
-    p_children: children,
-  });
-
-  if (error) {
-    await service.auth.admin.deleteUser(created.user.id);
-    redirect(`${PAGE}?e=${rpcErrorKey(error)}`);
-  }
-
-  redirect(`${PAGE}?ok=admin.simulation.created`);
+  const outcome = await createTestFamily(client, { displayName, email, password, pin, children });
+  redirect(outcomePath(PAGE, outcome));
 }
 
 /**

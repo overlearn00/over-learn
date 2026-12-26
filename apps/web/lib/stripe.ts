@@ -61,6 +61,8 @@ export interface PlanForStripe {
   currency: string;
   interval: 'month' | 'year';
   lookupKey: string;
+  /** Le prix que la formule connaît déjà, ou `null`. */
+  knownPriceId: string | null;
 }
 
 /**
@@ -81,6 +83,11 @@ export interface PlanForStripe {
  * Le produit Stripe porte un identifiant DÉRIVÉ du code de la formule
  * (`ol_plan_<code>`) : on le retrouve sans rien stocker, et une deuxième
  * synchronisation ne crée pas un deuxième produit.
+ *
+ * DEUX APPELS EN MÊME TEMPS (un bouton touché deux fois) laissent un seul prix :
+ * la création porte une clé d'idempotence, et Stripe rend au second le prix du
+ * premier. La clé contient le prix actif et le prix connu de la formule : revenir
+ * plus tard au même montant est donc une nouvelle demande, pas une répétition.
  */
 export async function syncPlanPrice(
   stripe: Stripe,
@@ -92,11 +99,16 @@ export async function syncPlanPrice(
     await stripe.products.retrieve(productId);
     await stripe.products.update(productId, { name: plan.name, active: true });
   } catch {
-    await stripe.products.create({
-      id: productId,
-      name: plan.name,
-      metadata: { plan_code: plan.code },
-    });
+    try {
+      await stripe.products.create({
+        id: productId,
+        name: plan.name,
+        metadata: { plan_code: plan.code },
+      });
+    } catch (cause) {
+      // L'autre appel vient de le créer : c'est le produit voulu.
+      if ((cause as { code?: string }).code !== 'resource_already_exists') throw cause;
+    }
   }
 
   const current = (
@@ -112,15 +124,28 @@ export async function syncPlanPrice(
 
   if (unchanged) return { priceId: current.id, created: false };
 
-  const created = await stripe.prices.create({
-    product: productId,
-    unit_amount: plan.amountCents,
-    currency: plan.currency.toLowerCase(),
-    recurring: { interval: plan.interval },
-    lookup_key: plan.lookupKey,
-    transfer_lookup_key: true,
-    metadata: { plan_code: plan.code },
-  });
+  const created = await stripe.prices.create(
+    {
+      product: productId,
+      unit_amount: plan.amountCents,
+      currency: plan.currency.toLowerCase(),
+      recurring: { interval: plan.interval },
+      lookup_key: plan.lookupKey,
+      transfer_lookup_key: true,
+      metadata: { plan_code: plan.code },
+    },
+    {
+      idempotencyKey: [
+        productId,
+        plan.lookupKey,
+        plan.amountCents,
+        plan.currency.toLowerCase(),
+        plan.interval,
+        current?.id ?? 'none',
+        plan.knownPriceId ?? 'none',
+      ].join(':'),
+    },
+  );
 
   // L'ancien prix est ARCHIVÉ, pas supprimé : Stripe ne supprime pas un prix
   // qui a servi, et les abonnements en cours y restent attachés.

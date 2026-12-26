@@ -2,9 +2,8 @@
 
 import { redirect } from 'next/navigation';
 import { writeErrorKey } from '@/lib/errors';
-import { getPlanByCode } from '@/lib/plans';
+import { alignPlanWithStripe, PLAN_CODE } from '@/lib/plan-stripe';
 import { requireStaff } from '@/lib/staff';
-import { getStripe, syncPlanPrice } from '@/lib/stripe';
 
 /**
  * ÉCRITURE D'UNE FORMULE D'ABONNEMENT — administrateurs seulement.
@@ -25,7 +24,6 @@ import { getStripe, syncPlanPrice } from '@/lib/stripe';
  */
 
 const PAGE = '/admin/formules';
-const CODE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u;
 const LOOKUP = /^[a-z0-9_]{3,64}$/u;
 const INTERVALS = new Set(['month', 'year']);
 const CURRENCIES = new Set(['EUR']);
@@ -71,7 +69,7 @@ export async function savePlanAction(formData: FormData): Promise<void> {
   const lookupKey = text(formData, 'stripe_lookup_key');
   const isActive = formData.get('is_active') === '1';
 
-  if (!CODE.test(code)) redirect(`${PAGE}?e=admin.error.slug`);
+  if (!PLAN_CODE.test(code)) redirect(`${PAGE}?e=admin.error.slug`);
   if (nameFr.length === 0) redirect(`${PAGE}?e=admin.error.frRequired`);
   if (amount === 'invalid') redirect(`${PAGE}?e=admin.plans.error.amount`);
   if (!INTERVALS.has(interval) || !CURRENCIES.has(currency)) redirect(`${PAGE}?e=error.generic`);
@@ -105,52 +103,7 @@ export async function savePlanAction(formData: FormData): Promise<void> {
   );
   if (refusal) redirect(`${PAGE}?e=${refusal}`);
 
-  redirect(`${PAGE}?ok=${await syncWithStripe(code)}`);
-}
-
-/**
- * Aligne Stripe sur la formule enregistrée, et dit ce qui s'est passé.
- *
- * Rend la clé du message à afficher : prix créé, prix inchangé, Stripe non
- * configuré (ou formule sans montant ni clé), ou refus de Stripe.
- */
-async function syncWithStripe(code: string): Promise<string> {
-  const stripe = getStripe();
-  if (!stripe) return 'admin.plans.stripe.skipped';
-
-  const { client } = await requireStaff(['admin'], PAGE);
-  const plan = await getPlanByCode(client, code);
-  if (!plan || plan.amountCents === null || !plan.stripeLookupKey) {
-    return 'admin.plans.stripe.skipped';
-  }
-
-  try {
-    const { priceId, created } = await syncPlanPrice(stripe, {
-      code: plan.code,
-      name: plan.name.fr ?? plan.code,
-      amountCents: plan.amountCents,
-      currency: plan.currency,
-      interval: plan.interval,
-      lookupKey: plan.stripeLookupKey,
-    });
-
-    if (priceId !== plan.stripePriceId) {
-      const refusal = writeErrorKey(
-        await client
-          .from('plans')
-          .update({ stripe_price_id: priceId })
-          .eq('code', code)
-          .select('code'),
-      );
-      // Le prix existe chez Stripe mais la formule ne le connaît pas : son
-      // paiement serait refusé, et l'écran ne doit pas la dire synchronisée.
-      if (refusal) return 'admin.plans.stripe.failed';
-    }
-
-    return created ? 'admin.plans.stripe.synced' : 'admin.plans.stripe.unchanged';
-  } catch {
-    return 'admin.plans.stripe.failed';
-  }
+  redirect(`${PAGE}?ok=${await alignPlanWithStripe(client, code)}`);
 }
 
 /** Mettre en vente ou retirer de la vente. La base refuse une formule sans montant. */
@@ -220,6 +173,8 @@ export async function movePlanAction(formData: FormData): Promise<void> {
  */
 export async function resyncPlanAction(formData: FormData): Promise<void> {
   const code = text(formData, 'code');
-  if (!CODE.test(code)) redirect(`${PAGE}?e=error.generic`);
-  redirect(`${PAGE}?ok=${await syncWithStripe(code)}`);
+  if (!PLAN_CODE.test(code)) redirect(`${PAGE}?e=error.generic`);
+
+  const { client } = await requireStaff(['admin'], PAGE);
+  redirect(`${PAGE}?ok=${await alignPlanWithStripe(client, code)}`);
 }
