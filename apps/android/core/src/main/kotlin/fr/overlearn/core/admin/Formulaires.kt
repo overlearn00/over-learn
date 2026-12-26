@@ -110,6 +110,11 @@ public data class RequeteDeListe(
     val ordre: String = "updated_at",
     val croissant: Boolean = false,
     val plafond: Int = PLAFOND_CONTENU,
+    /** La colonne qui départage, croissante : deux rangs égaux gardent leur ordre. */
+    val puis: String? = null,
+    val recherche: RechercheDeListe? = null,
+    /** Le nombre de lignes déjà lues, pour une lecture par tranches. */
+    val depart: Int = 0,
 ) {
     /** Le plafond est atteint : il y en a peut-être d'autres. */
     public fun estTronquee(montrees: Int): Boolean = montrees >= plafond
@@ -124,6 +129,39 @@ public data class RequeteDeListe(
         /** `searchUiStrings`. */
         public const val PLAFOND_LIBELLES: Int = 60
     }
+}
+
+/**
+ * UNE RECHERCHE DANS PLUSIEURS COLONNES : le `or(...)` de PostgREST.
+ *
+ * Le motif est entre guillemets. Sans eux, une virgule ou une parenthèse tapée par
+ * l'équipe couperait la condition en deux, et la recherche serait refusée.
+ */
+public data class RechercheDeListe(val colonnes: List<String>, val texte: String) {
+    public val condition: String
+        get() {
+            val motif = texte.replace("\\", "\\\\").replace("\"", "\\\"")
+            return colonnes.joinToString(",", "(", ")") { "$it.ilike.\"%$motif%\"" }
+        }
+}
+
+/**
+ * TOUTES LES LIGNES, TRANCHE PAR TRANCHE.
+ *
+ * PostgREST coupe toute réponse à mille lignes sans le dire, et une langue compte
+ * plus de mille textes. On lit donc jusqu'à une tranche vide : une tranche courte
+ * ne prouve rien, le serveur a pu la couper lui-même.
+ */
+public inline fun <T> toutesLesLignes(
+    requete: RequeteDeListe,
+    lire: (RequeteDeListe) -> List<T>,
+): List<T> {
+    val lues = mutableListOf<T>()
+    do {
+        val tranche = lire(requete.copy(depart = lues.size))
+        lues += tranche
+    } while (tranche.isNotEmpty())
+    return lues
 }
 
 /** Les trois filtres des listes de contenu, « Tous » valant `null`. */
