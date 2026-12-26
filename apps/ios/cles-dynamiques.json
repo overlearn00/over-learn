@@ -264,6 +264,26 @@
       "identifiant": "actionKey",
       "produitPar": "AuditEntry.actionKey",
       "pourquoi": "Fabriquee sous le prefixe 'admin.journal.action.' declare plus haut, dont chaque valeur est verifiee."
+    },
+    {
+      "identifiant": "newKey",
+      "produitPar": "ContentWords.newKey (apps/ios/Overlearn/Admin/ContentWords.swift)",
+      "pourquoi": "Trois litteraux, un par contenu (exercice, texte, lecon) : le bouton de creation. Verifies par la passe de forme la ou ils sont ecrits."
+    },
+    {
+      "identifiant": "exportKey",
+      "produitPar": "ContentWords.exportKey (apps/ios/Overlearn/Admin/ContentWords.swift)",
+      "pourquoi": "Trois litteraux, un par contenu (exercice, texte, lecon) : le lien d'export. Verifies par la passe de forme la ou ils sont ecrits."
+    },
+    {
+      "identifiant": "emptyKey",
+      "produitPar": "ContentWords.emptyKey (apps/ios/Overlearn/Admin/ContentWords.swift)",
+      "pourquoi": "Trois litteraux, un par contenu (exercice, texte, lecon) : la phrase d'une liste vide. Verifies par la passe de forme la ou ils sont ecrits."
+    },
+    {
+      "identifiant": "editKey",
+      "produitPar": "ContentWords.editKey (apps/ios/Overlearn/Admin/ContentWords.swift)",
+      "pourquoi": "Trois litteraux, un par contenu (exercice, texte, lecon) : le titre de l'ecran d'edition, avec createKey pour la creation. Verifies par la passe de forme la ou ils sont ecrits."
     }
   ]
 }

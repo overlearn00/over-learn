@@ -57,7 +57,7 @@ struct StaffFlowView: View {
             VStack(spacing: OverLearnSpace.stackXs) {
                 StaffExits(
                     session: session, translator: translations.translator, scheme: scheme,
-                    store: store, openFamily: openFamily)
+                    store: store, staff: staff, openFamily: openFamily)
             }
         }
     }
@@ -69,6 +69,7 @@ struct StaffExits: View {
     let translator: Translator
     let scheme: ColorScheme
     let store: ParentStore
+    let staff: StaffStore
     let openFamily: () -> Void
 
     var body: some View {
@@ -78,7 +79,10 @@ struct StaffExits: View {
         .buttonStyle(SecondaryButtonStyle(scheme: scheme))
         .accessibilityIdentifier("bouton-espace-parent")
         Button {
-            Task { await store.signOut(session) }
+            Task {
+                await store.signOut(session)
+                staff.forgetDrafts()
+            }
         } label: {
             NavigationLabel(key: "common.signOut", icone: "signOut", translator: translator)
         }
@@ -106,6 +110,9 @@ struct AdminView: View {
     @Environment(\.colorScheme) private var scheme
     @State private var entry: AdminEntry
     @State private var column: NavigationSplitViewColumn = .detail
+    @State private var path: [ContentRoute] = []
+    /// Le statut demandé par un nombre du tableau de bord.
+    @State private var listStatus: ContentStatus?
 
     init(
         role: StaffRole, user: OverlearnUser, session: AccountSession,
@@ -128,15 +135,21 @@ struct AdminView: View {
         NavigationSplitView(preferredCompactColumn: $column) {
             AdminMenuView(
                 role: role, email: user.email, current: entry, session: session, store: store,
+                staff: staff,
                 translator: translator, scheme: scheme, openFamily: openFamily, open: open
             )
             .pageBackground(scheme)
             .navigationTitle(translator("admin.title"))
             .navigationBarTitleDisplayMode(.inline)
         } detail: {
-            NavigationStack {
+            NavigationStack(path: $path) {
                 destination
                     .pageBackground(scheme)
+                    .navigationDestination(for: ContentRoute.self) { route in
+                        content(route)
+                            .pageBackground(scheme)
+                            .navigationBarTitleDisplayMode(.inline)
+                    }
             }
         }
         .tint(OverLearnTheme.color(.textLink, scheme))
@@ -147,7 +160,15 @@ struct AdminView: View {
     @ViewBuilder private var destination: some View {
         switch entry {
         case .home:
-            DashboardView(role: role, staff: staff, translations: translations, open: open)
+            DashboardView(
+                role: role, staff: staff, translations: translations, open: open, create: create,
+                filter: filter)
+        case .exercises:
+            list(.exercise)
+        case .texts:
+            list(.text)
+        case .lessons:
+            list(.lesson)
         case .security:
             SecondFactorView(
                 store: staff.secondFactor, role: role, noticeKey: staff.noticeKey,
@@ -173,9 +194,54 @@ struct AdminView: View {
         }
     }
 
+    /// Une identité par contenu et par statut demandé : passer des textes aux
+    /// leçons repart de zéro.
+    private func list(_ entity: ContentEntity) -> some View {
+        ContentListView(
+            entity: entity, status: listStatus, role: role, staff: staff,
+            translations: translations, go: { path.append($0) }, open: open
+        )
+        .id([entity.rawValue, listStatus?.rawValue ?? ""])
+    }
+
+    @ViewBuilder private func content(_ route: ContentRoute) -> some View {
+        switch route {
+        case .create(let entity):
+            editor(entity, id: nil)
+        case .edit(let entity, let id):
+            editor(entity, id: id)
+        case .history(let entity, let id):
+            ContentHistoryView(
+                entity: entity, id: id, role: role, staff: staff, translations: translations)
+        }
+    }
+
+    private func editor(_ entity: ContentEntity, id: String?) -> some View {
+        ContentEditorView(
+            entity: entity, id: id, role: role, authorId: user.id,
+            timeZone: store.account?.timezone, staff: staff, translations: translations,
+            go: { path.append($0) }, open: open,
+            deleted: { path.removeAll() })
+    }
+
+    /// Un raccourci du tableau de bord : la liste, puis la création devant elle.
+    private func create(_ entity: ContentEntity) {
+        let next = ContentWords(entity).entry
+        guard next.isVisible(to: role) else { return }
+        open(next)
+        path = [.create(entity)]
+    }
+
+    private func filter(_ entity: ContentEntity, _ status: ContentStatus) {
+        open(ContentWords(entity).entry)
+        listStatus = status
+    }
+
     private func open(_ next: AdminEntry) {
         guard next.isAvailable, next.isVisible(to: role) else { return }
         if next != entry { staff.announce(nil) }
+        path.removeAll()
+        listStatus = nil
         entry = next
         column = .detail
     }
@@ -188,6 +254,7 @@ private struct AdminMenuView: View {
     let current: AdminEntry
     let session: AccountSession
     let store: ParentStore
+    let staff: StaffStore
     let translator: Translator
     let scheme: ColorScheme
     let openFamily: () -> Void
@@ -210,7 +277,7 @@ private struct AdminMenuView: View {
                 VStack(spacing: OverLearnSpace.stackSm) {
                     StaffExits(
                         session: session, translator: translator, scheme: scheme, store: store,
-                        openFamily: openFamily)
+                        staff: staff, openFamily: openFamily)
                 }
             }
             .padding(OverLearnSpace.pageGutter)

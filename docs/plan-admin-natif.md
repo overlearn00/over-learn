@@ -98,7 +98,7 @@ déjà posées. À trancher par Ibrahima avant A5 ; rien d'autre n'en dépend.
 | Lot | Web | iPhone                               | Android                              |
 | --- | --- | ------------------------------------ | ------------------------------------ |
 | A1  | oui | écrit, pas encore vu sur un appareil | écrit, pas encore vu sur un appareil |
-| A2  | oui | à faire                              | écrit, pas encore vu sur un appareil |
+| A2  | oui | écrit, pas encore vu sur un appareil | écrit, pas encore vu sur un appareil |
 | A3  | oui | à faire                              | écrit, pas encore vu sur un appareil |
 | A4  | oui | à faire                              | à faire                              |
 | A5  | oui | à faire                              | à faire                              |
@@ -127,6 +127,61 @@ encore dans l'application » et deviendront des boutons avec eux.
 **Ce que le plan ne disait pas**, trouvé en lisant le web : une assistance ou un
 tutorat n'a pas droit au tableau de bord. Dans le lot A1, ces deux rôles arrivent
 sur « Sécurité ».
+
+### A2 sur iPhone, ligne par ligne
+
+Ajouté par le lot A2, le 2026-12-26. Même sens de « oui » que ci-dessus.
+
+| Ce que fait le web                                             | iPhone         |
+| -------------------------------------------------------------- | -------------- |
+| trois listes : mêmes colonnes, ordre, plafond de 200, compte   | oui            |
+| filtres par statut, matière et niveau, niveau fermé annoncé    | oui            |
+| liste vide, plafond atteint                                    | oui            |
+| changer le statut depuis la liste                              | oui            |
+| créer un exercice, un texte, une leçon                         | oui            |
+| type d'un exercice modifiable tant qu'il n'a pas servi         | oui            |
+| identifiant d'un texte modifiable tant qu'il est en brouillon  | oui            |
+| texte rattaché, propositions, bonne réponse, explication       | oui            |
+| leçon : 20 sections au plus, nature de chacune                 | oui            |
+| éditer langue par langue, langue vide signalée                 | oui            |
+| saisie gardée après un refus, mêmes phrases                    | oui            |
+| date de mise en ligne, dans le fuseau du compte                | oui            |
+| motif de non-publication et de non-suppression, lus en base    | oui            |
+| supprimer, avec confirmation                                   | oui            |
+| historique : date, auteur, début du texte, restauration        | oui            |
+| aperçu de ce qui est saisi                                     | vrais écrans   |
+| choisir l'image d'un texte                                     | oui            |
+| ajouter une image (lot A4)                                     | « pas encore » |
+| exporter (lot A4)                                              | « pas encore » |
+| tableau de bord : un nombre ouvre sa liste filtrée             | oui            |
+| raccourcis « Commencer » vers un exercice, un texte, une leçon | oui            |
+
+**Ce qui change de forme sur iPhone.** Une carte par contenu au lieu d'une ligne de
+tableau, avec l'historique et les statuts derrière un bouton « Actions ». Les filtres
+s'appliquent dès qu'on les change. L'aperçu ouvre la série ou le lecteur de l'enfant,
+sans rien enregistrer.
+
+**Où l'iPhone s'écarte du web, et pourquoi.**
+
+- **Une traduction suit sa proposition.** Retirer une proposition française retire aussi
+  sa traduction. Sur le web, la base refuse dès que les deux langues n'ont plus les
+  mêmes propositions.
+- **Une valeur absente d'une liste reste choisie**, comme sur Android.
+- **L'historique d'une leçon montre son résumé.** Le web n'affiche que le titre.
+
+Trois défauts du web trouvés en portant ce lot y sont corrigés par la PR 134 : la bonne
+réponse décalée par une proposition vide, l'anglais impossible à vider, le type jamais
+enregistré.
+
+**Une règle qui n'existe que dans Next.js**, à descendre en base si elle compte :
+l'identifiant d'un texte figé après le brouillon. L'iPhone cache le champ comme le web,
+mais la base accepterait le changement.
+
+**La saisie reste en mémoire** le temps de la visite, par contenu et par langue : revenir à
+la liste ne la perd pas. Le web, lui, la perd sans prévenir.
+
+**Défaut commun aux deux**, laissé tel quel : une section à moitié remplie n'est pas
+enregistrée et rien ne le dit.
 
 ### A2 sur Android, ligne par ligne
 

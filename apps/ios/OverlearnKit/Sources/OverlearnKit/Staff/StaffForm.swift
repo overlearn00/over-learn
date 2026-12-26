@@ -39,8 +39,11 @@ public struct StaffForm: Sendable, Equatable {
         }
     }
 
-    /// Des modifications seraient perdues en quittant l'écran.
-    public var isDirty: Bool { values != saved }
+    /// Des modifications seraient perdues en quittant l'écran. Un champ vidé et un
+    /// champ jamais rempli disent la même chose.
+    public var isDirty: Bool {
+        values.filter { !$0.value.isEmpty } != saved.filter { !$0.value.isEmpty }
+    }
 
     public mutating func refuse(_ messageKey: String, fields: [String: String] = [:]) {
         self.messageKey = messageKey
@@ -49,9 +52,15 @@ public struct StaffForm: Sendable, Equatable {
     }
 
     public mutating func accept() {
+        clearMessage()
+        saved = values
+    }
+
+    /// Un autre geste a parlé depuis : le reproche précédent s'efface, la saisie
+    /// reste à enregistrer.
+    public mutating func clearMessage() {
         messageKey = nil
         fieldErrors = [:]
-        saved = values
     }
 }
 

@@ -260,45 +260,65 @@
     /**
      L'ADMINISTRATION, REJOUÉE : les octets que PostgREST rendrait.
 
-     Des nombres inventés et stables. Aucun rôle n'est vérifié ici non plus :
-     c'est le travail de la base, et pgTAP l'éprouve.
+     Des contenus inventés, en mémoire. Une écriture se relit, comme en base, et
+     aucune règle n'est vérifiée ici : c'est le travail de la base, et pgTAP
+     l'éprouve.
      */
-    final class FakeStaffGateway: StaffGateway {
+    final class FakeStaffGateway: StaffGateway, @unchecked Sendable {
+        private typealias Row = [String: Any]
+        private let lock = NSLock()
+        private var tables: [String: [Row]]
+
+        init() {
+            let data = Data(FakeStaffGateway.content.utf8)
+            tables = (try? JSONSerialization.jsonObject(with: data)) as? [String: [Row]] ?? [:]
+        }
+
         func rows(_ query: AdminListQuery) async throws -> Data {
-            guard query.table == "admin_audit_log" else { return Data("[]".utf8) }
-            return Data(
-                """
-                [{"id":"journal-1","actor_id":"00000000-0000-0000-0000-000000000001",
-                  "action":"status_changed","entity_type":"exercise","entity_id":"ex-1",
-                  "details":{"title":"Les homophones"},
-                  "occurred_at":"2026-12-05T09:30:00+00:00"},
-                 {"id":"journal-2","actor_id":null,"action":"content_imported",
-                  "entity_type":"text","entity_id":"lot-1","details":null,
-                  "occurred_at":"2026-12-04T08:00:00+00:00"}]
-                """.utf8)
+            if TestBackend.isOffline { throw TestBackend.offlineFailure }
+            let rows = lock.withLock { tables[query.table] ?? [] }.filter { row in
+                query.filters.allSatisfy { column, value in
+                    // Un booléen de PostgREST s'écrit `true` dans l'adresse.
+                    guard let stored = row[column] else { return true }
+                    if let flag = stored as? Bool { return "\(flag)" == value }
+                    return "\(stored)" == value
+                }
+            }
+            return try JSONSerialization.data(withJSONObject: rows)
         }
 
         func call(_ function: String, _ parameters: [String: StaffJSON]) async throws -> Data {
+            let given = try Self.plain(parameters)
+            func text(_ name: String) -> String { given[name] as? String ?? "" }
+            let result: Any?
             switch function {
-            case "content_coverage":
-                return Data(
-                    """
-                    [{"subject_code":"francais","subject_label":{"fr":"Français"},
-                      "level_code":"cm1","level_label":{"fr":"CM1"},"published_exercises":12,
-                      "published_resources":3,"draft_exercises":2,"draft_resources":0},
-                     {"subject_code":"francais","subject_label":{"fr":"Français"},
-                      "level_code":"cm2","level_label":{"fr":"CM2"},"published_exercises":0,
-                      "published_resources":0,"draft_exercises":1,"draft_resources":0}]
-                    """.utf8)
-            case "staff_list":
-                return Data(
-                    """
-                    [{"user_id":"00000000-0000-0000-0000-000000000001",
-                      "email":"equipe@exemple.test","role":"admin","since":null}]
-                    """.utf8)
+            case "content_coverage", "staff_list":
+                return try JSONSerialization.data(
+                    withJSONObject: lock.withLock { tables[function] ?? [] })
+            case "staff_exercise_answer":
+                result = find("exercises", text("p_exercise_id"))?["correct_choice_id"]
+            case "exercise_is_untouched":
+                result = find("exercises", text("p_exercise_id"))?["status"] as? String == "draft"
+            case "content_publish_check":
+                result =
+                    text("p_entity") == "text"
+                    ? "l'image d'illustration est encore en brouillon" : nil
+            case "content_delete_check":
+                let row = find(Self.table(text("p_entity")), text("p_id"))
+                result = row?["status"] as? String == "draft" ? nil : "il a déjà été publié"
+            case "delete_content":
+                let id = text("p_id")
+                lock.withLock {
+                    tables[Self.table(text("p_entity"))]?.removeAll { $0["id"] as? String == id }
+                }
+                result = nil
+            case "paginate_body":
+                result = text("p_body").components(separatedBy: "\n\n")
             default:
-                return Data("null".utf8)
+                result = nil
             }
+            return try JSONSerialization.data(
+                withJSONObject: result ?? NSNull(), options: .fragmentsAllowed)
         }
 
         func count(_ entity: ContentEntity, status: ContentStatus) async throws -> Int {
@@ -308,7 +328,120 @@
 
         func update(
             table: String, values: [String: StaffJSON], column: String, equals id: String
-        ) async throws {}
+        ) async throws {
+            let written = try Self.plain(values)
+            lock.withLock {
+                tables[table] = tables[table]?.map { row in
+                    row[column] as? String == id ? row.merging(written) { $1 } : row
+                }
+            }
+        }
+
+        func insert(table: String, values: [String: StaffJSON]) async throws -> String {
+            let id = "neuf-\(table)"
+            // Les défauts de la table.
+            let defaults: Row = [
+                "id": id, "status": "draft", "updated_at": "2026-12-06T10:00:00+00:00",
+                "publish_at": NSNull(), "media_id": NSNull(),
+            ]
+            let row = defaults.merging(try Self.plain(values)) { $1 }
+            lock.withLock { tables[table, default: []].insert(row, at: 0) }
+            return id
+        }
+
+        private func find(_ table: String, _ id: String) -> Row? {
+            lock.withLock { tables[table]?.first { $0["id"] as? String == id } }
+        }
+
+        private static func table(_ entity: String) -> String {
+            ContentEntity(rawValue: entity)?.table ?? entity
+        }
+
+        private static func plain(_ values: [String: StaffJSON]) throws -> Row {
+            let data = try JSONEncoder().encode(values)
+            var row = try JSONSerialization.jsonObject(with: data) as? Row ?? [:]
+            // Postgres rend un instant, pas l'heure locale qu'on lui a écrite.
+            if let typed = row["publish_at"] as? String {
+                let parts = typed.split(separator: " ").map(String.init)
+                let date = PublishAt.date(
+                    from: "\(parts[0])T\(parts[1].prefix(5))", timeZone: parts[2])
+                row["publish_at"] = date.map { ISO8601DateFormatter().string(from: $0) }
+            }
+            return row
+        }
+
+        private static let content = """
+            {
+             "admin_audit_log":[
+              {"id":"journal-1","actor_id":"00000000-0000-0000-0000-000000000001",
+               "action":"status_changed","entity_type":"exercise","entity_id":"ex-1",
+               "details":{"title":"Les homophones"},"occurred_at":"2026-12-05T09:30:00+00:00"},
+              {"id":"journal-2","actor_id":null,"action":"content_imported",
+               "entity_type":"text","entity_id":"lot-1","details":null,
+               "occurred_at":"2026-12-04T08:00:00+00:00"}],
+             "content_coverage":[
+              {"subject_code":"francais","subject_label":{"fr":"Français"},
+               "level_code":"cm1","level_label":{"fr":"CM1"},"published_exercises":12,
+               "published_resources":3,"draft_exercises":2,"draft_resources":0},
+              {"subject_code":"francais","subject_label":{"fr":"Français"},
+               "level_code":"cm2","level_label":{"fr":"CM2"},"published_exercises":0,
+               "published_resources":0,"draft_exercises":1,"draft_resources":0}],
+             "staff_list":[
+              {"user_id":"00000000-0000-0000-0000-000000000001",
+               "email":"equipe@exemple.test","role":"admin","since":null}],
+             "subjects":[
+              {"code":"francais","label":{"fr":"Français","en":"French"},"is_active":true},
+              {"code":"maths","label":{"fr":"Mathématiques","en":"Maths"},"is_active":true}],
+             "school_levels":[
+              {"code":"cm1","label":{"fr":"CM1"},"is_active":true},
+              {"code":"cm2","label":{"fr":"CM2"},"is_active":true},
+              {"code":"terminale","label":{"fr":"Terminale"},"is_active":false}],
+             "themes":[
+              {"slug":"vie-quotidienne","label":{"fr":"Vie quotidienne"}},
+              {"slug":"nature","label":{"fr":"Nature"}}],
+             "media":[
+              {"id":"img-1","path":"illustrations/marche.webp",
+               "alt":{"fr":"Un étal de fruits"}}],
+             "exercises":[
+              {"id":"ex-1","type":"reformulation","subject_code":"francais","level_code":"cm1",
+               "text_id":null,"status":"draft","correct_choice_id":"b",
+               "updated_at":"2026-12-05T09:30:00+00:00","publish_at":null,
+               "content":{"fr":{"prompt":"Quelle phrase dit la même chose que « Il pleut des cordes » ?",
+                "explanation":"L'expression veut dire qu'il pleut très fort.",
+                "choices":[{"id":"a","label":"Des cordes tombent du ciel."},
+                 {"id":"b","label":"Il pleut très fort."},
+                 {"id":"c","label":"Il va bientôt pleuvoir."}]}}},
+              {"id":"ex-2","type":"comprehension","subject_code":"francais","level_code":"cm2",
+               "text_id":"txt-1","status":"published","correct_choice_id":"a",
+               "updated_at":"2026-12-04T08:00:00+00:00","publish_at":null,
+               "content":{"fr":{"prompt":"Où se passe l'histoire ?",
+                "explanation":"Le texte parle d'un marché dès la première phrase.",
+                "choices":[{"id":"a","label":"Au marché"},{"id":"b","label":"À l'école"}]}}}],
+             "texts":[
+              {"id":"txt-1","slug":"au-marche","subject_code":"francais","level_code":"cm2",
+               "theme_slug":"vie-quotidienne","status":"draft","media_id":null,
+               "title":{"fr":"Au marché"},
+               "body":{"fr":"Le samedi, Awa va au marché avec son père.\\n\\nElle choisit les fruits."},
+               "updated_at":"2026-12-03T08:00:00+00:00","publish_at":"2027-09-01T06:00:00+00:00"}],
+             "lessons":[
+              {"id":"lec-1","slug":"les-fractions","subject_code":"maths","level_code":"cm1",
+               "status":"published","title":{"fr":"Les fractions"},
+               "content":{"fr":{"summary":"Partager en parts égales.",
+                "sections":[{"heading":"Un tiers","body":"Une part sur trois parts égales.",
+                  "kind":"notion"},
+                 {"heading":"À retenir","body":"Les parts ont toujours la même taille.",
+                  "kind":"astuce"}]}},
+               "updated_at":"2026-12-02T08:00:00+00:00","publish_at":null}],
+             "content_revisions":[
+              {"id":"rev-2","entity_type":"exercise","entity_id":"ex-1","revision":2,
+               "changed_at":"2026-12-05T09:30:00+00:00",
+               "changed_by":"00000000-0000-0000-0000-000000000001",
+               "snapshot":{"content":{"fr":{"prompt":"Que veut dire « Il pleut des cordes » ?"}}}},
+              {"id":"rev-1","entity_type":"exercise","entity_id":"ex-1","revision":1,
+               "changed_at":"2026-12-01T09:30:00+00:00","changed_by":null,
+               "snapshot":{"content":{"fr":{"prompt":"Première version importée."}}}}]
+            }
+            """
     }
 
     /// Ce que la base rend à un visiteur sans compte.
