@@ -48,7 +48,8 @@ l'[ADR 0092](adr/0092-l-administration-est-native-dans-les-deux-applications.md)
   existe ou non). Un lot ajoute ses lectures typées dans **son** fichier, en
   extension, sans toucher à l'interface ni à ses doublures.
 - **Une écriture relit l'identifiant de sa ligne.** Aucune ligne rendue : la base a
-  refusé sans le dire. Fait sur Android dans la passerelle, donc pour tous les lots.
+  refusé sans le dire. Fait sur Android dans la passerelle, donc pour tous les lots, et
+  sur le site par `writeErrorKey`.
 - **Un refus garde la saisie.** `refuser` ne touche jamais aux valeurs. Le code
   `OLxxx` devient la même phrase que sur le site, par la même table que l'espace
   parent.
@@ -56,6 +57,39 @@ l'[ADR 0092](adr/0092-l-administration-est-native-dans-les-deux-applications.md)
   disponible ».
 - **Le motif d'un refus vient de la base** : `content_publish_check` et
   `content_delete_check`. Ne pas recopier la règle.
+
+## Leçons et propositions : le même comportement partout
+
+Fixé par le lot W1, le 2026-12-26, sur le site et sur Android. À recopier tel quel
+sur iOS.
+
+**Une section de leçon à moitié remplie est refusée.** Une section qui a un titre
+sans contenu, ou un contenu sans titre (des espaces ne comptent pas), arrête
+l'enregistrement, **dans toutes les langues**. Le contrôle vient après la date et,
+à la création, après l'identifiant d'adresse, mais avant « le français est
+obligatoire ». Le reproche est `common.required`, posé sur **le champ vide** de
+chaque section concernée, et toute la saisie reste. Le site ajoute en haut du
+formulaire le nom du premier champ manquant : « Contenu de la section 2 · Champ
+obligatoire ». Une section entièrement vide reste ignorée, même si une nature y est
+choisie, et un trou au milieu se referme comme avant.
+
+**Un exercice montre toutes ses propositions.** En français, le nombre de champs
+est celui des propositions enregistrées, quatre au moins, six au plus (le plafond de
+la base), avec les identifiants `a` à `f`. Un nouvel exercice en montre quatre :
+l'écran n'offre pas d'en créer une cinquième, il garde celles qui existent. La liste
+« bonne réponse » propose les mêmes positions. Dans une **traduction**, on montre
+exactement les propositions du français, même s'il y en a moins de quatre, et chaque
+libellé se retrouve par son identifiant, pas par sa place : une proposition ajoutée
+dans une traduction serait écartée sans un mot.
+
+## Import et export : ce que le lot A4 reprend
+
+- **Un export lit chaque table jusqu'au bout**, par pages, avec un ordre qui finit
+  par une clé unique, jusqu'à une page vide. Une page en erreur, ou des bonnes
+  réponses illisibles, font échouer l'export : jamais de fichier partiel.
+- **Un CSV se décode strictement en UTF-8** (la marque en tête est permise). Au
+  premier octet impossible, le fichier est refusé avant d'être lu, avec
+  `admin.import.badEncoding`. On ne devine pas l'encodage d'origine.
 
 ## Pas de pagination
 

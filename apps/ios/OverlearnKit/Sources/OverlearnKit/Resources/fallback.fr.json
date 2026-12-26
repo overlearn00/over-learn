@@ -155,6 +155,7 @@
   "admin.home.kpi.review": "En relecture",
   "admin.home.kpi.unavailable": "Non disponible",
   "admin.home.quick.title": "Commencer",
+  "admin.import.badEncoding": "Les accents de ce fichier ne sont pas lisibles. Dans votre tableur, enregistrez-le au format « CSV UTF-8 », puis choisissez-le à nouveau.",
   "admin.import.confirm": "Importer {count, plural, one {# ligne} other {# lignes}} en brouillon",
   "admin.import.done": "{imported, plural, one {# élément traité} other {# éléments traités}}, {rejected, plural, one {# ligne refusée} other {# lignes refusées}}.",
   "admin.import.draftOnly": "Tout ce qui est importé entre en brouillon. Importer n'est pas publier : la relecture reste à faire, élément par élément.",

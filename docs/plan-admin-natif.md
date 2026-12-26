@@ -145,7 +145,7 @@ compilé, pas vu sur un appareil.
 | identifiant d'adresse, seulement en brouillon                                        | oui                                           |
 | garder la saisie après un refus                                                      | oui, et d'une langue ou d'un écran à l'autre  |
 | propositions : un trou au milieu, la bonne réponse suit                              | oui, traductions comprises (voir plus bas)    |
-| sections d'une leçon, vingt au plus, incomplètes retirées                            | oui                                           |
+| sections d'une leçon, vingt au plus, à moitié remplies refusées                      | oui                                           |
 | édition par langue, avis de langue vide, langue vidée retirée                        | oui                                           |
 | date de mise en ligne dans le fuseau du compte                                       | oui, calendrier puis heure                    |
 | bonne réponse lue par `staff_exercise_answer`                                        | oui                                           |
@@ -157,19 +157,13 @@ compilé, pas vu sur un appareil.
 
 **Où l'application ne fait pas comme le site**, et c'est voulu :
 
-- **Une proposition vide au milieu ne déplace pas la bonne réponse.** Le site
-  recalcule la bonne réponse comme si les propositions s'étaient tassées, mais
-  enregistre leurs anciens identifiants. Propositions 1, 3 et 4 remplies, la 4
-  cochée : il enregistre la 3 comme bonne réponse. L'application tasse les deux.
-- **Une proposition retirée en français l'est aussi dans les traductions**, qui
-  gardent chacune leur phrase. Sur le site, la base refuse alors
-  l'enregistrement.
-- **Le type choisi s'enregistre.** Sur le site, la liste s'affiche à la modification
-  mais `updateExerciseAction` n'écrit pas sa valeur.
-- **Une valeur absente d'une liste reste choisie** (matière fermée depuis, texte
-  au-delà des deux cents). Le site affiche la première et l'enregistre.
 - **Un motif qui n'a pas pu être lu est une erreur**, avec « Réessayer ». Le site
   affiche « Prêt à publier ».
+
+Les autres écarts relevés ici sont corrigés sur le site : la bonne réponse après une
+proposition vide, les traductions qui suivent et le type enregistré par la
+[PR 134](https://github.com/overlearn00/over-learn/pull/134) ; la valeur absente d'une
+liste, les propositions 5 et 6 et les sections à moitié remplies par le lot W1.
 
 Ajouter en français une proposition à un exercice déjà traduit reste refusé par la
 base, sur les deux : elle exige les mêmes propositions dans toutes les langues.
@@ -197,20 +191,8 @@ compilé, pas vu sur un appareil.
 | voir le site public                                                                           | oui, dans le navigateur, si l'adresse est connue |
 | formules d'abonnement, depuis la page du site                                                 | « Pas encore dans l'application », jusqu'à A5    |
 
-**Où l'application ne fait pas comme le site**, et c'est voulu :
-
-- **Une modification qui ne change aucune ligne est un refus.** La base ne renvoie
-  pas d'erreur quand ses droits écartent la ligne : le site annonce alors
-  « Enregistré ». L'application relit l'identifiant de ce qu'elle vient d'écrire.
-  Cela vaut aussi pour les écrans du lot A2.
-- **Vider un libellé court ou une description retire le champ entier.** Le site
-  n'enlève que le français. Quand une autre langue est remplie, la base refuse
-  l'enregistrement, et le message ne dit pas pourquoi.
-- **Une question garde ses autres langues.** Le site réécrit la question avec le
-  français et l'anglais seuls.
-- **Une question se supprime toujours par `delete_content`**, après sa vérification.
-  Depuis la fiche, le site la supprime directement, même publiée.
-- **Modifier un badge sans condition ne lui en donne pas.** Le site présélectionne
-  « une bonne réponse » et l'enregistre avec le reste.
-- **La matière d'un compte de bonnes réponses s'affiche.** La phrase du site ne la
-  dit pas.
+**Les écarts relevés ici sont corrigés sur le site par le lot W1**, qui suit
+maintenant l'application : une modification qui ne change aucune ligne est un refus ;
+vider un libellé court ou une description retire le champ entier ; une question garde
+ses autres langues et ne se supprime que par `delete_content` ; un badge sans
+condition n'en reçoit pas ; la matière d'un compte de bonnes réponses s'affiche.

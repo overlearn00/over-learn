@@ -151,7 +151,7 @@ public object RedactionDeContenu {
                 // Une traduction n'offre que les propositions du français, et
                 // chacune se retrouve par son identifiant.
                 val positions =
-                    if (francais) ContenuDExercice.PROPOSITIONS else reference.size
+                    if (francais) ContenuDExercice.emplacements(reference.size) else reference.size
                 repeat(positions) { position ->
                     val id = reference.getOrNull(position)?.id
                     put(
@@ -193,8 +193,9 @@ public object RedactionDeContenu {
 
     // ------------------------------------------------------- lire la saisie
 
+    /** Une place par identifiant ; celle qui n'est pas à l'écran est vide. */
     public fun libelles(formulaire: FormulaireDEquipe): List<String> =
-        List(ContenuDExercice.PROPOSITIONS) { formulaire[ChampsDeContenu.choix(it)] }
+        ContenuDExercice.IDENTIFIANTS.indices.map { formulaire[ChampsDeContenu.choix(it)] }
 
     /**
      * Où va chaque proposition quand le français se tasse, `null` si elle est
@@ -284,6 +285,13 @@ public object RedactionDeContenu {
         langue: LangueDEdition,
         actuel: FicheDeContenu?,
     ): Redaction.Refusee? {
+        // Dans toutes les langues : une section à moitié remplie serait retirée, et
+        // ce qui y est tapé avec elle.
+        if (entite == EntiteDeContenu.LECON) {
+            val moities = moitiesManquantes(formulaire)
+            if (moities.isNotEmpty()) return Redaction.Refusee("common.required", moities)
+        }
+
         // Une traduction peut être incomplète ou vide : seul le français est exigé.
         if (!langue.exigee) return null
 
@@ -295,14 +303,11 @@ public object RedactionDeContenu {
         }
         val manquants = exiges.filter { formulaire[it].isBlank() }.toMutableList()
         if (entite == EntiteDeContenu.LECON) {
-            val sections = sections(formulaire)
-            if (sections.none { it.estComplete }) {
-                // La première section entamée, sinon la première : le champ vide.
-                val numero = sections.indexOfFirst { it.estEntamee }.coerceAtLeast(0) + 1
-                manquants += listOf(
-                    ChampsDeContenu.titreDeSection(numero),
-                    ChampsDeContenu.corpsDeSection(numero),
-                ).filter { formulaire[it].isBlank() }
+            // Aucune section n'est entamée à moitié : sans section complète, tout est
+            // vide, et c'est la première qu'il faut remplir.
+            if (sections(formulaire).none { it.estComplete }) {
+                manquants += ChampsDeContenu.titreDeSection(1)
+                manquants += ChampsDeContenu.corpsDeSection(1)
             }
         }
         if (manquants.isNotEmpty()) {
@@ -327,6 +332,16 @@ public object RedactionDeContenu {
         }
         return null
     }
+
+    /** Le champ vide de chaque section qui n'a que son titre, ou que son contenu. */
+    private fun moitiesManquantes(formulaire: FormulaireDEquipe): List<String> =
+        sections(formulaire).mapIndexedNotNull { rang, section ->
+            when {
+                section.estComplete || !section.estEntamee -> null
+                section.titre.isBlank() -> ChampsDeContenu.titreDeSection(rang + 1)
+                else -> ChampsDeContenu.corpsDeSection(rang + 1)
+            }
+        }
 
     private fun bonneReponse(formulaire: FormulaireDEquipe): String? =
         ContenuDExercice.bonneReponse(

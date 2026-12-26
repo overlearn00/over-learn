@@ -1,7 +1,7 @@
 'use server';
 
 import { redirect } from 'next/navigation';
-import { dbErrorKey } from '@/lib/errors';
+import { writeErrorKey } from '@/lib/errors';
 import { listMedia } from '@/lib/media';
 import { requireStaff } from '@/lib/staff';
 
@@ -40,8 +40,10 @@ export async function updateHeroMediaAction(formData: FormData): Promise<void> {
     if (found.status !== 'published') redirect(`${PAGE}?e=admin.site.error.heroDraft`);
   }
 
-  const { error } = await client.from('app_settings').update({ value: chosen }).eq('key', SETTING);
+  const refusal = writeErrorKey(
+    await client.from('app_settings').update({ value: chosen }).eq('key', SETTING).select('key'),
+  );
+  if (refusal) redirect(`${PAGE}?e=${refusal}`);
 
-  if (error) redirect(`${PAGE}?e=${dbErrorKey(error)}`);
   redirect(`${PAGE}?ok=admin.saved`);
 }

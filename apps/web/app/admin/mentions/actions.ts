@@ -1,7 +1,7 @@
 'use server';
 
 import { redirect } from 'next/navigation';
-import { dbErrorKey, rpcErrorKey } from '@/lib/errors';
+import { dbErrorKey, rpcErrorKey, writeErrorKey } from '@/lib/errors';
 import { requireStaff } from '@/lib/staff';
 
 /**
@@ -69,15 +69,17 @@ export async function updateLegalVersionAction(formData: FormData): Promise<void
   const existingBody = (current.body as Record<string, string> | null) ?? {};
 
   // Sur une version publiée, la base refuse (OL037) et le message l'explique.
-  const { error } = await client
-    .from('legal_documents')
-    .update({
-      title: { ...existingTitle, fr: title },
-      body: { ...existingBody, fr: body },
-    })
-    .eq('id', id);
-
-  if (error) redirect(`${PAGE}?e=${dbErrorKey(error)}`);
+  const refusal = writeErrorKey(
+    await client
+      .from('legal_documents')
+      .update({
+        title: { ...existingTitle, fr: title },
+        body: { ...existingBody, fr: body },
+      })
+      .eq('id', id)
+      .select('id'),
+  );
+  if (refusal) redirect(`${PAGE}?e=${refusal}`);
 
   redirect(`${PAGE}?ok=admin.saved`);
 }

@@ -1,7 +1,7 @@
 'use server';
 
 import { redirect } from 'next/navigation';
-import { dbErrorKey } from '@/lib/errors';
+import { writeErrorKey } from '@/lib/errors';
 import { requireStaff } from '@/lib/staff';
 
 /**
@@ -17,11 +17,11 @@ import { requireStaff } from '@/lib/staff';
  * politique `school_levels_write_staff` (admin et editor), pas d'un `if` dans
  * cette fonction : une règle écrite ici ne protégerait ni iOS, ni Android, ni
  * un appel direct à l'API. L'action écrit ; c'est la base qui refuse, et le
- * refus remonte traduit par `dbErrorKey`.
+ * refus remonte traduit par `writeErrorKey`.
  *
  * Conséquence d'un refus RLS sur un UPDATE : zéro ligne touchée, sans erreur.
- * On relit donc la ligne et on compare — sans quoi un `tutor` verrait
- * « Enregistré » après un refus.
+ * `writeErrorKey` exige donc l'identifiant de la ligne écrite — sans quoi un
+ * `tutor` verrait « Enregistré » après un refus.
  */
 
 const LIST = '/admin/niveaux';
@@ -32,22 +32,14 @@ export async function updateLevelAction(formData: FormData): Promise<void> {
 
   const { client } = await requireStaff();
 
-  const { error } = await client
-    .from('school_levels')
-    .update({ is_active: isActive })
-    .eq('code', code);
-
-  if (error) redirect(`${LIST}?e=${dbErrorKey(error)}`);
-
-  // La RLS refuse en SILENCE sur un update : la ligne reste invisible et
-  // `error` est nul. La preuve que l'écriture a eu lieu est donc la relecture.
-  const { data: written } = await client
-    .from('school_levels')
-    .select('is_active')
-    .eq('code', code)
-    .maybeSingle();
-
-  if (!written || written.is_active !== isActive) redirect(`${LIST}?e=error.forbidden`);
+  const refusal = writeErrorKey(
+    await client
+      .from('school_levels')
+      .update({ is_active: isActive })
+      .eq('code', code)
+      .select('code'),
+  );
+  if (refusal) redirect(`${LIST}?e=${refusal}`);
 
   redirect(`${LIST}?ok=admin.saved`);
 }

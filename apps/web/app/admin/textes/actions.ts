@@ -2,7 +2,7 @@
 
 import { redirect } from 'next/navigation';
 import { isEditLang, type EditLang } from '@/lib/admin';
-import { dbErrorKey } from '@/lib/errors';
+import { dbErrorKey, writeErrorKey } from '@/lib/errors';
 import { refused, type FormState } from '@/lib/form-state';
 import { getPage } from '@/lib/i18n';
 import { fromLocalInput } from '@/lib/publish-at';
@@ -191,19 +191,21 @@ export async function updateTextAction(
     }
   }
 
-  const { error } = await client
-    .from('texts')
-    .update({
-      title: merge(current.title, parsed.lang, parsed.heading),
-      body: merge(current.body, parsed.lang, parsed.body),
-      ...filing,
-      ...(schedule ?? {}),
-      ...(themeSlug.length > 0 ? { theme_slug: themeSlug } : {}),
-      ...(hasMedia ? { media_id: mediaId.length > 0 ? mediaId : null } : {}),
-    })
-    .eq('id', id);
-
-  if (error) return no(dbErrorKey(error));
+  const refusal = writeErrorKey(
+    await client
+      .from('texts')
+      .update({
+        title: merge(current.title, parsed.lang, parsed.heading),
+        body: merge(current.body, parsed.lang, parsed.body),
+        ...filing,
+        ...(schedule ?? {}),
+        ...(themeSlug.length > 0 ? { theme_slug: themeSlug } : {}),
+        ...(hasMedia ? { media_id: mediaId.length > 0 ? mediaId : null } : {}),
+      })
+      .eq('id', id)
+      .select('id'),
+  );
+  if (refusal) return no(refusal);
 
   redirect(`${LIST}/${id}?lang=${parsed.lang}&ok=admin.saved`);
 }

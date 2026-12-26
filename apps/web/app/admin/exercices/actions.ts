@@ -11,7 +11,7 @@ import {
   type EditLang,
   type ExerciseType,
 } from '@/lib/admin';
-import { dbErrorKey } from '@/lib/errors';
+import { dbErrorKey, writeErrorKey } from '@/lib/errors';
 import { refused, type FormState } from '@/lib/form-state';
 import { getPage } from '@/lib/i18n';
 import { fromLocalInput } from '@/lib/publish-at';
@@ -258,11 +258,14 @@ export async function updateExerciseAction(
     }
   }
 
-  const { error } = await client
-    .from('exercises')
-    .update({ ...patch, ...(schedule ?? {}) })
-    .eq('id', id);
-  if (error) return no(dbErrorKey(error));
+  const refusal = writeErrorKey(
+    await client
+      .from('exercises')
+      .update({ ...patch, ...(schedule ?? {}) })
+      .eq('id', id)
+      .select('id'),
+  );
+  if (refusal) return no(refusal);
 
   redirect(`${LIST}/${id}?lang=${parsed.lang}&ok=admin.saved`);
 }

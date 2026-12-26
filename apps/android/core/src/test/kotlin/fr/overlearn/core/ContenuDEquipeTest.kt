@@ -176,6 +176,33 @@ class ContenuDEquipeTest {
     }
 
     @Test
+    fun `un exercice a six propositions les montre et les garde toutes`() {
+        val choix = ContenuDExercice.IDENTIFIANTS.joinToString(",") {
+            """{"id":"$it","label":"Choix $it"}"""
+        }
+        val six = exercice.copy(
+            content = objet(
+                """{"fr":{"prompt":"Consigne","explanation":"Parce que","choices":[$choix]}}""",
+            ),
+        )
+        fun formulaire(langue: LangueDEdition) = RedactionDeContenu.modifier(
+            EntiteDeContenu.EXERCICE, six, langue, false, "f", paris,
+        )
+        assertEquals("Choix f", formulaire(fr)[ChampsDeContenu.choix(5)])
+        assertTrue(ChampsDeContenu.choix(5) in formulaire(en).valeurs)
+
+        val valeurs = rediger(formulaire(fr), actuel = six).valeurs()
+        assertEquals(six.content, valeurs["content"])
+        assertEquals(JsonPrimitive("f"), valeurs["correct_choice_id"])
+
+        // Quatre au moins, six au plus.
+        assertEquals(
+            listOf(4, 4, 5, 6, 6),
+            listOf(0, 3, 5, 6, 9).map { ContenuDExercice.emplacements(it) },
+        )
+    }
+
+    @Test
     fun `un exercice neuf nait complet, rattache et sans date`() {
         val references = ReferencesDeContenu(
             matieres = listOf(ReferenceDeContenu(code = "francais")),
@@ -200,6 +227,8 @@ class ContenuDEquipeTest {
         assertEquals(JsonPrimitive("ce1"), valeurs["level_code"])
         assertEquals(JsonPrimitive("a"), valeurs["correct_choice_id"])
         assertEquals("Consigne", ContenuDExercice.lire(valeurs["content"] as JsonObject, fr)?.consigne)
+        assertTrue(ChampsDeContenu.choix(3) in formulaire.valeurs)
+        assertFalse(ChampsDeContenu.choix(4) in formulaire.valeurs)
     }
 
     // --------------------------------------------------------------- leçons
@@ -207,7 +236,7 @@ class ContenuDEquipeTest {
     private val complete = SectionDeLecon("Titre", "Corps", "notion")
 
     @Test
-    fun `un trou au milieu se retire, une section a moitie remplie aussi`() {
+    fun `l'ecriture ne garde que des sections completes`() {
         val contenu = ContenuDeLecon.ecrire(
             objet("""{"en":{"summary":"S","sections":[{"heading":"H","body":"B"}]}}"""),
             fr,
@@ -252,17 +281,17 @@ class ContenuDEquipeTest {
         fun rediger(formulaire: FormulaireDEquipe) =
             RedactionDeContenu.rediger(EntiteDeContenu.LECON, formulaire, fr, null, paris)
 
-        val refus = rediger(neuve.avec(ChampsDeContenu.titreDeSection(2), "Entamée"))
         assertEquals(
             Redaction.Refusee(
                 "admin.error.frRequired",
                 listOf(
                     ChampsDeContenu.TITRE,
                     ChampsDeContenu.RESUME,
-                    ChampsDeContenu.corpsDeSection(2),
+                    ChampsDeContenu.titreDeSection(1),
+                    ChampsDeContenu.corpsDeSection(1),
                 ),
             ),
-            refus,
+            rediger(neuve),
         )
         val valeurs = rediger(
             neuve.remplir(
@@ -278,6 +307,34 @@ class ContenuDEquipeTest {
             listOf(SectionDeLecon("Section", "Corps", "astuce")),
             ContenuDeLecon.lire(valeurs["content"] as JsonObject, fr)?.sections,
         )
+    }
+
+    @Test
+    fun `une section a moitie remplie est refusee dans toutes les langues`() {
+        val lecon = fiche(
+            """
+            {"id":"l1","slug":"une-lecon","subject_code":"francais","level_code":"cm1",
+             "status":"draft","title":{"fr":"Titre"},
+             "content":{"fr":{"summary":"R","sections":[{"heading":"H","body":"B"}]}}}
+            """,
+        )
+        for (langue in listOf(fr, en)) {
+            val formulaire = RedactionDeContenu
+                .modifier(EntiteDeContenu.LECON, lecon, langue, false, null, paris)
+                .remplir(
+                    ChampsDeContenu.titreDeSection(2) to "Un titre seul",
+                    ChampsDeContenu.corpsDeSection(4) to "Un contenu seul",
+                    // Une nature sans rien d'écrit n'est pas une section.
+                    ChampsDeContenu.genreDeSection(5) to "astuce",
+                )
+            assertEquals(
+                Redaction.Refusee(
+                    "common.required",
+                    listOf(ChampsDeContenu.corpsDeSection(2), ChampsDeContenu.titreDeSection(4)),
+                ),
+                RedactionDeContenu.rediger(EntiteDeContenu.LECON, formulaire, langue, lecon, paris),
+            )
+        }
     }
 
     // --------------------------------------------------------------- textes

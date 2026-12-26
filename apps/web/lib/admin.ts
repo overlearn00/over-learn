@@ -53,11 +53,18 @@ export interface ExerciseBody {
   choices: ExerciseChoice[];
 }
 
-/** Au plus quatre propositions : au-delà, l'enfant lit une liste, pas une question. */
-export const MAX_CHOICES = 4;
+/** Le plafond du schéma JSON. */
+export const MAX_CHOICES = 6;
+
+/**
+ * Ce que le formulaire offre d'office : au-delà de quatre, l'enfant lit une
+ * liste, pas une question. Un exercice qui en a déjà cinq ou six les montre
+ * toutes — un champ absent du formulaire serait une proposition effacée.
+ */
+const USUAL_CHOICES = 4;
 
 /** Identifiants fixes et positionnels : ils doivent être les mêmes dans toutes les langues. */
-export const CHOICE_IDS = ['a', 'b', 'c', 'd'] as const;
+export const CHOICE_IDS = ['a', 'b', 'c', 'd', 'e', 'f'] as const;
 
 export function readExerciseBody(content: unknown, lang: EditLang): ExerciseBody | null {
   const byLang = content as Record<string, unknown> | null;
@@ -70,6 +77,25 @@ export function readExerciseBody(content: unknown, lang: EditLang): ExerciseBody
     explanation: body.explanation ?? '',
     choices: Array.isArray(body.choices) ? body.choices : [],
   };
+}
+
+/**
+ * Les champs de proposition à montrer, avec ce qu'ils contiennent.
+ *
+ * Une traduction n'offre que les propositions du français, et chacune se
+ * retrouve par son IDENTIFIANT : une proposition de plus, tapée dans une
+ * traduction, serait écartée à l'enregistrement sans un mot.
+ */
+export function choiceFields(content: unknown, lang: EditLang): string[] {
+  const reference = readExerciseBody(content, 'fr')?.choices ?? [];
+
+  if (lang !== 'fr') {
+    const own = readExerciseBody(content, lang)?.choices ?? [];
+    return reference.map(({ id }) => own.find((choice) => choice.id === id)?.label ?? '');
+  }
+
+  const shown = Math.min(Math.max(reference.length, USUAL_CHOICES), MAX_CHOICES);
+  return Array.from({ length: shown }, (_, index) => reference[index]?.label ?? '');
 }
 
 /** Une proposition remplie : le champ d'où elle vient, et ce qu'il contient. */
@@ -674,6 +700,25 @@ export function readLessonBody(content: unknown, lang: EditLang): LessonBody | n
       };
     }),
   };
+}
+
+/**
+ * Les moitiés de section qui manquent : un titre sans contenu, ou l'inverse.
+ *
+ * `writeLessonBody` retire une section incomplète, et ce qui y était tapé
+ * partait sans un mot. L'action refuse donc AVANT d'écrire, dans toutes les
+ * langues. Un emplacement entièrement vide n'est pas une faute, même si une
+ * nature y est choisie : rien n'y a été écrit.
+ */
+export function missingSectionParts(
+  sections: readonly Pick<LessonSection, 'heading' | 'body'>[],
+): { number: number; part: 'heading' | 'body' }[] {
+  return sections.flatMap((section, index) => {
+    const hasHeading = section.heading.trim().length > 0;
+    const hasBody = section.body.trim().length > 0;
+    if (hasHeading === hasBody) return [];
+    return [{ number: index + 1, part: hasHeading ? ('body' as const) : ('heading' as const) }];
+  });
 }
 
 /**

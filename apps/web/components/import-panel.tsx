@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { createBrowserClientWith } from '@over-learn/db';
 import { formatMessage } from '@over-learn/i18n/message';
-import { csvToObjects, parseCsv } from '@/lib/csv';
+import { csvToObjects, decodeCsv, parseCsv } from '@/lib/csv';
 
 /**
  * LE PANNEAU D'IMPORT.
@@ -42,6 +42,8 @@ export interface ImportLabels {
   file: string;
   fileHint: string;
   empty: string;
+  /** Le fichier n'est pas en UTF-8 : ses accents seraient abîmés. */
+  badEncoding: string;
   report: string;
   line: string;
   confirm: string;
@@ -132,7 +134,14 @@ export function ImportPanel({
     setBusy(true);
 
     try {
-      const parsed = csvToObjects(parseCsv(await file.text()));
+      const text = decodeCsv(await file.arrayBuffer());
+      if (text === null) {
+        setRows([]);
+        setFailure(labels.badEncoding);
+        return;
+      }
+
+      const parsed = csvToObjects(parseCsv(text));
       setRows(parsed);
 
       if (parsed.length === 0) {
@@ -194,6 +203,11 @@ export function ImportPanel({
           onChange={(event) => {
             const file = event.target.files?.[0];
             if (file) void onFile(file);
+          }}
+          // Réenregistré sous le même nom, le fichier corrigé ne déclencherait
+          // aucun changement : on oublie le choix précédent avant d'en faire un.
+          onClick={(event) => {
+            event.currentTarget.value = '';
           }}
           type="file"
         />

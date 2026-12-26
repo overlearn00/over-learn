@@ -3,7 +3,7 @@
 import { redirect } from 'next/navigation';
 import type { SupabaseClient } from '@over-learn/db';
 import { isStatus, type ContentStatus } from '@/lib/admin';
-import { dbErrorKey, rpcErrorKey } from '@/lib/errors';
+import { rpcErrorKey, writeErrorKey } from '@/lib/errors';
 import { internalPath } from '@/lib/safe-next';
 import { requireStaff } from '@/lib/staff';
 
@@ -57,45 +57,49 @@ function isEntity(value: unknown): value is Entity {
 }
 
 /**
- * Écriture du statut. Le client typé exige un nom de table littéral, et c'est
- * tant mieux : la liste des tables administrables reste explicite.
+ * Écriture du statut : `null` quand elle a eu lieu, sinon la clé du refus. Le
+ * client typé exige un nom de table littéral, et c'est tant mieux : la liste
+ * des tables administrables reste explicite.
  */
 async function writeStatus(
   client: SupabaseClient,
   entity: Entity,
   id: string,
   status: ContentStatus,
-): Promise<{ code?: string; message?: string } | null> {
-  if (entity === 'exercise') {
-    const { error } = await client.from('exercises').update({ status }).eq('id', id);
-    return error;
+): Promise<string | null> {
+  switch (entity) {
+    case 'exercise':
+      return writeErrorKey(
+        await client.from('exercises').update({ status }).eq('id', id).select('id'),
+      );
+    case 'text':
+      return writeErrorKey(await client.from('texts').update({ status }).eq('id', id).select('id'));
+    case 'lesson':
+      return writeErrorKey(
+        await client.from('lessons').update({ status }).eq('id', id).select('id'),
+      );
+    case 'theme':
+      return writeErrorKey(
+        await client.from('themes').update({ status }).eq('slug', id).select('slug'),
+      );
+    case 'avatar_item':
+      return writeErrorKey(
+        await client.from('avatar_items').update({ status }).eq('key', id).select('key'),
+      );
+    case 'media':
+      return writeErrorKey(await client.from('media').update({ status }).eq('id', id).select('id'));
+    case 'faq_item':
+      return writeErrorKey(
+        await client.from('faq_items').update({ status }).eq('id', id).select('id'),
+      );
+    case 'badge':
+      return writeErrorKey(
+        await client.from('badges').update({ status }).eq('code', id).select('code'),
+      );
+    // Une formule n'a pas de statut de publication : elle est en vente ou non.
+    case 'plan':
+      return 'error.generic';
   }
-  if (entity === 'text') {
-    const { error } = await client.from('texts').update({ status }).eq('id', id);
-    return error;
-  }
-  if (entity === 'lesson') {
-    const { error } = await client.from('lessons').update({ status }).eq('id', id);
-    return error;
-  }
-  if (entity === 'theme') {
-    const { error } = await client.from('themes').update({ status }).eq('slug', id);
-    return error;
-  }
-  if (entity === 'avatar_item') {
-    const { error } = await client.from('avatar_items').update({ status }).eq('key', id);
-    return error;
-  }
-  if (entity === 'media') {
-    const { error } = await client.from('media').update({ status }).eq('id', id);
-    return error;
-  }
-  if (entity === 'faq_item') {
-    const { error } = await client.from('faq_items').update({ status }).eq('id', id);
-    return error;
-  }
-  const { error } = await client.from('badges').update({ status }).eq('code', id);
-  return error;
 }
 
 export async function changeStatusAction(formData: FormData): Promise<void> {
@@ -109,9 +113,8 @@ export async function changeStatusAction(formData: FormData): Promise<void> {
   }
 
   const { client } = await requireStaff();
-  const error = await writeStatus(client, entity, id, status);
-
-  if (error) redirect(withQuery(back, 'e', dbErrorKey({ code: error.code ?? '', message: '' })));
+  const refusal = await writeStatus(client, entity, id, status);
+  if (refusal) redirect(withQuery(back, 'e', refusal));
 
   redirect(withQuery(back, 'ok', 'admin.statusChanged'));
 }

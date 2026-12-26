@@ -5,15 +5,17 @@ import {
   isEditLang,
   isLessonSectionKind,
   MAX_LESSON_SECTIONS,
+  missingSectionParts,
   writeLessonBody,
   type EditLang,
   type LessonBody,
 } from '@/lib/admin';
-import { dbErrorKey } from '@/lib/errors';
+import { dbErrorKey, writeErrorKey } from '@/lib/errors';
 import { refused, type FormState } from '@/lib/form-state';
 import { getPage } from '@/lib/i18n';
 import { fromLocalInput } from '@/lib/publish-at';
 import { requireStaff } from '@/lib/staff';
+import type { Translator } from '@over-learn/i18n';
 
 /**
  * ÉCRITURE D'UNE LEÇON.
@@ -125,6 +127,31 @@ function typedValues(formData: FormData, parsed: Parsed): Record<string, string>
   return values;
 }
 
+/**
+ * Une section à moitié remplie, ou `null`.
+ *
+ * Elle était retirée à l'enregistrement : un titre tapé sans son contenu
+ * disparaissait, et l'écran disait « enregistré ». Le refus nomme le premier
+ * champ vide, et chacun porte son reproche.
+ */
+function incompleteSections(
+  parsed: Parsed,
+  t: Translator,
+): { message: string; errors: Record<string, string> } | null {
+  const missing = missingSectionParts(parsed.body.sections);
+  const [first] = missing;
+  if (!first) return null;
+
+  const required = t('common.required');
+  const label = t(`admin.lesson.section.${first.part}`, { number: first.number });
+  return {
+    message: `${label} · ${required}`,
+    errors: Object.fromEntries(
+      missing.map(({ number, part }) => [`section_${part}_${number}`, required]),
+    ),
+  };
+}
+
 function hasFrenchContent(parsed: Parsed): boolean {
   return (
     parsed.heading.length > 0 &&
@@ -148,6 +175,10 @@ export async function createLessonAction(
   const no = (key: string): FormState => refused(previous, t(key), values);
 
   if (!SLUG.test(slug)) return no('admin.error.slug');
+
+  const incomplete = incompleteSections(parsed, t);
+  if (incomplete) return refused(previous, incomplete.message, values, incomplete.errors);
+
   if (!hasFrenchContent(parsed)) return no('admin.error.frRequired');
 
   const { data, error } = await client
@@ -195,23 +226,28 @@ export async function updateLessonAction(
 
   if (!current) redirect(`${LIST}?e=error.OL034`);
 
+  const incomplete = incompleteSections(parsed, t);
+  if (incomplete) return refused(previous, incomplete.message, values, incomplete.errors);
+
   // Vider le français rendrait la leçon illisible pour tout le monde, y compris
   // pour un enfant qui lit en anglais : c'est la langue de repli.
   if (parsed.lang === 'fr' && !hasFrenchContent(parsed)) {
     return no('admin.error.frRequired');
   }
 
-  const { error } = await client
-    .from('lessons')
-    .update({
-      title: mergeTitle(current.title, parsed.lang, parsed.heading),
-      content: writeLessonBody(current.content, parsed.lang, parsed.body),
-      ...(schedule ?? {}),
-      ...(hasMedia ? { media_id: mediaId.length > 0 ? mediaId : null } : {}),
-    })
-    .eq('id', id);
-
-  if (error) return no(dbErrorKey(error));
+  const refusal = writeErrorKey(
+    await client
+      .from('lessons')
+      .update({
+        title: mergeTitle(current.title, parsed.lang, parsed.heading),
+        content: writeLessonBody(current.content, parsed.lang, parsed.body),
+        ...(schedule ?? {}),
+        ...(hasMedia ? { media_id: mediaId.length > 0 ? mediaId : null } : {}),
+      })
+      .eq('id', id)
+      .select('id'),
+  );
+  if (refusal) return no(refusal);
 
   redirect(`${LIST}/${id}?lang=${parsed.lang}&ok=admin.saved`);
 }
