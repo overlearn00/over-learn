@@ -9,6 +9,42 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
 
 ## En cours
 
+### 2026-12-26 — l'administration native, avant Google Play
+
+Demande d'Ibrahima : « Je veux que le panel admin soit 100% parité entre web et
+les app ios et and... Prend pas de raccourci. » Plan : `docs/plan-admin-natif.md`
+(six lots), décision : ADR 0092. **La production Google Play attend la fin de
+l'administration.**
+
+- [x] **A1 — socle** (PR #129) : second facteur, menu, tableau de bord, sécurité,
+      sur les deux applications. Écrans iPhone vus en capture, en clair
+      seulement. **Écrans Android jamais vus** : la CI compile leurs tests
+      d'interface sans les jouer.
+- [ ] **A2 — exercices, textes, leçons.** iPhone en cours ; Android à lancer.
+- [ ] **A3** référentiels et site, **A4** médias, import et export, **A5** suivi
+      et système, **A6** recette de parité et nouvelles versions des magasins.
+- [ ] **À trancher avant A5** : où vivent les trois gestes qui exigent une clé
+      secrète (inviter un membre, famille de test, formule Stripe).
+- [ ] **Jouer les tests d'interface Android de l'administration sur un
+      émulateur**, dès que le Mac a 30 Go libres.
+- [x] **Page publique de suppression de compte** (PR #128), en ligne :
+      `/suppression-compte`, avec l'adresse de contact réglable dans
+      l'administration (`support_email`).
+- [x] **Politique de confidentialité 2026-12 déposée en brouillon** (PR #130),
+      texte français validé par Ibrahima.
+- [ ] **Ibrahima la publie** depuis `/admin/mentions`, avant l'ouverture des
+      inscriptions. Les parents inscrits devront l'accepter.
+- [x] **Application créée dans la Play Console** (`fr.overlearn.app`) ; textes,
+      icône, bandeau et adresse de contact enregistrés en brouillon. Le paquet
+      signé se fabrique avec `scripts/android-bundle.sh` (PR #127).
+- [ ] **Finir la fiche Google** : captures, catégorie, questionnaires montrés à
+      Ibrahima avant validation, compte d'examen, puis ouverture des
+      inscriptions (accord donné) et envoi en production.
+- [ ] **Avant d'ouvrir les paiements** : supprimer un compte n'arrête pas
+      l'abonnement Stripe, et aucun lien de résiliation n'a été trouvé sur le
+      site.
+- [ ] **Faire relire les textes légaux** par un juriste.
+
 ### 2026-12-24 — parité des applications, et la mise entre les mains d'Aïda
 
 - [x] **Android et iOS sont à parité avec le site** (PR #121 et #120). Écarts
@@ -19,18 +55,17 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
 - [x] **L'APK Android de test se fabrique sur GitHub** (PR #122, workflow
       « APK Android de test »). Le premier, `overlearn-test-30963c1.apk`, est
       remis à Ibrahima pour Aïda.
-- [ ] **Envoyer l'application iOS à Aïda par TestFlight interne** : libérer
-      30 Go sur le Mac, archiver (`scripts/ios-archive.sh`), puis les étapes 1,
-      3, 4, 6, 7 et 8 de `docs/ios/depot-app-store.md` § 6, au clavier
-      d'Ibrahima. L'essayer d'abord sous iOS 27 : la CI ne joue les écrans que
-      sous iOS 26.
+- [x] **L'application iOS est sur TestFlight** (2026-12-26, build 592 ;
+      orientations déclarées, PR #126).
+- [ ] **Ajouter Aïda au groupe TestFlight** quand elle aura accepté
+      l'invitation d'Apple, envoyée par Ibrahima le 2026-12-26.
 - [ ] **Donner un compte parent à Aïda** (inscriptions fermées), créé par
       Ibrahima dans Supabase.
 - [ ] **Coller le modèle « Reset password »** (`supabase/templates/recovery.html`)
       dans le tableau de bord Supabase : sans lui, le lien de mot de passe
       oublié ne marche pas depuis les applications.
-- [ ] Mis de côté jusqu'aux premiers clients : sauvegardes (PR #119), fiches
-      des magasins, `versionCode` Android, clé `common.saved` absente du site.
+- [ ] Mis de côté jusqu'aux premiers clients : sauvegardes (PR #119), clé
+      `common.saved` absente du site.
 
 ### 2026-12-22 — les deux fiches de magasin, et la cible de déploiement
 
@@ -102,7 +137,7 @@ parole : chaque barrière nouvelle a été mise en échec avant d'être accepté
       tout passage du workflow de captures finit rouge quel que soit le lot.
       Sans rapport avec A7. Demande son lot.
 
-- [ ] **Le `versionCode` Android est tapé à la main** (`versionCode = 1`,
+- [x] **Réglé par la PR #127.** Le `versionCode` Android était tapé à la main (`versionCode = 1`,
       `apps/android/app/build.gradle.kts:65`), quand iOS calcule le sien par
       `git rev-list --count HEAD`. Le deuxième téléversement sera refusé, après
       les minutes d'envoi. Un script d'archive Android réglerait ce point et la
