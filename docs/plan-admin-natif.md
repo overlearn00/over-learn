@@ -95,10 +95,35 @@ déjà posées. À trancher par Ibrahima avant A5 ; rien d'autre n'en dépend.
 
 ## Suivi de parité
 
-| Lot | Web | iPhone  | Android |
-| --- | --- | ------- | ------- |
-| A1  | oui | à faire | à faire |
-| A2  | oui | à faire | à faire |
-| A3  | oui | à faire | à faire |
-| A4  | oui | à faire | à faire |
-| A5  | oui | à faire | à faire |
+| Lot | Web | iPhone                               | Android                              |
+| --- | --- | ------------------------------------ | ------------------------------------ |
+| A1  | oui | écrit, pas encore vu sur un appareil | écrit, pas encore vu sur un appareil |
+| A2  | oui | à faire                              | à faire                              |
+| A3  | oui | à faire                              | à faire                              |
+| A4  | oui | à faire                              | à faire                              |
+| A5  | oui | à faire                              | à faire                              |
+
+### A1, ligne par ligne
+
+Ajouté par le lot A1, le 2026-12-26. « Oui » veut dire écrit et compilé, pas vu sur
+un appareil : la recette est le lot A6. La CI joue les épreuves d'écran d'iOS ;
+celles d'Android, elle ne fait que les compiler.
+
+| Ce que fait le web                                       | iPhone | Android |
+| -------------------------------------------------------- | ------ | ------- |
+| présenter un second facteur, choisir entre deux clés     | oui    | oui     |
+| en inscrire un, le secret montré une fois                | oui    | oui     |
+| en retirer un, seulement une fois vérifié                | oui    | oui     |
+| aiguillage par rôle et par niveau de session             | oui    | oui     |
+| administration fermée quand un enfant a la main          | oui    | oui     |
+| aller à son espace parent et revenir                     | oui    | oui     |
+| menu : 6 groupes, 22 entrées, filtre de rôle             | oui    | oui     |
+| tuiles, couverture, nombre par statut, dernières actions | oui    | oui     |
+| raccourcis « Commencer »                                 | texte  | texte   |
+
+Les raccourcis mènent à des écrans des lots A2 à A4 : ils s'affichent avec « Pas
+encore dans l'application » et deviendront des boutons avec eux.
+
+**Ce que le plan ne disait pas**, trouvé en lisant le web : une assistance ou un
+tutorat n'a pas droit au tableau de bord. Dans le lot A1, ces deux rôles arrivent
+sur « Sécurité ».

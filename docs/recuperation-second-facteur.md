@@ -7,6 +7,9 @@ contournement côté application n'existe donc pas.
 
 Ce document dit quoi faire quand le téléphone est perdu, cassé ou réinitialisé.
 
+> Depuis l'ADR 0092, tout ce qui se fait ici sur `/admin/securite` se fait aussi
+> dans les applications iPhone et Android, sous **Sécurité**.
+
 ## D'abord : inscrire une seconde clé AVANT d'en avoir besoin
 
 C'est la seule mesure qui évite tout le reste. Sur `/admin/securite`, une fois
