@@ -41,21 +41,23 @@ public enum class StatutDeContenu(public val code: String, public val cle: Strin
 }
 
 /**
- * Ce que l'équipe publie : le nom que la base emploie (`p_entity`), la table et
- * la colonne qui l'identifie. Port de `writeStatus`.
+ * Ce que l'équipe publie : le nom que la base emploie (`p_entity`), la table, la
+ * colonne qui l'identifie, et si la ligne porte son auteur (`created_by`). Port de
+ * `writeStatus`.
  */
 public enum class EntiteDeContenu(
     public val code: String,
     public val table: String,
     public val colonneId: String = "id",
+    public val porteSonAuteur: Boolean = false,
 ) {
-    EXERCICE("exercise", "exercises"),
-    TEXTE("text", "texts"),
-    LECON("lesson", "lessons"),
+    EXERCICE("exercise", "exercises", porteSonAuteur = true),
+    TEXTE("text", "texts", porteSonAuteur = true),
+    LECON("lesson", "lessons", porteSonAuteur = true),
     THEME("theme", "themes", "slug"),
     BADGE("badge", "badges", "code"),
     ELEMENT_D_AVATAR("avatar_item", "avatar_items", "key"),
-    MEDIA("media", "media"),
+    MEDIA("media", "media", porteSonAuteur = true),
     QUESTION_FREQUENTE("faq_item", "faq_items"),
     ;
 

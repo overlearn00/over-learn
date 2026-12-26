@@ -476,7 +476,7 @@ public class ContenuViewModel(
         ) {
             is Redaction.Refusee -> throw SaisieRefusee(redaction)
             is Redaction.Prete -> if (id == null) {
-                passerelle.creer(entite.table, redaction.valeurs)
+                passerelle.creer(entite, redaction.valeurs)
             } else {
                 passerelle.modifier(entite.table, redaction.valeurs, entite.colonneId, id)
                 id

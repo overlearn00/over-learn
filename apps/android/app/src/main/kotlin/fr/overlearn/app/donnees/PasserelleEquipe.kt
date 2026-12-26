@@ -2,6 +2,7 @@ package fr.overlearn.app.donnees
 
 import fr.overlearn.core.admin.ActionDuJournal
 import fr.overlearn.core.admin.Couverture
+import fr.overlearn.core.admin.EcritureDEquipe
 import fr.overlearn.core.admin.EntiteDeContenu
 import fr.overlearn.core.admin.LigneDeCouverture
 import fr.overlearn.core.admin.LigneDeReglageDEquipe
@@ -17,7 +18,6 @@ import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Columns
 import io.github.jan.supabase.postgrest.query.Count
 import io.github.jan.supabase.postgrest.query.Order
-import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -46,13 +46,15 @@ public interface PasserelleEquipe {
      */
     public suspend fun compter(entite: EntiteDeContenu, statut: StatutDeContenu): Int
 
+    /** Lève `error.forbidden` si aucune ligne n'a changé (voir [EcritureDEquipe]). */
     public suspend fun modifier(table: String, valeurs: JsonObject, colonne: String, id: String)
 
     /**
-     * Crée une ligne et rend son `id`. L'auteur (`created_by`) est posé ici, à
-     * partir de la session : aucun écran n'a à connaître cet identifiant.
+     * Crée une ligne et rend son identifiant. L'auteur (`created_by`), quand la
+     * table en a un, est posé ici à partir de la session : aucun écran n'a à le
+     * connaître.
      */
-    public suspend fun creer(table: String, valeurs: JsonObject): String
+    public suspend fun creer(entite: EntiteDeContenu, valeurs: JsonObject): String
 }
 
 public class PasserelleEquipeSupabase(private val client: SupabaseClient) : PasserelleEquipe {
@@ -98,28 +100,40 @@ public class PasserelleEquipeSupabase(private val client: SupabaseClient) : Pass
         colonne: String,
         id: String,
     ) {
-        executerOuRefuser("écriture $table") {
-            client.from(table).update(valeurs) { filter { eq(colonne, id) } }
+        val rendues = executerOuRefuser("écriture $table") {
+            client.from(table).update(valeurs) {
+                filter { eq(colonne, id) }
+                select(Columns.list(colonne))
+            }.data
         }
+        ligneEcrite("écriture $table", rendues, colonne)
     }
 
-    override suspend fun creer(table: String, valeurs: JsonObject): String {
-        val auteur = client.auth.currentUserOrNull()?.id
-            ?: throw RefusDuServeur(ErrorKeys.GENERIC, "création $table → aucune session")
-        // Seul l'identifiant revient : redemander la ligne entière d'un exercice
-        // serait refusé, la bonne réponse n'étant lisible par aucun client.
-        val donnees = executerOuRefuser("création $table") {
-            client.from(table)
-                .insert(JsonObject(valeurs + ("created_by" to JsonPrimitive(auteur)))) {
-                    select(Columns.list("id"))
-                }.data
+    override suspend fun creer(entite: EntiteDeContenu, valeurs: JsonObject): String {
+        val nom = "création ${entite.table}"
+        val signees = if (entite.porteSonAuteur) {
+            val auteur = client.auth.currentUserOrNull()?.id
+                ?: throw RefusDuServeur(ErrorKeys.GENERIC, "$nom → aucune session")
+            JsonObject(valeurs + ("created_by" to JsonPrimitive(auteur)))
+        } else {
+            valeurs
         }
-        return decoder<List<LigneCreee>>(donnees).firstOrNull()?.id
-            ?: throw RefusDuServeur(ErrorKeys.GENERIC, "création $table → sans identifiant")
+        val rendues = executerOuRefuser(nom) {
+            client.from(entite.table).insert(signees) {
+                select(Columns.list(entite.colonneId))
+            }.data
+        }
+        return ligneEcrite(nom, rendues, entite.colonneId)
     }
 
-    @Serializable
-    private data class LigneCreee(val id: String)
+    /** Hors d'[executerOuRefuser], qui prendrait ce refus pour une panne. */
+    private fun ligneEcrite(nom: String, rendues: String, colonne: String): String =
+        EcritureDEquipe.identifiant(decoder(rendues), colonne)
+            ?: throw RefusDuServeur(INTERDIT, "$nom → aucune ligne")
+
+    private companion object {
+        const val INTERDIT = "error.forbidden"
+    }
 }
 
 // --------------------------------------------------------- les lectures typées

@@ -7,6 +7,7 @@ import fr.overlearn.core.admin.CodeDeSecondFacteur
 import fr.overlearn.core.admin.ComptesParStatut
 import fr.overlearn.core.admin.Couverture
 import fr.overlearn.core.admin.EcranDuSecondFacteur
+import fr.overlearn.core.admin.EcritureDEquipe
 import fr.overlearn.core.admin.EntiteDeContenu
 import fr.overlearn.core.admin.EntreeDAdministration
 import fr.overlearn.core.admin.FiltresDeContenu
@@ -28,6 +29,7 @@ import kotlin.coroutines.Continuation
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.coroutines.startCoroutine
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -364,5 +366,28 @@ class AdminTest {
         val requete = RequeteDeListe("exercises", listOf("id"))
         assertTrue(requete.estTronquee(200))
         assertFalse(requete.estTronquee(199))
+    }
+
+    // -------------------------------------------------------------- écritures
+
+    @Test
+    fun `une ecriture qui ne touche aucune ligne est un refus`() {
+        fun rendues(reponse: String) = json.decodeFromString<List<JsonObject>>(reponse)
+        // Ce que PostgREST répond quand la RLS cache la ligne : aucune erreur.
+        assertNull(EcritureDEquipe.identifiant(rendues("[]"), "code"))
+        assertEquals(
+            "maths",
+            EcritureDEquipe.identifiant(rendues("""[{"code":"maths"}]"""), "code"),
+        )
+        // Un auteur n'est posé que là où la table en porte un.
+        assertEquals(
+            setOf(
+                EntiteDeContenu.EXERCICE,
+                EntiteDeContenu.TEXTE,
+                EntiteDeContenu.LECON,
+                EntiteDeContenu.MEDIA,
+            ),
+            EntiteDeContenu.entries.filter { it.porteSonAuteur }.toSet(),
+        )
     }
 }
