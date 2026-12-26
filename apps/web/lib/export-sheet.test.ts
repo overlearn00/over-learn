@@ -17,7 +17,13 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import type { Translator } from '@over-learn/i18n';
-import { buildCsvRows, buildExportSheet, columnLabel, csvValue } from './export-sheet';
+import {
+  buildCsvRows,
+  buildExportSheet,
+  columnLabel,
+  csvValue,
+  splitByChoices,
+} from './export-sheet';
 
 const MIGRATIONS = join(import.meta.dirname, '..', '..', '..', 'supabase', 'migrations');
 
@@ -185,4 +191,11 @@ test('les valeurs typées deviennent des cellules typées', () => {
     { kind: 'text', value: '' },
     { kind: 'text', value: '' },
   ]);
+});
+
+test('un exercice à plus de quatre propositions est compté, jamais coupé', () => {
+  const rows = [2, 4, 5, 6].map((choices) => ({ choices }));
+  const { kept, tooLong } = splitByChoices(rows, (row) => row.choices);
+  assert.deepEqual(kept, [{ choices: 2 }, { choices: 4 }]);
+  assert.equal(tooLong, 2);
 });

@@ -63,6 +63,10 @@ public enum class EntreeDAdministration(
     public val estUneReference: Boolean
         get() = referentiel != null || this == LIBELLES || this == SITE
 
+    /** Une entrée qui montre son écran depuis le début à chaque ouverture (lots A3, A4). */
+    public val repartDuDebut: Boolean
+        get() = estUneReference || this == MEDIAS || this == IMPORT
+
     public companion object {
         /**
          * LA SEULE LISTE À TOUCHER QUAND UN LOT LIVRE UN ÉCRAN.
@@ -74,8 +78,8 @@ public enum class EntreeDAdministration(
          */
         public val DISPONIBLES: Set<EntreeDAdministration> by lazy {
             setOf(
-                ACCUEIL, EXERCICES, TEXTES, LECONS, SITE, QUESTIONS, MATIERES, NIVEAUX,
-                THEMES, LIBELLES, BADGES, AVATAR, SECURITE,
+                ACCUEIL, EXERCICES, TEXTES, LECONS, MEDIAS, IMPORT, SITE, QUESTIONS,
+                MATIERES, NIVEAUX, THEMES, LIBELLES, BADGES, AVATAR, SECURITE,
             )
         }
 

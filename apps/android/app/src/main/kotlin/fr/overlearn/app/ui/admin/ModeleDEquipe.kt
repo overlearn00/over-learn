@@ -96,7 +96,8 @@ public abstract class ModeleDEquipe<E : EtatSuivi<E>>(depart: E) : ViewModel() {
      * l'annonce.
      */
     protected fun ecrire(
-        cleDeSucces: String,
+        /** `null` : un geste dont le résultat se voit, et qui n'annonce rien. */
+        cleDeSucces: String?,
         suite: () -> Unit = { charger(cleDeSucces) },
         refuser: (E, Redaction.Refusee) -> E = { etat, refus ->
             etat.avecSuivi(etat.suivi.copy(cleDErreur = refus.cle))

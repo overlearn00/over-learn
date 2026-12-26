@@ -39,6 +39,26 @@ export const COLUMN_LABEL_PREFIX = 'admin.export.column.';
 /** `choice_1` … `choice_4` : une seule clé, avec son numéro. */
 const CHOICE_COLUMN = /^choice_(\d+)$/u;
 
+/** Les colonnes de propositions du modèle : `choice_1` à `choice_4`. */
+export const EXPORTED_CHOICES = 4;
+
+/**
+ * SÉPARE LES EXERCICES QUI N'ENTRENT PAS DANS LE TABLEAU.
+ *
+ * Un exercice peut avoir six propositions, le modèle a quatre colonnes. Coupé à
+ * quatre, il aurait l'air entier, et le réimporter avec « mettre à jour »
+ * effacerait les autres propositions, même en ligne. Il reste donc hors du
+ * fichier, et l'écran dit combien ils sont AVANT de le donner. Les applications
+ * font pareil (`Export.lignes` sur Android).
+ */
+export function splitByChoices<Row>(
+  rows: readonly Row[],
+  choicesOf: (row: Row) => number,
+): { kept: Row[]; tooLong: number } {
+  const kept = rows.filter((row) => choicesOf(row) <= EXPORTED_CHOICES);
+  return { kept, tooLong: rows.length - kept.length };
+}
+
 /** L'onglet porte le nom de la famille de contenu, en français. */
 export const SHEET_NAME_KEYS: Record<string, string> = {
   text: 'admin.texts.title',

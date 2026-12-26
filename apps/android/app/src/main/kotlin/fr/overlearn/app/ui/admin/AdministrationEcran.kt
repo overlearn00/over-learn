@@ -74,9 +74,9 @@ internal fun AdministrationEcran(
     onDemande: (DemandeDeContenu) -> Unit,
     /** Leurs écrans, et le geste qui ouvre une autre entrée du menu. */
     contenus: @Composable (EntiteDeContenu, (EntreeDAdministration) -> Unit) -> Unit,
-    /** Une entrée du lot A3 s'ouvre : elle montre sa liste depuis le début. */
+    /** Une entrée des lots A3 et A4 s'ouvre : elle montre son écran depuis le début. */
     onReference: (EntreeDAdministration) -> Unit,
-    /** Listes de référence, textes d'interface et site public (lot A3). */
+    /** Listes de référence, textes d'interface et site (A3), images et import (A4). */
     references: @Composable (EntreeDAdministration, (EntreeDAdministration) -> Unit) -> Unit,
 ) {
     val arrivee = EntreeDAdministration.arrivee(role)
@@ -92,7 +92,7 @@ internal fun AdministrationEcran(
         // Le menu mène à la liste, même depuis une fiche ouverte ; le tableau de
         // bord peut demander une création ou un statut.
         suivante.contenu?.let { onDemande(demande ?: DemandeDeContenu(it)) }
-        if (suivante.estUneReference) onReference(suivante)
+        if (suivante.repartDuDebut) onReference(suivante)
         choisie = suivante
         menuOuvert = false
     }
@@ -146,7 +146,7 @@ internal fun AdministrationEcran(
                 val contenu = entree.contenu
                 when {
                     contenu != null -> contenus(contenu) { ouvrir(it) }
-                    entree.estUneReference -> references(entree) { ouvrir(it) }
+                    entree.repartDuDebut -> references(entree) { ouvrir(it) }
                     else -> CadreDEcran(
                         titre = texte(entree.cle),
                         etiquette = EtiquettesAdmin.entree(entree),
