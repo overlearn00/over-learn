@@ -1,5 +1,6 @@
 import OverlearnKit
 import SwiftUI
+import UIKit
 
 /**
  CRÉER OU MODIFIER UN CONTENU — port des pages `nouveau` et `[id]` des exercices,
@@ -70,7 +71,7 @@ struct ContentEditorView: View {
                 // la relecture qui le suit.
                 Group { fields }
                     .disabled(editor.isWorking)
-                Button { Task { await editor.save() } } label: { Text(translator("common.save")) }
+                Button(action: save) { Text(translator("common.save")) }
                     .buttonStyle(AccentButtonStyle(scheme: scheme))
                     .disabled(editor.isWorking)
                     .accessibilityIdentifier("bouton-enregistrer")
@@ -91,6 +92,15 @@ struct ContentEditorView: View {
                 subjectName: { editor.references.subjectName($0, translator.locale) }
             ) { self.preview = nil }
         }
+    }
+
+    /// La saisie se ferme D'ABORD. Un champ resté actif reprenait la main une fois
+    /// l'enregistrement fini, et ramenait la page à lui : « enregistré » se disait
+    /// en haut, hors de vue.
+    private func save() {
+        UIApplication.shared.sendAction(
+            #selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+        Task { await editor.save() }
     }
 
     @ViewBuilder private var messages: some View {

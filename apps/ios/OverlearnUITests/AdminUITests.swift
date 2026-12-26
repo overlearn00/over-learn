@@ -71,6 +71,16 @@ final class AdminUITests: XCTestCase {
         }
     }
 
+    /// Un message doit se VOIR : écrit deux écrans plus haut, il ne dit rien.
+    private func expectVisible(
+        _ app: XCUIApplication, _ identifier: String, file: StaticString = #filePath,
+        line: UInt = #line
+    ) {
+        let message = waitFor(app, identifier, file: file, line: line)
+        settle(message)
+        XCTAssertTrue(message.isHittable, "\(identifier) hors de vue", file: file, line: line)
+    }
+
     private func scrollAndTap(
         _ app: XCUIApplication, _ identifier: String, file: StaticString = #filePath,
         line: UInt = #line
@@ -260,7 +270,7 @@ final class AdminUITests: XCTestCase {
         // Une quatrième proposition s'ajoute aux trois autres.
         fill(app, "choice_3", "Quatrieme")
         scrollAndTap(app, "bouton-enregistrer")
-        waitFor(app, "message-succes")
+        expectVisible(app, "message-succes")
         capture(app, "admin-exercice-enregistre")
     }
 
@@ -280,7 +290,7 @@ final class AdminUITests: XCTestCase {
         scrollAndTap(app, "commencer-exercises")
         waitFor(app, "edition-exercise")
         scrollAndTap(app, "bouton-enregistrer")
-        waitFor(app, "message-erreur")
+        expectVisible(app, "message-erreur")
         capture(app, "admin-exercice-refuse")
 
         fill(app, "prompt", "Que choisir")
@@ -297,10 +307,10 @@ final class AdminUITests: XCTestCase {
         fill(app, "choice_1", "Deux")
         fill(app, "explanation", "Parce que")
         scrollAndTap(app, "bouton-enregistrer")
-        waitFor(app, "message-succes")
         // L'exercice existe : son statut et ses gestes apparaissent.
         waitFor(app, "statut-draft")
         waitFor(app, "bouton-supprimer")
+        expectVisible(app, "message-succes")
         capture(app, "admin-exercice-cree")
     }
 
