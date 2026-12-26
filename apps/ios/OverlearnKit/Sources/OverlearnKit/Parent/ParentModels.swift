@@ -48,9 +48,8 @@ public struct AccountState: Decodable, Sendable, Equatable {
     public let maxChildren: Int
     public let canAddChild: Bool
     public let staffRole: String?
-    /// Membre d'équipe connecté sans second facteur. L'administration restant
-    /// web, l'application n'a aucune destination à lui offrir : elle le dit
-    /// (voir `docs/ios/parite.md`, « /apres-connexion »).
+    /// Membre d'équipe connecté sans second facteur : l'écran l'emmène vers
+    /// l'inscription ou la vérification, comme `/admin/securite` sur le site.
     public let staffNeedsMfa: Bool
 
     enum CodingKeys: String, CodingKey {
@@ -98,6 +97,10 @@ public struct AccountState: Decodable, Sendable, Equatable {
         self.staffRole = staffRole
         self.staffNeedsMfa = staffNeedsMfa
     }
+
+    /// Le rôle d'équipe, ou `nil` pour un parent. Un rôle que cette version de
+    /// l'application ne connaît pas rend `nil` : il ferme, il n'ouvre pas.
+    public var staff: StaffRole? { staffRole.flatMap(StaffRole.init(rawValue:)) }
 
     /// La langue du COMPTE, qui n'est pas forcément celle de l'affichage. Le
     /// mot de confirmation de la suppression se lit dans celle-ci (ADR 0055).

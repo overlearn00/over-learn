@@ -142,6 +142,20 @@
             UserDefaults.standard.bool(forKey: "OLFakeSignUpOpen")
         }
 
+        /**
+         UN COMPTE D'ÉQUIPE (`-OLFakeStaff admin`), et le nombre de clés qu'il a
+         déjà inscrites (`-OLFakeStaffKeys 1`). Sans le premier, un parent.
+         */
+        static var staffRole: StaffRole? {
+            UserDefaults.standard.string(forKey: "OLFakeStaff").flatMap(StaffRole.init(rawValue:))
+        }
+
+        static var staffKeys: Int { UserDefaults.standard.integer(forKey: "OLFakeStaffKeys") }
+
+        /// Le code que la fausse porte accepte. Aucune vraie clé ne le produit.
+        static let correctSecondFactor = "123456"
+
+        static let staff = FakeStaffGateway()
         static let site = FakePublicGateway()
         static let auth = FakeAuthGateway()
         static let parent = FakeParentGateway()
@@ -195,6 +209,106 @@
         func requestPasswordReset(email: String) async throws {
             if TestBackend.isOffline { throw URLError(.notConnectedToInternet) }
         }
+
+        // ------------------------------------------------------ second facteur
+        //
+        // Les réponses de GoTrue, rejouées : une clé non confirmée ne compte
+        // pas, le bon code ouvre `aal2`, et retirer la clé présentée referme.
+
+        private var keys: [SecondFactor] = (0..<TestBackend.staffKeys).map {
+            SecondFactor(id: "cle-\($0 + 1)", isVerified: true)
+        }
+        private var presentedKey: String?
+        private var enrolments = 0
+
+        func secondFactors() async throws -> [SecondFactor] {
+            if TestBackend.isOffline { throw URLError(.notConnectedToInternet) }
+            return lock.withLock { keys }
+        }
+
+        func sessionHasSecondFactor() async -> Bool { lock.withLock { presentedKey != nil } }
+
+        func enrollSecondFactor(name: String) async throws -> PendingSecondFactor {
+            lock.withLock {
+                enrolments += 1
+                let id = "nouvelle-cle-\(enrolments)"
+                keys.append(SecondFactor(id: id, isVerified: false))
+                return PendingSecondFactor(id: id, secret: "CLE FICTIVE DU MONTAGE")
+            }
+        }
+
+        func verifySecondFactor(id: String, code: String) async throws {
+            guard code == TestBackend.correctSecondFactor else {
+                throw OverlearnAuthFailure(code: "mfa_verification_failed")
+            }
+            lock.withLock {
+                keys = keys.map {
+                    $0.id == id ? SecondFactor(id: id, isVerified: true) : $0
+                }
+                presentedKey = id
+            }
+        }
+
+        func removeSecondFactor(id: String) async throws {
+            lock.withLock {
+                keys.removeAll { $0.id == id }
+                if presentedKey == id { presentedKey = nil }
+            }
+        }
+    }
+
+    /**
+     L'ADMINISTRATION, REJOUÉE : les octets que PostgREST rendrait.
+
+     Des nombres inventés et stables. Aucun rôle n'est vérifié ici non plus :
+     c'est le travail de la base, et pgTAP l'éprouve.
+     */
+    final class FakeStaffGateway: StaffGateway {
+        func rows(_ query: AdminListQuery) async throws -> Data {
+            guard query.table == "admin_audit_log" else { return Data("[]".utf8) }
+            return Data(
+                """
+                [{"id":"journal-1","actor_id":"00000000-0000-0000-0000-000000000001",
+                  "action":"status_changed","entity_type":"exercise","entity_id":"ex-1",
+                  "details":{"title":"Les homophones"},
+                  "occurred_at":"2026-12-05T09:30:00+00:00"},
+                 {"id":"journal-2","actor_id":null,"action":"content_imported",
+                  "entity_type":"text","entity_id":"lot-1","details":null,
+                  "occurred_at":"2026-12-04T08:00:00+00:00"}]
+                """.utf8)
+        }
+
+        func call(_ function: String, _ parameters: [String: StaffJSON]) async throws -> Data {
+            switch function {
+            case "content_coverage":
+                return Data(
+                    """
+                    [{"subject_code":"francais","subject_label":{"fr":"Français"},
+                      "level_code":"cm1","level_label":{"fr":"CM1"},"published_exercises":12,
+                      "published_resources":3,"draft_exercises":2,"draft_resources":0},
+                     {"subject_code":"francais","subject_label":{"fr":"Français"},
+                      "level_code":"cm2","level_label":{"fr":"CM2"},"published_exercises":0,
+                      "published_resources":0,"draft_exercises":1,"draft_resources":0}]
+                    """.utf8)
+            case "staff_list":
+                return Data(
+                    """
+                    [{"user_id":"00000000-0000-0000-0000-000000000001",
+                      "email":"equipe@exemple.test","role":"admin","since":null}]
+                    """.utf8)
+            default:
+                return Data("null".utf8)
+            }
+        }
+
+        func count(_ entity: ContentEntity, status: ContentStatus) async throws -> Int {
+            if TestBackend.isOffline { throw TestBackend.offlineFailure }
+            return status == .published ? 12 : 3
+        }
+
+        func update(
+            table: String, values: [String: StaffJSON], column: String, equals id: String
+        ) async throws {}
     }
 
     /// Ce que la base rend à un visiteur sans compte.
@@ -284,12 +398,15 @@
             let empty = TestBackend.startsEmpty
             let consented = lock.withLock { consentRecorded }
             let pinSet = lock.withLock { pinChanged }
+            let role = TestBackend.staffRole
+            let isVerified = await TestBackend.auth.sessionHasSecondFactor()
             return AccountState(
                 displayName: "Parent d'essai", locale: "fr",
                 needsConsent: empty && !consented,
                 termsVersion: "cgu-2026-01", privacyVersion: "confidentialite-2026-01",
                 needsPin: empty && !pinSet, childrenCount: count, maxChildren: 2,
-                canAddChild: count < 2)
+                canAddChild: count < 2, staffRole: role?.rawValue,
+                staffNeedsMfa: role != nil && !isVerified)
         }
 
         func children() async throws -> [ChildProfile] {

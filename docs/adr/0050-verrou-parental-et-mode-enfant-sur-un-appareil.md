@@ -243,6 +243,11 @@ Ce qui tient quand même, et c'est ce qui compte :
 4. **Ouvrir une session demande le mot de passe du compte** — la seule chose
    qu'un enfant n'a pas, et c'est le socle de
    l'[ADR 0011](0011-reinitialisation-du-code-parental.md).
+
+> **Périmé depuis le 2026-12-26.** Le point 5 ne tient plus : l'administration
+> est dans l'application, et le marqueur « mode enfant engagé » la garde comme
+> sur le web ([ADR 0092](0092-l-administration-est-native-dans-les-deux-applications.md)).
+
 5. **L'administration n'existe pas dans l'app** (elle reste web, derrière un
    second facteur). Le marqueur « mode enfant engagé », qui sur le web garde
    `/admin`, ne garde donc sur iOS que la cohérence du produit. La menace que le

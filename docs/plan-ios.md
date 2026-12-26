@@ -1,6 +1,9 @@
 # Plan iOS
 
 > Ce plan a été **rédigé par Claude** pour Ibrahima, puis recopié ici verbatim (règle CLAUDE.md : un brief rédigé par Claude le dit en tête). Reçu le 29/11/2026.
+>
+> **Une ligne n'est plus vraie** : « admin stays web ». Depuis le 2026-12-26,
+> l'administration est native (ADR 0092, `docs/plan-admin-natif.md`).
 
 iOS plan (written by Claude for Ibrahima). Save verbatim as docs/plan-ios.md, then start with phase I0 only. Android comes after iOS with the same structure (section at the end: do not start it).
 

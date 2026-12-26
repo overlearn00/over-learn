@@ -161,7 +161,9 @@ Les deux lisent l'écran, et ce qui diffère tient en quatre points :
   Android suit.
 - **Le découpage en pages vient de la base** (`resource_pages`), et le numéro de
   page est enregistré. Android ne pagine pas lui-même, pas plus qu'iOS.
-- **Les sept écrans hors périmètre restent hors périmètre** : `admin/**`,
+- **Les six écrans hors périmètre restent hors périmètre** (`admin/**` en est
+  sorti le 2026-12-26,
+  [ADR 0092](../adr/0092-l-administration-est-native-dans-les-deux-applications.md)) :
   `etablissements`, `demo`, `dev/**`, `foundations`, le contenu visiteur de `/`,
   le webhook Stripe. Et **à ne pas laisser arriver par un lien profond** : c'est
   une raison de plus pour que tout lien entrant passe par la machine
@@ -180,7 +182,7 @@ Les deux lisent l'écran, et ce qui diffère tient en quatre points :
 | `/verifier-courriel`    | Sans écart.                                                                                                                                                                                                                                                                                                                                                                                           |
 | `/mot-de-passe-oublie`  | Sans écart. La réponse reste **identique que le compte existe ou non** : ce formulaire ne dit pas qui est inscrit.                                                                                                                                                                                                                                                                                    |
 | `/nouveau-mot-de-passe` | Même question d'App Link. Le jeton de récupération arrive dans l'URL : il s'échange par `supabase-kt`, et l'intention entrante est traitée dans `onNewIntent` — pas dans `onCreate`, qui ne se produit pas si l'application est déjà lancée.                                                                                                                                                          |
-| `/apres-connexion`      | Ce n'est pas un écran mais une **machine d'aiguillage**, et sur Android elle est **le point d'entrée unique de toute intention** : lancement, App Link, retour depuis les tâches récentes. Même ordre de redirections qu'iOS, et le cas « équipe sans second facteur » affiche un message et renvoie vers le site — il ne boucle pas.                                                                 |
+| `/apres-connexion`      | Ce n'est pas un écran mais une **machine d'aiguillage**, et sur Android elle est **le point d'entrée unique de toute intention** : lancement, App Link, retour depuis les tâches récentes. Même ordre de redirections qu'iOS, et le cas « équipe sans second facteur » mène à l'écran du second facteur de l'application (ADR 0092).                                                                  |
 | `/mentions/[type]`      | Le corps est rendu par un mini-balisage maison (`renderBody`). **Aucune bibliothèque Markdown**, et surtout pas un `WebView` : ce serait un moteur de rendu complet, avec sa surface réseau, pour afficher cinq paragraphes. Un `AnnotatedString` construit par le même découpage qu'iOS, parce que c'est un texte **opposable** et que les deux plateformes doivent afficher le même document.       |
 | `/auth/callback`        | Remplacé entièrement par `supabase-kt` derrière l'App Link. Sans objet.                                                                                                                                                                                                                                                                                                                               |
 

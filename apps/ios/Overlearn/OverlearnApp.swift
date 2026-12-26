@@ -35,6 +35,7 @@ struct OverlearnApp: App {
                     makeChildStore: composition.makeChildStore,
                     makeReadingStore: composition.makeReadingStore,
                     makeRewardsStore: composition.makeRewardsStore,
+                    makeStaffStore: composition.makeStaffStore,
                     afterRestore: composition.afterRestore
                 )
                 .environment(composition.theme)
@@ -71,6 +72,9 @@ final class Composition {
     /// pour que les écrans d'un enfant n'aient pas l'objet qui sait demander
     /// l'état du compte, la liste des profils ou l'état du code parental.
     private let child: (any ChildGateway)?
+    /// La passerelle de l'administration. Elle porte le jeton du compte connecté,
+    /// comme les deux autres : aucune clé de service n'entre dans l'application.
+    private let staff: (any StaffGateway)?
     private let flags: DeviceFlags
     /**
      CE QUI SE PASSE APRÈS LA RELECTURE DU TROUSSEAU, et presque toujours rien.
@@ -102,6 +106,7 @@ final class Composition {
                 self.auth = auth
                 self.parent = parent
                 self.child = TestBackend.child
+                self.staff = TestBackend.staff
                 self.site = PublicStore(gateway: TestBackend.site)
                 // Trousseau remplacé par de la mémoire : une suite ne doit pas
                 // laisser de traces sur le poste, et deux exécutions
@@ -125,6 +130,7 @@ final class Composition {
             self.auth = auth
             self.parent = SupabaseParentGateway(config: config, tokens: auth)
             self.child = SupabaseChildGateway(config: config, tokens: auth)
+            self.staff = SupabaseStaffGateway(config: config, tokens: auth)
             self.site = PublicStore(gateway: SupabasePublicGateway(config: config))
             self.flags = DeviceFlags()
             #if DEBUG
@@ -140,6 +146,7 @@ final class Composition {
             self.auth = nil
             self.parent = nil
             self.child = nil
+            self.staff = nil
             self.site = PublicStore(gateway: NoPublicGateway())
             self.flags = DeviceFlags()
             // Sans configuration, il n'y a pas d'hôte à comparer, donc aucune
@@ -192,6 +199,12 @@ final class Composition {
     func makeRewardsStore(for child: ChildProfile, locale: OverlearnLocale) -> RewardsStore? {
         guard let gateway = self.child else { return nil }
         return RewardsStore(gateway: gateway, child: child, locale: locale)
+    }
+
+    /// Le modèle de l'administration, fabriqué à chaque visite et jeté avec elle.
+    func makeStaffStore() -> StaffStore? {
+        guard let staff, let auth else { return nil }
+        return StaffStore(gateway: staff, auth: auth)
     }
 
     /// Le modèle de l'espace parent, fabriqué une fois par compte connecté :

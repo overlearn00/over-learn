@@ -12,15 +12,16 @@ package fr.overlearn.core.parent
  * Ici, le même ordre, dans une fonction pure, testée. Le reproduire dans chaque
  * écran serait le reproduire faux une fois.
  *
- * LE PREMIER CAS N'A PAS DE DESTINATION ANDROID. Un membre d'équipe connecté
- * sans second facteur est renvoyé par le web vers `/admin/securite` ;
- * l'administration reste web (ADR 0054), donc l'application n'a rien à lui
- * ouvrir. Elle le DIT et s'arrête là, au lieu de boucler sur un écran qui
- * redemanderait un facteur qu'elle ne sait pas inscrire.
+ * L'ÉQUIPE PASSE AVANT LA FAMILLE (ADR 0092), comme sur le site : un membre
+ * d'équipe sans second facteur va à sa porte, et avec, à l'administration. Deux
+ * choses l'en écartent : il a demandé son espace parent, ou un enfant a la main.
+ * La seconde ne se décide pas ici mais dans [SurfaceDeFamille], AVANT tout
+ * aiguillage.
  */
 public enum class RouteParent {
     CHARGEMENT,
     EQUIPE_SANS_SECOND_FACTEUR,
+    ADMINISTRATION,
     CONSENTEMENT,
     CHOISIR_LE_CODE,
     PREMIER_ENFANT,
@@ -28,13 +29,42 @@ public enum class RouteParent {
     ;
 
     public companion object {
-        public fun depuis(etat: EtatDuCompte): RouteParent = when {
-            etat.equipeSansSecondFacteur -> EQUIPE_SANS_SECOND_FACTEUR
+        public fun depuis(
+            etat: EtatDuCompte,
+            prefereLaFamille: Boolean = false,
+        ): RouteParent = when {
+            !prefereLaFamille && etat.equipeSansSecondFacteur -> EQUIPE_SANS_SECOND_FACTEUR
+            !prefereLaFamille && etat.role != null -> ADMINISTRATION
             etat.consentementRequis -> CONSENTEMENT
             etat.codeParentalRequis -> CHOISIR_LE_CODE
             etat.nombreDEnfants == 0 -> PREMIER_ENFANT
             else -> QUI_JOUE
         }
+    }
+}
+
+/**
+ * QUI TIENT L'APPAREIL — et donc quelle moitié de l'application existe.
+ *
+ * Tant qu'un enfant a la main, il n'y a ni espace parent ni administration, même
+ * pour un membre d'équipe vérifié : c'est `requireAdultAtScreen` du site. Le
+ * verrou est l'identifiant gardé sur l'appareil, donc une relance le retrouve.
+ */
+public enum class SurfaceDeFamille {
+    ADULTE,
+    ENFANT,
+
+    /** Un enfant avait la main avant une mort du processus : son profil est à relire. */
+    REPRISE,
+    ;
+
+    public companion object {
+        public fun depuis(idEnfantQuiJoue: String?, idDuProfilConnu: String?): SurfaceDeFamille =
+            when (idEnfantQuiJoue) {
+                null -> ADULTE
+                idDuProfilConnu -> ENFANT
+                else -> REPRISE
+            }
     }
 }
 

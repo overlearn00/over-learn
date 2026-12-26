@@ -49,6 +49,33 @@ const ICONES = ['sprout', 'target', 'compass', 'flame', 'book', 'medal', 'award'
  */
 const ICONES_DE_NAVIGATION = ['house', 'list-checks', 'book-open', 'trending-up'];
 
+/**
+ * LE MENU DE L'ADMINISTRATION (ADR 0092), aux dessins du registre web.
+ *
+ * Celles que la navigation ou les badges dessinent déjà n'y sont pas : les
+ * exercices, les leçons, les familles et les badges reprennent leur fichier.
+ */
+const ICONES_D_ADMINISTRATION = [
+  'layout-dashboard',
+  'file-text',
+  'image',
+  'upload',
+  'layout-template',
+  'circle-question-mark',
+  'shapes',
+  'graduation-cap',
+  'tags',
+  'languages',
+  'face-slightly-smiling', // « Smile » du registre web, renommé par lucide
+  'scroll-text',
+  'flask-conical',
+  'settings',
+  'credit-card',
+  'scale',
+  'users',
+  'shield-check',
+];
+
 /** Le paquet lucide installé, quelle que soit la version résolue par pnpm. */
 function dossierLucide() {
   const pnpm = path.join(racine, 'node_modules/.pnpm');
@@ -73,12 +100,28 @@ function cercleEnChemin({ cx, cy, r }) {
   );
 }
 
+/** Un rectangle aux coins arrondis, en chemin : les quatre côtés, quatre arcs. */
+function rectangleEnChemin({ x, y, width, height, rx = 0 }) {
+  const r = Number(rx);
+  const largeur = Number(width) - 2 * r;
+  const hauteur = Number(height) - 2 * r;
+  return (
+    `M${Number(x) + r},${Number(y)} h${largeur} a${r},${r} 0 0,1 ${r},${r} ` +
+    `v${hauteur} a${r},${r} 0 0,1 ${-r},${r} ` +
+    `h${-largeur} a${r},${r} 0 0,1 ${-r},${-r} ` +
+    `v${-hauteur} a${r},${r} 0 0,1 ${r},${-r} z`
+  );
+}
+
 /** Les chemins d'une icône, dans l'ordre où lucide les dessine. */
 async function chemins(nom) {
   const module = await import(path.join(lucide, 'dist/esm/icons', `${nom}.mjs`));
   return module.__iconData.node.map(([balise, attributs]) => {
     if (balise === 'path') return attributs.d;
     if (balise === 'circle') return cercleEnChemin(attributs);
+    if (balise === 'rect') return rectangleEnChemin(attributs);
+    if (balise === 'line')
+      return `M${attributs.x1},${attributs.y1} L${attributs.x2},${attributs.y2}`;
     // Une balise inconnue laisserait un trou dans le dessin sans erreur : le
     // script s'arrête, et dit laquelle ajouter.
     throw new Error(
@@ -148,6 +191,7 @@ mkdirSync(destination, { recursive: true });
 const aDessiner = [
   ...ICONES.map((nom) => ['ic_badge_', nom]),
   ...ICONES_DE_NAVIGATION.map((nom) => ['ic_nav_', nom]),
+  ...ICONES_D_ADMINISTRATION.map((nom) => ['ic_admin_', nom]),
 ];
 
 for (const [prefixe, nom] of aDessiner) {

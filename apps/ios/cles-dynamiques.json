@@ -78,6 +78,35 @@
         "exemple",
         "astuce"
       ]
+    },
+    {
+      "prefixe": "admin.journal.action.",
+      "fabriquePar": "AuditEntry.actionKey",
+      "pourquoi": "Le journal de l'administration (admin_audit_log.action). Le nom de l'action est ecrit par les fonctions et triggers de la base, et le web construit la meme cle (app/admin/page.tsx). Une action nouvelle doit arriver avec sa phrase, et s'ajouter ici.",
+      "valeurs": [
+        "content_created",
+        "content_deleted",
+        "content_imported",
+        "content_restored",
+        "content_saved",
+        "family_search_without_result",
+        "family_viewed",
+        "faq_created",
+        "faq_deleted",
+        "faq_updated",
+        "legal_published",
+        "plan_created",
+        "plan_deleted",
+        "plan_updated",
+        "setting_changed",
+        "staff_role_changed",
+        "staff_role_granted",
+        "staff_role_revoked",
+        "status_changed",
+        "test_family_created",
+        "test_family_reset",
+        "test_time_offset_set"
+      ]
     }
   ],
   "clesAttendues": [
@@ -230,6 +259,11 @@
       "identifiant": "self",
       "produitPar": "WrappingRow.swift : layoutValue(key: WrappingRowBreak.self, value: true)",
       "pourquoi": "Ce n'est pas une cle de texte : c'est une LayoutValueKey de SwiftUI, le canal par lequel une vue dit a la mise en page qu'elle ferme la ligne (fin de paragraphe). Rien n'est affiche, et la barriere ne peut pas suivre un '.self'."
+    },
+    {
+      "identifiant": "actionKey",
+      "produitPar": "AuditEntry.actionKey",
+      "pourquoi": "Fabriquee sous le prefixe 'admin.journal.action.' declare plus haut, dont chaque valeur est verifiee."
     }
   ]
 }

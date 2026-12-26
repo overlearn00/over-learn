@@ -184,6 +184,40 @@ public final class ParentStore {
     /// depuis. Tant que c'est vrai, « Qui joue ? » est derrière le code.
     public var childHasTheDevice: Bool { flags.childLockIsEngaged(accountId: accountId) }
 
+    // ------------------------------------------- l'équipe et sa propre famille
+
+    /**
+     CE MEMBRE D'ÉQUIPE A DEMANDÉ SON ESPACE PARENT.
+
+     En mémoire seulement : à la prochaine ouverture, il retrouve
+     l'administration, comme après une connexion sur le site. Le drapeau n'ouvre
+     rien, il ÉCARTE de l'administration ; le perdre est donc sans danger, parce
+     que le verrou enfant, lui, est dans le Trousseau.
+     */
+    private var prefersFamily = false
+
+    /// Ce compte peut-il revenir à l'administration depuis l'espace parent ?
+    public var canOpenAdministration: Bool {
+        account?.staff != nil && !childHasTheDevice
+    }
+
+    /// Aller à l'espace parent. Permis aussi sans second facteur : la page de
+    /// sécurité du site porte le même « Retour ».
+    public func openFamily() {
+        guard let account else { return }
+        prefersFamily = true
+        route = ParentRoute(
+            account, childHasTheDevice: childHasTheDevice, prefersFamily: true)
+    }
+
+    /// Revenir à l'administration. L'état du compte est RELU : un rôle retiré ou
+    /// une session retombée en `aal1` pendant ce temps doivent se voir ici.
+    public func openAdministration() async {
+        guard canOpenAdministration else { return }
+        prefersFamily = false
+        await loadRoute()
+    }
+
     /**
      LE PROFIL QUI JOUE, tel que la base vient de le rendre.
 
@@ -208,7 +242,12 @@ public final class ParentStore {
         do {
             let state = try await gateway.accountState()
             account = state
-            route = ParentRoute(state)
+            // Sortir du mode enfant mène à « Qui joue ? », pas à
+            // l'administration : sans cette ligne, la relecture suivante (un
+            // enfant ajouté, un consentement) y emmènerait sans prévenir.
+            if childHasTheDevice { prefersFamily = true }
+            route = ParentRoute(
+                state, childHasTheDevice: childHasTheDevice, prefersFamily: prefersFamily)
             lastDiagnostic = nil
         } catch let failure as OverlearnRequestFailure {
             route = .failed(failure.errorKey)
@@ -919,7 +958,7 @@ public final class ParentStore {
      SE DÉCONNECTER : LA SEULE SORTIE, ET ELLE SE VOIT.
 
      Quatre endroits fermaient la session, et de trois façons différentes :
-     `ParentAreaView` et `StaffOnWebView` faisaient `flags.clearAll()` puis
+     `ParentAreaView` et l'écran d'équipe faisaient `flags.clearAll()` puis
      `session.signOut()` — le bon geste ; `signOutForFreshLogin` et
      `deleteAccount` appelaient `auth.signOut()` en direct, donc sans toucher
      à `AccountSession.state`, donc sans que l'écran bouge (constat C0).

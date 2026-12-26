@@ -1,6 +1,7 @@
 package fr.overlearn.core.parent
 
 import fr.overlearn.core.enfant.ChoixDAvatar
+import fr.overlearn.core.admin.RoleDEquipe
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -57,6 +58,9 @@ public data class EtatDuCompte(
     @SerialName("staff_role") val roleDEquipe: String? = null,
     @SerialName("staff_needs_mfa") val equipeSansSecondFacteur: Boolean = false,
 ) {
+    /** Le rôle d'équipe, ou `null` pour un parent et pour un rôle inconnu d'ici. */
+    public val role: RoleDEquipe? get() = RoleDEquipe.depuis(roleDEquipe)
+
     public val langueDuCompte: String get() = locale?.takeIf { it.isNotEmpty() } ?: "fr"
 }
 

@@ -29,6 +29,8 @@ struct RootView: View {
     /// Le modèle de la progression, des badges et de l'avatar, fabriqué avec le
     /// mode enfant : l'accueil en a besoin dès son premier affichage.
     let makeRewardsStore: (ChildProfile, OverlearnLocale) -> RewardsStore?
+    /// Le modèle de l'administration (comptes d'équipe).
+    let makeStaffStore: () -> StaffStore?
     /**
      CE QUI SE PASSE APRÈS LA RELECTURE DU TROUSSEAU.
 
@@ -58,7 +60,8 @@ struct RootView: View {
                         user: user, session: session, translations: translations,
                         store: store, makeChildStore: makeChildStore,
                         makeReadingStore: makeReadingStore,
-                        makeRewardsStore: makeRewardsStore)
+                        makeRewardsStore: makeRewardsStore,
+                        makeStaffStore: makeStaffStore)
                 } else {
                     LoadingView(translator: translations.translator, scheme: scheme)
                 }

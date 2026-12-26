@@ -7,9 +7,12 @@ import fr.overlearn.app.donnees.CoffreKeystore
 import fr.overlearn.app.donnees.CoffreSecurise
 import fr.overlearn.app.donnees.PasserelleEnfant
 import fr.overlearn.app.donnees.PasserelleEnfantSupabase
+import fr.overlearn.app.donnees.PasserelleEquipe
+import fr.overlearn.app.donnees.PasserelleEquipeSupabase
 import fr.overlearn.app.donnees.PasserelleParent
 import fr.overlearn.app.donnees.PasserelleParentSupabase
 import fr.overlearn.app.donnees.Reglages
+import fr.overlearn.app.donnees.SecondFacteurSupabase
 import fr.overlearn.app.donnees.SessionDansLeCoffre
 import fr.overlearn.app.donnees.creerClientSupabase
 import fr.overlearn.app.i18n.CacheDeTextes
@@ -18,6 +21,7 @@ import fr.overlearn.app.i18n.PasserelleSupabase
 import fr.overlearn.app.i18n.ReplisEmbarques
 import fr.overlearn.app.donnees.PasserelleVisiteur
 import fr.overlearn.app.donnees.PasserelleVisiteurSupabase
+import fr.overlearn.core.admin.PorteDuSecondFacteur
 import io.github.jan.supabase.SupabaseClient
 
 /**
@@ -69,6 +73,15 @@ public class AppContainer(contexte: Context) {
     public val passerelleEnfant: PasserelleEnfant? = client?.let { PasserelleEnfantSupabase(it) }
 
     public val passerelleParent: PasserelleParent? = client?.let { PasserelleParentSupabase(it) }
+
+    /**
+     * L'ADMINISTRATION (ADR 0092). Même client, même jeton : celui du membre
+     * d'équipe connecté. Aucune clé de service n'entre dans l'application.
+     */
+    public val passerelleEquipe: PasserelleEquipe? = client?.let { PasserelleEquipeSupabase(it) }
+
+    public val porteDuSecondFacteur: PorteDuSecondFacteur? =
+        client?.let { SecondFacteurSupabase(it) }
 
     /** Ce qui se lit sans compte : inscription, démonstration, textes légaux. */
     public val passerelleVisiteur: PasserelleVisiteur? =

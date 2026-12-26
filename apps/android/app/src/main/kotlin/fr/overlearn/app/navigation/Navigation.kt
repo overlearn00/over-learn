@@ -32,6 +32,7 @@ import fr.overlearn.app.donnees.ModeDeTheme
 import fr.overlearn.app.ui.enfant.ModeEnfantComplet
 import fr.overlearn.app.ui.enfant.RepriseDuModeEnfant
 import fr.overlearn.core.parent.ProfilEnfant
+import fr.overlearn.core.parent.SurfaceDeFamille
 import fr.overlearn.app.ui.parent.EspaceParentComplet
 import fr.overlearn.app.ui.connexion.ConnexionComplete
 import fr.overlearn.app.ui.theme.ThemeOverLearn
@@ -109,6 +110,7 @@ public fun RacineOverLearn(conteneur: AppContainer) {
                     is EtatApplication.Connecte -> SurfaceFamille(
                         conteneur = conteneur,
                         adresse = courant.adresse,
+                        visite = courant.visite,
                         theme = theme,
                         langue = textes.locale.code,
                         idEnfantQuiJoue = enfantQuiJoue,
@@ -149,6 +151,7 @@ public fun RacineOverLearn(conteneur: AppContainer) {
 private fun SurfaceFamille(
     conteneur: AppContainer,
     adresse: String,
+    visite: Int,
     theme: ModeDeTheme,
     langue: String,
     idEnfantQuiJoue: String?,
@@ -163,10 +166,19 @@ private fun SurfaceFamille(
     // processus il n'y en a plus, et c'est seulement là qu'on le relit.
     var profilConnu by remember { mutableStateOf<ProfilEnfant?>(null) }
 
-    if (idEnfantQuiJoue == null) {
+    // UN MEMBRE D'ÉQUIPE QUI SORT DU MODE ENFANT RESTE DANS SA FAMILLE. Le code
+    // mène à « Qui joue ? » pour tout le monde ; l'administration se rouvre par
+    // son lien. Utile seulement après une relance : sinon le modèle s'en souvient.
+    var sortiDuModeEnfant by remember { mutableStateOf(false) }
+    val connu = profilConnu?.takeIf { it.id == idEnfantQuiJoue }
+    val surface = SurfaceDeFamille.depuis(idEnfantQuiJoue, connu?.id)
+
+    if (surface == SurfaceDeFamille.ADULTE) {
         EspaceParentComplet(
             conteneur = conteneur,
             adresse = adresse,
+            visite = visite,
+            prefereLaFamille = sortiDuModeEnfant,
             theme = theme,
             onTheme = onTheme,
             onSeDeconnecter = onSeDeconnecter,
@@ -178,7 +190,6 @@ private fun SurfaceFamille(
         return
     }
 
-    val connu = profilConnu?.takeIf { it.id == idEnfantQuiJoue }
     if (connu != null) {
         ModeEnfantComplet(
             passerelle = conteneur.passerelleEnfant,
@@ -191,16 +202,23 @@ private fun SurfaceFamille(
             // change, pas le réglage.
             theme = theme,
             onTheme = onTheme,
-            onSortie = { profilConnu = null; onEnfantQuiJoue(null) },
+            onSortie = {
+                sortiDuModeEnfant = true
+                profilConnu = null
+                onEnfantQuiJoue(null)
+            },
         )
         return
     }
 
     RepriseDuModeEnfant(
         passerelle = conteneur.passerelleParent,
-        idDeLEnfant = idEnfantQuiJoue,
+        idDeLEnfant = idEnfantQuiJoue ?: return,
         onRetrouve = { profilConnu = it },
-        onSortie = { onEnfantQuiJoue(null) },
+        onSortie = {
+            sortiDuModeEnfant = true
+            onEnfantQuiJoue(null)
+        },
         onSeDeconnecter = onSeDeconnecter,
     )
 }

@@ -28,6 +28,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import fr.overlearn.app.AppContainer
 import fr.overlearn.app.donnees.ModeDeTheme
 import fr.overlearn.app.i18n.texte
+import fr.overlearn.app.ui.admin.EspaceDEquipe
 import fr.overlearn.app.ui.composants.ChampDeTexte
 import fr.overlearn.app.ui.composants.ContenuDeBoite
 import fr.overlearn.app.ui.composants.Encart
@@ -123,17 +124,23 @@ private sealed interface PageParent {
 public fun EspaceParentComplet(
     conteneur: AppContainer,
     adresse: String,
+    visite: Int,
+    prefereLaFamille: Boolean,
     theme: ModeDeTheme,
     onTheme: (ModeDeTheme) -> Unit,
     onSeDeconnecter: () -> Unit,
     onEnfantChoisi: (ProfilEnfant) -> Unit = {},
 ) {
+    // LA VISITE EST DANS LA CLÉ : un modèle vit autant que l'activité, donc plus
+    // longtemps qu'une session (voir `EtatApplication.Connecte`).
     val modele: ParentViewModel = viewModel(
-        factory = ParentViewModel.fabrique(conteneur.passerelleParent),
+        key = "parent-$visite",
+        factory = ParentViewModel.fabrique(conteneur.passerelleParent, prefereLaFamille),
     )
     val etat by modele.etat.collectAsStateWithLifecycle()
     val formulaire by modele.formulaire.collectAsStateWithLifecycle()
     val modeleDuSuivi: SuiviViewModel = viewModel(
+        key = "suivi-$visite",
         factory = SuiviViewModel.fabrique(conteneur.passerelleParent, conteneur.passerelleEnfant),
     )
     val suivi by modeleDuSuivi.etat.collectAsStateWithLifecycle()
@@ -175,41 +182,65 @@ public fun EspaceParentComplet(
 
         else -> {
             val compte = etat.compte ?: return
+            // Un membre d'équipe en pleine mise en route de sa famille garde un
+            // retour : sans lui, il ne pourrait que se déconnecter.
+            val retourALAdministration: (() -> Unit)? =
+                if (compte.role != null) modele::ouvrirLAdministration else null
             when (etat.route) {
                 RouteParent.CHARGEMENT -> ChargementParent()
 
-                RouteParent.EQUIPE_SANS_SECOND_FACTEUR -> EquipeSansSecondFacteurEcran()
+                // UNE SEULE BRANCHE POUR LES DEUX : le même modèle sert la porte
+                // et l'administration, et ses messages passent de l'une à l'autre.
+                RouteParent.EQUIPE_SANS_SECOND_FACTEUR, RouteParent.ADMINISTRATION ->
+                    EspaceDEquipe(
+                        conteneur = conteneur,
+                        visite = visite,
+                        adresse = adresse,
+                        compte = compte,
+                        verifie = etat.route == RouteParent.ADMINISTRATION,
+                        relecture = etat.chargement,
+                        cleDErreur = etat.cleDErreurGlobale,
+                        onRelire = modele::recharger,
+                        onFamille = modele::ouvrirLaFamille,
+                        onSeDeconnecter = onSeDeconnecter,
+                    )
 
-                RouteParent.CONSENTEMENT -> ConsentementEcran(
-                    documents = etat.documents,
-                    langue = etat.langue,
-                    formulaire = formulaire,
-                    onAccepter = modele::accepter,
-                    renouvellement = compte.nombreDEnfants > 0,
-                    lecteur = { type, onRetour ->
-                        TexteLegalEcran(
-                            type = type,
-                            passerelle = conteneur.passerelleVisiteur,
-                            onRetour = onRetour,
-                        )
-                    },
-                )
+                RouteParent.CONSENTEMENT -> AvecRetour(retourALAdministration) {
+                    ConsentementEcran(
+                        documents = etat.documents,
+                        langue = etat.langue,
+                        formulaire = formulaire,
+                        onAccepter = modele::accepter,
+                        renouvellement = compte.nombreDEnfants > 0,
+                        lecteur = { type, onRetour ->
+                            TexteLegalEcran(
+                                type = type,
+                                passerelle = conteneur.passerelleVisiteur,
+                                onRetour = onRetour,
+                            )
+                        },
+                    )
+                }
 
-                RouteParent.CHOISIR_LE_CODE -> CodeParentalEcran(
-                    formulaire = formulaire,
-                    onEnvoyer = { nouveau, confirmation, _ ->
-                        modele.choisirLeCode(nouveau, confirmation)
-                    },
-                )
+                RouteParent.CHOISIR_LE_CODE -> AvecRetour(retourALAdministration) {
+                    CodeParentalEcran(
+                        formulaire = formulaire,
+                        onEnvoyer = { nouveau, confirmation, _ ->
+                            modele.choisirLeCode(nouveau, confirmation)
+                        },
+                    )
+                }
 
-                RouteParent.PREMIER_ENFANT -> FormulaireEnfant(
-                    titre = texte("onboarding.firstChild.title"),
-                    intro = texte("onboarding.firstChild.intro"),
-                    niveaux = etat.niveaux,
-                    langue = etat.langue,
-                    formulaire = formulaire,
-                    onEnvoyer = modele::creerUnEnfant,
-                )
+                RouteParent.PREMIER_ENFANT -> AvecRetour(retourALAdministration) {
+                    FormulaireEnfant(
+                        titre = texte("onboarding.firstChild.title"),
+                        intro = texte("onboarding.firstChild.intro"),
+                        niveaux = etat.niveaux,
+                        langue = etat.langue,
+                        formulaire = formulaire,
+                        onEnvoyer = modele::creerUnEnfant,
+                    )
+                }
 
                 RouteParent.QUI_JOUE -> if (!etat.verrouOuvert) {
                     QuiJoueOuVerrou(
@@ -268,6 +299,7 @@ public fun EspaceParentComplet(
                                 onProgres = { ouvrir(PREFIXE_PROGRES + it.id) },
                                 onMessages = { ouvrir(CLE_MESSAGES) },
                                 onModeEnfant = modele::refermerLeVerrou,
+                                onAdministration = retourALAdministration,
                             )
                         }
 
@@ -407,6 +439,19 @@ public fun EspaceParentComplet(
     }
 }
 
+/** Un écran de mise en route, et le retour d'un membre d'équipe s'il en a un. */
+@Composable
+private fun AvecRetour(retour: (() -> Unit)?, contenu: @Composable () -> Unit) {
+    if (retour == null) {
+        contenu()
+        return
+    }
+    Column(modifier = Modifier.fillMaxSize()) {
+        Box(modifier = Modifier.weight(1f)) { contenu() }
+        LienDAdministration(retour)
+    }
+}
+
 @Composable
 private fun QuiJoueOuVerrou(
     etat: EtatEspaceParent,
@@ -417,7 +462,11 @@ private fun QuiJoueOuVerrou(
 ) {
     // Un changement de thème recrée l'activité : sans cela, le parent qui
     // tape son code se retrouve devant « Qui joue ? » au milieu de sa saisie.
-    var verrouDemande by rememberSaveable { mutableStateOf(false) }
+    // `verrouAttendu` : un membre d'équipe arrive de l'administration, et a déjà
+    // demandé son espace parent. Consommé aussitôt, pour ne pas resservir au
+    // retour du mode enfant.
+    var verrouDemande by rememberSaveable { mutableStateOf(etat.verrouAttendu) }
+    LaunchedEffect(Unit) { modele.verrouPresente() }
 
     if (!verrouDemande) {
         QuiJoueEcran(

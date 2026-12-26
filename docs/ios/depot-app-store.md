@@ -226,6 +226,17 @@ Le mot de passe est **choisi et tapé par Ibrahima** : la règle du projet inter
 à tout agent de le connaître, de le lire ou de l'écrire quelque part, même
 temporairement, même hors du dépôt.
 
+### b bis. Dire à Apple que l'administration existe
+
+Depuis l'ADR 0092, l'application contient un espace réservé à l'équipe, derrière
+un rôle posé en base et un second facteur. Une famille n'en voit rien, et c'est
+justement pourquoi il faut l'écrire dans les **notes de revue** : Apple refuse une
+fonction cachée qu'on ne lui a pas signalée. La même phrase sert aux
+**instructions d'accès** de Google Play.
+
+Donner ou non au relecteur un compte d'équipe de démonstration est une décision
+d'Ibrahima : ce compte verrait les brouillons et, selon son rôle, des familles.
+
 ### c. Du contenu publié aux niveaux annoncés
 
 Si la fiche dit « du CP à la Terminale » et que seuls deux niveaux portent des

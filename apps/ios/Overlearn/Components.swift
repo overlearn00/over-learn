@@ -111,6 +111,9 @@ enum TokenFieldFill {
     case nouveauMotDePasse
     /// L'adresse électronique du compte.
     case adresse
+    /// Le code du second facteur : iOS peut proposer celui de l'application
+    /// Mots de passe. Jamais pour le code parental (voir `aucun`).
+    case codeUnique
 
     var contentType: UITextContentType? {
         switch self {
@@ -138,6 +141,7 @@ enum TokenFieldFill {
         case .motDePasseExistant: return .password
         case .nouveauMotDePasse: return .newPassword
         case .adresse: return .emailAddress
+        case .codeUnique: return .oneTimeCode
         }
     }
 }
