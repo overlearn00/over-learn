@@ -650,11 +650,17 @@ jobs:
         # Les planches de capture et la marche filmée restent écartées : elles
         # demandent leur propre script (`scripts/ios-captures.sh`).
         include:
+          #
+          # Deux morceaux de durée proche (douze minutes environ) : l'arrêt forcé
+          # tombe à vingt. Les parcours de l'administration sont dans `reste`.
           - morceau: espace-parent
-            choix: -only-testing:OverlearnUITests/ParentAreaUITests
+            choix: >-
+              -only-testing:OverlearnUITests/ParentAreaUITests
+              -only-testing:OverlearnUITests/PariteUITests
           - morceau: reste
             choix: >-
               -skip-testing:OverlearnUITests/ParentAreaUITests
+              -skip-testing:OverlearnUITests/PariteUITests
               -skip-testing:OverlearnUITests/CaptureScreens
               -skip-testing:OverlearnUITests/DemoVideo
     env:
