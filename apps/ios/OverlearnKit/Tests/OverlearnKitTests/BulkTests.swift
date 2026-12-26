@@ -413,7 +413,7 @@ struct BulkExportTests {
 @Suite("Import")
 @MainActor
 struct BulkImportTests {
-    private static let file = Data("slug;title_fr\nun;Titre\ndeux;Autre".utf8)
+    private nonisolated static let file = Data("slug;title_fr\nun;Titre\ndeux;Autre".utf8)
     private static let report = """
         {"total":2,"valid":1,"rejected":1,"published_updates":1,"rows":[
          {"line":2,"ok":true,"errors":[]},{"line":3,"ok":false,"errors":["Le thème manque."]}]}
