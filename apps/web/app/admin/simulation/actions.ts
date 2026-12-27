@@ -6,6 +6,7 @@ import { rpcErrorKey } from '@/lib/errors';
 import { SECONDS_PER_DAY } from '@/lib/simulation';
 import { requireStaff } from '@/lib/staff';
 import { createTestFamily, MAX_TEST_CHILDREN, type TestChild } from '@/lib/test-family';
+import { typedNumber } from '@/lib/typed-number';
 
 /**
  * LES GESTES DE LA SIMULATION, depuis la page du site.
@@ -60,18 +61,21 @@ export async function createTestFamilyAction(formData: FormData): Promise<void> 
  * pas « sept jours de plus qu'avant ». Un bouton relatif donnerait quatorze
  * jours à qui clique deux fois, et une série de sept jours testée à quatorze
  * n'est plus le même test.
+ *
+ * Un champ vidé est refusé : revenir à l'heure réelle a son propre bouton.
  */
 export async function setTestTimeAction(formData: FormData): Promise<void> {
   const parentId = String(formData.get('parent_id') ?? '');
-  const days = Number(String(formData.get('days') ?? '0').replace(',', '.'));
+  if (parentId.length === 0) redirect(`${PAGE}?e=error.generic`);
 
-  if (parentId.length === 0 || !Number.isFinite(days)) redirect(`${PAGE}?e=error.generic`);
+  const days = typedNumber(formData.get('days'));
+  if ('refusal' in days) redirect(`${PAGE}?e=${days.refusal}`);
 
   const { client } = await requireStaff(['admin']);
 
   const { error } = await client.rpc('set_test_time_offset', {
     p_parent_id: parentId,
-    p_offset_seconds: Math.trunc(days * SECONDS_PER_DAY),
+    p_offset_seconds: Math.trunc(days.value * SECONDS_PER_DAY),
   });
 
   if (error) redirect(`${PAGE}?e=${rpcErrorKey(error)}`);

@@ -1,12 +1,11 @@
 import { formatDate } from '@over-learn/i18n';
-import {
-  createLegalVersionAction,
-  publishLegalVersionAction,
-  updateLegalVersionAction,
-} from '@/app/admin/mentions/actions';
+import { createLegalVersionAction } from '@/app/admin/mentions/actions';
 import { AdminShell } from '@/components/admin-shell';
-import { Card, Field, FormStatus, SelectField, Submit, TextArea } from '@/components/ui';
+import { LegalVersions } from '@/components/legal-versions';
+import { Card, Field, SelectField, Submit, TextArea } from '@/components/ui';
+import { noticeFrom } from '@/lib/form-state';
 import { getPage } from '@/lib/i18n';
+import { legalFingerprint } from '@/lib/legal-text';
 import { listLegalDocuments } from '@/lib/pilotage';
 import { requireStaff } from '@/lib/staff';
 
@@ -47,60 +46,42 @@ export default async function AdminLegalPage({
       t={t}
     >
       <h1>{t('admin.legal.title')}</h1>
-      <FormStatus errorKey={e} successKey={ok} t={t} />
 
-      <p className="ol-alert ol-alert--info">{t('admin.legal.intro')}</p>
-
-      {documents.length === 0 ? <p className="ol-muted">{t('admin.legal.empty')}</p> : null}
-
-      {documents.map((document) => (
-        <Card key={document.id}>
-          <h2>{t(`admin.legal.type.${document.docType}`)}</h2>
-          <p className="ol-hint">{document.version}</p>
-          <p className="ol-muted">
-            {document.publishedAt
+      <LegalVersions
+        labels={{
+          heading: t('admin.text.heading'),
+          body: t('admin.text.body'),
+          save: t('common.save'),
+          cancel: t('common.cancel'),
+          publish: t('admin.legal.publish'),
+          warning: t('admin.legal.publish.warning'),
+        }}
+        notice={noticeFrom(t, e, ok)}
+        page="/admin/mentions"
+        versions={documents.map((document) => {
+          const type = t(`admin.legal.type.${document.docType}`);
+          const text = {
+            title: lineFor(document.title, 'fr'),
+            body: lineFor(document.body, 'fr'),
+          };
+          return {
+            id: document.id,
+            type,
+            version: document.version,
+            state: document.publishedAt
               ? t('admin.legal.published', {
                   date: formatDate(new Date(document.publishedAt), locale),
                 })
-              : t('admin.legal.draft')}
-          </p>
-
-          {document.publishedAt ? (
-            <>
-              <p className="ol-alert ol-alert--info">{t('admin.legal.published.frozen')}</p>
-              <p className="ol-prose">{lineFor(document.title, 'fr')}</p>
-            </>
-          ) : (
-            <>
-              <form action={updateLegalVersionAction} className="ol-stack ol-stack--tight">
-                <input name="id" type="hidden" value={document.id} />
-                {/* Un brouillon et le formulaire du bas portent les mêmes champs :
-                    sans `id` propre, une étiquette désignait celui de l'autre. */}
-                <Field
-                  defaultValue={lineFor(document.title, 'fr')}
-                  id={`title-${document.id}`}
-                  label={t('admin.text.heading')}
-                  name="title"
-                />
-                <TextArea
-                  defaultValue={lineFor(document.body, 'fr')}
-                  id={`body-${document.id}`}
-                  label={t('admin.text.body')}
-                  name="body"
-                  rows={14}
-                />
-                <Submit label={t('common.save')} />
-              </form>
-
-              <p className="ol-alert ol-alert--error">{t('admin.legal.publish.warning')}</p>
-              <form action={publishLegalVersionAction}>
-                <input name="id" type="hidden" value={document.id} />
-                <Submit label={t('admin.legal.publish')} variant="danger" />
-              </form>
-            </>
-          )}
-        </Card>
-      ))}
+              : t('admin.legal.draft'),
+            ...text,
+            frozen: document.publishedAt ? t('admin.legal.published.frozen') : null,
+            opened: legalFingerprint(text),
+          };
+        })}
+      >
+        <p className="ol-alert ol-alert--info">{t('admin.legal.intro')}</p>
+        {documents.length === 0 ? <p className="ol-muted">{t('admin.legal.empty')}</p> : null}
+      </LegalVersions>
 
       <Card>
         <h2>{t('admin.legal.new')}</h2>

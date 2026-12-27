@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { staffSignIn } from './helpers';
+import { confirmAction, staffSignIn } from './helpers';
 
 /**
  * Le pilotage par l'administration, de bout en bout.
@@ -156,6 +156,25 @@ test("un réglage changé à l'écran change le produit", async ({ page }) => {
   await expect(page.getByText('Modifications enregistrées.')).toBeVisible();
 });
 
+test('un réglage vidé est refusé, et sa valeur reste', async ({ page }) => {
+  await signInAs(page, ADMIN, 'demo-admin');
+  await page.goto('/admin/reglages');
+
+  const field = page
+    .locator('form', { has: page.getByRole('heading', { name: 'max_children_per_account' }) })
+    .getByLabel('Texte affiché');
+  const original = await field.inputValue();
+
+  // Sans le contrôle du navigateur : c'est le serveur qui écrivait zéro.
+  await field.fill('');
+  await field.evaluate((input) => input.removeAttribute('required'));
+  await field.press('Enter');
+  await expect(page.getByRole('status')).toContainText('Champ obligatoire');
+
+  await page.goto('/admin/reglages');
+  await expect(field).toHaveValue(original);
+});
+
 test("l'adresse de contact se règle à l'écran, et la base refuse une fausse", async ({ page }) => {
   await signInAs(page, ADMIN, 'demo-admin');
   await page.goto('/admin/reglages');
@@ -211,11 +230,25 @@ test('une version de CGU publiée ne se réécrit plus', async ({ page }) => {
 
   // L'avertissement est à côté du bouton, pas en note de bas de page.
   await expect(card.getByText(/Publier est irréversible/)).toBeVisible();
-  await card.getByRole('button', { name: 'Publier cette version' }).click();
+
+  // Un texte tapé et pas enregistré ne se publie pas : c'est la version
+  // enregistrée qui partirait. Le refus garde la saisie.
+  const target = `Conditions générales d'utilisation · ${version}`;
+  const body = card.getByLabel('Texte à lire');
+  await body.fill('Un corps corrigé, pas encore enregistré.');
+  await confirmAction(card, 'Publier cette version', target);
+  await expect(page.getByRole('status')).toContainText('Enregistrez ou annulez');
+  await expect(body).toHaveValue('Un corps corrigé, pas encore enregistré.');
+  await expect(card.getByText('Pas encore publiée')).toBeVisible();
+
+  await card.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(page.getByText('Modifications enregistrées.')).toBeVisible();
+
+  await confirmAction(card, 'Publier cette version', target);
   await expect(page.getByText('Statut modifié.')).toBeVisible();
 
   // Publiée, elle est figée : plus de formulaire, et le texte le dit.
   const published = page.locator('div.ol-card', { hasText: version });
   await expect(published.getByText(/son texte est figé/)).toBeVisible();
-  await expect(published.getByRole('button', { name: 'Publier cette version' })).toBeHidden();
+  await expect(published.locator('details.ol-confirm')).toHaveCount(0);
 });
