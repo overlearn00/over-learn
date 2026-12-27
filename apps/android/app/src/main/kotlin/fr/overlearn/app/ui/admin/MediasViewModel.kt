@@ -123,7 +123,8 @@ public class MediasViewModel(
             cleDeSucces = null,
             suite = { if (etat.value.images == null) charger() },
         ) {
-            changer { it.copy(choisie = null) }
+            // « Aucun fichier choisi » ne reste pas sous l'image qu'on vient de choisir.
+            changer { it.copy(choisie = null, envoi = it.envoi.copy(cleDuMessage = null)) }
             val original = fichiers.lire(adresse, NettoyageDImage.ORIGINAL_MAXIMUM)
             val nom = if (depuisLaPhototheque) null else fichiers.nom(adresse)
             val image = original?.let {

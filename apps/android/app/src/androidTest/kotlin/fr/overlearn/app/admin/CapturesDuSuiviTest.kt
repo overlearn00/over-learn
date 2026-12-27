@@ -58,7 +58,7 @@ internal class CapturesDuSuiviTest : ParcoursDAdministration() {
     fun chaque_reglage_s_enregistre_seul() {
         ouvrir(EntreeDAdministration.REGLAGES, EtiquettesAdmin.REGLAGES)
         attendreLaLigne(EtiquettesAdmin.champ(QUESTIONS_PAR_JOUR))
-        capturerTout("admin-reglages")
+        capturerTout("admin-reglages", bas = "admin-reglages-bas")
         remplirLeChamp(QUESTIONS_PAR_JOUR, "12")
         toucher(EtiquettesAdmin.enregistrer(QUESTIONS_PAR_JOUR))
         voir(EtiquettesAdmin.SUCCES)

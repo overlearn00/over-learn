@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
@@ -120,6 +121,9 @@ internal fun familleDeLecture(police: PoliceDeLecture): FontFamily = familleDe(
  * montré (ADR 0094). Un mot DANS une phrase est excepté de la cible de 44 (WCAG
  * 2.5.8), et Compose élargit de lui-même la zone d'appui d'un petit élément.
  *
+ * LE BLANC EST POSÉ AVEC LE MOT QUI LE PRÉCÈDE. Seul, il passait parfois à la ligne et
+ * la suivante commençait en retrait, vu sur l'émulateur lui aussi.
+ *
  * LE MOT PRONONCÉ EST SURLIGNÉ (A8), et il vient de la PROGRESSION DU MOTEUR,
  * pas d'une minuterie : suivre une voix à l'oreille seule demande exactement ce
  * qu'un lecteur dys n'a pas. La couleur est `chipBg`, celle qu'iOS emploie au
@@ -141,6 +145,7 @@ internal fun TexteDeLecture(
     // deux cents mots sur une page.
     val libelleDeLAppui = texte(CLE_VOIX_LIRE_UN_MOT)
     val style = styleDeLecture(confort)
+    val mots = motsDeLecture(corps)
 
     Card(
         modifier = Modifier
@@ -151,7 +156,7 @@ internal fun TexteDeLecture(
         FlowRow(
             modifier = Modifier.fillMaxWidth().padding(OverLearnComponent.cardPadding),
         ) {
-            motsDeLecture(corps).forEach { mot ->
+            mots.forEachIndexed { place, mot ->
                 when {
                     mot.estUneCoupure -> Text(
                         text = "",
@@ -161,25 +166,28 @@ internal fun TexteDeLecture(
                             .testTag(EtiquettesEnfant.LECTURE_COUPURE),
                     )
 
-                    mot.estUnMot -> Text(
-                        text = mot.texte,
-                        style = style,
-                        modifier = Modifier
-                            .then(
-                                if (mot.rang == motPrononce) {
-                                    Modifier.background(
-                                        color = palette.chipBg,
-                                        shape = RoundedCornerShape(OverLearnShape.radiusSmall),
-                                    )
-                                } else {
-                                    Modifier
-                                },
-                            )
-                            .clickable(onClickLabel = libelleDeLAppui) { onMot(mot) }
-                            .testTag(EtiquettesEnfant.mot(mot.rang)),
-                    )
-
-                    else -> Text(text = mot.texte, style = style)
+                    mot.estUnMot -> Row {
+                        Text(
+                            text = mot.texte,
+                            style = style,
+                            modifier = Modifier
+                                .then(
+                                    if (mot.rang == motPrononce) {
+                                        Modifier.background(
+                                            color = palette.chipBg,
+                                            shape = RoundedCornerShape(OverLearnShape.radiusSmall),
+                                        )
+                                    } else {
+                                        Modifier
+                                    },
+                                )
+                                .clickable(onClickLabel = libelleDeLAppui) { onMot(mot) }
+                                .testTag(EtiquettesEnfant.mot(mot.rang)),
+                        )
+                        mots.getOrNull(place + 1)
+                            ?.takeIf { !it.estUnMot && !it.estUneCoupure }
+                            ?.let { Text(text = it.texte, style = style) }
+                    }
                 }
             }
         }

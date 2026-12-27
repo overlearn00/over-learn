@@ -54,7 +54,7 @@ internal class CapturesDesContenusTest : ParcoursDAdministration() {
         ouvrirLAdministration()
         toucher(EtiquettesAdmin.OUVRIR_LE_MENU)
         attendre(EtiquettesAdmin.MENU)
-        capturerTout("admin-menu-haut")
+        capturerTout("admin-menu-haut", bas = "admin-menu-bas")
         EntreeDAdministration.entries.forEach { amener(EtiquettesAdmin.entree(it)) }
     }
 
@@ -85,7 +85,7 @@ internal class CapturesDesContenusTest : ParcoursDAdministration() {
     fun un_exercice_se_modifie() {
         ouvrirLaListe(EntreeDAdministration.EXERCICES)
         attendreLaLigne(EtiquettesAdmin.ligne("ex-1"))
-        capturerTout("admin-exercices-haut")
+        capturerTout("admin-exercices-haut", bas = "admin-exercices-bas")
         toucher(EtiquettesAdmin.modifier("ex-1"))
         attendre(EtiquettesAdmin.PUBLIABLE)
         capturerTout("admin-exercice-1")
@@ -172,7 +172,7 @@ internal class CapturesDesContenusTest : ParcoursDAdministration() {
         capturerTout("admin-texte-1")
         toucher(EtiquettesAdmin.DATE)
         attendre(EtiquettesAdmin.CONFIRMATION)
-        capturer("admin-date-jour")
+        capturer("admin-date-jour", boiteDeMaterial = true)
         toucher(EtiquettesAdmin.CONFIRMATION)
         attendre(EtiquettesAdmin.CONFIRMATION)
         capturer("admin-date-heure")

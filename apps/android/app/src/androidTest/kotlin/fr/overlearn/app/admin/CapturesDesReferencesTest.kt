@@ -55,10 +55,10 @@ internal class CapturesDesReferencesTest : ParcoursDAdministration() {
         capturerTout("admin-theme-nouveau")
         toucher(EtiquettesAdmin.ENREGISTRER)
         voir(EtiquettesAdmin.SUCCES)
-        // L'identifiant ne se change plus.
+        // Enregistrer ramène à la liste, et l'identifiant ne se change plus.
+        toucher(EtiquettesAdmin.modifier("la-mer"))
+        attendre(EtiquettesAdmin.champ(ChampsDeReferentiel.LIBELLE))
         assertFalse(existe(EtiquettesAdmin.champ(ChampsDeReferentiel.IDENTIFIANT)))
-        toucher(EtiquettesAdmin.RETOUR)
-        amener(EtiquettesAdmin.ligne("la-mer"))
     }
 
     @Test

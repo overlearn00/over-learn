@@ -67,6 +67,7 @@ public fun ChampDeTexte(
         onValueChange = onValeurChangee,
         label = { Text(libelle) },
         singleLine = true,
+        colors = couleursDeChamp(),
         visualTransformation =
             if (motDePasse) PasswordVisualTransformation() else VisualTransformation.None,
         keyboardOptions = KeyboardOptions(

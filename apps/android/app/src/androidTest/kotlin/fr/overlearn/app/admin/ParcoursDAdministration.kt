@@ -227,8 +227,11 @@ internal abstract class ParcoursDAdministration {
      * L'écran du téléphone, barres du système et boîtes de dialogue comprises. La
      * capture vérifie aussi ce qu'elle montre : aucun texte coupé, aucune clé brute,
      * aucune cible sous 44, et une image qui n'est pas vide.
+     *
+     * [boiteDeMaterial] : le calendrier est celui de Material, dont les flèches sont
+     * dessinées à 40 dans une zone d'appui de 48. On ne mesure que ce que nous dessinons.
      */
-    protected fun capturer(nom: String) {
+    protected fun capturer(nom: String, boiteDeMaterial: Boolean = false) {
         fermerLeClavier()
         regle.waitForIdle()
         // Ce que Compose a dessiné met encore quelques images à atteindre l'écran.
@@ -239,15 +242,27 @@ internal abstract class ParcoursDAdministration {
             image.compress(Bitmap.CompressFormat.PNG, 100, it)
         }
         assertTrue("$nom : l'image est vide", couleurs(image) > 2)
-        releves += defauts().map { "$nom : $it" }
+        val cibles = if (boiteDeMaterial) emptyList() else ciblesTropPetites()
+        releves += (cibles + textesFautifs()).map { "$nom : $it" }
     }
 
-    /** [nom], puis tout ce qui se trouve plus bas : `-2`, `-3`, etc. */
-    protected fun capturerTout(nom: String) {
+    /**
+     * [nom], puis tout ce qui se trouve plus bas : `-2`, `-3`, etc. [bas] nomme la fin de
+     * l'écran, là où l'iPhone a une capture de ce nom.
+     */
+    protected fun capturerTout(nom: String, bas: String? = null) {
         capturer(nom)
         val base = nom.removeSuffix("-1")
         var page = 2
-        while (page <= PAGES && descendre()) capturer("$base-${page++}")
+        while (page <= PAGES && descendre()) {
+            capturer(if (bas != null && estEnBas()) bas else "$base-${page++}")
+        }
+    }
+
+    private fun estEnBas(): Boolean {
+        val axe = defilant()?.fetchSemanticsNode()?.config
+            ?.getOrNull(SemanticsProperties.VerticalScrollAxisRange) ?: return true
+        return axe.value() >= axe.maxValue()
     }
 
     /**
@@ -312,13 +327,16 @@ internal abstract class ParcoursDAdministration {
         return vues.size
     }
 
-    private fun defauts(): List<String> {
+    private fun ciblesTropPetites(): List<String> {
         val cote = MINIMUM_D_UNE_CIBLE * regle.density.density
-        val cibles = regle.onAllNodes(hasClickAction()).fetchSemanticsNodes()
+        return regle.onAllNodes(hasClickAction()).fetchSemanticsNodes()
             // Un mot dans une phrase est excepté de la règle (WCAG 2.5.8).
             .filterNot { it.etiquette().startsWith(EtiquettesEnfant.mot(0).dropLast(1)) }
             .filter { it.size.height < cote - 1 || it.size.width < cote - 1 }
             .map { "cible de ${it.size} : ${nomDe(it)}" }
+    }
+
+    private fun textesFautifs(): List<String> {
         val textes = regle
             .onAllNodes(
                 SemanticsMatcher.keyIsDefined(SemanticsProperties.Text), useUnmergedTree = true,
@@ -326,7 +344,7 @@ internal abstract class ParcoursDAdministration {
             .fetchSemanticsNodes()
         val coupes = textes.filter(::estCoupe).map { "texte coupé : ${nomDe(it)}" }
         val cles = textes.filter { CLE_BRUTE.matches(ecrit(it)) }.map { "clé brute : ${ecrit(it)}" }
-        return cibles + coupes + cles
+        return coupes + cles
     }
 
     private fun estCoupe(noeud: SemanticsNode): Boolean {

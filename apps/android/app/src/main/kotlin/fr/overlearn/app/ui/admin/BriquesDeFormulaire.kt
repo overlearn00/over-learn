@@ -56,6 +56,7 @@ import fr.overlearn.app.i18n.texte
 import fr.overlearn.app.ui.composants.ContenuDeBoite
 import fr.overlearn.app.ui.composants.LienSecondaire
 import fr.overlearn.app.ui.composants.RondDeChoix
+import fr.overlearn.app.ui.composants.couleursDeChamp
 import fr.overlearn.app.ui.theme.LocalPalette
 import fr.overlearn.core.admin.DateDeMiseEnLigne
 import fr.overlearn.core.admin.FormulaireDEquipe
@@ -124,6 +125,7 @@ internal fun ChampDeTexteLong(
             minLines = lignes,
             keyboardOptions = KeyboardOptions(keyboardType = clavier),
             isError = champ in formulaire.reproches,
+            colors = couleursDeChamp(),
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = OverLearnSize.control)

@@ -29,6 +29,7 @@ internal class CapturesDesImagesTest : ParcoursDAdministration() {
         capturer("admin-image-sans-fichier")
         toucher(EtiquettesAdmin.PHOTOTHEQUE)
         amener(EtiquettesAdmin.IMAGE_CHOISIE)
+        assertFalse(existe(EtiquettesAdmin.ERREUR))
         remplirLeChamp(ALT, "Un cercle clair")
         amener(EtiquettesAdmin.IMAGE_CHOISIE)
         capturer("admin-image-prete")
@@ -47,6 +48,8 @@ internal class CapturesDesImagesTest : ParcoursDAdministration() {
         remplirLeChamp(ALT, "Au marché : un étal de fruits")
         toucher(EtiquettesAdmin.ENREGISTRER)
         voir(EtiquettesAdmin.SUCCES)
+        // Enregistrer ramène à la liste, comme sur le site.
+        toucher(EtiquettesAdmin.modifier("img-1"))
         toucher(EtiquettesAdmin.SUPPRIMER)
         attendre(EtiquettesAdmin.CONFIRMATION)
         capturer("admin-image-a-supprimer")
