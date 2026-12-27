@@ -58,7 +58,21 @@ Le test vérifie d'abord que la protection est bien posée.
 
 ## Ce que cela coûte, mesuré
 
-@@MESURES@@
+Sur un coureur `ubuntu-latest`, exécution
+[52042675113](https://github.com/overlearn00/over-learn/actions/runs/52042675113) :
+
+| Étape                                     | Temps           |
+| ----------------------------------------- | --------------- |
+| Compiler l'application et ses tests       | 1 min 34 s      |
+| Installer l'image système et le téléphone | 51 s            |
+| Démarrer le téléphone                     | 50 s            |
+| Jouer 256 tests, dont 128 captures        | 12 min 21 s     |
+| **Total**                                 | **env. 16 min** |
+
+Le téléphone a démarré aux cinq exécutions qui ont joué la suite, en moins d'une minute.
+Un seul test a été instable, réussi une fois et raté la suivante : le clavier s'ouvrait
+après la saisie, l'écran se resserrait, et l'appui suivant tombait à côté. Les parcours
+de l'administration se jouent donc sans le clavier du système.
 
 L'image du coureur porte le SDK mais pas l'image système : son téléchargement est
 compris dans l'installation. Le cache de Gradle est écrit depuis `main` seulement, donc
