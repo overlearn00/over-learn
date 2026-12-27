@@ -3,7 +3,7 @@
 **Date :** 2026-12-27 · **Statut :** accepté, amende
 l'[ADR 0074](0074-ci-android-job-filtre-sur-linux.md)
 **Phase :** lot A6 Android, demandé par la session de tête
-([brief](../brief-a6-android.md))
+([brief](../brief-a6-emulateur-android.md))
 
 ## Contexte
 
