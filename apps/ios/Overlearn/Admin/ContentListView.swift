@@ -61,7 +61,7 @@ struct ContentListView: View {
                 results
                 AdminLink(
                     title: translator(words.exportKey), entry: .importContent,
-                    translator: translator, scheme: scheme, identifier: "lien-export", open: open)
+                    scheme: scheme, identifier: "lien-export", open: open)
             } else if list.failure == nil {
                 ProgressView()
                     .frame(maxWidth: .infinity)

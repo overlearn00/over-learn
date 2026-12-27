@@ -118,7 +118,7 @@ public enum PublishAt: Sendable, Equatable {
 
 extension String {
     /// La chaîne ENTIÈRE correspond, sauts de ligne compris.
-    fileprivate func matches(_ pattern: String) -> Bool {
+    func matches(_ pattern: String) -> Bool {
         range(of: "\\A(?:\(pattern))\\z", options: .regularExpression) != nil
     }
 }

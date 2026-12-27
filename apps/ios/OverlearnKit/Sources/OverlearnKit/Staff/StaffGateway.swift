@@ -60,6 +60,32 @@ public enum StaffJSON: Codable, Sendable, Equatable {
         guard case .integer(let value) = self else { return nil }
         return value
     }
+
+    var asFlag: Bool? {
+        guard case .bool(let value) = self else { return nil }
+        return value
+    }
+
+    var asList: [StaffJSON]? {
+        guard case .list(let values) = self else { return nil }
+        return values
+    }
+
+    /// En mots simples, et vide quand il n'y a rien à dire.
+    var inWords: String {
+        switch self {
+        case .null: return ""
+        case .bool(let value): return String(value)
+        case .number(let value): return String(value)
+        case .integer(let value): return String(value)
+        case .text(let value): return value
+        case .list(let values): return values.map(\.inWords).joined(separator: ", ")
+        case .object:
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = .sortedKeys
+            return (try? encoder.encode(self)).map { String(decoding: $0, as: UTF8.self) } ?? ""
+        }
+    }
 }
 
 /**
@@ -158,7 +184,7 @@ public struct ContentFilters: Sendable, Equatable {
 }
 
 /**
- LA PASSERELLE DE L'ADMINISTRATION : SIX GESTES, ET RIEN DE PLUS.
+ LA PASSERELLE DE L'ADMINISTRATION : SEPT GESTES, ET RIEN DE PLUS.
 
  Elle rend les octets de PostgREST, et les lectures typées sont des extensions
  (en bas de ce fichier pour le lot A1). Un lot suivant ajoute donc ses lectures
@@ -188,6 +214,9 @@ public protocol StaffGateway: Sendable {
     func upsert(
         table: String, values: [String: StaffJSON], keys: [String], column: String
     ) async throws
+    /// Supprime UNE ligne, ou lève. Seulement là où le site supprime sans fonction :
+    /// un contenu passe par `delete`, qui demande d'abord à la base.
+    func remove(table: String, column: String, equals id: String) async throws
 }
 
 /**
@@ -329,6 +358,19 @@ public final class SupabaseStaffGateway: StaffGateway {
             _ = try StaffWrite.identifier(in: response.data, column: column)
         }
     }
+
+    public func remove(table: String, column: String, equals id: String) async throws {
+        try await perform("suppression \(table)") { client in
+            let response: PostgrestResponse<Void> =
+                try await client
+                .from(table)
+                .delete(returning: .representation)
+                .eq(column, value: id)
+                .select(column)
+                .execute()
+            _ = try StaffWrite.identifier(in: response.data, column: column)
+        }
+    }
 }
 
 // ------------------------------------------------------- les lectures typées
@@ -398,11 +440,12 @@ extension StaffGateway {
     }
 
     public func journal(limit: Int) async throws -> [AuditEntry] {
-        try await list(
-            AdminListQuery(
-                table: "admin_audit_log",
-                columns: "id,actor_id,action,entity_type,entity_id,details,occurred_at",
-                order: "occurred_at", limit: limit))
+        try await list(AuditEntry.query(limit: limit))
+    }
+
+    /// L'adresse de chaque membre. Pas répondue, le journal montre des identifiants.
+    func staffNames() async -> [String: String] {
+        ((try? await staff()) ?? []).reduce(into: [:]) { $0[$1.userId] = $1.email }
     }
 
     public func staff() async throws -> [StaffMember] {

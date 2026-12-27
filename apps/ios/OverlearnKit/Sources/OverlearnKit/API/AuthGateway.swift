@@ -51,6 +51,9 @@ public protocol AuthGateway: Sendable {
      déconnecterait le parent au pire moment.
      */
     func accessToken() async -> String?
+    /// Un jeton NEUF, quand le site vient de refuser celui d'avant. `nil` si la session ne
+    /// se renouvelle pas : elle reste en place, et personne n'est déconnecté.
+    func renewedAccessToken() async -> String?
     /// L'identifiant du compte connecté, pour les écritures qui le portent
     /// (`children.parent_id`, `delete_account(p_parent_id)`).
     func currentUserId() async -> String?
@@ -96,6 +99,7 @@ public protocol AuthGateway: Sendable {
  */
 extension AuthGateway {
     public func accessToken() async -> String? { nil }
+    public func renewedAccessToken() async -> String? { nil }
     public func currentUserId() async -> String? { nil }
     public func changePassword(_ newPassword: String) async throws {
         throw OverlearnAuthFailure(code: nil)
@@ -322,6 +326,10 @@ public final class SupabaseAuthGateway: AuthGateway {
             #endif
             return nil
         }
+    }
+
+    public func renewedAccessToken() async -> String? {
+        try? await client.refreshSession().accessToken
     }
 
     public func currentUserId() async -> String? {

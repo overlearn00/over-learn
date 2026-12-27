@@ -75,6 +75,7 @@ private struct FakeStaff: StaffGateway {
     func upsert(
         table: String, values: [String: StaffJSON], keys: [String], column: String
     ) async throws {}
+    func remove(table: String, column: String, equals id: String) async throws {}
 }
 
 @Suite("Second facteur")
@@ -225,10 +226,16 @@ struct AdminMenuTests {
         #expect(AdminMenuGroup.visible(to: .tutor).map(\.labelKey) == ["admin.nav.group.system"])
     }
 
-    @Test("l'écran d'arrivée est visible et construit", arguments: StaffRole.allCases)
-    func landing(role: StaffRole) {
-        let entry = AdminMenuGroup.landing(for: role)
-        #expect(entry.isAvailable && entry.isVisible(to: role))
+    @Test("l'écran d'arrivée est la première entrée du rôle")
+    func landing() {
+        #expect(
+            StaffRole.allCases.map(AdminMenuGroup.landing) == StaffRole.allCases.map { role -> AdminEntry in
+                switch role {
+                case .admin, .editor: return .home
+                case .support: return .families
+                case .tutor: return .security
+                }
+            })
     }
 
     @Test("chaque entrée a son texte français")

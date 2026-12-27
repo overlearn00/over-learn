@@ -44,15 +44,13 @@ final class AdminUITests: AdminUITestCase {
 
     // -------------------------------------------------------------------- le menu
 
-    func testLeMenuDitCeQuiNEstPasEncoreLa() {
+    func testLeMenuOuvreToutesSesEntrees() {
         let app = openAdministration(role: "admin")
         waitFor(app, "ecran-tableau-de-bord")
         openMenu(app)
         waitFor(app, "role-equipe")
         waitFor(app, "etat-second-facteur")
-        // Du texte, pas un bouton mort.
-        waitFor(app, "menu-media")
-        XCTAssertFalse(app.buttons["menu-media"].exists)
+        XCTAssertTrue(app.buttons["menu-families"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["menu-home"].exists)
         XCTAssertTrue(app.buttons["menu-exercises"].exists)
         capture(app, "admin-menu-haut")
@@ -62,13 +60,16 @@ final class AdminUITests: AdminUITestCase {
 
     func testUnRoleSupportNeVoitQueSesEntrees() {
         let app = openAdministration(role: "support")
-        // Le tableau de bord n'est pas pour ce rôle : il arrive sur Sécurité.
-        waitFor(app, "bouton-inscrire-seconde-cle")
-        capture(app, "admin-securite")
+        // Le tableau de bord n'est pas pour ce rôle : il arrive sur ce qui le regarde.
+        waitFor(app, "ecran-familles")
+        expectVisible(app, "message-succes")
         openMenu(app)
         waitFor(app, "menu-families")
         XCTAssertFalse(element(app, "menu-home").exists)
         XCTAssertFalse(element(app, "menu-team").exists)
+        scrollAndTap(app, "menu-security")
+        waitFor(app, "bouton-inscrire-seconde-cle")
+        capture(app, "admin-securite")
     }
 
     // --------------------------------------------------------- retirer une clé

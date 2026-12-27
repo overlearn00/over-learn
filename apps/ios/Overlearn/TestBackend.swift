@@ -150,12 +150,20 @@
             UserDefaults.standard.string(forKey: "OLFakeStaff").flatMap(StaffRole.init(rawValue:))
         }
 
+        /// Les outils de simulation fermés, comme en production
+        /// (`-OLFakeSimulationClosed 1`).
+        static var isSimulationOpen: Bool {
+            !UserDefaults.standard.bool(forKey: "OLFakeSimulationClosed")
+        }
+
         static var staffKeys: Int { UserDefaults.standard.integer(forKey: "OLFakeStaffKeys") }
 
         /// Le code que la fausse porte accepte. Aucune vraie clé ne le produit.
         static let correctSecondFactor = "123456"
 
         static let staff = FakeStaffGateway()
+        static let siteCalls = FakeSiteCalls()
+        static let media = FakeMediaStorage()
         static let site = FakePublicGateway()
         static let auth = FakeAuthGateway()
         static let parent = FakeParentGateway()
@@ -165,6 +173,87 @@
         /// Les textes : aucun réseau, donc le repli embarqué prend la main —
         /// exactement ce qui se passe au premier lancement d'un parent.
         static let strings = EmptyUIStringsGateway()
+
+        /// Ce que la personne aurait choisi. Les sélecteurs appartiennent au système :
+        /// une suite ne les pilote pas, et leur contenu change d'un simulateur à l'autre.
+        enum ChosenFile { case image, data }
+
+        /// `nil` hors du montage : le vrai sélecteur s'ouvre.
+        static func chosenFile(_ kind: ChosenFile) -> URL? {
+            guard isRequested else { return nil }
+            let folder = FileManager.default.temporaryDirectory
+            let url = folder.appendingPathComponent(kind == .image ? "Étal.png" : BulkKind.text.templateName)
+            let csv = """
+                slug;title_fr
+                les-abeilles;Les abeilles
+                au-marche;Au marché
+                sans-titre;
+                """
+            try? (kind == .image ? picture() : Data(csv.utf8)).write(to: url)
+            return url
+        }
+
+        /// Un dessin, dans les couleurs de la charte.
+        static func picture() -> Data {
+            let side = OverLearnComponent.childMeasure
+            return UIGraphicsImageRenderer(size: CGSize(width: side, height: side / 2)).pngData {
+                context in
+                UIColor(OverLearnTheme.Light.surfaceBrandSubtle).setFill()
+                context.fill(CGRect(x: 0, y: 0, width: side, height: side / 2))
+                UIColor(OverLearnTheme.Light.surfaceAccentSubtle).setFill()
+                context.cgContext.fillEllipse(
+                    in: CGRect(x: side / 4, y: side / 8, width: side / 2, height: side / 4))
+            }
+        }
+    }
+
+    /// Le stockage des images, rejoué. Un chemin qui contient « absente » n'a pas de
+    /// fichier, comme après une suppression à la main.
+    struct FakeMediaStorage: MediaStorage {
+        func addresses(of paths: [String]) async throws -> [String: URL] {
+            if TestBackend.isOffline { throw TestBackend.offlineFailure }
+            return paths.filter { !$0.contains("absente") }.reduce(into: [:]) { result, path in
+                result[path] = URL(string: "https://stockage.exemple.test/\(path)")
+            }
+        }
+
+        func read(_ address: URL) async throws -> Data { TestBackend.picture() }
+
+        func upload(_ bytes: Data, as format: ImageFormat, to path: String) async throws {
+            if TestBackend.isOffline { throw TestBackend.offlineFailure }
+        }
+
+        func remove(_ path: String) async {}
+    }
+
+    /// Le site, rejoué : ses réponses, et rien de ce qu'il a reçu.
+    struct FakeSiteCalls: SiteGateway {
+        func post(_ endpoint: SiteEndpoint, _ body: [String: StaffJSON]) async -> SiteReply {
+            if TestBackend.isOffline { return .refused("error.generic") }
+            switch endpoint {
+            case .invitation:
+                TestBackend.staff.join(email: text(body["email"]), role: text(body["role"]))
+                return .done("admin.team.invited")
+            case .testFamily:
+                TestBackend.staff.addTestFamily(named: text(body["display_name"]))
+                return .done("admin.simulation.created")
+            case .plan:
+                return .done("admin.plans.stripe.synced")
+            case .planStates:
+                return .data(
+                    .object([
+                        "stripe": .bool(true),
+                        "plans": .object([
+                            "mensuel": .text("synced"), "annuel": .text("unsynced"),
+                        ]),
+                    ]))
+            }
+        }
+
+        private func text(_ value: StaffJSON?) -> String {
+            guard case .text(let text) = value else { return "" }
+            return text
+        }
     }
 
     /// Une porte d'authentification déjà ouverte : la suite n'a pas à taper un
@@ -321,9 +410,47 @@
             let result: Any?
             switch function {
             case "content_coverage", "staff_list", "children_count_by_level",
-                "ui_strings_missing":
+                "ui_strings_missing", "test_families":
                 return try JSONSerialization.data(
                     withJSONObject: lock.withLock { tables[function] ?? [] })
+            case "find_family":
+                let family: Row? = lock.withLock { tables[function]?.first }
+                if text("p_email") == "parent@exemple.test" {
+                    result = family
+                } else {
+                    result = nil
+                }
+            case "simulation_state":
+                result =
+                    ["enabled": TestBackend.isSimulationOpen, "email_domains": "exemple.test, essai.test"]
+                    as Row
+            case "test_child_view":
+                let view: Row? = lock.withLock { tables[function]?.first }
+                result = view
+            case "set_test_time_offset":
+                let seconds = given["p_offset_seconds"] as? Int ?? 0
+                change("test_families", "parent_id", text("p_parent_id")) {
+                    $0["offset_seconds"] = seconds
+                    $0["simulated_now"] = ISO8601DateFormatter().string(
+                        from: Self.today.addingTimeInterval(Double(seconds)))
+                }
+                result = nil
+            case "reset_test_family":
+                result = nil
+            case "delete_demo_content":
+                result = ["exercises": 24, "texts": 3, "lessons": 2, "badges": 1] as Row
+            case "publish_legal_document":
+                change("legal_documents", "id", text("p_id")) {
+                    $0["published_at"] = "2026-12-08T10:00:00+00:00"
+                }
+                result = nil
+            case "revoke_staff_role":
+                let id = text("p_user_id")
+                lock.withLock {
+                    tables["staff_list"]?.removeAll { $0["user_id"] as? String == id }
+                    if id == Self.me { left = true }
+                }
+                result = nil
             case "staff_exercise_answer":
                 result = find("exercises", text("p_exercise_id"))?["correct_choice_id"]
             case "exercise_is_untouched":
@@ -347,6 +474,33 @@
                     tables[Self.table(text("p_entity"))]?.removeAll { $0["id"] as? String == id }
                 }
                 result = nil
+            case "content_import_columns":
+                result = Self.columns[text("p_kind")]
+            case "staff_exercise_answers":
+                result = ["ex-1": 2, "ex-2": 1]
+            case "validate_content_import":
+                // La dernière ligne est refusée, les autres passent.
+                let total = (given["p_rows"] as? [Row])?.count ?? 0
+                let isUpdate = given["p_update_existing"] as? Bool == true
+                result =
+                    [
+                        "total": total, "valid": max(0, total - 1), "rejected": min(1, total),
+                        "published_updates": isUpdate ? 1 : 0,
+                        "rows": [
+                            ["line": total + 1, "ok": false, "errors": ["le titre est vide"]]
+                        ],
+                    ] as Row
+            case "import_content":
+                let total = (given["p_rows"] as? [Row])?.count ?? 0
+                let updated = given["p_update_existing"] as? Bool == true ? 1 : 0
+                result =
+                    [
+                        "imported": total - 1, "created": total - 1 - updated,
+                        "updated": updated,
+                        "rejected": [
+                            ["line": total + 1, "ok": false, "errors": ["le titre est vide"]]
+                        ],
+                    ] as Row
             case "paginate_body":
                 result = text("p_body").components(separatedBy: "\n\n")
             default:
@@ -390,6 +544,61 @@
             }
         }
 
+        func remove(table: String, column: String, equals id: String) async throws {
+            lock.withLock { tables[table]?.removeAll { $0[column] as? String == id } }
+        }
+
+        private static let columns = [
+            "text": ["slug", "subject_code", "level_code", "theme_slug", "title_fr", "body_fr"],
+            "exercise": [
+                "code", "type", "subject_code", "level_code", "text_slug", "prompt_fr",
+                "choice_1", "choice_2", "choice_3", "choice_4", "correct", "explanation_fr",
+            ],
+            "lesson": [
+                "slug", "subject_code", "level_code", "title_fr", "summary_fr",
+                "section_heading_fr", "section_body_fr", "section_kind",
+            ],
+        ]
+
+        private static let me = "00000000-0000-0000-0000-000000000001"
+        /// Le 8 décembre 2026 à dix heures, la date réelle de ce montage.
+        private static let today = Date(timeIntervalSince1970: 1_796_724_000)
+        private var left = false
+
+        /// La personne a retiré son propre rôle.
+        var hasLeft: Bool { lock.withLock { left } }
+
+        func join(email: String, role: String) {
+            lock.withLock {
+                tables["staff_list", default: []].append([
+                    "user_id": "membre-neuf", "email": email, "role": role,
+                    "since": "2026-12-08T10:00:00+00:00",
+                ])
+            }
+        }
+
+        func addTestFamily(named name: String) {
+            lock.withLock {
+                tables["test_families", default: []].append([
+                    "parent_id": "famille-neuve", "display_name": name, "offset_seconds": 0,
+                    "simulated_now": "2026-12-08T10:00:00+00:00",
+                    "real_now": "2026-12-08T10:00:00+00:00", "children": [Row](),
+                ])
+            }
+        }
+
+        private func change(
+            _ table: String, _ column: String, _ id: String, _ write: (inout Row) -> Void
+        ) {
+            lock.withLock {
+                guard var rows = tables[table],
+                    let place = rows.firstIndex(where: { $0[column] as? String == id })
+                else { return }
+                write(&rows[place])
+                tables[table] = rows
+            }
+        }
+
         /// L'échange de rang de `move_faq_item` ; au bout de la liste, rien ne bouge.
         private func move(_ table: String, _ id: String, up isUp: Bool) {
             lock.withLock {
@@ -414,7 +623,8 @@
             // Les défauts de la table.
             let defaults: Row = [
                 "id": id, "status": "draft", "updated_at": "2026-12-06T10:00:00+00:00",
-                "publish_at": NSNull(), "media_id": NSNull(),
+                "created_at": "2026-12-06T10:00:00+00:00", "publish_at": NSNull(),
+                "media_id": NSNull(),
             ]
             let row = defaults.merging(try Self.plain(values)) { $1 }
             lock.withLock { tables[table, default: []].insert(row, at: 0) }
@@ -450,7 +660,11 @@
                "details":{"title":"Les homophones"},"occurred_at":"2026-12-05T09:30:00+00:00"},
               {"id":"journal-2","actor_id":null,"action":"content_imported",
                "entity_type":"text","entity_id":"lot-1","details":null,
-               "occurred_at":"2026-12-04T08:00:00+00:00"}],
+               "occurred_at":"2026-12-04T08:00:00+00:00"},
+              {"id":"journal-3","actor_id":"00000000-0000-0000-0000-000000000002",
+               "action":"action_a_venir","entity_type":"text","entity_id":"txt-1",
+               "details":{"from":"draft","to":"published"},
+               "occurred_at":"2026-12-03T17:45:00+00:00"}],
              "content_coverage":[
               {"subject_code":"francais","subject_label":{"fr":"Français"},
                "level_code":"cm1","level_label":{"fr":"CM1"},"published_exercises":12,
@@ -460,7 +674,47 @@
                "published_resources":0,"draft_exercises":1,"draft_resources":0}],
              "staff_list":[
               {"user_id":"00000000-0000-0000-0000-000000000001",
-               "email":"equipe@exemple.test","role":"admin","since":null}],
+               "email":"equipe@exemple.test","role":"admin","since":null},
+              {"user_id":"00000000-0000-0000-0000-000000000002",
+               "email":"aida@exemple.test","role":"admin",
+               "since":"2026-11-03T09:00:00+00:00"},
+              {"user_id":"00000000-0000-0000-0000-000000000003",
+               "email":"assistance@exemple.test","role":"support",
+               "since":"2026-12-01T09:00:00+00:00"}],
+             "find_family":[
+              {"display_name":"Famille Martin","is_test_account":true,
+               "created_at":"2026-10-02T09:00:00+00:00","consent_is_current":true,
+               "subscription_status":"active",
+               "children":[{"first_name":"Lina","level_code":"cm1"},
+                {"first_name":"Noé","level_code":"cm2"}]}],
+             "test_families":[
+              {"parent_id":"famille-1","display_name":"Famille d'essai",
+               "offset_seconds":604800,"simulated_now":"2026-12-15T10:00:00+00:00",
+               "real_now":"2026-12-08T10:00:00+00:00",
+               "children":[{"child_id":"enfant-1","first_name":"Lina","level_code":"cm1"}]}],
+             "test_child_view":[
+              {"first_name":"Lina","simulated_now":"2026-12-15T10:00:00+00:00",
+               "avatar":{"skin":"teint-3","accessory":"lunettes"},
+               "answered":42,"correct":35,"distinct_days":6,
+               "badges":[{"code":"trois-jours","awarded_at":"2026-12-12T16:30:00+00:00"}]}],
+             "plans":[
+              {"id":"formule-1","code":"mensuel","name":{"fr":"Mensuel","en":"Monthly"},
+               "features":{"fr":["Tous les exercices","Deux enfants"]},"amount_cents":990,
+               "currency":"EUR","billing_interval":"month","trial_days":7,"is_active":true,
+               "is_demo":false,"sort_order":10,"stripe_lookup_key":"mensuel_v1",
+               "stripe_price_id":"prix-fictif-1"},
+              {"id":"formule-2","code":"annuel","name":{"fr":"Annuel"},"features":{},
+               "amount_cents":8900,"currency":"EUR","billing_interval":"year","trial_days":0,
+               "is_active":false,"is_demo":true,"sort_order":20,"stripe_lookup_key":null,
+               "stripe_price_id":null,"status":"draft"}],
+             "legal_documents":[
+              {"id":"cgu-1","doc_type":"terms","version":"cgu-2026-01",
+               "title":{"fr":"Conditions générales"},"body":{"fr":"Article 1. Texte fictif."},
+               "published_at":"2026-01-15T08:00:00+00:00",
+               "created_at":"2026-01-10T08:00:00+00:00"},
+              {"id":"cgu-2","doc_type":"terms","version":"cgu-2026-02",
+               "title":{"fr":"Conditions générales"},"body":{"fr":"Article 1. Texte corrigé."},
+               "published_at":null,"created_at":"2026-12-02T08:00:00+00:00"}],
              "subjects":[
               {"code":"francais","label":{"fr":"Français","en":"French"},"short_label":null,
                "sort_order":1,"is_active":true},
@@ -515,10 +769,23 @@
               {"id":"texte-1","key":"common.save","lang":"fr","revision":1,
                "previous_value":"Valider","changed_at":"2026-12-01T09:30:00+00:00"}],
              "app_settings":[
-              {"key":"site_hero_media_id","value":""}],
+              {"key":"daily_question_count","value":10,
+               "description":"Le nombre de questions par jour.",
+               "editor":{"kind":"int","min":1,"max":30,"group":"contenu"}},
+              {"key":"demo_open","value":true,"description":"La démonstration est ouverte.",
+               "editor":{"kind":"bool","group":"contenu"}},
+              {"key":"feature_x","value":"a","description":"Une nature inconnue de l'écran.",
+               "editor":{"kind":"couleur","group":"contenu"}},
+              {"key":"publish_roles","value":["admin","editor"],
+               "description":"Qui peut publier.",
+               "editor":{"kind":"roles","options":["admin","editor"],"group":"contenu"}},
+              {"key":"site_hero_media_id","value":"","description":"L'image d'accueil.",
+               "editor":{"kind":"media","group":"contenu"}}],
              "media":[
               {"id":"img-1","path":"illustrations/marche.webp","status":"published",
-               "created_at":"2026-12-01T09:30:00+00:00","alt":{"fr":"Un étal de fruits"}}],
+               "created_at":"2026-12-01T09:30:00+00:00","alt":{"fr":"Un étal de fruits"}},
+              {"id":"img-2","path":"illustrations/absente.jpg","status":"draft",
+               "created_at":"2026-11-30T09:30:00+00:00","alt":{"fr":"Une ruche au printemps"}}],
              "exercises":[
               {"id":"ex-1","type":"reformulation","subject_code":"francais","level_code":"cm1",
                "text_id":null,"status":"draft","correct_choice_id":"b",
@@ -533,7 +800,14 @@
                "updated_at":"2026-12-04T08:00:00+00:00","publish_at":null,
                "content":{"fr":{"prompt":"Où se passe l'histoire ?",
                 "explanation":"Le texte parle d'un marché dès la première phrase.",
-                "choices":[{"id":"a","label":"Au marché"},{"id":"b","label":"À l'école"}]}}}],
+                "choices":[{"id":"a","label":"Au marché"},{"id":"b","label":"À l'école"}]}}},
+              {"id":"ex-3","type":"positioning","subject_code":"maths","level_code":"cm1",
+               "text_id":null,"status":"draft","correct_choice_id":"c",
+               "updated_at":"2026-12-01T08:00:00+00:00","publish_at":null,
+               "content":{"fr":{"prompt":"Combien font sept fois huit ?",
+                "explanation":"Sept fois huit font cinquante-six.",
+                "choices":[{"id":"a","label":"48"},{"id":"b","label":"54"},
+                 {"id":"c","label":"56"},{"id":"d","label":"63"},{"id":"e","label":"64"}]}}}],
              "texts":[
               {"id":"txt-1","slug":"au-marche","subject_code":"francais","level_code":"cm2",
                "theme_slug":"vie-quotidienne","status":"draft","media_id":null,
@@ -648,7 +922,7 @@
             let empty = TestBackend.startsEmpty
             let consented = lock.withLock { consentRecorded }
             let pinSet = lock.withLock { pinChanged }
-            let role = TestBackend.staffRole
+            let role = TestBackend.staff.hasLeft ? nil : TestBackend.staffRole
             let isVerified = await TestBackend.auth.sessionHasSecondFactor()
             return AccountState(
                 displayName: "Parent d'essai", locale: "fr",

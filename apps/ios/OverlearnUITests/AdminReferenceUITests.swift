@@ -2,43 +2,6 @@ import XCTest
 
 /// Les listes de référence, les textes d'interface et le site public (lot A3).
 final class AdminReferenceUITests: AdminUITestCase {
-    /// Remplace ce que porte un champ d'une ligne.
-    private func refill(_ app: XCUIApplication, _ field: String, _ text: String) {
-        scrollAndTap(app, "champ-\(field)")
-        let target = element(app, "champ-\(field)")
-        let current = target.value as? String ?? ""
-        // Au bout du texte : les effacements partent du curseur.
-        target.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
-        target.typeText(
-            String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count) + text)
-    }
-
-    /// Descend jusqu'à une carte. Hors de l'écran, une liste ne la dessine pas : elle
-    /// n'existe pas encore.
-    @discardableResult
-    private func seek(_ app: XCUIApplication, _ identifier: String) -> XCUIElement {
-        let target = element(app, identifier)
-        _ = target.waitForExistence(timeout: 5)
-        for _ in 0..<10 where !target.exists {
-            let low = app.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.8))
-            let high = app.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.4))
-            low.press(
-                forDuration: 0.05, thenDragTo: high, withVelocity: .default,
-                thenHoldForDuration: 0.1)
-        }
-        return waitFor(app, identifier, 5)
-    }
-
-    /// Un bouton d'UNE carte : ils portent le même nom d'une carte à l'autre.
-    private func tap(_ app: XCUIApplication, _ identifier: String, in row: String) {
-        let card = seek(app, row)
-        let target = card.descendants(matching: .any).matching(identifier: identifier).firstMatch
-        XCTAssertTrue(target.waitForExistence(timeout: 10), "\(identifier) absent de \(row)")
-        for _ in 0..<12 where !target.isHittable { bring(app, target) }
-        settle(target)
-        target.tap()
-    }
-
     func testRenommerUneMatiereEtVoirLesNiveaux() {
         let app = openList("subjects", "liste-subjects")
         waitFor(app, "ligne-maths")
@@ -146,9 +109,7 @@ final class AdminReferenceUITests: AdminUITestCase {
         capture(app, "admin-site-1")
         app.swipeUp()
         capture(app, "admin-site-2")
-        // Les formules sont pour plus tard : du texte, pas un bouton mort.
-        waitFor(app, "lien-plans")
-        XCTAssertFalse(app.buttons["lien-plans"].exists)
+        XCTAssertTrue(app.buttons["lien-plans"].waitForExistence(timeout: 10))
         scrollAndTap(app, "groupe-hero")
         seek(app, "modifier-welcome.intro")
         scrollAndTap(app, "modifier-welcome.intro")

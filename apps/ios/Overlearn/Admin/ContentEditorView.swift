@@ -177,8 +177,8 @@ struct ContentEditorView: View {
         switch entity {
         case .text:
             TextFields(
-                editor: editor, form: $editor.form, translator: translator, scheme: scheme,
-                open: open)
+                editor: editor, thumbnails: staff.thumbnails, form: $editor.form,
+                translator: translator, scheme: scheme, open: open)
         case .lesson:
             LessonFields(
                 editor: editor, form: $editor.form, translator: translator, scheme: scheme)
@@ -281,6 +281,7 @@ private struct ExerciseFields: View {
 
 private struct TextFields: View {
     let editor: ContentEditor
+    let thumbnails: Thumbnails
     let form: Binding<StaffForm>
     let translator: Translator
     let scheme: ColorScheme
@@ -300,14 +301,13 @@ private struct TextFields: View {
                 options: editor.references.themes.map { ($0.slug, $0.name(translator.locale)) },
                 translator: translator, scheme: scheme)
             if !editor.isNew {
-                StaffPicker(
-                    titleKey: "admin.text.media", field: "media_id", form: form,
-                    options: [("", translator("admin.text.media.none"))]
-                        + editor.references.media.map { ($0.id, $0.name(translator.locale)) },
-                    translator: translator, scheme: scheme,
-                    hint: translator("admin.text.media.hint"))
+                MediaPicker(
+                    titleKey: "admin.text.media", selection: form.field("media_id"),
+                    none: translator("admin.text.media.none"), images: editor.references.media,
+                    thumbnails: thumbnails, translator: translator, scheme: scheme,
+                    hint: translator("admin.text.media.hint"), identifier: "choix-media_id")
                 AdminLink(
-                    title: translator("admin.media.new"), entry: .media, translator: translator,
+                    title: translator("admin.media.new"), entry: .media,
                     scheme: scheme, identifier: "lien-ajouter-image", open: open)
             }
         }

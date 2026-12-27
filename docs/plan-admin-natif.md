@@ -102,8 +102,8 @@ lecture seule, dit si chaque formule correspond à son prix chez Stripe.
 | A1  | oui | écrit, pas encore vu sur un appareil | écrit, pas encore vu sur un appareil |
 | A2  | oui | écrit, pas encore vu sur un appareil | écrit, pas encore vu sur un appareil |
 | A3  | oui | écrit, pas encore vu sur un appareil | écrit, pas encore vu sur un appareil |
-| A4  | oui | à faire                              | écrit, pas encore vu sur un appareil |
-| A5  | oui | à faire                              | écrit, pas encore vu sur un appareil |
+| A4  | oui | écrit, pas encore vu sur un appareil | écrit, pas encore vu sur un appareil |
+| A5  | oui | écrit, pas encore vu sur un appareil | écrit, pas encore vu sur un appareil |
 
 ### A1, ligne par ligne
 
@@ -124,8 +124,8 @@ celles d'Android, elle ne fait que les compiler.
 | raccourcis « Commencer »                                 | texte  | texte   |
 
 Les raccourcis mènent à des écrans des lots A2 à A4 : ils s'affichent avec « Pas
-encore dans l'application » et deviendront des boutons avec eux. Sur Android, ils le
-sont tous depuis A4.
+encore dans l'application » et deviendront des boutons avec eux. Sur iPhone et sur
+Android, ils le sont tous depuis A4.
 
 **Ce que le plan ne disait pas**, trouvé en lisant le web : une assistance ou un
 tutorat n'a pas droit au tableau de bord. Dans le lot A1, ces deux rôles arrivent
@@ -153,9 +153,9 @@ Ajouté par le lot A2, le 2026-12-26. Même sens de « oui » que ci-dessus.
 | supprimer, avec confirmation                                   | oui            |
 | historique : date, auteur, début du texte, restauration        | oui            |
 | aperçu de ce qui est saisi                                     | vrais écrans   |
-| choisir l'image d'un texte                                     | oui            |
-| ajouter une image (lot A4)                                     | « pas encore » |
-| exporter (lot A4)                                              | « pas encore » |
+| choisir l'image d'un texte, avec sa vignette depuis A4         | oui            |
+| ajouter une image                                              | oui, depuis A4 |
+| exporter                                                       | oui, depuis A4 |
 | tableau de bord : un nombre ouvre sa liste filtrée             | oui            |
 | raccourcis « Commencer » vers un exercice, un texte, une leçon | oui            |
 
@@ -246,9 +246,9 @@ compilé, pas vu sur un appareil.
 | corriger un texte : français en référence, vingt versions précédentes                         | oui, sans perdre la saisie                       |
 | questions : liste, langues remplies, création, modification, ordre, statut, suppression       | oui, statut et suppression depuis la liste       |
 | site : textes par page, langue, questions publiées, lien vers les questions                   | oui, une page dépliée à la fois                  |
-| image du bandeau : administrateur seulement, images publiées, vide permis                     | oui, par sa description, sans vignette           |
+| image du bandeau : administrateur seulement, images publiées, vide permis                     | oui, avec sa vignette depuis A4                  |
 | voir le site public                                                                           | oui, dans le navigateur, si l'adresse est connue |
-| formules d'abonnement, depuis la page du site                                                 | « Pas encore dans l'application », jusqu'à A5    |
+| formules d'abonnement, depuis la page du site                                                 | oui, depuis A5                                   |
 
 Le site suit les mêmes règles depuis le lot W1 (voir la fin du tableau d'Android). Un écart
 reste, voulu : le nombre de questions publiées dit « Non disponible » quand la base n'a pas
@@ -257,6 +257,46 @@ répondu.
 **Vu sur les captures et laissé tel quel**, parce que le site fait pareil : un contenu déjà
 publié affiche encore « Prêt à publier ». L'aide de la recherche parle du « texte français »
 alors que les deux cherchent dans la langue choisie.
+
+### A4 sur iPhone, ligne par ligne
+
+Ajouté par le lot A4, le 2026-12-26. « Oui » a le même sens qu'au lot A1 : écrit et
+compilé, pas vu sur un appareil.
+
+| Ce que fait le web                                                       | iPhone                                       |
+| ------------------------------------------------------------------------ | -------------------------------------------- |
+| images : vignette, description, statut, motif, changement de statut      | oui                                          |
+| vignettes par adresse signée d'une heure, un seul appel                  | oui, en mémoire seulement                    |
+| image illisible : le texte le dit                                        | oui                                          |
+| envoyer une image, description obligatoire, en brouillon                 | oui, photothèque ou fichier                  |
+| retirer les métadonnées avant l'envoi                                    | oui, sur l'appareil                          |
+| refuser une image de plus de deux mégaoctets                             | non : elle est réduite jusqu'à tenir         |
+| corriger la description, sans perdre les autres langues                  | oui                                          |
+| supprimer : administrateur seulement                                     | oui, après confirmation                      |
+| import des textes, exercices et leçons : vérification, rapport, résultat | oui                                          |
+| « Mettre à jour » décochée au départ ; la changer efface le rapport      | oui, et le fichier se vérifie à nouveau seul |
+| contenus en ligne qui changeraient, annoncés avant le bouton             | oui                                          |
+| fichier qui n'est pas en UTF-8 refusé                                    | oui                                          |
+| trois modèles à remplir                                                  | oui                                          |
+| six exports, trois classeurs et trois CSV                                | oui, à l'emplacement choisi                  |
+| exercices à plus de quatre propositions                                  | hors du fichier, et annoncés avant           |
+
+**L'original n'est jamais envoyé.** L'application décode les pixels, les redresse et écrit
+un nouveau fichier : JPEG, ou PNG si l'image est vraiment transparente. Elle retire ensuite
+du fichier tout bloc qui n'est pas l'image, parce que l'encodeur d'Apple ajoute les siens.
+
+**Un écart avec Android** : quand la réponse d'une fiche se perd et que la vérification
+échoue aussi, l'iPhone garde le fichier. Un fichier sans fiche ne gêne personne ; une fiche
+sans fichier montrerait une image disparue.
+
+**Une règle qui n'existe que dans les écrans**, à descendre en base si elle compte :
+supprimer une image est réservé à l'administrateur sur le site et dans les applications,
+mais la base l'accepte d'un éditeur (`media_write_staff`).
+
+**À garder pour la comparaison finale (A6), sur le site et dans les deux applications :**
+quand la réponse d'un import se perd, appuyer de nouveau peut créer deux fois les mêmes
+exercices si leur colonne `code` est vide. Ce sont des brouillons : rien n'atteint un
+enfant.
 
 ### A3 sur Android, ligne par ligne
 
@@ -321,6 +361,51 @@ comme ici. Coupé à quatre, il aurait l'air entier, et le réimporter avec « M
 jour » effacerait les autres propositions, même en ligne. L'écran dit combien il y en
 a avant de remettre le fichier.
 
+### A5 sur iPhone, ligne par ligne
+
+Ajouté par le lot A5, le 2026-12-26. « Oui » a le même sens qu'au lot A1 : écrit et
+compilé, pas vu sur un appareil.
+
+| Ce que fait le web                                                              | iPhone                                                                   |
+| ------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| familles : recherche par adresse exacte, chaque appel tracé en base             | oui, au bouton ou à la touche « Rechercher » seulement                   |
+| familles : consentement, abonnement, compte de test, enfants et niveaux         | oui                                                                      |
+| familles : « aucun compte » et « la lecture a échoué »                          | oui, deux messages différents                                            |
+| journal : cent dernières lignes, sujet, détail, auteur, date et heure           | oui, une carte par ligne                                                 |
+| journal : action inconnue                                                       | « Autre action », jamais la clé                                          |
+| réglages : champ, bornes et groupe décrits par la base                          | oui, aucune clé et aucune borne dans l'application                       |
+| réglages : `readonly`, `media`, nature inconnue                                 | la valeur seule, jamais envoyée                                          |
+| réglages : chacun s'enregistre seul                                             | oui, relu juste avant, et les autres saisies restent                     |
+| textes légaux : liste, brouillon, correction, version publiée figée             | oui, la correction sur son propre écran                                  |
+| textes légaux : publier                                                         | oui, après confirmation, et jamais avec une saisie non enregistrée       |
+| formules : liste, prix, état, démonstration, prix Stripe en cours               | oui                                                                      |
+| formules : créer, modifier, mettre en vente, déplacer, supprimer avec son motif | oui                                                                      |
+| formules : alignement Stripe après l'enregistrement                             | oui, par le site ; les deux résultats se disent                          |
+| formules : état Stripe                                                          | oui, par `/api/admin/formules-etat` ; sans réponse, « non vérifié »      |
+| équipe : adresse, rôle, depuis quand, dernier administrateur                    | oui                                                                      |
+| équipe : inviter                                                                | oui, par le site ; sans réponse, la liste se relit avant un nouvel essai |
+| équipe : retirer un rôle                                                        | oui, après confirmation ; le sien fait quitter l'administration          |
+| simulation : outils fermés                                                      | la phrase, rien d'autre                                                  |
+| simulation : créer une famille                                                  | oui, par le site, sur son propre écran                                   |
+| simulation : décaler, heure réelle, remettre à zéro, contenu de démonstration   | oui                                                                      |
+| simulation : ce que voit l'enfant                                               | oui, avec le dessin d'avatar de l'enfant                                 |
+
+**Ce que l'iPhone fait autrement que le site**, comme Android :
+
+- une confirmation avant de retirer un rôle, de remettre une famille à zéro, de
+  supprimer la démonstration et de publier un texte légal ; le site n'en a pas ;
+- un nombre vidé est refusé dans les réglages, là où le site écrit zéro ; un décalage
+  vidé est refusé, là où le site revient à l'heure réelle, qui a son bouton ;
+- déplacer une formule renumérote les rangs égaux, que le site peut sauter ;
+- le rôle d'une invitation n'est pas choisi d'avance.
+
+**Sans l'adresse du site dans la construction**, inviter, créer une famille de test et
+aligner une formule disparaissent, et l'écran dit pourquoi. Le jeton ne part qu'à cette
+adresse, en HTTPS, et une redirection n'est pas suivie.
+
+**Plus aucune entrée du menu n'est en attente.** Le texte `admin.nav.notYet` ne sert plus
+à aucune application : il peut quitter la base par une migration.
+
 ### A5 sur Android, ligne par ligne
 
 Ajouté par le lot A5, le 2026-12-26. « Oui » a le même sens qu'au lot A1 : écrit et
@@ -359,6 +444,4 @@ compilé, pas vu sur un appareil.
 - déplacer une formule renumérote les rangs égaux, que le site peut sauter ;
 - le rôle d'une invitation n'est pas choisi d'avance.
 
-**Plus aucune entrée du menu n'est en attente sur Android.** Le texte
-`admin.nav.notYet` ne sert plus qu'à l'iPhone (`AdminComponents.swift`,
-`AdminView.swift`) : il part avec le lot A5 de l'iPhone.
+**Plus aucune entrée du menu n'est en attente sur Android.**

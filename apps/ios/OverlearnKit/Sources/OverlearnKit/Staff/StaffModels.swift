@@ -43,6 +43,7 @@ public enum ContentEntity: String, Sendable, CaseIterable {
     case avatarItem = "avatar_item"
     case media
     case faqItem = "faq_item"
+    case plan
 
     public var table: String {
         switch self {
@@ -54,6 +55,7 @@ public enum ContentEntity: String, Sendable, CaseIterable {
         case .avatarItem: return "avatar_items"
         case .media: return "media"
         case .faqItem: return "faq_items"
+        case .plan: return "plans"
         }
     }
 
@@ -62,7 +64,7 @@ public enum ContentEntity: String, Sendable, CaseIterable {
         case .theme: return "slug"
         case .badge: return "code"
         case .avatarItem: return "key"
-        case .exercise, .text, .lesson, .media, .faqItem: return "id"
+        case .exercise, .text, .lesson, .media, .faqItem, .plan: return "id"
         }
     }
 
@@ -247,22 +249,18 @@ public struct Coverage: Sendable, Equatable {
 
 /// Une ligne du journal (`admin_audit_log`).
 public struct AuditEntry: Decodable, Sendable, Equatable, Identifiable {
-    /// Seul le titre des détails sert à l'affichage. Le reste du `jsonb` change
-    /// de forme avec l'action : le décoder en entier casserait la liste au
-    /// premier détail nouveau.
-    private struct Details: Decodable {
-        let title: String?
-        enum CodingKeys: String, CodingKey { case title }
-        init(from decoder: any Decoder) throws {
-            let box = try? decoder.container(keyedBy: CodingKeys.self)
-            title = try? box?.decodeIfPresent(String.self, forKey: .title)
-        }
+    /// Ce que la ligne dit de plus : une phrase à trous, ou une valeur telle quelle.
+    public enum Detail: Sendable, Equatable {
+        case change(from: String, to: String)
+        case revision(Int)
+        case value(String)
     }
 
     public let id: String
     public let actorId: String?
     public let action: String
     public let subject: String?
+    public let detail: Detail?
     public let occurredAt: Date?
 
     enum CodingKeys: String, CodingKey {
@@ -273,12 +271,14 @@ public struct AuditEntry: Decodable, Sendable, Equatable, Identifiable {
     }
 
     public init(
-        id: String, actorId: String?, action: String, subject: String?, occurredAt: Date?
+        id: String, actorId: String?, action: String, subject: String?, detail: Detail? = nil,
+        occurredAt: Date?
     ) {
         self.id = id
         self.actorId = actorId
         self.action = action
         self.subject = subject
+        self.detail = detail
         self.occurredAt = occurredAt
     }
 
@@ -287,12 +287,31 @@ public struct AuditEntry: Decodable, Sendable, Equatable, Identifiable {
         id = try box.decode(String.self, forKey: .id)
         actorId = try box.decodeIfPresent(String.self, forKey: .actorId)
         action = try box.decode(String.self, forKey: .action)
-        let title = (try? box.decodeIfPresent(Details.self, forKey: .details))??.title?
-            .trimmingCharacters(in: .whitespacesAndNewlines)
+        // Le `jsonb` change de forme avec l'action : illisible, il ne casse pas la liste.
+        let details = try? box.decodeIfPresent(StaffJSON.self, forKey: .details)
+        detail = details.flatMap(Self.detail)
+        let title = details?["title"]?.asText?.trimmingCharacters(in: .whitespacesAndNewlines)
         let entity = try box.decodeIfPresent(String.self, forKey: .entityId)
         subject = (title?.isEmpty == false ? title : nil) ?? entity
         occurredAt = try box.decodeIfPresent(String.self, forKey: .occurredAt)
             .flatMap(OverlearnTimestamp.date(from:))
+    }
+
+    static func query(limit: Int) -> AdminListQuery {
+        AdminListQuery(
+            table: "admin_audit_log",
+            columns: "id,actor_id,action,entity_type,entity_id,details,occurred_at",
+            order: "occurred_at", limit: limit)
+    }
+
+    /// Port de `detail`, page du journal, dans le même ordre. Le titre n'y est pas : il
+    /// est déjà le sujet de la ligne.
+    private static func detail(_ details: StaffJSON) -> Detail? {
+        if let from = details["from"], let to = details["to"] {
+            return .change(from: from.inWords, to: to.inWords)
+        }
+        if let value = details["role"] ?? details["version"] { return .value(value.inWords) }
+        return details["revision"].map { .revision($0.asInteger ?? 0) }
     }
 
     /// La phrase de l'action. Les valeurs viennent de la base, et sont déclarées
@@ -300,20 +319,32 @@ public struct AuditEntry: Decodable, Sendable, Equatable, Identifiable {
     public var actionKey: String { "admin.journal.action.\(action)" }
 }
 
-/// Un membre de l'équipe (`staff_list()`), réduit à ce que ce lot affiche.
-public struct StaffMember: Decodable, Sendable, Equatable {
+/// Un membre de l'équipe (`staff_list()`).
+public struct StaffMember: Decodable, Sendable, Equatable, Identifiable {
     public let userId: String
     public let email: String?
     public let role: String
+    private let since: String?
 
     enum CodingKeys: String, CodingKey {
         case userId = "user_id"
-        case email, role
+        case email, role, since
     }
 
-    public init(userId: String, email: String?, role: String) {
+    public init(userId: String, email: String?, role: String, since: String? = nil) {
         self.userId = userId
         self.email = email
         self.role = role
+        self.since = since
+    }
+
+    public var id: String { userId }
+    public var name: String { email ?? userId }
+    public var joinedAt: Date? { since.flatMap(OverlearnTimestamp.date(from:)) }
+
+    /// La même personne. Le téléphone écrit un identifiant en majuscules, la base en
+    /// minuscules.
+    public func isSame(as userId: String) -> Bool {
+        self.userId.caseInsensitiveCompare(userId) == .orderedSame
     }
 }

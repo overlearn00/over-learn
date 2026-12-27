@@ -45,6 +45,21 @@ public struct StaffForm: Sendable, Equatable {
         values.filter { !$0.value.isEmpty } != saved.filter { !$0.value.isEmpty }
     }
 
+    /// Ce champ, lui, reste à enregistrer.
+    public func isDirty(_ field: String) -> Bool { self[field] != (saved[field] ?? "") }
+
+    /// Ce champ vient d'être enregistré ; les autres saisies attendent encore.
+    mutating func accept(_ field: String) {
+        clearMessage()
+        saved[field] = self[field]
+    }
+
+    /// La base a été relue. Ce qui était tapé et pas enregistré reste.
+    mutating func rebase(_ fresh: [String: String]) {
+        values = fresh.merging(values.filter { fresh[$0.key] != nil && isDirty($0.key) }) { $1 }
+        saved = fresh
+    }
+
     /// Retire un champ que l'écran ne montre plus.
     mutating func remove(_ field: String) {
         values[field] = nil
@@ -60,6 +75,12 @@ public struct StaffForm: Sendable, Equatable {
     public mutating func accept() {
         clearMessage()
         saved = values
+    }
+
+    /// « Annuler » : la saisie redevient ce que la base contient.
+    mutating func revert() {
+        clearMessage()
+        values = saved
     }
 
     /// Un autre geste a parlé depuis : le reproche précédent s'efface, la saisie

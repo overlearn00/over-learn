@@ -9,6 +9,7 @@ import SwiftUI
 struct SiteView: View {
     let role: StaffRole
     let siteURL: URL?
+    let thumbnails: Thumbnails
     let translations: TranslationStore
     let open: (AdminEntry) -> Void
     let edit: (AdminRoute) -> Void
@@ -25,6 +26,7 @@ struct SiteView: View {
     ) {
         self.role = role
         self.siteURL = staff.siteURL
+        self.thumbnails = staff.thumbnails
         self.translations = translations
         self.open = open
         self.edit = edit
@@ -64,17 +66,16 @@ struct SiteView: View {
 
     /// Un choix pour un administrateur, une lecture pour un éditeur.
     private var hero: some View {
-        let locale = translator.locale
         let none = translator("admin.site.hero.none")
         let choices = SiteHero.choices(site.images, current: site.hero)
         return card("admin.site.hero.title") {
             detail(translator("admin.site.hero.intro"))
             if SiteHero.canChoose(role) {
-                TokenPicker(
+                MediaPicker(
                     titleKey: "admin.site.hero.title",
                     selection: Binding(
                         get: { site.chosenHero ?? site.hero }, set: { site.chosenHero = $0 }),
-                    options: [("", none)] + choices.map { ($0.id, $0.name(locale)) },
+                    none: none, images: choices, thumbnails: thumbnails,
                     translator: translator, scheme: scheme,
                     hint: translator("admin.site.hero.needsPublished"), identifier: "choix-bandeau"
                 )
@@ -88,10 +89,15 @@ struct SiteView: View {
                 .accessibilityIdentifier("bouton-enregistrer-bandeau")
             } else {
                 detail(translator("admin.site.hero.needsPublished"))
+                let chosen = choices.first { $0.id == site.hero }
+                if let chosen {
+                    Thumbnail(
+                        path: chosen.path, paths: choices.map(\.path), thumbnails: thumbnails,
+                        translator: translator, scheme: scheme)
+                }
                 AdminText(
                     text: site.hero.isEmpty
-                        ? none
-                        : choices.first { $0.id == site.hero }?.name(locale) ?? site.hero,
+                        ? none : chosen?.name(translator.locale) ?? site.hero,
                     scheme: scheme
                 )
                 .accessibilityIdentifier("bandeau-actuel")
@@ -120,7 +126,7 @@ struct SiteView: View {
 
     private func link(_ entry: AdminEntry) -> some View {
         AdminLink(
-            title: translator("admin.site.open"), entry: entry, translator: translator,
+            title: translator("admin.site.open"), entry: entry,
             scheme: scheme, identifier: "lien-\(entry.rawValue)", open: open
         )
         // « Ouvrir » seul ne dit pas quoi à VoiceOver.

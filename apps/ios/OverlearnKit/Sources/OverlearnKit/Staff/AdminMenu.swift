@@ -16,20 +16,6 @@ public enum AdminEntry: String, Sendable, CaseIterable, Hashable, Identifiable {
 
     public var id: String { rawValue }
 
-    /**
-     LA SEULE LISTE À TOUCHER QUAND UN LOT LIVRE UN ÉCRAN.
-
-     Une entrée absente d'ici s'affiche avec « Pas encore dans l'application »
-     et ne se touche pas. L'y ajouter, avec son écran dans `AdminView`, suffit :
-     le menu et les raccourcis du tableau de bord suivent tous les deux.
-     */
-    public static let available: Set<AdminEntry> = [
-        .home, .exercises, .texts, .lessons, .site, .faq, .subjects, .levels, .themes,
-        .strings, .badges, .avatar, .security,
-    ]
-
-    public var isAvailable: Bool { Self.available.contains(self) }
-
     public var labelKey: String {
         switch self {
         case .home: return "admin.nav.home"
@@ -133,15 +119,9 @@ public struct AdminMenuGroup: Sendable, Equatable, Identifiable {
         }
     }
 
-    /**
-     L'ÉCRAN D'ARRIVÉE : la première entrée visible ET construite.
-
-     Le tableau de bord est réservé à l'administrateur et à l'éditeur. Un compte
-     d'assistance ou de tutorat arrive donc, dans ce lot, sur la sécurité. La
-     règle le mènera aux familles le jour où cette entrée sera disponible, sans
-     toucher à ce code.
-     */
+    /// L'écran d'arrivée : la première entrée du menu de ce rôle. L'assistance arrive donc
+    /// sur les familles, et le tutorat sur la sécurité.
     public static func landing(for role: StaffRole) -> AdminEntry {
-        visible(to: role).flatMap(\.entries).first(where: \.isAvailable) ?? .security
+        visible(to: role).first?.entries.first ?? .security
     }
 }

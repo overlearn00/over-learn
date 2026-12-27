@@ -129,6 +129,57 @@
         "accessory",
         "background"
       ]
+    },
+    {
+      "prefixe": "admin.export.column.",
+      "fabriquePar": "BulkExport.heading",
+      "pourquoi": "L'en-tete lisible d'une colonne du classeur. Les colonnes viennent de content_import_columns, en base ; choice_1 a choice_4 partagent « choice ». Une colonne sans texte garde son nom technique, comme sur le web (app/admin/export).",
+      "valeurs": [
+        "body_fr",
+        "choice",
+        "code",
+        "correct",
+        "explanation_fr",
+        "level_code",
+        "prompt_fr",
+        "section_body_fr",
+        "section_heading_fr",
+        "section_kind",
+        "slug",
+        "subject_code",
+        "summary_fr",
+        "text_slug",
+        "theme_slug",
+        "title_fr",
+        "type"
+      ]
+    },
+    {
+      "prefixe": "admin.settings.group.",
+      "fabriquePar": "SettingsListView",
+      "pourquoi": "Le groupe d'un reglage vient de app_settings.editor, en base. Lu par Translator.ifWritten : un groupe sans phrase montre son nom, comme sur le site. Les valeurs sont celles que la base emploie aujourd'hui.",
+      "valeurs": [
+        "abonnement",
+        "avatar",
+        "conservation",
+        "contenu",
+        "exercices",
+        "famille",
+        "lecture",
+        "notifications",
+        "positionnement",
+        "site",
+        "suivi"
+      ]
+    },
+    {
+      "prefixe": "admin.settings.role.",
+      "fabriquePar": "SettingsListView",
+      "pourquoi": "Les roles proposes par un reglage viennent de app_settings.editor.options, en base. Lu par Translator.ifWritten, puis le nom du role : jamais la cle.",
+      "valeurs": [
+        "admin",
+        "editor"
+      ]
     }
   ],
   "clesAttendues": [
@@ -208,6 +259,14 @@
     {
       "valeur": "auth.confirm",
       "pourquoi": "Un DEBUT de cle, et non une cle : SiteGroup.prefixes range les textes du site par page (SITE_GROUPS du web), et ne l'affiche jamais."
+    },
+    {
+      "valeur": "styles.xml",
+      "pourquoi": "Nom d'un fichier a l'interieur d'un classeur .xlsx (Workbook.swift), pas un texte d'interface."
+    },
+    {
+      "valeur": "sharedStrings.xml",
+      "pourquoi": "Nom d'un fichier a l'interieur d'un classeur .xlsx (Workbook.swift), pas un texte d'interface."
     }
   ],
   "indirections": [
@@ -299,11 +358,6 @@
       "pourquoi": "Ce n'est pas une cle de texte : c'est une LayoutValueKey de SwiftUI, le canal par lequel une vue dit a la mise en page qu'elle ferme la ligne (fin de paragraphe). Rien n'est affiche, et la barriere ne peut pas suivre un '.self'."
     },
     {
-      "identifiant": "actionKey",
-      "produitPar": "AuditEntry.actionKey",
-      "pourquoi": "Fabriquee sous le prefixe 'admin.journal.action.' declare plus haut, dont chaque valeur est verifiee."
-    },
-    {
       "identifiant": "newKey",
       "produitPar": "ContentWords.newKey (apps/ios/Overlearn/Admin/ContentWords.swift)",
       "pourquoi": "Trois litteraux, un par contenu (exercice, texte, lecon) : le bouton de creation. Verifies par la passe de forme la ou ils sont ecrits."
@@ -322,6 +376,31 @@
       "identifiant": "editKey",
       "produitPar": "ContentWords.editKey (apps/ios/Overlearn/Admin/ContentWords.swift)",
       "pourquoi": "Trois litteraux, un par contenu (exercice, texte, lecon) : le titre de l'ecran d'edition, avec createKey pour la creation. Verifies par la passe de forme la ou ils sont ecrits."
+    },
+    {
+      "identifiant": "failureKey",
+      "produitPar": "BulkStore.failureKey et ImportState.failureKey",
+      "pourquoi": "Des litteraux ecrits dans BulkContent.swift et BulkStore.swift ('admin.import.badEncoding', 'error.OL051'), ou la cle d'un refus de la base, fabriquee sous le prefixe 'error.' : verifies la ou ils sont ecrits."
+    },
+    {
+      "identifiant": "refusalKey",
+      "produitPar": "SupabaseMediaStorage.send (MediaStorage.swift)",
+      "pourquoi": "Le litteral 'admin.media.uploadFailed' passe par upload, ou OverlearnErrorKeys.generic : verifies la ou ils sont ecrits."
+    },
+    {
+      "identifiant": "consentKey",
+      "produitPar": "FamilyRecord.consentKey",
+      "pourquoi": "Deux litteraux ecrits dans FamilyFollowUp.swift, vus par la passe de FORME."
+    },
+    {
+      "identifiant": "typeKey",
+      "produitPar": "LegalDocumentType.typeKey",
+      "pourquoi": "Deux litteraux ecrits dans LegalVersions.swift, vus par la passe de FORME."
+    },
+    {
+      "identifiant": "priceKey",
+      "produitPar": "BillingInterval.priceKey",
+      "pourquoi": "Deux litteraux ecrits dans SubscriptionPlans.swift, vus par la passe de FORME."
     }
   ]
 }
