@@ -49,7 +49,8 @@ while IFS= read -r f; do
     # Android seul. Le projet Gradle est entièrement sous ce répertoire
     # (ADR 0067) : rien d'Android ne vit ailleurs, hors les paquets partagés
     # ci-dessous.
-    apps/android/*)
+    # Les scripts du job `emulateur` (ADR 0094) ne servent qu'à lui.
+    apps/android/*|.github/emulateur-android.sh|.github/resultats-android.py)
       android=true
       ;;
     # Paquets partagés qui produisent du code Swift ou des vecteurs de test
