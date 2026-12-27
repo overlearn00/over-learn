@@ -289,9 +289,8 @@ du fichier tout bloc qui n'est pas l'image, parce que l'encodeur d'Apple ajoute 
 échoue aussi, l'iPhone garde le fichier. Un fichier sans fiche ne gêne personne ; une fiche
 sans fichier montrerait une image disparue.
 
-**Une règle qui n'existe que dans les écrans**, à descendre en base si elle compte :
-supprimer une image est réservé à l'administrateur sur le site et dans les applications,
-mais la base l'accepte d'un éditeur (`media_write_staff`).
+**Supprimer une image est réservé à l'administrateur**, dans les trois écrans et, depuis
+le lot W2, dans la base. Un éditeur ne retire qu'un fichier sans fiche, après un dépôt raté.
 
 **À garder pour la comparaison finale (A6), sur le site et dans les deux applications :**
 quand la réponse d'un import se perd, appuyer de nouveau peut créer deux fois les mêmes
@@ -392,10 +391,6 @@ compilé, pas vu sur un appareil.
 
 **Ce que l'iPhone fait autrement que le site**, comme Android :
 
-- une confirmation avant de retirer un rôle, de remettre une famille à zéro, de
-  supprimer la démonstration et de publier un texte légal ; le site n'en a pas ;
-- un nombre vidé est refusé dans les réglages, là où le site écrit zéro ; un décalage
-  vidé est refusé, là où le site revient à l'heure réelle, qui a son bouton ;
 - déplacer une formule renumérote les rangs égaux, que le site peut sauter ;
 - le rôle d'une invitation n'est pas choisi d'avance.
 
@@ -403,8 +398,14 @@ compilé, pas vu sur un appareil.
 aligner une formule disparaissent, et l'écran dit pourquoi. Le jeton ne part qu'à cette
 adresse, en HTTPS, et une redirection n'est pas suivie.
 
-**Plus aucune entrée du menu n'est en attente.** Le texte `admin.nav.notYet` ne sert plus
-à aucune application : il peut quitter la base par une migration.
+**Plus aucune entrée du menu n'est en attente.** Le texte `admin.nav.notYet` a quitté
+la base au lot W2.
+
+**Le site s'est aligné au lot W2** (2026-12-27) : confirmation avant de retirer un rôle,
+de remettre une famille à zéro, de supprimer la démonstration et de publier un texte
+légal ; nombre ou décalage vidé refusé ; texte légal pas enregistré jamais publié ;
+lecture ratée des formules dite. Deux règles des écrans sont passées en base : supprimer
+une image (administration seule) et l'adresse d'un texte, figée hors du brouillon.
 
 ### A5 sur Android, ligne par ligne
 
@@ -437,10 +438,6 @@ compilé, pas vu sur un appareil.
 
 **Ce qu'Android fait autrement que le site :**
 
-- une confirmation avant de retirer un rôle, de remettre une famille à zéro, de
-  supprimer la démonstration et de publier un texte légal ; le site n'en a pas ;
-- un nombre vidé est refusé dans les réglages, là où le site écrit zéro ; un décalage
-  vidé est refusé, là où le site revient à l'heure réelle, qui a son bouton ;
 - déplacer une formule renumérote les rangs égaux, que le site peut sauter ;
 - le rôle d'une invitation n'est pas choisi d'avance.
 
