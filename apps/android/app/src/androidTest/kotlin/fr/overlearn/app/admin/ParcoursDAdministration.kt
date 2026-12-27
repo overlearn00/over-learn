@@ -11,10 +11,15 @@ import androidx.activity.result.ActivityResultRegistry
 import androidx.activity.result.ActivityResultRegistryOwner
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.platform.InterceptPlatformTextInput
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.SoftwareKeyboardController
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -53,6 +58,7 @@ import fr.overlearn.core.i18n.OverlearnLocale
 import fr.overlearn.core.i18n.Translator
 import fr.overlearn.core.parent.EtatDuCompte
 import java.io.File
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -99,7 +105,7 @@ internal abstract class ParcoursDAdministration {
         var verifie by mutableStateOf(false)
         regle.runOnUiThread { regle.activity.enableEdgeToEdge() }
         regle.setContent {
-            CompositionLocalProvider(LocalActivityResultRegistryOwner provides Selecteurs) {
+            SansSelecteurNiClavier {
                 CadreDeLApplication(ModeDeTheme.CLAIR, textes) {
                     EspaceDEquipe(
                         portes = equipe,
@@ -307,13 +313,14 @@ internal abstract class ParcoursDAdministration {
         val zone = defilant() ?: return false
         val noeud = zone.fetchSemanticsNode()
         val axe = noeud.config[SemanticsProperties.VerticalScrollAxisRange]
-        val avant = axe.value()
-        if (avant >= axe.maxValue()) return false
+        if (axe.value() >= axe.maxValue()) return false
         zone.performSemanticsAction(SemanticsActions.ScrollBy) {
             it(0f, noeud.size.height * PART_D_ECRAN)
         }
         regle.waitForIdle()
-        return axe.value() > avant
+        // Une longue liste ESTIME sa position, qui peut reculer d'une carte haute à une
+        // courte : « on n'a pas avancé » ne se déduit pas d'elle.
+        return true
     }
 
     private fun couleurs(image: Bitmap): Int {
@@ -388,6 +395,29 @@ internal abstract class ParcoursDAdministration {
         const val MINIMUM_D_UNE_CIBLE = 44
         val CLE_BRUTE = Regex("(admin|error)\\.[A-Za-z0-9_.]+")
     }
+}
+
+/**
+ * Sans le clavier du système. Il s'ouvre bien après le texte posé, l'écran entier se
+ * resserre, et l'appui suivant tombait parfois à côté de sa cible (exécution 52040954189).
+ */
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+private fun SansSelecteurNiClavier(contenu: @Composable () -> Unit) {
+    CompositionLocalProvider(
+        LocalActivityResultRegistryOwner provides Selecteurs,
+        LocalSoftwareKeyboardController provides ClavierAbsent,
+    ) {
+        InterceptPlatformTextInput(
+            interceptor = { _, _ -> awaitCancellation() },
+            content = contenu,
+        )
+    }
+}
+
+private object ClavierAbsent : SoftwareKeyboardController {
+    override fun show() = Unit
+    override fun hide() = Unit
 }
 
 /**
