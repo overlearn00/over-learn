@@ -8,10 +8,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import fr.overlearn.app.AppContainer
+import fr.overlearn.app.PortesDeLEquipe
 import fr.overlearn.app.donnees.PasserelleEquipe
 import fr.overlearn.core.admin.EntreeDAdministration
-import io.github.jan.supabase.auth.auth
 
 /**
  * LES SEPT ÉCRANS DU LOT A5, réunis pour que `EspaceDEquipe` n'en connaisse qu'un.
@@ -49,12 +48,12 @@ internal class ModelesDeSuivi(
 
 @Composable
 internal fun modelesDeSuivi(
-    conteneur: AppContainer,
+    portes: PortesDeLEquipe,
     passerelle: PasserelleEquipe,
     visite: Int,
     langue: String,
 ): ModelesDeSuivi {
-    val site = conteneur.passerelleDuSite
+    val site = portes.passerelleDuSite
     val familles: FamillesViewModel = viewModel(
         key = "familles-$visite", factory = fabriqueDeModele { FamillesViewModel(passerelle) },
     )
@@ -77,9 +76,7 @@ internal fun modelesDeSuivi(
     val membres: MembresViewModel = viewModel(
         key = "membres-$visite",
         factory = fabriqueDeModele {
-            MembresViewModel(passerelle, site) {
-                conteneur.client?.auth?.currentUserOrNull()?.id
-            }
+            MembresViewModel(passerelle, site) { portes.membreConnecte() }
         },
     )
     val simulation: SimulationViewModel = viewModel(

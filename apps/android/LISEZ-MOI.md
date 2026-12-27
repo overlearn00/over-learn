@@ -75,13 +75,13 @@ problème.
 | ---------------------------- | ------------------- | ------------------------------------------ |
 | Tests de `:core` (JUnit 5)   | CI **et** local     | `./gradlew :core:test`                     |
 | Assemblage debug             | CI **et** local     | `./gradlew :app:assembleDebug`             |
-| Tests Compose instrumentés   | **local seulement** | `./gradlew :app:connectedDebugAndroidTest` |
+| Tests Compose instrumentés   | CI **et** local     | `./gradlew :app:connectedDebugAndroidTest` |
 | Recette avec compte éphémère | **local seulement** | `bash scripts/recette-android.sh`          |
 
-Les tests instrumentés ne tournent pas dans la CI : un émulateur sur un coureur
-hébergé demande la virtualisation imbriquée, démarre en trois à cinq minutes et
-échoue par intermittence (ADR 0074). Leur sortie réelle est collée dans la
-description de la pull request, comme pour iOS.
+Les tests instrumentés tournent sur un émulateur de GitHub, dans le job `emulateur`
+(ADR 0094). Il joue toute la suite et photographie l'administration : captures, rapport
+et journaux sont dans l'artefact `captures-android`, gardé sept jours. Le job `android`
+ne les attend pas.
 
 ## Ce qui n'est pas là, et pourquoi
 

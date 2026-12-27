@@ -36,7 +36,7 @@ public fun CaseACocher(
         // `null` : c'est la LIGNE qui porte le geste et le rôle. Laisser la
         // case le porter aussi en ferait deux éléments pour un lecteur d'écran,
         // qui annoncerait la même chose deux fois.
-        Checkbox(checked = cochee, onCheckedChange = null)
+        Checkbox(checked = cochee, onCheckedChange = null, colors = couleursDeCase())
         Text(text = libelle, style = MaterialTheme.typography.bodyLarge)
     }
 }

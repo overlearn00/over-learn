@@ -30,6 +30,7 @@ import fr.overlearn.app.donnees.PasserelleVisiteurSupabase
 import fr.overlearn.core.admin.AdresseDuSite
 import fr.overlearn.core.admin.PorteDuSecondFacteur
 import io.github.jan.supabase.SupabaseClient
+import io.github.jan.supabase.auth.auth
 
 /**
  * L'INJECTION DE DÉPENDANCES, À LA MAIN — et c'est une décision (ADR 0070).
@@ -43,7 +44,7 @@ import io.github.jan.supabase.SupabaseClient
  * rempli : il n'y a alors ni client ni authentification, et l'application
  * affiche un écran qui le dit. Elle ne plante pas au démarrage.
  */
-public class AppContainer(contexte: Context) {
+public class AppContainer(contexte: Context) : PortesDeLEquipe {
 
     public val environnement: Environnement = Environnement.depuisLeBuild()
 
@@ -77,7 +78,7 @@ public class AppContainer(contexte: Context) {
      * n'a pas de compte. La RLS ne rend donc que ce qui appartient à cette
      * famille, et `daily_exercise` refuse un profil d'un autre compte.
      */
-    public val passerelleEnfant: PasserelleEnfant? = client?.let { PasserelleEnfantSupabase(it) }
+    override val passerelleEnfant: PasserelleEnfant? = client?.let { PasserelleEnfantSupabase(it) }
 
     public val passerelleParent: PasserelleParent? = client?.let { PasserelleParentSupabase(it) }
 
@@ -85,24 +86,28 @@ public class AppContainer(contexte: Context) {
      * L'ADMINISTRATION (ADR 0092). Même client, même jeton : celui du membre
      * d'équipe connecté. Aucune clé de service n'entre dans l'application.
      */
-    public val passerelleEquipe: PasserelleEquipe? = client?.let { PasserelleEquipeSupabase(it) }
+    override val passerelleEquipe: PasserelleEquipe? = client?.let { PasserelleEquipeSupabase(it) }
 
     /** Les images de l'équipe : le seau privé, avec le même jeton. */
-    public val passerelleDImages: PasserelleDImages? = client?.let { PasserelleDImagesSupabase(it) }
+    override val passerelleDImages: PasserelleDImages? = client?.let { PasserelleDImagesSupabase(it) }
 
     /**
      * Les gestes qui exigent une clé secrète passent par le site, qui la garde (lot A5).
      * `null` : aucune adresse en HTTPS n'est réglée, et les écrans le disent.
      */
-    public val passerelleDuSite: PasserelleDuSite? = client?.let { ouvert ->
+    override val passerelleDuSite: PasserelleDuSite? = client?.let { ouvert ->
         AdresseDuSite.lire(environnement.urlDuSite)?.let { PasserelleDuSiteHttp(ouvert, it) }
     }
 
     /** Les fichiers qu'un membre de l'équipe désigne, pour importer ou exporter. */
-    public val fichiersDeLAppareil: FichiersDeLAppareil = FichiersDuSysteme(contexte.contentResolver)
+    override val fichiersDeLAppareil: FichiersDeLAppareil = FichiersDuSysteme(contexte.contentResolver)
 
-    public val porteDuSecondFacteur: PorteDuSecondFacteur? =
+    override val porteDuSecondFacteur: PorteDuSecondFacteur? =
         client?.let { SecondFacteurSupabase(it) }
+
+    override val urlDuSite: String get() = environnement.urlDuSite
+
+    override fun membreConnecte(): String? = client?.auth?.currentUserOrNull()?.id
 
     /** Ce qui se lit sans compte : inscription, démonstration, textes légaux. */
     public val passerelleVisiteur: PasserelleVisiteur? =

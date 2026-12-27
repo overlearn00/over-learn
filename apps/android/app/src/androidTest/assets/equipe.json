@@ -1,0 +1,506 @@
+{
+  "admin_audit_log": [
+    {
+      "id": "journal-1",
+      "actor_id": "00000000-0000-0000-0000-000000000001",
+      "action": "status_changed",
+      "entity_type": "exercise",
+      "entity_id": "ex-1",
+      "details": { "title": "Les homophones" },
+      "occurred_at": "2026-12-05T09:30:00+00:00"
+    },
+    {
+      "id": "journal-2",
+      "actor_id": null,
+      "action": "content_imported",
+      "entity_type": "text",
+      "entity_id": "lot-1",
+      "details": null,
+      "occurred_at": "2026-12-04T08:00:00+00:00"
+    },
+    {
+      "id": "journal-3",
+      "actor_id": "00000000-0000-0000-0000-000000000002",
+      "action": "action_a_venir",
+      "entity_type": "text",
+      "entity_id": "txt-1",
+      "details": { "from": "draft", "to": "published" },
+      "occurred_at": "2026-12-03T17:45:00+00:00"
+    }
+  ],
+  "content_coverage": [
+    {
+      "subject_code": "francais",
+      "subject_label": { "fr": "Français" },
+      "level_code": "cm1",
+      "level_label": { "fr": "CM1" },
+      "published_exercises": 12,
+      "published_resources": 3,
+      "draft_exercises": 2,
+      "draft_resources": 0
+    },
+    {
+      "subject_code": "francais",
+      "subject_label": { "fr": "Français" },
+      "level_code": "cm2",
+      "level_label": { "fr": "CM2" },
+      "published_exercises": 0,
+      "published_resources": 0,
+      "draft_exercises": 1,
+      "draft_resources": 0
+    }
+  ],
+  "staff_list": [
+    {
+      "user_id": "00000000-0000-0000-0000-000000000001",
+      "email": "equipe@exemple.test",
+      "role": "admin",
+      "since": null
+    },
+    {
+      "user_id": "00000000-0000-0000-0000-000000000002",
+      "email": "aida@exemple.test",
+      "role": "admin",
+      "since": "2026-11-03T09:00:00+00:00"
+    },
+    {
+      "user_id": "00000000-0000-0000-0000-000000000003",
+      "email": "assistance@exemple.test",
+      "role": "support",
+      "since": "2026-12-01T09:00:00+00:00"
+    }
+  ],
+  "find_family": [
+    {
+      "display_name": "Famille Martin",
+      "is_test_account": true,
+      "created_at": "2026-10-02T09:00:00+00:00",
+      "consent_is_current": true,
+      "subscription_status": "active",
+      "children": [
+        { "first_name": "Lina", "level_code": "cm1" },
+        { "first_name": "Noé", "level_code": "cm2" }
+      ]
+    }
+  ],
+  "test_families": [
+    {
+      "parent_id": "famille-1",
+      "display_name": "Famille d'essai",
+      "offset_seconds": 604800,
+      "simulated_now": "2026-12-15T10:00:00+00:00",
+      "real_now": "2026-12-08T10:00:00+00:00",
+      "children": [{ "child_id": "enfant-1", "first_name": "Lina", "level_code": "cm1" }]
+    }
+  ],
+  "test_child_view": [
+    {
+      "first_name": "Lina",
+      "simulated_now": "2026-12-15T10:00:00+00:00",
+      "avatar": { "skin": "teint-3", "accessory": "lunettes" },
+      "answered": 42,
+      "correct": 35,
+      "distinct_days": 6,
+      "badges": [{ "code": "trois-jours", "awarded_at": "2026-12-12T16:30:00+00:00" }]
+    }
+  ],
+  "plans": [
+    {
+      "id": "formule-1",
+      "code": "mensuel",
+      "name": { "fr": "Mensuel", "en": "Monthly" },
+      "features": { "fr": ["Tous les exercices", "Deux enfants"] },
+      "amount_cents": 990,
+      "currency": "EUR",
+      "billing_interval": "month",
+      "trial_days": 7,
+      "is_active": true,
+      "is_demo": false,
+      "sort_order": 10,
+      "stripe_lookup_key": "mensuel_v1",
+      "stripe_price_id": "prix-fictif-1"
+    },
+    {
+      "id": "formule-2",
+      "code": "annuel",
+      "name": { "fr": "Annuel" },
+      "features": {},
+      "amount_cents": 8900,
+      "currency": "EUR",
+      "billing_interval": "year",
+      "trial_days": 0,
+      "is_active": false,
+      "is_demo": true,
+      "sort_order": 20,
+      "stripe_lookup_key": null,
+      "stripe_price_id": null,
+      "status": "draft"
+    }
+  ],
+  "legal_documents": [
+    {
+      "id": "cgu-1",
+      "doc_type": "terms",
+      "version": "cgu-2026-01",
+      "title": { "fr": "Conditions générales" },
+      "body": { "fr": "Article 1. Texte fictif." },
+      "published_at": "2026-01-15T08:00:00+00:00",
+      "created_at": "2026-01-10T08:00:00+00:00"
+    },
+    {
+      "id": "cgu-2",
+      "doc_type": "terms",
+      "version": "cgu-2026-02",
+      "title": { "fr": "Conditions générales" },
+      "body": { "fr": "Article 1. Texte corrigé." },
+      "published_at": null,
+      "created_at": "2026-12-02T08:00:00+00:00"
+    }
+  ],
+  "subjects": [
+    {
+      "code": "francais",
+      "label": { "fr": "Français", "en": "French" },
+      "short_label": null,
+      "sort_order": 1,
+      "is_active": true
+    },
+    {
+      "code": "maths",
+      "label": { "fr": "Mathématiques", "en": "Maths" },
+      "short_label": { "fr": "Maths", "en": "Maths" },
+      "sort_order": 2,
+      "is_active": true
+    }
+  ],
+  "school_levels": [
+    {
+      "code": "cm1",
+      "label": { "fr": "CM1" },
+      "cycle": "primaire",
+      "sort_order": 4,
+      "is_active": true
+    },
+    {
+      "code": "cm2",
+      "label": { "fr": "CM2" },
+      "cycle": "primaire",
+      "sort_order": 5,
+      "is_active": true
+    },
+    {
+      "code": "terminale",
+      "label": { "fr": "Terminale" },
+      "cycle": "lycee",
+      "sort_order": 12,
+      "is_active": false
+    }
+  ],
+  "children_count_by_level": [{ "level_code": "cm1", "children": 4 }],
+  "themes": [
+    {
+      "slug": "vie-quotidienne",
+      "label": { "fr": "Vie quotidienne" },
+      "description": { "fr": "Le marché, la maison, l'école." },
+      "sort_order": 1,
+      "is_active": true,
+      "status": "published"
+    },
+    {
+      "slug": "nature",
+      "label": { "fr": "Nature" },
+      "description": null,
+      "sort_order": 2,
+      "is_active": true,
+      "status": "draft"
+    }
+  ],
+  "badges": [
+    {
+      "code": "trois-jours",
+      "label": { "fr": "Trois jours de suite" },
+      "description": { "fr": "Reviens trois jours d'affilée." },
+      "icon_name": "flame",
+      "status": "published",
+      "sort_order": 1,
+      "rule": { "type": "streak_days", "count": 3 }
+    },
+    {
+      "code": "as-des-maths",
+      "label": { "fr": "As des maths" },
+      "description": { "fr": "Réussis presque tout en maths." },
+      "icon_name": "target",
+      "status": "draft",
+      "sort_order": 2,
+      "rule": {
+        "type": "subject_mastery",
+        "subject_code": "maths",
+        "threshold_pct": 80,
+        "min_answers": 10
+      }
+    },
+    {
+      "code": "or",
+      "label": { "fr": "Or" },
+      "description": { "fr": "Un badge à finir." },
+      "icon_name": "medal",
+      "status": "draft",
+      "sort_order": 3,
+      "rule": null
+    }
+  ],
+  "avatar_items": [
+    {
+      "key": "teint-3",
+      "category": "skin",
+      "label": { "fr": "Teint 3" },
+      "shape_key": "skin-3",
+      "unlock_badge_code": null,
+      "sort_order": 3,
+      "status": "published"
+    },
+    {
+      "key": "lunettes",
+      "category": "accessory",
+      "label": { "fr": "Lunettes" },
+      "shape_key": "acc-lunettes",
+      "unlock_badge_code": "trois-jours",
+      "sort_order": 1,
+      "status": "draft"
+    }
+  ],
+  "faq_items": [
+    {
+      "id": "faq-1",
+      "question": { "fr": "Faut-il un abonnement ?" },
+      "answer": { "fr": "Non, on peut essayer avant." },
+      "sort_order": 10,
+      "status": "published"
+    },
+    {
+      "id": "faq-2",
+      "question": { "fr": "Pour quels niveaux ?", "en": "Which levels?" },
+      "answer": { "fr": "Du CP à la Terminale.", "en": "All of them." },
+      "sort_order": 20,
+      "status": "draft"
+    }
+  ],
+  "ui_strings": [
+    {
+      "key": "common.save",
+      "lang": "fr",
+      "value": "Enregistrer",
+      "context": "Le bouton qui enregistre un formulaire"
+    },
+    { "key": "common.cancel", "lang": "fr", "value": "Annuler", "context": null },
+    {
+      "key": "welcome.tagline",
+      "lang": "fr",
+      "value": "S'entraîner en français, en anglais et en mathématiques, du CP à la Terminale.",
+      "context": null
+    },
+    {
+      "key": "welcome.intro",
+      "lang": "fr",
+      "value": "Un compte pour le parent, un profil par enfant. Des exercices courts, toujours accompagnés de leur explication.",
+      "context": null
+    },
+    { "key": "common.save", "lang": "en", "value": "Save", "context": null }
+  ],
+  "ui_strings_missing": [{ "key": "common.cancel", "french": "Annuler" }],
+  "ui_string_revisions": [
+    {
+      "id": "texte-1",
+      "key": "common.save",
+      "lang": "fr",
+      "revision": 1,
+      "previous_value": "Valider",
+      "changed_at": "2026-12-01T09:30:00+00:00"
+    }
+  ],
+  "app_settings": [
+    {
+      "key": "daily_question_count",
+      "value": 10,
+      "description": "Le nombre de questions par jour.",
+      "editor": { "kind": "int", "min": 1, "max": 30, "group": "contenu" }
+    },
+    {
+      "key": "demo_open",
+      "value": true,
+      "description": "La démonstration est ouverte.",
+      "editor": { "kind": "bool", "group": "contenu" }
+    },
+    {
+      "key": "feature_x",
+      "value": "a",
+      "description": "Une nature inconnue de l'écran.",
+      "editor": { "kind": "couleur", "group": "contenu" }
+    },
+    {
+      "key": "publish_roles",
+      "value": ["admin", "editor"],
+      "description": "Qui peut publier.",
+      "editor": { "kind": "roles", "options": ["admin", "editor"], "group": "contenu" }
+    },
+    {
+      "key": "site_hero_media_id",
+      "value": "",
+      "description": "L'image d'accueil.",
+      "editor": { "kind": "media", "group": "contenu" }
+    }
+  ],
+  "media": [
+    {
+      "id": "img-1",
+      "path": "illustrations/marche.webp",
+      "status": "published",
+      "created_at": "2026-12-01T09:30:00+00:00",
+      "alt": { "fr": "Un étal de fruits" },
+      "mime_type": "image/webp",
+      "byte_size": 184320,
+      "width": 1200,
+      "height": 800
+    },
+    {
+      "id": "img-2",
+      "path": "illustrations/absente.jpg",
+      "status": "draft",
+      "created_at": "2026-11-30T09:30:00+00:00",
+      "alt": { "fr": "Une ruche au printemps" },
+      "mime_type": "image/jpeg",
+      "byte_size": 184320,
+      "width": 1200,
+      "height": 800
+    }
+  ],
+  "exercises": [
+    {
+      "id": "ex-1",
+      "type": "reformulation",
+      "subject_code": "francais",
+      "level_code": "cm1",
+      "text_id": null,
+      "status": "draft",
+      "correct_choice_id": "b",
+      "updated_at": "2026-12-05T09:30:00+00:00",
+      "publish_at": null,
+      "content": {
+        "fr": {
+          "prompt": "Quelle phrase dit la même chose que « Il pleut des cordes » ?",
+          "explanation": "L'expression veut dire qu'il pleut très fort.",
+          "choices": [
+            { "id": "a", "label": "Des cordes tombent du ciel." },
+            { "id": "b", "label": "Il pleut très fort." },
+            { "id": "c", "label": "Il va bientôt pleuvoir." }
+          ]
+        }
+      }
+    },
+    {
+      "id": "ex-2",
+      "type": "comprehension",
+      "subject_code": "francais",
+      "level_code": "cm2",
+      "text_id": "txt-1",
+      "status": "published",
+      "correct_choice_id": "a",
+      "updated_at": "2026-12-04T08:00:00+00:00",
+      "publish_at": null,
+      "content": {
+        "fr": {
+          "prompt": "Où se passe l'histoire ?",
+          "explanation": "Le texte parle d'un marché dès la première phrase.",
+          "choices": [
+            { "id": "a", "label": "Au marché" },
+            { "id": "b", "label": "À l'école" }
+          ]
+        }
+      }
+    },
+    {
+      "id": "ex-3",
+      "type": "positioning",
+      "subject_code": "maths",
+      "level_code": "cm1",
+      "text_id": null,
+      "status": "draft",
+      "correct_choice_id": "c",
+      "updated_at": "2026-12-01T08:00:00+00:00",
+      "publish_at": null,
+      "content": {
+        "fr": {
+          "prompt": "Combien font sept fois huit ?",
+          "explanation": "Sept fois huit font cinquante-six.",
+          "choices": [
+            { "id": "a", "label": "48" },
+            { "id": "b", "label": "54" },
+            { "id": "c", "label": "56" },
+            { "id": "d", "label": "63" },
+            { "id": "e", "label": "64" }
+          ]
+        }
+      }
+    }
+  ],
+  "texts": [
+    {
+      "id": "txt-1",
+      "slug": "au-marche",
+      "subject_code": "francais",
+      "level_code": "cm2",
+      "theme_slug": "vie-quotidienne",
+      "status": "draft",
+      "media_id": null,
+      "title": { "fr": "Au marché" },
+      "body": { "fr": "Le samedi, Awa va au marché avec son père.\n\nElle choisit les fruits." },
+      "updated_at": "2026-12-03T08:00:00+00:00",
+      "publish_at": "2027-09-01T06:00:00+00:00"
+    }
+  ],
+  "lessons": [
+    {
+      "id": "lec-1",
+      "slug": "les-fractions",
+      "subject_code": "maths",
+      "level_code": "cm1",
+      "status": "published",
+      "title": { "fr": "Les fractions" },
+      "content": {
+        "fr": {
+          "summary": "Partager en parts égales.",
+          "sections": [
+            { "heading": "Un tiers", "body": "Une part sur trois parts égales.", "kind": "notion" },
+            {
+              "heading": "À retenir",
+              "body": "Les parts ont toujours la même taille.",
+              "kind": "astuce"
+            }
+          ]
+        }
+      },
+      "updated_at": "2026-12-02T08:00:00+00:00",
+      "publish_at": null
+    }
+  ],
+  "content_revisions": [
+    {
+      "id": "rev-2",
+      "entity_type": "exercise",
+      "entity_id": "ex-1",
+      "revision": 2,
+      "changed_at": "2026-12-05T09:30:00+00:00",
+      "changed_by": "00000000-0000-0000-0000-000000000001",
+      "snapshot": { "content": { "fr": { "prompt": "Que veut dire « Il pleut des cordes » ?" } } }
+    },
+    {
+      "id": "rev-1",
+      "entity_type": "exercise",
+      "entity_id": "ex-1",
+      "revision": 1,
+      "changed_at": "2026-12-01T09:30:00+00:00",
+      "changed_by": null,
+      "snapshot": { "content": { "fr": { "prompt": "Première version importée." } } }
+    }
+  ]
+}

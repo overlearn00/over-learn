@@ -33,7 +33,6 @@ import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TimeInput
 import androidx.compose.material3.rememberDatePickerState
@@ -56,6 +55,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import fr.overlearn.app.i18n.texte
 import fr.overlearn.app.ui.composants.ContenuDeBoite
 import fr.overlearn.app.ui.composants.LienSecondaire
+import fr.overlearn.app.ui.composants.RondDeChoix
+import fr.overlearn.app.ui.composants.couleursDeChamp
 import fr.overlearn.app.ui.theme.LocalPalette
 import fr.overlearn.core.admin.DateDeMiseEnLigne
 import fr.overlearn.core.admin.FormulaireDEquipe
@@ -124,6 +125,7 @@ internal fun ChampDeTexteLong(
             minLines = lignes,
             keyboardOptions = KeyboardOptions(keyboardType = clavier),
             isError = champ in formulaire.reproches,
+            colors = couleursDeChamp(),
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = OverLearnSize.control)
@@ -227,9 +229,17 @@ private fun OptionsDeListe(
                         role = Role.RadioButton,
                         onClick = { onChoisir(valeur) },
                     )
-                    .testTag(EtiquettesAdmin.option(valeur)),
+                    .testTag(EtiquettesAdmin.option(valeur))
+                    // Deux vignettes ne se touchent pas.
+                    .padding(
+                        vertical = if (vignette == null) {
+                            OverLearnSpace.none
+                        } else {
+                            OverLearnSpace.stackXs
+                        },
+                    ),
             ) {
-                RadioButton(selected = valeur == choisi, onClick = null)
+                RondDeChoix(valeur == choisi)
                 if (valeur.isNotEmpty()) vignette?.invoke(valeur, true)
                 Text(text = nom, style = MaterialTheme.typography.bodyLarge)
             }

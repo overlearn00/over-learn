@@ -31,6 +31,7 @@ import androidx.compose.runtime.remember
 import fr.overlearn.app.donnees.ModeDeTheme
 import fr.overlearn.app.ui.enfant.ModeEnfantComplet
 import fr.overlearn.app.ui.enfant.RepriseDuModeEnfant
+import fr.overlearn.core.i18n.Translator
 import fr.overlearn.core.parent.ProfilEnfant
 import fr.overlearn.core.parent.SurfaceDeFamille
 import fr.overlearn.app.ui.parent.EspaceParentComplet
@@ -66,6 +67,42 @@ public fun RacineOverLearn(conteneur: AppContainer) {
     val textes by modele.textes.collectAsStateWithLifecycle()
     val enfantQuiJoue by modele.enfantQuiJoue.collectAsStateWithLifecycle()
 
+    CadreDeLApplication(theme, textes) {
+        when (val courant = etat) {
+            EtatApplication.Chargement -> Attente()
+            EtatApplication.NonConfigure -> NonConfigure()
+            EtatApplication.Deconnecte -> ConnexionComplete(conteneur)
+            // A2 : un parent connecté entre dans l'espace parent, qui
+            // porte sa propre machine (consentement → code → premier
+            // enfant → « Qui joue ? » → verrou → espace adulte).
+            // L'écran d'accueil d'A1 a disparu : son contenu — adresse,
+            // thème, déconnexion — vit maintenant dans les réglages,
+            // qui sont son vrai endroit.
+            is EtatApplication.Connecte -> SurfaceFamille(
+                conteneur = conteneur,
+                adresse = courant.adresse,
+                visite = courant.visite,
+                theme = theme,
+                langue = textes.locale.code,
+                idEnfantQuiJoue = enfantQuiJoue,
+                onEnfantQuiJoue = modele::choisirLEnfantQuiJoue,
+                onTheme = modele::choisirLeTheme,
+                onSeDeconnecter = modele::seDeconnecter,
+            )
+        }
+    }
+}
+
+/**
+ * CE QUI ENTOURE TOUS LES ÉCRANS : le thème, les textes, le fond et les marges. Les
+ * captures de la CI passent par ici aussi : elles montrent ce que l'appareil montre.
+ */
+@Composable
+internal fun CadreDeLApplication(
+    theme: ModeDeTheme,
+    textes: Translator,
+    contenu: @Composable () -> Unit,
+) {
     ThemeOverLearn(mode = theme) {
         CompositionLocalProvider(LocalTextes provides textes) {
             // LES ENCOCHES ET LES BARRES, ÉCARTÉES UNE SEULE FOIS, ICI.
@@ -96,30 +133,7 @@ public fun RacineOverLearn(conteneur: AppContainer) {
                     modifier = Modifier
                         .fillMaxSize()
                         .windowInsetsPadding(WindowInsets.safeDrawing),
-                ) {
-                when (val courant = etat) {
-                    EtatApplication.Chargement -> Attente()
-                    EtatApplication.NonConfigure -> NonConfigure()
-                    EtatApplication.Deconnecte -> ConnexionComplete(conteneur)
-                    // A2 : un parent connecté entre dans l'espace parent, qui
-                    // porte sa propre machine (consentement → code → premier
-                    // enfant → « Qui joue ? » → verrou → espace adulte).
-                    // L'écran d'accueil d'A1 a disparu : son contenu — adresse,
-                    // thème, déconnexion — vit maintenant dans les réglages,
-                    // qui sont son vrai endroit.
-                    is EtatApplication.Connecte -> SurfaceFamille(
-                        conteneur = conteneur,
-                        adresse = courant.adresse,
-                        visite = courant.visite,
-                        theme = theme,
-                        langue = textes.locale.code,
-                        idEnfantQuiJoue = enfantQuiJoue,
-                        onEnfantQuiJoue = modele::choisirLEnfantQuiJoue,
-                        onTheme = modele::choisirLeTheme,
-                        onSeDeconnecter = modele::seDeconnecter,
-                    )
-                }
-              }
+                ) { contenu() }
             }
         }
     }

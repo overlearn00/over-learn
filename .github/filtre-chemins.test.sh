@@ -61,6 +61,9 @@ verifier 'apps/ios + sa documentation' \
 verifier 'apps/android seul' \
   $'apps/android/app/build.gradle.kts' \
   'web=false ios=false android=true'
+verifier 'les scripts de l’émulateur' \
+  $'.github/emulateur-android.sh\n.github/resultats-android.py' \
+  'web=false ios=false android=true'
 verifier 'apps/android + sa documentation' \
   $'apps/android/app/src/main/kotlin/fr/overlearn/app/MainActivity.kt\ndocs/android/depart.md' \
   'web=false ios=false android=true'

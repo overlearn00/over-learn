@@ -492,11 +492,8 @@ jobs:
   # Android ne demande un Mac — contrairement à Xcode. Le même travail à un
   # dixième du prix.
   #
-  # PAS D'ÉMULATEUR ICI. Un émulateur sur un coureur hébergé demande la
-  # virtualisation imbriquée, met trois à cinq minutes à démarrer, et échoue
-  # par intermittence. Les tests Compose instrumentés tournent donc EN LOCAL,
-  # sur l'AVD du poste, et leur sortie réelle est collée dans la description de
-  # la pull request — exactement la règle iOS (ADR 0054).
+  # PAS D'ÉMULATEUR DANS CE JOB : il a le sien, `emulateur`, plus bas (ADR 0094).
+  # Celui-ci répond en quelques minutes, sans attendre un téléphone.
   #
   # `!= 'false'` et non `== 'true'`, et `!cancelled()` : même raisonnement que
   # `e2e`. Si le job `changes` tombe, sa sortie est vide, et une condition
@@ -554,8 +551,9 @@ jobs:
         # secret de plus.
         run: ./gradlew :app:assembleDebug --no-daemon --console=plain
 
-      # LES TESTS D'INTERFACE NE TOURNENT PAS ICI (aucun appareil, ADR 0074),
-      # MAIS ILS DOIVENT AU MOINS COMPILER.
+      # LES TESTS D'INTERFACE TOURNENT DANS LE JOB `emulateur`, juste après
+      # (ADR 0094). Ici, on vérifie seulement qu'ils COMPILENT : la réponse
+      # arrive plus tôt, et sans attendre un téléphone.
       #
       # Sans cette étape, une signature de composable qui change casse tout
       # `androidTest` sans que rien ne le dise : la CI assemble l'application,
@@ -578,6 +576,67 @@ jobs:
           # Même raisonnement que le rapport Playwright : un échec se regarde
           # le jour même, et le stockage d'artefacts est facturé.
           retention-days: 3
+
+  # ---------------------------------------------------------------------------
+  # ANDROID SUR UN TÉLÉPHONE — toute la suite d'interface, et les captures de
+  # l'administration (ADR 0094, qui amende le « aucun émulateur » d'ADR 0074).
+  #
+  # Un job À PART, pour que `android` réponde sans l'attendre. Mêmes conditions
+  # que lui : pull request seulement, hors brouillon, filtré par chemin. Il
+  # n'entre pas non plus dans les `needs` de `marqueur`.
+  #
+  # NI SECRET, NI ADRESSE, NI CLÉ : le serveur est joué par les tests. AUCUNE
+  # ACTION TIERCE : le SDK du coureur suffit, et tout est dans
+  # `.github/emulateur-android.sh`. AUCUNE RELANCE d'un test qui échoue.
+  # ---------------------------------------------------------------------------
+  emulateur:
+    needs: changes
+    if: >-
+      ${{ !cancelled()
+      && github.event_name == 'pull_request'
+      && github.event.pull_request.draft != true
+      && needs.changes.outputs.android != 'false' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+          build-scan-publish: false
+
+      # Compiler AVANT de démarrer le téléphone : les deux ensemble se disputent
+      # la mémoire du coureur, et une erreur de compilation se lit plus vite.
+      - name: Compilation de l'application et de ses tests
+        working-directory: apps/android
+        run: >-
+          ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest
+          --no-daemon --console=plain
+
+      - name: Installation du téléphone
+        run: bash .github/emulateur-android.sh installer
+
+      - name: Démarrage du téléphone
+        run: bash .github/emulateur-android.sh demarrer
+
+      - name: Tests d'interface
+        working-directory: apps/android
+        run: bash ../../.github/emulateur-android.sh jouer
+
+      # TOUJOURS, même quand tout est vert : les captures se regardent.
+      - name: Captures, rapport et journaux
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: captures-android
+          path: ${{ runner.temp }}/android
+          retention-days: 7
 
   # ---------------------------------------------------------------------------
   # iOS — « est-ce que ça compile, et est-ce que les écrans s'ouvrent ? »

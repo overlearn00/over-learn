@@ -183,6 +183,9 @@ séparément. Chaque cas déplace les deux, ensemble, et le dit dans son nom.
   | propriété physique                                                        | `Alignment.*Start`/`*End` sont bons ; `absoluteLeft`, `absoluteRight`, `Modifier.absolutePadding` sont refusés |
   | Le trou côté Swift est **à signaler à la session de pilotage** : il ne se |
   | comble pas dans un lot Android.                                           |
+- _Depuis le 2026-12-27, les tests instrumentés tournent aussi dans la CI
+  ([ADR 0094](0094-les-tests-d-interface-android-se-jouent-chez-github.md)). La ligne
+  qui suit est d'origine._
 - `:core:test` tourne **à chaque PR** dans la CI ; les tests instrumentés
   tournent **en local**, et leur sortie réelle est collée dans la description de
   la PR, comme pour iOS ([ADR 0074](0074-ci-android-job-filtre-sur-linux.md)).

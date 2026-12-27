@@ -2,11 +2,10 @@ package fr.overlearn.app.ui.enfant
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -18,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -34,7 +34,6 @@ import fr.overlearn.designtokens.OverLearnComponent
 import fr.overlearn.designtokens.OverLearnFontFamily
 import fr.overlearn.designtokens.OverLearnShape
 import fr.overlearn.designtokens.OverLearnSize
-import fr.overlearn.designtokens.OverLearnSpace
 
 /**
  * LE STYLE DU TEXTE LU — UN SEUL, POUR LES DEUX ENDROITS QUI LE RENDENT.
@@ -67,6 +66,13 @@ internal fun styleDeLecture(confort: ConfortDeLecture): TextStyle {
     return base.copy(
         fontSize = metriques.taille.toFloat().sp,
         lineHeight = metriques.interligne.toFloat().sp,
+        // Chaque mot est un texte d'UNE ligne, et Compose rogne par défaut
+        // l'interligne de la première et de la dernière : sans `Trim.None`, le
+        // réglage de l'enfant n'aurait aucun effet.
+        lineHeightStyle = LineHeightStyle(
+            alignment = LineHeightStyle.Alignment.Center,
+            trim = LineHeightStyle.Trim.None,
+        ),
         letterSpacing = metriques.lettres.toFloat().em,
         fontFamily = familleDeLecture(confort.police),
         // La charte dys interdit le texte justifié : le drapeau à gauche garde
@@ -109,6 +115,15 @@ internal fun familleDeLecture(police: PoliceDeLecture): FontFamily = familleDe(
  * LA MESURE EST BORNÉE (`readingMeasure`, un token) : une ligne de texte trop
  * longue se perd à la lecture, et la charte dys le dit avant nous.
  *
+ * L'ÉCART ENTRE DEUX LIGNES EST L'INTERLIGNE CHOISI, ET RIEN D'AUTRE. Chaque mot
+ * avait une hauteur minimale de 44 dp, plus que l'interligne le plus large à la
+ * taille normale (41,6) : le réglage ne changeait donc rien, et l'émulateur l'a
+ * montré (ADR 0094). Un mot DANS une phrase est excepté de la cible de 44 (WCAG
+ * 2.5.8), et Compose élargit de lui-même la zone d'appui d'un petit élément.
+ *
+ * LE BLANC EST POSÉ AVEC LE MOT QUI LE PRÉCÈDE. Seul, il passait parfois à la ligne et
+ * la suivante commençait en retrait, vu sur l'émulateur lui aussi.
+ *
  * LE MOT PRONONCÉ EST SURLIGNÉ (A8), et il vient de la PROGRESSION DU MOTEUR,
  * pas d'une minuterie : suivre une voix à l'oreille seule demande exactement ce
  * qu'un lecteur dys n'a pas. La couleur est `chipBg`, celle qu'iOS emploie au
@@ -130,6 +145,7 @@ internal fun TexteDeLecture(
     // deux cents mots sur une page.
     val libelleDeLAppui = texte(CLE_VOIX_LIRE_UN_MOT)
     val style = styleDeLecture(confort)
+    val mots = motsDeLecture(corps)
 
     Card(
         modifier = Modifier
@@ -139,9 +155,8 @@ internal fun TexteDeLecture(
     ) {
         FlowRow(
             modifier = Modifier.fillMaxWidth().padding(OverLearnComponent.cardPadding),
-            verticalArrangement = Arrangement.spacedBy(OverLearnSpace.stackXs),
         ) {
-            motsDeLecture(corps).forEach { mot ->
+            mots.forEachIndexed { place, mot ->
                 when {
                     mot.estUneCoupure -> Text(
                         text = "",
@@ -151,26 +166,28 @@ internal fun TexteDeLecture(
                             .testTag(EtiquettesEnfant.LECTURE_COUPURE),
                     )
 
-                    mot.estUnMot -> Text(
-                        text = mot.texte,
-                        style = style,
-                        modifier = Modifier
-                            .heightIn(min = OverLearnSize.touchTarget)
-                            .then(
-                                if (mot.rang == motPrononce) {
-                                    Modifier.background(
-                                        color = palette.chipBg,
-                                        shape = RoundedCornerShape(OverLearnShape.radiusSmall),
-                                    )
-                                } else {
-                                    Modifier
-                                },
-                            )
-                            .clickable(onClickLabel = libelleDeLAppui) { onMot(mot) }
-                            .testTag(EtiquettesEnfant.mot(mot.rang)),
-                    )
-
-                    else -> Text(text = mot.texte, style = style)
+                    mot.estUnMot -> Row {
+                        Text(
+                            text = mot.texte,
+                            style = style,
+                            modifier = Modifier
+                                .then(
+                                    if (mot.rang == motPrononce) {
+                                        Modifier.background(
+                                            color = palette.chipBg,
+                                            shape = RoundedCornerShape(OverLearnShape.radiusSmall),
+                                        )
+                                    } else {
+                                        Modifier
+                                    },
+                                )
+                                .clickable(onClickLabel = libelleDeLAppui) { onMot(mot) }
+                                .testTag(EtiquettesEnfant.mot(mot.rang)),
+                        )
+                        mots.getOrNull(place + 1)
+                            ?.takeIf { !it.estUnMot && !it.estUneCoupure }
+                            ?.let { Text(text = it.texte, style = style) }
+                    }
                 }
             }
         }

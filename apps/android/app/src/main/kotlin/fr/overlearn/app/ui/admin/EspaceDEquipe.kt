@@ -9,7 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import fr.overlearn.app.AppContainer
+import fr.overlearn.app.PortesDeLEquipe
 import fr.overlearn.app.i18n.texte
 import fr.overlearn.app.ui.composants.LienSecondaire
 import fr.overlearn.core.admin.EntreeDAdministration
@@ -25,7 +25,7 @@ import fr.overlearn.designtokens.OverLearnSpace
  */
 @Composable
 internal fun EspaceDEquipe(
-    conteneur: AppContainer,
+    portes: PortesDeLEquipe,
     visite: Int,
     adresse: String,
     compte: EtatDuCompte,
@@ -43,8 +43,8 @@ internal fun EspaceDEquipe(
     val modele: EquipeViewModel = viewModel(
         key = "equipe-$visite",
         factory = EquipeViewModel.fabrique(
-            conteneur.passerelleEquipe,
-            conteneur.porteDuSecondFacteur,
+            portes.passerelleEquipe,
+            portes.porteDuSecondFacteur,
         ),
     )
     val etat by modele.etat.collectAsStateWithLifecycle()
@@ -61,14 +61,14 @@ internal fun EspaceDEquipe(
         val contenus: ContenuViewModel = viewModel(
             key = "contenus-$visite-${compte.timezone}",
             factory = ContenuViewModel.fabrique(
-                conteneur.passerelleEquipe,
-                conteneur.passerelleEnfant,
+                portes.passerelleEquipe,
+                portes.passerelleEnfant,
                 compte.timezone,
             ),
         )
         val etatDesContenus by contenus.etat.collectAsStateWithLifecycle()
         val gestesDeContenu = remember(contenus) { GestesDeContenu(contenus) }
-        val passerelle = requireNotNull(conteneur.passerelleEquipe)
+        val passerelle = requireNotNull(portes.passerelleEquipe)
         val referentiels: ReferentielsViewModel = viewModel(
             key = "referentiels-$visite",
             factory = fabriqueDeModele { ReferentielsViewModel(passerelle) },
@@ -81,11 +81,11 @@ internal fun EspaceDEquipe(
         )
         val etatDuSite by site.etat.collectAsStateWithLifecycle()
         val gestesDuSite = remember(site) { GestesDuSite(site) }
-        val stockage = requireNotNull(conteneur.passerelleDImages)
+        val stockage = requireNotNull(portes.passerelleDImages)
         val medias: MediasViewModel = viewModel(
             key = "medias-$visite",
             factory = fabriqueDeModele {
-                MediasViewModel(passerelle, stockage, conteneur.fichiersDeLAppareil)
+                MediasViewModel(passerelle, stockage, portes.fichiersDeLAppareil)
             },
         )
         val etatDesMedias by medias.etat.collectAsStateWithLifecycle()
@@ -93,7 +93,7 @@ internal fun EspaceDEquipe(
         val imports: ImportViewModel = viewModel(
             key = "import-$visite",
             factory = fabriqueDeModele {
-                ImportViewModel(passerelle, conteneur.fichiersDeLAppareil)
+                ImportViewModel(passerelle, portes.fichiersDeLAppareil)
             },
         )
         val etatDesImports by imports.etat.collectAsStateWithLifecycle()
@@ -102,7 +102,7 @@ internal fun EspaceDEquipe(
             key = "vignettes-$visite",
             factory = fabriqueDeModele { VignettesViewModel(stockage) },
         )
-        val suivi = modelesDeSuivi(conteneur, passerelle, visite, compte.langueDuCompte)
+        val suivi = modelesDeSuivi(portes, passerelle, visite, compte.langueDuCompte)
         CompositionLocalProvider(LocalVignettes provides vignettes) {
             AdministrationEcran(
                 role = role,
@@ -173,7 +173,7 @@ internal fun EspaceDEquipe(
                             modeles = suivi,
                             langue = compte.langueDuCompte,
                             fuseau = compte.timezone,
-                            avecSite = conteneur.passerelleDuSite != null,
+                            avecSite = portes.passerelleDuSite != null,
                             onEntree = versLEntree,
                             onRoleRetire = onRoleRetire,
                         )
@@ -194,7 +194,7 @@ internal fun EspaceDEquipe(
                             etat = etatDuSite,
                             role = role,
                             langue = compte.langueDuCompte,
-                            urlDuSite = conteneur.environnement.urlDuSite,
+                            urlDuSite = portes.urlDuSite,
                             gestes = gestesDuSite,
                             onEntree = versLEntree,
                         )
