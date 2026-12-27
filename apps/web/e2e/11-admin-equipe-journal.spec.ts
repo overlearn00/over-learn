@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
+  confirmAction,
   STRONG_PASSWORD,
   signUpAndConfirm,
   staffSignIn,
@@ -101,10 +102,7 @@ test("une adresse déjà inscrite reçoit son rôle, et le journal l'inscrit", a
 
   // Puis on le retire, pour ne pas laisser un rôle derrière soi.
   await page.goto('/admin/equipe');
-  await page
-    .locator('tbody tr', { hasText: email })
-    .getByRole('button', { name: "Retirer de l'équipe" })
-    .click();
+  await confirmAction(page.locator('tbody tr', { hasText: email }), "Retirer de l'équipe", email);
   await expect(page.getByText('Rôle retiré.')).toBeVisible();
 });
 

@@ -5,6 +5,7 @@ import type { Json } from '@over-learn/db';
 import { writeErrorKey } from '@/lib/errors';
 import { listSettings, type SettingKind } from '@/lib/pilotage';
 import { requireStaff } from '@/lib/staff';
+import { typedNumber } from '@/lib/typed-number';
 
 /**
  * ÉCRITURE D'UN RÉGLAGE.
@@ -21,14 +22,17 @@ import { requireStaff } from '@/lib/staff';
 
 const PAGE = '/admin/reglages';
 
-/** La saisie, convertie selon la nature annoncée par la base. */
-function toJson(kind: SettingKind, formData: FormData, key: string): Json | null {
-  if (kind === 'bool') return formData.get(`value_${key}`) === '1';
+/** La saisie, convertie selon la nature annoncée par la base, ou la clé du refus. */
+function toJson(
+  kind: SettingKind,
+  formData: FormData,
+  key: string,
+): { value: NonNullable<Json> } | { refusal: string } {
+  if (kind === 'bool') return { value: formData.get(`value_${key}`) === '1' };
 
   if (kind === 'int') {
-    const raw = Number(String(formData.get(`value_${key}`) ?? ''));
-    if (!Number.isFinite(raw)) return null;
-    return Math.trunc(raw);
+    const typed = typedNumber(formData.get(`value_${key}`));
+    return 'refusal' in typed ? typed : { value: Math.trunc(typed.value) };
   }
 
   if (kind === 'roles') {
@@ -36,13 +40,13 @@ function toJson(kind: SettingKind, formData: FormData, key: string): Json | null
     // décochée par mégarde fermerait un droit que plus personne ne pourrait
     // rouvrir.
     const chosen = formData.getAll(`value_${key}`).map((value) => String(value));
-    return ['admin', ...chosen.filter((role) => role !== 'admin')];
+    return { value: ['admin', ...chosen.filter((role) => role !== 'admin')] };
   }
 
   const text = String(formData.get(`value_${key}`) ?? '').trim();
   // Une adresse vide veut dire « ne rien afficher » : c'est une valeur.
-  if (kind === 'email') return text;
-  return text.length > 0 ? text : null;
+  if (kind === 'email' || text.length > 0) return { value: text };
+  return { refusal: 'common.required' };
 }
 
 export async function updateSettingAction(formData: FormData): Promise<void> {
@@ -59,11 +63,11 @@ export async function updateSettingAction(formData: FormData): Promise<void> {
   if (!setting?.editor) redirect(`${PAGE}?e=error.OL034`);
   if (setting.editor.readonly) redirect(`${PAGE}?e=error.forbidden`);
 
-  const value = toJson(setting.editor.kind, formData, key);
-  if (value === null) redirect(`${PAGE}?e=error.generic`);
+  const typed = toJson(setting.editor.kind, formData, key);
+  if ('refusal' in typed) redirect(`${PAGE}?e=${typed.refusal}`);
 
   const refusal = writeErrorKey(
-    await client.from('app_settings').update({ value }).eq('key', key).select('key'),
+    await client.from('app_settings').update({ value: typed.value }).eq('key', key).select('key'),
   );
   if (refusal) redirect(`${PAGE}?e=${refusal}`);
 

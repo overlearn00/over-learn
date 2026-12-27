@@ -8,7 +8,7 @@ import {
   setTestTimeAction,
 } from '@/app/admin/simulation/actions';
 import { AdminShell } from '@/components/admin-shell';
-import { Card, Field, FormStatus, SelectField, Submit } from '@/components/ui';
+import { Card, ConfirmAction, Field, FormStatus, SelectField, Submit } from '@/components/ui';
 import { getPage } from '@/lib/i18n';
 import { getAppSettingInt, getStaffLevels } from '@/lib/reference';
 import { getSimulationState, listTestFamilies, SECONDS_PER_DAY } from '@/lib/simulation';
@@ -198,9 +198,14 @@ export default async function AdminSimulationPage({
       <Card>
         <h2>{t('admin.simulation.demo.title')}</h2>
         <p className="ol-prose">{t('admin.simulation.demo.intro')}</p>
-        <form action={deleteDemoContentAction}>
-          <Submit label={t('admin.simulation.demo.delete')} variant="danger" />
-        </form>
+        <ConfirmAction
+          label={t('admin.simulation.demo.delete')}
+          target={t('admin.simulation.demo.title')}
+        >
+          <form action={deleteDemoContentAction}>
+            <Submit label={t('admin.simulation.demo.delete')} variant="danger" />
+          </form>
+        </ConfirmAction>
       </Card>
 
       {families.length === 0 ? <p className="ol-muted">{t('admin.simulation.none')}</p> : null}
@@ -260,11 +265,16 @@ export default async function AdminSimulationPage({
             ))}
           </nav>
 
-          <form action={resetTestFamilyAction} className="ol-stack ol-stack--tight">
-            <input name="parent_id" type="hidden" value={family.parentId} />
-            <p className="ol-hint">{t('admin.simulation.reset.hint')}</p>
-            <Submit label={t('admin.simulation.reset')} variant="danger" />
-          </form>
+          <p className="ol-hint">{t('admin.simulation.reset.hint')}</p>
+          <ConfirmAction
+            label={t('admin.simulation.reset')}
+            target={family.displayName ?? family.parentId}
+          >
+            <form action={resetTestFamilyAction}>
+              <input name="parent_id" type="hidden" value={family.parentId} />
+              <Submit label={t('admin.simulation.reset')} variant="danger" />
+            </form>
+          </ConfirmAction>
         </Card>
       ))}
     </AdminShell>

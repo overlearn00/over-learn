@@ -12,7 +12,7 @@ import { deleteBlocker } from '@/lib/admin';
 import { stripeIsConfigured } from '@/lib/env';
 import { getPage } from '@/lib/i18n';
 import { readPlanStates } from '@/lib/plan-stripe';
-import { listAllPlans, type PlanRow } from '@/lib/plans';
+import { readAllPlans, type PlanRow } from '@/lib/plans';
 import { requireStaff } from '@/lib/staff';
 import { formatPriceFromCents } from '@over-learn/i18n';
 
@@ -56,7 +56,10 @@ export default async function PlansAdminPage({
   const { client, state, role } = await requireStaff(['admin'], PAGE);
   const { locale, t } = await getPage(client, state.locale);
 
-  const plans = await listAllPlans(client);
+  // Une lecture ratée n'est pas une liste vide : l'écran la dit, et ne propose ni
+  // liste ni création, dont le rang se compte sur les formules lues.
+  const read = await readAllPlans(client);
+  const plans = read ?? [];
 
   // Lu à l'ouverture de l'écran, côté serveur. Les applications demandent le même
   // calcul au site : elles n'ont pas la clé de Stripe (ADR 0093).
@@ -76,7 +79,7 @@ export default async function PlansAdminPage({
   const editing: PlanRow | null = modifier
     ? (plans.find((plan) => plan.code === modifier) ?? null)
     : null;
-  const creating = nouvelle === '1';
+  const creating = read !== null && nouvelle === '1';
 
   const priceOf = (plan: PlanRow): string =>
     plan.amountCents === null
@@ -100,17 +103,23 @@ export default async function PlansAdminPage({
           <h1>{t('admin.plans.title')}</h1>
           <p className="ol-prose">{t('admin.plans.intro')}</p>
         </div>
-        <Link className="ol-button ol-button--primary" href={`${PAGE}?nouvelle=1`}>
-          {t('admin.plans.new')}
-        </Link>
+        {read === null ? null : (
+          <Link className="ol-button ol-button--primary" href={`${PAGE}?nouvelle=1`}>
+            {t('admin.plans.new')}
+          </Link>
+        )}
       </header>
 
-      <FormStatus errorKey={e} successKey={ok} t={t} />
+      <FormStatus
+        errorKey={e ?? (read === null ? 'error.generic' : undefined)}
+        successKey={ok}
+        t={t}
+      />
 
       {stripeOn ? null : <p className="ol-alert ol-alert--info">{t('admin.plans.stripe.off')}</p>}
 
       {/* ----------------------------------------------------- la liste */}
-      {plans.length === 0 ? (
+      {read === null ? null : plans.length === 0 ? (
         <p className="ol-muted">{t('admin.plans.empty')}</p>
       ) : (
         <ul className="ol-list">

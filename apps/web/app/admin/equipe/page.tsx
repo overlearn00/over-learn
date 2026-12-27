@@ -2,7 +2,7 @@ import { formatDate } from '@over-learn/i18n';
 import { inviteStaffAction, revokeStaffRoleAction } from '@/app/admin/equipe/actions';
 import { AdminShell } from '@/components/admin-shell';
 import { DataTable, EmptyRow, Pill, RowActions, RowHead } from '@/components/admin-table';
-import { Card, Field, FormStatus, SelectField, Submit } from '@/components/ui';
+import { Card, ConfirmAction, Field, FormStatus, SelectField, Submit } from '@/components/ui';
 import { getPage } from '@/lib/i18n';
 import { listStaff } from '@/lib/pilotage';
 import { requireStaff } from '@/lib/staff';
@@ -76,10 +76,12 @@ export default async function AdminTeamPage({
               <td>{formatDate(new Date(member.since), locale)}</td>
               <td>
                 <RowActions>
-                  <form action={revokeStaffRoleAction}>
-                    <input name="user_id" type="hidden" value={member.userId} />
-                    <Submit label={t('admin.team.revoke')} variant="danger" />
-                  </form>
+                  <ConfirmAction label={t('admin.team.revoke')} target={member.email}>
+                    <form action={revokeStaffRoleAction}>
+                      <input name="user_id" type="hidden" value={member.userId} />
+                      <Submit label={t('admin.team.revoke')} variant="danger" />
+                    </form>
+                  </ConfirmAction>
                 </RowActions>
               </td>
             </tr>

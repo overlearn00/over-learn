@@ -1,6 +1,6 @@
 import { createHmac } from 'node:crypto';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { expect } from '@playwright/test';
 
 /**
@@ -420,6 +420,20 @@ export async function setTestFamilyDays(
   await card.getByLabel(/Décalage, en jours/).fill(String(days));
   await card.getByRole('button', { name: "Déplacer l'heure" }).click();
   await expect(adminPage.getByRole('status')).toContainText('Heure du compte déplacée');
+}
+
+/**
+ * Un geste sans retour, en deux temps : le bouton rouge ouvre, le panneau nomme ce
+ * qui est visé, et le bouton du panneau agit (`ConfirmAction`).
+ */
+export async function confirmAction(scope: Page | Locator, label: string, target: string) {
+  const confirmation = scope.locator('details.ol-confirm', { hasText: label });
+  const act = confirmation.getByRole('button', { name: label });
+
+  await expect(act).toBeHidden();
+  await confirmation.locator('summary').click();
+  await expect(confirmation.getByText(target, { exact: true })).toBeVisible();
+  await act.click();
 }
 
 /** Entre dans le mode enfant depuis « qui joue ? ». */
