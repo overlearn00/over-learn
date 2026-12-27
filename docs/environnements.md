@@ -166,8 +166,9 @@ dont l'auteur du commit n'est pas membre de l'équipe — c'est ce qui bloquait 
 mise en ligne le 2026-11-07, et ce qui obligeait à fusionner depuis une seule
 machine. Un déploiement par jeton ne passe pas par cette vérification.
 
-**Minutes d'Actions.** Le dépôt est privé, donc les minutes sont comptées, et
-GitHub facture **une minute entamée comme une minute pleine, par job** : un job
+**Minutes d'Actions.** Le dépôt est public : les minutes ne sont pas comptées
+aujourd'hui. Tant qu'il était privé, elles l'étaient, et le redeviendraient :
+GitHub facture alors **une minute entamée comme une minute pleine, par job** : un job
 de six secondes coûte une minute. Cinq économies, dans l'ordre où elles ont
 été posées :
 
