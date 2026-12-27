@@ -37,8 +37,11 @@ l'administration.**
       n'a encore été joué contre le vrai serveur.
 - [ ] **Voir l'administration sur un vrai téléphone**, avec un vrai compte :
       choix d'une photo, import et export compris. Rien ne l'a encore prouvé.
-- [ ] **Nouvelle version TestFlight et nouveau paquet Android** avec
-      l'administration complète. Il faut 30 Go libres sur le Mac.
+- [x] **Version TestFlight 742 avec l'administration complète** (2026-12-27),
+      ouverte aux trois testeurs du groupe, Aïda comprise. L'APK Android de test
+      du même code est sur GitHub (exécution 52059238002, gardé 14 jours).
+- [ ] **Paquet Android signé pour Google Play** : `scripts/android-bundle.sh`,
+      mot de passe tapé par Ibrahima.
 - [ ] **Couper en deux le parcours iPhone « créer un exercice »**
       (`AdminUITests`) : il dure de 115 à 164 s pour une limite de 180, et une
       machine lente de GitHub l'a fait échouer à 185 s alors que tout était juste
@@ -58,7 +61,8 @@ l'administration.**
 - [x] **Application créée dans la Play Console** (`fr.overlearn.app`) ; textes,
       icône, bandeau et adresse de contact enregistrés en brouillon. Le paquet
       signé se fabrique avec `scripts/android-bundle.sh` (PR #127).
-- [ ] **Finir la fiche Google** : captures, catégorie, questionnaires montrés à
+- [ ] **Finir la fiche Google** (catégorie enregistrée le 2026-12-27) : captures,
+      onze déclarations montrées à
       Ibrahima avant validation, compte d'examen, puis ouverture des
       inscriptions (accord donné) et envoi en production.
 - [ ] **Avant d'ouvrir les paiements** : supprimer un compte n'arrête pas
@@ -78,8 +82,8 @@ l'administration.**
       remis à Ibrahima pour Aïda.
 - [x] **L'application iOS est sur TestFlight** (2026-12-26, build 592 ;
       orientations déclarées, PR #126).
-- [ ] **Ajouter Aïda au groupe TestFlight** quand elle aura accepté
-      l'invitation d'Apple, envoyée par Ibrahima le 2026-12-26.
+- [x] **Aïda est dans le groupe TestFlight** (version 592 installée le
+      2026-12-26).
 - [ ] **Donner un compte parent à Aïda** (inscriptions fermées), créé par
       Ibrahima dans Supabase.
 - [ ] **Coller le modèle « Reset password »** (`supabase/templates/recovery.html`)
