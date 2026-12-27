@@ -16,17 +16,34 @@ les app ios et and... Prend pas de raccourci. » Plan : `docs/plan-admin-natif.m
 (six lots), décision : ADR 0092. **La production Google Play attend la fin de
 l'administration.**
 
-- [x] **A1 — socle** (PR #129) : second facteur, menu, tableau de bord, sécurité,
-      sur les deux applications. Écrans iPhone vus en capture, en clair
-      seulement. **Écrans Android jamais vus** : la CI compile leurs tests
-      d'interface sans les jouer.
-- [ ] **A2 — exercices, textes, leçons.** iPhone en cours ; Android à lancer.
-- [ ] **A3** référentiels et site, **A4** médias, import et export, **A5** suivi
-      et système, **A6** recette de parité et nouvelles versions des magasins.
-- [ ] **À trancher avant A5** : où vivent les trois gestes qui exigent une clé
-      secrète (inviter un membre, famille de test, formule Stripe).
-- [ ] **Jouer les tests d'interface Android de l'administration sur un
-      émulateur**, dès que le Mac a 30 Go libres.
+- [x] **A1 à A5 — toute l'administration, écrite en natif sur iPhone et sur
+      Android** (2026-12-27, PR #129 à #145) : exercices, textes, leçons,
+      référentiels, site public, images, import et export, familles, journal,
+      simulation, réglages, formules, mentions légales, équipe.
+- [x] **Les gestes qui exigent une clé secrète passent par le site** (décision
+      d'Ibrahima, ADR 0093) : inviter un membre, créer une famille de test,
+      aligner une formule avec Stripe, lire son état chez Stripe.
+- [x] **Parité vérifiée** : les 590 textes d'administration comparés entre le
+      site, l'iPhone et Android, chaque écart relu dans le code. Aucun écran ni
+      aucune action du site ne manque dans les applications.
+- [x] **Le site aligné sur les applications** (PR #145 et #146) : confirmation
+      avant chaque geste définitif, image supprimée par un administrateur
+      seulement, adresse d'un texte figée après le brouillon.
+- [x] **Les tests d'interface Android se jouent sur un émulateur de GitHub**
+      (PR #147, ADR 0094) : 256 tests, 128 captures, toutes regardées. Ils ont
+      trouvé un vrai défaut, corrigé : l'interligne choisi par un enfant ne
+      changeait rien à son texte.
+- [ ] **Essayer avec Ibrahima les quatre gestes qui passent par le site** : aucun
+      n'a encore été joué contre le vrai serveur.
+- [ ] **Voir l'administration sur un vrai téléphone**, avec un vrai compte :
+      choix d'une photo, import et export compris. Rien ne l'a encore prouvé.
+- [ ] **Nouvelle version TestFlight et nouveau paquet Android** avec
+      l'administration complète. Il faut 30 Go libres sur le Mac.
+- Limites connues, laissées telles quelles : un import renvoyé après une réponse
+  perdue peut créer des brouillons en double ; l'adresse d'une leçon reste
+  modifiable après publication ; un éditeur qui appelle l'API à la main peut
+  détacher puis supprimer un fichier image ; sur le site, retirer son propre
+  second facteur ne demande pas de confirmation.
 - [x] **Page publique de suppression de compte** (PR #128), en ligne :
       `/suppression-compte`, avec l'adresse de contact réglable dans
       l'administration (`support_email`).
@@ -3054,6 +3071,10 @@ avec les composants partagés, sur une page de chantier fermée par défaut.
       — demande la base, un tiers ou Ibrahima : non vérifiable depuis le dépôt
 
 ## Idées
+
+- Administration Android : le bouton qui relit une liste s'appelle « Réessayer »,
+  même quand rien n'a échoué, et un réglage chiffré porte le libellé « Texte
+  affiché ». Deux libellés à préciser (vu sur les captures du 2026-12-27).
 
 - **Un « mode nuit » choisi par l'enfant** plutôt que suivi du système. Les
   tokens portent déjà les deux modes et `data-theme` force l'un ou l'autre :
