@@ -46,6 +46,7 @@ import fr.overlearn.app.i18n.ReplisEmbarques
 import fr.overlearn.app.navigation.CadreDeLApplication
 import fr.overlearn.app.ui.admin.EspaceDEquipe
 import fr.overlearn.app.ui.admin.EtiquettesAdmin
+import fr.overlearn.app.ui.enfant.EtiquettesEnfant
 import fr.overlearn.core.admin.EntreeDAdministration
 import fr.overlearn.core.admin.RoleDEquipe
 import fr.overlearn.core.i18n.OverlearnLocale
@@ -305,6 +306,8 @@ internal abstract class ParcoursDAdministration {
     private fun defauts(): List<String> {
         val cote = MINIMUM_D_UNE_CIBLE * regle.density.density
         val cibles = regle.onAllNodes(hasClickAction()).fetchSemanticsNodes()
+            // Un mot dans une phrase est excepté de la règle (WCAG 2.5.8).
+            .filterNot { it.etiquette().startsWith(EtiquettesEnfant.mot(0).dropLast(1)) }
             .filter { it.size.height < cote - 1 || it.size.width < cote - 1 }
             .map { "cible de ${it.size} : ${nomDe(it)}" }
         val textes = regle
@@ -325,6 +328,9 @@ internal abstract class ParcoursDAdministration {
 
     private fun ecrit(noeud: SemanticsNode): String =
         noeud.config.getOrNull(SemanticsProperties.Text)?.joinToString(" ") { it.text }.orEmpty()
+
+    private fun SemanticsNode.etiquette(): String =
+        config.getOrNull(SemanticsProperties.TestTag).orEmpty()
 
     private fun nomDe(noeud: SemanticsNode): String = listOfNotNull(
         noeud.config.getOrNull(SemanticsProperties.TestTag),

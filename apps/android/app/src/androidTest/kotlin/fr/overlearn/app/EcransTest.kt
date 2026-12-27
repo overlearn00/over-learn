@@ -11,6 +11,7 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.performTextInput
@@ -80,6 +81,8 @@ class EcransTest {
         "licences.menu",
         "licences.title",
         "pin.change.title",
+        "pin.gate.forgot",
+        "settings.password.submit",
         "common.displayName",
         "common.save",
     )
@@ -191,7 +194,8 @@ class EcransTest {
             )
         }
 
-        regle.onNodeWithTag(EtiquettesParent.DECONNEXION).assertHasClickAction().performClick()
+        regle.onNodeWithTag(EtiquettesParent.DECONNEXION).performScrollTo()
+            .assertHasClickAction().performClick()
 
         assertTrue(demandee)
     }

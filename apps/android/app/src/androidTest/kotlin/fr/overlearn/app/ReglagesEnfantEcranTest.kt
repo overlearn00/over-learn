@@ -12,6 +12,7 @@ import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import fr.overlearn.app.donnees.ModeDeTheme
 import fr.overlearn.app.i18n.LocalTextes
 import fr.overlearn.app.ui.enfant.EtiquettesEnfant
@@ -232,7 +233,7 @@ class ReglagesEnfantEcranTest {
         regle.onNodeWithTag(EtiquettesEnfant.CONFORT_FERMER)
             .assertIsDisplayed()
             .assertHeightIsAtLeast(OverLearnSize.touchTarget)
-        regle.onNodeWithTag(EtiquettesEnfant.CONFORT_APERCU).assertIsDisplayed()
+        regle.onNodeWithTag(EtiquettesEnfant.CONFORT_APERCU).performScrollTo().assertIsDisplayed()
     }
 
     /** Chaque CONTRÔLE fait au moins la cible de la charte. Les mots de la
@@ -294,7 +295,8 @@ class ReglagesEnfantEcranTest {
     fun choisir_une_police_la_demande() {
         var choisie: PoliceDeLecture? = null
         poserLEcran(onPolice = { choisie = it })
-        regle.onNodeWithTag(EtiquettesEnfant.confortPolice(PoliceDeLecture.ATKINSON)).performClick()
+        regle.onNodeWithTag(EtiquettesEnfant.confortPolice(PoliceDeLecture.ATKINSON))
+            .performScrollTo().performClick()
         assertEquals(PoliceDeLecture.ATKINSON, choisie)
     }
 
@@ -314,17 +316,20 @@ class ReglagesEnfantEcranTest {
         regle.onNodeWithTag(EtiquettesEnfant.cranMoins(CranDeConfort.VITESSE)).assertDoesNotExist()
         regle.onNodeWithTag(EtiquettesEnfant.cranPlus(CranDeConfort.VITESSE)).assertDoesNotExist()
         regle.onNodeWithTag(EtiquettesEnfant.CONFORT_VOIX).assertDoesNotExist()
-        regle.onNodeWithTag(EtiquettesEnfant.CONFORT_VOIX_ABSENTE).assertIsDisplayed()
+        regle.onNodeWithTag(EtiquettesEnfant.CONFORT_VOIX_ABSENTE)
+            .performScrollTo().assertIsDisplayed()
         // Le reste de l'écran ne dépend pas de la voix.
-        regle.onNodeWithTag(EtiquettesEnfant.cranPlus(CranDeConfort.TAILLE)).assertIsDisplayed()
-        regle.onNodeWithTag(EtiquettesEnfant.CONFORT_APERCU).assertIsDisplayed()
+        regle.onNodeWithTag(EtiquettesEnfant.cranPlus(CranDeConfort.TAILLE))
+            .performScrollTo().assertIsDisplayed()
+        regle.onNodeWithTag(EtiquettesEnfant.CONFORT_APERCU).performScrollTo().assertIsDisplayed()
     }
 
     @Test
     fun avec_une_voix_la_vitesse_se_regle_et_l_exemple_s_ecoute() {
         poserLEcran(voix = EtatDeLaVoix(disponible = true))
-        regle.onNodeWithTag(EtiquettesEnfant.cranPlus(CranDeConfort.VITESSE)).assertIsDisplayed()
-        regle.onNodeWithTag(EtiquettesEnfant.CONFORT_VOIX).assertIsDisplayed()
+        regle.onNodeWithTag(EtiquettesEnfant.cranPlus(CranDeConfort.VITESSE))
+            .performScrollTo().assertIsDisplayed()
+        regle.onNodeWithTag(EtiquettesEnfant.CONFORT_VOIX).performScrollTo().assertIsDisplayed()
         regle.onNodeWithTag(EtiquettesEnfant.CONFORT_VOIX_ABSENTE).assertDoesNotExist()
     }
 
