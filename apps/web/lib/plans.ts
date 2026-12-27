@@ -114,10 +114,6 @@ export async function readAllPlans(client: SupabaseClient): Promise<PlanRow[] | 
   return error ? null : ((data ?? []) as Raw[]).map(toRow);
 }
 
-export async function listAllPlans(client: SupabaseClient): Promise<PlanRow[]> {
-  return (await readAllPlans(client)) ?? [];
-}
-
 export async function getPlanByCode(client: SupabaseClient, code: string): Promise<PlanRow | null> {
   const { data } = await client.from('plans').select(COLUMNS).eq('code', code).maybeSingle();
   return data ? toRow(data as Raw) : null;

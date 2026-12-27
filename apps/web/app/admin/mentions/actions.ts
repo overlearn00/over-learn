@@ -2,6 +2,9 @@
 
 import { redirect } from 'next/navigation';
 import { dbErrorKey, rpcErrorKey, writeErrorKey } from '@/lib/errors';
+import { refused, typedFields, type FormState } from '@/lib/form-state';
+import { getPage } from '@/lib/i18n';
+import { legalFingerprint, legalPublishRefusal } from '@/lib/legal-text';
 import { requireStaff } from '@/lib/staff';
 
 /**
@@ -48,14 +51,25 @@ export async function createLegalVersionAction(formData: FormData): Promise<void
   redirect(`${PAGE}?ok=admin.created`);
 }
 
-export async function updateLegalVersionAction(formData: FormData): Promise<void> {
+/**
+ * UN BROUILLON : l'enregistrer, ou le publier.
+ *
+ * Un seul formulaire, donc une seule action : publier doit voir ce qui est TAPÉ
+ * pour refuser un texte pas enregistré. C'est la version enregistrée qui part en
+ * ligne, et personne ne la rappelle. Un refus rend la saisie.
+ */
+export async function editLegalVersionAction(
+  previous: FormState,
+  formData: FormData,
+): Promise<FormState> {
   const id = String(formData.get('id') ?? '');
   const title = String(formData.get('title') ?? '').trim();
   const body = String(formData.get('body') ?? '').trim();
 
-  if (title.length === 0 || body.length === 0) redirect(`${PAGE}?e=admin.error.frRequired`);
-
-  const { client } = await requireStaff(['admin']);
+  const { client, state } = await requireStaff(['admin']);
+  const { t } = await getPage(client, state.locale);
+  const kept = typedFields(formData);
+  const refuse = (key: string, values = kept) => refused(previous, t(key), values);
 
   const { data: current } = await client
     .from('legal_documents')
@@ -63,34 +77,40 @@ export async function updateLegalVersionAction(formData: FormData): Promise<void
     .eq('id', id)
     .maybeSingle();
 
-  if (!current) redirect(`${PAGE}?e=error.OL034`);
+  if (!current) return refuse('error.OL034');
 
-  const existingTitle = (current.title as Record<string, string> | null) ?? {};
-  const existingBody = (current.body as Record<string, string> | null) ?? {};
+  const savedTitle = (current.title as Record<string, string> | null) ?? {};
+  const savedBody = (current.body as Record<string, string> | null) ?? {};
+
+  if (formData.get('intent') === 'publish') {
+    const saved = { title: savedTitle.fr ?? '', body: savedBody.fr ?? '' };
+    const opened = String(formData.get('opened') ?? '');
+    const reason = legalPublishRefusal({ title, body }, opened, saved);
+
+    // Changée ailleurs : le nouveau texte se montre, c'est lui qu'il faut relire.
+    // Rien ne se perd, la saisie était celle de l'ouverture.
+    if (reason === 'admin.legal.publish.changed') {
+      return refuse(reason, { id, ...saved, opened: legalFingerprint(saved) });
+    }
+    if (reason) return refuse(reason);
+
+    const { error } = await client.rpc('publish_legal_document', { p_id: id });
+    if (error) return refuse(rpcErrorKey(error));
+
+    redirect(`${PAGE}?ok=admin.statusChanged`);
+  }
+
+  if (title.length === 0 || body.length === 0) return refuse('admin.error.frRequired');
 
   // Sur une version publiée, la base refuse (OL037) et le message l'explique.
   const refusal = writeErrorKey(
     await client
       .from('legal_documents')
-      .update({
-        title: { ...existingTitle, fr: title },
-        body: { ...existingBody, fr: body },
-      })
+      .update({ title: { ...savedTitle, fr: title }, body: { ...savedBody, fr: body } })
       .eq('id', id)
       .select('id'),
   );
-  if (refusal) redirect(`${PAGE}?e=${refusal}`);
+  if (refusal) return refuse(refusal);
 
   redirect(`${PAGE}?ok=admin.saved`);
-}
-
-export async function publishLegalVersionAction(formData: FormData): Promise<void> {
-  const id = String(formData.get('id') ?? '');
-
-  const { client } = await requireStaff(['admin']);
-  const { error } = await client.rpc('publish_legal_document', { p_id: id });
-
-  if (error) redirect(`${PAGE}?e=${rpcErrorKey(error)}`);
-
-  redirect(`${PAGE}?ok=admin.statusChanged`);
 }

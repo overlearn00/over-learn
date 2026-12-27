@@ -298,6 +298,7 @@ export function Submit({
   block = false,
   disabled = false,
   describedBy,
+  intent,
 }: {
   label: string;
   variant?: 'primary' | 'accent' | 'danger';
@@ -314,6 +315,8 @@ export function Submit({
   disabled?: boolean;
   /** Identifiant de l'élément qui porte le motif, annoncé avec le bouton. */
   describedBy?: string;
+  /** Ce que CE bouton demande, quand le formulaire en a deux (champ `intent`). */
+  intent?: string;
 }) {
   const base =
     variant === 'danger'
@@ -325,9 +328,45 @@ export function Submit({
           : 'ol-button';
   const className = block ? `${base} ol-button--block ol-button--tall` : base;
   return (
-    <button aria-describedby={describedBy} className={className} disabled={disabled} type="submit">
+    <button
+      aria-describedby={describedBy}
+      className={className}
+      disabled={disabled}
+      {...(intent === undefined ? {} : { name: 'intent', value: intent })}
+      type="submit"
+    >
       {label}
     </button>
+  );
+}
+
+/**
+ * UN GESTE QUI NE SE REPREND PAS, demandé en deux temps.
+ *
+ * Le premier bouton ouvre ; dessous, ce qui est visé et le bouton qui agit. Un
+ * `<details>` et non `confirm()` : la fenêtre du navigateur ne se traduit pas,
+ * ne suit pas la charte, et n'existe pas sans JavaScript.
+ *
+ * `children` porte le vrai bouton, avec le même libellé.
+ */
+export function ConfirmAction({
+  label,
+  target,
+  children,
+}: {
+  label: string;
+  /** Ce qui sera touché : une adresse, une famille, une version. */
+  target: string;
+  children: ReactNode;
+}) {
+  return (
+    <details className="ol-confirm">
+      <summary className="ol-button ol-button--danger">{label}</summary>
+      <div className="ol-confirm__panel">
+        <p>{target}</p>
+        {children}
+      </div>
+    </details>
   );
 }
 

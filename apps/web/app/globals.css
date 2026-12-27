@@ -3172,6 +3172,28 @@
     margin-block-end: var(--spacing-stack-sm);
   }
 
+  /* La confirmation d'un geste sans retour (`ConfirmAction`) : le bouton rouge
+     ouvre, le panneau nomme ce qui est visé et porte le bouton qui agit. */
+  .ol-confirm > summary {
+    list-style: none;
+  }
+
+  .ol-confirm > summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .ol-confirm__panel {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--spacing-stack-sm);
+    margin-block-start: var(--spacing-stack-sm);
+    padding: var(--spacing-stack-sm);
+    border: var(--ol-border-hairline) solid var(--color-feedback-error-fg);
+    border-radius: var(--ol-card-radius);
+    overflow-wrap: anywhere;
+  }
+
   /* La table d'un groupe déplié n'a pas besoin d'un second cadre : elle est
      déjà dans celui du groupe. */
   .ol-disclosure .ol-table-wrap {

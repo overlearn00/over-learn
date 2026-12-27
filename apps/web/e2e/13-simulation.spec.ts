@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
   adminClient,
+  confirmAction,
   createTestFamily,
   DEMO_ADMIN,
   DEMO_EDITOR,
@@ -128,6 +129,21 @@ test('une famille de test créée depuis l’écran est jouable tout de suite', 
   }).format(new Date(simulated as unknown as string));
   expect(shown).toContain(simulatedDay);
 
+  // Un champ vidé ne ramène pas à l'heure réelle : ce geste a son bouton. Sans
+  // le contrôle du navigateur, pour que ce soit bien le serveur qui refuse.
+  const family = adminPage.locator('div.ol-card').filter({ hasText: name });
+  const days = family.getByLabel(/Décalage, en jours/);
+  await days.fill('');
+  await days.evaluate((field) => field.removeAttribute('required'));
+  await family.getByRole('button', { name: "Déplacer l'heure" }).click();
+  await expect(adminPage.getByRole('status')).toContainText('Champ obligatoire');
+
+  const { data: unmoved } = await admin
+    .from('app_time_offsets')
+    .select('offset_seconds')
+    .eq('parent_id', parentId);
+  expect(unmoved?.[0]?.offset_seconds).toBe(30 * 86_400);
+
   // ------------------------------------------------- voir comme cet enfant
   await adminPage
     .locator('div.ol-card')
@@ -151,11 +167,11 @@ test('une famille de test créée depuis l’écran est jouable tout de suite', 
 
   // ----------------------------------------------------- remise à zéro
   await adminPage.goto('/admin/simulation');
-  await adminPage
-    .locator('div.ol-card')
-    .filter({ hasText: name })
-    .getByRole('button', { name: 'Remettre la famille à zéro' })
-    .click();
+  await confirmAction(
+    adminPage.locator('div.ol-card').filter({ hasText: name }),
+    'Remettre la famille à zéro',
+    name,
+  );
 
   await expect(adminPage.getByRole('status')).toContainText('Famille remise à zéro');
 
