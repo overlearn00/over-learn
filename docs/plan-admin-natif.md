@@ -97,19 +97,24 @@ lecture seule, dit si chaque formule correspond à son prix chez Stripe.
 
 ## Suivi de parité
 
-| Lot | Web | iPhone                               | Android                              |
-| --- | --- | ------------------------------------ | ------------------------------------ |
-| A1  | oui | écrit, pas encore vu sur un appareil | écrit, pas encore vu sur un appareil |
-| A2  | oui | écrit, pas encore vu sur un appareil | écrit, pas encore vu sur un appareil |
-| A3  | oui | écrit, pas encore vu sur un appareil | écrit, pas encore vu sur un appareil |
-| A4  | oui | écrit, pas encore vu sur un appareil | écrit, pas encore vu sur un appareil |
-| A5  | oui | écrit, pas encore vu sur un appareil | écrit, pas encore vu sur un appareil |
+| Lot | Web | iPhone                               | Android             |
+| --- | --- | ------------------------------------ | ------------------- |
+| A1  | oui | écrit, pas encore vu sur un appareil | vu sur un émulateur |
+| A2  | oui | écrit, pas encore vu sur un appareil | vu sur un émulateur |
+| A3  | oui | écrit, pas encore vu sur un appareil | vu sur un émulateur |
+| A4  | oui | écrit, pas encore vu sur un appareil | vu sur un émulateur |
+| A5  | oui | écrit, pas encore vu sur un appareil | vu sur un émulateur |
 
 ### A1, ligne par ligne
 
 Ajouté par le lot A1, le 2026-12-26. « Oui » veut dire écrit et compilé, pas vu sur
 un appareil : la recette est le lot A6. La CI joue les épreuves d'écran d'iOS ;
-celles d'Android, elle ne fait que les compiler.
+celles d'Android, elle ne faisait que les compiler.
+
+Depuis le 2026-12-27, elle les joue aussi, et chaque écran Android de l'administration
+a été vu sur un émulateur, avec un faux serveur
+([ADR 0094](adr/0094-les-tests-d-interface-android-se-jouent-chez-github.md)). Il reste
+à les voir sur un vrai téléphone, avec un vrai compte.
 
 | Ce que fait le web                                       | iPhone | Android |
 | -------------------------------------------------------- | ------ | ------- |

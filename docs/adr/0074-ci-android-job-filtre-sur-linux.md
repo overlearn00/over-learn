@@ -1,7 +1,12 @@
 # ADR 0074 — Un job Android chez GitHub, sur Linux, filtré par chemin, avec son cache Gradle
 
-**Date :** 2026-12-09 · **Statut :** accepté, **amendé le 2026-12-09 (A1)** ·
+**Date :** 2026-12-09 · **Statut :** accepté, **amendé le 2026-12-09 (A1)** et
+**le 2026-12-27 ([ADR 0094](0094-les-tests-d-interface-android-se-jouent-chez-github.md))** ·
 **Phase :** A0
+
+> **Amendement du 2026-12-27.** « Aucun émulateur, aucun test instrumenté » n'est plus
+> vrai : le dépôt est public, et un job à part, `emulateur`, joue toute la suite. Le job
+> `android` décrit ici ne change pas. Raisons et temps mesurés dans l'ADR 0094.
 
 > **Amendement d'A1 — le JDK du démon et la cible du bytecode sont DEUX
 > décisions.** Cet ADR écrivait « JDK 17 » et `jvmToolchain(17)` comme si c'était
