@@ -15,7 +15,9 @@ sortie="${RUNNER_TEMP:?}/android"
 image='system-images;android-36;google_apis;x86_64'
 telephone='pixel'
 adb="$sdk/platform-tools/adb"
-mkdir -p "$sortie/captures"
+# Sans elle, `avdmanager` et `emulator` ne rangent pas le téléphone au même endroit.
+export ANDROID_AVD_HOME="${RUNNER_TEMP}/avd"
+mkdir -p "$sortie/captures" "$ANDROID_AVD_HOME"
 
 outil() {
   local nom=$1 trouve
