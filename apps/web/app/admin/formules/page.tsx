@@ -203,6 +203,7 @@ export default async function PlansAdminPage({
                     id={plan.id}
                     next={PAGE}
                     t={t}
+                    target={plan.name.fr ?? plan.code}
                   />
                 </nav>
               </Card>

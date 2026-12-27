@@ -31,4 +31,5 @@ documented.
 ## Found on the way
 
 The website had no confirmation for deleting content: the button submits at once. The four
-confirmations use a new small component, `ConfirmAction`.
+confirmations use a new small component, `ConfirmAction`. A second pull request, asked for
+by the lead session the same day, uses it for every permanent deletion as well.

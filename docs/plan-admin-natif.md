@@ -406,6 +406,11 @@ de remettre une famille à zéro, de supprimer la démonstration et de publier u
 légal ; nombre ou décalage vidé refusé ; texte légal pas enregistré jamais publié ;
 lecture ratée des formules dite. Deux règles des écrans sont passées en base : supprimer
 une image (administration seule) et l'adresse d'un texte, figée hors du brouillon.
+Depuis, supprimer un contenu, une question, une formule ou une image se confirme aussi.
+
+**Laissé tel quel** : l'adresse d'une leçon peut changer après sa publication ; un éditeur
+qui appellerait l'API directement pourrait changer le chemin d'une fiche d'image, puis
+retirer le fichier devenu orphelin. Aucun écran ne le propose.
 
 ### A5 sur Android, ligne par ligne
 

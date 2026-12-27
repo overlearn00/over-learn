@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { adminClient, DEMO_EDITOR, staffSignIn } from './helpers';
+import { adminClient, confirmAction, DEMO_EDITOR, staffSignIn } from './helpers';
 
 /**
  * RIEN DE CE QU'AÏDA TAPE N'EST PERDU NI CHANGÉ SANS UN MOT (lot W1).
@@ -130,10 +130,11 @@ test('n° 4, 5 et 8 — une question refusée garde la saisie, puis se supprime 
 
   // n° 5 : depuis la fiche, le même geste que depuis la liste.
   await page.goto(`/admin/faq?modifier=${id}`);
-  await page
-    .locator('.ol-card', { hasText: 'Une question supprimée ne se récupère pas' })
-    .getByRole('button', { name: 'Supprimer' })
-    .click();
+  await confirmAction(
+    page.locator('.ol-card', { hasText: 'Une question supprimée ne se récupère pas' }),
+    'Supprimer',
+    question,
+  );
   await expect(page.getByText('Élément supprimé.')).toBeVisible();
 
   const { data: line } = await admin
@@ -142,6 +143,17 @@ test('n° 4, 5 et 8 — une question refusée garde la saisie, puis se supprime 
     .eq('action', 'content_deleted')
     .eq('entity_id', id);
   expect(line).toHaveLength(1);
+});
+
+test('un brouillon se supprime après confirmation, qui montre sa consigne', async ({ page }) => {
+  const id = await createExercise(page, 'francais');
+  const prompt = await page.getByLabel('Consigne').inputValue();
+
+  await confirmAction(page, 'Supprimer', prompt);
+  await expect(page.getByText('Élément supprimé.')).toBeVisible();
+
+  const { data } = await adminClient().from('exercises').select('id').eq('id', id);
+  expect(data).toHaveLength(0);
 });
 
 test('n° 5 — une question publiée ne se supprime plus depuis sa fiche', async ({ page }) => {
@@ -154,9 +166,10 @@ test('n° 5 — une question publiée ne se supprime plus depuis sa fiche', asyn
     .single();
 
   await page.goto(`/admin/faq?modifier=${data?.id}`);
-  const button = page
-    .locator('.ol-card', { hasText: 'Une question supprimée ne se récupère pas' })
-    .getByRole('button', { name: 'Supprimer' });
+  const card = page.locator('.ol-card', { hasText: 'Une question supprimée ne se récupère pas' });
+  const button = card.getByRole('button', { name: 'Supprimer' });
+  // Rien à ouvrir : le bouton est inerte et porte le motif.
+  await expect(card.locator('details.ol-confirm')).toHaveCount(0);
   await expect(button).toBeDisabled();
   await expect(button).toHaveAccessibleDescription(/Non supprimable/);
 });

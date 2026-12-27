@@ -152,6 +152,7 @@ export default async function AdminFaqPage({
                     id={item.id}
                     next={PAGE}
                     t={t}
+                    target={item.question.fr ?? item.id}
                   />
                 </RowActions>
               </td>
@@ -193,6 +194,7 @@ export default async function AdminFaqPage({
                 next={PAGE}
                 reasonId="suppression-bloquee"
                 t={t}
+                target={editing.question.fr ?? editing.id}
               />
             </>
           ) : null}

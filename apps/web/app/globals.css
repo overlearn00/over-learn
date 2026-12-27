@@ -3182,6 +3182,19 @@
     display: none;
   }
 
+  /* Dans une rangée de table, la colonne se réduirait à la largeur du bouton, et
+     le titre visé s'y couperait lettre par lettre : la table défile, le panneau
+     garde donc sa mesure. */
+  .ol-table .ol-confirm__panel {
+    inline-size: var(--ol-card-min-measure);
+  }
+
+  /* Ouvert, il est plus haut que ses voisins : ils restent en face de son bouton. */
+  .ol-table__actions:has(.ol-confirm[open]),
+  .ol-row:has(> .ol-confirm[open]) {
+    align-items: flex-start;
+  }
+
   .ol-confirm__panel {
     display: flex;
     flex-direction: column;
