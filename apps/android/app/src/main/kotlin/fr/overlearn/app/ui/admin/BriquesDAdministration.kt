@@ -16,7 +16,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -37,6 +36,7 @@ import fr.overlearn.app.ui.composants.BoutonPrincipal
 import fr.overlearn.app.ui.composants.ChampDeTexte
 import fr.overlearn.app.ui.composants.ContenuDeBoite
 import fr.overlearn.app.ui.composants.LienSecondaire
+import fr.overlearn.app.ui.composants.RondDeChoix
 import fr.overlearn.app.ui.theme.LocalPalette
 import fr.overlearn.core.admin.ActionDeTransition
 import fr.overlearn.core.admin.EntreeDAdministration
@@ -97,6 +97,9 @@ internal fun CarteDAdministration(
     }
 }
 
+/** L'air entre le bouton d'une carte et ce qui le précède : collé, il se lit mal. */
+internal val AvantLeBouton: Modifier = Modifier.padding(top = OverLearnSpace.stackSm)
+
 @Composable
 internal fun PastilleDAdministration(
     texte: String,
@@ -128,7 +131,7 @@ internal fun Avis(texte: String, modifier: Modifier = Modifier) {
         modifier = modifier
             .fillMaxWidth()
             .background(palette.feedbackInfoBg, RoundedCornerShape(OverLearnShape.radiusControl))
-            .padding(horizontal = OverLearnSpace.inlineMd, vertical = OverLearnSpace.stackXs),
+            .padding(horizontal = OverLearnSpace.inlineMd, vertical = OverLearnSpace.stackSm),
     )
 }
 
@@ -300,7 +303,7 @@ internal fun <T> ChoixUnique(
                         onClick = { onChoisir(valeur) },
                     ),
             ) {
-                RadioButton(selected = valeur == choisi, onClick = null)
+                RondDeChoix(valeur == choisi)
                 Text(text = libelle, style = MaterialTheme.typography.bodyLarge)
             }
         }

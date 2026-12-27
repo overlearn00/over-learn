@@ -62,6 +62,10 @@ private fun typographieOverLearn(): Typography {
         fontWeight = graisse,
     )
 
+    fun titre(taille: TextUnit) = style(
+        taille, OverLearnTypography.leadingTitle, OverLearnTypography.weightHeading, titres(taille),
+    )
+
     // Fraunces pour les titres et les moments clés UNIQUEMENT (CLAUDE.md) :
     // `display*` et `headline*`. Lexend partout ailleurs.
     return Typography(
@@ -82,6 +86,17 @@ private fun typographieOverLearn(): Typography {
             OverLearnTypography.leadingTitle,
             OverLearnTypography.weightHeading,
             titres(OverLearnTypography.textTitle.sp),
+        ),
+        // Les titres que Material pose de lui-même : boîtes de dialogue, calendrier,
+        // horloge. Sans eux, ils sortent dans la police du téléphone.
+        displaySmall = titre(OverLearnTypography.textDisplay.sp),
+        headlineLarge = titre(OverLearnTypography.textDisplay.sp),
+        headlineSmall = titre(OverLearnTypography.textTitle.sp),
+        titleLarge = titre(OverLearnTypography.textTitle.sp),
+        titleSmall = style(
+            OverLearnTypography.textLabel.sp,
+            OverLearnTypography.leadingBody,
+            OverLearnTypography.weightMedium,
         ),
         titleMedium = style(
             OverLearnTypography.textCardTitle.sp,

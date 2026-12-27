@@ -197,6 +197,7 @@ private fun Envoi(
             aide = texte("admin.media.alt.hint"),
         )
         BoutonPrincipal(
+            modifier = AvantLeBouton,
             libelle = texte(if (etat.suivi.enEcriture) "common.loading" else "admin.media.upload"),
             onClick = gestes.envoyer,
             actif = !etat.suivi.enCours,

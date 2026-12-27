@@ -119,6 +119,7 @@ public fun SecondFacteurEcran(
                 TitreDeSection(texte("admin.mfa.none.title"))
                 Text(texte("admin.mfa.none.intro"), style = MaterialTheme.typography.bodyLarge)
                 BoutonPrincipal(
+                    modifier = AvantLeBouton,
                     libelle = texte("admin.mfa.none.start"),
                     onClick = gestes.commencer,
                     actif = !etat.enCours,
@@ -208,6 +209,7 @@ private fun PresenterUneCle(
         }
         ChampDuCode(code, onCode)
         BoutonPrincipal(
+            modifier = AvantLeBouton,
             libelle = texte("admin.mfa.challenge.submit"),
             onClick = { onEnvoyer(choisie.id) },
             actif = !enCours,
@@ -246,6 +248,7 @@ private fun ClesActives(
         if (cles.size < ParcoursDuSecondFacteur.MAXIMUM) {
             Text(texte("admin.mfa.second.why"), style = MaterialTheme.typography.bodyLarge)
             BoutonPrincipal(
+                modifier = AvantLeBouton,
                 libelle = texte("admin.mfa.second.start"),
                 onClick = onInscrire,
                 actif = !enCours,
@@ -317,6 +320,7 @@ private fun InscrireUneCle(
         }
         ChampDuCode(code, onCode)
         BoutonPrincipal(
+            modifier = AvantLeBouton,
             libelle = texte("admin.mfa.enroll.confirm"),
             onClick = onConfirmer,
             actif = !enCours,

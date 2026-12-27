@@ -54,6 +54,7 @@ import fr.overlearn.core.i18n.Translator
 import fr.overlearn.core.parent.EtatDuCompte
 import java.io.File
 import kotlinx.coroutines.runBlocking
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -75,6 +76,14 @@ internal abstract class ParcoursDAdministration {
     /** La personne a retiré son propre rôle, ou demandé son espace de famille. */
     protected var sortie: String? = null
         private set
+
+    /** Dits ensemble à la fin : un défaut n'empêche pas les captures suivantes. */
+    private val releves = mutableListOf<String>()
+
+    @After
+    fun aucun_defaut_de_mise_en_page() {
+        assertEquals("", releves.joinToString("\n"))
+    }
 
     // ------------------------------------------------------------- l'ouverture
 
@@ -230,7 +239,7 @@ internal abstract class ParcoursDAdministration {
             image.compress(Bitmap.CompressFormat.PNG, 100, it)
         }
         assertTrue("$nom : l'image est vide", couleurs(image) > 2)
-        assertEquals("$nom : défauts de mise en page", emptyList<String>(), defauts())
+        releves += defauts().map { "$nom : $it" }
     }
 
     /** [nom], puis tout ce qui se trouve plus bas : `-2`, `-3`, etc. */
@@ -323,7 +332,13 @@ internal abstract class ParcoursDAdministration {
     private fun estCoupe(noeud: SemanticsNode): Boolean {
         val mesures = mutableListOf<TextLayoutResult>()
         noeud.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(mesures)
-        return mesures.any { it.hasVisualOverflow }
+        // `hasVisualOverflow` se déclenche aussi pour un texte entier, arrondi au pixel.
+        return mesures.any { mesure ->
+            mesure.didOverflowHeight || (0 until mesure.lineCount).any { ligne ->
+                mesure.isLineEllipsized(ligne) ||
+                    mesure.getLineRight(ligne) - mesure.getLineLeft(ligne) > mesure.size.width + 1
+            }
+        }
     }
 
     private fun ecrit(noeud: SemanticsNode): String =

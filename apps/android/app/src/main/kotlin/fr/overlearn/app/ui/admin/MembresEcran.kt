@@ -53,7 +53,6 @@ internal fun MembresEcran(
             MessagesDeContenu(
                 etat.suivi.cleDeSucces, etat.formulaire.cleDuMessage ?: etat.suivi.cleDErreur,
             )
-            Actualiser(etat.suivi.enCours, gestes.actualiser)
         },
     ) {
         TexteDAppoint(texte("admin.team.roles.explained"))
@@ -74,6 +73,7 @@ internal fun MembresEcran(
             }
         }
         Invitation(etat, avecSite, gestes)
+        Actualiser(etat.suivi.enCours, gestes.actualiser)
     }
 }
 
@@ -130,6 +130,7 @@ private fun Invitation(etat: EtatDesMembres, avecSite: Boolean, gestes: GestesDe
         )
         // Liste non lue : après une réponse perdue, l'invitation a pu partir.
         BoutonPrincipal(
+            modifier = AvantLeBouton,
             libelle = texte(if (etat.suivi.enEcriture) "common.loading" else "admin.team.invite"),
             onClick = gestes.inviter,
             actif = !etat.suivi.enCours && etat.membres != null,
