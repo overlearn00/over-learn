@@ -193,7 +193,7 @@ public fun EspaceParentComplet(
                 // et l'administration, et ses messages passent de l'une à l'autre.
                 RouteParent.EQUIPE_SANS_SECOND_FACTEUR, RouteParent.ADMINISTRATION ->
                     EspaceDEquipe(
-                        conteneur = conteneur,
+                        portes = conteneur,
                         visite = visite,
                         adresse = adresse,
                         compte = compte,
