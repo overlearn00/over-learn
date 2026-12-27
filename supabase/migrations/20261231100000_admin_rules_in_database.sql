@@ -223,4 +223,4 @@ insert into public.ui_strings (key, lang, value, description) values
 -- Le menu des deux applications est complet : plus aucune entrée n'est « pas encore
 -- dans l'application ». La build 592 de TestFlight, antérieure à ce texte, ne le
 -- montrait pas.
-delete from public.ui_strings where key = 'admin.nav.notYet';
+delete from public.ui_strings where key ~ '^admin\.nav\.notYet$';
