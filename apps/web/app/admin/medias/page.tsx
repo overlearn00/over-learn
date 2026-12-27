@@ -7,7 +7,7 @@ import {
 import { PublishState, StatusActions } from '@/components/admin-nav';
 import { AdminShell } from '@/components/admin-shell';
 import { DataTable, EmptyRow, RowActions, RowHead, StatusPill } from '@/components/admin-table';
-import { Card, Field, FormStatus, Submit } from '@/components/ui';
+import { Card, ConfirmAction, Field, FormStatus, Submit } from '@/components/ui';
 import { allowedTransitions, getWorkflowSettings, publishBlocker } from '@/lib/admin';
 import { getPage } from '@/lib/i18n';
 import { listMedia, mediaAlt, signedMediaUrls } from '@/lib/media';
@@ -164,10 +164,12 @@ export default async function AdminMediaPage({
           </form>
 
           {role === 'admin' ? (
-            <form action={deleteMediaAction}>
-              <input name="id" type="hidden" value={editing.id} />
-              <Submit label={t('admin.media.delete')} variant="danger" />
-            </form>
+            <ConfirmAction label={t('admin.media.delete')} target={mediaAlt(editing, locale)}>
+              <form action={deleteMediaAction}>
+                <input name="id" type="hidden" value={editing.id} />
+                <Submit label={t('admin.media.delete')} variant="danger" />
+              </form>
+            </ConfirmAction>
           ) : null}
 
           <nav className="ol-row">

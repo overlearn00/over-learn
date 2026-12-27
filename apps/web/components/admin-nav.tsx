@@ -1,6 +1,6 @@
 import type { Translator } from '@over-learn/i18n';
 import { changeStatusAction, deleteContentAction } from '@/app/admin/actions';
-import { Submit } from '@/components/ui';
+import { ConfirmAction, Submit } from '@/components/ui';
 import type { ContentStatus } from '@/lib/admin';
 
 /**
@@ -136,7 +136,7 @@ export function StatusActions({
  * Elle ne le permet que pour ce qui n'a servi à personne : un brouillon jamais
  * publié, jamais répondu — ou une formule sans tarif Stripe. Partout ailleurs,
  * le bouton est inerte et porte le motif, comme « Publier » (recette du
- * 11 novembre 2026, n° 17 et n° 18).
+ * 11 novembre 2026, n° 17 et n° 18). Permise, elle se confirme : rien ne se récupère.
  *
  * Le bouton grisé n'est PAS la règle : `delete_content` relit la même fonction
  * et refuse avec OL065 un formulaire forgé.
@@ -145,6 +145,7 @@ export function DeleteAction({
   entity,
   id,
   next,
+  target,
   blocker,
   t,
   reasonId = `${entity}-${id}-undeletable`,
@@ -153,28 +154,34 @@ export function DeleteAction({
   id: string;
   /** Où retourner : la LISTE, puisque la fiche n'existera plus. */
   next: string;
+  /** Le titre de ce qui part, tel que la liste le montre. */
+  target: string;
   blocker: string | null;
   t: Translator;
   /** À donner quand le même élément a deux boutons sur la page. */
   reasonId?: string;
 }) {
+  const label = t('admin.action.delete');
+
+  if (blocker !== null) {
+    return (
+      <div className="ol-row">
+        <Submit describedBy={reasonId} disabled label={label} variant="danger" />
+        <span className="ol-hint" id={reasonId}>
+          {t('admin.delete.blocked', { reason: blocker })}
+        </span>
+      </div>
+    );
+  }
+
   return (
-    <div className="ol-row">
+    <ConfirmAction label={label} target={target}>
       <form action={deleteContentAction}>
         <input name="entity" type="hidden" value={entity} />
         <input name="id" type="hidden" value={id} />
         <input name="next" type="hidden" value={next} />
-        <Submit
-          label={t('admin.action.delete')}
-          variant="danger"
-          {...(blocker === null ? {} : { disabled: true, describedBy: reasonId })}
-        />
+        <Submit label={label} variant="danger" />
       </form>
-      {blocker === null ? null : (
-        <span className="ol-hint" id={reasonId}>
-          {t('admin.delete.blocked', { reason: blocker })}
-        </span>
-      )}
-    </div>
+    </ConfirmAction>
   );
 }

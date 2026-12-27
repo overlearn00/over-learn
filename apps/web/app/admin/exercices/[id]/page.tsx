@@ -116,7 +116,14 @@ export default async function EditExercisePage({
         </nav>
         {/* Supprimer n'est offert que pour un brouillon qui n'a servi à
             personne. Ailleurs, le bouton est inerte et dit pourquoi. */}
-        <DeleteAction blocker={removable} entity="exercise" id={id} next="/admin/exercices" t={t} />
+        <DeleteAction
+          blocker={removable}
+          entity="exercise"
+          id={id}
+          next="/admin/exercices"
+          t={t}
+          target={readExerciseBody(exercise.content, 'fr')?.prompt || exercise.id}
+        />
       </Card>
 
       <Card>

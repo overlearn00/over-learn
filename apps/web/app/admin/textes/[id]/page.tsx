@@ -102,7 +102,14 @@ export default async function EditTextPage({
         <nav className="ol-row">
           <Link href={`${here}/historique`}>{t('admin.action.history')}</Link>
         </nav>
-        <DeleteAction blocker={removable} entity="text" id={id} next="/admin/textes" t={t} />
+        <DeleteAction
+          blocker={removable}
+          entity="text"
+          id={id}
+          next="/admin/textes"
+          t={t}
+          target={textTitle(text, locale)}
+        />
       </Card>
 
       <Card>

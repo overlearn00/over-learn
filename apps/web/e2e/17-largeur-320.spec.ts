@@ -3,6 +3,7 @@ import {
   acceptConsent,
   addFirstChild,
   adminClient,
+  confirmAction,
   createPin,
   DEMO_ADMIN,
   signUpAndConfirm,
@@ -179,4 +180,36 @@ test("les écrans d'administration tiennent dans 320 px", async ({ page }) => {
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await expectNoSideScroll(page, path);
   }
+});
+
+test('la confirmation ouverte dans une rangée de table se lit à 320 px', async ({ page }) => {
+  // Une question longue, dans la table qui a le plus de boutons par rangée.
+  const question = `Que se passe-t-il quand une question vraiment très longue doit être supprimée ? ${Date.now()}`;
+  const { error } = await adminClient()
+    .from('faq_items')
+    .insert({ question: { fr: question }, answer: { fr: 'Réponse' }, sort_order: 9000 });
+  expect(error).toBeNull();
+
+  await staffSignIn(page, DEMO_ADMIN.email, DEMO_ADMIN.password);
+  await page.goto('/admin/faq');
+
+  const row = page.getByRole('row').filter({ hasText: question });
+  await row.locator('details.ol-confirm > summary').click();
+  const panel = row.locator('.ol-confirm__panel');
+  await expect(panel).toBeVisible();
+  await panel.scrollIntoViewIfNeeded();
+
+  // Le panneau entier tient dans la partie visible de la table : on le lit sans
+  // défiler de côté à chaque ligne. Et il ne se réduit pas à la largeur du bouton.
+  const { width, visible } = await panel.evaluate((element) => ({
+    width: element.getBoundingClientRect().width,
+    visible: element.closest('.ol-table-wrap')?.clientWidth ?? 0,
+  }));
+  expect(width).toBeLessThanOrEqual(visible);
+  expect(width).toBeGreaterThan(200);
+  await expectNoSideScroll(page, '/admin/faq, confirmation ouverte');
+
+  await row.locator('details.ol-confirm > summary').click();
+  await confirmAction(row, 'Supprimer', question);
+  await expect(page.getByText('Élément supprimé.')).toBeVisible();
 });

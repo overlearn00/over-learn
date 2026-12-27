@@ -100,7 +100,14 @@ export default async function EditLessonPage({
           t={t}
           transitions={allowedTransitions(lesson.status, role, settings)}
         />
-        <DeleteAction blocker={removable} entity="lesson" id={id} next="/admin/lecons" t={t} />
+        <DeleteAction
+          blocker={removable}
+          entity="lesson"
+          id={id}
+          next="/admin/lecons"
+          t={t}
+          target={lessonTitle(lesson, locale)}
+        />
       </Card>
 
       <nav className="ol-row">

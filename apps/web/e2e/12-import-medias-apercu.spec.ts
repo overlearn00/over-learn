@@ -4,7 +4,9 @@ import {
   acceptConsent,
   addFirstChild,
   adminClient,
+  confirmAction,
   createPin,
+  DEMO_ADMIN,
   signUpAndConfirm,
   staffSignIn,
   uniqueEmail,
@@ -253,6 +255,35 @@ test("un fichier qui n'est pas une image n'est pas déposé", async ({ page }) =
   // Et rien n'a été créé : ni fiche, ni fichier orphelin dans le seau.
   const { count: after } = await admin.from('media').select('id', { count: 'exact', head: true });
   expect(after).toBe(before);
+});
+
+test("un administrateur confirme avant de supprimer une image, et l'écran la nomme", async ({
+  page,
+}) => {
+  const admin = adminClient();
+  const alt = `Une image à supprimer ${Date.now()}`;
+  const { data: created, error } = await admin
+    .from('media')
+    .insert({
+      path: `a-supprimer-${Date.now()}.jpg`,
+      mime_type: 'image/jpeg',
+      byte_size: 10,
+      alt: { fr: alt },
+    })
+    .select('id')
+    .single();
+  expect(error).toBeNull();
+
+  await staffSignIn(page, DEMO_ADMIN.email, DEMO_ADMIN.password);
+  await page.goto(`/admin/medias?modifier=${created?.id}`);
+  await confirmAction(page, "Supprimer l'image", alt);
+  await expect(page.getByText('Image supprimée.')).toBeVisible();
+
+  const { data: left } = await admin
+    .from('media')
+    .select('id')
+    .eq('id', created?.id ?? '');
+  expect(left).toHaveLength(0);
 });
 
 /**
