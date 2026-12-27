@@ -62,7 +62,7 @@ l'administration.**
       icône, bandeau et adresse de contact enregistrés en brouillon. Le paquet
       signé se fabrique avec `scripts/android-bundle.sh` (PR #127).
 - [ ] **Finir la fiche Google** (catégorie enregistrée le 2026-12-27) : captures,
-      dix déclarations montrées à
+      onze déclarations montrées à
       Ibrahima avant validation, compte d'examen, puis ouverture des
       inscriptions (accord donné) et envoi en production.
 - [ ] **Avant d'ouvrir les paiements** : supprimer un compte n'arrête pas
