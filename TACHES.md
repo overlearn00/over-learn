@@ -39,6 +39,10 @@ l'administration.**
       choix d'une photo, import et export compris. Rien ne l'a encore prouvé.
 - [ ] **Nouvelle version TestFlight et nouveau paquet Android** avec
       l'administration complète. Il faut 30 Go libres sur le Mac.
+- [ ] **Couper en deux le parcours iPhone « créer un exercice »**
+      (`AdminUITests`) : il dure de 115 à 164 s pour une limite de 180, et une
+      machine lente de GitHub l'a fait échouer à 185 s alors que tout était juste
+      (exécution 52044490385).
 - Limites connues, laissées telles quelles : un import renvoyé après une réponse
   perdue peut créer des brouillons en double ; l'adresse d'une leçon reste
   modifiable après publication ; un éditeur qui appelle l'API à la main peut
