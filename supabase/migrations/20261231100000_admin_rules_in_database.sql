@@ -212,7 +212,7 @@ revoke execute on function public.restore_content_revision(text, uuid, integer) 
 grant execute on function public.restore_content_revision(text, uuid, integer) to authenticated;
 
 -- ==================================================================== les textes
-insert into public.ui_strings (key, lang, value, description) values
+insert into public.ui_strings (key, lang, value, context) values
   ('error.OL072', 'fr',
    'L''identifiant d''adresse de ce texte ne peut plus changer : il est sorti du brouillon, et des liens peuvent déjà le désigner.',
    'Refus de changer l''adresse d''un texte qui n''est plus en brouillon'),
