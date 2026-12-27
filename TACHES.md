@@ -3079,6 +3079,8 @@ avec les composants partagés, sur une page de chantier fermée par défaut.
 - Administration Android : le bouton qui relit une liste s'appelle « Réessayer »,
   même quand rien n'a échoué, et un réglage chiffré porte le libellé « Texte
   affiché ». Deux libellés à préciser (vu sur les captures du 2026-12-27).
+- Android : des ronds et une case cochés restent au corail chez le parent,
+  l'enfant et la démonstration. Le corail appartient au bouton qui fait avancer.
 
 - **Un « mode nuit » choisi par l'enfant** plutôt que suivi du système. Les
   tokens portent déjà les deux modes et `data-theme` force l'un ou l'autre :
