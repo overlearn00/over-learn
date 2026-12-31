@@ -1,4 +1,6 @@
 import { expect, test } from '@playwright/test';
+import sharp from 'sharp';
+import { createAnonClient } from '@over-learn/db';
 import { authErrorKey } from '../lib/errors';
 import {
   acceptConsent,
@@ -144,6 +146,75 @@ test('la page établissements existe et reprend les cinq publics', async ({ page
   }
 
   await expect(page.getByRole('heading', { name: 'Travailler ensemble' })).toBeVisible();
+});
+
+test('l’image d’accueil choisie se voit sans compte, et elle seule', async ({ page }) => {
+  // Le contenu ne se lit plus sans compte (ADR 0096). L'image que l'équipe a
+  // posée sur l'accueil est la seule exception : le visiteur doit la voir.
+  const service = adminClient();
+  const stamp = Date.now();
+  const image = await sharp({
+    create: { width: 32, height: 16, channels: 3, background: { r: 120, g: 140, b: 90 } },
+  })
+    .jpeg()
+    .toBuffer();
+  const paths = [`accueil-${stamp}.jpg`, `reservee-${stamp}.jpg`];
+  const ids: string[] = [];
+
+  const setHero = async (value: string): Promise<void> => {
+    const { error } = await service
+      .from('app_settings')
+      .update({ value })
+      .eq('key', 'site_hero_media_id');
+    expect(error).toBeNull();
+  };
+  const { data: before } = await service
+    .from('app_settings')
+    .select('value')
+    .eq('key', 'site_hero_media_id')
+    .single();
+
+  try {
+    for (const path of paths) {
+      const upload = await service.storage
+        .from('media')
+        .upload(path, image, { contentType: 'image/jpeg' });
+      expect(upload.error).toBeNull();
+      const { data, error } = await service
+        .from('media')
+        .insert({
+          path,
+          mime_type: 'image/jpeg',
+          byte_size: image.length,
+          width: 32,
+          height: 16,
+          alt: { fr: path },
+          status: 'published',
+        })
+        .select('id')
+        .single();
+      expect(error).toBeNull();
+      ids.push(data!.id as string);
+    }
+
+    await setHero(ids[0]!);
+    await page.goto('/');
+    const shown = page.getByRole('img', { name: paths[0]! });
+    await expect(shown).toBeVisible();
+    await expect
+      .poll(() => shown.evaluate((node) => (node as HTMLImageElement).naturalWidth))
+      .toBeGreaterThan(0);
+
+    const visitor = createAnonClient();
+    const { data: readable } = await visitor.from('media').select('path').in('path', paths);
+    expect(readable).toEqual([{ path: paths[0] }]);
+    const reserved = await visitor.storage.from('media').createSignedUrl(paths[1]!, 60);
+    expect(reserved.data).toBeNull();
+  } finally {
+    await setHero(String(before?.value ?? ''));
+    await service.from('media').delete().in('id', ids);
+    await service.storage.from('media').remove(paths);
+  }
 });
 
 test('la démonstration s’ouvre sans compte et n’enregistre rien', async ({ page }) => {

@@ -59,6 +59,11 @@ test('une invitation mène au mot de passe puis au second facteur', async ({ pag
   await page.context().clearCookies();
   await page.goto(link);
 
+  // Rien n'est ouvert sur cet appareil : l'écran dit d'abord quel compte le
+  // lien ouvre (ADR 0096).
+  await expect(page.getByText(email)).toBeVisible();
+  await page.getByRole('button', { name: 'Continuer' }).click();
+
   // Elle pose son mot de passe. Personne d'autre ne l'a choisi pour elle.
   await expect(page).toHaveURL(/nouveau-mot-de-passe/);
   await page.getByLabel('Mot de passe', { exact: true }).fill(STRONG_PASSWORD);
