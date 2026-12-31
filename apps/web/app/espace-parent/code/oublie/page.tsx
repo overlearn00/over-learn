@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { Shell } from '@/components/shell';
 import { Field, FormStatus, Submit } from '@/components/ui';
 import { getPage } from '@/lib/i18n';
-import { isParentUnlocked, requireOnboardedParent } from '@/lib/session';
+import { isParentUnlocked, requireParentWithPin } from '@/lib/session';
 import { resetPinAction } from '@/app/espace-parent/code/actions';
 import { signOutForFreshLoginAction } from '@/app/espace-parent/reglages/actions';
 
@@ -29,7 +29,7 @@ export default async function ForgotPinPage({
   searchParams: Promise<{ e?: string }>;
 }) {
   const { e } = await searchParams;
-  const { client, userId, state } = await requireOnboardedParent();
+  const { client, userId, state } = await requireParentWithPin();
   const { locale, t } = await getPage(client, state.locale);
 
   const { data: pinState } = await client.rpc('parent_pin_state');

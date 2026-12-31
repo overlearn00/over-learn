@@ -6,7 +6,6 @@ import { internalPath } from '@/lib/safe-next';
 import {
   isParentUnlocked,
   releaseChildLock,
-  requireOnboardedParent,
   requireParentWithPin,
   requireUnlockedParent,
   unlockParentArea,
@@ -105,7 +104,7 @@ export async function resetPinAction(formData: FormData): Promise<void> {
   if (!PIN_PATTERN.test(pin)) redirect('/espace-parent/code/oublie?e=onboarding.pin.format');
   if (pin !== confirmation) redirect('/espace-parent/code/oublie?e=onboarding.pin.mismatch');
 
-  const { client, userId } = await requireOnboardedParent();
+  const { client, userId } = await requireParentWithPin();
   if (!(await isParentUnlocked(userId))) redirect('/espace-parent/code/oublie?e=error.OL004');
 
   const { data, error } = await client.rpc('reset_parent_pin', { p_new_pin: pin });

@@ -321,3 +321,35 @@ test("en mode enfant, une nouvelle version des textes attend l'accord d'un adult
     .eq('parent_id', userId);
   expect(count).toBe(1);
 });
+
+test('le code oublié garde sa sortie quand une nouvelle version des textes attend', async ({
+  page,
+}) => {
+  const email = await family(page, 'mdp-oubli-consentement');
+  const userId = (await userIdByEmail(email))!;
+  await enterChildMode(page, CHILD);
+  const { error } = await adminClient().from('consents').delete().eq('parent_id', userId);
+  expect(error).toBeNull();
+
+  await page.goto('/espace-parent/code/oublie');
+  await expect(page.getByRole('heading', { name: 'Code parental oublié' })).toBeVisible();
+  await page.getByRole('button', { name: 'Me reconnecter' }).click();
+  await expect(page).toHaveURL(/\/connexion/);
+});
+
+test('un compte sans code parental atteint le consentement, marqueur enfant ou non', async ({
+  page,
+}) => {
+  const email = await family(page, 'mdp-sans-code');
+  const userId = (await userIdByEmail(email))!;
+  await enterChildMode(page, CHILD);
+  const admin = adminClient();
+  expect((await admin.from('consents').delete().eq('parent_id', userId)).error).toBeNull();
+  expect(
+    (await admin.from('parents').update({ pin_hash: null }).eq('id', userId)).error,
+  ).toBeNull();
+
+  await page.goto('/bienvenue');
+  await acceptConsent(page);
+  await expect(page).toHaveURL(/\/bienvenue\/code/);
+});

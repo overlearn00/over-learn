@@ -30,7 +30,7 @@ const SECURITY_HEADERS = [
   // Rien de tout cela n'est utilisé par le site.
   {
     key: 'Permissions-Policy',
-    value: 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()',
+    value: 'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
   },
 ];
 

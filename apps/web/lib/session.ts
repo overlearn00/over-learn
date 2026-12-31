@@ -299,10 +299,15 @@ export async function requireChildSwitchAllowed(): Promise<ParentSession> {
  * Le consentement, première fois ou nouvelle version : session, et aucun enfant
  * qui a la main. L'accord porte sur les données de l'enfant ; ce n'est pas à
  * lui de le donner.
+ *
+ * Un compte sans code parental n'est pas renvoyé au verrou : il n'aurait rien à
+ * y taper, et les deux écrans se renverraient l'un à l'autre.
  */
 export async function requireConsentingParent(): Promise<ParentSession> {
   const session = await requireParent();
-  if (await isChildAtScreen(session.userId)) redirect('/espace-parent/verrou?next=/bienvenue');
+  if (!session.state.needs_pin && (await isChildAtScreen(session.userId))) {
+    redirect('/espace-parent/verrou?next=/bienvenue');
+  }
   return session;
 }
 
