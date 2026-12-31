@@ -2,7 +2,7 @@
 
 import { redirect } from 'next/navigation';
 import { rpcErrorKey } from '@/lib/errors';
-import { requireParent, unlockParentArea } from '@/lib/session';
+import { requireConsentingParent, requireParent, unlockParentArea } from '@/lib/session';
 
 /**
  * Mise en route : consentement, puis code parental.
@@ -25,7 +25,7 @@ export async function recordConsentAction(formData: FormData): Promise<void> {
     redirect('/bienvenue?e=consent.error.notAccepted');
   }
 
-  const { client } = await requireParent();
+  const { client } = await requireConsentingParent();
   const { error } = await client.rpc('record_consent', {
     p_terms_version: termsVersion,
     p_privacy_version: privacyVersion,

@@ -3,7 +3,14 @@
 import { redirect } from 'next/navigation';
 import { rpcErrorKey } from '@/lib/errors';
 import { internalPath } from '@/lib/safe-next';
-import { releaseChildLock, requireOnboardedParent, unlockParentArea } from '@/lib/session';
+import {
+  isParentUnlocked,
+  releaseChildLock,
+  requireOnboardedParent,
+  requireParentWithPin,
+  requireUnlockedParent,
+  unlockParentArea,
+} from '@/lib/session';
 
 /**
  * Code parental : vérifier, changer, réinitialiser.
@@ -37,7 +44,7 @@ export async function verifyPinAction(formData: FormData): Promise<void> {
   const next = safeNext(formData.get('next'));
   const gate = `/espace-parent/verrou?next=${encodeURIComponent(next)}`;
 
-  const { client, userId } = await requireOnboardedParent();
+  const { client, userId } = await requireParentWithPin();
   const { data, error } = await client.rpc('verify_parent_pin', { p_pin: pin });
 
   // OL001 arrive ici : le verrou était déjà actif avant cet essai.
@@ -63,7 +70,7 @@ export async function changePinAction(formData: FormData): Promise<void> {
   if (!PIN_PATTERN.test(pin)) redirect('/espace-parent/code?e=onboarding.pin.format');
   if (pin !== confirmation) redirect('/espace-parent/code?e=onboarding.pin.mismatch');
 
-  const { client, userId } = await requireOnboardedParent();
+  const { client, userId } = await requireUnlockedParent('/espace-parent/code');
   const { data, error } = await client.rpc('set_parent_pin', {
     p_new_pin: pin,
     p_current_pin: currentPin,
@@ -85,6 +92,11 @@ export async function changePinAction(formData: FormData): Promise<void> {
  * Code oublié. Aucun mot de passe n'est comparé ici : la base regarde l'âge de
  * la connexion dans le jeton signé. Si elle a plus de cinq minutes, elle lève
  * OL004 et l'écran invite à se reconnecter.
+ *
+ * Une connexion récente ne suffit pas si l'appareil est passé entre-temps à un
+ * enfant. Se connecter ouvre l'espace parent ; entrer en mode enfant le
+ * referme. On demande donc qu'il soit encore ouvert, et le refus propose la
+ * même sortie que la base : se reconnecter.
  */
 export async function resetPinAction(formData: FormData): Promise<void> {
   const pin = String(formData.get('pin') ?? '');
@@ -94,6 +106,8 @@ export async function resetPinAction(formData: FormData): Promise<void> {
   if (pin !== confirmation) redirect('/espace-parent/code/oublie?e=onboarding.pin.mismatch');
 
   const { client, userId } = await requireOnboardedParent();
+  if (!(await isParentUnlocked(userId))) redirect('/espace-parent/code/oublie?e=error.OL004');
+
   const { data, error } = await client.rpc('reset_parent_pin', { p_new_pin: pin });
 
   if (error) redirect(`/espace-parent/code/oublie?e=${rpcErrorKey(error)}`);

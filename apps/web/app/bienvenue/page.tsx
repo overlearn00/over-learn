@@ -3,7 +3,7 @@ import { redirect } from 'next/navigation';
 import { Shell } from '@/components/shell';
 import { Checkbox, FormStatus, Submit } from '@/components/ui';
 import { getPage } from '@/lib/i18n';
-import { requireParent } from '@/lib/session';
+import { requireConsentingParent } from '@/lib/session';
 import { recordConsentAction } from '@/app/bienvenue/actions';
 
 /**
@@ -27,7 +27,7 @@ export default async function ConsentPage({
   searchParams: Promise<{ e?: string }>;
 }) {
   const { e } = await searchParams;
-  const { client, state } = await requireParent();
+  const { client, state } = await requireConsentingParent();
   const { locale, t } = await getPage(client, state.locale);
 
   // Déjà à jour : on ne fait pas re-signer quelqu'un pour rien.

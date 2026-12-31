@@ -5,8 +5,11 @@ import {
   cookieOptions,
   PARENT_UNLOCK_COOKIE,
   PARENT_UNLOCK_SECONDS,
+  PASSWORD_LINK_COOKIE,
+  PASSWORD_LINK_SECONDS,
   seal,
 } from '@/lib/signed-cookie';
+import { sealPasswordLink } from '@/lib/session';
 
 /**
  * Retour des liens envoyés par courriel : confirmation d'adresse et
@@ -39,6 +42,32 @@ function browserOrigin(request: NextRequest, fallback: string): string {
   if (!host) return fallback;
   const proto = request.headers.get('x-forwarded-proto') ?? 'http';
   return `${proto}://${host}`;
+}
+
+/**
+ * LE LIEN VÉRIFIÉ DONNE-T-IL LE DROIT DE CHOISIR UN MOT DE PASSE ?
+ *
+ * La réponse vient de GoTrue, jamais de `next`, que n'importe qui écrit dans
+ * l'adresse :
+ *  - `token_hash` : GoTrue n'accepte un jeton que sous le type pour lequel il
+ *    l'a émis. Un `type` changé à la main fait échouer la vérification ;
+ *  - `code` : l'adresse ne dit pas d'où vient le code, mais la session que
+ *    GoTrue rend en échange le dit, dans `amr`.
+ *
+ * L'invitation compte autant que la réinitialisation : la personne invitée dans
+ * l'équipe choisit là son premier mot de passe.
+ */
+const PASSWORD_LINKS = new Set(['recovery', 'invite']);
+
+function sessionMethods(accessToken: string | undefined): string[] {
+  try {
+    const payload = JSON.parse(
+      Buffer.from(accessToken?.split('.')[1] ?? '', 'base64url').toString('utf8'),
+    ) as { amr?: { method?: string }[] };
+    return (payload.amr ?? []).map(({ method }) => method ?? '');
+  } catch {
+    return [];
+  }
 }
 
 export async function GET(request: NextRequest): Promise<NextResponse> {
@@ -83,6 +112,20 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     seal('ok', verified.data.user.id, PARENT_UNLOCK_SECONDS),
     cookieOptions(PARENT_UNLOCK_SECONDS),
   );
+
+  // Lire `amr` sans revérifier la signature est juste ICI : ce jeton arrive de
+  // GoTrue à l'instant, par notre propre appel, et non du navigateur.
+  const opensPassword = code
+    ? sessionMethods(verified.data.session?.access_token).some((name) => PASSWORD_LINKS.has(name))
+    : PASSWORD_LINKS.has(type ?? '');
+
+  if (opensPassword) {
+    success.cookies.set(
+      PASSWORD_LINK_COOKIE,
+      sealPasswordLink(verified.data.user.id),
+      cookieOptions(PASSWORD_LINK_SECONDS),
+    );
+  }
 
   return success;
 }

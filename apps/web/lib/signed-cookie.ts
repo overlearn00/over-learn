@@ -4,13 +4,15 @@ import { cookieSecret, isProduction } from '@/lib/env';
 /**
  * Cookies applicatifs SIGNÉS.
  *
- * Deux cookies seulement, et aucun des deux ne contient de donnée personnelle :
+ * Quatre cookies, et aucun ne contient de donnée personnelle :
  *  - `ol_parent_unlocked` : le code parental vient d'être validé ;
+ *  - `ol_child_lock` : un enfant a la main sur ce navigateur ;
+ *  - `ol_password_link` : un lien reçu par courriel vient d'être vérifié ;
  *  - `ol_child` : l'identifiant du profil enfant qui joue.
  *
- * Pourquoi signer. Le premier est une décision d'autorisation côté client :
- * sans signature, il suffirait de l'écrire à la main pour entrer dans l'espace
- * parent. Le second porte un identifiant : sans signature, on pourrait écrire
+ * Pourquoi signer. Les trois premiers sont des décisions d'autorisation portées
+ * par le navigateur : sans signature, il suffirait de les écrire à la main pour
+ * entrer dans l'espace parent. Le dernier porte un identifiant : sans signature, on pourrait écrire
  * celui d'un enfant d'une autre famille. La RLS refuserait de le lire — c'est
  * elle la vraie barrière — mais mieux vaut que la valeur soit déjà invalide.
  *
@@ -71,6 +73,7 @@ export {
   CHILD_LOCK_COOKIE,
   LOCALE_COOKIE,
   PARENT_UNLOCK_COOKIE,
+  PASSWORD_LINK_COOKIE,
 } from '@/lib/cookie-names';
 
 /**
@@ -79,6 +82,13 @@ export {
  * fermé. Le cookie de session Supabase, lui, reste indépendant.
  */
 export const PARENT_UNLOCK_SECONDS = 30 * 60;
+
+/**
+ * Un quart d'heure pour choisir un mot de passe après avoir ouvert le lien :
+ * de quoi en inventer un et le noter, pas de quoi oublier l'onglet et rendre
+ * l'appareil. Au-delà, on redemande un lien.
+ */
+export const PASSWORD_LINK_SECONDS = 15 * 60;
 
 /** Un mois : le choix « qui joue ? » n'a pas à être refait chaque jour. */
 export const ACTIVE_CHILD_SECONDS = 30 * 24 * 60 * 60;

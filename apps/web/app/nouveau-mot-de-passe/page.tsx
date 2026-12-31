@@ -2,13 +2,14 @@ import { AuthPanel } from '@/components/auth-panel';
 import { Shell } from '@/components/shell';
 import { Field, FormStatus, Submit } from '@/components/ui';
 import { getPage } from '@/lib/i18n';
-import { requireParent } from '@/lib/session';
+import { requirePasswordLink } from '@/lib/session';
 import { updatePasswordAction } from '@/app/auth/actions';
 
 /**
- * Nouveau mot de passe après un lien de réinitialisation. La page exige une
- * session : celle que le lien vient d'ouvrir. Sans elle, il n'y a rien à
- * changer, et requireParent renvoie à la connexion.
+ * Nouveau mot de passe après un lien de réinitialisation, ou premier mot de
+ * passe après une invitation d'équipe. La page exige la session que le lien
+ * vient d'ouvrir ET la preuve de ce lien : voir `requirePasswordLink`. Un
+ * parent déjà connecté change son mot de passe dans ses réglages.
  */
 export const dynamic = 'force-dynamic';
 
@@ -18,7 +19,7 @@ export default async function NewPasswordPage({
   searchParams: Promise<{ e?: string }>;
 }) {
   const { e } = await searchParams;
-  const { client, state } = await requireParent();
+  const { client, state } = await requirePasswordLink();
   const { locale, t } = await getPage(client, state.locale);
 
   return (

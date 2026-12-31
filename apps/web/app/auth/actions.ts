@@ -8,9 +8,12 @@ import { getPage } from '@/lib/i18n';
 import { internalPath } from '@/lib/safe-next';
 import {
   clearActiveChildId,
+  consumePasswordLink,
   engageChildLock,
   lockParentArea,
   releaseChildLock,
+  requirePasswordLink,
+  requireUnlockedParent,
   unlockParentArea,
 } from '@/lib/session';
 import { getServerClient } from '@/lib/supabase';
@@ -103,7 +106,15 @@ export async function requestPasswordResetAction(formData: FormData): Promise<vo
   redirect('/mot-de-passe-oublie?ok=auth.reset.request.sent');
 }
 
+/**
+ * Mot de passe choisi après un lien reçu par courriel. La page a déjà demandé
+ * la preuve de ce lien ; l'action la redemande, parce qu'elle s'appelle sans
+ * passer par la page. La preuve ne sert qu'une fois : un mot de passe refusé
+ * par GoTrue la laisse en place, un mot de passe accepté l'efface.
+ */
 export async function updatePasswordAction(formData: FormData): Promise<void> {
+  const { client } = await requirePasswordLink();
+
   const password = String(formData.get('password') ?? '');
   const confirmation = String(formData.get('password_confirmation') ?? '');
 
@@ -111,22 +122,27 @@ export async function updatePasswordAction(formData: FormData): Promise<void> {
     redirect('/nouveau-mot-de-passe?e=onboarding.pin.mismatch');
   }
 
-  const client = await getServerClient();
   const { data, error } = await client.auth.updateUser({ password });
 
   if (error || !data.user) redirect(`/nouveau-mot-de-passe?e=${authErrorKey(error)}`);
 
+  await consumePasswordLink();
   await unlockParentArea(data.user.id);
   await releaseChildLock();
   redirect('/apres-connexion?ok=auth.reset.update.done');
 }
 
 /**
- * Changement de mot de passe depuis les réglages. Supabase exige une connexion
- * récente (`secure_password_change`), ce qui est exactement ce qu'on veut : un
- * enfant qui a la session en main ne doit pas pouvoir changer le mot de passe.
+ * Changement de mot de passe depuis les réglages.
+ *
+ * CE QUI GARDE CE GESTE EST LE CODE PARENTAL, vérifié ici et pas seulement par
+ * l'adresse de la page. `secure_password_change`, côté Supabase, répond à une
+ * autre question : il porte sur l'âge de la session (vingt-quatre heures), pas
+ * sur la personne qui est devant l'écran.
  */
 export async function changePasswordAction(formData: FormData): Promise<void> {
+  const { client } = await requireUnlockedParent('/espace-parent/reglages');
+
   const password = String(formData.get('password') ?? '');
   const confirmation = String(formData.get('password_confirmation') ?? '');
 
@@ -134,7 +150,6 @@ export async function changePasswordAction(formData: FormData): Promise<void> {
     redirect('/espace-parent/reglages?e=onboarding.pin.mismatch');
   }
 
-  const client = await getServerClient();
   const { error } = await client.auth.updateUser({ password });
 
   if (error) redirect(`/espace-parent/reglages?e=${authErrorKey(error)}`);
