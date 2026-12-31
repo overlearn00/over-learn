@@ -36,7 +36,7 @@ jobs:
     environment:
       name: recette
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       # Sans réglage, l'application compile quand même et s'ouvre sur « pas
       # configurée » : le refus doit donc tomber ici, pas sur le téléphone.
@@ -73,12 +73,12 @@ jobs:
             echo "OVERLEARN_WEB_URL=$site"
           } >> "$GITHUB_ENV"
 
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
           distribution: temurin
           java-version: 21
 
-      - uses: gradle/actions/setup-gradle@v5
+      - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5
         with:
           cache-read-only: true
           build-scan-publish: false
@@ -94,7 +94,7 @@ jobs:
           mv apps/android/app/build/outputs/apk/debug/app-debug.apk \
             "$RUNNER_TEMP/apk/overlearn-test-${GITHUB_SHA::7}.apk"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: apk-android-test
           path: ${{ runner.temp }}/apk/*.apk

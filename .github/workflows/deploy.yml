@@ -179,7 +179,7 @@ jobs:
       projet_vercel: ${{ steps.lire.outputs.projet_vercel }}
       ref_supabase: ${{ steps.lire.outputs.ref_supabase }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - id: lire
         name: La cible, et rien de deviné
@@ -331,7 +331,7 @@ jobs:
       ignorer: ${{ steps.marqueur.outputs.ignorer }}
       arbre: ${{ steps.marqueur.outputs.arbre }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - id: marqueur
         name: Marqueur de vérification pour cet arbre
@@ -437,7 +437,7 @@ jobs:
     environment:
       name: ${{ needs.cible.outputs.nom }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       # -----------------------------------------------------------------------
       # LA SEULE BARRIÈRE QUI REND L'HÉRITAGE IMPOSSIBLE
@@ -478,7 +478,7 @@ jobs:
           fi
           echo "Cible « $CIBLE » : la référence de l'environnement et celle de la table s'accordent."
 
-      - uses: supabase/setup-cli@v3
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3
         with:
           version: 3.0.0
 
@@ -550,7 +550,7 @@ jobs:
       name: ${{ needs.cible.outputs.nom }}
       url: ${{ needs.cible.outputs.url_web }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       # -----------------------------------------------------------------------
       # LE PROJET VERCEL EST-IL CELUI QU'ON CROIT ?
@@ -708,7 +708,7 @@ jobs:
     env:
       HOTE: https://${{ secrets.SUPABASE_PROJECT_REF }}.supabase.co
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: La cible est bien celle que la table déclare
         env:
@@ -723,11 +723,11 @@ jobs:
           fi
           echo "Fumée sur « $CIBLE » : hôte accordé avec la table."
 
-      - uses: pnpm/action-setup@v6
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
         with:
           version: 12.16.1
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
           cache: pnpm
@@ -953,7 +953,7 @@ jobs:
       # HTML reste, et il ne porte rien de tout cela.
       - name: Rapport Playwright (en cas d'échec)
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: rapport-fumee
           path: apps/web/playwright-report
