@@ -41,6 +41,84 @@ begin
 end;
 $do$;
 
+-- LA CLÉ D'UNE LIGNE NE CHANGE JAMAIS (OL074). Plusieurs clés étrangères suivent un
+-- renommage en cascade, et des réponses, des avancements de lecture ou des écrans
+-- désignent une ligne par sa clé sans que la base le sache. Un déclencheur, et non un
+-- retrait de droit : les applications enregistrent en renvoyant la clé inchangée, ce
+-- qui demande le droit de l'écrire. Seul un changement réel est refusé, à tous.
+create or replace function public.freeze_row_key()
+returns trigger
+language plpgsql
+set search_path = ''
+as $fn$
+declare
+  v_column text;
+begin
+  foreach v_column in array tg_argv loop
+    if to_jsonb(new) -> v_column is distinct from to_jsonb(old) -> v_column then
+      raise exception 'La clé « % » de % ne change plus après la création.', v_column, tg_table_name
+        using errcode = 'OL074';
+    end if;
+  end loop;
+  return new;
+end;
+$fn$;
+comment on function public.freeze_row_key is
+  'Refuse (OL074) de changer les colonnes données en argument : la clé d''une ligne est fixée à sa création.';
+revoke execute on function public.freeze_row_key() from public, anon, authenticated;
+
+do $do$
+declare
+  v_table text;
+  v_keys text;
+begin
+  for v_table, v_keys in
+    select * from (values
+      ('exercises', '''id'''), ('texts', '''id'''), ('lessons', '''id'''),
+      ('badges', '''code'''), ('themes', '''slug'''), ('subjects', '''code'''),
+      ('school_levels', '''code'''), ('languages', '''code'''), ('avatar_items', '''key'''),
+      ('ui_strings', '''key'', ''lang'''),
+      ('faq_items', '''id'''), ('plans', '''id'''), ('media', '''id'''), ('legal_documents', '''id''')
+    ) as frozen(table_name, key_columns)
+  loop
+    execute format('drop trigger if exists %I on public.%I', v_table || '_key_frozen', v_table);
+    execute format(
+      'create trigger %I before update on public.%I for each row execute function public.freeze_row_key(%s)',
+      v_table || '_key_frozen', v_table, v_keys);
+  end loop;
+end;
+$do$;
+
+-- LE MOT QUI CONFIRME LA SUPPRESSION D'UN COMPTE (OL075). `delete_account` refuse un mot
+-- attendu trop court : mal choisi, il fermerait la suppression à tous les parents. Il
+-- reste donc un mot qu'on peut recopier. La valeur vide garde son refus d'origine.
+create or replace function public.ui_strings_confirmation_word()
+returns trigger
+language plpgsql
+set search_path = ''
+as $fn$
+declare
+  v_word text := btrim(new.value);
+begin
+  if v_word <> '' and (
+    length(v_word) not between 3 and 40 or v_word !~ '^[[:alnum:]]+( [[:alnum:]]+)*$'
+  ) then
+    raise exception 'Le mot de confirmation doit compter de 3 à 40 lettres ou chiffres.'
+      using errcode = 'OL075';
+  end if;
+  return new;
+end;
+$fn$;
+comment on function public.ui_strings_confirmation_word is
+  'Refuse (OL075) un mot de confirmation que les parents ne pourraient pas recopier pour supprimer leur compte.';
+revoke execute on function public.ui_strings_confirmation_word() from public, anon, authenticated;
+
+drop trigger if exists ui_strings_confirmation_word on public.ui_strings;
+create trigger ui_strings_confirmation_word
+  before insert or update of value on public.ui_strings
+  for each row when (new.key = 'settings.delete.keyword')
+  execute function public.ui_strings_confirmation_word();
+
 -- Trois tables d'administration au même droit. Aucun client n'y écrit directement :
 -- un rôle passe par `grant_staff_role` et `revoke_staff_role`, une heure simulée par
 -- `set_test_time_offset`. Un réglage se modifie, il ne se crée ni ne se supprime.
@@ -602,6 +680,16 @@ insert into public.ui_strings (key, lang, value, context) values
    'Refus d''une saisie qui dépasse la longueur permise'),
   ('error.OL073', 'en', 'This text is too long. Please shorten it.',
    'Refusal of an entry over the allowed length'),
+  ('error.OL074', 'fr', 'L''identifiant d''un élément ne change plus une fois créé.',
+   'Refus de renommer la clé d''un contenu'),
+  ('error.OL074', 'en', 'An item''s identifier cannot change once it is created.',
+   'Refusal to rename the key of a content item'),
+  ('error.OL075', 'fr',
+   'Le mot de confirmation doit compter de 3 à 40 lettres ou chiffres : les parents le recopient pour supprimer leur compte.',
+   'Refus d''un mot de confirmation impossible à recopier'),
+  ('error.OL075', 'en',
+   'The confirmation word must have 3 to 40 letters or digits: parents copy it to delete their account.',
+   'Refusal of a confirmation word that cannot be copied'),
   ('auth.link.title', 'fr', 'Ouvrir ce compte ?',
    'Titre de l''écran affiché après un lien reçu par courriel, avant d''ouvrir le compte'),
   ('auth.link.title', 'en', 'Open this account?',
@@ -624,10 +712,16 @@ insert into public.ui_strings (key, lang, value, context) values
    'Titre de l''écran affiché après avoir refusé d''ouvrir le compte'),
   ('auth.link.cancelled.title', 'en', 'Account not opened',
    'Title of the screen shown after declining to open the account'),
-  ('auth.link.cancelled', 'fr', 'Le lien n''a pas été utilisé. Rien n''a changé sur cet appareil.',
+  ('auth.link.cancelled', 'fr',
+   'Rien n''a changé sur cet appareil. Ce lien ne peut plus servir : pour ouvrir ce compte plus tard, demandez-en un nouveau.',
    'Confirmation après avoir refusé d''ouvrir le compte'),
-  ('auth.link.cancelled', 'en', 'The link was not used. Nothing has changed on this device.',
+  ('auth.link.cancelled', 'en',
+   'Nothing has changed on this device. This link can no longer be used: to open this account later, request a new one.',
    'Confirmation after declining to open the account'),
+  ('auth.link.again', 'fr', 'Recevoir un nouveau lien',
+   'Bouton vers l''écran qui envoie un nouveau lien'),
+  ('auth.link.again', 'en', 'Get a new link',
+   'Button to the screen that sends a new link'),
   ('auth.reset.mfa.body', 'fr',
    'Votre compte est protégé par un second facteur. Entrez le code de votre application d''authentification, puis choisissez votre mot de passe.',
    'Second facteur demandé avant de choisir un nouveau mot de passe'),

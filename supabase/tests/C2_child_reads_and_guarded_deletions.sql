@@ -402,10 +402,13 @@ select throws_ok(
   'La table refuse de vider le mot de confirmation (ui_strings_value_not_blank)'
 );
 
--- Seconde couche : celle qui tient si la première saute. Un mot de deux
--- lettres passe la contrainte de la table, et ne doit pas passer la garde.
+-- Seconde couche : celle qui tient si la première saute. L'écriture refuse
+-- aujourd'hui un mot de deux lettres (OL075, ADR 0096) : on suspend cette règle
+-- pour éprouver la garde de `delete_account` toute seule.
+alter table public.ui_strings disable trigger ui_strings_confirmation_word;
 update public.ui_strings set value = 'Zo'
  where key = 'settings.delete.keyword' and lang = 'fr';
+alter table public.ui_strings enable trigger ui_strings_confirmation_word;
 
 set local role authenticated;
 select set_config(

@@ -123,6 +123,23 @@ select is_empty(
   'Et aucune politique ne prévoit la suppression directe d''un contenu, d''un rôle ou d''un réglage'
 );
 
+-- La liste vient du catalogue : une table modifiable demain sans cette règle fait
+-- tomber ce test.
+select is_empty(
+  $$select c.relname, a.attname
+      from pg_constraint as k
+      join pg_class as c on c.oid = k.conrelid
+      join pg_attribute as a on a.attrelid = c.oid and a.attnum = any (k.conkey)
+     where k.contype = 'p' and c.relnamespace = 'public'::regnamespace
+       and has_column_privilege('authenticated', c.oid, a.attnum, 'UPDATE')
+       and not exists (
+         select 1 from pg_trigger as t
+          where t.tgrelid = c.oid and t.tgname = c.relname || '_key_frozen' and t.tgenabled = 'O'
+            and position(a.attname::bytea in t.tgargs) > 0
+       )$$,
+  'Aucune clé primaire qu''un client peut écrire ne peut changer de valeur'
+);
+
 create table public.x1_future (id integer);
 select ok(
   not has_table_privilege('anon', 'public.x1_future', 'SELECT')
@@ -176,6 +193,66 @@ select lives_ok(
   $$insert into public.ui_strings (key, lang, value) values ('x1.cle', 'fr', 'Un')
     on conflict (key, lang) do update set value = excluded.value$$,
   'Un texte d''interface s''enregistre comme le font les applications'
+);
+
+-- LA CLÉ D'UNE LIGNE NE CHANGE PAS. Rien ne s'efface et rien ne se recopie ailleurs :
+-- ce que la clé désigne (réponses, badges gagnés, textes traduits) tient à elle.
+create function pg_temp.rekey(p_table text, p_column text, p_value text) returns text
+language plpgsql as $$
+declare
+  v_touched integer;
+begin
+  execute format(
+    'update public.%1$I set %2$I = %3$L where %2$I = (select %2$I from public.%1$I limit 1)',
+    p_table, p_column, p_value);
+  get diagnostics v_touched = row_count;
+  return 'acceptée, lignes : ' || v_touched;
+exception when others then
+  return sqlstate;
+end;
+$$;
+
+select is(
+  pg_temp.rekey(t, c, v), 'OL074', format('Un éditeur ne change pas la clé de %s (%s)', t, c)
+)
+  from (values
+    ('exercises', 'id', '00000000-0000-4000-8000-0000000f3999'),
+    ('texts', 'id', '00000000-0000-4000-8000-0000000f3999'),
+    ('lessons', 'id', '00000000-0000-4000-8000-0000000f3999'),
+    ('faq_items', 'id', '00000000-0000-4000-8000-0000000f3999'),
+    ('media', 'id', '00000000-0000-4000-8000-0000000f3999'),
+    ('badges', 'code', 'x1-autre'), ('themes', 'slug', 'x1-autre'),
+    ('subjects', 'code', 'x1-autre'), ('school_levels', 'code', 'x1-autre'),
+    ('languages', 'code', 'zz'), ('avatar_items', 'key', 'x1-autre'),
+    ('ui_strings', 'key', 'x1.autre'), ('ui_strings', 'lang', 'en')
+  ) as k(t, c, v);
+
+select lives_ok(
+  $$insert into public.ui_strings (key, lang, value) values ('x1.cle', 'fr', 'Deux')
+    on conflict (key, lang) do update
+      set key = excluded.key, lang = excluded.lang, value = excluded.value$$,
+  'L''enregistrement des applications, qui renvoie la clé inchangée, passe toujours'
+);
+select is(
+  (select value from public.ui_strings where key = 'x1.cle' and lang = 'fr'),
+  'Deux', 'Et il écrit bien la nouvelle valeur'
+);
+
+-- LE MOT QUI CONFIRME LA SUPPRESSION D'UN COMPTE reste un mot qu'on peut recopier.
+select throws_ok(
+  format($$update public.ui_strings set value = %L where key = 'settings.delete.keyword'$$, v),
+  'OL075', null, format('Mot de confirmation refusé : [%s]', v)
+)
+  from (values ('OK'), ('  A  '), (E'SUP\nPRIMER'), (E'SUPPRIMER\u00a0'), (repeat('A', 41)))
+    as w(v);
+select throws_ok(
+  $$update public.ui_strings set value = ' ' where key = 'settings.delete.keyword'$$,
+  '23514', null, 'Ni un mot vide'
+);
+select lives_ok(
+  $$update public.ui_strings set value = 'TOUT EFFACER'
+     where key = 'settings.delete.keyword' and lang = 'fr'$$,
+  'Un autre mot, ou deux, se choisissent librement'
 );
 
 -- ============================================================ l'administration
