@@ -53,6 +53,8 @@ public object ErrorKeys {
         "OL070", "OL071",
         // Un prénom ou un nom affiché trop long (ADR 0096).
         "OL073",
+        // La clé d'une ligne est figée ; le mot de suppression doit pouvoir se recopier.
+        "OL074", "OL075",
     )
 
     /** Codes GoTrue (authentification) et leur clé de texte. */
