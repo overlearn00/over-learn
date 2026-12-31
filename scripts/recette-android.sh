@@ -1762,15 +1762,15 @@ attendre_l_illustration() {
 # de Recette partiel — et une recette qui ne le voit pas ne prouve rien.
 #
 # On DEMANDE donc à la base quels niveaux ont des questions publiées, et on
-# crée l'enfant à l'un d'eux. Lecture seule, avec la clé publiable, et aucune
-# écriture : le contenu est le travail d'Aïda depuis l'admin, jamais celui
-# d'un script. Si la lecture ne rend rien (RLS, catalogue vide), on retombe sur
-# le premier niveau affiché et la recette le dit.
+# crée l'enfant à l'un d'eux. Lecture seule, avec la clé secrète déjà en main (le
+# contenu publié ne se lit plus sans compte, ADR 0096), et aucune écriture : le
+# contenu est le travail d'Aïda depuis l'admin, jamais celui d'un script. Si la
+# lecture ne rend rien (catalogue vide), on retombe sur le premier niveau affiché
+# et la recette le dit.
 niveaux_avec_du_contenu() {
   local reponse
   reponse="$(/usr/bin/curl -sS \
-    -H "apikey: $cle_publiable" \
-    -H "Authorization: Bearer $cle_publiable" \
+    -H @<(printf 'apikey: %s\nAuthorization: Bearer %s\n' "$cle_secrete" "$cle_secrete") \
     "$hote/rest/v1/exercises?select=level_code&status=eq.published&type=in.(reformulation,comprehension)&limit=500" \
     2>/dev/null || true)"
   # TOUS les niveaux, et non le premier : un contenu peut vivre à un niveau
@@ -1787,14 +1787,13 @@ niveaux_avec_du_contenu() {
 # Même raison que pour les questions, et même piège : un enfant créé à un
 # niveau sans aucune ressource ouvre un onglet « Cours » vide. La recette
 # tournerait verte sans jamais avoir ouvert un lecteur, et ne prouverait rien
-# du lot A4. Lecture seule, avec la clé publiable : le contenu est le travail
+# du lot A4. Lecture seule, là aussi : le contenu est le travail
 # d'Aïda depuis l'admin, jamais celui d'un script.
 niveaux_avec_de_la_lecture() {
   local table reponse
   for table in texts lessons; do
     reponse="$(/usr/bin/curl -sS \
-      -H "apikey: $cle_publiable" \
-      -H "Authorization: Bearer $cle_publiable" \
+      -H @<(printf 'apikey: %s\nAuthorization: Bearer %s\n' "$cle_secrete" "$cle_secrete") \
       "$hote/rest/v1/$table?select=level_code&status=eq.published&limit=500" \
       2>/dev/null || true)"
     printf '%s' "$reponse" | tr ',' '\n' |
