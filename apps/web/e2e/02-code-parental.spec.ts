@@ -68,7 +68,13 @@ test('cinq codes faux verrouillent, le mot de passe rouvre', async ({ page }) =>
   await page.goto('/espace-parent/code/oublie');
   await expect(page.getByRole('heading', { name: 'Code parental oublié' })).toBeVisible();
 
+  // L'appareil sort d'un mode enfant : la page n'offre que la reconnexion.
+  await expect(page.getByLabel('Nouveau code', { exact: true })).toHaveCount(0);
+
   await signIn(page, email);
+  // La reconnexion doit être TERMINÉE : `click` rend la main avant la réponse,
+  // et naviguer aussitôt l'abandonnerait en vol.
+  await expect(page).toHaveURL(/\/qui-joue/);
   await page.goto('/espace-parent/code/oublie');
 
   await page.getByLabel('Nouveau code', { exact: true }).fill('1357');
