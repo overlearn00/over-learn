@@ -35,6 +35,8 @@
 #      implicite `success()` regardait TOUT l'amont, y voyait le `ci` sauté de
 #      l'ADR 0056, et sautait. Quatre fusions ont migré la base sans jamais
 #      mettre l'application en ligne, en vert, sans une ligne d'erreur.
+#   8. toute action TIERCE est épinglée par son empreinte de commit complète,
+#      avec l'étiquette lisible en commentaire.
 #
 # Portée : le contrôle suit l'indentation de ces deux fichiers — jobs à deux
 # espaces, étapes à six — celle que `pnpm format:check` impose déjà. Un
@@ -478,12 +480,47 @@ else
   fi
 fi
 
+# =============================================================================
+# 8. TOUTE ACTION TIERCE EST ÉPINGLÉE PAR EMPREINTE
+#
+# Une étiquette (`@v7`) se déplace : son propriétaire peut la faire pointer
+# ailleurs, et le workflow exécuterait un autre code sans qu'aucune ligne du
+# dépôt n'ait changé. Une empreinte de commit complète désigne un contenu et un
+# seul. Le commentaire qui la suit dit à un humain de quelle version il s'agit.
+#
+# Forme exigée :  uses: proprietaire/action@<40 hexadécimaux> # v7
+#
+# Un chemin local (`./…`) est exempté : son contenu est celui du commit en
+# cours. `*.yaml` et `.github/actions/` sont lus aussi, pour qu'un fichier
+# ajouté plus tard ne passe pas à côté du contrôle.
+# =============================================================================
+flottantes=0
+echo 'Actions tierces épinglées par empreinte'
+
+sortie="$(
+  find "$ici/workflows" "$ici/actions" -type f \( -name '*.yml' -o -name '*.yaml' \) 2>/dev/null |
+    sort |
+    while IFS= read -r fichier; do
+      grep -nE '^[[:space:]]*(-[[:space:]]+)?["'"'"']?uses["'"'"']?[[:space:]]*:' "$fichier" |
+        grep -vE '^[0-9]+:[[:space:]]*(-[[:space:]]+)?uses:[[:space:]]+\./' |
+        grep -vE '^[0-9]+:[[:space:]]*(-[[:space:]]+)?uses:[[:space:]]+[A-Za-z0-9_./-]+@[0-9a-f]{40}[[:space:]]+#[[:space:]]*v[0-9][0-9.]*[[:space:]]*$' |
+        sed "s|^|  ÉTIQUETTE  $(basename "$fichier"):|"
+    done
+)"
+
+if [ -n "$sortie" ]; then
+  printf '%s\n' "$sortie"
+  flottantes=1
+else
+  printf '  ok   chaque action tierce porte son empreinte et sa version\n'
+fi
+
 echo
 if [ "$echecs" -eq 0 ] && [ "$sans_garde" -eq 0 ] && [ "$sans_if" -eq 0 ] &&
-  [ "$cible_floue" -eq 0 ]; then
+  [ "$cible_floue" -eq 0 ] && [ "$flottantes" -eq 0 ]; then
   echo 'Les workflows sont bien formés, ci.yml garde ses brouillons, aucun job en'
-  echo 'aval ne compte sur `success()` pour décider à sa place, et deploy.yml ne'
-  echo 'désigne aucune cible en dur.'
+  echo 'aval ne compte sur `success()` pour décider à sa place, deploy.yml ne'
+  echo 'désigne aucune cible en dur, et chaque action tierce est épinglée.'
   exit 0
 fi
 if [ "$echecs" -gt 0 ]; then
@@ -497,6 +534,11 @@ if [ "$cible_floue" -gt 0 ]; then
   echo 'La cible de deploy.yml est redevenue implicite quelque part. Tant que'
   echo "c'est le cas, un déploiement de production peut atterrir sur la base de"
   echo 'recette en se disant production : lot P1, ADR 0089.'
+fi
+if [ "$flottantes" -gt 0 ]; then
+  echo 'Une action tierce sans empreinte complète. Écrire'
+  echo '`uses: proprietaire/action@<empreinte de 40 caractères> # v7` , et'
+  echo 'cette empreinte se lit dans le journal de la dernière exécution réussie.'
 fi
 if [ "$sans_if" -gt 0 ]; then
   echo 'Un job en aval sans `if` explicite : un job sauté en amont le sautera'

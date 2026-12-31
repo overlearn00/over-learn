@@ -25,6 +25,12 @@ export const ACTIVE_CHILD_COOKIE = 'ol_child';
  */
 export const CHILD_LOCK_COOKIE = 'ol_child_lock';
 
+/**
+ * Un lien reçu par courriel vient de prouver l'accès à la boîte du compte :
+ * pendant quelques minutes, un mot de passe peut être choisi sans l'ancien.
+ */
+export const PASSWORD_LINK_COOKIE = 'ol_password_link';
+
 /** La langue choisie. Ne décide d'aucun accès, donc non signé. */
 export const LOCALE_COOKIE = 'ol_locale';
 

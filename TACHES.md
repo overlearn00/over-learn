@@ -9,6 +9,19 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
 
 ## En cours
 
+### 2026-12-31 — audit complet, avant Google Play
+
+Demande : `docs/brief-audit-complet.md`. Plan en neuf lots :
+`docs/plan-audit-complet.md`. Audit d'abord, corrections après accord
+d'Ibrahima. Les constats de sécurité ouverts ne s'écrivent pas ici : le dépôt
+est public.
+
+- [ ] **Lot 1 — sécurité et RGPD** : audit rendu le 2026-12-31, corrections en
+      trois PR. La première (ADR 0095) porte la preuve d'adulte sur le site, la
+      déconnexion sans réseau dans les applications, les en-têtes et les actions
+      de CI épinglées.
+- [ ] Point d'arrêt avec Ibrahima, puis lots 2 à 9.
+
 ### 2026-12-26 — l'administration native, avant Google Play
 
 Demande d'Ibrahima : « Je veux que le panel admin soit 100% parité entre web et
@@ -42,10 +55,11 @@ l'administration.**
       du même code est sur GitHub (exécution 52059238002, gardé 14 jours).
 - [ ] **Paquet Android signé pour Google Play** : `scripts/android-bundle.sh`,
       mot de passe tapé par Ibrahima.
-- [ ] **Couper en deux le parcours iPhone « créer un exercice »**
+- [x] **Couper en deux le parcours iPhone « créer un exercice »**
       (`AdminUITests`) : il dure de 115 à 164 s pour une limite de 180, et une
       machine lente de GitHub l'a fait échouer à 185 s alors que tout était juste
-      (exécution 52044490385).
+      (exécution 52044490385), puis à 223 s (exécution 53032412559). Coupé le
+      2026-12-31, sans perdre une vérification.
 - Limites connues, laissées telles quelles : un import renvoyé après une réponse
   perdue peut créer des brouillons en double ; l'adresse d'une leçon reste
   modifiable après publication ; un éditeur qui appelle l'API à la main peut

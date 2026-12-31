@@ -87,7 +87,7 @@ jobs:
     environment:
       name: recette
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       # La référence du projet vient de la TABLE VERSIONNÉE, pas d'un secret :
       # ce n'est pas une valeur secrète, et c'est elle qu'on veut pouvoir relire

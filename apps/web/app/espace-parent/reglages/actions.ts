@@ -8,7 +8,7 @@ import { internalPath } from '@/lib/safe-next';
 import {
   clearActiveChildId,
   lockParentArea,
-  requireOnboardedParent,
+  requireParentWithPin,
   requireUnlockedParent,
 } from '@/lib/session';
 import { cookieOptions, LOCALE_COOKIE } from '@/lib/signed-cookie';
@@ -21,7 +21,7 @@ const ONE_YEAR = 365 * 24 * 60 * 60;
   (la règle est dans `set_parent_pin`), et elle a un intérêt précis : un champ
   vide ou à trois chiffres ne peut pas être le bon code, et l'envoyer ferait
   compter un essai pour rien — cinq hésitations verrouilleraient le compte un
-  quart d'heure. Tout parent qui atteint cet écran a un code : `requireOnboardedParent`
+  quart d'heure. Tout parent qui atteint cet écran a un code : `requireParentWithPin`
   renvoie à `/bienvenue/code` sinon.
 */
 const PIN_PATTERN = /^[0-9]{4,6}$/;
@@ -111,7 +111,7 @@ export async function deleteAccountAction(formData: FormData): Promise<void> {
 export async function signOutForFreshLoginAction(formData: FormData): Promise<void> {
   const next = internalPath(formData.get('next'), SETTINGS);
 
-  const { client } = await requireOnboardedParent();
+  const { client } = await requireParentWithPin();
   await client.auth.signOut();
   await lockParentArea();
   await clearActiveChildId();

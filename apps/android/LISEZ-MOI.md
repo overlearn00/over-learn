@@ -74,6 +74,7 @@ problème.
 | Quoi                         | Où                  | Commande                                   |
 | ---------------------------- | ------------------- | ------------------------------------------ |
 | Tests de `:core` (JUnit 5)   | CI **et** local     | `./gradlew :core:test`                     |
+| Tests de `:app` (JUnit 4)    | CI **et** local     | `./gradlew :app:testDebugUnitTest`         |
 | Assemblage debug             | CI **et** local     | `./gradlew :app:assembleDebug`             |
 | Tests Compose instrumentés   | CI **et** local     | `./gradlew :app:connectedDebugAndroidTest` |
 | Recette avec compte éphémère | **local seulement** | `bash scripts/recette-android.sh`          |

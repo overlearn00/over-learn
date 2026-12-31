@@ -11,8 +11,7 @@ import {
   engageChildLock,
   lockParentArea,
   requireChildSwitchAllowed,
-  requireOnboardedParent,
-  requireParent,
+  requireUnlockedParent,
   setActiveChildId,
 } from '@/lib/session';
 
@@ -24,6 +23,10 @@ import {
  * règles sont dans la base (triggers OL003/OL006, OL002, et la RLS). Ici on
  * se contente d'écrire et de traduire l'erreur éventuelle — c'est la seule
  * façon pour que le web, iOS et Android obéissent aux mêmes règles.
+ *
+ * Ce qu'il fait : demander que l'espace parent soit ouvert. L'enfant joue dans
+ * la session de son parent, donc la base ne peut pas les distinguer ; et une
+ * action s'appelle sans passer par la page qui la garde.
  */
 
 function name(formData: FormData): string {
@@ -46,7 +49,7 @@ export async function createChildAction(formData: FormData): Promise<void> {
 
   if (firstName.length === 0) redirect(`${back}?e=common.required`);
 
-  const { client, userId } = await requireParent();
+  const { client, userId } = await requireUnlockedParent(back);
   const { data, error } = await client
     .from('children')
     .insert({ parent_id: userId, first_name: firstName, level_code: levelCode })
@@ -73,7 +76,7 @@ export async function updateChildAction(formData: FormData): Promise<void> {
     redirect(`/espace-parent/enfants/${childId}?e=common.required`);
   }
 
-  const { client } = await requireOnboardedParent();
+  const { client } = await requireUnlockedParent(`/espace-parent/enfants/${childId}`);
   // Pas de clause sur parent_id : la RLS s'en charge, et l'ajouter laisserait
   // croire que c'est elle qui protège.
   const { error } = await client
@@ -111,7 +114,7 @@ export async function deleteChildAction(formData: FormData): Promise<void> {
 
   if (!PIN_PATTERN.test(pin)) redirect(`${back}?e=onboarding.pin.format`);
 
-  const { client, userId } = await requireOnboardedParent();
+  const { client, userId } = await requireUnlockedParent(back);
   const { data, error } = await client.rpc('delete_child', {
     p_child_id: childId,
     p_pin: pin,

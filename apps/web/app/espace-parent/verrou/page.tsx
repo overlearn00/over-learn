@@ -3,7 +3,7 @@ import { Shell } from '@/components/shell';
 import { Field, FormStatus, Submit } from '@/components/ui';
 import { getPage } from '@/lib/i18n';
 import { internalPath } from '@/lib/safe-next';
-import { getActiveChildId, isChildLockEngaged, requireOnboardedParent } from '@/lib/session';
+import { getActiveChildId, isChildLockEngaged, requireParentWithPin } from '@/lib/session';
 import { verifyPinAction } from '@/app/espace-parent/code/actions';
 
 /**
@@ -31,7 +31,7 @@ export default async function PinGatePage({
   searchParams: Promise<{ e?: string; next?: string }>;
 }) {
   const { e, next } = await searchParams;
-  const { client, userId, state } = await requireOnboardedParent();
+  const { client, userId, state } = await requireParentWithPin();
   const { locale, t } = await getPage(client, state.locale);
 
   // L'action revérifie de toute façon, mais autant ne pas réafficher dans un

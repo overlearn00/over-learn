@@ -194,6 +194,14 @@ public final class SupabaseAuthGateway: AuthGateway {
         self.callback = config.siteURL?.appendingPathComponent("auth/callback")
     }
 
+    /// Pour les tests : la vraie bibliothèque, avec un réseau et un rangement
+    /// fournis par eux.
+    init(client: AuthClient) {
+        self.client = client
+        self.mailClient = client
+        self.callback = nil
+    }
+
     private func callback(next: String) -> URL? {
         callback?.appending(queryItems: [URLQueryItem(name: "next", value: next)])
     }
@@ -275,36 +283,40 @@ public final class SupabaseAuthGateway: AuthGateway {
         }
     }
 
+    /**
+     SE DÉCONNECTER : CE QUI COMPTE EST CE QUI RESTE SUR L'APPAREIL.
+
+     `supabase-swift` 2.55 efface la session du Trousseau AVANT de prévenir le
+     serveur. Sans réseau, la session est donc déjà partie quand l'erreur
+     arrive. La transmettre laisserait l'écran dans l'espace parent d'un compte
+     que l'appareil ne connaît plus. On regarde donc le Trousseau : vide, la
+     déconnexion est faite ; encore plein, elle a échoué, et cela se dit.
+
+     Le cas `session_not_found` (session déjà expirée côté serveur) suit la même
+     règle, sans être nommé.
+     */
     public func signOut() async throws {
         do {
             try await client.signOut()
             #if DEBUG
                 OverlearnLog.session(geste: "deconnexion", issue: "faite")
             #endif
-        } catch let error as AuthError {
-            // `session_not_found` : la session avait déjà expiré côté serveur.
-            // Localement, l'utilisateur est bien déconnecté — le dire comme une
-            // panne serait faux.
-            if error.errorCode.rawValue == "session_not_found" {
+        } catch {
+            guard client.currentSession != nil else {
                 #if DEBUG
                     OverlearnLog.session(
                         geste: "deconnexion", issue: "faite",
-                        detail: "session deja absente du serveur")
+                        detail: "sur l'appareil, sans reponse du serveur")
                 #endif
                 return
             }
+            let code = (error as? AuthError)?.errorCode.rawValue
             #if DEBUG
                 OverlearnLog.session(
-                    geste: "deconnexion", issue: "refusee", detail: error.errorCode.rawValue)
+                    geste: "deconnexion", issue: "refusee",
+                    detail: code ?? String(describing: type(of: error)))
             #endif
-            throw OverlearnAuthFailure(code: error.errorCode.rawValue)
-        } catch {
-            #if DEBUG
-                OverlearnLog.session(
-                    geste: "deconnexion", issue: "echec",
-                    detail: String(describing: type(of: error)))
-            #endif
-            throw OverlearnAuthFailure(code: nil)
+            throw OverlearnAuthFailure(code: code)
         }
     }
 

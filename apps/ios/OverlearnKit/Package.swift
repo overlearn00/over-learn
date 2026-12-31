@@ -53,7 +53,10 @@ let package = Package(
         ),
         .testTarget(
             name: "OverlearnKitTests",
-            dependencies: ["OverlearnKit"],
+            dependencies: [
+                "OverlearnKit",
+                .product(name: "Auth", package: "supabase-swift"),
+            ],
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),
     ]

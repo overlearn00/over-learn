@@ -11,6 +11,8 @@ import {
   cookieOptions,
   PARENT_UNLOCK_COOKIE,
   PARENT_UNLOCK_SECONDS,
+  PASSWORD_LINK_COOKIE,
+  PASSWORD_LINK_SECONDS,
   seal,
   unseal,
 } from '@/lib/signed-cookie';
@@ -123,6 +125,9 @@ export async function unlockParentArea(userId: string): Promise<void> {
 export async function lockParentArea(): Promise<void> {
   const store = await cookies();
   store.delete(PARENT_UNLOCK_COOKIE);
+  // Refermer l'espace parent, c'est aussi renoncer au lien de mot de passe
+  // resté ouvert : l'adulte qui l'avait suivi n'est plus devant l'écran.
+  store.delete(PASSWORD_LINK_COOKIE);
 }
 
 /**
@@ -138,6 +143,66 @@ export async function requireUnlockedParent(next?: string): Promise<ParentSessio
     redirect(target);
   }
   return session;
+}
+
+/**
+ * La porte du code parental elle-même : session, et un code à vérifier.
+ *
+ * Elle ne demande PAS que les textes en vigueur soient acceptés. Quand une
+ * nouvelle version est publiée pendant qu'un enfant joue, c'est à un adulte de
+ * l'accepter : le code passe donc avant le consentement, et cette porte doit
+ * pouvoir s'ouvrir entre les deux.
+ */
+export async function requireParentWithPin(): Promise<ParentSession> {
+  const session = await requireParent();
+  if (session.state.needs_pin) {
+    redirect(session.state.needs_consent ? '/bienvenue' : '/bienvenue/code');
+  }
+  return session;
+}
+
+// ---------------------------------------------------- lien de mot de passe reçu
+/**
+ * CHOISIR UN MOT DE PASSE SANS DONNER L'ANCIEN : seulement après un lien reçu.
+ *
+ * Une session ouverte ne prouve pas qu'un adulte tient l'appareil : l'enfant
+ * joue dans celle de son parent. Le lien, lui, prouve l'accès à la boîte du
+ * compte. `/auth/callback` pose donc cette preuve quand GoTrue a accepté un
+ * lien de réinitialisation ou d'invitation, et nulle part ailleurs ; la page ET
+ * l'action la demandent, parce qu'une action serveur s'appelle sans passer par
+ * la page.
+ *
+ * Elle vaut aussi sur un appareil en mode enfant : un parent doit pouvoir
+ * suivre son lien sur la tablette familiale. Entrer (ou revenir) en mode enfant
+ * l'efface.
+ *
+ * Sans elle : le code parental si un enfant a la main, sinon l'écran qui envoie
+ * un nouveau lien — il sert autant au parent qu'à la personne invitée dans
+ * l'équipe, qui n'a encore ni code ni ancien mot de passe.
+ */
+const PASSWORD_LINK_VALUE = 'password-link';
+
+export function sealPasswordLink(userId: string): string {
+  return seal(PASSWORD_LINK_VALUE, userId, PASSWORD_LINK_SECONDS);
+}
+
+export async function requirePasswordLink(): Promise<ParentSession> {
+  const session = await requireParent();
+  const store = await cookies();
+  if (unseal(store.get(PASSWORD_LINK_COOKIE)?.value, session.userId) === PASSWORD_LINK_VALUE) {
+    return session;
+  }
+
+  if (await isChildLockEngaged(session.userId)) {
+    redirect(`/espace-parent/verrou?next=${encodeURIComponent('/espace-parent/reglages')}`);
+  }
+  redirect('/mot-de-passe-oublie?e=auth.confirm.failed');
+}
+
+/** La preuve a servi : elle ne sert pas deux fois. */
+export async function consumePasswordLink(): Promise<void> {
+  const store = await cookies();
+  store.delete(PASSWORD_LINK_COOKIE);
 }
 
 // ------------------------------------------------------- mode enfant engagé
@@ -188,6 +253,15 @@ export async function releaseChildLock(): Promise<void> {
 }
 
 /**
+ * UN ENFANT A-T-IL LA MAIN, SANS CODE DEPUIS ? La question que posent les gestes
+ * d'adulte situés hors de l'espace parent : changer d'enfant, accepter une
+ * nouvelle version des textes. Une connexion ordinaire répond non, sans code.
+ */
+export async function isChildAtScreen(userId: string): Promise<boolean> {
+  return (await isChildLockEngaged(userId)) && !(await isParentUnlocked(userId));
+}
+
+/**
  * Un écran de l'enfant doit-il d'abord passer par `/enfant/entrer` ?
  *
  * Oui si l'espace parent est encore ouvert (le comportement d'avant), ET
@@ -217,8 +291,22 @@ export async function mustEnterChildMode(userId: string): Promise<boolean> {
  */
 export async function requireChildSwitchAllowed(): Promise<ParentSession> {
   const session = await requireOnboardedParent();
-  if ((await isChildLockEngaged(session.userId)) && !(await isParentUnlocked(session.userId))) {
-    redirect('/espace-parent/verrou?next=/qui-joue');
+  if (await isChildAtScreen(session.userId)) redirect('/espace-parent/verrou?next=/qui-joue');
+  return session;
+}
+
+/**
+ * Le consentement, première fois ou nouvelle version : session, et aucun enfant
+ * qui a la main. L'accord porte sur les données de l'enfant ; ce n'est pas à
+ * lui de le donner.
+ *
+ * Un compte sans code parental n'est pas renvoyé au verrou : il n'aurait rien à
+ * y taper, et les deux écrans se renverraient l'un à l'autre.
+ */
+export async function requireConsentingParent(): Promise<ParentSession> {
+  const session = await requireParent();
+  if (!session.state.needs_pin && (await isChildAtScreen(session.userId))) {
+    redirect('/espace-parent/verrou?next=/bienvenue');
   }
   return session;
 }

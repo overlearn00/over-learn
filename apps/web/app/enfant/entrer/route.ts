@@ -6,6 +6,7 @@ import {
   CHILD_LOCK_SECONDS,
   cookieOptions,
   PARENT_UNLOCK_COOKIE,
+  PASSWORD_LINK_COOKIE,
   seal,
 } from '@/lib/signed-cookie';
 import { getActiveChildId } from '@/lib/session';
@@ -69,6 +70,8 @@ export async function GET(request: Request): Promise<NextResponse> {
   // avec une redirection construite à la main (même piège que le retour des
   // liens de courriel).
   response.cookies.set(PARENT_UNLOCK_COOKIE, '', { ...cookieOptions(0), maxAge: 0 });
+  // Et avec lui la preuve d'un lien de mot de passe resté ouvert.
+  response.cookies.set(PASSWORD_LINK_COOKIE, '', { ...cookieOptions(0), maxAge: 0 });
 
   /*
     ET LE MARQUEUR « MODE ENFANT ENGAGÉ » EST POSÉ (audit de la PR 18, point 4).

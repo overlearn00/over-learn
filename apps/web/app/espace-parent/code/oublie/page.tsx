@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { Shell } from '@/components/shell';
 import { Field, FormStatus, Submit } from '@/components/ui';
 import { getPage } from '@/lib/i18n';
-import { requireOnboardedParent } from '@/lib/session';
+import { isParentUnlocked, requireParentWithPin } from '@/lib/session';
 import { resetPinAction } from '@/app/espace-parent/code/actions';
 import { signOutForFreshLoginAction } from '@/app/espace-parent/reglages/actions';
 
@@ -11,7 +11,8 @@ import { signOutForFreshLoginAction } from '@/app/espace-parent/reglages/actions
  *
  * Cette page est volontairement accessible SANS le code (sinon la sortie de
  * secours n'en serait pas une), mais la base n'acceptera la réinitialisation
- * que si la connexion par mot de passe a moins de cinq minutes. Le formulaire
+ * que si la connexion par mot de passe a moins de cinq minutes, et l'action que
+ * si aucun enfant n'a pris la main depuis cette connexion. Le formulaire
  * de reconnexion est donc juste en dessous : c'est GoTrue qui vérifie le mot de
  * passe, jamais nous.
  *
@@ -28,12 +29,15 @@ export default async function ForgotPinPage({
   searchParams: Promise<{ e?: string }>;
 }) {
   const { e } = await searchParams;
-  const { client, state } = await requireOnboardedParent();
+  const { client, userId, state } = await requireParentWithPin();
   const { locale, t } = await getPage(client, state.locale);
 
   const { data: pinState } = await client.rpc('parent_pin_state');
   const loginAge = (pinState as { login_age_seconds: number | null } | null)?.login_age_seconds;
-  const isFresh = typeof loginAge === 'number' && loginAge <= FRESH_LOGIN_SECONDS;
+  const isFresh =
+    typeof loginAge === 'number' &&
+    loginAge <= FRESH_LOGIN_SECONDS &&
+    (await isParentUnlocked(userId));
 
   return (
     <Shell client={client} locale={locale} narrow signedIn t={t}>

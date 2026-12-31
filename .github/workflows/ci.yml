@@ -152,7 +152,7 @@ jobs:
       android: ${{ steps.filter.outputs.android }}
       arbre: ${{ steps.filter.outputs.arbre }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
 
@@ -243,7 +243,7 @@ jobs:
     if: ${{ github.event.pull_request.draft != true }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       # Les deux contrôles mécaniques des fichiers de workflow, en premier :
       # ils ne demandent ni `pnpm install` ni dépendance, ils coûtent une
@@ -258,11 +258,11 @@ jobs:
           bash scripts/garde-cible-recette.test.sh
           bash scripts/sauvegarde-base.test.sh
 
-      - uses: pnpm/action-setup@v6
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
         with:
           version: 12.16.1
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
           cache: pnpm
@@ -331,20 +331,20 @@ jobs:
     if: ${{ github.event.pull_request.draft != true }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - uses: pnpm/action-setup@v6
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
         with:
           version: 12.16.1
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
           cache: pnpm
 
       - run: pnpm install --frozen-lockfile
 
-      - uses: supabase/setup-cli@v3
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3
         with:
           version: 3.0.0
 
@@ -417,20 +417,20 @@ jobs:
       && needs.changes.outputs.web != 'false' }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - uses: pnpm/action-setup@v6
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
         with:
           version: 12.16.1
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
           cache: pnpm
 
       - run: pnpm install --frozen-lockfile
 
-      - uses: supabase/setup-cli@v3
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3
         with:
           version: 3.0.0
 
@@ -467,7 +467,7 @@ jobs:
 
       - name: Rapport Playwright (en cas d'échec)
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: rapport-playwright
           path: apps/web/playwright-report
@@ -522,14 +522,14 @@ jobs:
       && needs.changes.outputs.android != 'false' }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
           distribution: temurin
           java-version: 21
 
-      - uses: gradle/actions/setup-gradle@v5
+      - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5
         with:
           # Le cache n'est ÉCRIT que depuis la branche par défaut : une pull
           # request le lit, mais n'y pousse rien. Sans cela, n'importe quelle
@@ -542,6 +542,10 @@ jobs:
       - name: Tests unitaires de :core (JUnit 5, sans appareil)
         working-directory: apps/android
         run: ./gradlew :core:test --no-daemon --console=plain
+
+      - name: Tests unitaires de :app (sans appareil)
+        working-directory: apps/android
+        run: ./gradlew :app:testDebugUnitTest --no-daemon --console=plain
 
       - name: Assemblage de l'application (debug)
         working-directory: apps/android
@@ -567,7 +571,7 @@ jobs:
 
       - name: Rapports de tests (en cas d'échec)
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: rapports-android
           path: |
@@ -599,14 +603,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
           distribution: temurin
           java-version: 21
 
-      - uses: gradle/actions/setup-gradle@v5
+      - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5
         with:
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
           build-scan-publish: false
@@ -632,7 +636,7 @@ jobs:
       # TOUJOURS, même quand tout est vert : les captures se regardent.
       - name: Captures, rapport et journaux
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: captures-android
           path: ${{ runner.temp }}/android
@@ -671,7 +675,7 @@ jobs:
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.0.app/Contents/Developer
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       # Le projet est COMMITTÉ (`Overlearn.xcodeproj`) : la compilation prend
       # celui-là, comme un double-clic le ferait. Un fichier Swift ajouté sans
@@ -735,7 +739,7 @@ jobs:
       DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
       CHOIX: ${{ matrix.choix }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Compilation (simulateur iOS 26)
         working-directory: apps/ios
@@ -762,7 +766,7 @@ jobs:
       # MÊME EN CAS D'ÉCHEC : c'est là qu'on a le plus besoin de voir l'écran.
       - name: Journal et captures des écrans
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: captures-ios-${{ matrix.morceau }}
           path: ${{ runner.temp }}/captures
@@ -865,7 +869,7 @@ jobs:
           cat marqueur.txt
 
       - name: Marqueur « suite complète passée »
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: arbre-verifie-${{ needs.changes.outputs.arbre }}
           path: marqueur.txt
