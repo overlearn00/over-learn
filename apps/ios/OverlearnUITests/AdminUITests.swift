@@ -146,7 +146,9 @@ final class AdminUITests: AdminUITestCase {
         capture(app, "admin-exercices-publies")
     }
 
-    func testCreerUnExerciceDepuisLeTableauDeBord() {
+    // Créer un exercice se joue en DEUX parcours : en un seul, une machine lente
+    // de GitHub dépassait les 180 s accordées à un test.
+    func testCommencerUnExerciceDepuisLeTableauDeBord() {
         let app = openAdministration(role: "admin")
         waitFor(app, "ecran-tableau-de-bord")
         scrollAndTap(app, "commencer-exercises")
@@ -164,7 +166,13 @@ final class AdminUITests: AdminUITestCase {
         waitFor(app, "edition-exercise")
         XCTAssertEqual(waitFor(app, "champ-prompt").value as? String, "Que choisir")
         capture(app, "admin-exercice-repris")
+    }
 
+    func testCreerUnExercice() {
+        let app = openList("exercises", "liste-exercise")
+        scrollAndTap(app, "bouton-creer")
+        waitFor(app, "edition-exercise")
+        fill(app, "prompt", "Que choisir")
         fill(app, "choice_0", "Un")
         fill(app, "choice_1", "Deux")
         fill(app, "explanation", "Parce que")
