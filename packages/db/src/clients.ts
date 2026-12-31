@@ -79,7 +79,7 @@ export function createServerClient(cookies: CookieStore): SupabaseClient {
   });
 }
 
-/** Client anonyme sans session : sert à prouver qu'un visiteur ne voit que le contenu publié. */
+/** Client sans session ni cookie : il ne lit que ce qu'un visiteur peut lire, et ne garde rien. */
 export function createAnonClient(): SupabaseClient {
   const { url, key } = publicConfig();
   return createClient<Database>(url, key, { auth: { persistSession: false } });

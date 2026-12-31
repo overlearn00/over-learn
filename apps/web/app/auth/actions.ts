@@ -11,6 +11,7 @@ import {
   consumePasswordLink,
   engageChildLock,
   lockParentArea,
+  owesSecondFactor,
   releaseChildLock,
   requirePasswordLink,
   requireUnlockedParent,
@@ -107,13 +108,29 @@ export async function requestPasswordResetAction(formData: FormData): Promise<vo
 }
 
 /**
+ * Second facteur présenté avant de choisir un nouveau mot de passe. Même preuve
+ * de lien que l'écran suivant : la page et l'action se vérifient séparément.
+ */
+export async function verifySecondFactorAction(formData: FormData): Promise<void> {
+  const { client } = await requirePasswordLink();
+
+  const factorId = field(formData, 'factor_id');
+  const code = field(formData, 'code').replaceAll(/\s/gu, '');
+  if (!factorId || !/^\d{6}$/u.test(code)) redirect('/nouveau-mot-de-passe?e=admin.mfa.badCode');
+
+  const { error } = await client.auth.mfa.challengeAndVerify({ factorId, code });
+  redirect(error ? '/nouveau-mot-de-passe?e=admin.mfa.badCode' : '/nouveau-mot-de-passe');
+}
+
+/**
  * Mot de passe choisi après un lien reçu par courriel. La page a déjà demandé
  * la preuve de ce lien ; l'action la redemande, parce qu'elle s'appelle sans
  * passer par la page. La preuve ne sert qu'une fois : un mot de passe refusé
  * par GoTrue la laisse en place, un mot de passe accepté l'efface.
  */
 export async function updatePasswordAction(formData: FormData): Promise<void> {
-  const { client } = await requirePasswordLink();
+  const { client, state } = await requirePasswordLink();
+  if (owesSecondFactor(state)) redirect('/nouveau-mot-de-passe');
 
   const password = String(formData.get('password') ?? '');
   const confirmation = String(formData.get('password_confirmation') ?? '');

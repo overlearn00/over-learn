@@ -168,7 +168,8 @@ export async function requireParentWithPin(): Promise<ParentSession> {
  * Une session ouverte ne prouve pas qu'un adulte tient l'appareil : l'enfant
  * joue dans celle de son parent. Le lien, lui, prouve l'accès à la boîte du
  * compte. `/auth/callback` pose donc cette preuve quand GoTrue a accepté un
- * lien de réinitialisation ou d'invitation, et nulle part ailleurs ; la page ET
+ * lien de réinitialisation ou d'invitation — ou `/auth/confirmer`, quand il a
+ * fallu demander d'abord (ADR 0096) — et nulle part ailleurs ; la page ET
  * l'action la demandent, parce qu'une action serveur s'appelle sans passer par
  * la page.
  *
@@ -184,6 +185,22 @@ const PASSWORD_LINK_VALUE = 'password-link';
 
 export function sealPasswordLink(userId: string): string {
   return seal(PASSWORD_LINK_VALUE, userId, PASSWORD_LINK_SECONDS);
+}
+
+export async function grantPasswordLink(userId: string): Promise<void> {
+  const store = await cookies();
+  store.set(PASSWORD_LINK_COOKIE, sealPasswordLink(userId), cookieOptions(PASSWORD_LINK_SECONDS));
+}
+
+/**
+ * LE SECOND FACTEUR PASSE AVANT LE MOT DE PASSE (ADR 0096).
+ *
+ * Un compte qui a un second facteur ne change de mot de passe qu'après l'avoir
+ * présenté : GoTrue l'exige, et le lien reçu n'ouvre qu'une session `aal1`. La
+ * page demande donc le code d'abord, et l'action revérifie.
+ */
+export function owesSecondFactor(state: AccountState): boolean {
+  return state.has_mfa_factor && state.aal !== 'aal2';
 }
 
 export async function requirePasswordLink(): Promise<ParentSession> {

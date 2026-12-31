@@ -4,15 +4,19 @@ import { cookieSecret, isProduction } from '@/lib/env';
 /**
  * Cookies applicatifs SIGNÉS.
  *
- * Quatre cookies, et aucun ne contient de donnée personnelle :
+ * Cinq cookies. Les quatre premiers ne contiennent aucune donnée personnelle :
  *  - `ol_parent_unlocked` : le code parental vient d'être validé ;
  *  - `ol_child_lock` : un enfant a la main sur ce navigateur ;
  *  - `ol_password_link` : un lien reçu par courriel vient d'être vérifié ;
- *  - `ol_child` : l'identifiant du profil enfant qui joue.
+ *  - `ol_child` : l'identifiant du profil enfant qui joue ;
+ *  - `ol_pending_link` : le compte qu'un lien propose d'ouvrir, en attente d'un
+ *    oui (`lib/pending-link.ts`). Il porte l'adresse à afficher et de quoi ouvrir
+ *    la session, comme le cookie de session lui-même : jamais plus de dix
+ *    minutes, et jamais hors de `/auth`.
  *
  * Pourquoi signer. Les trois premiers sont des décisions d'autorisation portées
  * par le navigateur : sans signature, il suffirait de les écrire à la main pour
- * entrer dans l'espace parent. Le dernier porte un identifiant : sans signature, on pourrait écrire
+ * entrer dans l'espace parent. `ol_child` porte un identifiant : sans signature, on pourrait écrire
  * celui d'un enfant d'une autre famille. La RLS refuserait de le lire — c'est
  * elle la vraie barrière — mais mieux vaut que la valeur soit déjà invalide.
  *
@@ -74,6 +78,7 @@ export {
   LOCALE_COOKIE,
   PARENT_UNLOCK_COOKIE,
   PASSWORD_LINK_COOKIE,
+  PENDING_LINK_COOKIE,
 } from '@/lib/cookie-names';
 
 /**
@@ -89,6 +94,9 @@ export const PARENT_UNLOCK_SECONDS = 30 * 60;
  * l'appareil. Au-delà, on redemande un lien.
  */
 export const PASSWORD_LINK_SECONDS = 15 * 60;
+
+/** Dix minutes pour répondre à « ouvrir ce compte ? ». Ensuite, un nouveau lien. */
+export const PENDING_LINK_SECONDS = 10 * 60;
 
 /** Un mois : le choix « qui joue ? » n'a pas à être refait chaque jour. */
 export const ACTIVE_CHILD_SECONDS = 30 * 24 * 60 * 60;
