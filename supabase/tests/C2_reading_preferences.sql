@@ -446,8 +446,8 @@ select ok(
             pg_catalog.has_column_privilege(
               'authenticated', 'public.children', c, 'UPDATE'
             ))
-     from unnest(array['first_name', 'level_code', 'avatar']) as c),
-  'authenticated garde l''UPDATE sur les trois colonnes qu''un parent modifie'
+     from unnest(array['first_name', 'level_code']) as c),
+  'authenticated garde l''UPDATE sur les deux colonnes qu''un parent modifie'
 );
 
 select ok(

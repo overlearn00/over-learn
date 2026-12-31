@@ -148,11 +148,10 @@ select throws_ok(
   'Un tuteur n''ajoute pas de niveau'
 );
 
-delete from public.school_levels where code = 'tle';
-
-select is(
-  (select count(*)::int from public.school_levels where code = 'tle'),
-  1,
+select throws_ok(
+  $$delete from public.school_levels where code = 'tle'$$,
+  '42501',
+  null,
   'Un tuteur n''efface aucun niveau'
 );
 

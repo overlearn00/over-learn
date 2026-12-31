@@ -14,7 +14,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(44);
+select plan(45);
 
 -- ------------------------------------------------------------- fixtures
 insert into auth.users (
@@ -251,17 +251,29 @@ select is(
 );
 
 -- ======================================================================
--- 4. UN TEXTE D'INTERFACE SE SUPPRIME VRAIMENT
+-- 4. UN TEXTE D'INTERFACE SE SUPPRIME VRAIMENT, PAR UNE MIGRATION
 -- ======================================================================
 -- Avant la phase F, ce DELETE répondait « DELETE 0 » sans rien supprimer et
 -- sans rien dire : `ui_strings_role_guard` rendait NEW sur un DELETE, donc
 -- NULL, et un trigger BEFORE qui rend NULL annule l'opération.
+--
+-- Aucun écran ne supprime un texte, et un éditeur n'en a plus le droit (ADR 0096) :
+-- ce sont les migrations qui retirent une clé.
+select throws_ok(
+  $$delete from public.ui_strings where key = 'b5.ok' and lang = 'fr'$$,
+  '42501',
+  null,
+  'Un éditeur ne supprime pas un texte d''interface'
+);
+
+reset role;
 delete from public.ui_strings where key = 'b5.ok' and lang = 'fr';
+set local role authenticated;
 
 select is(
   (select count(*)::int from public.ui_strings where key = 'b5.ok'),
   0,
-  'Un éditeur supprime un texte d''interface, et la ligne disparaît vraiment'
+  'Une migration le supprime, et la ligne disparaît vraiment'
 );
 
 -- ======================================================================
