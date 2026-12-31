@@ -16,7 +16,10 @@ Demande : `docs/brief-audit-complet.md`. Plan en neuf lots :
 d'Ibrahima. Les constats de sécurité ouverts ne s'écrivent pas ici : le dépôt
 est public.
 
-- [ ] **Lot 1 — sécurité et RGPD** (lancé le 2026-12-31).
+- [ ] **Lot 1 — sécurité et RGPD** : audit rendu le 2026-12-31, corrections en
+      trois PR. La première (ADR 0095) porte la preuve d'adulte sur le site, la
+      déconnexion sans réseau dans les applications, les en-têtes et les actions
+      de CI épinglées.
 - [ ] Point d'arrêt avec Ibrahima, puis lots 2 à 9.
 
 ### 2026-12-26 — l'administration native, avant Google Play
