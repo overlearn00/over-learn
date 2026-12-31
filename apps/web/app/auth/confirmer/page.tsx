@@ -63,6 +63,9 @@ export default async function ConfirmLinkPage({
           <h1>{t('auth.link.cancelled.title')}</h1>
           <FormStatus successKey={ok} t={t} />
           <nav className="ol-row">
+            <Link className="ol-button" href="/mot-de-passe-oublie">
+              {t('auth.link.again')}
+            </Link>
             <Link href="/">{t('app.name')}</Link>
           </nav>
         </>

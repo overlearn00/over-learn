@@ -10,7 +10,13 @@ import {
   PENDING_LINK_COOKIE,
   seal,
 } from '@/lib/signed-cookie';
-import { CONFIRM_LINK_PATH, pendingLinkCookieOptions, sealPendingLink } from '@/lib/pending-link';
+import {
+  CONFIRM_LINK_PATH,
+  linkFingerprint,
+  pendingLinkCookieOptions,
+  readPendingLink,
+  sealPendingLink,
+} from '@/lib/pending-link';
 import { sealPasswordLink } from '@/lib/session';
 
 /**
@@ -98,6 +104,13 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   // RÉELLE de la requête, celle vers laquelle on va rediriger.
   const next = resolveInternalPath(url.searchParams.get('next'), origin, '/apres-connexion');
 
+  // Un lien ne se vérifie qu'une fois. Rouvert pendant que l'écran attend encore
+  // la réponse, il ramène donc à cet écran, et non à une erreur.
+  const source = linkFingerprint(code ?? tokenHash ?? '');
+  if ((await readPendingLink())?.source === source) {
+    return NextResponse.redirect(new URL(CONFIRM_LINK_PATH, origin));
+  }
+
   // Deux clients, deux boîtes à cookies. Lire la session ouverte peut la
   // renouveler, et ce renouvellement doit partir dans TOUS les cas : perdu, il
   // déconnecterait la personne qui refuse. Ce que le lien écrit, lui, ne part
@@ -156,6 +169,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     response.cookies.set(
       PENDING_LINK_COOKIE,
       sealPendingLink({
+        source,
         userId: user.id,
         email: user.email ?? '',
         refreshToken: session.refresh_token,

@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { cookies } from 'next/headers';
 import {
   cookieOptions,
@@ -34,12 +34,18 @@ export interface PendingLink {
    * autre onglet.
    */
   ref: string;
+  /** Empreinte du lien suivi, jamais le lien : elle reconnaît sa réouverture. */
+  source: string;
   userId: string;
   email: string;
   refreshToken: string;
   /** Le lien donne-t-il le droit de choisir un mot de passe ? Décidé par GoTrue. */
   opensPassword: boolean;
   next: string;
+}
+
+export function linkFingerprint(token: string): string {
+  return createHash('sha256').update(token).digest('base64url');
 }
 
 /** Le cookie ne part que vers les écrans qui s'en servent. */
