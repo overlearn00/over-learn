@@ -7,3 +7,7 @@ Opus 5.6 est sorti. Je veux bien l'utiliser pour refaire une audite complète de
 > Réponse à la proposition de méthode (`docs/plan-audit-complet.md`), le même jour :
 
 Plan puis lot sécurité
+
+> Réponse au rapport du lot 1, le même jour :
+
+il faut tout fixer
