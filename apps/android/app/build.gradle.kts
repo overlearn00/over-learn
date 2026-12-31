@@ -111,6 +111,12 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    testOptions {
+        // Le journal de supabase-kt passe par `android.util.Log`, qui n'existe
+        // pas hors d'un appareil : ses appels ne font rien au lieu de lever.
+        unitTests.isReturnDefaultValues = true
+    }
+
     buildFeatures {
         compose = true
         buildConfig = true
@@ -194,6 +200,12 @@ dependencies {
     // Tests instrumentés : JUnit 4, parce que le lanceur d'AndroidX en est un
     // (ADR 0073). `:core` est en JUnit 5, et ce n'est pas une incohérence :
     // deux modules, deux outils, chacun le meilleur de son côté.
+    // Tests sur la machine, sans appareil. JUnit 4 : c'est ce que le greffon
+    // d'Android câble ; `:core`, module Kotlin pur, reste en JUnit 5.
+    testImplementation(libs.junit4)
+    testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.ktor.client.mock)
+
     androidTestImplementation(libs.androidx.test.junit)
     // Le modèle de vue travaille sur `viewModelScope` : sans répartiteur de
     // test, un test ne saurait pas quand l'écriture et la relecture sont

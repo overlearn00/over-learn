@@ -543,6 +543,10 @@ jobs:
         working-directory: apps/android
         run: ./gradlew :core:test --no-daemon --console=plain
 
+      - name: Tests unitaires de :app (sans appareil)
+        working-directory: apps/android
+        run: ./gradlew :app:testDebugUnitTest --no-daemon --console=plain
+
       - name: Assemblage de l'application (debug)
         working-directory: apps/android
         # Ni URL ni clé : le build doit réussir SANS environnement, et

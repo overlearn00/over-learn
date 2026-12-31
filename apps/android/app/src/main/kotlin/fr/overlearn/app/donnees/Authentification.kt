@@ -7,7 +7,9 @@ import io.github.jan.supabase.auth.providers.builtin.Email
 import io.github.jan.supabase.auth.status.SessionStatus
 import io.github.jan.supabase.exceptions.RestException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.withContext
 
 /**
  * LA CONNEXION ET LA DÉCONNEXION — et la traduction des refus en CLÉS.
@@ -115,15 +117,33 @@ public class Authentification(private val client: SupabaseClient) {
         ErrorKeys.AUTH_GENERIC
     }
 
+    /**
+     * SE DÉCONNECTER : L'APPAREIL OUBLIE LA SESSION, QUOI QUE RÉPONDE LE SERVEUR.
+     *
+     * `signOut` de `supabase-kt` 3.9 prévient d'abord le serveur, et n'efface la
+     * session locale que s'il a RÉPONDU : sans réseau, l'exception sort avant.
+     * L'effacement est donc fait ici, dans un `finally`, une seconde fois sans
+     * effet quand la bibliothèque l'a déjà fait.
+     *
+     * L'ANNULATION COMPTE AUSSI. Le parent touche « Se déconnecter » puis quitte
+     * l'application pendant que l'appel attend : le `ViewModel` est détruit et
+     * la coroutine annulée, mais la demande, elle, reste valable. L'annulation
+     * est toujours relancée (ADR 0069) ; `NonCancellable` laisse seulement finir
+     * l'effacement, qui est local et bref.
+     *
+     * Ce que le serveur n'a pas appris : le jeton de rafraîchissement qu'il
+     * connaît encore n'existe plus nulle part sur cet appareil.
+     */
     public suspend fun deconnecter() {
         try {
             client.auth.signOut()
         } catch (annulation: CancellationException) {
             throw annulation
-        } catch (echec: Exception) {
-            // Le serveur peut refuser (réseau coupé, jeton déjà périmé) : la
-            // session locale a quand même été effacée par la bibliothèque, et
-            // c'est ce qui compte pour le parent qui a demandé à sortir.
+        } catch (_: Exception) {
+            // Réseau coupé, ou refus du serveur : rien à dire au parent. Il a
+            // demandé à sortir, et le `finally` le fait sortir.
+        } finally {
+            withContext(NonCancellable) { client.auth.clearSession() }
         }
     }
 
