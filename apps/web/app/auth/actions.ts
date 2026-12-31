@@ -1,6 +1,7 @@
 'use server';
 
 import { redirect } from 'next/navigation';
+import type { SupabaseClient } from '@over-learn/db';
 import { appUrl } from '@/lib/env';
 import { authErrorKey } from '@/lib/errors';
 import { refused, type FormState } from '@/lib/form-state';
@@ -113,13 +114,26 @@ export async function requestPasswordResetAction(formData: FormData): Promise<vo
  */
 export async function verifySecondFactorAction(formData: FormData): Promise<void> {
   const { client } = await requirePasswordLink();
+  await presentSecondFactor(client, formData, '/nouveau-mot-de-passe');
+}
 
+/** Le même geste depuis les réglages, derrière le code parental. */
+export async function verifySettingsSecondFactorAction(formData: FormData): Promise<void> {
+  const { client } = await requireUnlockedParent('/espace-parent/reglages');
+  await presentSecondFactor(client, formData, '/espace-parent/reglages');
+}
+
+async function presentSecondFactor(
+  client: SupabaseClient,
+  formData: FormData,
+  screen: string,
+): Promise<never> {
   const factorId = field(formData, 'factor_id');
   const code = field(formData, 'code').replaceAll(/\s/gu, '');
-  if (!factorId || !/^\d{6}$/u.test(code)) redirect('/nouveau-mot-de-passe?e=admin.mfa.badCode');
+  if (!factorId || !/^\d{6}$/u.test(code)) redirect(`${screen}?e=admin.mfa.badCode`);
 
   const { error } = await client.auth.mfa.challengeAndVerify({ factorId, code });
-  redirect(error ? '/nouveau-mot-de-passe?e=admin.mfa.badCode' : '/nouveau-mot-de-passe');
+  redirect(error ? `${screen}?e=admin.mfa.badCode` : screen);
 }
 
 /**
@@ -158,7 +172,8 @@ export async function updatePasswordAction(formData: FormData): Promise<void> {
  * sur la personne qui est devant l'écran.
  */
 export async function changePasswordAction(formData: FormData): Promise<void> {
-  const { client } = await requireUnlockedParent('/espace-parent/reglages');
+  const { client, state } = await requireUnlockedParent('/espace-parent/reglages');
+  if (owesSecondFactor(state)) redirect('/espace-parent/reglages');
 
   const password = String(formData.get('password') ?? '');
   const confirmation = String(formData.get('password_confirmation') ?? '');

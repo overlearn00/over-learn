@@ -5,8 +5,8 @@ import { Field, SelectField, Submit } from '@/components/ui';
 /**
  * PRÉSENTER UN SECOND FACTEUR DÉJÀ INSCRIT.
  *
- * Deux écrans le demandent : l'administration, et le choix d'un nouveau mot de
- * passe après un lien reçu.
+ * Trois écrans le demandent : l'administration, le choix d'un nouveau mot de
+ * passe après un lien reçu, et le changement de mot de passe des réglages.
  *
  * UN SEUL formulaire, même avec deux clés : deux champs portant la même
  * étiquette seraient deux « Code à six chiffres » dans la page, ce qu'un
@@ -18,12 +18,15 @@ export function SecondFactorForm({
   factors,
   t,
   variant = 'primary',
+  autoFocus = true,
 }: {
   action: (formData: FormData) => Promise<void>;
   /** Les facteurs VÉRIFIÉS du compte. */
   factors: readonly Factor[];
   t: Translator;
   variant?: 'primary' | 'accent';
+  /** Faux quand le code n'est pas le premier geste de l'écran. */
+  autoFocus?: boolean;
 }) {
   return (
     <form action={action} className="ol-stack ol-stack--tight">
@@ -42,7 +45,7 @@ export function SecondFactorForm({
       )}
       <Field
         autoComplete="one-time-code"
-        autoFocus
+        autoFocus={autoFocus}
         inputMode="numeric"
         label={t('admin.mfa.code')}
         maxLength={6}

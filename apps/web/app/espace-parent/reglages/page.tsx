@@ -3,10 +3,11 @@ import { ParentShell } from '@/components/parent-shell';
 import { Card, Checkbox, Field, FormStatus, SelectField, Submit } from '@/components/ui';
 import { createServerTranslator, resolveLocale } from '@over-learn/i18n';
 import { getActiveLanguages, getPage } from '@/lib/i18n';
-import { requireUnlockedParent } from '@/lib/session';
+import { owesSecondFactor, requireUnlockedParent } from '@/lib/session';
 import { setThemeAction } from '@/app/actions';
 import { readThemeCookie } from '@/lib/theme-cookie';
-import { changePasswordAction } from '@/app/auth/actions';
+import { changePasswordAction, verifySettingsSecondFactorAction } from '@/app/auth/actions';
+import { SecondFactorForm } from '@/components/second-factor-form';
 import {
   deleteAccountAction,
   signOutForFreshLoginAction,
@@ -120,24 +121,36 @@ export default async function SettingsPage({
 
       <Card>
         <h2>{t('settings.password.title')}</h2>
-        <form action={changePasswordAction} className="ol-stack ol-stack--tight">
-          <Field
-            autoComplete="new-password"
-            hint={t('common.passwordHint')}
-            label={t('common.password')}
-            minLength={10}
-            name="password"
-            type="password"
-          />
-          <Field
-            autoComplete="new-password"
-            label={t('auth.reset.update.confirm')}
-            minLength={10}
-            name="password_confirmation"
-            type="password"
-          />
-          <Submit label={t('settings.password.submit')} />
-        </form>
+        {owesSecondFactor(state) ? (
+          <>
+            <p className="ol-prose">{t('auth.reset.mfa.body')}</p>
+            <SecondFactorForm
+              action={verifySettingsSecondFactorAction}
+              autoFocus={false}
+              factors={(await client.auth.mfa.listFactors()).data?.totp ?? []}
+              t={t}
+            />
+          </>
+        ) : (
+          <form action={changePasswordAction} className="ol-stack ol-stack--tight">
+            <Field
+              autoComplete="new-password"
+              hint={t('common.passwordHint')}
+              label={t('common.password')}
+              minLength={10}
+              name="password"
+              type="password"
+            />
+            <Field
+              autoComplete="new-password"
+              label={t('auth.reset.update.confirm')}
+              minLength={10}
+              name="password_confirmation"
+              type="password"
+            />
+            <Submit label={t('settings.password.submit')} />
+          </form>
+        )}
       </Card>
 
       <Card>
