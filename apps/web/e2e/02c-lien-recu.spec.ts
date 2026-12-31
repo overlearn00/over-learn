@@ -101,7 +101,11 @@ test('un lien vers un autre compte demande avant, et annuler ne change rien', as
   expect(await page.content()).not.toContain(pending.value);
 
   await page.getByRole('button', { name: 'Annuler' }).click();
-  await expect(page.getByText("Le lien n'a pas été utilisé.")).toBeVisible();
+  await expect(page.getByText('Ce lien ne peut plus servir')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Recevoir un nouveau lien' })).toHaveAttribute(
+    'href',
+    '/mot-de-passe-oublie',
+  );
   expect(await sessionCookies(page)).toEqual(before);
   await expectOpenAccount(page, 'Keita');
 
@@ -155,6 +159,23 @@ test('sur un autre appareil, le lien montre le compte puis fait son travail', as
   await choosePassword(page);
   await expect(page).toHaveURL(/\/bienvenue/);
   await parentClient(email, NEW_PASSWORD);
+});
+
+test("rouvrir le même lien ramène à l'écran qui attend, puis il ne sert plus", async ({ page }) => {
+  const { email, link } = await accountWithLink('lien-rouvert');
+
+  await page.goto(link);
+  await expect(page.getByText(email)).toBeVisible();
+  await page.goto(link);
+  await expect(page).toHaveURL(CONFIRM);
+  await expect(page.getByText(email)).toBeVisible();
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await expect(page.getByRole('heading', { name: 'Nouveau mot de passe' })).toBeVisible();
+
+  // La réponse donnée, le lien est bien fini.
+  await page.context().clearCookies();
+  await page.goto(link);
+  await expect(page.getByText("Ce lien n'est plus valable.")).toBeVisible();
 });
 
 test("l'accord vaut pour l'adresse affichée, pas pour un second lien", async ({
@@ -242,6 +263,35 @@ test("un membre de l'équipe présente son second facteur avant de choisir un mo
   await submitCode(page, secret, 'Vérifier', /\/nouveau-mot-de-passe$/);
   await choosePassword(page);
   await expect(page).toHaveURL(/\/(admin|bienvenue)/);
+  await parentClient(email, NEW_PASSWORD);
+  await expect(parentClient(email, STRONG_PASSWORD)).rejects.toThrow();
+});
+
+test('dans les réglages, le second facteur passe aussi avant le nouveau mot de passe', async ({
+  page,
+}) => {
+  const email = await family(page, 'reglages-equipe', 'Keita');
+  await grantStaffRole(email, 'editor');
+  const secret = await enrollSecondFactor(page);
+
+  // Une connexion neuve, au mot de passe seul : le facteur reste à présenter.
+  await page.context().clearCookies();
+  await page.goto('/connexion');
+  await page.getByLabel('Adresse électronique').fill(email);
+  await page.getByLabel('Mot de passe', { exact: true }).fill(STRONG_PASSWORD);
+  await page.getByRole('button', { name: 'Se connecter' }).click();
+  await page.waitForURL((url) => url.pathname !== '/connexion');
+
+  await page.goto('/espace-parent/reglages');
+  await expect(page.getByText('Votre compte est protégé par un second facteur.')).toBeVisible();
+  await expect(page.getByLabel('Confirmer le mot de passe')).toHaveCount(0);
+  await submitCode(page, secret, 'Vérifier', /\/espace-parent\/reglages$/);
+  await expect(page.getByLabel('Confirmer le mot de passe')).toBeVisible();
+
+  await page.getByLabel('Mot de passe', { exact: true }).fill(NEW_PASSWORD);
+  await page.getByLabel('Confirmer le mot de passe').fill(NEW_PASSWORD);
+  await page.getByRole('button', { name: 'Changer le mot de passe' }).click();
+  await expect(page.getByRole('status')).toBeVisible();
   await parentClient(email, NEW_PASSWORD);
   await expect(parentClient(email, STRONG_PASSWORD)).rejects.toThrow();
 });
