@@ -71,6 +71,7 @@ export default async function SettingsPage({
             autoComplete="name"
             defaultValue={state.display_name ?? ''}
             label={t('common.displayName')}
+            maxLength={100}
             name="display_name"
             required={false}
           />
