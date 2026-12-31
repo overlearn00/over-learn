@@ -9,6 +9,16 @@ simulation · 5 = iOS · 7 = Android. Détail : `docs/brief-phase-1.md`.
 
 ## En cours
 
+### 2026-12-31 — audit complet, avant Google Play
+
+Demande : `docs/brief-audit-complet.md`. Plan en neuf lots :
+`docs/plan-audit-complet.md`. Audit d'abord, corrections après accord
+d'Ibrahima. Les constats de sécurité ouverts ne s'écrivent pas ici : le dépôt
+est public.
+
+- [ ] **Lot 1 — sécurité et RGPD** (lancé le 2026-12-31).
+- [ ] Point d'arrêt avec Ibrahima, puis lots 2 à 9.
+
 ### 2026-12-26 — l'administration native, avant Google Play
 
 Demande d'Ibrahima : « Je veux que le panel admin soit 100% parité entre web et
