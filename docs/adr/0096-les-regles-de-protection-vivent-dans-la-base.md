@@ -15,13 +15,29 @@ qui tente chaque accès interdit et rejoue chaque usage légitime.
 
 ## Décision
 
-### 1. Un contenu se supprime par `delete_content`, et par rien d'autre
+### 1. Un contenu ne se supprime pas à la main, et sa clé ne change jamais
 
-La fonction refuse un contenu sur lequel un enfant a travaillé, et inscrit le geste au
+`delete_content` refuse un contenu sur lequel un enfant a travaillé, et inscrit le geste au
 journal. Le droit de suppression directe disparaît donc des dix tables de contenu et de
-référentiel, et leurs politiques ne couvrent plus que lire, ajouter et modifier. Ce que
-`delete_content` ne sait pas supprimer s'archive. Les images (`media`) gardent leur
-règle : les écrans d'administration s'en servent, et leur suppression est déjà bornée.
+référentiel, et leurs politiques ne couvrent plus que lire, ajouter et modifier.
+
+`delete_content` connaît cinq types : exercice, texte, leçon, question fréquente, formule.
+Le reste ne se supprime pas : badges, thèmes et pièces d'avatar s'archivent ; matières,
+niveaux et langues se désactivent ; un texte d'interface se corrige. Les images (`media`)
+gardent leur règle : les écrans d'administration s'en servent, et leur suppression est
+déjà bornée. Les textes et leçons qui montraient l'image la perdent, sans disparaître.
+
+**La clé d'une ligne est fixée à sa création** (`OL074`), pour tous les rôles, sur ces dix
+tables et sur les questions fréquentes, les formules, les images et les textes légaux.
+Plusieurs clés étrangères suivent un renommage en cascade, et d'autres données désignent
+une ligne par sa clé sans que la base le sache. Un déclencheur plutôt qu'un retrait de
+droit : les applications enregistrent un texte en renvoyant sa clé inchangée, ce qui
+demande le droit de l'écrire. Un renommage nécessaire passe par une migration, qui suspend
+le déclencheur en le disant.
+
+**Le mot qui confirme la suppression d'un compte** reste modifiable, mais doit pouvoir être
+recopié : de 3 à 40 lettres ou chiffres (`OL075`). `delete_account` refuse un mot plus
+court ; mal choisi, il fermerait la suppression à tous les parents.
 
 Même tri pour l'équipe, les réglages et les décalages d'horloge : la lecture reste, et
 la modification d'un réglage aussi ; le reste passe par les fonctions existantes.
@@ -87,7 +103,9 @@ le navigateur qui l'a demandé — et aucun autre compte n'est ouvert.
 
 Sinon `/auth/confirmer` montre l'adresse du compte, et prévient si un autre sera fermé.
 **Rien n'est posé ni remplacé avant « Continuer »** ; « Annuler » laisse l'appareil
-comme il était et ferme la session que le lien avait ouverte.
+comme il était et ferme la session que le lien avait ouverte. Le lien, lui, a servi dès son
+ouverture : l'écran le dit et propose d'en recevoir un nouveau. Rouvert pendant que la
+question attend, le même lien ramène à la question.
 
 Entre les deux, ce que le lien ouvre attend dans `ol_pending_link` : signé, invisible aux
 scripts, envoyé aux seules adresses sous `/auth`, dix minutes. Ni l'adresse ni la page ne
@@ -102,7 +120,8 @@ demande pas.
 
 Le serveur d'authentification refuse le changement de mot de passe d'un compte qui a un
 second facteur tant que celui-ci n'est pas présenté. `/nouveau-mot-de-passe` demande donc
-le code d'abord, puis le mot de passe. L'action revérifie.
+le code d'abord, puis le mot de passe. L'action revérifie. Les réglages de l'espace parent
+suivent la même règle.
 
 ## Conséquences
 
