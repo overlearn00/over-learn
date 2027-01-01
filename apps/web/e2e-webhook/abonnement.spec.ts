@@ -5,6 +5,7 @@ import {
   addFirstChild,
   adminClient,
   createPin,
+  enterChildMode,
   parentClient,
   signIn,
   STRONG_PASSWORD,
@@ -25,21 +26,87 @@ const PIN = '4826';
 const CHOOSE = { name: 'Choisir cette formule' };
 const CANCEL = 'Résilier votre contrat';
 
+/** Une préparation qui échoue arrête le test ici, pas une minute plus loin. */
+async function sure(write: PromiseLike<{ error: unknown }>): Promise<void> {
+  expect((await write).error).toBeNull();
+}
+
 test.beforeEach(async () => {
   // Les prix concordent : la formule en base décide, comme après une synchronisation.
-  const { data } = await adminClient()
+  const { data, error } = await adminClient()
     .from('plans')
     .select('amount_cents, currency, billing_interval, stripe_lookup_key')
     .eq('code', 'famille-mensuel')
     .single();
+  if (error) throw error;
   await fakeStripe.reset({
-    amount: data?.amount_cents,
-    currency: String(data?.currency).toLowerCase(),
-    interval: data?.billing_interval,
-    lookupKey: data?.stripe_lookup_key,
+    amount: data.amount_cents,
+    currency: String(data.currency).toLowerCase(),
+    interval: data.billing_interval,
+    lookupKey: data.stripe_lookup_key,
   });
-  await adminClient().from('stripe_cancellations').delete().neq('stripe_reference', '');
-  await adminClient().from('billing_alerts').delete().eq('kind', 'refund_due');
+  await sure(adminClient().from('stripe_cancellations').delete().neq('stripe_reference', ''));
+  await sure(adminClient().from('billing_alerts').delete().eq('kind', 'refund_due'));
+});
+
+/**
+ * LE CONTENU DE CES TESTS, créé puis retiré ici. Ils tournent après les autres parcours, sur
+ * la même base, et l'un d'eux supprime le contenu de démonstration : rien n'est supposé déjà
+ * publié.
+ */
+const QUESTION = 'Quelle phrase dit la même chose, pour les tests du paiement ?';
+const made: { table: 'texts' | 'exercises'; id: string }[] = [];
+
+async function publish(table: 'texts' | 'exercises', fields: Record<string, unknown>) {
+  const { data, error } = await adminClient()
+    .from(table)
+    .insert({ subject_code: 'francais', level_code: 'ce2', status: 'published', ...fields })
+    .select('id')
+    .single();
+  if (error) throw error;
+  made.push({ table, id: data.id });
+}
+
+/** Une question de français de CE2, la première de toute série d'Awa. */
+const publishExercise = () =>
+  publish('exercises', {
+    type: 'reformulation',
+    created_at: '2000-01-01T00:00:00Z',
+    correct_choice_id: 'a',
+    content: {
+      fr: {
+        prompt: QUESTION,
+        choices: [
+          { id: 'a', label: 'La bonne' },
+          { id: 'b', label: 'La mauvaise' },
+        ],
+        explanation: 'Parce que les deux phrases ont le même sens.',
+      },
+    },
+  });
+
+async function publishText(): Promise<string> {
+  const slug = `paiement-${Date.now()}`;
+  const theme = await adminClient()
+    .from('themes')
+    .upsert({ slug: 'paiement', label: { fr: 'Paiement' }, status: 'published' });
+  if (theme.error) throw theme.error;
+  await publish('texts', {
+    slug,
+    theme_slug: 'paiement',
+    title: { fr: 'Un texte pour les tests du paiement' },
+    body: { fr: 'Un corps de texte.' },
+  });
+  return slug;
+}
+
+test.afterEach(async () => {
+  for (const { table, id } of made.splice(0)) {
+    const { error } = await adminClient().from(table).delete().eq('id', id);
+    expect(error).toBeNull();
+  }
+  const { error } = await adminClient().from('themes').delete().eq('slug', 'paiement');
+  expect(error).toBeNull();
 });
 
 interface Family {
@@ -224,14 +291,14 @@ test('deux clics simultanés ouvrent un seul paiement', async ({ page, context }
 
 test('aucun essai Stripe ne s’ajoute, même si une formule en porte un', async ({ page }) => {
   const plans = adminClient().from('plans');
-  await plans.update({ trial_days: 14 }).eq('code', 'famille-mensuel');
+  await sure(plans.update({ trial_days: 14 }).eq('code', 'famille-mensuel'));
   try {
     await family(page);
     await choose(page);
     const [session] = await openSessions();
     expect(session?.request.subscription_data).not.toHaveProperty('trial_period_days');
   } finally {
-    await adminClient().from('plans').update({ trial_days: 0 }).eq('code', 'famille-mensuel');
+    await sure(adminClient().from('plans').update({ trial_days: 0 }).eq('code', 'famille-mensuel'));
   }
 });
 
@@ -378,17 +445,28 @@ test('une résiliation dont la réponse se perd est relue chez Stripe', async ({
 test('si Stripe ne peut pas être relu, l’écran ne prétend pas que rien n’a changé', async ({
   page,
 }) => {
-  await subscriber(page);
+  const { parent } = await subscriber(page);
   await fakeStripe.set({ unclear: 'then-down' });
   await page.locator('summary', { hasText: CANCEL }).click();
   await page.getByRole('button', { name: CANCEL }).click();
 
   await expect(page.getByText("Nous n'avons pas pu confirmer")).toBeVisible();
   await expect(page.getByText("Rien n'a été")).toHaveCount(0);
+  // Un autre message d'abord : celui qu'on attend ne peut alors venir que de ce clic.
+  await page.goto(`${PAGE}?e=billing.check.wait`);
+  await expect(page.getByText("Nous n'avons pas pu confirmer")).toHaveCount(0);
+  expect(await checkAskedAt(parent.id)).toBeNull();
   await page.getByRole('button', { name: 'Vérifier' }).click();
   await expect(page.getByText("Nous n'avons pas pu confirmer")).toBeVisible();
+  expect(await checkAskedAt(parent.id)).not.toBeNull();
 
+  // Aussitôt après : on attend une minute, et le bouton reste là.
   await fakeStripe.set({ down: false });
+  await page.getByRole('button', { name: 'Vérifier' }).click();
+  await expect(page.getByText("Une vérification vient d'être faite")).toBeVisible();
+  await expect(page.getByText('Abonnement résilié')).toHaveCount(0);
+
+  await minutePassed(parent.id);
   await page.getByRole('button', { name: 'Vérifier' }).click();
   await expect(page.getByText("Nous n'avons pas pu confirmer")).toHaveCount(0);
   await expect(page.getByText('Abonnement résilié')).toBeVisible();
@@ -460,10 +538,12 @@ test('supprimé depuis une application : la tâche planifiée résilie, et repre
   expect(await waiting()).toHaveLength(2);
 
   await fakeStripe.set({ down: false });
-  await adminClient()
-    .from('stripe_cancellations')
-    .update({ next_attempt_at: new Date(0).toISOString() })
-    .neq('stripe_reference', '');
+  await sure(
+    adminClient()
+      .from('stripe_cancellations')
+      .update({ next_attempt_at: new Date(0).toISOString() })
+      .neq('stripe_reference', ''),
+  );
   expect((await run(CRON_SECRET)).status()).toBe(200);
   expect(await live()).toHaveLength(0);
   expect(await waiting()).toHaveLength(0);
@@ -472,7 +552,7 @@ test('supprimé depuis une application : la tâche planifiée résilie, et repre
 test('un paiement ouvert avant la suppression ne peut plus aboutir', async ({ page, request }) => {
   const parent = await family(page);
   await choose(page);
-  await adminClient().auth.admin.deleteUser(parent.id);
+  await sure(adminClient().auth.admin.deleteUser(parent.id));
 
   await request.get('/api/stripe/rattrapage', {
     headers: { authorization: `Bearer ${CRON_SECRET}` },
@@ -483,7 +563,7 @@ test('un paiement ouvert avant la suppression ne peut plus aboutir', async ({ pa
 test('payé après la suppression : arrêté, et signalé à rembourser', async ({ page, request }) => {
   const parent = await family(page);
   const session = await choose(page);
-  await adminClient().auth.admin.deleteUser(parent.id);
+  await sure(adminClient().auth.admin.deleteUser(parent.id));
   const { subscription } = await fakeStripe.pay(session);
 
   expect(
@@ -505,7 +585,7 @@ test('payé après la suppression, et vu d’abord par la tâche planifiée : m�
 }) => {
   const parent = await family(page);
   const session = await choose(page);
-  await adminClient().auth.admin.deleteUser(parent.id);
+  await sure(adminClient().auth.admin.deleteUser(parent.id));
   const { subscription } = await fakeStripe.pay(session);
 
   expect((await rattrapage(request)).status()).toBe(200);
@@ -516,7 +596,7 @@ test('payé après la suppression, et vu d’abord par la tâche planifiée : m�
 test('un abonné qui supprime son compte n’est pas à rembourser', async ({ page, request }) => {
   const { parent, subscription } = await subscriber(page);
   await fakeStripe.age(3600);
-  await adminClient().auth.admin.deleteUser(parent.id);
+  await sure(adminClient().auth.admin.deleteUser(parent.id));
   expect((await rattrapage(request)).status()).toBe(200);
   expect(await statusOf(subscription.id)).toBe('canceled');
   expect(await refundsDue()).toEqual([]);
@@ -528,7 +608,7 @@ test('renouvelé entre la suppression et l’arrêt : ce prélèvement est à re
 }) => {
   const { parent, subscription } = await subscriber(page);
   await fakeStripe.age(30 * 86_400);
-  await adminClient().auth.admin.deleteUser(parent.id);
+  await sure(adminClient().auth.admin.deleteUser(parent.id));
   const invoice = await fakeStripe.renew(subscription.id, true);
 
   expect((await rattrapage(request)).status()).toBe(200);
@@ -536,10 +616,12 @@ test('renouvelé entre la suppression et l’arrêt : ce prélèvement est à re
   expect(await refundsDue()).toEqual([invoice.id]);
 
   // Traitée, puis rejouée par Stripe : elle ne revient pas.
-  await adminClient()
-    .from('billing_alerts')
-    .update({ resolved_at: new Date().toISOString() })
-    .eq('stripe_reference', invoice.id as string);
+  await sure(
+    adminClient()
+      .from('billing_alerts')
+      .update({ resolved_at: new Date().toISOString() })
+      .eq('stripe_reference', invoice.id as string),
+  );
   expect(await changed(request, subscription.id)).toBe(200);
   expect(await refundsDue()).toEqual([]);
 });
@@ -555,19 +637,21 @@ for (const [when, seenBefore] of [
     const parent = await family(page);
     const session = await choose(page);
     const { subscription } = await fakeStripe.pay(session, 'incomplete');
-    await adminClient().auth.admin.deleteUser(parent.id);
+    await sure(adminClient().auth.admin.deleteUser(parent.id));
     if (seenBefore) {
       // L'événement est lu, mais l'arrêt attend encore.
       const { data } = await adminClient().rpc('stripe_sync_ticket');
-      await adminClient().rpc('apply_stripe_subscription', {
-        p_ticket: data as number,
-        p_parent_id: parent.id,
-        p_subscription: {
-          id: subscription.id,
-          customer: subscription.customer,
-          status: 'incomplete',
-        },
-      });
+      await sure(
+        adminClient().rpc('apply_stripe_subscription', {
+          p_ticket: data as number,
+          p_parent_id: parent.id,
+          p_subscription: {
+            id: subscription.id,
+            customer: subscription.customer,
+            status: 'incomplete',
+          },
+        }),
+      );
     }
     const invoice = await fakeStripe.settle(subscription.id);
 
@@ -581,7 +665,7 @@ test('un paiement qui aboutit après l’arrêt est à rendre aussi', async ({ p
   const parent = await family(page);
   const session = await choose(page);
   const { subscription } = await fakeStripe.pay(session, 'incomplete');
-  await adminClient().auth.admin.deleteUser(parent.id);
+  await sure(adminClient().auth.admin.deleteUser(parent.id));
   expect((await rattrapage(request)).status()).toBe(200);
   expect(await statusOf(subscription.id)).toBe('canceled');
 
@@ -627,7 +711,7 @@ test('un contrat égaré sur le client d’une autre famille part seul', async (
   expect(after.find((s) => s.id === kept.id)?.cancel_at_period_end).toBe(false);
 
   // … ni la suppression de son compte ne touchent à l'autre.
-  await adminClient().auth.admin.deleteUser(leaving.id);
+  await sure(adminClient().auth.admin.deleteUser(leaving.id));
   expect((await rattrapage(request)).status()).toBe(200);
   expect(await statusOf(stray.id)).toBe('canceled');
   expect(await statusOf(kept.id)).toBe('active');
@@ -646,4 +730,295 @@ test('un abonnement sans compte nommé n’est pas résilié : l’équipe est p
     .select('kind')
     .eq('stripe_reference', orphan.id);
   expect(data).toEqual([{ kind: 'unlinked_subscription' }]);
+});
+
+// =================================================== l'accès suit ce qui est payé
+const daysAgo = (days: number) => Math.floor(Date.now() / 1000) - days * 86_400;
+/** L'essai du compte est fini : seul l'abonnement compte. */
+const endTrial = (parentId: string) =>
+  adminClient()
+    .from('parents')
+    .update({ created_at: new Date(daysAgo(60) * 1000).toISOString() })
+    .eq('id', parentId);
+/** La dernière vérification demandée par ce parent. */
+async function checkAskedAt(parentId: string): Promise<string | null> {
+  const { data, error } = await adminClient()
+    .from('stripe_customers')
+    .select('check_asked_at')
+    .eq('parent_id', parentId)
+    .single();
+  if (error) throw error;
+  return data.check_asked_at;
+}
+/** La minute entre deux « Vérifier » est passée. */
+async function minutePassed(parentId: string) {
+  const { error } = await adminClient()
+    .from('stripe_customers')
+    .update({ check_asked_at: new Date(Date.now() - 70_000).toISOString() })
+    .eq('parent_id', parentId);
+  expect(error).toBeNull();
+}
+/** Sans nouvelles de Stripe depuis deux jours. */
+async function unheard(subscriptionId: string) {
+  const old = new Date(daysAgo(2) * 1000).toISOString();
+  for (const column of [{ checked_at: old }, { tried_at: old }]) {
+    await sure(
+      adminClient()
+        .from('stripe_subscriptions')
+        .update(column)
+        .eq('stripe_subscription_id', subscriptionId),
+    );
+  }
+}
+/** Actif, mais l'échéance est passée depuis `days` jours et rien n'a suivi. */
+async function overdue(request: APIRequestContext, subscriptionId: string, days: number) {
+  await fakeStripe.renew(subscriptionId, true, daysAgo(30 + days));
+  await changed(request, subscriptionId);
+}
+const hasAccess = async (parent: Family) => {
+  const app = await parentClient(parent.email, STRONG_PASSWORD);
+  const { data } = await app.rpc('access_state');
+  return (data as { has_access: boolean }).has_access;
+};
+
+test('paiement refusé : un délai annoncé, puis la lecture et les exercices se ferment, puis le paiement rouvre', async ({
+  page,
+  request,
+}) => {
+  const { parent, subscription } = await subscriber(page);
+  await endTrial(parent.id);
+
+  await fakeStripe.renew(subscription.id, false, daysAgo(5));
+  await changed(request, subscription.id);
+  await page.goto(PAGE);
+  await expect(page.getByText('Paiement en retard')).toBeVisible();
+  await expect(page.getByText("L'accès reste ouvert jusqu'au")).toBeVisible();
+  expect(await hasAccess(parent)).toBe(true);
+
+  await fakeStripe.renew(subscription.id, false, daysAgo(8));
+  await changed(request, subscription.id);
+  await page.goto(PAGE);
+  await expect(page.getByText("n'est pas passé et l'accès est fermé")).toBeVisible();
+
+  // L'adresse directe d'un texte mène au mur, pas à une page introuvable.
+  const slug = await publishText();
+  await enterChildMode(page, 'Awa');
+  await page.goto(`/enfant/lire/texte/${slug}`);
+  await expect(page).toHaveURL(/\/enfant\/lire$/u);
+  await expect(page.getByRole('heading', { name: "L'abonnement a pris fin" })).toBeVisible();
+
+  const invoice = await fakeStripe.renew(subscription.id, true, daysAgo(1));
+  expect(await send(request, 'invoice.paid', { id: invoice.id, object: 'invoice' })).toBe(200);
+  expect(await hasAccess(parent)).toBe(true);
+  await page.goto(`/enfant/lire/texte/${slug}`);
+  await expect(page).toHaveURL(new RegExp(`${slug}$`, 'u'));
+});
+
+test('résilier un contrat impayé ne promet aucun accès', async ({ page, request }) => {
+  const { parent, subscription } = await subscriber(page);
+  await endTrial(parent.id);
+  await fakeStripe.renew(subscription.id, false, daysAgo(2));
+  await changed(request, subscription.id);
+
+  await page.goto(PAGE);
+  await page.locator('summary', { hasText: CANCEL }).click();
+  await expect(page.getByText("votre abonnement s'arrêtera tout de suite")).toBeVisible();
+  await page.getByRole('button', { name: CANCEL }).click();
+  await expect(page.getByText('Votre contrat est résilié. Plus rien')).toBeVisible();
+  await expect(page.getByText("Accès ouvert jusqu'au")).toHaveCount(0);
+  expect(await hasAccess(parent)).toBe(false);
+});
+
+test('remboursé en entier : accès fermé, puis résiliation immédiate et nouvel achat possible', async ({
+  page,
+  request,
+}) => {
+  const { parent, subscription } = await subscriber(page);
+
+  expect(
+    await send(request, 'charge.refunded', await fakeStripe.refund(subscription.id, true)),
+  ).toBe(200);
+  expect(await hasAccess(parent)).toBe(true);
+
+  expect(await send(request, 'charge.refunded', await fakeStripe.refund(subscription.id))).toBe(
+    200,
+  );
+  expect(await hasAccess(parent)).toBe(false);
+  expect(await alertsOn(subscription.id)).toEqual(['refunded_running']);
+
+  await page.goto(PAGE);
+  await expect(page.getByText('Votre dernier paiement a été remboursé')).toBeVisible();
+  await page.locator('summary', { hasText: CANCEL }).click();
+  await page.getByRole('button', { name: CANCEL }).click();
+  await expect(page.getByText('Votre contrat est résilié. Plus rien')).toBeVisible();
+  expect(await statusOf(subscription.id)).toBe('canceled');
+  expect(await alertsOn(subscription.id)).toEqual([]);
+
+  await fakeStripe.pay(await choose(page));
+  const [bought] = await live();
+  await changed(request, bought?.id as string);
+  expect(await hasAccess(parent)).toBe(true);
+});
+
+test('un paiement qui ne règle aucun abonnement est ignoré', async ({ request }) => {
+  const charge = { id: 'ch_seul', object: 'charge', payment_intent: 'pi_inconnu' };
+  expect(await send(request, 'charge.refunded', charge)).toBe(200);
+});
+
+test('un événement perdu est rattrapé par la tâche planifiée', async ({ page, request }) => {
+  const { parent, subscription } = await subscriber(page);
+  await endTrial(parent.id);
+  await fakeStripe.change(subscription.id, { status: 'unpaid' });
+  // Lu à l'instant : rien à relire.
+  expect((await rattrapage(request)).status()).toBe(200);
+  expect(await hasAccess(parent)).toBe(true);
+
+  await unheard(subscription.id);
+  await fakeStripe.set({ down: true });
+  expect((await rattrapage(request)).status()).toBe(500);
+  await fakeStripe.set({ down: false });
+  await unheard(subscription.id);
+
+  const answer = await rattrapage(request);
+  expect(answer.status()).toBe(200);
+  expect(await answer.json()).toMatchObject({ contracts: { done: 1, failed: 0 } });
+  expect(await hasAccess(parent)).toBe(false);
+});
+
+test('trente contrats introuvables ne cachent pas une famille à relire', async ({
+  page,
+  request,
+}) => {
+  const { parent, subscription } = await subscriber(page);
+  await endTrial(parent.id);
+  const other = await adminClient().auth.admin.createUser({
+    email: uniqueEmail('introuvables'),
+    password: STRONG_PASSWORD,
+    email_confirm: true,
+  });
+  const ghost = `sub_fantome${Date.now()}x`;
+  const { error } = await adminClient()
+    .from('stripe_subscriptions')
+    .insert(
+      Array.from({ length: 30 }, (_, n) => ({
+        stripe_subscription_id: `${ghost}${n}`,
+        parent_id: other.data.user?.id as string,
+        stripe_status: 'active',
+        current_period_end: new Date(daysAgo(1) * 1000).toISOString(),
+      })),
+    );
+  expect(error).toBeNull();
+
+  await fakeStripe.change(subscription.id, { status: 'unpaid' });
+  await unheard(subscription.id);
+  const answer = await rattrapage(request);
+  expect(await hasAccess(parent)).toBe(false);
+  // Introuvable n'est pas une panne : c'est une alerte, et la file continue.
+  expect(await answer.json()).toMatchObject({ contracts: { missing: 30, failed: 0 } });
+  expect(await alertsOn(`${ghost}7`)).toEqual(['missing_subscription']);
+  await sure(adminClient().auth.admin.deleteUser(other.data.user?.id as string));
+  await sure(
+    adminClient().from('stripe_cancellations').delete().like('stripe_reference', `${ghost}%`),
+  );
+});
+
+test('un prorata rendu, ou un mois offert après un mois rendu, ne ferme rien', async ({
+  page,
+  request,
+}) => {
+  const { parent, subscription } = await subscriber(page);
+  await endTrial(parent.id);
+
+  await fakeStripe.invoice(subscription.id, {
+    amount: 300,
+    end: daysAgo(-30),
+    proration: true,
+  });
+  await send(request, 'charge.refunded', await fakeStripe.refund(subscription.id));
+  expect(await hasAccess(parent)).toBe(true);
+
+  // Le mois en cours rendu : fermé. Puis une période offerte la remplace : ouvert.
+  await fakeStripe.invoice(subscription.id, { amount: 790, end: daysAgo(-31) });
+  await send(request, 'charge.refunded', await fakeStripe.refund(subscription.id));
+  expect(await hasAccess(parent)).toBe(false);
+  const free = await fakeStripe.invoice(subscription.id, { amount: 0, end: daysAgo(-61) });
+  await send(request, 'invoice.paid', { id: free.id, object: 'invoice' });
+  expect(await hasAccess(parent)).toBe(true);
+});
+
+test('renouvellement jamais confirmé : l’écran dit vrai, et « Vérifier » rouvre', async ({
+  page,
+  request,
+}) => {
+  const { parent, subscription } = await subscriber(page);
+  await endTrial(parent.id);
+
+  await overdue(request, subscription.id, 2);
+  await page.goto(PAGE);
+  await expect(page.getByText('Renouvellement à confirmer')).toBeVisible();
+  await expect(page.getByText("n'est pas encore confirmé par Stripe")).toBeVisible();
+  await expect(page.getByText('Prochain renouvellement')).toHaveCount(0);
+
+  await overdue(request, subscription.id, 8);
+  await page.goto(PAGE);
+  await expect(page.getByText("Nous n'avons pas pu confirmer votre renouvellement")).toBeVisible();
+  await expect(page.getByText('Abonnement actif')).toHaveCount(0);
+  expect(await hasAccess(parent)).toBe(false);
+
+  // Payé chez Stripe, sans que l'événement arrive.
+  await fakeStripe.renew(subscription.id, true, daysAgo(8));
+  await page.getByRole('button', { name: 'Vérifier' }).click();
+  await expect(page.getByText('Abonnement actif')).toBeVisible();
+  expect(await hasAccess(parent)).toBe(true);
+});
+
+test('un renouvellement perdu se retrouve en ouvrant l’écran, chez le parent comme chez l’enfant', async ({
+  page,
+  request,
+}) => {
+  const { parent, subscription } = await subscriber(page);
+  await endTrial(parent.id);
+
+  await overdue(request, subscription.id, 8);
+  await fakeStripe.renew(subscription.id, true, daysAgo(8));
+  await unheard(subscription.id);
+  await page.goto(PAGE);
+  await expect(page.getByText('Abonnement actif')).toBeVisible();
+  expect(await hasAccess(parent)).toBe(true);
+
+  await overdue(request, subscription.id, 8);
+  await fakeStripe.renew(subscription.id, true, daysAgo(8));
+  await unheard(subscription.id);
+  await enterChildMode(page, 'Awa');
+  await page.goto('/enfant/entrainement');
+  await expect(page.getByRole('heading', { name: "S'entraîner" })).toBeVisible();
+  await expect(page.getByRole('heading', { name: "L'abonnement a pris fin" })).toHaveCount(0);
+});
+
+test('l’accès se ferme pendant une série : la réponse est gardée, et aucune autre ne s’ouvre', async ({
+  page,
+  request,
+}) => {
+  const { parent, subscription } = await subscriber(page);
+  await endTrial(parent.id);
+  await publishExercise();
+  await enterChildMode(page, 'Awa');
+  await page.goto('/enfant/entrainement');
+  await page
+    .locator('div.ol-card', { hasText: 'Français' })
+    .getByRole('button', { name: 'Commencer' })
+    .click();
+  await expect(page.getByText('Question 1 sur')).toBeVisible();
+  await expect(page.getByText(QUESTION)).toBeVisible();
+
+  await fakeStripe.change(subscription.id, { status: 'unpaid' });
+  await changed(request, subscription.id);
+  expect(await hasAccess(parent)).toBe(false);
+
+  await page.getByRole('radio').first().check();
+  await page.getByRole('button', { name: 'Valider ma réponse' }).click();
+  await expect(page.locator('.ol-feedback')).toBeVisible();
+
+  await page.goto('/enfant/entrainement');
+  await expect(page.getByRole('heading', { name: "L'abonnement a pris fin" })).toBeVisible();
 });

@@ -328,6 +328,14 @@ function control(path, body) {
     case '/_test/age':
       for (const invoice of state.invoices) invoice.status_transitions.paid_at -= body.seconds;
       return {};
+    // Une facture réglée de plus : un prorata, ou une période offerte.
+    case '/_test/invoice': {
+      const subscription = find(state.subscriptions, body.id, 'subscription');
+      const invoice = makeInvoice(subscription, body.end);
+      invoice.amount_paid = body.amount;
+      invoice.lines.data[0].parent.subscription_item_details.proration = body.proration ?? false;
+      return invoice;
+    }
     // Rendre le dernier paiement, en entier ou en partie.
     case '/_test/refund': {
       const invoice = lastInvoice(body.id);

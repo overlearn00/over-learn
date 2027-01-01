@@ -178,7 +178,19 @@ export async function cancelContractAction(): Promise<void> {
 export async function checkContractAction(): Promise<void> {
   if (!getStripe()) redirect(`${PAGE}?e=billing.unavailable`);
   const { userId } = await requireUnlockedParent(PAGE);
-  redirect(await reread(userId, () => PAGE));
+  const target = await attempt(
+    'vérification impossible',
+    async () => {
+      // La base tient la limite : une vérification par minute.
+      const { data, error } = await createServiceClient().rpc('claim_billing_check', {
+        p_parent_id: userId,
+      });
+      if (error) throw error;
+      return data ? reread(userId, () => PAGE) : `${PAGE}?e=billing.check.wait`;
+    },
+    async () => UNCONFIRMED,
+  );
+  redirect(target);
 }
 
 export async function resumeContractAction(): Promise<void> {

@@ -12,6 +12,7 @@ import {
   mustEnterChildMode,
   requireOnboardedParent,
 } from '@/lib/session';
+import { accessIsClosed } from '@/lib/subscription';
 
 /**
  * ONGLET « COURS » — la bibliothèque de l'élève.
@@ -51,8 +52,7 @@ export default async function CoursesPage({
 
   // Droit d'accès : la base tranche, l'écran se contente d'obéir. Afficher une
   // bibliothèque qu'on ne peut pas ouvrir serait une promesse en l'air.
-  const { data: access } = await client.rpc('access_state');
-  if ((access as { has_access?: boolean } | null)?.has_access === false) {
+  if (await accessIsClosed(client, userId)) {
     return (
       <ChildShell t={t} tab="courses">
         <h1 className="ol-screen-title">{t('courses.title')}</h1>

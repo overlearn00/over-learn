@@ -208,6 +208,9 @@ const NOW_ALLOWED_FILES = [
   // bail un mois, ni retarder une résiliation chez Stripe. Le droit d'accès,
   // lui, reste calculé sur app_now.
   'supabase/migrations/20270101100000_one_subscription_per_family.sql',
+  // ADR 0099. Même raison : les dates de relecture chez Stripe, et la fenêtre de
+  // publication. `has_active_access` compare à `app_now`.
+  'supabase/migrations/20270101110000_access_follows_payment.sql',
 ];
 
 /**

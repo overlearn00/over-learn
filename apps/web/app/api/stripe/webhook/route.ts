@@ -5,6 +5,7 @@ import { stripeWebhookSecret } from '@/lib/env';
 import { getStripe } from '@/lib/stripe';
 import {
   settleCancellationsQuietly,
+  subscriptionOfCharge,
   subscriptionOfInvoice,
   syncSubscription,
 } from '@/lib/subscription';
@@ -42,8 +43,10 @@ const HANDLED: Stripe.Event.Type[] = [
   'customer.subscription.deleted',
   'customer.subscription.paused',
   'customer.subscription.resumed',
-  // Un paiement peut aboutir sans que l'abonnement change, même après son arrêt.
+  // Payé, refusé, rendu : l'abonnement lui-même peut ne pas changer (ADR 0099).
   'invoice.paid',
+  'invoice.payment_failed',
+  'charge.refunded',
 ];
 
 /** L'abonnement dont parle l'événement, et le compte que nomme une session. */
@@ -51,11 +54,14 @@ async function subjectOf(
   stripe: Stripe,
   event: Stripe.Event,
 ): Promise<{ subscription: string | null; parent: string | null }> {
-  if (event.type === 'invoice.paid') {
+  if (event.type === 'invoice.paid' || event.type === 'invoice.payment_failed') {
     return {
       subscription: await subscriptionOfInvoice(stripe, event.data.object.id),
       parent: null,
     };
+  }
+  if (event.type === 'charge.refunded') {
+    return { subscription: await subscriptionOfCharge(stripe, event.data.object), parent: null };
   }
   if (event.type === 'checkout.session.completed') {
     const session = event.data.object;
@@ -124,8 +130,8 @@ export async function POST(request: Request): Promise<Response> {
   try {
     const subject = await subjectOf(stripe, event);
     subscription = subject.subscription;
-    // Une session ou une facture sans abonnement n'a rien à écrire ici, et ce n'est pas
-    // une erreur.
+    // Une session, une facture ou un paiement sans abonnement n'a rien à écrire ici, et
+    // ce n'est pas une erreur.
     if (!subscription) return await record(service, event, 'no subscription');
     ({ result } = await syncSubscription(stripe, service, subscription, subject.parent));
   } catch {

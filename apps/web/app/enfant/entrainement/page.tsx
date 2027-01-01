@@ -12,6 +12,7 @@ import {
   mustEnterChildMode,
   requireOnboardedParent,
 } from '@/lib/session';
+import { accessIsClosed } from '@/lib/subscription';
 import { pageMetadata } from '@/lib/metadata';
 
 /**
@@ -45,8 +46,7 @@ export default async function PracticePage({
   // Droit d'accès : la base tranche, l'écran se contente d'obéir. Les mêmes
   // fonctions refuseraient la série de toute façon, mais afficher une liste
   // d'exercices qu'on ne peut pas commencer serait une promesse en l'air.
-  const { data: access } = await client.rpc('access_state');
-  if ((access as { has_access?: boolean } | null)?.has_access === false) {
+  if (await accessIsClosed(client, userId)) {
     return (
       <ChildShell t={t} tab="exercises">
         <h1 className="ol-screen-title">{t('practice.title')}</h1>

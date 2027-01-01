@@ -52,14 +52,85 @@ async function paidInvoices(stripe: Stripe, subscription: string): Promise<Strip
   return (await stripe.invoices.list({ subscription, status: 'paid', limit: 12 })).data;
 }
 
+interface Payments {
+  invoices: Stripe.Invoice[];
+  /** Fin de la dernière période payée. */
+  paidUntil: number | null;
+  /** Le dernier paiement a été rendu en entier. */
+  refunded: boolean;
+}
+
+/**
+ * CE QUI EST PAYÉ (ADR 0099). L'abonnement ne le dit pas : sa période avance dès que la
+ * facture part, payée ou non. Ce sont les factures payées qui font foi.
+ */
+async function paymentsOf(stripe: Stripe, subscriptionId: string): Promise<Payments> {
+  const invoices = await paidInvoices(stripe, subscriptionId);
+
+  // La fin de la période d'abonnement que couvre chaque facture. Un prorata, ou un achat à
+  // part, n'en couvre aucune : il n'ouvre rien, et le rendre ne ferme rien.
+  const covering = invoices.flatMap((invoice) => {
+    const ends = invoice.lines.data
+      .filter(({ parent }) => parent?.subscription_item_details?.proration === false)
+      .map(({ period }) => period.end);
+    return ends.length > 0 ? [{ invoice, end: Math.max(...ends) }] : [];
+  });
+  if (covering.length === 0) return { invoices, paidUntil: null, refunded: false };
+
+  const paidUntil = Math.max(...covering.map(({ end }) => end));
+  // Rendue, seulement si rien d'autre ne couvre cette même période. Une période offerte
+  // n'a rien à rendre.
+  const given = await Promise.all(
+    covering
+      .filter(({ end }) => end === paidUntil)
+      .map(({ invoice }) => (invoice.amount_paid > 0 ? isRefunded(stripe, invoice.id) : false)),
+  );
+  return { invoices, paidUntil, refunded: given.every(Boolean) };
+}
+
+async function isRefunded(stripe: Stripe, invoice: string): Promise<boolean> {
+  const { data } = await stripe.invoicePayments.list({ invoice, status: 'paid', limit: 10 });
+  const given = await Promise.all(
+    data.map(async ({ payment }) => {
+      const intent = idOf(payment.payment_intent);
+      const charge = intent
+        ? (await stripe.paymentIntents.retrieve(intent, { expand: ['latest_charge'] }))
+            .latest_charge
+        : (payment.charge ?? null);
+      return typeof charge === 'string'
+        ? (await stripe.charges.retrieve(charge)).refunded
+        : charge?.refunded === true;
+    }),
+  );
+  return given.length > 0 && given.every(Boolean);
+}
+
 /** L'abonnement d'une facture. Relue chez Stripe : l'événement porte la version du compte. */
 export async function subscriptionOfInvoice(stripe: Stripe, id: string): Promise<string | null> {
   const invoice = await stripe.invoices.retrieve(id);
   return idOf(invoice.parent?.subscription_details?.subscription);
 }
 
+/** L'abonnement que réglait un paiement. Un paiement sans facture n'en a pas. */
+export async function subscriptionOfCharge(
+  stripe: Stripe,
+  charge: Stripe.Charge,
+): Promise<string | null> {
+  const intent = idOf(charge.payment_intent);
+  if (!intent) return null;
+  const { data } = await stripe.invoicePayments.list({
+    payment: { type: 'payment_intent', payment_intent: intent },
+    limit: 1,
+  });
+  const invoice = idOf(data[0]?.invoice);
+  return invoice ? subscriptionOfInvoice(stripe, invoice) : null;
+}
+
 /** Ce que la base retient d'un abonnement. */
-function facts(subscription: Stripe.Subscription, invoices: Stripe.Invoice[]): Json {
+function facts(
+  subscription: Stripe.Subscription,
+  { invoices, paidUntil, refunded }: Payments,
+): Json {
   const item = subscription.items.data[0];
   const unit = item?.price.unit_amount;
   const periodEnd = item?.current_period_end ?? null;
@@ -82,6 +153,8 @@ function facts(subscription: Stripe.Subscription, invoices: Stripe.Invoice[]): J
     paid: invoices
       .filter(({ amount_paid }) => amount_paid > 0)
       .map(({ id, status_transitions }) => ({ id, at: iso(status_transitions.paid_at) })),
+    paid_until: iso(paidUntil),
+    refunded,
   };
 }
 
@@ -103,7 +176,7 @@ async function apply(
     p_ticket: ticket,
     // Sans compte nommé, la base cherche par le client Stripe.
     p_parent_id: (UUID.test(named) ? named : null) as string,
-    p_subscription: facts(subscription, await paidInvoices(stripe, subscription.id)),
+    p_subscription: facts(subscription, await paymentsOf(stripe, subscription.id)),
   });
   if (error) throw error;
   return data as ApplyResult;
@@ -382,7 +455,9 @@ export async function cancelContract(
 
   for (const subscription of (await ownContracts(stripe, service, parentId)).contracts) {
     if (!stoppable(subscription.status)) continue;
-    const paid = PAID.has(subscription.status);
+    // Une période remboursée n'est plus une période payée.
+    const paid =
+      PAID.has(subscription.status) && !(await paymentsOf(stripe, subscription.id)).refunded;
     const ticket = await takeTicket(service);
     const after = !paid
       ? await stripe.subscriptions.cancel(subscription.id)
@@ -412,6 +487,91 @@ export async function resumeContract(
   );
   await apply(stripe, service, ticket, after, parentId);
   return true;
+}
+
+// ------------------------------------------------------------- rapprochement
+type Check = 'done' | 'missing' | 'failed' | 'silent';
+
+/** Relire UN contrat connu de la base. Ne se lève jamais : un échec ne cache pas les autres. */
+async function checkContract(stripe: Stripe, service: Service, id: string): Promise<Check> {
+  try {
+    await syncSubscription(stripe, service, id, null);
+    return 'done';
+  } catch (cause) {
+    const { code, type } = (cause as { code?: string; type?: string } | null) ?? {};
+    console.error('[paiement] contrat à relire', { id, code: code ?? type ?? 'unknown' });
+    if (isMissing(cause)) {
+      const { error } = await service.rpc('report_missing_subscription', { p_subscription_id: id });
+      return error ? 'failed' : 'missing';
+    }
+    return type === 'StripeConnectionError' || type === 'StripeAPIError' ? 'silent' : 'failed';
+  }
+}
+
+/**
+ * RELIRE CE QU'UN ÉVÉNEMENT PERDU AURAIT LAISSÉ FAUX. La base dit quels contrats, et dans
+ * quel ordre ; on continue jusqu'au dernier, ou jusqu'à la limite de temps. Le passage
+ * suivant reprend où celui-ci s'est arrêté.
+ */
+export async function checkContracts(
+  stripe: Stripe,
+  service: Service,
+  budget = 30_000,
+): Promise<{ done: number; missing: number; failed: number }> {
+  const count = { done: 0, missing: 0, failed: 0 };
+  const deadline = Date.now() + budget;
+
+  while (Date.now() < deadline) {
+    const { data, error } = await service.rpc('claim_stripe_checks', { p_limit: 5 });
+    if (error) throw error;
+    if (data.length === 0) break;
+
+    const results = await Promise.all(data.map((id) => checkContract(stripe, service, id)));
+    for (const result of results) count[result === 'silent' ? 'failed' : result] += 1;
+    // Stripe ne répond plus du tout : inutile d'user l'essai des autres.
+    if (results.every((result) => result === 'silent')) break;
+  }
+  return count;
+}
+
+/**
+ * Relire les contrats d'UNE famille quand elle ouvre un écran : elle ne dépend pas de la
+ * tâche planifiée. Ni panne montrée, ni longue attente. `true` : quelque chose a été relu.
+ */
+export async function refreshFamilyQuietly(parentId: string): Promise<boolean> {
+  try {
+    const stripe = getStripe();
+    if (!stripe) return false;
+    const service = createServiceClient();
+    const { data, error } = await service.rpc('claim_parent_checks', { p_parent_id: parentId });
+    if (error) throw error;
+    if (data.length === 0) return false;
+
+    const reading = Promise.all(data.map((id) => checkContract(stripe, service, id)));
+    const results = await Promise.race([
+      reading,
+      new Promise<Check[]>((resolve) => setTimeout(resolve, 5_000, [])),
+    ]);
+    return results.includes('done');
+  } catch (cause) {
+    console.error('[paiement] relecture impossible', {
+      code: (cause as { code?: string } | null)?.code ?? 'unknown',
+    });
+    return false;
+  }
+}
+
+/**
+ * L'accès de cette famille est-il fermé ? La base tranche. Avant de montrer un mur, on relit
+ * Stripe : un événement perdu ne doit pas fermer la porte à quelqu'un qui a payé.
+ */
+export async function accessIsClosed(client: SupabaseClient, parentId: string): Promise<boolean> {
+  const closed = async () => {
+    const { data } = await client.rpc('access_state');
+    return (data as { has_access?: boolean } | null)?.has_access === false;
+  };
+  if (!(await closed())) return false;
+  return (await refreshFamilyQuietly(parentId)) ? closed() : true;
 }
 
 // --------------------------------------------------- comptes effacés : rattrapage

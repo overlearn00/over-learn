@@ -12,6 +12,7 @@ import { stripeIsConfigured } from '@/lib/env';
 import { getPage } from '@/lib/i18n';
 import { listActivePlans } from '@/lib/plans';
 import { requireUnlockedParent } from '@/lib/session';
+import { refreshFamilyQuietly } from '@/lib/subscription';
 import { formatDate, formatPriceFromCents } from '@over-learn/i18n';
 
 /**
@@ -44,6 +45,12 @@ interface AccessState {
   currency?: string | null;
   billing_interval?: string | null;
   next_debit_at?: string | null;
+  /** Paiement en retard : jusqu'à quand l'accès tient. */
+  grace_ends_at?: string | null;
+  refunded?: boolean;
+  /** L'échéance est passée, sans confirmation du renouvellement. */
+  unconfirmed?: boolean;
+  unconfirmed_until?: string | null;
   /**
    * Le nombre d'enfants inclus, lu par `access_state` dans
    * `max_children_per_account` — le réglage que la base applique vraiment à la
@@ -59,10 +66,12 @@ export default async function BillingPage({
 }: {
   searchParams: Promise<{ ok?: string; e?: string; attente?: string }>;
 }) {
-  const { client, state } = await requireUnlockedParent(PAGE);
+  const { client, state, userId } = await requireUnlockedParent(PAGE);
   const { locale, t } = await getPage(client, state.locale);
   const { ok, e, attente } = await searchParams;
 
+  // L'état vient de la base ; Stripe est relu d'abord, au plus toutes les dix minutes.
+  await refreshFamilyQuietly(userId);
   const [{ data }, plans] = await Promise.all([
     client.rpc('access_state'),
     listActivePlans(client, locale),
@@ -89,6 +98,7 @@ export default async function BillingPage({
       : null;
   const endDate = access.current_period_end ? formatDate(access.current_period_end, locale) : null;
   const ending = subscribed && status === 'canceled';
+  const late = status === 'past_due';
 
   /*
     L'ÉTAT D'UN COUP D'ŒIL (phase E). Une pastille dont le ton suit la situation
@@ -97,9 +107,9 @@ export default async function BillingPage({
     la base a déjà tranché (`access_state`), pas une règle de plus.
   */
   const tone =
-    status === 'active' || status === 'trialing'
+    !access.unconfirmed && (status === 'active' || status === 'trialing')
       ? 'ol-chip--ok'
-      : status === 'past_due' || status === 'incomplete'
+      : access.unconfirmed || status === 'past_due' || status === 'incomplete'
         ? 'ol-chip--alert'
         : '';
 
@@ -115,7 +125,7 @@ export default async function BillingPage({
       <h1>{t('billing.title')}</h1>
 
       <FormStatus errorKey={e} successKey={ok} t={t} />
-      {e === 'billing.unconfirmed' ? (
+      {e === 'billing.unconfirmed' || (e === 'billing.check.wait' && !access.unconfirmed) ? (
         <form action={checkContractAction}>
           <Submit label={t('billing.unconfirmed.check')} />
         </form>
@@ -123,7 +133,9 @@ export default async function BillingPage({
 
       <Card>
         <p>
-          <span className={`ol-chip ${tone}`}>{t(`billing.status.${status}`)}</span>
+          <span className={`ol-chip ${tone}`}>
+            {t(`billing.status.${access.unconfirmed ? 'unconfirmed' : status}`)}
+          </span>
         </p>
 
         {planName && subscribed ? (
@@ -144,7 +156,7 @@ export default async function BillingPage({
               date: formatDate(access.next_debit_at, locale),
             })}
           </p>
-        ) : endDate ? (
+        ) : endDate && !late ? (
           <p className="ol-prose">
             {t(status === 'canceled' ? 'billing.period.end.canceled' : 'billing.period.end', {
               date: endDate,
@@ -152,8 +164,34 @@ export default async function BillingPage({
           </p>
         ) : null}
 
-        {status === 'past_due' ? (
-          <p className="ol-alert ol-alert--error">{t('billing.overdue')}</p>
+        {access.unconfirmed ? (
+          <>
+            <p className="ol-alert ol-alert--info">
+              {access.unconfirmed_until
+                ? t('billing.renewal.waiting', {
+                    date: formatDate(access.unconfirmed_until, locale),
+                  })
+                : t('billing.renewal.closed')}
+            </p>
+            {payable ? (
+              <form action={checkContractAction}>
+                <Submit label={t('billing.unconfirmed.check')} />
+              </form>
+            ) : null}
+          </>
+        ) : null}
+
+        {access.refunded ? (
+          <p className="ol-alert ol-alert--info">{t('billing.refunded')}</p>
+        ) : late ? (
+          <p className="ol-alert ol-alert--error">
+            {t(access.has_access === false ? 'billing.overdue.closed' : 'billing.overdue')}
+          </p>
+        ) : null}
+        {access.grace_ends_at ? (
+          <p className="ol-prose">
+            {t('billing.grace.until', { date: formatDate(access.grace_ends_at, locale) })}
+          </p>
         ) : null}
 
         <p className="ol-muted">
@@ -195,9 +233,11 @@ export default async function BillingPage({
             <ConfirmAction
               label={t('billing.cancel.contract')}
               target={
-                endDate
-                  ? t('billing.cancel.effect', { date: endDate })
-                  : t('billing.cancel.effect.now')
+                access.refunded
+                  ? t('billing.cancel.effect.refunded')
+                  : endDate && !late
+                    ? t('billing.cancel.effect', { date: endDate })
+                    : t('billing.cancel.effect.now')
               }
             >
               <form action={cancelContractAction}>

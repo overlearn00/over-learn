@@ -22,6 +22,7 @@ import {
   mustEnterChildMode,
   requireOnboardedParent,
 } from '@/lib/session';
+import { accessIsClosed } from '@/lib/subscription';
 
 /**
  * LIRE UNE RESSOURCE — la maquette d'Aïda, écran 2.
@@ -61,7 +62,12 @@ export default async function ReadResourcePage({
 
   // Un brouillon ne sort pas de la RLS : un identifiant deviné ne rend rien.
   const resource = await getResourceBySlug(client, locale, type, slug);
-  if (!resource) notFound();
+  if (!resource) {
+    // La base refuse aussi de lire quand l'accès est fermé (ADR 0099) : l'onglet le dit,
+    // là où une page introuvable mentirait.
+    if (await accessIsClosed(client, userId)) redirect('/enfant/lire');
+    notFound();
+  }
 
   // Les pages viennent AVEC la fiche depuis le lot H : un seul appel pour un
   // écran, et la jointure `media` n'est plus faite ici.

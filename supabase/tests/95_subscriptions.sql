@@ -121,7 +121,8 @@ select lives_ok(
 -- Résilié, mais la période payée court encore.
 set local role postgres;
 update public.subscriptions
-   set status = 'canceled', current_period_end = now() + interval '10 days'
+   set status = 'canceled', current_period_end = now() + interval '10 days',
+       paid_until = now() + interval '10 days'
  where parent_id = '00000000-0000-4000-8000-00000004a002';
 
 set local role authenticated;
@@ -140,7 +141,8 @@ select is(
 -- Période terminée.
 set local role postgres;
 update public.subscriptions
-   set current_period_end = now() - interval '1 day'
+   set current_period_end = now() - interval '1 day',
+       paid_until = now() - interval '1 day'
  where parent_id = '00000000-0000-4000-8000-00000004a002';
 
 set local role authenticated;
@@ -205,11 +207,11 @@ select is(
 set local role postgres;
 
 select throws_ok(
-  $$update public.app_settings set value = '"gratuit-pour-tous"'
-     where key = 'subscription_expiry_behavior'$$,
+  $$update public.app_settings set value = '365'
+     where key = 'subscription_grace_days'$$,
   '23514',
   null,
-  'Un comportement d''expiration inconnu est refusé'
+  'Le délai laissé à un paiement en retard est borné'
 );
 
 -- L'essai se coupe par le réglage, et le compte neuf perd alors son accès :

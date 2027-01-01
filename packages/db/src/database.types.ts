@@ -537,14 +537,14 @@ isOneToOne: false
                   ]
                 },"stripe_customers": {
                   Row: {
-                    "checkout_token": string | null,"checkout_until": string | null,"created_at": string,"parent_id": string,"stripe_customer_id": string | null
+                    "check_asked_at": string | null,"checkout_token": string | null,"checkout_until": string | null,"created_at": string,"parent_id": string,"stripe_customer_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "checkout_token"?: string | null,"checkout_until"?: string | null,"created_at"?: string,"parent_id": string,"stripe_customer_id"?: string | null
+                    "check_asked_at"?: string | null,"checkout_token"?: string | null,"checkout_until"?: string | null,"created_at"?: string,"parent_id": string,"stripe_customer_id"?: string | null
                   }
                   Update: {
-                    "checkout_token"?: string | null,"checkout_until"?: string | null,"created_at"?: string,"parent_id"?: string,"stripe_customer_id"?: string | null
+                    "check_asked_at"?: string | null,"checkout_token"?: string | null,"checkout_until"?: string | null,"created_at"?: string,"parent_id"?: string,"stripe_customer_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -571,14 +571,14 @@ isOneToOne: true
                   ]
                 },"stripe_subscriptions": {
                   Row: {
-                    "amount_cents": number | null,"applied_ticket": number,"billing_interval": string | null,"cancel_at": string | null,"created_at": string,"currency": string | null,"current_period_end": string | null,"parent_id": string,"plan_code": string | null,"price_lookup_key": string | null,"stripe_created_at": string | null,"stripe_customer_id": string | null,"stripe_status": string,"stripe_subscription_id": string,"trial_end": string | null,"updated_at": string
+                    "amount_cents": number | null,"applied_ticket": number,"billing_interval": string | null,"cancel_at": string | null,"checked_at": string | null,"created_at": string,"currency": string | null,"current_period_end": string | null,"paid_until": string | null,"parent_id": string,"plan_code": string | null,"price_lookup_key": string | null,"refunded": boolean,"stripe_created_at": string | null,"stripe_customer_id": string | null,"stripe_status": string,"stripe_subscription_id": string,"trial_end": string | null,"tried_at": string | null,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "amount_cents"?: number | null,"applied_ticket"?: number,"billing_interval"?: string | null,"cancel_at"?: string | null,"created_at"?: string,"currency"?: string | null,"current_period_end"?: string | null,"parent_id": string,"plan_code"?: string | null,"price_lookup_key"?: string | null,"stripe_created_at"?: string | null,"stripe_customer_id"?: string | null,"stripe_status": string,"stripe_subscription_id": string,"trial_end"?: string | null,"updated_at"?: string
+                    "amount_cents"?: number | null,"applied_ticket"?: number,"billing_interval"?: string | null,"cancel_at"?: string | null,"checked_at"?: string | null,"created_at"?: string,"currency"?: string | null,"current_period_end"?: string | null,"paid_until"?: string | null,"parent_id": string,"plan_code"?: string | null,"price_lookup_key"?: string | null,"refunded"?: boolean,"stripe_created_at"?: string | null,"stripe_customer_id"?: string | null,"stripe_status": string,"stripe_subscription_id": string,"trial_end"?: string | null,"tried_at"?: string | null,"updated_at"?: string
                   }
                   Update: {
-                    "amount_cents"?: number | null,"applied_ticket"?: number,"billing_interval"?: string | null,"cancel_at"?: string | null,"created_at"?: string,"currency"?: string | null,"current_period_end"?: string | null,"parent_id"?: string,"plan_code"?: string | null,"price_lookup_key"?: string | null,"stripe_created_at"?: string | null,"stripe_customer_id"?: string | null,"stripe_status"?: string,"stripe_subscription_id"?: string,"trial_end"?: string | null,"updated_at"?: string
+                    "amount_cents"?: number | null,"applied_ticket"?: number,"billing_interval"?: string | null,"cancel_at"?: string | null,"checked_at"?: string | null,"created_at"?: string,"currency"?: string | null,"current_period_end"?: string | null,"paid_until"?: string | null,"parent_id"?: string,"plan_code"?: string | null,"price_lookup_key"?: string | null,"refunded"?: boolean,"stripe_created_at"?: string | null,"stripe_customer_id"?: string | null,"stripe_status"?: string,"stripe_subscription_id"?: string,"trial_end"?: string | null,"tried_at"?: string | null,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -631,14 +631,14 @@ isOneToOne: false
                   ]
                 },"subscriptions": {
                   Row: {
-                    "amount_cents": number | null,"billing_interval": string | null,"cancel_at": string | null,"child_count": number,"created_at": string,"currency": string | null,"current_period_end": string | null,"parent_id": string,"plan_code": string | null,"price_lookup_key": string | null,"status": Database["public"]['Enums']["subscription_status"],"stripe_customer_id": string | null,"stripe_status": string | null,"stripe_subscription_id": string | null,"trial_end": string | null,"updated_at": string
+                    "amount_cents": number | null,"billing_interval": string | null,"cancel_at": string | null,"child_count": number,"created_at": string,"currency": string | null,"current_period_end": string | null,"paid_until": string | null,"parent_id": string,"plan_code": string | null,"price_lookup_key": string | null,"refunded": boolean,"status": Database["public"]['Enums']["subscription_status"],"stripe_customer_id": string | null,"stripe_status": string | null,"stripe_subscription_id": string | null,"trial_end": string | null,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "amount_cents"?: number | null,"billing_interval"?: string | null,"cancel_at"?: string | null,"child_count"?: number,"created_at"?: string,"currency"?: string | null,"current_period_end"?: string | null,"parent_id": string,"plan_code"?: string | null,"price_lookup_key"?: string | null,"status"?: Database["public"]['Enums']["subscription_status"],"stripe_customer_id"?: string | null,"stripe_status"?: string | null,"stripe_subscription_id"?: string | null,"trial_end"?: string | null,"updated_at"?: string
+                    "amount_cents"?: number | null,"billing_interval"?: string | null,"cancel_at"?: string | null,"child_count"?: number,"created_at"?: string,"currency"?: string | null,"current_period_end"?: string | null,"paid_until"?: string | null,"parent_id": string,"plan_code"?: string | null,"price_lookup_key"?: string | null,"refunded"?: boolean,"status"?: Database["public"]['Enums']["subscription_status"],"stripe_customer_id"?: string | null,"stripe_status"?: string | null,"stripe_subscription_id"?: string | null,"trial_end"?: string | null,"updated_at"?: string
                   }
                   Update: {
-                    "amount_cents"?: number | null,"billing_interval"?: string | null,"cancel_at"?: string | null,"child_count"?: number,"created_at"?: string,"currency"?: string | null,"current_period_end"?: string | null,"parent_id"?: string,"plan_code"?: string | null,"price_lookup_key"?: string | null,"status"?: Database["public"]['Enums']["subscription_status"],"stripe_customer_id"?: string | null,"stripe_status"?: string | null,"stripe_subscription_id"?: string | null,"trial_end"?: string | null,"updated_at"?: string
+                    "amount_cents"?: number | null,"billing_interval"?: string | null,"cancel_at"?: string | null,"child_count"?: number,"created_at"?: string,"currency"?: string | null,"current_period_end"?: string | null,"paid_until"?: string | null,"parent_id"?: string,"plan_code"?: string | null,"price_lookup_key"?: string | null,"refunded"?: boolean,"status"?: Database["public"]['Enums']["subscription_status"],"stripe_customer_id"?: string | null,"stripe_status"?: string | null,"stripe_subscription_id"?: string | null,"trial_end"?: string | null,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -826,10 +826,19 @@ isOneToOne: false
 "choices_contain_id":
 { Args: { "p_choices": Json,"p_id": string }; Returns: boolean
                            },
+"claim_billing_check":
+{ Args: { "p_parent_id": string }; Returns: boolean
+                           },
 "claim_checkout":
 { Args: { "p_parent_id": string }; Returns: Json
                            },
+"claim_parent_checks":
+{ Args: { "p_parent_id": string }; Returns: string[]
+                           },
 "claim_stripe_cancellations":
+{ Args: { "p_limit"?: number }; Returns: string[]
+                           },
+"claim_stripe_checks":
 { Args: { "p_limit"?: number }; Returns: string[]
                            },
 "close_abandoned_sessions":
@@ -962,11 +971,20 @@ isOneToOne: false
 "move_faq_item":
 { Args: { "p_direction": string,"p_id": string }; Returns: undefined
                            },
+"my_access_is_open":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"my_resource_is_open":
+{ Args: { "p_resource_id": string,"p_resource_type": string }; Returns: boolean
+                           },
 "notify_parent":
 { Args: { "p_kind": string,"p_parent_id": string,"p_payload"?: Json }; Returns: string
                            },
 "paginate_body":
 { Args: { "p_body": string,"p_chars": number }; Returns: Json
+                           },
+"parent_opens_until":
+{ Args: { "p_parent_id": string }; Returns: string
                            },
 "parent_pin_state":
 { Args: Record<PropertyKey, never>; Returns: Json
@@ -1010,6 +1028,9 @@ isOneToOne: false
 "record_reading_progress":
 { Args: { "p_child_id": string,"p_lang"?: string,"p_page": number,"p_resource_id": string,"p_resource_type": string }; Returns: Json
                            },
+"report_missing_subscription":
+{ Args: { "p_subscription_id": string }; Returns: undefined
+                           },
 "require_fresh_login":
 { Args: { "p_max_age_seconds"?: number }; Returns: undefined
                            },
@@ -1035,6 +1056,9 @@ isOneToOne: false
                            },
 "revoke_staff_role":
 { Args: { "p_user_id": string }; Returns: undefined
+                           },
+"session_can_finish":
+{ Args: { "p_session_id": string }; Returns: boolean
                            },
 "set_child_avatar":
 { Args: { "p_avatar": Json,"p_child_id": string }; Returns: undefined
@@ -1079,6 +1103,9 @@ isOneToOne: false
                            },
 "stripe_sync_ticket":
 { Args: Record<PropertyKey, never>; Returns: number
+                           },
+"subscription_opens_until":
+{ Args: { "p_paid_until": string,"p_period_end": string,"p_refunded": boolean,"p_status": string }; Returns: string
                            },
 "test_account_email_allowed":
 { Args: { "p_email": string }; Returns: boolean

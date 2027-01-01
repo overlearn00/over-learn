@@ -10,6 +10,7 @@ import { getPracticeSessionView, type Exercise, type PracticeItem } from '@/lib/
 import { getPage } from '@/lib/i18n';
 import { getAvatarState, getChildMetrics, RESOURCE_SEGMENT } from '@/lib/resources';
 import { childEntryPath, mustEnterChildMode, requireOnboardedParent } from '@/lib/session';
+import { accessIsClosed } from '@/lib/subscription';
 import { DEFAULT_LOCALE } from '@over-learn/i18n';
 
 /**
@@ -65,7 +66,10 @@ export default async function SessionPage({
   */
   const view = await getPracticeSessionView(client, locale, id);
 
-  if (!view) notFound();
+  if (!view) {
+    if (await accessIsClosed(client, userId)) redirect('/enfant/entrainement');
+    notFound();
+  }
 
   const { session } = view;
   const byExercise = new Map(view.items.map((item) => [item.exercise.id, item]));
