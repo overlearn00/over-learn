@@ -7,12 +7,12 @@ import { getActiveSubjects } from '@/lib/content';
 import { getPage } from '@/lib/i18n';
 import { getChildLibrary, resourceHref, type ResourceType } from '@/lib/resources';
 import {
-  accessIsClosed,
   childEntryPath,
   getActiveChild,
   mustEnterChildMode,
   requireOnboardedParent,
 } from '@/lib/session';
+import { accessIsClosed } from '@/lib/subscription';
 
 /**
  * ONGLET « COURS » — la bibliothèque de l'élève.
@@ -52,7 +52,7 @@ export default async function CoursesPage({
 
   // Droit d'accès : la base tranche, l'écran se contente d'obéir. Afficher une
   // bibliothèque qu'on ne peut pas ouvrir serait une promesse en l'air.
-  if (await accessIsClosed(client)) {
+  if (await accessIsClosed(client, userId)) {
     return (
       <ChildShell t={t} tab="courses">
         <h1 className="ol-screen-title">{t('courses.title')}</h1>

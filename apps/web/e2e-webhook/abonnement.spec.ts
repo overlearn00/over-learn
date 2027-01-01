@@ -657,6 +657,21 @@ const endTrial = (parentId: string) =>
     .from('parents')
     .update({ created_at: new Date(daysAgo(60) * 1000).toISOString() })
     .eq('id', parentId);
+/** Sans nouvelles de Stripe depuis deux jours. */
+async function unheard(subscriptionId: string) {
+  const old = new Date(daysAgo(2) * 1000).toISOString();
+  for (const column of [{ checked_at: old }, { tried_at: old }]) {
+    await adminClient()
+      .from('stripe_subscriptions')
+      .update(column)
+      .eq('stripe_subscription_id', subscriptionId);
+  }
+}
+/** Actif, mais l'échéance est passée depuis `days` jours et rien n'a suivi. */
+async function overdue(request: APIRequestContext, subscriptionId: string, days: number) {
+  await fakeStripe.renew(subscriptionId, true, daysAgo(30 + days));
+  await changed(request, subscriptionId);
+}
 const hasAccess = async (parent: Family) => {
   const app = await parentClient(parent.email, STRONG_PASSWORD);
   const { data } = await app.rpc('access_state');
@@ -756,23 +771,153 @@ test('un événement perdu est rattrapé par la tâche planifiée', async ({ pag
   const { parent, subscription } = await subscriber(page);
   await endTrial(parent.id);
   await fakeStripe.change(subscription.id, { status: 'unpaid' });
-  const unheard = () =>
-    adminClient()
-      .from('stripe_subscriptions')
-      .update({ checked_at: new Date(daysAgo(2) * 1000).toISOString() })
-      .eq('stripe_subscription_id', subscription.id);
-
   // Lu à l'instant : rien à relire.
   expect((await rattrapage(request)).status()).toBe(200);
   expect(await hasAccess(parent)).toBe(true);
 
-  await unheard();
+  await unheard(subscription.id);
   await fakeStripe.set({ down: true });
   expect((await rattrapage(request)).status()).toBe(500);
   await fakeStripe.set({ down: false });
+  await unheard(subscription.id);
 
   const answer = await rattrapage(request);
   expect(answer.status()).toBe(200);
   expect(await answer.json()).toMatchObject({ contracts: { done: 1, failed: 0 } });
   expect(await hasAccess(parent)).toBe(false);
+});
+
+test('trente contrats introuvables ne cachent pas une famille à relire', async ({
+  page,
+  request,
+}) => {
+  const { parent, subscription } = await subscriber(page);
+  await endTrial(parent.id);
+  const other = await adminClient().auth.admin.createUser({
+    email: uniqueEmail('introuvables'),
+    password: STRONG_PASSWORD,
+    email_confirm: true,
+  });
+  const ghost = `sub_fantome${Date.now()}x`;
+  const { error } = await adminClient()
+    .from('stripe_subscriptions')
+    .insert(
+      Array.from({ length: 30 }, (_, n) => ({
+        stripe_subscription_id: `${ghost}${n}`,
+        parent_id: other.data.user?.id as string,
+        stripe_status: 'active',
+        current_period_end: new Date(daysAgo(1) * 1000).toISOString(),
+      })),
+    );
+  expect(error).toBeNull();
+
+  await fakeStripe.change(subscription.id, { status: 'unpaid' });
+  await unheard(subscription.id);
+  const answer = await rattrapage(request);
+  expect(await hasAccess(parent)).toBe(false);
+  // Introuvable n'est pas une panne : c'est une alerte, et la file continue.
+  expect(await answer.json()).toMatchObject({ contracts: { missing: 30, failed: 0 } });
+  expect(await alertsOn(`${ghost}7`)).toEqual(['missing_subscription']);
+  await adminClient().auth.admin.deleteUser(other.data.user?.id as string);
+  await adminClient().from('stripe_cancellations').delete().like('stripe_reference', `${ghost}%`);
+});
+
+test('un prorata rendu, ou un mois offert après un mois rendu, ne ferme rien', async ({
+  page,
+  request,
+}) => {
+  const { parent, subscription } = await subscriber(page);
+  await endTrial(parent.id);
+
+  await fakeStripe.invoice(subscription.id, {
+    amount: 300,
+    end: daysAgo(-30),
+    proration: true,
+  });
+  await send(request, 'charge.refunded', await fakeStripe.refund(subscription.id));
+  expect(await hasAccess(parent)).toBe(true);
+
+  // Le mois en cours rendu : fermé. Puis une période offerte la remplace : ouvert.
+  await fakeStripe.invoice(subscription.id, { amount: 790, end: daysAgo(-31) });
+  await send(request, 'charge.refunded', await fakeStripe.refund(subscription.id));
+  expect(await hasAccess(parent)).toBe(false);
+  const free = await fakeStripe.invoice(subscription.id, { amount: 0, end: daysAgo(-61) });
+  await send(request, 'invoice.paid', { id: free.id, object: 'invoice' });
+  expect(await hasAccess(parent)).toBe(true);
+});
+
+test('renouvellement jamais confirmé : l’écran dit vrai, et « Vérifier » rouvre', async ({
+  page,
+  request,
+}) => {
+  const { parent, subscription } = await subscriber(page);
+  await endTrial(parent.id);
+
+  await overdue(request, subscription.id, 2);
+  await page.goto(PAGE);
+  await expect(page.getByText('Renouvellement à confirmer')).toBeVisible();
+  await expect(page.getByText("n'est pas encore confirmé par Stripe")).toBeVisible();
+  await expect(page.getByText('Prochain renouvellement')).toHaveCount(0);
+
+  await overdue(request, subscription.id, 8);
+  await page.goto(PAGE);
+  await expect(page.getByText("Nous n'avons pas pu confirmer votre renouvellement")).toBeVisible();
+  await expect(page.getByText('Abonnement actif')).toHaveCount(0);
+  expect(await hasAccess(parent)).toBe(false);
+
+  // Payé chez Stripe, sans que l'événement arrive.
+  await fakeStripe.renew(subscription.id, true, daysAgo(8));
+  await page.getByRole('button', { name: 'Vérifier' }).click();
+  await expect(page.getByText('Abonnement actif')).toBeVisible();
+  expect(await hasAccess(parent)).toBe(true);
+});
+
+test('un renouvellement perdu se retrouve en ouvrant l’écran, chez le parent comme chez l’enfant', async ({
+  page,
+  request,
+}) => {
+  const { parent, subscription } = await subscriber(page);
+  await endTrial(parent.id);
+
+  await overdue(request, subscription.id, 8);
+  await fakeStripe.renew(subscription.id, true, daysAgo(8));
+  await unheard(subscription.id);
+  await page.goto(PAGE);
+  await expect(page.getByText('Abonnement actif')).toBeVisible();
+  expect(await hasAccess(parent)).toBe(true);
+
+  await overdue(request, subscription.id, 8);
+  await fakeStripe.renew(subscription.id, true, daysAgo(8));
+  await unheard(subscription.id);
+  await enterChildMode(page, 'Awa');
+  await page.goto('/enfant/entrainement');
+  await expect(page.getByRole('heading', { name: "S'entraîner" })).toBeVisible();
+  await expect(page.getByRole('heading', { name: "L'abonnement a pris fin" })).toHaveCount(0);
+});
+
+test('l’accès se ferme pendant une série : la réponse est gardée, et aucune autre ne s’ouvre', async ({
+  page,
+  request,
+}) => {
+  const { parent, subscription } = await subscriber(page);
+  await endTrial(parent.id);
+  await adminClient().from('children').update({ level_code: '4e' }).eq('parent_id', parent.id);
+  await enterChildMode(page, 'Awa');
+  await page.goto('/enfant/entrainement');
+  await page
+    .locator('div.ol-card', { hasText: 'Français' })
+    .getByRole('button', { name: 'Commencer' })
+    .click();
+  await expect(page.getByText('Question 1 sur')).toBeVisible();
+
+  await fakeStripe.change(subscription.id, { status: 'unpaid' });
+  await changed(request, subscription.id);
+  expect(await hasAccess(parent)).toBe(false);
+
+  await page.getByRole('radio').first().check();
+  await page.getByRole('button', { name: 'Valider ma réponse' }).click();
+  await expect(page.locator('.ol-feedback')).toBeVisible();
+
+  await page.goto('/enfant/entrainement');
+  await expect(page.getByRole('heading', { name: "L'abonnement a pris fin" })).toBeVisible();
 });

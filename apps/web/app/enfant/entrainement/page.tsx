@@ -7,12 +7,12 @@ import { Card, FormStatus, Submit } from '@/components/ui';
 import { getActiveSubjects, listExercises } from '@/lib/content';
 import { getPage } from '@/lib/i18n';
 import {
-  accessIsClosed,
   childEntryPath,
   getActiveChild,
   mustEnterChildMode,
   requireOnboardedParent,
 } from '@/lib/session';
+import { accessIsClosed } from '@/lib/subscription';
 import { pageMetadata } from '@/lib/metadata';
 
 /**
@@ -46,7 +46,7 @@ export default async function PracticePage({
   // Droit d'accès : la base tranche, l'écran se contente d'obéir. Les mêmes
   // fonctions refuseraient la série de toute façon, mais afficher une liste
   // d'exercices qu'on ne peut pas commencer serait une promesse en l'air.
-  if (await accessIsClosed(client)) {
+  if (await accessIsClosed(client, userId)) {
     return (
       <ChildShell t={t} tab="exercises">
         <h1 className="ol-screen-title">{t('practice.title')}</h1>

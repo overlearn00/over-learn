@@ -57,6 +57,9 @@ export const fakeStripe = {
   settle: (id: string, status = 'active') => control<{ id: string }>('settle', { id, status }),
   /** Vieillit les paiements déjà faits. */
   age: (seconds: number) => control('age', { seconds }),
+  /** Une facture réglée de plus. `end` en secondes. */
+  invoice: (id: string, fields: { amount: number; end: number; proration?: boolean }) =>
+    control<{ id: string }>('invoice', { id, ...fields }),
   /** Rend le paiement, tel que Stripe le place dans `charge.refunded`. */
   refund: (id: string, partial = false) =>
     control<Record<string, unknown>>('refund', { id, partial }),

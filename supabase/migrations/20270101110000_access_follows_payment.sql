@@ -13,14 +13,17 @@
 alter table public.stripe_subscriptions
   add column paid_until timestamptz,
   add column refunded boolean not null default false,
-  add column checked_at timestamptz;
+  add column checked_at timestamptz,
+  add column tried_at timestamptz;
 
 comment on column public.stripe_subscriptions.paid_until is
   'Fin de la dernière période PAYÉE. Stripe avance current_period_end dès la facture, payée ou non.';
 comment on column public.stripe_subscriptions.refunded is
   'Le dernier paiement a été remboursé en entier.';
 comment on column public.stripe_subscriptions.checked_at is
-  'Dernière lecture chez Stripe. NULL : à relire en premier par la tâche planifiée.';
+  'Dernière réponse de Stripe sur ce contrat.';
+comment on column public.stripe_subscriptions.tried_at is
+  'Dernier essai de lecture, réussi ou non. NULL : jamais essayé.';
 
 alter table public.subscriptions
   add column paid_until timestamptz,
@@ -57,7 +60,7 @@ on conflict (key) do nothing;
 delete from public.app_settings where key = 'subscription_expiry_behavior';
 
 -- ============================================================ le droit d'accès
--- JUSQU'À QUAND CET ABONNEMENT OUVRE. NULL : il n'ouvre pas. La règle est écrite une fois,
+-- JUSQU'À QUAND UN ABONNEMENT OUVRE. NULL : il n'ouvre pas. La règle est écrite une fois,
 -- pour le droit d'accès et pour ce que l'écran en dit.
 --
 --   remboursé en entier     fermé ;
@@ -67,7 +70,12 @@ delete from public.app_settings where key = 'subscription_expiry_behavior';
 --   en retard               la période payée, plus le délai ;
 --   résilié                 la période payée, pas un jour de plus ;
 --   impayé, suspendu, inachevé   fermé.
-create function public.subscription_opens_until(p_row public.subscriptions)
+create function public.subscription_opens_until(
+  p_status text,
+  p_refunded boolean,
+  p_period_end timestamptz,
+  p_paid_until timestamptz
+)
 returns timestamptz
 language sql
 stable
@@ -75,19 +83,46 @@ security definer
 set search_path = ''
 as $fn$
   select case
-    when p_row.refunded then null
-    when p_row.stripe_status in ('unpaid', 'paused', 'incomplete', 'incomplete_expired') then null
-    when p_row.status in ('active', 'trialing') then
-      -- Sans date, c'est un accès posé à la main : Stripe en donne toujours une.
-      coalesce(p_row.current_period_end + g.grace, 'infinity')
-    when p_row.status = 'past_due' then p_row.paid_until + g.grace
-    when p_row.status = 'canceled' then p_row.paid_until
+    when p_refunded then null
+    -- Sans date, c'est un accès posé à la main : Stripe en donne toujours une.
+    when p_status in ('active', 'trialing') then coalesce(p_period_end + g.grace, 'infinity')
+    when p_status = 'past_due' then p_paid_until + g.grace
+    when p_status = 'canceled' then p_paid_until
   end
     from (select make_interval(days => public.app_setting_int('subscription_grace_days', 7)) as grace) as g
 $fn$;
 
 comment on function public.subscription_opens_until is
-  'Jusqu''à quand cet abonnement ouvre l''accès, essai du compte non compris. INTERNE.';
+  'Jusqu''à quand un abonnement dans cet état ouvre l''accès. INTERNE.';
+
+-- Une famille peut avoir eu PLUSIEURS contrats. Il suffit qu'un seul ouvre : une période
+-- payée reste due, quoi qu'il arrive à un autre contrat.
+create function public.parent_opens_until(p_parent_id uuid)
+returns timestamptz
+language sql
+stable
+security definer
+set search_path = ''
+as $fn$
+  select max(public.subscription_opens_until(c.status, c.refunded, c.period_end, c.paid_until))
+    from (
+      select s.stripe_status as status, s.refunded, s.current_period_end as period_end, s.paid_until
+        from public.stripe_subscriptions as s
+       where s.parent_id = p_parent_id
+      union all
+      -- Un abonnement que Stripe ne connaît pas : posé à la main.
+      select coalesce(m.stripe_status, m.status::text), m.refunded, m.current_period_end, m.paid_until
+        from public.subscriptions as m
+       where m.parent_id = p_parent_id
+         and not exists (
+           select 1 from public.stripe_subscriptions as k
+            where k.stripe_subscription_id = m.stripe_subscription_id
+         )
+    ) as c
+$fn$;
+
+comment on function public.parent_opens_until is
+  'Jusqu''à quand les abonnements de ce parent ouvrent l''accès, essai du compte non compris. INTERNE.';
 
 create or replace function public.has_active_access(p_parent_id uuid)
 returns boolean
@@ -98,19 +133,16 @@ set search_path = ''
 as $fn$
 declare
   v_now timestamptz := public.app_now(p_parent_id);
-  v_row public.subscriptions;
   v_created timestamptz;
   v_trial_days integer := public.app_setting_int('subscription_trial_days', 7);
 begin
-  select * into v_row from public.subscriptions where parent_id = p_parent_id;
-
-  -- Un remboursement total ferme tout, essai compris.
-  if v_row.refunded then
-    return false;
+  if public.parent_opens_until(p_parent_id) > v_now then
+    return true;
   end if;
 
-  if public.subscription_opens_until(v_row) > v_now then
-    return true;
+  -- Un remboursement total ferme aussi l'essai du compte.
+  if exists (select 1 from public.subscriptions where parent_id = p_parent_id and refunded) then
+    return false;
   end if;
 
   if v_trial_days > 0 then
@@ -121,6 +153,55 @@ begin
   return false;
 end;
 $fn$;
+
+-- FINIR SA SÉRIE. Elle a été ouverte quand l'accès l'était. Trois heures après son début, au
+-- plus : de quoi finir sans hâte, pas de quoi continuer un autre jour. Aucune autre ne
+-- s'ouvre entre-temps.
+create function public.session_can_finish(p_session_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $fn$
+  select exists (
+    select 1
+      from public.attempt_sessions as s
+      join public.children as c on c.id = s.child_id
+     where s.id = p_session_id
+       and s.ended_at is null
+       and s.started_at > public.app_now(c.parent_id) - interval '3 hours'
+  )
+$fn$;
+
+comment on function public.session_can_finish is
+  'Cette série est-elle assez récente pour se finir, accès fermé compris ? INTERNE.';
+
+-- Lire une ressource : l'accès, l'équipe, ou un TEXTE pendant une série qui se finit. Une
+-- question de compréhension sans son texte ne se finit pas.
+create function public.my_resource_is_open(p_resource_type text)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $fn$
+  select auth.uid() is null
+      or public.has_active_access(auth.uid())
+      or public.is_staff(array['admin', 'editor']::public.staff_role[])
+      or (
+        p_resource_type = 'text'
+        and exists (
+          select 1
+            from public.attempt_sessions as s
+            join public.children as c on c.id = s.child_id
+           where c.parent_id = auth.uid() and public.session_can_finish(s.id)
+        )
+      )
+$fn$;
+
+comment on function public.my_resource_is_open is
+  'L''appelant peut-il ouvrir cette sorte de ressource ? INTERNE.';
 
 -- La même question, pour soi seulement : c'est elle qu'une politique peut poser.
 create function public.my_access_is_open()
@@ -139,7 +220,8 @@ comment on function public.my_access_is_open is
 -- ================================================================== les alertes
 alter table public.billing_alerts drop constraint billing_alerts_kind;
 alter table public.billing_alerts add constraint billing_alerts_kind check (
-  kind in ('double_subscription', 'unlinked_subscription', 'refund_due', 'refunded_running')
+  kind in ('double_subscription', 'unlinked_subscription', 'refund_due', 'refunded_running',
+           'missing_subscription')
 );
 
 create or replace function public.project_subscription(p_parent_id uuid)
@@ -164,6 +246,9 @@ begin
               when stripe_status = 'canceled' then 4
               else 5
             end,
+            -- Terminés l'un et l'autre : celui dont la période payée court encore.
+            refunded,
+            case when stripe_status = 'canceled' then paid_until end desc nulls last,
             stripe_created_at desc nulls last,
             stripe_subscription_id desc
    limit 1;
@@ -331,7 +416,7 @@ begin
     stripe_subscription_id, parent_id, stripe_customer_id, stripe_status,
     price_lookup_key, plan_code, amount_cents, currency, billing_interval,
     current_period_end, cancel_at, trial_end, stripe_created_at, applied_ticket,
-    paid_until, refunded, checked_at
+    paid_until, refunded, checked_at, tried_at
   ) values (
     v_id, v_parent_id, v_customer, v_status,
     p_subscription ->> 'price_lookup_key',
@@ -349,6 +434,7 @@ begin
     (p_subscription ->> case when p_subscription ? 'paid_until' then 'paid_until'
                              else 'current_period_end' end)::timestamptz,
     coalesce((p_subscription ->> 'refunded')::boolean, false),
+    now(),
     now()
   )
   on conflict (stripe_subscription_id) do update
@@ -371,6 +457,7 @@ begin
         end,
         refunded = case when p_subscription ? 'refunded' then excluded.refunded else s.refunded end,
         checked_at = excluded.checked_at,
+        tried_at = excluded.tried_at,
         applied_ticket = excluded.applied_ticket
     where s.applied_ticket < excluded.applied_ticket;
   get diagnostics v_written = row_count;
@@ -379,39 +466,122 @@ begin
     return 'stale';
   end if;
 
+  update public.billing_alerts set resolved_at = now()
+   where kind = 'missing_subscription' and stripe_reference = v_id and resolved_at is null;
+
   perform public.project_subscription(v_parent_id);
   return 'applied';
 end;
 $fn$;
 
 -- ============================================================== le rapprochement
--- CE QU'IL FAUT RELIRE CHEZ STRIPE. Un événement peut se perdre : chaque contrat qui
--- compte encore est relu une fois par jour, et plus tôt si son échéance est passée.
-create function public.stripe_subscriptions_to_check(p_limit integer default 50)
+-- CE QU'IL FAUT RELIRE CHEZ STRIPE, par petits groupes, jusqu'à épuisement. Prendre un
+-- contrat NOTE L'ESSAI, réussi ou non : aucun ne bloque la file.
+--
+--   Quand : une fois par jour ; toutes les heures si son échéance est passée, ou si le
+--   dernier essai a échoué.
+--   Dans quel ordre : l'échéance proche ou passée, puis les autres, puis ceux qui viennent
+--   d'échouer.
+create function public.claim_stripe_checks(p_limit integer default 5)
 returns setof text
 language sql
-stable
+volatile
 security definer
 set search_path = ''
 as $fn$
-  select s.stripe_subscription_id
-    from public.stripe_subscriptions as s
-   where (
-           public.stripe_status_is_live(s.stripe_status)
-           or s.stripe_status = 'incomplete'
-           or (s.stripe_status = 'canceled' and s.paid_until > now())
-         )
-     and (
-           s.checked_at is null
-           or s.checked_at < now() - interval '20 hours'
-           or (s.current_period_end < now() and s.checked_at < now() - interval '1 hour')
-         )
-   order by s.checked_at nulls first
-   limit greatest(1, least(coalesce(p_limit, 50), 200))
+  update public.stripe_subscriptions as u
+     set tried_at = clock_timestamp()
+   where u.stripe_subscription_id in (
+     select s.stripe_subscription_id
+       from public.stripe_subscriptions as s,
+            lateral (
+              select s.tried_at is not null
+                     and (s.checked_at is null or s.checked_at < s.tried_at) as failed
+            ) as f
+      where (
+              public.stripe_status_is_live(s.stripe_status)
+              or s.stripe_status = 'incomplete'
+              or (s.stripe_status = 'canceled' and s.paid_until > now())
+            )
+        and (
+              s.tried_at is null
+              or s.tried_at < now() - interval '20 hours'
+              or (
+                (f.failed or s.current_period_end < now())
+                and s.tried_at < now() - interval '1 hour'
+              )
+            )
+      order by case
+                 when f.failed then 2
+                 when s.current_period_end < now() + interval '1 day' then 0
+                 else 1
+               end,
+               s.tried_at nulls first
+      limit greatest(1, least(coalesce(p_limit, 5), 50))
+      for update of s skip locked
+   )
+  returning u.stripe_subscription_id
 $fn$;
 
-comment on function public.stripe_subscriptions_to_check is
-  'Les contrats à relire chez Stripe, du plus ancien au plus récent. Serveur uniquement.';
+comment on function public.claim_stripe_checks is
+  'Les prochains contrats à relire chez Stripe ; l''essai est noté. Serveur uniquement.';
+
+-- La même chose pour UNE famille, quand elle ouvre un écran. Pas plus d'une fois toutes les
+-- dix minutes : ouvrir l'écran n'est pas un moyen d'appeler Stripe sans fin.
+create function public.claim_parent_checks(p_parent_id uuid)
+returns setof text
+language sql
+volatile
+security definer
+set search_path = ''
+as $fn$
+  update public.stripe_subscriptions as s
+     set tried_at = clock_timestamp()
+   where s.parent_id = p_parent_id
+     and (
+       public.stripe_status_is_live(s.stripe_status)
+       or s.stripe_status = 'incomplete'
+       or (s.stripe_status = 'canceled' and s.paid_until > now())
+     )
+     and (s.tried_at is null or s.tried_at < now() - interval '10 minutes')
+  returning s.stripe_subscription_id
+$fn$;
+
+comment on function public.claim_parent_checks is
+  'Les contrats de ce parent à relire maintenant, au plus toutes les dix minutes. Serveur uniquement.';
+
+-- Stripe dit ne pas connaître ce contrat. Rien ne change pour la famille : c'est à
+-- quelqu'un de regarder. Une alerte fermée à la main ne revient pas avant trente jours.
+create function public.report_missing_subscription(p_subscription_id text)
+returns void
+language plpgsql
+volatile
+security definer
+set search_path = ''
+as $fn$
+declare
+  v_parent_id uuid;
+begin
+  update public.stripe_subscriptions set checked_at = clock_timestamp()
+   where stripe_subscription_id = p_subscription_id
+  returning parent_id into v_parent_id;
+  if not found then
+    return;
+  end if;
+
+  insert into public.billing_alerts (kind, parent_id, stripe_reference)
+  select 'missing_subscription', v_parent_id, p_subscription_id
+   where not exists (
+     select 1 from public.billing_alerts
+      where kind = 'missing_subscription' and stripe_reference = p_subscription_id
+        and resolved_at > now() - interval '30 days'
+   )
+  on conflict do nothing;
+end;
+$fn$;
+
+comment on function public.report_missing_subscription is
+  'Un contrat que Stripe dit ne pas connaître : l''équipe est prévenue, l''accès ne change pas. Serveur uniquement.';
 
 -- ======================================================= la lecture se ferme aussi
 -- LES TABLES. L'équipe garde ses propres politiques. `(select …)` : la question est posée
@@ -456,9 +626,7 @@ declare
 begin
   -- LE DROIT D'ACCÈS, ICI ET PAS DANS L'ÉCRAN : l'API est publique, et trois clients
   -- l'appellent. Même refus que pour une série.
-  if auth.uid() is not null
-     and not public.is_staff(array['admin', 'editor']::public.staff_role[])
-     and not public.has_active_access(auth.uid()) then
+  if not public.my_resource_is_open(p_resource_type) then
     raise exception 'Abonnement nécessaire pour lire.' using errcode = 'OL020';
   end if;
 
@@ -552,9 +720,7 @@ declare
 begin
   -- LE DROIT D'ACCÈS, ICI ET PAS DANS L'ÉCRAN : l'API est publique, et trois clients
   -- l'appellent. Même refus que pour une série.
-  if auth.uid() is not null
-     and not public.is_staff(array['admin', 'editor']::public.staff_role[])
-     and not public.has_active_access(auth.uid()) then
+  if not public.my_resource_is_open(p_resource_type) then
     raise exception 'Abonnement nécessaire pour lire.' using errcode = 'OL020';
   end if;
 
@@ -818,7 +984,7 @@ begin
   -- Une série EN COURS pose des questions : elle demande un accès ouvert. Une série
   -- TERMINÉE raconte ce que l'enfant a fait, et cela reste à lui : on rend alors les
   -- seules questions qu'il a vues.
-  v_open := public.has_active_access(v_parent_id);
+  v_open := public.has_active_access(v_parent_id) or public.session_can_finish(p_session_id);
   if not v_open and v_session.ended_at is null then
     raise exception 'Abonnement nécessaire pour continuer les exercices.' using errcode = 'OL020';
   end if;
@@ -946,14 +1112,185 @@ begin
 end;
 $fn$;
 
+create or replace function public.record_attempt(p_session_id uuid, p_exercise_id uuid, p_choice_id text DEFAULT NULL::text, p_item_index integer DEFAULT 0, p_hints_used integer DEFAULT 0, p_client_elapsed_ms integer DEFAULT NULL::integer, p_outcome attempt_outcome DEFAULT 'answered'::attempt_outcome, p_skip_if_unpublished boolean DEFAULT false)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $fn$
+declare
+  v_child_id uuid;
+  v_parent_id uuid;
+  v_ended_at timestamptz;
+  v_max_tries integer;
+  v_answered integer;
+  v_highest integer;
+  v_attempt_no integer;
+  v_correct_choice text;
+  v_exercise_published boolean;
+  v_is_correct boolean;
+  v_now timestamptz;
+  v_started_at timestamptz;
+  v_choice_id text := nullif(btrim(coalesce(p_choice_id, '')), '');
+  -- Ce qui sera réellement écrit. Il ne vaut pas toujours `p_outcome` : une
+  -- réponse sur un exercice dépublié devient un saut quand l'appelant l'a
+  -- demandé.
+  v_outcome public.attempt_outcome := p_outcome;
+  -- `true` seulement quand la fonction a changé le geste d'elle-même. Le
+  -- retour le dit, pour qu'un client sache distinguer « l'enfant a passé la
+  -- question » de « la question a disparu sous ses yeux » et choisisse son
+  -- message.
+  v_auto_skipped boolean := false;
+begin
+  select s.child_id, c.parent_id, s.ended_at
+    into v_child_id, v_parent_id, v_ended_at
+    from public.attempt_sessions as s
+    join public.children as c on c.id = s.child_id
+   where s.id = p_session_id;
+
+  if v_parent_id is null or v_parent_id is distinct from auth.uid() then
+    raise exception 'Série de tentatives inconnue ou hors de ce compte.'
+      using errcode = 'OL010';
+  end if;
+
+  -- Une série commencée quand l'accès était ouvert se finit : la réponse d'un enfant ne se
+  -- perd pas à la seconde où l'accès se ferme.
+  if not public.has_active_access(v_parent_id)
+     and not public.session_can_finish(p_session_id) then
+    raise exception 'Abonnement nécessaire pour continuer les exercices.'
+      using errcode = 'OL020';
+  end if;
+
+  if v_ended_at is not null then
+    raise exception 'Cette série est terminée, elle n''accepte plus de réponse.'
+      using errcode = 'OL011';
+  end if;
+
+  select e.correct_choice_id,
+         (e.status = 'published' and (e.publish_at is null or e.publish_at <= now()))
+    into v_correct_choice, v_exercise_published
+    from public.exercises as e
+   where e.id = p_exercise_id;
+
+  -- L'exercice n'a JAMAIS existé : aucun geste n'a de sens dessus, et le
+  -- drapeau n'ouvre pas la porte à un identifiant inventé.
+  if v_correct_choice is null then
+    raise exception 'Exercice introuvable ou non publié.'
+      using errcode = 'OL012';
+  end if;
+
+  -- UN EXERCICE PORTE UNE QUESTION, donc un seul numéro : zéro, celui que les trois
+  -- clients envoient. Tout autre désigne une question qui n'existe pas.
+  if p_item_index is distinct from 0 then
+    raise exception 'Cet exercice ne porte pas de question %.', p_item_index
+      using errcode = 'OL012';
+  end if;
+
+  if length(v_choice_id) > 100 then
+    raise exception 'Réponse trop longue.' using errcode = 'OL073';
+  end if;
+
+  -- IL EXISTE MAIS N'EST PLUS PUBLIÉ. On refuse toujours de le NOTER — on ne
+  -- note personne sur une question retirée. Mais si l'appelant a dit qu'il
+  -- était au milieu d'une série, on SAUTE ici, dans la même transaction, au
+  -- lieu de lui renvoyer OL012 pour qu'il rappelle la fonction.
+  if p_outcome = 'answered' and not v_exercise_published then
+    if p_skip_if_unpublished then
+      v_outcome := 'skipped';
+      v_auto_skipped := true;
+      -- Un saut ne porte aucune réponse : le choix coché ne veut plus rien
+      -- dire sur une question qui ne sera pas notée.
+      v_choice_id := null;
+    else
+      raise exception 'Exercice introuvable ou non publié.'
+        using errcode = 'OL012';
+    end if;
+  end if;
+
+  v_now := public.app_now(v_parent_id);
+  v_max_tries := public.app_setting_int('attempts_max_tries_per_item', 2);
+
+  select count(*) filter (where a.outcome = 'answered')::integer,
+         coalesce(max(a.attempt_no), 0)::integer
+    into v_answered, v_highest
+    from public.attempts as a
+   where a.session_id = p_session_id
+     and a.exercise_id = p_exercise_id
+     and a.item_index = p_item_index;
+
+  -- Le plafond ne compte QUE les réponses, et il ne s'applique donc pas à un
+  -- saut : sauter une question déjà essayée deux fois doit rester possible,
+  -- sinon on retombe dans l'impasse qu'on corrige.
+  if v_outcome = 'answered' and v_answered + 1 > v_max_tries then
+    raise exception 'Nombre d''essais dépassé pour cette question (% autorisés).', v_max_tries
+      using errcode = 'OL013';
+  end if;
+
+  -- Deux plages de numéros qui ne se touchent pas (audit de la PR 26, point 4) :
+  -- une réponse prend son rang parmi les réponses, un saut prend un numéro
+  -- au-dessus du plafond et au-dessus de tout ce qui existe.
+  v_attempt_no := case
+                    when v_outcome = 'answered' then v_answered + 1
+                    else greatest(v_highest, v_max_tries) + 1
+                  end;
+
+  select coalesce(max(a.answered_at), (select s.started_at from public.attempt_sessions as s where s.id = p_session_id))
+    into v_started_at
+    from public.attempts as a
+   where a.session_id = p_session_id;
+
+  v_is_correct := (v_outcome = 'answered' and v_choice_id is not null and v_choice_id = v_correct_choice);
+
+  insert into public.attempts (
+    session_id, child_id, exercise_id, item_index, attempt_no,
+    answer, is_correct, hints_used, started_at, answered_at,
+    client_elapsed_ms, outcome
+  ) values (
+    p_session_id, v_child_id, p_exercise_id, p_item_index, v_attempt_no,
+    case when v_choice_id is null then null else jsonb_build_object('choice_id', v_choice_id) end,
+    v_is_correct,
+    greatest(coalesce(p_hints_used, 0), 0),
+    v_started_at,
+    case when v_outcome = 'answered' then v_now else null end,
+    p_client_elapsed_ms,
+    v_outcome
+  );
+
+  return jsonb_build_object(
+    'is_correct', v_is_correct,
+    'attempt_no', v_attempt_no,
+    -- Ce qui reste se compte en RÉPONSES, pas en lignes.
+    'tries_left', case
+                    when v_outcome = 'answered' then greatest(v_max_tries - (v_answered + 1), 0)
+                    else 0
+                  end,
+    'hints_used', greatest(coalesce(p_hints_used, 0), 0),
+    -- C'est CETTE clé que l'écran lit, et non l'absence d'erreur : elle dit
+    -- `skipped` quand la question a été écartée, quelle qu'en soit la raison.
+    'outcome', v_outcome,
+    -- Et celle-ci dit POURQUOI, quand la base a tranché seule.
+    'auto_skipped', v_auto_skipped
+  );
+end;
+$fn$;
+
 -- ------------------------------------------------------------------ exécution
 revoke execute on function
-  public.subscription_opens_until(public.subscriptions),
+  public.subscription_opens_until(text, boolean, timestamptz, timestamptz),
+  public.parent_opens_until(uuid),
+  public.session_can_finish(uuid),
+  public.my_resource_is_open(text),
   public.my_access_is_open(),
-  public.stripe_subscriptions_to_check(integer)
+  public.claim_stripe_checks(integer),
+  public.claim_parent_checks(uuid),
+  public.report_missing_subscription(text)
   from public, anon, authenticated;
 grant execute on function public.my_access_is_open() to authenticated;
-grant execute on function public.stripe_subscriptions_to_check(integer) to service_role;
+grant execute on function
+  public.claim_stripe_checks(integer),
+  public.claim_parent_checks(uuid),
+  public.report_missing_subscription(text)
+  to service_role;
 
 -- =========================================================== ce que lit l'écran
 create or replace function public.access_state(p_parent_id uuid default null)
@@ -972,6 +1309,8 @@ declare
   v_ending boolean;
   v_now timestamptz;
   v_until timestamptz;
+  v_open boolean;
+  v_unconfirmed boolean;
 begin
   if v_parent_id is null or v_parent_id is distinct from auth.uid() then
     raise exception 'Compte inconnu ou hors de cette session.' using errcode = 'OL010';
@@ -983,16 +1322,27 @@ begin
   v_running := coalesce(v_row.status in ('active', 'trialing'), false);
   v_ending := v_running and v_row.cancel_at is not null;
   v_now := public.app_now(v_parent_id);
-  v_until := public.subscription_opens_until(v_row);
+  v_until := public.parent_opens_until(v_parent_id);
+  v_open := public.has_active_access(v_parent_id);
+  -- L'échéance est passée, et rien ne dit encore que le renouvellement a eu lieu.
+  v_unconfirmed := v_running and not v_ending and not v_row.refunded
+    and coalesce(v_row.current_period_end <= v_now, false);
 
   return jsonb_build_object(
-    'has_access', public.has_active_access(v_parent_id),
-    'status', case when v_ending then 'canceled' else coalesce(v_row.status::text, 'none') end,
+    'has_access', v_open,
+    'status', case
+      when v_ending then 'canceled'
+      -- Fermé faute de confirmation : « actif » serait faux. Les applications installées
+      -- connaissent ce mot-ci.
+      when v_unconfirmed and not v_open then 'incomplete'
+      else coalesce(v_row.status::text, 'none')
+    end,
     'child_count', coalesce(v_row.child_count, 0),
     'current_period_end', case
       when v_row.refunded then null
-      when v_ending then v_row.cancel_at
-      when v_running then v_row.current_period_end
+      when v_ending then case when v_row.cancel_at > v_now then v_row.cancel_at end
+      -- Une date passée n'est pas un « prochain renouvellement ».
+      when v_running then case when v_row.current_period_end > v_now then v_row.current_period_end end
       -- « Accès ouvert jusqu'au » : seulement si c'est vrai.
       when v_row.status = 'canceled' and v_until > v_now then v_until
       else null
@@ -1012,7 +1362,10 @@ begin
     end,
     -- Paiement en retard : jusqu'à quand l'accès tient. NULL : il est déjà fermé.
     'grace_ends_at', case when v_row.status = 'past_due' and v_until > v_now then v_until end,
-    'refunded', coalesce(v_row.refunded, false),
+    'refunded', coalesce(v_row.refunded, false) and not v_open,
+    -- Renouvellement à confirmer, et jusqu'à quand l'accès tient en attendant.
+    'unconfirmed', coalesce(v_unconfirmed, false),
+    'unconfirmed_until', case when v_unconfirmed and v_until > v_now then v_until end,
     -- Un contrat que Stripe peut encore prélever. Tant qu'il y en a un, on n'en vend
     -- pas un second.
     'has_contract',

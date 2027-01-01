@@ -51,7 +51,7 @@ values
   ('00000000-0000-4000-8000-0000000e2f01', '00000000-0000-4000-8000-0000000e2c01', 'practice',
    'francais', 'ce2', now() - interval '2 days', now() - interval '47 hours'),
   ('00000000-0000-4000-8000-0000000e2f02', '00000000-0000-4000-8000-0000000e2c01', 'practice',
-   'francais', 'ce2', now() - interval '1 hour', null);
+   'francais', 'ce2', now() - interval '5 hours', null);
 insert into public.attempts (session_id, child_id, exercise_id, attempt_no, answer, is_correct, started_at, answered_at)
 values ('00000000-0000-4000-8000-0000000e2f01', '00000000-0000-4000-8000-0000000e2c01',
         '00000000-0000-4000-8000-0000000e2e01', 1, '{"choice_id":"a"}', true,
@@ -148,17 +148,91 @@ select is(
   0, 'L''alerte se ferme avec le contrat');
 
 -- ============================================================== le rapprochement
+-- Seuls les contrats de ce test comptent ici.
+update public.stripe_subscriptions set tried_at = now(), checked_at = now() where stripe_subscription_id <> 'sub_y2';
+create function pg_temp.essaye(p_ago interval, p_read boolean default true, p_id text default 'sub_y2')
+returns void language sql as $fn$
+  update public.stripe_subscriptions
+     set tried_at = now() - p_ago,
+         checked_at = now() - p_ago - case when p_read then interval '0' else interval '1 day' end
+   where stripe_subscription_id = p_id;
+$fn$;
+
 select pg_temp.lu('active', 20, 20);
-select ok('sub_y2' not in (select public.stripe_subscriptions_to_check(200)), 'Lu à l''instant : rien à relire');
-update public.stripe_subscriptions set checked_at = now() - interval '21 hours'
- where stripe_subscription_id = 'sub_y2';
-select ok('sub_y2' in (select public.stripe_subscriptions_to_check(200)), 'Lu hier : à relire');
-update public.stripe_subscriptions set checked_at = now() - interval '2 hours', current_period_end = now() - interval '1 hour'
- where stripe_subscription_id = 'sub_y2';
-select ok('sub_y2' in (select public.stripe_subscriptions_to_check(200)), 'Échéance passée : à relire sans attendre');
+select is_empty($$select public.claim_stripe_checks(50)$$, 'Lu à l''instant : rien à relire');
+select pg_temp.essaye('21 hours');
+select results_eq($$select public.claim_stripe_checks(50)$$, $$values ('sub_y2')$$, 'Lu hier : à relire');
+select is_empty($$select public.claim_stripe_checks(50)$$, 'L''essai est noté, même sans réponse');
+select pg_temp.essaye('2 hours', false);
+select results_eq($$select public.claim_stripe_checks(50)$$, $$values ('sub_y2')$$, 'Un essai raté est repris dans l''heure');
+select pg_temp.lu('active', -1, -1);
+select pg_temp.essaye('2 hours');
+select results_eq($$select public.claim_stripe_checks(50)$$, $$values ('sub_y2')$$, 'Échéance passée : à relire sans attendre');
 select pg_temp.lu('canceled', -5, -5);
-update public.stripe_subscriptions set checked_at = null where stripe_subscription_id = 'sub_y2';
-select ok('sub_y2' not in (select public.stripe_subscriptions_to_check(200)), 'Terminé : plus jamais relu');
+update public.stripe_subscriptions set tried_at = null where stripe_subscription_id = 'sub_y2';
+select is_empty($$select public.claim_stripe_checks(50)$$, 'Terminé : plus jamais relu');
+
+-- L'ordre : l'échéance proche, puis les autres, puis les essais ratés.
+select pg_temp.lu('active', 20, 20);
+insert into public.stripe_subscriptions (stripe_subscription_id, parent_id, stripe_status, current_period_end, paid_until)
+values ('sub_y2_rate', '00000000-0000-4000-8000-0000000e2a02', 'active', now() - interval '2 days', now()),
+       ('sub_y2_proche', '00000000-0000-4000-8000-0000000e2a02', 'active', now() + interval '3 hours', now());
+select pg_temp.essaye('30 hours');
+select pg_temp.essaye('40 hours', false, 'sub_y2_rate');
+select pg_temp.essaye('21 hours', true, 'sub_y2_proche');
+create temp table ordre (rang serial, id text);
+insert into ordre (id) select public.claim_stripe_checks(1);
+insert into ordre (id) select public.claim_stripe_checks(1);
+insert into ordre (id) select public.claim_stripe_checks(1);
+select is(
+  (select array_agg(id order by rang) from ordre),
+  array['sub_y2_proche', 'sub_y2', 'sub_y2_rate'], 'L''échéance proche passe d''abord, un essai raté en dernier');
+
+select public.report_missing_subscription('sub_y2_rate');
+select is(
+  (select count(*)::int from public.billing_alerts
+    where kind = 'missing_subscription' and stripe_reference = 'sub_y2_rate' and resolved_at is null),
+  1, 'Inconnu de Stripe : l''équipe est prévenue');
+select is(
+  (select stripe_status from public.stripe_subscriptions where stripe_subscription_id = 'sub_y2_rate'),
+  'active', 'Et rien ne change pour la famille');
+delete from public.stripe_subscriptions where stripe_subscription_id like 'sub_y2\_%';
+
+-- Une famille qui ouvre son écran : relue, mais pas à chaque fois.
+select pg_temp.essaye('11 minutes');
+select results_eq(
+  $$select public.claim_parent_checks('00000000-0000-4000-8000-0000000e2a01')$$, $$values ('sub_y2')$$,
+  'Son contrat est relu quand elle ouvre l''écran');
+select is_empty(
+  $$select public.claim_parent_checks('00000000-0000-4000-8000-0000000e2a01')$$,
+  'Au plus une fois toutes les dix minutes');
+
+-- ============================================ renouvellement jamais confirmé
+select pg_temp.lu('active', -2, -2);
+select is((public.access_state() ->> 'unconfirmed')::boolean, true, 'Échéance passée : le renouvellement est à confirmer');
+select is((public.access_state() ->> 'unconfirmed_until')::timestamptz, now() + interval '5 days',
+  'L''accès tient jusqu''à cette date');
+select is(public.access_state() ->> 'current_period_end', null, 'Aucun renouvellement « prochain » à une date passée');
+select pg_temp.lu('active', -8, -8);
+select is(public.access_state() ->> 'status', 'incomplete', 'Fermé : l''état ne dit plus « actif »');
+select is((public.access_state() ->> 'unconfirmed')::boolean, true, 'Et l''écran sait pourquoi');
+
+-- ================================================= deux contrats, un seul payé
+select pg_temp.lu('canceled', 10, 10);
+select public.apply_stripe_subscription(
+  public.stripe_sync_ticket(), '00000000-0000-4000-8000-0000000e2a01',
+  jsonb_build_object('id', 'sub_y2b', 'customer', 'cus_y2', 'status', 'canceled', 'created', now(),
+                     'current_period_end', now() + interval '30 days', 'paid_until', now() + interval '30 days',
+                     'refunded', true));
+select ok(public.has_active_access('00000000-0000-4000-8000-0000000e2a01'),
+  'Le plus récent est remboursé, l''autre court encore : ouvert');
+select is((public.access_state() ->> 'current_period_end')::timestamptz, now() + interval '10 days',
+  'Jusqu''à la fin de la période payée');
+select is((public.access_state() ->> 'refunded')::boolean, false, 'Et l''écran ne dit pas le contraire');
+select pg_temp.lu('canceled', -1, -1);
+select ok(not public.has_active_access('00000000-0000-4000-8000-0000000e2a01'), 'Puis fermé');
+delete from public.stripe_subscriptions where stripe_subscription_id = 'sub_y2b';
+select pg_temp.lu('canceled', -5, -5);
 
 -- ====================================================== fermé : ce qui se ferme
 set local role authenticated;
@@ -190,6 +264,27 @@ select lives_ok($$select * from public.resume_reading('00000000-0000-4000-8000-0
 select is((select count(*)::int from public.children), 1, 'Le profil de l''enfant est là');
 select is((select count(*)::int from public.attempt_sessions), 2, 'Et ses séries');
 
+-- ============================================ finir la série commencée avant
+select throws_ok(
+  $$select public.record_attempt('00000000-0000-4000-8000-0000000e2f02', '00000000-0000-4000-8000-0000000e2e01', 'a')$$,
+  'OL020', null, 'Une série vieille de cinq heures ne reprend pas');
+set local role postgres;
+insert into public.attempt_sessions (id, child_id, kind, subject_code, level_code, started_at)
+values ('00000000-0000-4000-8000-0000000e2f03', '00000000-0000-4000-8000-0000000e2c01', 'practice',
+        'francais', 'ce2', now() - interval '20 minutes');
+set local role authenticated;
+select lives_ok(
+  $$select public.record_attempt('00000000-0000-4000-8000-0000000e2f03', '00000000-0000-4000-8000-0000000e2e01', 'a')$$,
+  'La réponse envoyée pendant la fermeture est gardée');
+select lives_ok($$select public.practice_session_view('00000000-0000-4000-8000-0000000e2f03')$$, 'La série se finit');
+select lives_ok($$select public.resource_detail('text', 'y2-texte')$$, 'Avec son texte');
+select throws_ok($$select public.resource_detail('lesson', 'y2-lecon')$$, 'OL020', null, 'Mais aucune leçon');
+select throws_ok(
+  $$select public.start_attempt_session('00000000-0000-4000-8000-0000000e2c01', 'practice')$$,
+  'OL020', null, 'Et aucune autre série ne s''ouvre');
+select lives_ok($$select public.end_attempt_session('00000000-0000-4000-8000-0000000e2f03')$$, 'Elle se termine');
+select throws_ok($$select public.resource_detail('text', 'y2-texte')$$, 'OL020', null, 'Puis tout se referme');
+
 -- L'équipe travaille sans abonnement.
 select pg_temp.comme('00000000-0000-4000-8000-0000000e2a02');
 select ok(exists (select 1 from public.exercises), 'L''équipe lit les exercices');
@@ -206,9 +301,9 @@ select ok(exists (select 1 from public.child_library('00000000-0000-4000-8000-00
 select lives_ok($$select public.practice_session_view('00000000-0000-4000-8000-0000000e2f02')$$, 'La série reprend');
 
 -- ================================================================ qui peut quoi
-select throws_ok($$select public.stripe_subscriptions_to_check()$$, '42501', null,
+select throws_ok($$select public.claim_stripe_checks()$$, '42501', null,
   'La liste des contrats reste au serveur');
-select throws_ok($$select public.subscription_opens_until(null)$$, '42501', null, 'La règle est interne');
+select throws_ok($$select public.parent_opens_until(null)$$, '42501', null, 'La règle est interne');
 set local role anon;
 select throws_ok($$select public.my_access_is_open()$$, '42501', null, 'Un visiteur n''a pas d''accès à demander');
 

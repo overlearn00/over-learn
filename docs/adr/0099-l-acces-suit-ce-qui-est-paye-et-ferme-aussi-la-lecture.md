@@ -31,6 +31,9 @@ L'essai gratuit du compte reste dû à qui n'a pas été remboursé. Le délai e
 `subscription_grace_days` : 7 jours, de 1 à 30. Il ne descend pas à zéro, parce qu'un
 renouvellement met un moment à être confirmé.
 
+Une famille peut avoir eu plusieurs contrats : il suffit qu'un seul ouvre. Une période payée
+reste due, quoi qu'il arrive à un autre contrat.
+
 La règle est écrite une fois, dans `subscription_opens_until`. `has_active_access` s'en sert
 pour ouvrir, `access_state` pour dire la date : l'écran ne peut pas promettre autre chose que
 ce que la base tient.
@@ -38,8 +41,9 @@ ce que la base tient.
 ### D'où vient « payé »
 
 Le site lit les **factures payées** de l'abonnement chez Stripe, et garde la fin de la
-période qu'elles couvrent (`paid_until`). Il lit aussi si le dernier paiement a été rendu en
-entier. Un remboursement partiel ne change rien à l'accès.
+période qu'elles couvrent (`paid_until`). Il lit aussi si la facture qui couvre cette
+période a été rendue en entier. Un remboursement partiel, celui d'un prorata ou d'un mois
+déjà remplacé ne change rien à l'accès.
 
 Un abonnement remboursé mais toujours en cours sera prélevé de nouveau. Le site ne résilie
 pas de lui-même : l'administration reçoit une alerte. Si le parent résilie, le contrat
@@ -61,14 +65,30 @@ ces tables. L'équipe travaille sans abonnement.
 jamais un contenu. L'accueil des applications installées charge ces lectures ensemble : un
 refus y cacherait tout l'écran.
 
+### Finir la série commencée
+
+Une série ouverte quand l'accès l'était se finit, avec son texte, dans les **trois heures**
+qui suivent son début. La réponse d'un enfant ne se perd pas à la seconde où l'accès se
+ferme. Aucune autre série ne s'ouvre, et aucune leçon ne se lit.
+
 ### Quand Stripe ne donne plus de nouvelles
 
-Un événement peut se perdre. Deux réponses :
+Un événement peut se perdre. Dans le doute, on relit Stripe avant de fermer. Trois réponses :
 
 - **en base**, un abonnement actif dont l'échéance est passée ne reste ouvert que le temps du
   délai ;
 - **`GET /api/stripe/rattrapage`** relit chez Stripe chaque contrat qui compte encore, une
-  fois par jour, et plus tôt si son échéance est passée.
+  fois par jour, et toutes les heures si son échéance est passée ou si le dernier essai a
+  échoué. L'essai est noté même raté, les échéances proches passent d'abord, et la tâche
+  continue jusqu'au dernier contrat ou jusqu'à sa limite de temps ;
+- **le site** relit les contrats d'une famille quand le parent ouvre l'écran d'abonnement, ou
+  avant de montrer un mur à l'enfant, au plus toutes les dix minutes. Une famille ne dépend
+  donc pas de la seule tâche planifiée.
+
+Un renouvellement sans confirmation se dit : « à confirmer », avec la date où l'accès
+s'arrête, puis un bouton « Vérifier ». `access_state` ne rend plus « actif » une fois l'accès
+fermé pour cette raison, mais `incomplete`, un état que les applications installées
+connaissent. Un contrat que Stripe dit ne pas connaître ouvre une alerte.
 
 ### Le réglage « bloqué » disparaît
 
@@ -86,7 +106,8 @@ mise à jour n'est nécessaire.
 ## Conséquences
 
 - Les abonnements déjà en base gardent leur fin de période comme fin payée, sauf un paiement
-  en retard, dont la période en cours est retirée. La tâche planifiée les relit en premier.
+  en retard, dont la période en cours est retirée. Ils sont relus dès le premier
+  passage de la tâche planifiée.
 - L'adresse du webhook doit aussi recevoir `invoice.payment_failed` et `charge.refunded`. Sans eux, la relecture quotidienne corrige, avec un jour de retard.
 - Les images publiées restent lisibles par leur adresse pour un compte connecté : une
   illustration seule n'est pas une leçon.

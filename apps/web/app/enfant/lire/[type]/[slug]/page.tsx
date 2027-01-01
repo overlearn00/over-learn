@@ -17,12 +17,12 @@ import { signedMediaUrl } from '@/lib/media';
 import { getAppSettingBool } from '@/lib/reference';
 import { getAvatarState, getResourceBySlug, resourceTypeOfSegment } from '@/lib/resources';
 import {
-  accessIsClosed,
   childEntryPath,
   getActiveChild,
   mustEnterChildMode,
   requireOnboardedParent,
 } from '@/lib/session';
+import { accessIsClosed } from '@/lib/subscription';
 
 /**
  * LIRE UNE RESSOURCE — la maquette d'Aïda, écran 2.
@@ -65,7 +65,7 @@ export default async function ReadResourcePage({
   if (!resource) {
     // La base refuse aussi de lire quand l'accès est fermé (ADR 0099) : l'onglet le dit,
     // là où une page introuvable mentirait.
-    if (await accessIsClosed(client)) redirect('/enfant/lire');
+    if (await accessIsClosed(client, userId)) redirect('/enfant/lire');
     notFound();
   }
 

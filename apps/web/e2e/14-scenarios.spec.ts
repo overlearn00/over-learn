@@ -323,6 +323,20 @@ test('scénario 4 — abonnement : souscription, renouvellement, résiliation, e
   await familyPage.goto('/enfant/entrainement');
   await expect(familyPage.getByRole('heading', { name: "L'abonnement a pris fin" })).toBeVisible();
 
+  // L'administration voit toujours l'enfant de cette famille, abonnement fini compris.
+  const card = adminPage.locator('div.ol-card').filter({ hasText: name });
+  await card.getByRole('link', { name: /Voir comme Fanta/ }).click();
+  await expect(
+    adminPage.getByRole('heading', { level: 1, name: /Ce que voit Fanta/ }),
+  ).toBeVisible();
+
+  // De retour à l'heure réelle, la période payée court encore : l'accès revient.
+  await adminPage.goto('/admin/simulation');
+  await card.getByRole('button', { name: "Revenir à l'heure réelle" }).click();
+  await expect(adminPage.getByRole('status')).toBeVisible();
+  await familyPage.goto('/enfant/entrainement');
+  await expect(familyPage.getByRole('heading', { name: "S'entraîner" })).toBeVisible();
+
   await adminContext.close();
   await familyContext.close();
 });
