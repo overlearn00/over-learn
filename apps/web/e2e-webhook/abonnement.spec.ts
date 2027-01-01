@@ -452,11 +452,13 @@ test('si Stripe ne peut pas être relu, l’écran ne prétend pas que rien n’
 
   await expect(page.getByText("Nous n'avons pas pu confirmer")).toBeVisible();
   await expect(page.getByText("Rien n'a été")).toHaveCount(0);
-  // Le même message est déjà à l'écran : on attend la réponse du clic.
-  const checked = page.waitForResponse((answer) => answer.request().method() === 'POST');
+  // Un autre message d'abord : celui qu'on attend ne peut alors venir que de ce clic.
+  await page.goto(`${PAGE}?e=billing.check.wait`);
+  await expect(page.getByText("Nous n'avons pas pu confirmer")).toHaveCount(0);
+  expect(await checkAskedAt(parent.id)).toBeNull();
   await page.getByRole('button', { name: 'Vérifier' }).click();
-  await (await checked).finished();
   await expect(page.getByText("Nous n'avons pas pu confirmer")).toBeVisible();
+  expect(await checkAskedAt(parent.id)).not.toBeNull();
 
   // Aussitôt après : on attend une minute, et le bouton reste là.
   await fakeStripe.set({ down: false });
@@ -738,6 +740,16 @@ const endTrial = (parentId: string) =>
     .from('parents')
     .update({ created_at: new Date(daysAgo(60) * 1000).toISOString() })
     .eq('id', parentId);
+/** La dernière vérification demandée par ce parent. */
+async function checkAskedAt(parentId: string): Promise<string | null> {
+  const { data, error } = await adminClient()
+    .from('stripe_customers')
+    .select('check_asked_at')
+    .eq('parent_id', parentId)
+    .single();
+  if (error) throw error;
+  return data.check_asked_at;
+}
 /** La minute entre deux « Vérifier » est passée. */
 async function minutePassed(parentId: string) {
   const { error } = await adminClient()
