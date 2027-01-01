@@ -2895,7 +2895,9 @@ uppercase`). Elle ne lit ni `fallback.fr.json` ni les migrations
       clé `overlearn_famille_mensuel`
       — demande la base, un tiers ou Ibrahima : non vérifiable depuis le dépôt
 - [ ] **Vérifier le parcours de paiement de bout en bout** une fois le compte
-      créé : `stripe listen --forward-to localhost:3000/api/stripe/webhook`,
+      créé : `stripe listen --forward-to localhost:3000/api/stripe/webhook`, avec
+      un compte Stripe (ou un bac à sable) réservé à la base locale, jamais celui
+      d'une base en service (ADR 0098),
       paiement avec une carte de test, puis vérifier la ligne `subscriptions`
       — demande la base, un tiers ou Ibrahima : non vérifiable depuis le dépôt
 - [x] 2026-11-07 — **Test de positionnement jouable (phase 4)** : il s'ouvre

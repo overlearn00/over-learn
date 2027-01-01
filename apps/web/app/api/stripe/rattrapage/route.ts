@@ -15,8 +15,6 @@ import { settleCancellations } from '@/lib/subscription';
  */
 export const dynamic = 'force-dynamic';
 
-const LIMIT = 20;
-
 /** Comparé par empreinte : même longueur, même durée, quelle que soit la réponse. */
 function matches(given: string, expected: string): boolean {
   const digest = (value: string) => createHash('sha256').update(value).digest();
@@ -34,7 +32,7 @@ export async function GET(request: Request): Promise<Response> {
   }
 
   try {
-    const cancellations = await settleCancellations(stripe, createServiceClient(), LIMIT);
+    const cancellations = await settleCancellations(stripe, createServiceClient());
     // Un échec se voit dans le tableau de bord de la tâche, pas seulement au journal.
     return Response.json({ cancellations }, { status: cancellations.failed ? 500 : 200, headers });
   } catch {

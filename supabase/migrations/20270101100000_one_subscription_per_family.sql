@@ -65,22 +65,39 @@ alter table public.subscriptions
   add column currency text,
   add column billing_interval text;
 
+-- Le client Stripe d'une famille est celui de `stripe_customers`, unique. Ici, c'est celui
+-- du contrat : posé par erreur sur le client d'une autre famille, il doit pouvoir s'écrire.
+alter table public.subscriptions drop constraint subscriptions_stripe_customer_id_key;
+
 comment on column public.subscriptions.amount_cents is
   'Ce que cet abonné paie, lu chez Stripe. Sert à l''afficher, jamais à facturer.';
 
--- ------------------------------------------------------- résiliations à faire
--- Un compte effacé laisse ici de quoi arrêter son abonnement, et rien d'autre :
--- l'identifiant du client chez Stripe. La ligne disparaît quand c'est fait.
+-- --------------------------------------------- ce qu'une suppression laisse
+-- ON NE RÉSILIE QUE CE QU'UNE SUPPRESSION A INSCRIT ICI. Un compte que cette base ne
+-- connaît pas n'est pas un compte supprimé : il peut appartenir à une autre base, ou
+-- manquer à une sauvegarde restaurée.
+--
+-- Une ligne par référence Stripe, et rien d'autre de la famille :
+--   sub_…  ce contrat-là, connu de la base au moment de la suppression ;
+--   cus_…  le client Stripe du compte effacé : ses paiements ouverts, et ce qui en naîtrait.
+--
+-- La ligne RESTE une fois la résiliation faite, 90 jours. Un événement de Stripe peut
+-- arriver après : trois jours de rejeux automatiques, trente à la main, et trois
+-- échéances mensuelles pour un contrat que tout le monde aurait manqué. Passé ce délai,
+-- un contrat inconnu se signale au lieu de s'arrêter. Une demande non faite ne part pas.
 create table public.stripe_cancellations (
-  stripe_customer_id text primary key,
+  stripe_reference text primary key,
+  deleted_at timestamptz not null default now(),
   requested_at timestamptz not null default now(),
   attempts integer not null default 0,
   next_attempt_at timestamptz not null default now(),
-  last_error text
+  last_error text,
+  done_at timestamptz,
+  constraint stripe_cancellations_reference check (stripe_reference ~ '^(sub|cus)_')
 );
 
 comment on table public.stripe_cancellations is
-  'Clients Stripe dont tout abonnement doit s''arrêter, compte effacé. Aucune donnée personnelle. La ligne part une fois la résiliation faite.';
+  'Contrats et clients Stripe d''un compte effacé : à résilier, puis gardés 90 jours pour reconnaître un événement tardif. Un identifiant Stripe, aucune autre donnée.';
 
 -- ---------------------------------------------------------- alertes de l'équipe
 create table public.billing_alerts (
@@ -90,7 +107,9 @@ create table public.billing_alerts (
   stripe_reference text not null,
   opened_at timestamptz not null default now(),
   resolved_at timestamptz,
-  constraint billing_alerts_kind check (kind in ('double_subscription', 'unlinked_subscription'))
+  constraint billing_alerts_kind check (
+    kind in ('double_subscription', 'unlinked_subscription', 'refund_due')
+  )
 );
 
 comment on table public.billing_alerts is
@@ -258,10 +277,10 @@ comment on function public.project_subscription is
  * Rend :
  *   applied    la lecture est écrite ;
  *   stale      une lecture plus récente l'était déjà ;
- *   no_parent  le compte n'existe plus. Un contrat encore en vie est mis en file de
- *              résiliation ;
- *   unlinked   aucun compte n'est nommé. Rien n'est résilié : l'équipe est prévenue ;
- *   ignored    un contrat terminé, jamais vu, d'un client Stripe que ce compte n'a plus.
+ *   deleted    une suppression faite ICI a inscrit ce contrat, ou son client. S'il vit
+ *              encore, sa résiliation est demandée ;
+ *   unlinked   aucun compte connu, et aucune suppression inscrite. Dans le doute, rien
+ *              n'est résilié : l'équipe est prévenue.
  */
 create function public.apply_stripe_subscription(
   p_ticket bigint,
@@ -278,7 +297,9 @@ declare
   v_customer text := p_subscription ->> 'customer';
   v_status text := p_subscription ->> 'status';
   v_parent_id uuid;
-  v_known boolean;
+  v_alive boolean;
+  v_live boolean;
+  v_deleted_at timestamptz;
   v_written integer;
 begin
   if p_ticket is null or v_id is null or v_status is null then
@@ -289,15 +310,50 @@ begin
   -- celui du client Stripe.
   select parent_id into v_parent_id
     from public.stripe_subscriptions where stripe_subscription_id = v_id;
-  v_known := found;
   v_parent_id := coalesce(
     v_parent_id,
     p_parent_id,
     (select c.parent_id from public.stripe_customers as c where c.stripe_customer_id = v_customer)
   );
 
-  if v_parent_id is null then
-    if public.stripe_status_is_live(v_status) then
+  -- Une écriture à la fois par famille. Une suppression en cours est attendue : soit le
+  -- compte est encore là, soit il ne l'est plus, jamais entre les deux.
+  perform 1 from public.parents where id = v_parent_id for no key update;
+  v_alive := found;
+  v_live := public.stripe_status_is_live(v_status);
+
+  -- Inscrit par une suppression ? Le contrat d'abord. Le client ne suffit que si aucune
+  -- famille d'ici ne porte le contrat : un client peut avoir reçu celui d'une autre.
+  select d.deleted_at into v_deleted_at
+    from public.stripe_cancellations as d
+   where d.stripe_reference = v_id
+      or (not v_alive and d.stripe_reference = v_customer)
+   order by d.stripe_reference = v_id desc
+   limit 1;
+
+  if v_deleted_at is not null then
+    if v_live or v_status = 'incomplete' then
+      -- Payé une fois le compte effacé : arrêter ne suffit pas, l'argent est à rendre.
+      -- Une minute de marge entre les deux horloges. Jamais deux fois la même alerte.
+      if v_status = 'active'
+         and (p_subscription ->> 'created')::timestamptz >= v_deleted_at - interval '1 minute'
+         and not exists (
+           select 1 from public.stripe_cancellations where stripe_reference = v_id
+         ) then
+        insert into public.billing_alerts (kind, stripe_reference) values ('refund_due', v_id);
+      end if;
+
+      insert into public.stripe_cancellations as d (stripe_reference, deleted_at)
+      values (v_id, v_deleted_at)
+      on conflict (stripe_reference) do update
+        set requested_at = now(), next_attempt_at = now(), attempts = 0, done_at = null
+        where d.done_at is not null;
+    end if;
+    return 'deleted';
+  end if;
+
+  if not v_alive then
+    if v_live then
       insert into public.billing_alerts (kind, stripe_reference)
       values ('unlinked_subscription', v_id)
       on conflict do nothing;
@@ -306,31 +362,6 @@ begin
        where kind = 'unlinked_subscription' and stripe_reference = v_id and resolved_at is null;
     end if;
     return 'unlinked';
-  end if;
-
-  -- Une écriture à la fois par famille. Une suppression en cours est attendue : soit le
-  -- compte est encore là, soit il ne l'est plus, jamais entre les deux.
-  perform 1 from public.parents where id = v_parent_id for no key update;
-
-  if not found then
-    if v_customer is not null
-       and (public.stripe_status_is_live(v_status) or v_status = 'incomplete') then
-      insert into public.stripe_cancellations (stripe_customer_id)
-      values (v_customer)
-      on conflict (stripe_customer_id) do nothing;
-    end if;
-    return 'no_parent';
-  end if;
-
-  -- Une famille de test remise à zéro : la fin de son ancien contrat ne doit pas
-  -- revenir s'écrire sur le compte vidé.
-  if not v_known
-     and v_status in ('canceled', 'incomplete_expired')
-     and not exists (
-       select 1 from public.stripe_customers
-        where parent_id = v_parent_id and stripe_customer_id = v_customer
-     ) then
-    return 'ignored';
   end if;
 
   insert into public.stripe_subscriptions as s (
@@ -411,12 +442,12 @@ begin
   return jsonb_build_object(
     'token', v_token,
     'customer', v_customer,
-    -- Un abonnement ancien peut être attaché à un autre client Stripe.
-    'others', coalesce(
-      (select jsonb_agg(distinct s.stripe_customer_id)
+    -- Un contrat ancien peut être attaché à un autre client Stripe. On rend le CONTRAT :
+    -- cet autre client peut être celui d'une autre famille.
+    'contracts', coalesce(
+      (select jsonb_agg(s.stripe_subscription_id)
          from public.stripe_subscriptions as s
         where s.parent_id = p_parent_id
-          and s.stripe_customer_id is not null
           and s.stripe_customer_id is distinct from v_customer),
       '[]'::jsonb
     )
@@ -471,12 +502,17 @@ language plpgsql
 security definer
 set search_path = ''
 as $fn$
+declare
+  v_reference text := case tg_table_name
+    when 'stripe_subscriptions' then to_jsonb(old) ->> 'stripe_subscription_id'
+    else to_jsonb(old) ->> 'stripe_customer_id'
+  end;
 begin
-  if old.stripe_customer_id is not null then
-    insert into public.stripe_cancellations (stripe_customer_id)
-    values (old.stripe_customer_id)
-    on conflict (stripe_customer_id) do update
-      set next_attempt_at = now();
+  if v_reference is not null then
+    insert into public.stripe_cancellations (stripe_reference)
+    values (v_reference)
+    on conflict (stripe_reference) do update
+      set requested_at = now(), next_attempt_at = now(), attempts = 0, done_at = null;
   end if;
   return null;
 end;
@@ -494,29 +530,50 @@ create trigger stripe_subscriptions_request_cancellation
 -- seule, de plus en plus espacée.
 create function public.claim_stripe_cancellations(p_limit integer default 10)
 returns setof text
-language sql
+language plpgsql
 volatile
 security definer
 set search_path = ''
 as $fn$
+begin
+  delete from public.stripe_cancellations where done_at < now() - interval '90 days';
+
+  return query
   update public.stripe_cancellations as c
      set attempts = c.attempts + 1,
          next_attempt_at = now() + least(
            interval '5 minutes' * power(2, least(c.attempts, 10)), interval '6 hours'
          )
-   where c.stripe_customer_id in (
-     select d.stripe_customer_id
+   where c.stripe_reference in (
+     select d.stripe_reference
        from public.stripe_cancellations as d
-      where d.next_attempt_at <= now()
+      where d.done_at is null and d.next_attempt_at <= now()
       order by d.next_attempt_at
       limit greatest(1, least(coalesce(p_limit, 10), 100))
       for update skip locked
    )
-  returning c.stripe_customer_id
+  returning c.stripe_reference;
+end;
 $fn$;
 
 comment on function public.claim_stripe_cancellations is
-  'Les clients Stripe à résilier maintenant. Chaque prise programme le prochain essai. Serveur uniquement.';
+  'Les références Stripe à résilier maintenant. Chaque prise programme le prochain essai ; les traces de plus de 90 jours partent. Serveur uniquement.';
+
+create function public.finish_stripe_cancellation(p_reference text, p_error text default null)
+returns void
+language sql
+volatile
+security definer
+set search_path = ''
+as $fn$
+  update public.stripe_cancellations
+     set done_at = case when p_error is null then now() end,
+         last_error = p_error
+   where stripe_reference = p_reference
+$fn$;
+
+comment on function public.finish_stripe_cancellation is
+  'Résiliation faite, ou la raison de l''échec. Serveur uniquement.';
 
 -- --------------------------------------------- ce que l'administration regarde
 -- Des identifiants Stripe, et rien d'une famille : lire un dossier passe par
@@ -535,23 +592,58 @@ begin
 
   return coalesce((
     select jsonb_agg(
-             jsonb_build_object('kind', a.kind, 'reference', a.reference, 'since', a.since)
+             jsonb_build_object(
+               'id', a.id, 'kind', a.kind, 'reference', a.reference, 'since', a.since
+             )
              order by a.since
            )
       from (
-        select kind, stripe_reference as reference, opened_at as since
+        select id, kind, stripe_reference as reference, opened_at as since
           from public.billing_alerts where resolved_at is null
         union all
-        -- Deux essais manqués : ce n'est plus un simple retard.
-        select 'cancellation_pending', stripe_customer_id, requested_at
-          from public.stripe_cancellations where attempts >= 2
+        -- Deux essais manqués, ou trois heures sans que personne ne l'ait prise : la
+        -- tâche planifiée ne tourne pas. Sans identifiant : elle se ferme une fois faite.
+        select null, 'cancellation_pending', stripe_reference, requested_at
+          from public.stripe_cancellations
+         where done_at is null
+           and (attempts >= 2 or requested_at < now() - interval '3 hours')
       ) as a
   ), '[]'::jsonb);
 end;
 $fn$;
 
 comment on function public.billing_alerts_open is
-  'Paiements à vérifier à la main : deux contrats, contrat sans compte, résiliation qui n''aboutit pas. Administrateur seul.';
+  'Paiements à vérifier à la main : deux contrats, contrat sans compte, paiement à rembourser, résiliation qui n''aboutit pas. Administrateur seul.';
+
+-- Un remboursement se fait à la main, chez Stripe : quelqu'un doit pouvoir dire « fait ».
+create function public.close_billing_alert(p_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $fn$
+declare
+  v_kind text;
+  v_reference text;
+begin
+  if not public.is_staff(array['admin']::public.staff_role[]) then
+    raise exception 'Réservé à l''administration.' using errcode = 'OL033';
+  end if;
+
+  update public.billing_alerts set resolved_at = now()
+   where id = p_id and resolved_at is null
+  returning kind, stripe_reference into v_kind, v_reference;
+
+  if found then
+    perform public.record_audit(
+      'billing_alert_closed', 'billing_alert', v_reference, jsonb_build_object('kind', v_kind)
+    );
+  end if;
+end;
+$fn$;
+
+comment on function public.close_billing_alert is
+  'Ferme une alerte de paiement traitée à la main, et l''inscrit au journal. Administrateur seul.';
 
 -- ----------------------------------------- une famille de test remise à zéro
 -- Seul ajout : l'abonnement s'efface aussi de ce que nous savons de Stripe.
@@ -636,7 +728,9 @@ revoke execute on function
   public.finish_checkout(uuid, uuid),
   public.request_stripe_cancellation(),
   public.claim_stripe_cancellations(integer),
-  public.billing_alerts_open()
+  public.finish_stripe_cancellation(text, text),
+  public.billing_alerts_open(),
+  public.close_billing_alert(uuid)
   from public, anon, authenticated;
 
 grant execute on function
@@ -645,10 +739,12 @@ grant execute on function
   public.claim_checkout(uuid),
   public.attach_stripe_customer(uuid, uuid, text),
   public.finish_checkout(uuid, uuid),
-  public.claim_stripe_cancellations(integer)
+  public.claim_stripe_cancellations(integer),
+  public.finish_stripe_cancellation(text, text)
   to service_role;
 
-grant execute on function public.billing_alerts_open() to authenticated;
+grant execute on function public.billing_alerts_open(), public.close_billing_alert(uuid)
+  to authenticated;
 
 -- =========================================================== ce que lit l'écran
 -- CE QUE LES TROIS CLIENTS MONTRENT, CALCULÉ ICI.

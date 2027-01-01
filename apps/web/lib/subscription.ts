@@ -17,12 +17,16 @@ import { getStripe } from '@/lib/stripe';
  *      créerait un abonnement que personne n'a vu.
  *   3. LE VERROU SE VÉRIFIE À LA FIN. Une session créée par un appel qui a perdu le
  *      verrou, ou dont le compte vient d'être effacé, est refermée aussitôt.
+ *   4. DANS LE DOUTE, ON N'ANNULE RIEN. Un client Stripe peut porter, par erreur, le
+ *      contrat d'une autre famille : on ne touche qu'aux contrats qui nomment ce parent,
+ *      ou à ceux que la base lui connaît. Un compte effacé ne se devine pas, il est
+ *      inscrit en base par sa suppression.
  *
  * Toute panne de Stripe ou de la base se lève : c'est l'appelant qui la dit.
  */
 
 type Service = SupabaseClient;
-type ApplyResult = 'applied' | 'stale' | 'no_parent' | 'unlinked' | 'ignored';
+type ApplyResult = 'applied' | 'stale' | 'deleted' | 'unlinked';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 
@@ -30,6 +34,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 const LIVE = new Set<string>(['active', 'trialing', 'past_due', 'unpaid', 'paused']);
 /** Payé : il se résilie pour la fin de la période. Les autres s'arrêtent tout de suite. */
 const PAID = new Set<string>(['active', 'trialing']);
+/** Ce qui peut encore coûter, premier paiement inachevé compris. */
+const stoppable = (status: string) => LIVE.has(status) || status === 'incomplete';
 
 const iso = (seconds: number | null | undefined): string | null =>
   typeof seconds === 'number' ? new Date(seconds * 1000).toISOString() : null;
@@ -111,6 +117,33 @@ async function subscriptionsOf(stripe: Stripe, customer: string): Promise<Stripe
   }
 }
 
+/** Un abonnement précis. Inconnu de Stripe : rien. */
+async function contract(stripe: Stripe, id: string): Promise<Stripe.Subscription | null> {
+  try {
+    return await stripe.subscriptions.retrieve(id);
+  } catch (cause) {
+    if (isMissing(cause)) return null;
+    throw cause;
+  }
+}
+
+/** Les contrats d'UN parent : ceux de son client qui ne nomment personne d'autre, et ceux
+ *  que la base lui connaît ailleurs. */
+async function contractsOf(
+  stripe: Stripe,
+  parentId: string,
+  customer: string | null,
+  known: string[],
+): Promise<Stripe.Subscription[]> {
+  const own = (customer ? await subscriptionsOf(stripe, customer) : []).filter(
+    ({ id, metadata }) => known.includes(id) || (metadata?.parent_id || parentId) === parentId,
+  );
+  const elsewhere = await Promise.all(
+    known.filter((id) => !own.some((one) => one.id === id)).map((id) => contract(stripe, id)),
+  );
+  return [...own, ...elsewhere.filter((one) => one !== null)];
+}
+
 /** Ferme les paiements ouverts. `false` : l'un d'eux vient d'être payé. */
 async function closeOpenSessions(stripe: Stripe, customer: string): Promise<boolean> {
   let open: Stripe.Checkout.Session[];
@@ -153,7 +186,8 @@ export type CheckoutAnswer =
 interface Claim {
   token: string;
   customer: string | null;
-  others: string[];
+  /** Ses contrats attachés à un autre client Stripe. */
+  contracts: string[];
 }
 
 export async function openCheckout(
@@ -179,27 +213,30 @@ export async function openCheckout(
   };
 
   try {
-    for (const customer of [claim.customer, ...claim.others]) {
-      if (!customer) continue;
-      if (!(await closeOpenSessions(stripe, customer))) return { refused: 'billing.pending' };
-
-      const ticket = await takeTicket(service);
-      let holding = false;
-      for (const subscription of await subscriptionsOf(stripe, customer)) {
-        if (LIVE.has(subscription.status)) {
-          await apply(service, ticket, subscription, parentId);
-          holding = true;
-        } else if (subscription.status === 'incomplete') {
-          // Un premier paiement jamais abouti. Il ne doit pas pouvoir s'activer à côté
-          // du nouveau ; relu juste avant, pour ne pas arrêter un contrat qui vient de
-          // l'être.
-          const fresh = await stripe.subscriptions.retrieve(subscription.id);
-          if (fresh.status === 'incomplete') await stripe.subscriptions.cancel(fresh.id);
-          else if (LIVE.has(fresh.status)) return { refused: 'billing.pending' };
-        }
-      }
-      if (holding) return { refused: 'billing.already' };
+    if (claim.customer && !(await closeOpenSessions(stripe, claim.customer))) {
+      return { refused: 'billing.pending' };
     }
+
+    const ticket = await takeTicket(service);
+    let holding = false;
+    for (const subscription of await contractsOf(
+      stripe,
+      parentId,
+      claim.customer,
+      claim.contracts,
+    )) {
+      if (LIVE.has(subscription.status)) {
+        await apply(service, ticket, subscription, parentId);
+        holding = true;
+      } else if (subscription.status === 'incomplete') {
+        // Un premier paiement jamais abouti. Il ne doit pas pouvoir s'activer à côté du
+        // nouveau ; relu juste avant, pour ne pas arrêter un contrat qui vient de l'être.
+        const fresh = await stripe.subscriptions.retrieve(subscription.id);
+        if (fresh.status === 'incomplete') await stripe.subscriptions.cancel(fresh.id);
+        else if (LIVE.has(fresh.status)) return { refused: 'billing.pending' };
+      }
+    }
+    if (holding) return { refused: 'billing.already' };
 
     const customer = await usableCustomer(stripe, service, claim, request);
     if (!customer) return { refused: 'billing.checkout.busy' };
@@ -266,17 +303,50 @@ async function usableCustomer(
 }
 
 // ------------------------------------------------------------------- résilier
-/** Les clients Stripe d'un parent. */
-async function customersOf(service: Service, parentId: string): Promise<string[]> {
-  const [owner, contracts] = await Promise.all([
-    service.from('stripe_customers').select('stripe_customer_id').eq('parent_id', parentId),
-    service.from('stripe_subscriptions').select('stripe_customer_id').eq('parent_id', parentId),
-  ]);
-  if (owner.error) throw owner.error;
-  if (contracts.error) throw contracts.error;
-  const ids = [...owner.data, ...contracts.data].map((row) => row.stripe_customer_id);
-  return [...new Set(ids.filter((id): id is string => id !== null))];
+/** Le client Stripe d'un parent. C'est lui, et jamais celui d'un contrat, qui ouvre le
+ *  portail : un contrat peut être posé par erreur sur le client d'une autre famille. */
+export async function customerOf(service: Service, parentId: string): Promise<string | null> {
+  const { data, error } = await service
+    .from('stripe_customers')
+    .select('stripe_customer_id')
+    .eq('parent_id', parentId)
+    .maybeSingle();
+  if (error) throw error;
+  return data?.stripe_customer_id ?? null;
 }
+
+async function ownContracts(stripe: Stripe, service: Service, parentId: string) {
+  const [customer, known] = await Promise.all([
+    customerOf(service, parentId),
+    service.from('stripe_subscriptions').select('stripe_subscription_id').eq('parent_id', parentId),
+  ]);
+  if (known.error) throw known.error;
+  return {
+    customer,
+    contracts: await contractsOf(
+      stripe,
+      parentId,
+      customer,
+      known.data.map((row) => row.stripe_subscription_id),
+    ),
+  };
+}
+
+/** Relire chez Stripe tous les contrats d'un parent, et rendre ceux qui courent encore. */
+export async function refreshContracts(
+  stripe: Stripe,
+  service: Service,
+  parentId: string,
+): Promise<{ live: number; ending: number }> {
+  const ticket = await takeTicket(service);
+  const { contracts } = await ownContracts(stripe, service, parentId);
+  for (const subscription of contracts) await apply(service, ticket, subscription, parentId);
+  const live = contracts.filter(({ status }) => LIVE.has(status));
+  return { live: live.length, ending: live.filter(isEnding).length };
+}
+
+const isEnding = (subscription: Stripe.Subscription) =>
+  subscription.cancel_at !== null || subscription.cancel_at_period_end;
 
 /**
  * RÉSILIER, à la demande du parent. Tous ses contrats, lus chez Stripe et non en base.
@@ -290,23 +360,21 @@ export async function cancelContract(
   parentId: string,
 ): Promise<'scheduled' | 'stopped' | 'none'> {
   let outcome: 'scheduled' | 'stopped' | 'none' = 'none';
-  for (const customer of await customersOf(service, parentId)) {
-    await closeOpenSessions(stripe, customer);
-    for (const subscription of await subscriptionsOf(stripe, customer)) {
-      const paid = PAID.has(subscription.status);
-      if (!paid && !LIVE.has(subscription.status) && subscription.status !== 'incomplete') continue;
+  const customer = await customerOf(service, parentId);
+  if (customer) await closeOpenSessions(stripe, customer);
 
-      const ticket = await takeTicket(service);
-      const ending = subscription.cancel_at !== null || subscription.cancel_at_period_end;
-      const after = !paid
-        ? await stripe.subscriptions.cancel(subscription.id)
-        : ending
-          ? await stripe.subscriptions.retrieve(subscription.id)
-          : await stripe.subscriptions.update(subscription.id, { cancel_at_period_end: true });
-      await apply(service, ticket, after, parentId);
-      if (paid) outcome = 'scheduled';
-      else if (outcome === 'none') outcome = 'stopped';
-    }
+  for (const subscription of (await ownContracts(stripe, service, parentId)).contracts) {
+    if (!stoppable(subscription.status)) continue;
+    const paid = PAID.has(subscription.status);
+    const ticket = await takeTicket(service);
+    const after = !paid
+      ? await stripe.subscriptions.cancel(subscription.id)
+      : isEnding(subscription)
+        ? await stripe.subscriptions.retrieve(subscription.id)
+        : await stripe.subscriptions.update(subscription.id, { cancel_at_period_end: true });
+    await apply(service, ticket, after, parentId);
+    if (paid) outcome = 'scheduled';
+    else if (outcome === 'none') outcome = 'stopped';
   }
   return outcome;
 }
@@ -330,18 +398,29 @@ export async function resumeContract(
 }
 
 // --------------------------------------------------- comptes effacés : rattrapage
-/** Arrête tout ce qu'un client Stripe peut encore payer. */
-async function stopEverything(stripe: Stripe, customer: string): Promise<void> {
+/** Arrête CE contrat, s'il court encore. */
+async function stopContract(stripe: Stripe, id: string): Promise<void> {
+  const current = await contract(stripe, id);
+  if (!current || !stoppable(current.status)) return;
+  try {
+    await stripe.subscriptions.cancel(id);
+  } catch (cause) {
+    // Déjà arrêté entre la lecture et l'ordre : c'est ce qu'on voulait.
+    const now = await contract(stripe, id);
+    if (now && stoppable(now.status)) throw cause;
+  }
+}
+
+/**
+ * Le client d'un compte effacé. Ses paiements ouverts se ferment, puis chaque contrat
+ * trouvé passe par la base : elle seule dit s'il vient de ce compte, et inscrit alors sa
+ * résiliation. Celui d'une famille d'ici lui reste.
+ */
+async function clearCustomer(stripe: Stripe, service: Service, customer: string): Promise<void> {
   await closeOpenSessions(stripe, customer);
+  const ticket = await takeTicket(service);
   for (const subscription of await subscriptionsOf(stripe, customer)) {
-    if (!LIVE.has(subscription.status) && subscription.status !== 'incomplete') continue;
-    try {
-      await stripe.subscriptions.cancel(subscription.id);
-    } catch (cause) {
-      // Déjà arrêté entre la lecture et l'ordre : c'est ce qu'on voulait.
-      const now = await stripe.subscriptions.retrieve(subscription.id);
-      if (now.status !== 'canceled' && now.status !== 'incomplete_expired') throw cause;
-    }
+    if (stoppable(subscription.status)) await apply(service, ticket, subscription, null);
   }
 }
 
@@ -355,32 +434,41 @@ async function stopEverything(stripe: Stripe, customer: string): Promise<void> {
 export async function settleCancellations(
   stripe: Stripe,
   service: Service,
-  limit = 10,
+  limit = 20,
 ): Promise<{ done: number; failed: number }> {
-  const { data, error } = await service.rpc('claim_stripe_cancellations', { p_limit: limit });
-  if (error) throw error;
-
   let done = 0;
   let failed = 0;
-  for (const customer of data) {
-    try {
-      await stopEverything(stripe, customer);
-      const removed = await service
-        .from('stripe_cancellations')
-        .delete()
-        .eq('stripe_customer_id', customer);
-      if (removed.error) throw removed.error;
-      done += 1;
-    } catch (cause) {
-      failed += 1;
-      // Le code de l'erreur, jamais son message : il peut citer une adresse.
-      const reason = (cause as { code?: string; type?: string } | null) ?? {};
-      const code = reason.code ?? reason.type ?? 'unknown';
-      console.error('[paiement] résiliation à reprendre', { customer, code });
-      await service
-        .from('stripe_cancellations')
-        .update({ last_error: code })
-        .eq('stripe_customer_id', customer);
+  const finish = async (reference: string, reason?: string) => {
+    const { error } = await service.rpc('finish_stripe_cancellation', {
+      p_reference: reference,
+      ...(reason ? { p_error: reason } : {}),
+    });
+    if (error) throw error;
+  };
+
+  // Vider un client peut inscrire des contrats : on reprend tant qu'il en vient. Une
+  // demande prise est repoussée, donc la boucle finit.
+  while (done + failed < limit) {
+    const { data, error } = await service.rpc('claim_stripe_cancellations', {
+      p_limit: limit - done - failed,
+    });
+    if (error) throw error;
+    if (data.length === 0) break;
+
+    for (const reference of data) {
+      try {
+        if (reference.startsWith('cus_')) await clearCustomer(stripe, service, reference);
+        else await stopContract(stripe, reference);
+        await finish(reference);
+        done += 1;
+      } catch (cause) {
+        failed += 1;
+        // Le code de l'erreur, jamais son message : il peut citer une adresse.
+        const reason = (cause as { code?: string; type?: string } | null) ?? {};
+        const code = reason.code ?? reason.type ?? 'unknown';
+        console.error('[paiement] résiliation à reprendre', { reference, code });
+        await finish(reference, code).catch(() => undefined);
+      }
     }
   }
   return { done, failed };

@@ -7,7 +7,13 @@ import { priceMatchesPlan } from '@/lib/plan-price';
 import { getPlanByCode } from '@/lib/plans';
 import { requireUnlockedParent } from '@/lib/session';
 import { findActivePrice, getStripe } from '@/lib/stripe';
-import { cancelContract, openCheckout, resumeContract } from '@/lib/subscription';
+import {
+  cancelContract,
+  customerOf,
+  openCheckout,
+  refreshContracts,
+  resumeContract,
+} from '@/lib/subscription';
 
 /**
  * LES GESTES DE L'ABONNEMENT, derrière le code parental.
@@ -20,16 +26,39 @@ import { cancelContract, openCheckout, resumeContract } from '@/lib/subscription
  */
 const PAGE = '/espace-parent/abonnement';
 const DOWN = `${PAGE}?e=billing.provider.down`;
+const UNCONFIRMED = `${PAGE}?e=billing.unconfirmed`;
 
 /** Exécute le geste, et rend l'adresse où aller ensuite. */
-async function attempt(name: string, work: () => Promise<string>): Promise<string> {
+async function attempt(
+  name: string,
+  work: () => Promise<string>,
+  failed: () => Promise<string> = async () => DOWN,
+): Promise<string> {
   try {
     return await work();
   } catch (cause) {
     const reason = (cause as { code?: string; type?: string } | null) ?? {};
     console.error(`[paiement] ${name}`, { code: reason.code ?? reason.type ?? 'unknown' });
-    return DOWN;
+    return failed();
   }
+}
+
+/**
+ * APRÈS UN ORDRE DONT ON N'A PAS LA RÉPONSE. Stripe a pu l'exécuter avant la panne : on
+ * ne dit donc pas que rien n'a changé. On relit, et Stripe tranche ; sinon, on dit qu'on
+ * ne sait pas.
+ */
+async function reread(
+  userId: string,
+  say: (contracts: { live: number; ending: number }) => string,
+): Promise<string> {
+  const stripe = getStripe();
+  if (!stripe) return UNCONFIRMED;
+  return attempt(
+    'relecture impossible',
+    async () => say(await refreshContracts(stripe, createServiceClient(), userId)),
+    async () => UNCONFIRMED,
+  );
 }
 
 /**
@@ -97,28 +126,23 @@ export async function startCheckoutAction(formData: FormData): Promise<void> {
 export async function openPortalAction(): Promise<void> {
   const stripe = getStripe();
   if (!stripe) redirect(`${PAGE}?e=billing.unavailable`);
-  const { client, userId } = await requireUnlockedParent(PAGE);
-
-  const { data } = await client
-    .from('subscriptions')
-    .select('stripe_customer_id')
-    .eq('parent_id', userId)
-    .maybeSingle();
+  const { userId } = await requireUnlockedParent(PAGE);
 
   let target = `${PAGE}?e=billing.portal.unavailable`;
-  if (data?.stripe_customer_id) {
-    try {
+  try {
+    const customer = await customerOf(createServiceClient(), userId);
+    if (customer) {
       const session = await stripe.billingPortal.sessions.create({
-        customer: data.stripe_customer_id,
+        customer,
         return_url: `${appUrl()}${PAGE}`,
       });
       target = session.url;
-    } catch (cause) {
-      // Portail non configuré, ou Stripe absent : la résiliation reste possible ici.
-      console.error('[paiement] portail indisponible', {
-        code: (cause as { code?: string } | null)?.code ?? 'unknown',
-      });
     }
+  } catch (cause) {
+    // Portail non configuré, ou Stripe absent : la résiliation reste possible ici.
+    console.error('[paiement] portail indisponible', {
+      code: (cause as { code?: string } | null)?.code ?? 'unknown',
+    });
   }
   redirect(target);
 }
@@ -133,12 +157,28 @@ export async function cancelContractAction(): Promise<void> {
   const { userId } = await requireUnlockedParent(PAGE);
 
   redirect(
-    await attempt('résiliation impossible', async () => {
-      const outcome = await cancelContract(stripe, createServiceClient(), userId);
-      if (outcome === 'none') return `${PAGE}?e=billing.cancel.none`;
-      return `${PAGE}?ok=${outcome === 'scheduled' ? 'billing.cancel.done' : 'billing.cancel.done.now'}`;
-    }),
+    await attempt(
+      'résiliation impossible',
+      async () => {
+        const outcome = await cancelContract(stripe, createServiceClient(), userId);
+        if (outcome === 'none') return `${PAGE}?e=billing.cancel.none`;
+        return `${PAGE}?ok=${outcome === 'scheduled' ? 'billing.cancel.done' : 'billing.cancel.done.now'}`;
+      },
+      () =>
+        reread(userId, ({ live, ending }) => {
+          if (live === 0) return `${PAGE}?ok=billing.cancel.done.now`;
+          // Stripe répond de nouveau, et le contrat court toujours : rien n'a changé.
+          return live === ending ? `${PAGE}?ok=billing.cancel.done` : DOWN;
+        }),
+    ),
   );
+}
+
+/** « Vérifier » : relire l'état chez Stripe, quand un ordre est resté sans réponse. */
+export async function checkContractAction(): Promise<void> {
+  if (!getStripe()) redirect(`${PAGE}?e=billing.unavailable`);
+  const { userId } = await requireUnlockedParent(PAGE);
+  redirect(await reread(userId, () => PAGE));
 }
 
 export async function resumeContractAction(): Promise<void> {
@@ -147,20 +187,27 @@ export async function resumeContractAction(): Promise<void> {
   const { client, userId } = await requireUnlockedParent(PAGE);
 
   redirect(
-    await attempt('reprise impossible', async () => {
-      const { data } = await client
-        .from('subscriptions')
-        .select('stripe_subscription_id')
-        .eq('parent_id', userId)
-        .maybeSingle();
-      if (!data?.stripe_subscription_id) return `${PAGE}?e=billing.cancel.none`;
-      const resumed = await resumeContract(
-        stripe,
-        createServiceClient(),
-        data.stripe_subscription_id,
-        userId,
-      );
-      return resumed ? `${PAGE}?ok=billing.resume.done` : `${PAGE}?e=billing.cancel.none`;
-    }),
+    await attempt(
+      'reprise impossible',
+      async () => {
+        const { data } = await client
+          .from('subscriptions')
+          .select('stripe_subscription_id')
+          .eq('parent_id', userId)
+          .maybeSingle();
+        if (!data?.stripe_subscription_id) return `${PAGE}?e=billing.cancel.none`;
+        const resumed = await resumeContract(
+          stripe,
+          createServiceClient(),
+          data.stripe_subscription_id,
+          userId,
+        );
+        return resumed ? `${PAGE}?ok=billing.resume.done` : `${PAGE}?e=billing.cancel.none`;
+      },
+      () =>
+        reread(userId, ({ live, ending }) =>
+          live > ending ? `${PAGE}?ok=billing.resume.done` : DOWN,
+        ),
+    ),
   );
 }

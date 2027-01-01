@@ -36,7 +36,13 @@ async function control<T>(name: string, body: unknown = {}): Promise<T> {
 export const fakeStripe = {
   reset: (price: { amount: number; currency: string; interval: string; lookupKey: string }) =>
     control('reset', { price }),
-  set: (flags: { down?: boolean; portal?: boolean }) => control('set', flags),
+  set: (flags: {
+    down?: boolean;
+    portal?: boolean;
+    latency?: number;
+    /** L'écriture suivante a lieu, mais la réponse est illisible. */
+    unclear?: 'once' | 'then-down';
+  }) => control('set', flags),
   /** La prochaine lecture est prise tout de suite, et rendue après `ms`. */
   slow: (id: string, ms: number) => control('slow', { id, ms }),
   state: () => control<FakeState>('state'),

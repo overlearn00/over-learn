@@ -84,6 +84,7 @@
       "fabriquePar": "AuditEntry.actionKey",
       "pourquoi": "Le journal de l'administration (admin_audit_log.action). Le nom de l'action est ecrit par les fonctions et triggers de la base, et le web construit la meme cle (app/admin/page.tsx). Une action nouvelle doit arriver avec sa phrase, et s'ajouter ici.",
       "valeurs": [
+        "billing_alert_closed",
         "content_created",
         "content_deleted",
         "content_imported",

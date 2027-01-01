@@ -25,8 +25,9 @@ import { settleCancellationsQuietly, syncSubscription } from '@/lib/subscription
  *    échoue : Stripe ne rejoue pas ce qu'on a dit avoir traité.
  *
  * 5. TOUTE ERREUR REND 500. Un 200 est une quittance : Stripe arrête de
- *    rejouer. Un compte effacé n'est pas une erreur : la base a noté la
- *    résiliation à faire, et rejouer l'événement n'y changerait rien.
+ *    rejouer. Un compte effacé n'est pas une erreur : sa suppression est inscrite en
+ *    base, et la résiliation avec. Un compte INCONNU n'est pas un compte effacé : rien
+ *    n'est résilié, et l'équipe est prévenue.
  */
 export const dynamic = 'force-dynamic';
 
@@ -120,8 +121,8 @@ export async function POST(request: Request): Promise<Response> {
     console.error('[paiement] abonnement sans compte', { subscription });
   }
 
-  // Le compte n'existe plus : la résiliation est notée, et faite sans attendre.
-  if (result === 'no_parent') await settleCancellationsQuietly();
+  // Le compte a été effacé ici : la résiliation est inscrite, et faite sans attendre.
+  if (result === 'deleted') await settleCancellationsQuietly();
   // Sinon, l'occasion de reprendre ce qui attendrait, une fois Stripe servi.
   else after(settleCancellationsQuietly);
 

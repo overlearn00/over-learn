@@ -5,13 +5,17 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(46);
+select plan(67);
 
 -- ------------------------------------------------------------- décor
+-- Ce que d'autres tests ont laissé ne compte pas ici.
+delete from public.stripe_cancellations;
+delete from public.billing_alerts;
+
 insert into auth.users (instance_id, id, aud, role, email, encrypted_password, created_at, updated_at)
 select '00000000-0000-0000-0000-000000000000', ('00000000-0000-4000-8000-0000000f100' || n)::uuid,
        'authenticated', 'authenticated', 'contrat.' || n || '@overlearn.test', '', now(), now()
-  from generate_series(1, 4) as n;
+  from generate_series(1, 6) as n;
 
 create function pg_temp.agir(p_user text, p_aal text default 'aal2') returns void
 language sql as $$
@@ -40,6 +44,8 @@ $$;
 \set p2 '00000000-0000-4000-8000-0000000f1002'
 \set p3 '00000000-0000-4000-8000-0000000f1003'
 \set p4 '00000000-0000-4000-8000-0000000f1004'
+\set p5 '00000000-0000-4000-8000-0000000f1005'
+\set p6 '00000000-0000-4000-8000-0000000f1006'
 
 -- ============================================================ rien pour un client
 select is(
@@ -56,7 +62,7 @@ select is(
             'stripe_sync_ticket()', 'apply_stripe_subscription(bigint, uuid, jsonb)',
             'project_subscription(uuid)', 'claim_checkout(uuid)',
             'attach_stripe_customer(uuid, uuid, text)', 'finish_checkout(uuid, uuid)',
-            'claim_stripe_cancellations(integer)', 'request_stripe_cancellation()',
+            'claim_stripe_cancellations(integer)', 'finish_stripe_cancellation(text, text)', 'request_stripe_cancellation()',
             'stripe_status_is_live(text)']) as f,
           unnest(array['anon', 'authenticated']) as r
     where has_function_privilege(r, 'public.' || f, 'EXECUTE')),
@@ -166,15 +172,16 @@ set local role authenticated;
 select is(public.delete_account(:'p3', 'SUPPRIMER'), 'ok', 'Une application supprime le compte par la fonction SQL');
 reset role;
 select results_eq(
-  $$select to_jsonb(c) - 'requested_at' - 'next_attempt_at' from public.stripe_cancellations as c$$,
-  $$values ('{"stripe_customer_id": "cus_3", "attempts": 0, "last_error": null}'::jsonb)$$,
-  'Il reste une résiliation à faire, et rien d''autre qu''un identifiant Stripe');
+  $$select to_jsonb(c) - 'deleted_at' - 'requested_at' - 'next_attempt_at'
+      from public.stripe_cancellations as c$$,
+  $$values ('{"stripe_reference": "sub_3", "attempts": 0, "last_error": null, "done_at": null}'::jsonb)$$,
+  'Il reste ce contrat précis à résilier, et rien d''autre qu''un identifiant Stripe');
 
 -- Un paiement ouvert avant la suppression, sans abonnement encore.
 delete from auth.users where id = :'p2';
 select is(
-  (select count(*)::int from public.stripe_cancellations where stripe_customer_id = 'cus_2'),
-  1, 'Un paiement seulement ouvert laisse aussi sa demande, quel que soit le chemin');
+  (select count(*)::int from public.stripe_cancellations where stripe_reference = 'cus_2'),
+  1, 'Un paiement seulement ouvert laisse son client, quel que soit le chemin');
 
 select is(
   (select count(*)::int from public.claim_stripe_cancellations(10)), 2, 'Le serveur prend ce qui attend');
@@ -184,36 +191,131 @@ update public.stripe_cancellations set next_attempt_at = now();
 select is(
   (select count(*)::int from public.claim_stripe_cancellations(10)), 2, 'Et revient si elle n''a pas abouti');
 
-delete from public.stripe_cancellations;
+-- Faite, la demande devient une trace : elle ne revient pas, et part après 90 jours.
+select public.finish_stripe_cancellation('sub_3');
+select public.finish_stripe_cancellation('cus_2');
+update public.stripe_cancellations set next_attempt_at = now();
 select is(
-  pg_temp.lire(40, :'p3', 'sub_tard', 'active', now(), now() + interval '20 days', null, 'cus_tard'),
-  'no_parent', 'Un abonnement né après la suppression est reconnu');
+  (select count(*)::int from public.claim_stripe_cancellations(10)), 0, 'Une demande faite ne revient pas');
 select is(
-  (select count(*)::int from public.stripe_cancellations where stripe_customer_id = 'cus_tard'),
-  1, 'Et mis en file de résiliation');
+  (select count(*)::int from public.stripe_cancellations where done_at is not null), 2, 'Sa trace reste');
+
+-- ------------------------------------------------ un contrat né après la suppression
+select is(
+  pg_temp.lire(40, :'p2', 'sub_tard', 'active', now(), now() + interval '20 days', null, 'cus_2'),
+  'deleted', 'Un contrat né sur le client d''un compte effacé ici est reconnu');
+select is(
+  (select count(*)::int from public.stripe_cancellations where stripe_reference = 'sub_tard' and done_at is null),
+  1, 'Et sa résiliation demandée');
+select is(
+  (select count(*)::int from public.billing_alerts where stripe_reference = 'sub_tard' and kind = 'refund_due'),
+  1, 'Payé après la suppression : la somme est à rendre');
+select pg_temp.lire(41, :'p2', 'sub_tard', 'active', now(), now() + interval '20 days', null, 'cus_2');
+update public.billing_alerts set resolved_at = now() where stripe_reference = 'sub_tard';
+select pg_temp.lire(42, :'p2', 'sub_tard', 'active', now(), now() + interval '20 days', null, 'cus_2');
+select is(
+  (select count(*)::int from public.billing_alerts where stripe_reference = 'sub_tard'),
+  1, 'Un événement rejoué ne redemande pas un remboursement déjà traité');
+select is(
+  pg_temp.lire(43, :'p2', 'sub_avant', 'active', now() - interval '3 days', now() + interval '20 days', null, 'cus_2'),
+  'deleted', 'Un contrat plus ancien que la suppression s''arrête aussi');
+select is(
+  (select count(*)::int from public.billing_alerts where stripe_reference = 'sub_avant'),
+  0, 'Sans rien à rembourser');
+
+-- ------------------------------------------------ dans le doute, rien ne s'arrête
+select is(
+  pg_temp.lire(44, '00000000-0000-4000-8000-0000000f1099', 'sub_ailleurs', 'active', now(), now(), null, 'cus_ailleurs'),
+  'unlinked', 'Un compte que cette base ne connaît pas n''est pas un compte supprimé');
+select is(
+  (select count(*)::int from public.stripe_cancellations where stripe_reference in ('sub_ailleurs', 'cus_ailleurs')),
+  0, 'Rien n''est résilié');
+select is(
+  (select count(*)::int from public.billing_alerts
+    where stripe_reference = 'sub_ailleurs' and kind = 'unlinked_subscription' and resolved_at is null),
+  1, 'L''équipe est prévenue');
+
+-- Une trace plus vieille que 90 jours ne suffit plus à arrêter un contrat.
+update public.stripe_cancellations set done_at = now() - interval '91 days' where stripe_reference = 'cus_2';
+update public.stripe_cancellations set done_at = null, next_attempt_at = now() + interval '1 day',
+       requested_at = now() - interval '200 days'
+ where stripe_reference = 'sub_3';
+select public.claim_stripe_cancellations(1);
+select is(
+  (select count(*)::int from public.stripe_cancellations where stripe_reference = 'cus_2'),
+  0, 'La trace d''une demande faite part après 90 jours');
+select is(
+  (select count(*)::int from public.stripe_cancellations where stripe_reference = 'sub_3'),
+  1, 'Une demande qui attend encore, jamais');
+
+-- ------------------------------------------ un contrat égaré chez une autre famille
+select public.claim_checkout(:'p5') ->> 'token' as jeton \gset
+select public.attach_stripe_customer(:'p5', :'jeton', 'cus_5');
+select pg_temp.lire(60, :'p5', 'sub_5', 'active', now(), now() + interval '20 days', null, 'cus_5');
+select is(
+  pg_temp.lire(61, :'p6', 'sub_6', 'active', now(), now() + interval '20 days', null, 'cus_5'),
+  'applied', 'Un contrat posé sur le client d''une autre famille s''écrit sur son compte');
+select is(
+  public.claim_checkout(:'p6') -> 'contracts', '["sub_6"]'::jsonb,
+  'À l''achat, on relit ce contrat, pas le client de l''autre');
+delete from auth.users where id = :'p6';
+select results_eq(
+  $$select stripe_reference from public.stripe_cancellations where stripe_reference in ('sub_6', 'sub_5', 'cus_5')$$,
+  $$values ('sub_6')$$, 'Son compte supprimé, lui seul s''arrête');
+select is(
+  pg_temp.lire(62, :'p5', 'sub_5', 'active', now(), now() + interval '20 days', null, 'cus_5'),
+  'applied', 'L''autre famille garde le sien');
+
+-- ------------------------------------- terminé avant d'être connu : l'ordre tient aussi
+select pg_temp.lire(71, :'p4', 'sub_main', 'canceled', now(), now(), null, 'cus_main');
+select is(
+  pg_temp.lire(70, :'p4', 'sub_main', 'active', now(), now(), null, 'cus_main'),
+  'stale', 'Un contrat jamais vu, lu terminé, ne redevient pas actif par une lecture plus ancienne');
 
 -- ========================================================= ce que l'équipe voit
 select is(
-  pg_temp.lire(41, null, 'sub_inconnu', 'active', now(), now(), null, 'cus_inconnu'),
+  pg_temp.lire(80, null, 'sub_inconnu', 'active', now(), now(), null, 'cus_inconnu'),
   'unlinked', 'Un abonnement que rien ne rattache n''est pas résilié');
+delete from public.stripe_cancellations;
+insert into public.stripe_cancellations (stripe_reference, requested_at) values
+  ('sub_frais', now() - interval '1 hour'), ('sub_oublie', now() - interval '4 hours');
+insert into public.stripe_cancellations (stripe_reference, requested_at, done_at) values
+  ('sub_fait', now() - interval '4 hours', now());
+select id as alerte from public.billing_alerts where stripe_reference = 'sub_inconnu' \gset
+
 select pg_temp.agir(:'p4');
 set local role authenticated;
 select throws_ok('select public.billing_alerts_open()', 'OL033', null, 'Un parent ne lit pas les alertes');
+select throws_ok(
+  format('select public.close_billing_alert(%L)', :'alerte'), 'OL033', null, 'Ni n''en ferme');
 reset role;
 insert into public.staff_members (user_id, role) values (:'p4', 'admin');
 set local role authenticated;
 select ok(
   public.billing_alerts_open() @> '[{"kind": "unlinked_subscription", "reference": "sub_inconnu"}]'::jsonb,
   'L''administration, si');
+select is(
+  (select jsonb_agg(a ->> 'reference') from jsonb_array_elements(public.billing_alerts_open()) as a
+    where a ->> 'kind' = 'cancellation_pending'),
+  '["sub_oublie"]'::jsonb, 'Une résiliation qui attend depuis plus de trois heures se voit, même jamais essayée');
+select public.close_billing_alert(:'alerte');
+select ok(
+  not public.billing_alerts_open() @> '[{"reference": "sub_inconnu"}]'::jsonb, 'Une alerte traitée se ferme');
 reset role;
+select is(
+  (select entity_id from public.admin_audit_log where action = 'billing_alert_closed' and actor_id = :'p4'),
+  'sub_inconnu', 'Et le journal le garde');
 
 -- ========================================================= une famille remise à zéro
-select pg_temp.lire(50, :'p4', 'sub_4', 'active', now(), now() + interval '20 days', null, 'cus_4');
+select pg_temp.lire(90, :'p4', 'sub_4', 'active', now(), now() + interval '20 days', null, 'cus_4');
 delete from public.subscriptions where parent_id = :'p4';
 delete from public.stripe_subscriptions where parent_id = :'p4';
 select is(
-  pg_temp.lire(51, :'p4', 'sub_4', 'canceled', now(), now() + interval '20 days', null, 'cus_4'),
-  'ignored', 'La fin d''un contrat oublié ne revient pas sur un compte vidé');
+  pg_temp.lire(91, :'p4', 'sub_4', 'canceled', now(), now() + interval '20 days', null, 'cus_4'),
+  'deleted', 'La fin d''un contrat oublié est reconnue');
+select is(
+  (select count(*)::int from public.subscriptions where parent_id = :'p4'),
+  0, 'Et ne revient pas sur un compte vidé');
 
 select * from finish();
 rollback;

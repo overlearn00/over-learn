@@ -4,7 +4,8 @@ import { formatDateTime } from '@over-learn/i18n';
 import type { Translator } from '@over-learn/i18n';
 import { DataTable, EmptyRow, RowHead } from '@/components/admin-table';
 import { AdminShell } from '@/components/admin-shell';
-import { Card, FormStatus } from '@/components/ui';
+import { closeBillingAlertAction } from '@/app/admin/actions';
+import { Card, FormStatus, Submit } from '@/components/ui';
 import { contentTotals, statusCounts, type StatusCount } from '@/lib/admin';
 import { getCoverage, type Coverage } from '@/lib/coverage';
 import { getPage } from '@/lib/i18n';
@@ -99,6 +100,12 @@ export default async function AdminHomePage({
             {billing.map((alert) => (
               <li className="ol-alert ol-alert--error" key={`${alert.kind}:${alert.reference}`}>
                 {t(`admin.billing.alert.${alert.kind}`, { reference: alert.reference })}
+                {alert.id ? (
+                  <form action={closeBillingAlertAction}>
+                    <input name="id" type="hidden" value={alert.id} />
+                    <Submit label={t('admin.billing.alert.close')} />
+                  </form>
+                ) : null}
               </li>
             ))}
           </ul>

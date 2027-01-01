@@ -523,14 +523,14 @@ isOneToOne: false
                   ]
                 },"stripe_cancellations": {
                   Row: {
-                    "attempts": number,"last_error": string | null,"next_attempt_at": string,"requested_at": string,"stripe_customer_id": string
+                    "attempts": number,"deleted_at": string,"done_at": string | null,"last_error": string | null,"next_attempt_at": string,"requested_at": string,"stripe_reference": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "attempts"?: number,"last_error"?: string | null,"next_attempt_at"?: string,"requested_at"?: string,"stripe_customer_id": string
+                    "attempts"?: number,"deleted_at"?: string,"done_at"?: string | null,"last_error"?: string | null,"next_attempt_at"?: string,"requested_at"?: string,"stripe_reference": string
                   }
                   Update: {
-                    "attempts"?: number,"last_error"?: string | null,"next_attempt_at"?: string,"requested_at"?: string,"stripe_customer_id"?: string
+                    "attempts"?: number,"deleted_at"?: string,"done_at"?: string | null,"last_error"?: string | null,"next_attempt_at"?: string,"requested_at"?: string,"stripe_reference"?: string
                   }
                   Relationships: [
                     
@@ -835,6 +835,9 @@ isOneToOne: false
 "close_abandoned_sessions":
 { Args: Record<PropertyKey, never>; Returns: number
                            },
+"close_billing_alert":
+{ Args: { "p_id": string }; Returns: undefined
+                           },
 "consent_is_current":
 { Args: { "p_parent_id": string }; Returns: boolean
                            },
@@ -908,6 +911,9 @@ isOneToOne: false
                            },
 "finish_checkout":
 { Args: { "p_parent_id": string,"p_token": string }; Returns: boolean
+                           },
+"finish_stripe_cancellation":
+{ Args: { "p_error"?: string,"p_reference": string }; Returns: undefined
                            },
 "grant_staff_role":
 { Args: { "p_email": string,"p_role": Database["public"]['Enums']["staff_role"] }; Returns: string

@@ -38,7 +38,7 @@ test.beforeEach(async () => {
     interval: data?.billing_interval,
     lookupKey: data?.stripe_lookup_key,
   });
-  await adminClient().from('stripe_cancellations').delete().neq('stripe_customer_id', '');
+  await adminClient().from('stripe_cancellations').delete().neq('stripe_reference', '');
 });
 
 interface Family {
@@ -123,8 +123,21 @@ const live = async () =>
   (await fakeStripe.state()).subscriptions.filter((s) => s.status === 'active');
 const openSessions = async () =>
   (await fakeStripe.state()).sessions.filter((s) => s.status === 'open');
+const statusOf = async (id: string) =>
+  (await fakeStripe.state()).subscriptions.find((s) => s.id === id)?.status;
 const waiting = async () =>
-  (await adminClient().from('stripe_cancellations').select('stripe_customer_id')).data ?? [];
+  (await adminClient().from('stripe_cancellations').select('stripe_reference').is('done_at', null))
+    .data ?? [];
+const alertsOn = async (reference: string) =>
+  (
+    await adminClient()
+      .from('billing_alerts')
+      .select('kind')
+      .eq('stripe_reference', reference)
+      .is('resolved_at', null)
+  ).data?.map((alert) => alert.kind);
+const rattrapage = (request: APIRequestContext, secret = CRON_SECRET) =>
+  request.get('/api/stripe/rattrapage', { headers: { authorization: `Bearer ${secret}` } });
 
 // ===================================================================== acheter
 test('revenir en arrière ne laisse qu’un paiement possible, et un abonné ne paie pas deux fois', async ({
@@ -172,9 +185,15 @@ test('un abonnement que le site ignore encore est vu chez Stripe avant d’ouvri
 
 test('deux clics simultanés ouvrent un seul paiement', async ({ page, context }) => {
   await family(page);
+  // Un premier paiement, abandonné : le client Stripe existe. Sans lui, le jeton du bail
+  // suffirait à écarter une des deux demandes, et le bail lui-même ne serait pas éprouvé.
+  const abandoned = await choose(page);
+  await page.goto(PAGE);
   const other = await context.newPage();
   await other.goto(PAGE);
 
+  // Stripe répond lentement : la seconde demande arrive pendant que la première travaille.
+  await fakeStripe.set({ latency: 400 });
   await Promise.all([
     page.getByRole('button', CHOOSE).first().click(),
     other.getByRole('button', CHOOSE).first().click(),
@@ -182,7 +201,15 @@ test('deux clics simultanés ouvrent un seul paiement', async ({ page, context }
   const settled = /\/payer\/cs_test_|[?&]e=/u;
   await Promise.all([page.waitForURL(settled), other.waitForURL(settled)]);
 
+  // Une seule session CRÉÉE de plus, et non une seule restée ouverte : la seconde demande n'a pas
+  // été rattrapée après coup, elle n'est jamais partie.
+  const { log, sessions } = await fakeStripe.state();
+  expect(log.filter((line) => line === 'POST /v1/checkout/sessions')).toHaveLength(2);
+  expect(sessions.filter((session) => session.id !== abandoned)).toHaveLength(1);
   expect(await openSessions()).toHaveLength(1);
+  expect(
+    [page.url(), other.url()].filter((url) => /e=billing\.checkout\.busy/u.test(url)),
+  ).toHaveLength(1);
 });
 
 test('aucun essai Stripe ne s’ajoute, même si une formule en porte un', async ({ page }) => {
@@ -233,8 +260,10 @@ test('Stripe en panne : une phrase, et rien n’est perdu', async ({ page }) => 
   await fakeStripe.set({ down: true });
   await page.locator('summary', { hasText: CANCEL }).click();
   await page.getByRole('button', { name: CANCEL }).click();
-  await expect(page.getByText('Le service de paiement ne répond pas')).toBeVisible();
+  await expect(page.getByText("Nous n'avons pas pu confirmer")).toBeVisible();
   await fakeStripe.set({ down: false });
+  await page.getByRole('button', { name: 'Vérifier' }).click();
+  await expect(page.getByText('Abonnement actif')).toBeVisible();
   expect((await live()).map((s) => s.id)).toEqual([subscription.id]);
 });
 
@@ -326,6 +355,36 @@ test('résilier, voir la vraie date de fin, puis changer d’avis', async ({ pag
   expect((await live())[0]?.cancel_at_period_end).toBe(false);
 });
 
+test('une résiliation dont la réponse se perd est relue chez Stripe', async ({ page }) => {
+  await subscriber(page);
+  await fakeStripe.set({ unclear: 'once' });
+  await page.locator('summary', { hasText: CANCEL }).click();
+  await page.getByRole('button', { name: CANCEL }).click();
+
+  await expect(page.getByText('Votre contrat est résilié.')).toBeVisible();
+  await expect(page.getByText('Abonnement résilié')).toBeVisible();
+});
+
+test('si Stripe ne peut pas être relu, l’écran ne prétend pas que rien n’a changé', async ({
+  page,
+}) => {
+  await subscriber(page);
+  await fakeStripe.set({ unclear: 'then-down' });
+  await page.locator('summary', { hasText: CANCEL }).click();
+  await page.getByRole('button', { name: CANCEL }).click();
+
+  await expect(page.getByText("Nous n'avons pas pu confirmer")).toBeVisible();
+  await expect(page.getByText("Rien n'a été")).toHaveCount(0);
+  await page.getByRole('button', { name: 'Vérifier' }).click();
+  await expect(page.getByText("Nous n'avons pas pu confirmer")).toBeVisible();
+
+  await fakeStripe.set({ down: false });
+  await page.getByRole('button', { name: 'Vérifier' }).click();
+  await expect(page.getByText("Nous n'avons pas pu confirmer")).toHaveCount(0);
+  await expect(page.getByText('Abonnement résilié')).toBeVisible();
+  expect((await live())[0]?.cancel_at_period_end).toBe(true);
+});
+
 test('un paiement en retard se résilie tout de suite', async ({ page }) => {
   const { subscription } = await subscriber(page);
   await fakeStripe.change(subscription.id, { status: 'past_due' });
@@ -379,22 +438,22 @@ test('supprimé depuis une application : la tâche planifiée résilie, et repre
     p_pin: PIN,
   });
   expect(data).toBe('ok');
-  expect(await waiting()).toHaveLength(1);
+  // Le contrat connu, et le client chez Stripe.
+  expect(await waiting()).toHaveLength(2);
 
-  const run = (secret: string) =>
-    request.get('/api/stripe/rattrapage', { headers: { authorization: `Bearer ${secret}` } });
+  const run = (secret: string) => rattrapage(request, secret);
   expect((await run('faux')).status()).toBe(401);
   expect(await live()).toHaveLength(1);
 
   await fakeStripe.set({ down: true });
   expect((await run(CRON_SECRET)).status()).toBe(500);
-  expect(await waiting()).toHaveLength(1);
+  expect(await waiting()).toHaveLength(2);
 
   await fakeStripe.set({ down: false });
   await adminClient()
     .from('stripe_cancellations')
     .update({ next_attempt_at: new Date(0).toISOString() })
-    .neq('stripe_customer_id', '');
+    .neq('stripe_reference', '');
   expect((await run(CRON_SECRET)).status()).toBe(200);
   expect(await live()).toHaveLength(0);
   expect(await waiting()).toHaveLength(0);
@@ -411,15 +470,11 @@ test('un paiement ouvert avant la suppression ne peut plus aboutir', async ({ pa
   expect(await openSessions()).toHaveLength(0);
 });
 
-test('un événement pour un compte disparu rend 200 et arrête l’abonnement', async ({
-  page,
-  request,
-}) => {
+test('payé après la suppression : arrêté, et signalé à rembourser', async ({ page, request }) => {
   const parent = await family(page);
   const session = await choose(page);
-  const { subscription } = await fakeStripe.pay(session);
   await adminClient().auth.admin.deleteUser(parent.id);
-  await adminClient().from('stripe_cancellations').delete().neq('stripe_customer_id', '');
+  const { subscription } = await fakeStripe.pay(session);
 
   expect(
     await send(request, 'checkout.session.completed', {
@@ -429,8 +484,75 @@ test('un événement pour un compte disparu rend 200 et arrête l’abonnement',
       subscription: subscription.id,
     }),
   ).toBe(200);
-  expect(await live()).toHaveLength(0);
+  expect(await statusOf(subscription.id)).toBe('canceled');
   expect(await waiting()).toHaveLength(0);
+  expect(await alertsOn(subscription.id)).toEqual(['refund_due']);
+});
+
+test('payé après la suppression, et vu d’abord par la tâche planifiée : même alerte', async ({
+  page,
+  request,
+}) => {
+  const parent = await family(page);
+  const session = await choose(page);
+  await adminClient().auth.admin.deleteUser(parent.id);
+  const { subscription } = await fakeStripe.pay(session);
+
+  expect((await rattrapage(request)).status()).toBe(200);
+  expect(await statusOf(subscription.id)).toBe('canceled');
+  expect(await alertsOn(subscription.id)).toEqual(['refund_due']);
+});
+
+test('un abonné qui supprime son compte n’est pas à rembourser', async ({ page, request }) => {
+  const { parent, subscription } = await subscriber(page);
+  await adminClient().auth.admin.deleteUser(parent.id);
+  expect((await rattrapage(request)).status()).toBe(200);
+  expect(await statusOf(subscription.id)).toBe('canceled');
+  expect(await alertsOn(subscription.id)).toEqual([]);
+});
+
+test('un compte que cette base n’a pas effacé n’est jamais résilié : l’équipe est prévenue', async ({
+  request,
+}) => {
+  const customer = await fakeStripe.customer();
+  const foreign = await fakeStripe.subscription({
+    customer: customer.id,
+    metadata: { parent_id: crypto.randomUUID() },
+  });
+  expect(await changed(request, foreign.id)).toBe(200);
+  expect((await rattrapage(request)).status()).toBe(200);
+  expect(await statusOf(foreign.id)).toBe('active');
+  expect(await alertsOn(foreign.id)).toEqual(['unlinked_subscription']);
+});
+
+test('un contrat égaré sur le client d’une autre famille part seul', async ({
+  page,
+  browser,
+  request,
+}) => {
+  const { subscription: kept } = await subscriber(page);
+  const visitor = await (await browser.newContext()).newPage();
+  const leaving = await family(visitor);
+  const stray = await fakeStripe.subscription({
+    customer: kept.customer,
+    metadata: { parent_id: leaving.id },
+  });
+  expect(await changed(request, stray.id)).toBe(200);
+
+  // Ni la résiliation demandée par l'un…
+  await visitor.goto(PAGE);
+  await visitor.locator('summary', { hasText: CANCEL }).click();
+  await visitor.getByRole('button', { name: CANCEL }).click();
+  await expect(visitor.getByText('Votre contrat est résilié.')).toBeVisible();
+  const after = (await fakeStripe.state()).subscriptions;
+  expect(after.find((s) => s.id === kept.id)?.cancel_at_period_end).toBe(false);
+
+  // … ni la suppression de son compte ne touchent à l'autre.
+  await adminClient().auth.admin.deleteUser(leaving.id);
+  expect((await rattrapage(request)).status()).toBe(200);
+  expect(await statusOf(stray.id)).toBe('canceled');
+  expect(await statusOf(kept.id)).toBe('active');
+  await visitor.context().close();
 });
 
 test('un abonnement sans compte nommé n’est pas résilié : l’équipe est prévenue', async ({

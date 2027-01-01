@@ -53,18 +53,33 @@ sessions chercher.
 
 Les applications suppriment un compte par `delete_account`, sans passer par le site. La
 demande de résiliation se pose donc **dans la base**, par un déclencheur, dans la même
-transaction que l'effacement. Elle ne contient que l'identifiant du client Stripe.
+transaction que l'effacement.
+
+**On ne résilie que ce qu'une suppression faite dans cette base a inscrit.** Un compte
+inconnu n'est pas un compte supprimé : il peut manquer à une sauvegarde restaurée, ou
+appartenir à une autre base. Dans ce cas, l'événement rend 200, rien n'est annulé, et
+l'équipe est prévenue. Règle générale : dans le doute, jamais d'annulation automatique.
+
+La demande vise d'abord un contrat **précis**. Le client Stripe du compte effacé est inscrit
+aussi, pour fermer ses paiements ouverts et reconnaître un contrat qui en naîtrait. Un
+contrat posé par erreur sur le client d'une autre famille part donc seul.
+
+La demande faite reste **90 jours** comme trace, réduite à un identifiant Stripe. Un
+événement peut arriver tard : trois jours de rejeux automatiques, trente à la main, et
+trois échéances mensuelles pour un contrat que tout le monde aurait manqué. Une demande
+qui n'a pas abouti, elle, ne s'efface jamais.
 
 Elle est traitée aussitôt quand la suppression vient du site, sinon au prochain événement
-de Stripe ou par `GET /api/stripe/rattrapage`. Un échec se reprend de plus en plus tard, et
-s'affiche dans l'administration à partir de deux essais.
+de Stripe ou par `GET /api/stripe/rattrapage`. L'administration la voit après deux essais
+manqués, ou après trois heures d'attente.
+
+Un paiement abouti **après** la suppression est arrêté, et signalé « à rembourser ». Le
+remboursement se fait à la main : rendre de l'argent est une décision, pas un automatisme.
+L'administrateur ferme ensuite l'alerte, et le journal le garde.
 
 Le compte est effacé d'abord, Stripe résilié ensuite : un code parental faux ne doit
 jamais résilier un contrat, et une panne de Stripe ne doit jamais empêcher un parent
 d'effacer ses données.
-
-Un événement qui nomme un compte disparu rend 200 et arrête le contrat. Un contrat qui ne
-nomme aucun compte n'est pas arrêté : il déclenche une alerte.
 
 ### Résilier
 
@@ -72,6 +87,10 @@ nomme aucun compte n'est pas arrêté : il déclenche une alerte.
 portail dépend d'un réglage fait ailleurs, et un réglage oublié laisserait un parent sans
 sortie. Une période payée va à son terme ; un contrat impayé s'arrête tout de suite. Le
 portail sert à la carte et aux factures.
+
+Quand la réponse de Stripe se perd, l'écran ne prétend pas que rien n'a changé : on relit
+Stripe. S'il ne répond toujours pas, l'écran dit que la demande n'est pas confirmée et
+propose de vérifier.
 
 Un parent peut revenir sur une résiliation programmée : « Garder mon abonnement ».
 
@@ -102,7 +121,10 @@ par le site. Les applications ne montrent pas de prix (règle 3.1.1 d'Apple).
 - L'adresse du webhook doit aussi recevoir `customer.subscription.paused` et
   `customer.subscription.resumed`.
 - Une base et un compte Stripe vont ensemble. Deux bases branchées sur le même compte
-  Stripe se prendraient mutuellement leurs familles pour des comptes disparus.
+  Stripe recevraient les événements l'une de l'autre : rien ne serait résilié, mais chaque
+  contrat de l'autre base ouvrirait une alerte.
+- Le texte de suppression diffère entre le site, où la résiliation part aussitôt, et les
+  applications, où elle est seulement demandée.
 
 ## Preuves
 

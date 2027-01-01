@@ -21,6 +21,10 @@ function reset() {
   state = {
     down: false,
     portal: true,
+    /** Durée de chaque réponse : de quoi faire se croiser deux demandes. */
+    latency: 20,
+    /** La prochaine écriture a lieu, mais sa réponse est illisible ; puis panne, ou non. */
+    unclear: null,
     price: { amount: 0, currency: 'eur', interval: 'month', lookupKey: '' },
     customers: new Map(),
     sessions: new Map(),
@@ -215,6 +219,8 @@ function control(path, body) {
     case '/_test/set':
       if (body.down !== undefined) state.down = body.down;
       if (body.portal !== undefined) state.portal = body.portal;
+      if (body.latency !== undefined) state.latency = body.latency;
+      if (body.unclear !== undefined) state.unclear = body.unclear;
       return {};
     case '/_test/slow':
       state.slow.set(body.id, body.ms);
@@ -286,7 +292,12 @@ createServer(async (request, response) => {
       state.slow.delete(answer.id);
       await wait(delay);
     } else {
-      await wait(20);
+      await wait(state.latency);
+    }
+    if (state.unclear && request.method !== 'GET' && answer.object === 'subscription') {
+      answer.status = null;
+      state.down = state.unclear === 'then-down';
+      state.unclear = null;
     }
     return json(200, answer);
   } catch (cause) {

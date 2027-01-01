@@ -359,6 +359,8 @@ export async function listStaff(client: SupabaseClient): Promise<StaffMember[]> 
 
 // ------------------------------------------------------- paiements à vérifier
 export interface BillingAlert {
+  /** Absent : elle se ferme d'elle-même. */
+  id: string | null;
   kind: string;
   /** Un identifiant de Stripe, à chercher dans son tableau de bord. */
   reference: string;
