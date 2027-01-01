@@ -214,7 +214,8 @@ test('le temps passé sur chaque essai part avec la réponse, et le parent le li
   await openParentSpace(page, `/espace-parent/enfants/${child}/progres`, PIN);
   const minutes = page.locator('div.ol-card', { hasText: 'Minutes passées' });
   await expect(minutes).toBeVisible();
-  await expect(minutes).not.toHaveText(/Minutes passées\s*0$/);
+  // Écrit dans la langue de la page : « 2,5 », jamais « 2.5 ».
+  await expect(minutes).toHaveText(/Minutes passées\s*2,[5-9]$/);
 });
 
 test('relire le texte ne remet pas le chronomètre à zéro', async ({ page }) => {
@@ -309,6 +310,26 @@ test('le parent lit la date du test passé, tant que le niveau suggéré manque'
   expect(suggested).toBeNull();
   await page.reload();
   await expect(page.getByText('Niveau suggéré : 3e')).toBeVisible();
+  await expect(page.getByText('Test passé le')).toHaveCount(0);
+});
+
+test('un test ouvert puis abandonné sans réponse reste « aucun test »', async ({ page }) => {
+  await publishQuestion(1, { type: 'positioning' });
+  const child = await freshChild(page, 'Ilyes');
+  await page.goto('/enfant/entrainement');
+  await page.getByRole('button', { name: 'Commencer le test' }).click();
+  await expect(page.getByText('Question 1 sur')).toBeVisible();
+  const session = new URL(page.url()).pathname.split('/').pop()!;
+
+  // Ce que l'entretien écrit sur une série laissée en plan.
+  const { error } = await adminClient()
+    .from('attempt_sessions')
+    .update({ ended_at: new Date().toISOString(), result: { abandoned: true } })
+    .eq('id', session);
+  expect(error).toBeNull();
+
+  await openParentSpace(page, `/espace-parent/enfants/${child}/progres`, PIN);
+  await expect(page.getByText('Aucun test de positionnement')).toBeVisible();
   await expect(page.getByText('Test passé le')).toHaveCount(0);
 });
 

@@ -20,7 +20,7 @@ import kotlinx.serialization.json.contentOrNull
 @Serializable
 public data class LigneDActivite(@SerialName("started_at") val debut: String? = null)
 
-/** Le dernier test de positionnement terminé : son résultat et sa date de fin. */
+/** Le dernier test de positionnement passé : son résultat et sa date de fin. */
 @Serializable
 public data class LigneDePositionnement(
     val result: JsonElement? = null,

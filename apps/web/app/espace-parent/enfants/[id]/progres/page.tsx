@@ -7,7 +7,7 @@ import { getActiveSubjects } from '@/lib/content';
 import { getPage } from '@/lib/i18n';
 import { getChildMetrics, getToReview } from '@/lib/resources';
 import { requireUnlockedParent } from '@/lib/session';
-import { formatDate } from '@over-learn/i18n';
+import { formatDate, formatNumber } from '@over-learn/i18n';
 
 /**
  * PROGRESSION D'UN ENFANT, côté parent, derrière le code parental.
@@ -57,19 +57,14 @@ export default async function ParentChildProgressPage({
   const toReview = await getToReview(client, locale, id);
   const subjects = await getActiveSubjects(client, locale);
 
-  // Le dernier test de positionnement, s'il y en a un : son résultat est une
-  // suggestion que seul le parent applique.
-  const { data: placement } = await client
-    .from('attempt_sessions')
-    .select('id, result, ended_at')
-    .eq('child_id', id)
-    .eq('kind', 'placement')
-    .not('ended_at', 'is', null)
-    .order('ended_at', { ascending: false })
-    .limit(1)
-    .maybeSingle();
-
-  const suggested = (placement?.result as { suggested_level?: string } | null)?.suggested_level;
+  // Le dernier test de positionnement PASSÉ (au moins une réponse), choisi par la
+  // base. Son résultat est une suggestion que seul le parent applique.
+  const { data: placed } = await client.rpc('last_placement', { p_child_id: id });
+  const placement = placed as {
+    result: { suggested_level?: string } | null;
+    ended_at: string;
+  } | null;
+  const suggested = placement?.result?.suggested_level;
 
   return (
     <ParentShell
@@ -105,7 +100,7 @@ export default async function ParentChildProgressPage({
             </Card>
             <Card>
               <p className="ol-muted">{t('progress.minutes')}</p>
-              <p>{metrics.minutesSpent}</p>
+              <p>{formatNumber(metrics.minutesSpent, locale)}</p>
             </Card>
           </div>
 
@@ -156,7 +151,7 @@ export default async function ParentChildProgressPage({
         <h2>{t('placement.title')}</h2>
         {suggested ? (
           <p className="ol-prose">{t('placement.suggestion', { level: suggested })}</p>
-        ) : placement?.ended_at ? (
+        ) : placement ? (
           // Aucune règle ne traduit encore un score en niveau : on dit que le test
           // a eu lieu, sans rien en conclure.
           <p className="ol-prose">

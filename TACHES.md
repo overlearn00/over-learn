@@ -41,8 +41,11 @@ est public.
         positionnement passé se dit avec sa date (trois clients), et l'écran de
         fin ne laisse plus la série ouverte.
   - [ ] Base : fuseau de la famille, badges, séries qui se ferment trop tôt,
-        ordre des questions.
-- [ ] Lots 4 à 9.
+        ordre des questions, temps de réponse natif au-delà de 24 h.
+- [ ] Lots 4 à 9. À reprendre au lot 4, vus pendant le lot 2 :
+  - [ ] Site : après une réponse, le focus du clavier retombe en haut de la page.
+  - [ ] Site : quitter une série en cours par un onglet la laisse ouverte ;
+        l'iPhone la ferme.
 
 ### 2026-12-26 — l'administration native, avant Google Play
 

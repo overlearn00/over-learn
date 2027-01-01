@@ -22,7 +22,6 @@ import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Columns
 import io.github.jan.supabase.postgrest.query.Order
-import io.github.jan.supabase.postgrest.query.filter.FilterOperator
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
@@ -77,7 +76,10 @@ public interface PasserelleParent {
     /** Le début de la dernière série, ou `null` si l'enfant n'en a ouvert aucune. */
     public suspend fun derniereActivite(idDeLEnfant: String): String?
 
-    /** Le dernier positionnement terminé, ou `null` si l'enfant n'en a passé aucun. */
+    /**
+     * Le dernier positionnement PASSÉ, choisi par `last_placement` : clos, avec au
+     * moins une réponse. `null` s'il n'y en a aucun.
+     */
     public suspend fun dernierPositionnement(idDeLEnfant: String): LigneDePositionnement?
     public suspend fun messages(): List<MessageAuParent>
     public suspend fun recoitLesMessages(): Boolean
@@ -202,8 +204,8 @@ public class PasserelleParentSupabase(
 
     override suspend fun etatDAcces(): EtatDAcces = fonction("access_state")
 
-    // Les deux lectures d'`attempt_sessions` ne filtrent pas sur le parent : la
-    // RLS le fait, et l'identifiant vient d'un profil déjà rendu par
+    // Cette lecture d'`attempt_sessions` ne filtre pas sur le parent : la RLS
+    // le fait, et l'identifiant vient d'un profil déjà rendu par
     // `children_for_device`, qui porte ce filtre dans son corps.
     override suspend fun derniereActivite(idDeLEnfant: String): String? =
         appel("attempt_sessions.last") {
@@ -215,17 +217,7 @@ public class PasserelleParentSupabase(
         }
 
     override suspend fun dernierPositionnement(idDeLEnfant: String): LigneDePositionnement? =
-        appel("attempt_sessions.placement") {
-            client.from("attempt_sessions").select(Columns.list("result", "ended_at")) {
-                filter {
-                    eq("child_id", idDeLEnfant)
-                    eq("kind", "placement")
-                    filterNot("ended_at", FilterOperator.IS, "null")
-                }
-                order("ended_at", Order.DESCENDING)
-                limit(1)
-            }.decodeList<LigneDePositionnement>().firstOrNull()
-        }
+        fonction("last_placement", parametres("p_child_id" to idDeLEnfant))
 
     override suspend fun messages(): List<MessageAuParent> = appel("notifications") {
         client.from("notifications")

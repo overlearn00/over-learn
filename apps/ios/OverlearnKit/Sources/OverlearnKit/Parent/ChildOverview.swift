@@ -255,7 +255,7 @@ public enum OverlearnTimestamp {
 // type à tenir. L'illustration d'un badge appartient à I5, avec l'avatar, et
 // aura ses propres types quand elle arrivera.
 
-/// Un test de positionnement terminé. Le niveau est une suggestion, que seul le
+/// Un test de positionnement passé. Le niveau est une suggestion, que seul le
 /// parent applique ; il manque tant qu'aucune règle ne le tire du score.
 public struct FinishedPlacement: Sendable, Equatable {
     public let suggestedLevelCode: String?
