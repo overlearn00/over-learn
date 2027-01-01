@@ -70,6 +70,19 @@ struct PariteModelsTests {
         #expect(try decode(PlacementRow.self, #"{"result":null}"#).suggestedLevel == nil)
     }
 
+    @Test("un positionnement terminé garde sa date, avec ou sans fraction de seconde")
+    func placementDate() throws {
+        let day = Date(timeIntervalSince1970: 1_800_000_000)
+        #expect(
+            try decode(
+                PlacementRow.self, #"{"result":{},"ended_at":"2027-01-15T08:00:00+00:00"}"#
+            ).placement == FinishedPlacement(suggestedLevelCode: nil, endedAt: day))
+        #expect(
+            try decode(
+                PlacementRow.self, #"{"result":{},"ended_at":"2027-01-15T08:00:00.000+00:00"}"#
+            ).endedAt == day)
+    }
+
     @Test("un texte légal se découpe comme sur le site : intertitres et paragraphes")
     func legalPage() throws {
         let page = try decode(

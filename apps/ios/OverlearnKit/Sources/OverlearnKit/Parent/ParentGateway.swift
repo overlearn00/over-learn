@@ -151,9 +151,9 @@ public protocol ParentGateway: Sendable {
     // ---------------------------------------------- la progression détaillée
     /// Les questions qui ont résisté, choisies par `child_to_review`.
     func toReview(childId: String, limit: Int) async throws -> [ReviewItem]
-    /// Le niveau suggéré par le dernier test de positionnement TERMINÉ, ou
-    /// `nil`. Une suggestion : seul le parent change un niveau.
-    func suggestedLevel(childId: String) async throws -> String?
+    /// Le dernier test de positionnement PASSÉ, choisi par `last_placement` : clos,
+    /// avec au moins une réponse. `nil` s'il n'y en a aucun.
+    func lastPlacement(childId: String) async throws -> FinishedPlacement?
 
     // ----------------------------------------------------------- les messages
     func notifications() async throws -> [ParentNotification]
@@ -449,20 +449,18 @@ public final class SupabaseParentGateway: ParentGateway {
         }
     }
 
-    public func suggestedLevel(childId: String) async throws -> String? {
+    private struct PlacementParams: Encodable, Sendable {
+        let p_child_id: String
+    }
+
+    public func lastPlacement(childId: String) async throws -> FinishedPlacement? {
         let client = try await authorised()
         do {
-            let response: PostgrestResponse<[PlacementRow]> =
+            let response: PostgrestResponse<PlacementRow?> =
                 try await client
-                .from("attempt_sessions")
-                .select("result")
-                .eq("child_id", value: childId)
-                .eq("kind", value: "placement")
-                .not("ended_at", operator: .is, value: "null")
-                .order("ended_at", ascending: false)
-                .limit(1)
+                .rpc("last_placement", params: PlacementParams(p_child_id: childId))
                 .execute()
-            return response.value.first?.suggestedLevel
+            return response.value?.placement
         } catch {
             throw OverlearnRequestFailure(postgrest: error)
         }

@@ -255,10 +255,22 @@ public enum OverlearnTimestamp {
 // type à tenir. L'illustration d'un badge appartient à I5, avec l'avatar, et
 // aura ses propres types quand elle arrivera.
 
+/// Un test de positionnement passé. Le niveau est une suggestion, que seul le
+/// parent applique ; il manque tant qu'aucune règle ne le tire du score.
+public struct FinishedPlacement: Sendable, Equatable {
+    public let suggestedLevelCode: String?
+    public let endedAt: Date?
+
+    public init(suggestedLevelCode: String?, endedAt: Date?) {
+        self.suggestedLevelCode = suggestedLevelCode
+        self.endedAt = endedAt
+    }
+}
+
 /// Ce que montre la page de progression d'un enfant, côté parent.
 public struct ChildProgressDetail: Sendable, Equatable {
     public let childId: String
     public let metrics: ChildMetrics
     public let toReview: [ReviewItem]
-    public let suggestedLevelCode: String?
+    public let placement: FinishedPlacement?
 }

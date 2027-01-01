@@ -314,6 +314,7 @@ public fun EspaceParentComplet(
                                 matieres = suivi.matieres,
                                 niveaux = etat.niveaux,
                                 langue = etat.langue,
+                                fuseau = compte.timezone,
                                 onRetour = { revenir() },
                             )
                         }

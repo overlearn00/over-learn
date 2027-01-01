@@ -12,6 +12,7 @@ import fr.overlearn.core.enfant.Matiere
 import fr.overlearn.core.enfant.QuestionARevoir
 import fr.overlearn.core.i18n.OverlearnLocale
 import fr.overlearn.core.parent.ApercuDEnfant
+import fr.overlearn.core.parent.LigneDePositionnement
 import fr.overlearn.core.parent.MessageAuParent
 import fr.overlearn.core.parent.ProfilEnfant
 import fr.overlearn.core.parent.ReglesDesMessages
@@ -30,7 +31,7 @@ public data class ProgresDUnEnfant(
     val aRevoir: List<QuestionARevoir> = emptyList(),
     /** La lecture du positionnement a répondu : sans elle, « aucun test » mentirait. */
     val positionnementLu: Boolean = false,
-    val niveauSuggere: String? = null,
+    val positionnement: LigneDePositionnement? = null,
     val cleDErreur: String? = null,
 )
 
@@ -113,7 +114,9 @@ public class SuiviViewModel(
         _etat.update { it.copy(progres = ProgresDUnEnfant(idDeLEnfant = idDeLEnfant)) }
         viewModelScope.launch {
             val aRevoir = async { ouRien { enfant.aRevoir(idDeLEnfant, A_REVOIR_AU_PLUS) } }
-            val suggere = async { ouRien { NiveauLu(parent.niveauSuggere(idDeLEnfant)) } }
+            val positionnement = async {
+                ouRien { PositionnementLu(parent.dernierPositionnement(idDeLEnfant)) }
+            }
             // Les chiffres sont le SUJET de l'écran : leur refus se dit.
             var refus: String? = null
             val chiffres = try {
@@ -128,8 +131,8 @@ public class SuiviViewModel(
                 idDeLEnfant = idDeLEnfant,
                 chiffres = chiffres,
                 aRevoir = aRevoir.await().orEmpty(),
-                positionnementLu = suggere.await() != null,
-                niveauSuggere = suggere.await()?.code,
+                positionnementLu = positionnement.await() != null,
+                positionnement = positionnement.await()?.ligne,
                 cleDErreur = refus,
             )
             // Le parent a pu ouvrir la fiche d'un autre enfant entre-temps.
@@ -139,7 +142,8 @@ public class SuiviViewModel(
         }
     }
 
-    private class NiveauLu(val code: String?)
+    /** Distingue « aucun test » (ligne nulle) de « lecture refusée » (`null`). */
+    private class PositionnementLu(val ligne: LigneDePositionnement?)
 
     // ----------------------------------------------------------------- messages
 

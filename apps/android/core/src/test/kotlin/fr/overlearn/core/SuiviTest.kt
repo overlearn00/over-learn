@@ -55,6 +55,18 @@ class SuiviTest {
     }
 
     @Test
+    fun `un test termine sans niveau garde sa date`() {
+        val ligne = json.decodeFromString<LigneDePositionnement>(
+            """{"result":{},"ended_at":"2027-01-14T23:30:00+00:00"}""",
+        )
+        assertNull(ligne.niveauSuggere)
+        assertEquals(
+            "15 janvier 2027",
+            Dates.jourLong(ligne.termineLe, OverlearnLocale.FR, "Europe/Paris"),
+        )
+    }
+
+    @Test
     fun `un message porte sa cle, son enfant et son etat de lecture`() {
         val messages = json.decodeFromString<List<MessageAuParent>>(
             """[

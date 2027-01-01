@@ -360,15 +360,15 @@ public final class ParentStore {
         await read {
             async let metrics = self.gateway.childMetrics(id: childId)
             async let review = self.gateway.toReview(childId: childId, limit: 10)
-            async let suggested = self.gateway.suggestedLevel(childId: childId)
+            async let placement = self.gateway.lastPlacement(childId: childId)
             async let subjects = self.gateway.subjects()
             async let levels = self.gateway.schoolLevels()
-            let (m, r, s, matieres, niveaux) = try await (
-                metrics, review, suggested, subjects, levels)
+            let (m, r, p, matieres, niveaux) = try await (
+                metrics, review, placement, subjects, levels)
             self.subjects = matieres
             self.levels = niveaux
             self.progress = ChildProgressDetail(
-                childId: childId, metrics: m, toReview: r, suggestedLevelCode: s)
+                childId: childId, metrics: m, toReview: r, placement: p)
         }
     }
 

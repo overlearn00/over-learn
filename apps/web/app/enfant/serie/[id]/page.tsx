@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { answerAction, endSessionAction } from '@/app/enfant/serie/[id]/actions';
 import { AnswerCards } from '@/components/answer-cards';
+import { AnswerTimer } from '@/components/answer-timer';
 import { BadgeIcon } from '@/components/badge-icon';
 import { Avatar } from '@/components/avatar';
 import { ChildShell } from '@/components/child-shell';
@@ -160,14 +161,24 @@ export default async function SessionPage({
             <h2 className="ol-card-title">{t('practice.explanation')}</h2>
             <p className="ol-prose">{settledFeedback.explanation}</p>
 
-            {/* Recharger la série suffit : l'état recalculé désignera la suite.
-                C'est l'action qui fait avancer, donc le corail de l'écran. */}
-            <Link
-              className="ol-button ol-button--accent ol-button--block ol-button--tall"
-              href={`/enfant/serie/${id}`}
-            >
-              {current ? t('practice.next') : t('practice.finish')}
-            </Link>
+            {/* L'action qui fait avancer, donc le corail de l'écran. Pour la
+                question suivante, recharger la série suffit : l'état recalculé la
+                désignera. Après la dernière, « Terminer » FERME la série, et
+                l'écran de fin se quitte alors par n'importe quel lien ou onglet. */}
+            {current ? (
+              <Link
+                className="ol-button ol-button--accent ol-button--block ol-button--tall"
+                href={`/enfant/serie/${id}`}
+              >
+                {t('practice.next')}
+              </Link>
+            ) : (
+              <form action={endSessionAction}>
+                <input name="session_id" type="hidden" value={id} />
+                <input name="next" type="hidden" value={`/enfant/serie/${id}`} />
+                <Submit block label={t('practice.finish')} variant="accent" />
+              </form>
+            )}
 
             {reread ? (
               <Link className="ol-button ol-button--block" href={reread}>
@@ -283,27 +294,36 @@ export default async function SessionPage({
             ) : null}
           </section>
 
-          {/* UN SEUL APLAT CORAIL : l'étape suivante. La série est close par la
-              même action — un écran de fin qui laisse la série ouverte
-              compterait encore le temps passé. */}
+          {/* UN SEUL APLAT CORAIL : l'étape suivante. Une série encore ouverte ici
+              (page rouverte par son adresse, dernière question sautée) est
+              fermée par les deux boutons : sinon l'exercice du jour resterait
+              proposé comme s'il n'était pas fait. */}
           {session.ended_at ? (
-            <Link
-              className="ol-button ol-button--accent ol-button--block ol-button--tall"
-              href="/enfant/entrainement"
-            >
-              {t('practice.done.next')}
-            </Link>
+            <>
+              <Link
+                className="ol-button ol-button--accent ol-button--block ol-button--tall"
+                href="/enfant/entrainement"
+              >
+                {t('practice.done.next')}
+              </Link>
+              <Link className="ol-button ol-button--block" href="/enfant">
+                {t('practice.done.home')}
+              </Link>
+            </>
           ) : (
-            <form action={endSessionAction}>
-              <input name="session_id" type="hidden" value={id} />
-              <input name="next" type="hidden" value="/enfant/entrainement" />
-              <Submit block label={t('practice.done.next')} variant="accent" />
-            </form>
+            <>
+              <form action={endSessionAction}>
+                <input name="session_id" type="hidden" value={id} />
+                <input name="next" type="hidden" value="/enfant/entrainement" />
+                <Submit block label={t('practice.done.next')} variant="accent" />
+              </form>
+              <form action={endSessionAction}>
+                <input name="session_id" type="hidden" value={id} />
+                <input name="next" type="hidden" value="/enfant" />
+                <Submit block label={t('practice.done.home')} tall={false} />
+              </form>
+            </>
           )}
-
-          <Link className="ol-button ol-button--block" href="/enfant">
-            {t('practice.done.home')}
-          </Link>
         </div>
       </ChildShell>
     );
@@ -358,6 +378,7 @@ export default async function SessionPage({
           <form action={answerAction}>
             <input name="session_id" type="hidden" value={id} />
             <input name="exercise_id" type="hidden" value={current.id} />
+            <AnswerTimer question={`${id}/${current.id}/${view.current?.tries ?? 0}`} />
 
             {stillTrying ? (
               <p aria-live="polite" className="ol-alert ol-alert--error">

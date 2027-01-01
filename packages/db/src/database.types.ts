@@ -960,6 +960,9 @@ isOneToOne: false
 "is_staff":
 { Args: { "p_roles": (Database["public"]['Enums']["staff_role"])[] }; Returns: boolean
                            },
+"last_placement":
+{ Args: { "p_child_id": string }; Returns: Json
+                           },
 "maintenance_jobs":
 { Args: Record<PropertyKey, never>; Returns: {
               "active": boolean,"jobname": string,"schedule": string

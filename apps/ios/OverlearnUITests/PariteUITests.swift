@@ -112,6 +112,11 @@ final class PariteUITests: XCTestCase {
         openParentArea(app)
         tap(app, "lien-progression-\(noe)")
         waitFor(app, "progression-vide")
+        for _ in 0..<2 { app.swipeUp() }
+        let placement = waitFor(app, "positionnement")
+        XCTAssertTrue(
+            placement.label.contains("Test passé le 15 janvier 2027"),
+            "positionnement affiché : \(placement.label)")
         capture(app, "progression-vide")
     }
 

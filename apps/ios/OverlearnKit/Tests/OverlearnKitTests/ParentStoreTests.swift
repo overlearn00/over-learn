@@ -138,7 +138,7 @@ private final class FakeParentGateway: ParentGateway, @unchecked Sendable {
         return badgesEarnedValue
     }
     var reviewValue: [ReviewItem] = []
-    var suggestedLevelValue: String?
+    var placementValue: FinishedPlacement?
     var notificationsValue: [ParentNotification] = []
     var inAppValue = true
 
@@ -152,9 +152,9 @@ private final class FakeParentGateway: ParentGateway, @unchecked Sendable {
         try check()
         return reviewValue
     }
-    func suggestedLevel(childId: String) async throws -> String? {
+    func lastPlacement(childId: String) async throws -> FinishedPlacement? {
         try check()
-        return suggestedLevelValue
+        return placementValue
     }
     func notifications() async throws -> [ParentNotification] {
         try check()
@@ -1107,12 +1107,26 @@ struct ParentStoreTests {
         gateway.reviewValue = [
             ReviewItem(exerciseId: "e-1", subjectCode: "francais", prompt: "Accordez.")
         ]
-        gateway.suggestedLevelValue = "cm2"
+        gateway.placementValue = FinishedPlacement(suggestedLevelCode: "cm2", endedAt: nil)
         await store.loadProgress(childId: "enfant-1")
         #expect(store.progress?.childId == "enfant-1")
         #expect(store.progress?.toReview.count == 1)
-        #expect(store.progress?.suggestedLevelCode == "cm2")
+        #expect(store.progress?.placement?.suggestedLevelCode == "cm2")
         #expect(store.progress?.metrics.bySubject["francais"]?.solved == 7)
+    }
+
+    @Test("un test passé sans niveau conseillé n'est pas « aucun test »")
+    func finishedPlacementWithoutLevel() async {
+        let (store, gateway, _) = makeStore()
+        await store.loadProgress(childId: "enfant-1")
+        #expect(store.progress != nil)
+        #expect(store.progress?.placement == nil)
+
+        let day = Date(timeIntervalSince1970: 1_800_000_000)
+        gateway.placementValue = FinishedPlacement(suggestedLevelCode: nil, endedAt: day)
+        await store.loadProgress(childId: "enfant-1")
+        #expect(store.progress?.placement?.endedAt == day)
+        #expect(store.progress?.placement?.suggestedLevelCode == nil)
     }
 
     @Test("changer d'enfant ne laisse pas à l'écran les chiffres du précédent")

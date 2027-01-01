@@ -1014,6 +1014,7 @@
   "placement.intro": "Quelques questions pour trouver le niveau qui te va. Ce n'est pas une note : personne n'est jugé.",
   "placement.none": "Aucun test de positionnement pour l'instant.",
   "placement.suggestion": "Niveau suggéré : {level}",
+  "placement.taken": "Test passé le {date}",
   "placement.title": "Me situer",
   "practice.again": "Recommencer",
   "practice.answer": "Valider ma réponse",

@@ -47,8 +47,8 @@ surtout sur un lot à la fois. Celui-ci cherche ce qui passe entre les lots.
 | #   | Lot                     | Contenu                                                                                             | Où il se joue                              | État     |
 | --- | ----------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------ | -------- |
 | 1   | Sécurité et RGPD        | RLS, privilèges, fonctions `SECURITY DEFINER`, rôles, code parental, secrets, stockage, suppression | Base locale, lecture du code des 3 clients | Terminé  |
-| 2   | Moteur SQL              | Séries, badges, positionnement, droits d'accès, dates et fuseaux                                    | Base locale, comptes de test               | À faire  |
-| 3   | Paiement                | Stripe, webhook, résiliation, expiration, essai gratuit                                             | Base locale, Stripe en mode test           | En cours |
+| 2   | Moteur SQL              | Séries, badges, positionnement, droits d'accès, dates et fuseaux                                    | Base locale, comptes de test               | En cours |
+| 3   | Paiement                | Stripe, webhook, résiliation, expiration, essai gratuit                                             | Base locale, Stripe en mode test           | Terminé  |
 | 4   | Web                     | Parcours complets, erreurs, lenteur, réseau coupé                                                   | Navigateur, base locale                    | À faire  |
 | 5   | iOS                     | Parcours, parité, réseau coupé                                                                      | Simulateur, sur un Mac                     | À faire  |
 | 6   | Android                 | Parcours, parité, réseau coupé                                                                      | Émulateur de GitHub (ADR 0094)             | À faire  |
@@ -56,8 +56,9 @@ surtout sur un lot à la fois. Celui-ci cherche ce qui passe entre les lots.
 | 8   | Contenu et textes       | Exercices et explications, traductions, textes légaux                                               | Base locale                                | À faire  |
 | 9   | CI et exploitation      | Barrières, dépendances, sauvegardes, déploiement                                                    | Lecture, exécutions passées                | À faire  |
 
-Lot 1 : corrections en ligne (PR 150, 151 et 152). Lot 3 : audit rendu, corrections en
-cours (ADR 0098 et 0099).
+Lot 1 : corrections en ligne (PR 150, 151 et 152). Lot 3 : corrections en ligne (PR 153 et
+154, ADR 0098 et 0099). Lot 2 : audit rendu, corrections en cours, en deux PR (les écrans,
+puis la base).
 
 Ce que seul Ibrahima peut éprouver, sur de vrais téléphones : choix d'une photo,
 import et export, et les gestes d'administration qui passent par le site.

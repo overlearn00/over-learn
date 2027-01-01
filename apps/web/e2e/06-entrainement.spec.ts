@@ -64,7 +64,7 @@ test("l'explication attend que la question soit réglée", async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Pourquoi' })).toBeVisible();
 
   // Dernière question : le bouton de sortie dit « Terminer », pas « suivante ».
-  await page.getByRole('link', { name: 'Terminer' }).click();
+  await page.getByRole('button', { name: 'Terminer' }).click();
 
   await expect(page.getByRole('heading', { name: 'Série terminée' })).toBeVisible();
 

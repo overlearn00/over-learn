@@ -1016,8 +1016,11 @@
             ]
         }
 
-        func suggestedLevel(childId: String) async throws -> String? {
-            childId.hasPrefix("1") ? "cm2" : nil
+        /// Lina a un niveau conseillé ; Noé a passé le test, sans niveau.
+        func lastPlacement(childId: String) async throws -> FinishedPlacement? {
+            FinishedPlacement(
+                suggestedLevelCode: childId.hasPrefix("1") ? "cm2" : nil,
+                endedAt: Date(timeIntervalSince1970: 1_800_000_000))
         }
 
         private var messagesLus = false
