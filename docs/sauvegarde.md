@@ -129,11 +129,14 @@ bougé.
 mot de passe et aucun ne doit le connaître.
 
 ```bash
-security add-generic-password -s over-learn-db -a postgres -T /usr/bin/security -U -W
+security add-generic-password -s over-learn-db -a postgres -T /usr/bin/security -U -w
 ```
 
-- `-W` demande le mot de passe par une invite : il ne passe donc ni par la ligne
-  de commande, ni par l'historique du shell.
+- `-w` **placé en dernier et sans valeur** demande le mot de passe par une
+  invite : il ne passe donc ni par la ligne de commande, ni par l'historique du
+  shell. L'ordre compte — `security` ne pose la question que si `-w` termine la
+  commande. Avec une valeur (`-w motdepasse`), le mot de passe partirait dans
+  l'historique du shell, ce qui est exactement ce qu'on évite ici.
 - `-U` met à jour l'entrée si elle existe déjà (après une rotation du mot de
   passe de la base, par exemple).
 - `-T /usr/bin/security` **autorise l'outil `security` à lire cette entrée sans

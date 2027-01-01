@@ -299,7 +299,7 @@ if ! mot_de_passe="$(security find-generic-password \
     "Attendu : service « $service_trousseau », compte « $compte_trousseau »." \
     'À poser UNE FOIS, par Ibrahima lui-même, avec cette commande — elle demande' \
     "le mot de passe sans le laisser dans l'historique du shell :" \
-    "  security add-generic-password -s '$service_trousseau' -a '$compte_trousseau' -T /usr/bin/security -U -W" \
+    "  security add-generic-password -s '$service_trousseau' -a '$compte_trousseau' -T /usr/bin/security -U -w" \
     'docs/sauvegarde.md § Étape 1 dit ce que « -T /usr/bin/security » autorise au juste.' \
     'Aucun agent ne connaît ce mot de passe, et aucun ne doit le connaître.'
 fi
