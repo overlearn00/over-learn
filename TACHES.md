@@ -20,6 +20,7 @@ est public.
       trois PR. La première (ADR 0095) porte la preuve d'adulte sur le site, la
       déconnexion sans réseau dans les applications, les en-têtes et les actions
       de CI épinglées. La deuxième (ADR 0096) porte les règles tenues par la base.
+      La troisième (ADR 0097) porte la lecture des familles par l'équipe.
 - [ ] Point d'arrêt avec Ibrahima, puis lots 2 à 9.
 
 ### 2026-12-26 — l'administration native, avant Google Play
@@ -1316,7 +1317,8 @@ dans ce sens-là fait refaire, ou fait renoncer à ce qu'on a déjà.
       **Notes passées de 94-96 à 100/100** sur les quatre écrans du plan.
       **Non livré** : rien du périmètre de la phase G.
       **Le plan design v2 est terminé** : les sept phases A à G sont en ligne.
-- [ ] **À trancher par Ibrahima — les lectures de familles par l'équipe**
+- [x] **Les lectures de familles par l'équipe** — option A, ADR 0097,
+      demandé par Ibrahima le 2026-12-31 (audit complet)
       (`docs/decision-lectures-familles.md`, point 6 de l'audit de la PR 18,
       inscrit à la phase F par le brief). **Rien n'a été changé** : la décision
       touche la RLS de `parents`, `children` et `consents`, qui portent des
@@ -3110,8 +3112,8 @@ avec les composants partagés, sur une page de chantier fermée par défaut.
   d'avancement : aujourd'hui une ressource terminée affiche « Terminé », mais
   rien ne dit quand.
 - **Phase F — les lectures de familles par l'équipe passent-elles seulement
-  par des fonctions journalisées ?** (audit de la PR 18, point 6 — à ne pas
-  démarrer sans l'accord d'Ibrahima). `parents`, `children` et `consents`
+  par des fonctions journalisées ?** Fait : option A, ADR 0097 (audit de la
+  PR 18, point 6). `parents`, `children` et `consents`
   portent des politiques RLS de lecture pour `admin` et `support`. Elles
   contournent le chemin audité `find_family`, qui inscrit chaque consultation
   au journal et ne rend jamais le travail d'un enfant : un membre d'équipe peut
