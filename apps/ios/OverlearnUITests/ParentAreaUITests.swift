@@ -413,11 +413,15 @@ final class ParentAreaUITests: XCTestCase {
         let app = launch()
         openSettings(app)
 
-        // L'avertissement est là, et il dit ce qui sera effacé.
+        // L'avertissement est là, EN ENTIER : ce qui est effacé, ce que devient
+        // l'abonnement, et que c'est définitif.
         XCTAssertTrue(scrollTo(app, element(app, "avertissement-suppression-compte")))
         XCTAssertEqual(
             element(app, "avertissement-suppression-compte").label,
-            "Tout est effacé\(fine): le compte, les profils de vos enfants et leur progression. C'est définitif."
+            "Tout est effacé\(fine): le compte, les profils de vos enfants et leur progression. "
+                + "Si vous avez un abonnement, sa résiliation est demandée, mais elle peut prendre du temps. "
+                + "Pour éviter un prélèvement entre-temps, résiliez-le d'abord sur le site. "
+                + "C'est définitif."
         )
 
         /*
