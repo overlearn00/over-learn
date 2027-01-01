@@ -466,3 +466,9 @@ export async function getActiveChild(
 export function childEntryPath(back: string): string {
   return `/enfant/entrer?next=${encodeURIComponent(back)}`;
 }
+
+/** L'accès est-il fermé ? La base tranche ; sans réponse d'elle, on ne l'affirme pas. */
+export async function accessIsClosed(client: SupabaseClient): Promise<boolean> {
+  const { data } = await client.rpc('access_state');
+  return (data as { has_access?: boolean } | null)?.has_access === false;
+}

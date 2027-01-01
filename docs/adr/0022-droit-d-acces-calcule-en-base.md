@@ -2,6 +2,9 @@
 
 **Date :** 2026-11-07 · **Statut :** accepté · **Phase :** 2c
 
+> La règle elle-même est précisée par l'ADR 0099 : ce qui ouvre, ce qui ferme, et la fin du
+> réglage `subscription_expiry_behavior`.
+
 ## Contexte
 
 À partir de la phase 2c, le contenu est payant. Il faut donc répondre, à chaque

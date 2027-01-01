@@ -24,13 +24,16 @@ est public.
 - [ ] **Lot 3 — paiement** : en cours, en deux PR.
   - [x] Abonnement, résiliation, suppression du compte (ADR 0098), branche
         `audit/pr-d-abonnement`.
-  - [ ] Droit d'accès en base, PR suivante.
+  - [x] Droit d'accès en base : période payée, délai de sept jours, lecture
+        fermée à l'expiration, remboursement total (ADR 0099), branche
+        `audit/pr-e-droit-acces`.
   - [ ] À activer avec l'accord d'Ibrahima : la tâche planifiée qui appelle
         `/api/stripe/rattrapage` (avec `CRON_SECRET`), les événements
-        `customer.subscription.paused` et `resumed` sur l'adresse du webhook, et
+        `customer.subscription.paused` et `resumed`, `invoice.paid`,
+        `invoice.payment_failed` et `charge.refunded` sur l'adresse du webhook, et
         le portail client de Stripe pour la carte et les factures.
   - [ ] À essayer avec le vrai Stripe en mode test : payer, résilier, reprendre,
-        ouvrir le portail, supprimer le compte.
+        ouvrir le portail, supprimer le compte, refuser une carte, rembourser.
 - [ ] Lots 2 et 4 à 9.
 
 ### 2026-12-26 — l'administration native, avant Google Play

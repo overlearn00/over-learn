@@ -50,6 +50,12 @@ export const fakeStripe = {
   subscription: (fields: Record<string, unknown>) =>
     control<FakeSubscription>('subscription', fields),
   change: (id: string, fields: Record<string, unknown>) => control('change', { id, fields }),
+  /** Une nouvelle période, réglée ou non. `start` : en secondes, sinon à la suite. */
+  renew: (id: string, paid: boolean, start?: number) =>
+    control<{ id?: string }>('renew', { id, paid, start }),
+  /** Rend le paiement, tel que Stripe le place dans `charge.refunded`. */
+  refund: (id: string, partial = false) =>
+    control<Record<string, unknown>>('refund', { id, partial }),
   pay: (session: string, status = 'active') =>
     control<{ session: FakeSession; subscription: FakeSubscription }>('pay', { session, status }),
 };

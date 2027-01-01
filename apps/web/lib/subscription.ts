@@ -47,8 +47,78 @@ function isMissing(cause: unknown): boolean {
   return (cause as { code?: string } | null)?.code === 'resource_missing';
 }
 
+interface Payments {
+  /** Fin de la dernière période payée. */
+  paidUntil: number | null;
+  /** Le dernier paiement a été rendu en entier. */
+  refunded: boolean;
+}
+
+/**
+ * CE QUI EST PAYÉ (ADR 0099). L'abonnement ne le dit pas : sa période avance dès que la
+ * facture part, payée ou non. Ce sont les factures payées qui font foi.
+ */
+async function paymentsOf(stripe: Stripe, subscriptionId: string): Promise<Payments> {
+  // Les plus récentes d'abord.
+  const { data: invoices } = await stripe.invoices.list({
+    subscription: subscriptionId,
+    status: 'paid',
+    limit: 12,
+  });
+
+  const ends = invoices.flatMap((invoice) =>
+    invoice.lines.data
+      .filter(({ parent }) => parent?.subscription_item_details?.proration === false)
+      .map(({ period }) => period.end),
+  );
+  // Une facture à zéro n'a rien à rendre.
+  const last = invoices.find(({ amount_paid }) => amount_paid > 0);
+  return {
+    paidUntil: ends.length > 0 ? Math.max(...ends) : null,
+    refunded: last ? await isRefunded(stripe, last.id) : false,
+  };
+}
+
+async function isRefunded(stripe: Stripe, invoice: string): Promise<boolean> {
+  const { data } = await stripe.invoicePayments.list({ invoice, status: 'paid', limit: 10 });
+  const given = await Promise.all(
+    data.map(async ({ payment }) => {
+      const intent = idOf(payment.payment_intent);
+      const charge = intent
+        ? (await stripe.paymentIntents.retrieve(intent, { expand: ['latest_charge'] }))
+            .latest_charge
+        : (payment.charge ?? null);
+      return typeof charge === 'string'
+        ? (await stripe.charges.retrieve(charge)).refunded
+        : charge?.refunded === true;
+    }),
+  );
+  return given.length > 0 && given.every(Boolean);
+}
+
+/** L'abonnement d'une facture. Relue chez Stripe : l'événement porte la version du compte. */
+export async function subscriptionOfInvoice(stripe: Stripe, id: string): Promise<string | null> {
+  const invoice = await stripe.invoices.retrieve(id);
+  return idOf(invoice.parent?.subscription_details?.subscription);
+}
+
+/** L'abonnement que réglait un paiement. Un paiement sans facture n'en a pas. */
+export async function subscriptionOfCharge(
+  stripe: Stripe,
+  charge: Stripe.Charge,
+): Promise<string | null> {
+  const intent = idOf(charge.payment_intent);
+  if (!intent) return null;
+  const { data } = await stripe.invoicePayments.list({
+    payment: { type: 'payment_intent', payment_intent: intent },
+    limit: 1,
+  });
+  const invoice = idOf(data[0]?.invoice);
+  return invoice ? subscriptionOfInvoice(stripe, invoice) : null;
+}
+
 /** Ce que la base retient d'un abonnement. */
-function facts(subscription: Stripe.Subscription): Json {
+function facts(subscription: Stripe.Subscription, { paidUntil, refunded }: Payments): Json {
   const item = subscription.items.data[0];
   const unit = item?.price.unit_amount;
   const periodEnd = item?.current_period_end ?? null;
@@ -67,6 +137,8 @@ function facts(subscription: Stripe.Subscription): Json {
       subscription.cancel_at ?? (subscription.cancel_at_period_end ? periodEnd : null),
     ),
     trial_end: iso(subscription.trial_end),
+    paid_until: iso(paidUntil),
+    refunded,
   };
 }
 
@@ -77,6 +149,7 @@ async function takeTicket(service: Service): Promise<number> {
 }
 
 async function apply(
+  stripe: Stripe,
   service: Service,
   ticket: number,
   subscription: Stripe.Subscription,
@@ -87,7 +160,7 @@ async function apply(
     p_ticket: ticket,
     // Sans compte nommé, la base cherche par le client Stripe.
     p_parent_id: (UUID.test(named) ? named : null) as string,
-    p_subscription: facts(subscription),
+    p_subscription: facts(subscription, await paymentsOf(stripe, subscription.id)),
   });
   if (error) throw error;
   return data as ApplyResult;
@@ -102,7 +175,7 @@ export async function syncSubscription(
 ): Promise<{ result: ApplyResult; subscription: Stripe.Subscription }> {
   const ticket = await takeTicket(service);
   const subscription = await stripe.subscriptions.retrieve(subscriptionId);
-  return { result: await apply(service, ticket, subscription, parentId), subscription };
+  return { result: await apply(stripe, service, ticket, subscription, parentId), subscription };
 }
 
 /** Tous les abonnements d'un client Stripe. Client inconnu de Stripe : aucun. */
@@ -226,7 +299,7 @@ export async function openCheckout(
       claim.contracts,
     )) {
       if (LIVE.has(subscription.status)) {
-        await apply(service, ticket, subscription, parentId);
+        await apply(stripe, service, ticket, subscription, parentId);
         holding = true;
       } else if (subscription.status === 'incomplete') {
         // Un premier paiement jamais abouti. Il ne doit pas pouvoir s'activer à côté du
@@ -340,7 +413,8 @@ export async function refreshContracts(
 ): Promise<{ live: number; ending: number }> {
   const ticket = await takeTicket(service);
   const { contracts } = await ownContracts(stripe, service, parentId);
-  for (const subscription of contracts) await apply(service, ticket, subscription, parentId);
+  for (const subscription of contracts)
+    await apply(stripe, service, ticket, subscription, parentId);
   const live = contracts.filter(({ status }) => LIVE.has(status));
   return { live: live.length, ending: live.filter(isEnding).length };
 }
@@ -365,14 +439,16 @@ export async function cancelContract(
 
   for (const subscription of (await ownContracts(stripe, service, parentId)).contracts) {
     if (!stoppable(subscription.status)) continue;
-    const paid = PAID.has(subscription.status);
+    // Une période remboursée n'est plus une période payée.
+    const paid =
+      PAID.has(subscription.status) && !(await paymentsOf(stripe, subscription.id)).refunded;
     const ticket = await takeTicket(service);
     const after = !paid
       ? await stripe.subscriptions.cancel(subscription.id)
       : isEnding(subscription)
         ? await stripe.subscriptions.retrieve(subscription.id)
         : await stripe.subscriptions.update(subscription.id, { cancel_at_period_end: true });
-    await apply(service, ticket, after, parentId);
+    await apply(stripe, service, ticket, after, parentId);
     if (paid) outcome = 'scheduled';
     else if (outcome === 'none') outcome = 'stopped';
   }
@@ -393,8 +469,36 @@ export async function resumeContract(
     subscriptionId,
     current.cancel_at_period_end ? { cancel_at_period_end: false } : { cancel_at: '' },
   );
-  await apply(service, ticket, after, parentId);
+  await apply(stripe, service, ticket, after, parentId);
   return true;
+}
+
+// ------------------------------------------------------------- rapprochement
+/**
+ * RELIRE CE QU'UN ÉVÉNEMENT PERDU AURAIT LAISSÉ FAUX. La base dit quels contrats, et dans
+ * quel ordre. Un échec ne cache pas les suivants, et il est relu au passage d'après.
+ */
+export async function checkContracts(
+  stripe: Stripe,
+  service: Service,
+  limit = 25,
+): Promise<{ done: number; failed: number }> {
+  const { data, error } = await service.rpc('stripe_subscriptions_to_check', { p_limit: limit });
+  if (error) throw error;
+
+  let failed = 0;
+  for (const id of data) {
+    try {
+      await syncSubscription(stripe, service, id, null);
+    } catch (cause) {
+      failed += 1;
+      console.error('[paiement] contrat à relire', {
+        id,
+        code: (cause as { code?: string } | null)?.code ?? 'unknown',
+      });
+    }
+  }
+  return { done: data.length - failed, failed };
 }
 
 // --------------------------------------------------- comptes effacés : rattrapage
@@ -420,7 +524,7 @@ async function clearCustomer(stripe: Stripe, service: Service, customer: string)
   await closeOpenSessions(stripe, customer);
   const ticket = await takeTicket(service);
   for (const subscription of await subscriptionsOf(stripe, customer)) {
-    if (stoppable(subscription.status)) await apply(service, ticket, subscription, null);
+    if (stoppable(subscription.status)) await apply(stripe, service, ticket, subscription, null);
   }
 }
 

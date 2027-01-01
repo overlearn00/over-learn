@@ -302,7 +302,11 @@ test('scénario 4 — abonnement : souscription, renouvellement, résiliation, e
   // Couper un service déjà payé serait du vol, et c'est écrit dans la base.
   await admin
     .from('subscriptions')
-    .update({ status: 'canceled', cancel_at: renewed.toISOString() })
+    .update({
+      status: 'canceled',
+      cancel_at: renewed.toISOString(),
+      paid_until: renewed.toISOString(),
+    })
     .eq('parent_id', parentId);
 
   await familyPage.goto('/espace-parent/abonnement');

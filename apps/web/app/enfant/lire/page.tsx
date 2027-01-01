@@ -7,6 +7,7 @@ import { getActiveSubjects } from '@/lib/content';
 import { getPage } from '@/lib/i18n';
 import { getChildLibrary, resourceHref, type ResourceType } from '@/lib/resources';
 import {
+  accessIsClosed,
   childEntryPath,
   getActiveChild,
   mustEnterChildMode,
@@ -51,8 +52,7 @@ export default async function CoursesPage({
 
   // Droit d'accès : la base tranche, l'écran se contente d'obéir. Afficher une
   // bibliothèque qu'on ne peut pas ouvrir serait une promesse en l'air.
-  const { data: access } = await client.rpc('access_state');
-  if ((access as { has_access?: boolean } | null)?.has_access === false) {
+  if (await accessIsClosed(client)) {
     return (
       <ChildShell t={t} tab="courses">
         <h1 className="ol-screen-title">{t('courses.title')}</h1>

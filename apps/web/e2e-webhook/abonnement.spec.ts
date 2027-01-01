@@ -5,6 +5,7 @@ import {
   addFirstChild,
   adminClient,
   createPin,
+  enterChildMode,
   parentClient,
   signIn,
   STRONG_PASSWORD,
@@ -567,4 +568,132 @@ test('un abonnement sans compte nommé n’est pas résilié : l’équipe est p
     .select('kind')
     .eq('stripe_reference', orphan.id);
   expect(data).toEqual([{ kind: 'unlinked_subscription' }]);
+});
+
+// =================================================== l'accès suit ce qui est payé
+const daysAgo = (days: number) => Math.floor(Date.now() / 1000) - days * 86_400;
+/** L'essai du compte est fini : seul l'abonnement compte. */
+const endTrial = (parentId: string) =>
+  adminClient()
+    .from('parents')
+    .update({ created_at: new Date(daysAgo(60) * 1000).toISOString() })
+    .eq('id', parentId);
+const hasAccess = async (parent: Family) => {
+  const app = await parentClient(parent.email, STRONG_PASSWORD);
+  const { data } = await app.rpc('access_state');
+  return (data as { has_access: boolean }).has_access;
+};
+
+test('paiement refusé : un délai annoncé, puis la lecture et les exercices se ferment, puis le paiement rouvre', async ({
+  page,
+  request,
+}) => {
+  const { parent, subscription } = await subscriber(page);
+  await endTrial(parent.id);
+
+  await fakeStripe.renew(subscription.id, false, daysAgo(5));
+  await changed(request, subscription.id);
+  await page.goto(PAGE);
+  await expect(page.getByText('Paiement en retard')).toBeVisible();
+  await expect(page.getByText("L'accès reste ouvert jusqu'au")).toBeVisible();
+  expect(await hasAccess(parent)).toBe(true);
+
+  await fakeStripe.renew(subscription.id, false, daysAgo(8));
+  await changed(request, subscription.id);
+  await page.goto(PAGE);
+  await expect(page.getByText("n'est pas passé et l'accès est fermé")).toBeVisible();
+
+  // L'adresse directe d'un texte mène au mur, pas à une page introuvable.
+  const { data: text } = await adminClient()
+    .from('texts')
+    .select('slug')
+    .eq('status', 'published')
+    .limit(1)
+    .single();
+  await enterChildMode(page, 'Awa');
+  await page.goto(`/enfant/lire/texte/${text?.slug}`);
+  await expect(page).toHaveURL(/\/enfant\/lire$/u);
+  await expect(page.getByRole('heading', { name: "L'abonnement a pris fin" })).toBeVisible();
+
+  const invoice = await fakeStripe.renew(subscription.id, true, daysAgo(1));
+  expect(await send(request, 'invoice.paid', { id: invoice.id, object: 'invoice' })).toBe(200);
+  expect(await hasAccess(parent)).toBe(true);
+  await page.goto(`/enfant/lire/texte/${text?.slug}`);
+  await expect(page).toHaveURL(new RegExp(`${text?.slug}$`, 'u'));
+});
+
+test('résilier un contrat impayé ne promet aucun accès', async ({ page, request }) => {
+  const { parent, subscription } = await subscriber(page);
+  await endTrial(parent.id);
+  await fakeStripe.renew(subscription.id, false, daysAgo(2));
+  await changed(request, subscription.id);
+
+  await page.goto(PAGE);
+  await page.locator('summary', { hasText: CANCEL }).click();
+  await expect(page.getByText("votre abonnement s'arrêtera tout de suite")).toBeVisible();
+  await page.getByRole('button', { name: CANCEL }).click();
+  await expect(page.getByText('Votre contrat est résilié. Plus rien')).toBeVisible();
+  await expect(page.getByText("Accès ouvert jusqu'au")).toHaveCount(0);
+  expect(await hasAccess(parent)).toBe(false);
+});
+
+test('remboursé en entier : accès fermé, puis résiliation immédiate et nouvel achat possible', async ({
+  page,
+  request,
+}) => {
+  const { parent, subscription } = await subscriber(page);
+
+  expect(
+    await send(request, 'charge.refunded', await fakeStripe.refund(subscription.id, true)),
+  ).toBe(200);
+  expect(await hasAccess(parent)).toBe(true);
+
+  expect(await send(request, 'charge.refunded', await fakeStripe.refund(subscription.id))).toBe(
+    200,
+  );
+  expect(await hasAccess(parent)).toBe(false);
+  expect(await alertsOn(subscription.id)).toEqual(['refunded_running']);
+
+  await page.goto(PAGE);
+  await expect(page.getByText('Votre dernier paiement a été remboursé')).toBeVisible();
+  await page.locator('summary', { hasText: CANCEL }).click();
+  await page.getByRole('button', { name: CANCEL }).click();
+  await expect(page.getByText('Votre contrat est résilié. Plus rien')).toBeVisible();
+  expect(await statusOf(subscription.id)).toBe('canceled');
+  expect(await alertsOn(subscription.id)).toEqual([]);
+
+  await fakeStripe.pay(await choose(page));
+  const [bought] = await live();
+  await changed(request, bought?.id as string);
+  expect(await hasAccess(parent)).toBe(true);
+});
+
+test('un paiement qui ne règle aucun abonnement est ignoré', async ({ request }) => {
+  const charge = { id: 'ch_seul', object: 'charge', payment_intent: 'pi_inconnu' };
+  expect(await send(request, 'charge.refunded', charge)).toBe(200);
+});
+
+test('un événement perdu est rattrapé par la tâche planifiée', async ({ page, request }) => {
+  const { parent, subscription } = await subscriber(page);
+  await endTrial(parent.id);
+  await fakeStripe.change(subscription.id, { status: 'unpaid' });
+  const unheard = () =>
+    adminClient()
+      .from('stripe_subscriptions')
+      .update({ checked_at: new Date(daysAgo(2) * 1000).toISOString() })
+      .eq('stripe_subscription_id', subscription.id);
+
+  // Lu à l'instant : rien à relire.
+  expect((await rattrapage(request)).status()).toBe(200);
+  expect(await hasAccess(parent)).toBe(true);
+
+  await unheard();
+  await fakeStripe.set({ down: true });
+  expect((await rattrapage(request)).status()).toBe(500);
+  await fakeStripe.set({ down: false });
+
+  const answer = await rattrapage(request);
+  expect(answer.status()).toBe(200);
+  expect(await answer.json()).toMatchObject({ contracts: { done: 1, failed: 0 } });
+  expect(await hasAccess(parent)).toBe(false);
 });
