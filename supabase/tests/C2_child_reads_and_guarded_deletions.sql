@@ -114,6 +114,11 @@ select is(
   'Le profil rendu porte le niveau de l''enfant'
 );
 
+-- La section est finie : la suite se joue avec les seules politiques réelles.
+reset role;
+drop policy c2_lecture_ouverte on public.children;
+set local role authenticated;
+
 -- ===========================================================================
 -- 2. LA PORTE DIRECTE EST FERMÉE
 --
