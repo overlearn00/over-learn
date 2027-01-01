@@ -31,6 +31,13 @@ export const CHILD_LOCK_COOKIE = 'ol_child_lock';
  */
 export const PASSWORD_LINK_COOKIE = 'ol_password_link';
 
+/**
+ * Un lien reçu par courriel vient d'être vérifié, et l'écran `/auth/confirmer`
+ * demande s'il faut ouvrir ce compte ici. Signé, quelques minutes, et envoyé
+ * aux seules adresses sous `/auth`.
+ */
+export const PENDING_LINK_COOKIE = 'ol_pending_link';
+
 /** La langue choisie. Ne décide d'aucun accès, donc non signé. */
 export const LOCALE_COOKIE = 'ol_locale';
 

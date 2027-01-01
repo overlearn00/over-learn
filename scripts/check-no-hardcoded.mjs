@@ -195,6 +195,12 @@ const NOW_ALLOWED_FILES = [
   // est globale, et un compte de test décalé ne doit pas répondre à un exercice
   // que personne ne voit encore. Le jour, lui, vient toujours d'app_now.
   'supabase/migrations/20261110160100_daily_exercise_done_today.sql',
+  // Règles tenues par la base (ADR 0096). Deux usages. L'ENTRÉE EN VIGUEUR d'un
+  // texte légal, puis la PORTE DE PUBLICATION de l'exercice, reprise telle quelle
+  // dans `record_attempt` : les deux sont globales, et un compte de test décalé
+  // ne doit ni figer ni ouvrir quoi que ce soit pour les autres. Le jour et
+  // l'heure d'une réponse viennent toujours d'app_now.
+  'supabase/migrations/20261231120000_rules_held_by_the_database.sql',
 ];
 
 /**

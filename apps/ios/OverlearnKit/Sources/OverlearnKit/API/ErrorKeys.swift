@@ -51,13 +51,16 @@ public enum OverlearnErrorKeys {
               elle ne peut pas le provoquer —, mais la table décrit la base, pas
               ce que l'application ose appeler ;
             - OL070 et OL071 : police ou thème de lecture inconnus
-              (`set_reading_preferences`, écran de la phase I4).
+              (`set_reading_preferences`, écran de la phase I4) ;
+            - OL073 : un prénom ou un nom affiché trop long (ADR 0096) ;
+            - OL074 et OL075 : la clé d'une ligne ne change pas, et le mot qui
+              confirme la suppression du compte doit pouvoir se recopier.
 
           La barrière des clés (`scripts/check-ios-keys.mjs`) lit CE jeu et
           exige `error.<code>` dans le repli : ajouter un code sans sa phrase
-          fait échouer la construction. Les cinq phrases sont déjà là.
+          fait échouer la construction. Les phrases sont déjà là.
         */
-        "OL067", "OL068", "OL069", "OL070", "OL071",
+        "OL067", "OL068", "OL069", "OL070", "OL071", "OL073", "OL074", "OL075",
     ]
 
     /// Codes GoTrue (authentification) et leur clé de texte.

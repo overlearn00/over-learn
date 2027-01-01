@@ -1,7 +1,8 @@
 import Link from 'next/link';
 import { unenrollFactorAction, verifyFactorAction } from '@/app/admin/securite/actions';
 import { AdminShell } from '@/components/admin-shell';
-import { Card, Field, FormStatus, SelectField, Submit } from '@/components/ui';
+import { SecondFactorForm } from '@/components/second-factor-form';
+import { Card, Field, FormStatus, Submit } from '@/components/ui';
 import { getPage } from '@/lib/i18n';
 import { requireStaffPendingMfa } from '@/lib/staff';
 
@@ -116,41 +117,11 @@ export default async function StaffSecurityPage({
         </Card>
       ) : null}
 
-      {/*
-        Facteur déjà inscrit, session encore en aal1 : il faut le présenter.
-
-        UN SEUL formulaire, même avec deux clés : deux champs portant la même
-        étiquette seraient deux « Code à six chiffres » dans la page, ce qu'un
-        lecteur d'écran annonce de façon indistinguable. Le choix de la clé
-        passe donc par une liste, et seulement quand il y en a plusieurs.
-      */}
+      {/* Facteur déjà inscrit, session encore en aal1 : il faut le présenter. */}
       {!secret && verified.length > 0 && state.aal !== 'aal2' ? (
         <Card>
           <h2>{t('admin.mfa.challenge.title')}</h2>
-          <form action={verifyFactorAction} className="ol-stack ol-stack--tight">
-            {verified.length > 1 ? (
-              <SelectField
-                hint={t('admin.mfa.which.hint')}
-                label={t('admin.mfa.which')}
-                name="factor_id"
-                options={verified.map((factor, index) => ({
-                  value: factor.id,
-                  label: t('admin.mfa.key.nth', { n: String(index + 1) }),
-                }))}
-              />
-            ) : (
-              <input name="factor_id" type="hidden" value={verified[0]?.id ?? ''} />
-            )}
-            <Field
-              autoComplete="one-time-code"
-              autoFocus
-              inputMode="numeric"
-              label={t('admin.mfa.code')}
-              maxLength={6}
-              name="code"
-            />
-            <Submit label={t('admin.mfa.challenge.submit')} variant="primary" />
-          </form>
+          <SecondFactorForm action={verifyFactorAction} factors={verified} t={t} />
         </Card>
       ) : null}
 

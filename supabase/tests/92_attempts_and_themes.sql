@@ -46,22 +46,38 @@ insert into public.exercises (
            "explanation":"Invisible."}}',
    'a', 'draft');
 
+-- Une question par exercice : il en faut plusieurs pour en jouer plusieurs.
+insert into public.exercises (id, type, subject_code, level_code, content, correct_choice_id, status)
+select v.id::uuid, e.type, e.subject_code, e.level_code, e.content, e.correct_choice_id, e.status
+  from public.exercises as e,
+       (values ('00000000-0000-4000-8000-00000002e003'), ('00000000-0000-4000-8000-00000002e004')) as v(id)
+ where e.id = '00000000-0000-4000-8000-00000002e001';
+
 -- ====================================================== thèmes
-set local role anon;
-select set_config('request.jwt.claims', json_build_object('role', 'anon')::text, true);
+set local role authenticated;
+select set_config(
+  'request.jwt.claims',
+  json_build_object('sub', '00000000-0000-4000-8000-00000002a001', 'role', 'authenticated', 'aal', 'aal1')::text,
+  true
+);
 
 select ok(
   (select count(*) from public.themes) >= 8,
-  'Un visiteur lit les thèmes publiés : ils servent à filtrer les textes avant toute inscription'
+  'Un parent connecté lit les thèmes publiés : ils servent à ranger les textes'
 );
 
 set local role postgres;
+select set_config('request.jwt.claims', '', true);
 insert into public.themes (slug, label, status, is_active)
 values ('theme-en-preparation', '{"fr":"En préparation"}', 'draft', true),
        ('theme-retire', '{"fr":"Retiré"}', 'published', false);
 
-set local role anon;
-select set_config('request.jwt.claims', json_build_object('role', 'anon')::text, true);
+set local role authenticated;
+select set_config(
+  'request.jwt.claims',
+  json_build_object('sub', '00000000-0000-4000-8000-00000002a001', 'role', 'authenticated', 'aal', 'aal1')::text,
+  true
+);
 
 select is(
   (select count(*)::int from public.themes where slug = 'theme-en-preparation'),
@@ -141,8 +157,8 @@ select is(
 select is(
   (select (public.record_attempt(
       (select id from public.attempt_sessions where child_id = '00000000-0000-4000-8000-00000002c001' limit 1),
-      '00000000-0000-4000-8000-00000002e001',
-      'b', 1) ->> 'is_correct')::boolean),
+      '00000000-0000-4000-8000-00000002e003',
+      'b') ->> 'is_correct')::boolean),
   false,
   'La mauvaise réponse est reconnue fausse'
 );
@@ -162,8 +178,8 @@ select throws_ok(
 select is(
   (select (public.record_attempt(
       (select id from public.attempt_sessions where child_id = '00000000-0000-4000-8000-00000002c001' limit 1),
-      '00000000-0000-4000-8000-00000002e001',
-      'b', 2) ->> 'attempt_no')::int),
+      '00000000-0000-4000-8000-00000002e004',
+      'b') ->> 'attempt_no')::int),
   1,
   'Une nouvelle question repart au premier essai'
 );
@@ -171,8 +187,8 @@ select is(
 select is(
   (select (public.record_attempt(
       (select id from public.attempt_sessions where child_id = '00000000-0000-4000-8000-00000002c001' limit 1),
-      '00000000-0000-4000-8000-00000002e001',
-      'a', 2) ->> 'tries_left')::int),
+      '00000000-0000-4000-8000-00000002e004',
+      'a') ->> 'tries_left')::int),
   0,
   'Au deuxième essai, il ne reste plus rien'
 );
@@ -180,8 +196,8 @@ select is(
 select throws_ok(
   $$select public.record_attempt(
       (select id from public.attempt_sessions where child_id = '00000000-0000-4000-8000-00000002c001' limit 1),
-      '00000000-0000-4000-8000-00000002e001',
-      'a', 2)$$,
+      '00000000-0000-4000-8000-00000002e004',
+      'a')$$,
   'OL013',
   null,
   'Le troisième essai est refusé avec le réglage par défaut'
@@ -202,8 +218,8 @@ select set_config(
 select is(
   (select (public.record_attempt(
       (select id from public.attempt_sessions where child_id = '00000000-0000-4000-8000-00000002c001' limit 1),
-      '00000000-0000-4000-8000-00000002e001',
-      'a', 2) ->> 'attempt_no')::int),
+      '00000000-0000-4000-8000-00000002e004',
+      'a') ->> 'attempt_no')::int),
   3,
   'Avec le réglage à 3, le troisième essai passe : la limite vient bien de la base'
 );

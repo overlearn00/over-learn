@@ -93,13 +93,11 @@ select is(
 
 -- Dix bonnes réponses sans indice : deux badges de plus.
 do $$
-declare
-  v_session uuid := public.start_attempt_session('00000000-0000-4000-8000-00000002d001', 'practice');
-  i integer;
 begin
   for i in 1..10 loop
     perform public.record_attempt(
-      v_session, '00000000-0000-4000-8000-00000002f001', 'a', i);
+      public.start_attempt_session('00000000-0000-4000-8000-00000002d001', 'practice'),
+      '00000000-0000-4000-8000-00000002f001', 'a');
   end loop;
 end;
 $$;

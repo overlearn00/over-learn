@@ -42,16 +42,26 @@ values
 set local role anon;
 select set_config('request.jwt.claims', json_build_object('role', 'anon')::text, true);
 
-select is(
-  (select count(*)::int from public.exercises where subject_code = 'matiere-test'),
-  1,
-  'Un visiteur anonyme ne voit que les exercices publiés'
+select throws_ok(
+  $$select count(*) from public.exercises where subject_code = 'matiere-test'$$,
+  '42501',
+  null,
+  'Un visiteur sans compte ne lit aucun exercice, même publié (ADR 0096)'
+);
+
+-- --- Parent connecté -------------------------------------------------------
+reset role;
+set local role authenticated;
+select set_config(
+  'request.jwt.claims',
+  json_build_object('sub', '00000000-0000-4000-8000-0000000000f1', 'role', 'authenticated', 'aal', 'aal2')::text,
+  true
 );
 
 select is(
   (select count(*)::int from public.exercises where status <> 'published'),
   0,
-  'Aucun brouillon ni contenu en relecture ne fuit vers un visiteur'
+  'Aucun brouillon ni contenu en relecture ne fuit vers un parent'
 );
 
 -- La publication programmée est une porte temporelle, pas un statut : un
@@ -68,15 +78,6 @@ select is(
     where subject_code = 'matiere-test' and status = 'archived'),
   0,
   'Un contenu archivé n''est plus visible'
-);
-
--- --- Parent connecté -------------------------------------------------------
-reset role;
-set local role authenticated;
-select set_config(
-  'request.jwt.claims',
-  json_build_object('sub', '00000000-0000-4000-8000-0000000000f1', 'role', 'authenticated', 'aal', 'aal2')::text,
-  true
 );
 
 select is(

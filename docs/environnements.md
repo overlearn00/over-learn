@@ -514,6 +514,9 @@ projet. À vérifier après chaque intervention.
    dans le navigateur : sans `token_hash`, il ne peut pas être vérifié. Corps du
    message dans `supabase/templates/recovery.html`.
 
+   Sur un appareil où ce compte n'est pas ouvert, le site montre d'abord son
+   adresse et demande de continuer (ADR 0096).
+
 7. **`simulation_enabled` à faux** — c'est sa valeur de migration, donc rien à
    faire, mais c'est à **vérifier** : ouvert, il donnerait accès au travail des
    enfants des comptes de test et à leur horloge.

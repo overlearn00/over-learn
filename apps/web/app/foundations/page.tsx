@@ -106,9 +106,14 @@ async function probeIsolation(locale: Locale): Promise<Row[]> {
 }
 
 async function probeContent(locale: Locale): Promise<Row[]> {
-  const anon = createAnonClient();
-  const published = await anon.from('exercises').select('id').eq('status', 'published');
-  const drafts = await anon.from('exercises').select('id').eq('status', 'draft');
+  const { parentA } = demoAccounts();
+  if (!parentA.email || !parentA.password) return [];
+
+  // Un parent connecté, et non un visiteur : le contenu ne se lit plus sans
+  // compte (ADR 0096).
+  const { client } = await createSignedInClient(parentA.email, parentA.password);
+  const published = await client.from('exercises').select('id').eq('status', 'published');
+  const drafts = await client.from('exercises').select('id').eq('status', 'draft');
 
   return [
     {

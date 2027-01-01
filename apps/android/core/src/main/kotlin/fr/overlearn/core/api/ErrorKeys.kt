@@ -51,6 +51,10 @@ public object ErrorKeys {
         // Confort de lecture : police et thème sont des listes FERMÉES, donc une
         // valeur hors liste est refusée et non ramenée (ADR 0059).
         "OL070", "OL071",
+        // Un prénom ou un nom affiché trop long (ADR 0096).
+        "OL073",
+        // La clé d'une ligne est figée ; le mot de suppression doit pouvoir se recopier.
+        "OL074", "OL075",
     )
 
     /** Codes GoTrue (authentification) et leur clé de texte. */

@@ -147,9 +147,9 @@ select is(
 -- question a disparu sous ses yeux » : les deux messages ne sont pas les mêmes.
 select is(
   (public.record_attempt(
-     '00000000-0000-4000-8000-0000000c3501',
+     public.start_attempt_session('00000000-0000-4000-8000-0000000c3c01', 'practice'),
      '00000000-0000-4000-8000-0000000c3e02',
-     'a', 1, 0, null, 'answered', true
+     'a', 0, 0, null, 'answered', true
    ) ->> 'auto_skipped')::boolean,
   true,
   'Et le retour dit que c''est la base qui a tranché, pas l''enfant'

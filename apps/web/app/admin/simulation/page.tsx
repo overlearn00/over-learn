@@ -132,7 +132,7 @@ export default async function AdminSimulationPage({
         <p className="ol-prose">{t('admin.simulation.create.intro')}</p>
 
         <form action={createTestFamilyAction} className="ol-stack ol-stack--tight">
-          <Field label={t('admin.simulation.create.name')} name="display_name" />
+          <Field label={t('admin.simulation.create.name')} maxLength={100} name="display_name" />
           {/*
             Les suffixes autorisés viennent du réglage, pas du code : une liste
             recopiée ici divergerait du jour où quelqu'un la change, et c'est

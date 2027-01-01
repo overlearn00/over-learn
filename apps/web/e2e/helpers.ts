@@ -310,10 +310,15 @@ export async function staffSignIn(page: Page, email: string, password: string): 
   // nouveau s'il a perdu le premier.
   await clearMfaFactors(email);
 
+  STAFF_SECRETS.set(email, await enrollSecondFactor(page));
+}
+
+/** Inscrit un second facteur depuis l'écran, et rend la clé qu'il a montrée. */
+export async function enrollSecondFactor(page: Page): Promise<string> {
   await page.goto('/admin/securite?nouveau=1');
   const secret = (await page.locator('p.ol-reading').first().innerText()).trim();
-  STAFF_SECRETS.set(email, secret);
   await submitCode(page, secret, "Confirmer l'inscription");
+  return secret;
 }
 
 /**
@@ -323,7 +328,12 @@ export async function staffSignIn(page: Page, email: string, password: string): 
  * périmé au moment où le serveur le lit. Plutôt qu'un test qui échoue une fois
  * sur trente, on attend le pas suivant.
  */
-async function submitCode(page: Page, secret: string, button: string): Promise<void> {
+export async function submitCode(
+  page: Page,
+  secret: string,
+  button: string,
+  arrival = /\/admin(\?|$)/,
+): Promise<void> {
   const remaining = 30 - (Math.floor(Date.now() / 1000) % 30);
   if (remaining < 3) {
     await new Promise((resolve) => setTimeout(resolve, remaining * 1000 + 500));
@@ -331,7 +341,7 @@ async function submitCode(page: Page, secret: string, button: string): Promise<v
 
   await page.getByLabel('Code à six chiffres').fill(totpCode(secret));
   await page.getByRole('button', { name: button }).click();
-  await page.waitForURL(/\/admin(\?|$)/);
+  await page.waitForURL(arrival);
 }
 
 /**

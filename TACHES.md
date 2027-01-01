@@ -19,7 +19,7 @@ est public.
 - [ ] **Lot 1 — sécurité et RGPD** : audit rendu le 2026-12-31, corrections en
       trois PR. La première (ADR 0095) porte la preuve d'adulte sur le site, la
       déconnexion sans réseau dans les applications, les en-têtes et les actions
-      de CI épinglées.
+      de CI épinglées. La deuxième (ADR 0096) porte les règles tenues par la base.
 - [ ] Point d'arrêt avec Ibrahima, puis lots 2 à 9.
 
 ### 2026-12-26 — l'administration native, avant Google Play
