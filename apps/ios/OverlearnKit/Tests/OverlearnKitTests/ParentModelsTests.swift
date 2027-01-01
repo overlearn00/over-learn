@@ -23,6 +23,17 @@ import Testing
 struct ParentModelsTests {
     private var decoder: JSONDecoder { PostgrestClient.Configuration.jsonDecoder }
 
+    @Test("last_placement() rend null pour un enfant sans test, et ce n'est pas une panne")
+    func lastPlacement() throws {
+        // Le type exact de l'appel (`PostgrestResponse<PlacementRow?>`). S'il ne lisait
+        // pas `null`, toute la page de progression tomberait avec lui.
+        #expect(try decoder.decode(PlacementRow?.self, from: Data("null".utf8)) == nil)
+
+        let json = #"{"result": {}, "ended_at": "2027-01-15T08:00:00+00:00"}"#
+        let row = try decoder.decode(PlacementRow?.self, from: Data(json.utf8))
+        #expect(row?.endedAt == Date(timeIntervalSince1970: 1_800_000_000))
+    }
+
     @Test("account_state() se décode tel que la base le rend")
     func accountState() throws {
         let json = """
