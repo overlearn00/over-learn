@@ -332,17 +332,20 @@ begin
    limit 1;
 
   if v_deleted_at is not null then
-    if v_live or v_status = 'incomplete' then
-      -- Payé une fois le compte effacé : arrêter ne suffit pas, l'argent est à rendre.
-      -- Une minute de marge entre les deux horloges. Jamais deux fois la même alerte.
-      if v_status = 'active'
-         and (p_subscription ->> 'created')::timestamptz >= v_deleted_at - interval '1 minute'
-         and not exists (
-           select 1 from public.stripe_cancellations where stripe_reference = v_id
-         ) then
-        insert into public.billing_alerts (kind, stripe_reference) values ('refund_due', v_id);
-      end if;
+    -- Payé une fois le compte effacé : arrêter ne suffit pas, l'argent est à rendre. C'est
+    -- la date de la FACTURE RÉGLÉE qui le dit, jamais l'état ni l'âge du contrat. Stripe
+    -- compte en secondes entières. Une alerte par facture, même une fois traitée.
+    insert into public.billing_alerts (kind, stripe_reference)
+    select 'refund_due', i.invoice ->> 'id'
+      from jsonb_array_elements(coalesce(p_subscription -> 'paid', '[]'::jsonb)) as i (invoice)
+     where (i.invoice ->> 'at')::timestamptz >= date_trunc('second', v_deleted_at)
+       and not exists (
+         select 1 from public.billing_alerts as a
+          where a.kind = 'refund_due' and a.stripe_reference = i.invoice ->> 'id'
+       )
+    on conflict do nothing;
 
+    if v_live or v_status = 'incomplete' then
       insert into public.stripe_cancellations as d (stripe_reference, deleted_at)
       values (v_id, v_deleted_at)
       on conflict (stripe_reference) do update
@@ -537,6 +540,8 @@ set search_path = ''
 as $fn$
 begin
   delete from public.stripe_cancellations where done_at < now() - interval '90 days';
+  delete from public.billing_alerts
+   where kind = 'refund_due' and resolved_at < now() - interval '90 days';
 
   return query
   update public.stripe_cancellations as c

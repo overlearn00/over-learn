@@ -812,6 +812,7 @@
   "deletion.page.kept.2": "Notre journal interne : si notre équipe a consulté votre dossier, la date et un identifiant technique du compte restent un an, sans nom ni adresse.",
   "deletion.page.kept.3": "Les journaux de sécurité de notre hébergeur, Supabase : ils peuvent garder une trace technique de vos connexions.",
   "deletion.page.kept.4": "Les copies de sauvegarde de la base : si une copie a été faite avant la suppression, vos données y restent jusqu'à son effacement, au bout de quatre semaines environ.",
+  "deletion.page.kept.5": "Les identifiants de paiement donnés par Stripe, si vous aviez un abonnement : nous les gardons 90 jours après la résiliation, pour reconnaître un paiement arrivé en retard, l'arrêter et vous le rendre. Si une somme a dû être remboursée, sa référence reste un an dans notre journal interne.",
   "deletion.page.kept.title": "Ce qui peut rester",
   "deletion.page.link": "Supprimer mon compte",
   "deletion.page.step.1.body": "Utilisez l'adresse électronique et le mot de passe du compte parent. Le bouton ci-dessous vous amène ensuite aux réglages de l'espace parent.",

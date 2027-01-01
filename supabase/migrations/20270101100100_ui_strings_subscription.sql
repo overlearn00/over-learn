@@ -64,6 +64,8 @@ insert into public.ui_strings (key, lang, value, context) values
   ('admin.journal.action.billing_alert_closed', 'en', 'Payment alert closed', 'Action type'),
   ('admin.billing.alert.unlinked_subscription', 'fr', 'Un abonnement n''est rattaché à aucun compte : {reference}', 'Alerte de paiement'),
   ('admin.billing.alert.unlinked_subscription', 'en', 'A subscription is not linked to any account: {reference}', 'Payment alert'),
+  ('deletion.page.kept.5', 'fr', 'Les identifiants de paiement donnés par Stripe, si vous aviez un abonnement : nous les gardons 90 jours après la résiliation, pour reconnaître un paiement arrivé en retard, l''arrêter et vous le rendre. Si une somme a dû être remboursée, sa référence reste un an dans notre journal interne.', 'Page publique de suppression : ce qui peut rester'),
+  ('deletion.page.kept.5', 'en', 'The payment identifiers given by Stripe, if you had a subscription: we keep them for 90 days after the cancellation, to recognise a late payment, stop it and give it back to you. If an amount had to be refunded, its reference stays in our internal log for one year.', 'Public deletion page: what may remain'),
   ('admin.billing.alert.cancellation_pending', 'fr', 'Un compte est supprimé, mais son abonnement n''est pas encore résilié : {reference}', 'Alerte de paiement'),
   ('admin.billing.alert.cancellation_pending', 'en', 'An account is deleted, but its subscription is not cancelled yet: {reference}', 'Payment alert')
 on conflict (key, lang) do nothing;

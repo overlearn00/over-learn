@@ -98,6 +98,7 @@ function makeInvoice(subscription, end) {
     id: id('in'),
     object: 'invoice',
     status: 'paid',
+    status_transitions: { paid_at: now() },
     amount_paid: subscription.items.data[0].price.unit_amount,
     parent: {
       type: 'subscription_details',
@@ -317,6 +318,16 @@ function control(path, body) {
       subscription.status = body.paid ? 'active' : 'past_due';
       return body.paid ? makeInvoice(subscription, item.current_period_end) : {};
     }
+    // Un premier paiement qui aboutit enfin.
+    case '/_test/settle': {
+      const subscription = find(state.subscriptions, body.id, 'subscription');
+      subscription.status = body.status ?? 'active';
+      return makeInvoice(subscription, subscription.items.data[0].current_period_end);
+    }
+    // Les paiements déjà faits datent d'il y a longtemps.
+    case '/_test/age':
+      for (const invoice of state.invoices) invoice.status_transitions.paid_at -= body.seconds;
+      return {};
     // Rendre le dernier paiement, en entier ou en partie.
     case '/_test/refund': {
       const invoice = lastInvoice(body.id);

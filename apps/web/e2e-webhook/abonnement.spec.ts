@@ -40,6 +40,7 @@ test.beforeEach(async () => {
     lookupKey: data?.stripe_lookup_key,
   });
   await adminClient().from('stripe_cancellations').delete().neq('stripe_reference', '');
+  await adminClient().from('billing_alerts').delete().eq('kind', 'refund_due');
 });
 
 interface Family {
@@ -137,6 +138,15 @@ const alertsOn = async (reference: string) =>
       .eq('stripe_reference', reference)
       .is('resolved_at', null)
   ).data?.map((alert) => alert.kind);
+/** Les factures à rembourser. */
+const refundsDue = async () =>
+  (
+    await adminClient()
+      .from('billing_alerts')
+      .select('stripe_reference')
+      .eq('kind', 'refund_due')
+      .is('resolved_at', null)
+  ).data?.map((alert) => alert.stripe_reference);
 const rattrapage = (request: APIRequestContext, secret = CRON_SECRET) =>
   request.get('/api/stripe/rattrapage', { headers: { authorization: `Bearer ${secret}` } });
 
@@ -487,7 +497,7 @@ test('payé après la suppression : arrêté, et signalé à rembourser', async 
   ).toBe(200);
   expect(await statusOf(subscription.id)).toBe('canceled');
   expect(await waiting()).toHaveLength(0);
-  expect(await alertsOn(subscription.id)).toEqual(['refund_due']);
+  expect(await refundsDue()).toHaveLength(1);
 });
 
 test('payé après la suppression, et vu d’abord par la tâche planifiée : même alerte', async ({
@@ -501,15 +511,84 @@ test('payé après la suppression, et vu d’abord par la tâche planifiée : m�
 
   expect((await rattrapage(request)).status()).toBe(200);
   expect(await statusOf(subscription.id)).toBe('canceled');
-  expect(await alertsOn(subscription.id)).toEqual(['refund_due']);
+  expect(await refundsDue()).toHaveLength(1);
 });
 
 test('un abonné qui supprime son compte n’est pas à rembourser', async ({ page, request }) => {
   const { parent, subscription } = await subscriber(page);
+  await fakeStripe.age(3600);
   await adminClient().auth.admin.deleteUser(parent.id);
   expect((await rattrapage(request)).status()).toBe(200);
   expect(await statusOf(subscription.id)).toBe('canceled');
-  expect(await alertsOn(subscription.id)).toEqual([]);
+  expect(await refundsDue()).toEqual([]);
+});
+
+test('renouvelé entre la suppression et l’arrêt : ce prélèvement est à rendre, une seule fois', async ({
+  page,
+  request,
+}) => {
+  const { parent, subscription } = await subscriber(page);
+  await fakeStripe.age(30 * 86_400);
+  await adminClient().auth.admin.deleteUser(parent.id);
+  const invoice = await fakeStripe.renew(subscription.id, true);
+
+  expect((await rattrapage(request)).status()).toBe(200);
+  expect(await statusOf(subscription.id)).toBe('canceled');
+  expect(await refundsDue()).toEqual([invoice.id]);
+
+  // Traitée, puis rejouée par Stripe : elle ne revient pas.
+  await adminClient()
+    .from('billing_alerts')
+    .update({ resolved_at: new Date().toISOString() })
+    .eq('stripe_reference', invoice.id as string);
+  expect(await changed(request, subscription.id)).toBe(200);
+  expect(await refundsDue()).toEqual([]);
+});
+
+for (const [when, seenBefore] of [
+  ['pas encore lu', false],
+  ['déjà lu inachevé', true],
+] as const) {
+  test(`un premier paiement validé après la suppression est à rendre (${when})`, async ({
+    page,
+    request,
+  }) => {
+    const parent = await family(page);
+    const session = await choose(page);
+    const { subscription } = await fakeStripe.pay(session, 'incomplete');
+    await adminClient().auth.admin.deleteUser(parent.id);
+    if (seenBefore) {
+      // L'événement est lu, mais l'arrêt attend encore.
+      const { data } = await adminClient().rpc('stripe_sync_ticket');
+      await adminClient().rpc('apply_stripe_subscription', {
+        p_ticket: data as number,
+        p_parent_id: parent.id,
+        p_subscription: {
+          id: subscription.id,
+          customer: subscription.customer,
+          status: 'incomplete',
+        },
+      });
+    }
+    const invoice = await fakeStripe.settle(subscription.id);
+
+    expect(await changed(request, subscription.id)).toBe(200);
+    expect(await statusOf(subscription.id)).toBe('canceled');
+    expect(await refundsDue()).toEqual([invoice.id]);
+  });
+}
+
+test('un paiement qui aboutit après l’arrêt est à rendre aussi', async ({ page, request }) => {
+  const parent = await family(page);
+  const session = await choose(page);
+  const { subscription } = await fakeStripe.pay(session, 'incomplete');
+  await adminClient().auth.admin.deleteUser(parent.id);
+  expect((await rattrapage(request)).status()).toBe(200);
+  expect(await statusOf(subscription.id)).toBe('canceled');
+
+  const invoice = await fakeStripe.settle(subscription.id, 'canceled');
+  expect(await send(request, 'invoice.paid', { id: invoice.id, object: 'invoice' })).toBe(200);
+  expect(await refundsDue()).toEqual([invoice.id]);
 });
 
 test('un compte que cette base n’a pas effacé n’est jamais résilié : l’équipe est prévenue', async ({

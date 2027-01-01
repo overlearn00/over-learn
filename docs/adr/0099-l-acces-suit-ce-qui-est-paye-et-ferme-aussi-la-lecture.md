@@ -87,8 +87,7 @@ mise à jour n'est nécessaire.
 
 - Les abonnements déjà en base gardent leur fin de période comme fin payée, sauf un paiement
   en retard, dont la période en cours est retirée. La tâche planifiée les relit en premier.
-- L'adresse du webhook doit aussi recevoir `invoice.paid`, `invoice.payment_failed` et
-  `charge.refunded`. Sans eux, la relecture quotidienne corrige, avec un jour de retard.
+- L'adresse du webhook doit aussi recevoir `invoice.payment_failed` et `charge.refunded`. Sans eux, la relecture quotidienne corrige, avec un jour de retard.
 - Les images publiées restent lisibles par leur adresse pour un compte connecté : une
   illustration seule n'est pas une leçon.
 - Un abonnement posé à la main, sans date, reste ouvert sans limite. Stripe en donne toujours

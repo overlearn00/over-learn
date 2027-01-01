@@ -292,23 +292,20 @@ begin
    limit 1;
 
   if v_deleted_at is not null then
-    -- Remboursé : l'alerte se ferme seule.
-    if (p_subscription ->> 'refunded')::boolean then
-      update public.billing_alerts set resolved_at = now()
-       where kind = 'refund_due' and stripe_reference = v_id and resolved_at is null;
-    end if;
+    -- Payé une fois le compte effacé : arrêter ne suffit pas, l'argent est à rendre. C'est
+    -- la date de la FACTURE RÉGLÉE qui le dit, jamais l'état ni l'âge du contrat. Stripe
+    -- compte en secondes entières. Une alerte par facture, même une fois traitée.
+    insert into public.billing_alerts (kind, stripe_reference)
+    select 'refund_due', i.invoice ->> 'id'
+      from jsonb_array_elements(coalesce(p_subscription -> 'paid', '[]'::jsonb)) as i (invoice)
+     where (i.invoice ->> 'at')::timestamptz >= date_trunc('second', v_deleted_at)
+       and not exists (
+         select 1 from public.billing_alerts as a
+          where a.kind = 'refund_due' and a.stripe_reference = i.invoice ->> 'id'
+       )
+    on conflict do nothing;
 
     if v_live or v_status = 'incomplete' then
-      -- Payé une fois le compte effacé : arrêter ne suffit pas, l'argent est à rendre.
-      -- Une minute de marge entre les deux horloges. Jamais deux fois la même alerte.
-      if v_status = 'active'
-         and (p_subscription ->> 'created')::timestamptz >= v_deleted_at - interval '1 minute'
-         and not exists (
-           select 1 from public.stripe_cancellations where stripe_reference = v_id
-         ) then
-        insert into public.billing_alerts (kind, stripe_reference) values ('refund_due', v_id);
-      end if;
-
       insert into public.stripe_cancellations as d (stripe_reference, deleted_at)
       values (v_id, v_deleted_at)
       on conflict (stripe_reference) do update
