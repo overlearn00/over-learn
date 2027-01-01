@@ -11,6 +11,7 @@ import fr.overlearn.app.ui.parent.ProgresDUnEnfant
 import fr.overlearn.app.ui.parent.ProgresDeLEnfantEcran
 import fr.overlearn.app.ui.theme.ThemeOverLearn
 import fr.overlearn.core.enfant.ChiffresDeLEnfant
+import fr.overlearn.core.i18n.NARROW_NBSP
 import fr.overlearn.core.i18n.OverlearnLocale
 import fr.overlearn.core.i18n.Translator
 import fr.overlearn.core.parent.LigneDePositionnement
@@ -74,7 +75,8 @@ class ProgresDeLEnfantEcranTest {
     @Test
     fun le_niveau_suggere_passe_devant_la_date() {
         poser("""{"result":{"suggested_level":"cm2"},"ended_at":"2027-01-14T23:30:00+00:00"}""")
-        lire("Niveau suggéré : CM2")
+        // Le traducteur pose l'espace fine insécable du français devant « : ».
+        lire("Niveau suggéré${NARROW_NBSP}: CM2")
     }
 
     @Test
