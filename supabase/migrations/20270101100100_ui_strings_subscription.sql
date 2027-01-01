@@ -1,0 +1,91 @@
+-- TEXTES DE L'ABONNEMENT (ADR 0098).
+--
+-- Une phrase déjà corrigée depuis l'administration n'est jamais écrasée : les nouvelles
+-- clés s'ajoutent si elles manquent, et une phrase ancienne n'est remplacée que si elle
+-- n'a pas bougé.
+
+insert into public.ui_strings (key, lang, value, context) values
+  ('billing.plan.current', 'fr', 'Votre formule : {plan}', 'Espace parent, abonnement : la formule de l''abonné'),
+  ('billing.plan.current', 'en', 'Your plan: {plan}', 'Parent area, subscription: the subscriber''s plan'),
+  ('billing.next.debit', 'fr', 'Prochain prélèvement : {price}, le {date}.', 'Espace parent, abonnement : montant et date du prochain prélèvement'),
+  ('billing.next.debit', 'en', 'Next payment: {price}, on {date}.', 'Parent area, subscription: amount and date of the next payment'),
+  ('billing.portal.open', 'fr', 'Gérer ma carte et mes factures', 'Bouton vers le portail de Stripe'),
+  ('billing.portal.open', 'en', 'Manage my card and invoices', 'Button to the Stripe portal'),
+  ('billing.portal.unavailable', 'fr', 'Cette page n''est pas disponible pour le moment. Vous pouvez toujours résilier votre contrat ici.', 'Le portail de Stripe n''a pas pu s''ouvrir'),
+  ('billing.portal.unavailable', 'en', 'This page is not available right now. You can still cancel your contract here.', 'The Stripe portal could not open'),
+  ('billing.cancel.contract', 'fr', 'Résilier votre contrat', 'Bouton de résiliation : formulation attendue par la loi, à ne pas raccourcir'),
+  ('billing.cancel.contract', 'en', 'Cancel your contract', 'Cancellation button: wording expected by French law, do not shorten'),
+  ('billing.cancel.effect', 'fr', 'Votre abonnement s''arrêtera le {date}. L''accès reste ouvert jusque-là, puis plus rien n''est prélevé.', 'Ce que fait la résiliation, lu avant de confirmer'),
+  ('billing.cancel.effect', 'en', 'Your subscription will stop on {date}. Access stays open until then, and nothing more is charged.', 'What cancelling does, read before confirming'),
+  ('billing.cancel.effect.now', 'fr', 'Le dernier paiement n''est pas passé : votre abonnement s''arrêtera tout de suite, et plus rien ne sera prélevé.', 'Résiliation d''un abonnement dont le paiement est en retard'),
+  ('billing.cancel.effect.now', 'en', 'The last payment did not go through: your subscription will stop right away, and nothing more will be charged.', 'Cancelling a subscription whose payment is overdue'),
+  ('billing.cancel.done', 'fr', 'Votre contrat est résilié. La date de fin est affichée ci-dessous.', 'Après une résiliation'),
+  ('billing.cancel.done', 'en', 'Your contract is cancelled. The end date is shown below.', 'After a cancellation'),
+  ('billing.cancel.done.now', 'fr', 'Votre contrat est résilié. Plus rien ne sera prélevé.', 'Après une résiliation immédiate'),
+  ('billing.cancel.done.now', 'en', 'Your contract is cancelled. Nothing more will be charged.', 'After an immediate cancellation'),
+  ('billing.cancel.none', 'fr', 'Aucun abonnement en cours à résilier.', 'Résiliation demandée sans contrat'),
+  ('billing.cancel.none', 'en', 'There is no running subscription to cancel.', 'Cancellation requested without a contract'),
+  ('billing.resume', 'fr', 'Garder mon abonnement', 'Bouton : annule une résiliation programmée'),
+  ('billing.resume', 'en', 'Keep my subscription', 'Button: undoes a scheduled cancellation'),
+  ('billing.resume.done', 'fr', 'Votre abonnement continue.', 'Après avoir annulé la résiliation'),
+  ('billing.resume.done', 'en', 'Your subscription continues.', 'After undoing the cancellation'),
+  ('billing.already', 'fr', 'Vous avez déjà un abonnement. Aucun nouveau paiement n''a été ouvert.', 'Achat demandé par un abonné'),
+  ('billing.already', 'en', 'You already have a subscription. No new payment was opened.', 'Purchase requested by a subscriber'),
+  ('billing.checkout.busy', 'fr', 'Un paiement est déjà en train de s''ouvrir. Patientez un instant, puis réessayez.', 'Deux demandes de paiement en même temps'),
+  ('billing.checkout.busy', 'en', 'A payment is already opening. Wait a moment, then try again.', 'Two payment requests at once'),
+  ('billing.pending', 'fr', 'Votre paiement est en cours de confirmation. Cela prend en général moins d''une minute. Inutile de payer à nouveau.', 'Retour de paiement, avant sa confirmation'),
+  ('billing.pending', 'en', 'Your payment is being confirmed. This usually takes less than a minute. There is no need to pay again.', 'Back from payment, before it is confirmed'),
+  ('billing.pending.refresh', 'fr', 'Actualiser', 'Lien : relire l''état du paiement'),
+  ('billing.pending.refresh', 'en', 'Refresh', 'Link: read the payment state again'),
+  ('billing.provider.down', 'fr', 'Le service de paiement ne répond pas pour le moment. Rien n''a été prélevé ni modifié. Réessayez dans quelques minutes.', 'Stripe ne répond pas'),
+  ('billing.provider.down', 'en', 'The payment service is not responding right now. Nothing was charged or changed. Try again in a few minutes.', 'Stripe is not responding'),
+  ('billing.overdue', 'fr', 'Le dernier paiement n''est pas passé. Vérifiez votre carte pour garder l''accès.', 'Paiement en retard'),
+  ('billing.overdue', 'en', 'The last payment did not go through. Check your card to keep access.', 'Payment overdue'),
+
+  ('admin.billing.alerts.title', 'fr', 'Paiements à vérifier', 'Administration, accueil'),
+  ('admin.billing.alerts.title', 'en', 'Payments to check', 'Administration, home'),
+  ('admin.billing.alerts.intro', 'fr', 'Ouvrez Stripe et cherchez la référence indiquée.', 'Administration, accueil, sous « Paiements à vérifier »'),
+  ('admin.billing.alerts.intro', 'en', 'Open Stripe and search for the reference shown.', 'Administration, home, below “Payments to check”'),
+  ('admin.billing.alert.double_subscription', 'fr', 'Une famille a deux abonnements en cours : {reference}', 'Alerte de paiement'),
+  ('admin.billing.alert.double_subscription', 'en', 'A family has two running subscriptions: {reference}', 'Payment alert'),
+  ('admin.billing.alert.unlinked_subscription', 'fr', 'Un abonnement n''est rattaché à aucun compte : {reference}', 'Alerte de paiement'),
+  ('admin.billing.alert.unlinked_subscription', 'en', 'A subscription is not linked to any account: {reference}', 'Payment alert'),
+  ('admin.billing.alert.cancellation_pending', 'fr', 'La résiliation d''un compte supprimé n''aboutit pas : {reference}', 'Alerte de paiement'),
+  ('admin.billing.alert.cancellation_pending', 'en', 'Cancelling a deleted account is not going through: {reference}', 'Payment alert')
+on conflict (key, lang) do nothing;
+
+update public.ui_strings as u
+   set value = v.new_value
+  from (values
+    ('billing.cancel.note', 'fr',
+     'La résiliation se fait depuis le portail Stripe. L''accès reste ouvert jusqu''à la fin de la période déjà payée.',
+     'Vous pouvez résilier à tout moment, depuis cet écran. L''accès reste ouvert jusqu''à la fin de la période déjà payée.'),
+    ('billing.cancel.note', 'en',
+     'Cancellation happens in the Stripe portal. Access stays open until the end of the period already paid for.',
+     'You can cancel at any time, from this screen. Access stays open until the end of the period already paid for.'),
+    ('billing.ios.readOnly', 'fr',
+     'L''abonnement se gère depuis le site, sur un ordinateur ou le navigateur du téléphone. Cet écran montre où en est le vôtre.',
+     'L''abonnement se gère et se résilie depuis le site, dans l''espace parent, sur un ordinateur ou le navigateur du téléphone. Cet écran montre où en est le vôtre.'),
+    ('billing.ios.readOnly', 'en',
+     'Subscriptions are managed from the website, on a computer or in the phone''s browser. This screen shows where yours stands.',
+     'Subscriptions are managed and cancelled from the website, in the parent area, on a computer or in the phone''s browser. This screen shows where yours stands.'),
+    ('settings.delete.warning', 'fr',
+     'Tout est effacé : le compte, les profils de vos enfants et leur progression. C''est définitif.',
+     'Tout est effacé : le compte, les profils de vos enfants et leur progression. Si vous avez un abonnement, il est résilié et plus rien n''est prélevé. C''est définitif.'),
+    ('settings.delete.warning', 'en',
+     'Everything is erased: the account, your children''s profiles and their progress. This is final.',
+     'Everything is erased: the account, your children''s profiles and their progress. If you have a subscription, it is cancelled and nothing more is charged. This is final.'),
+    ('deletion.page.billing.body', 'fr',
+     'Vous payez un abonnement ? Résiliez-le d''abord : supprimer le compte ne l''arrête pas. Stripe, qui encaisse les paiements, garde ses propres factures.',
+     'Vous payez un abonnement ? Supprimer le compte le résilie : plus rien n''est prélevé, et l''accès s''arrête aussitôt. Stripe, qui encaisse les paiements, garde ses propres factures.'),
+    ('deletion.page.billing.body', 'en',
+     'Do you pay for a subscription? Cancel it first: deleting the account does not stop it. Stripe, which collects the payments, keeps its own invoices.',
+     'Do you pay for a subscription? Deleting the account cancels it: nothing more is charged, and access stops right away. Stripe, which collects the payments, keeps its own invoices.'),
+    ('admin.plans.field.trial.hint', 'fr',
+     'Entre 0 et 90. L''essai gratuit du produit est un autre réglage : celui-ci ne s''applique qu''à l''abonnement payant.',
+     'N''est plus appliqué : le seul essai gratuit est celui du compte, dans les réglages. Laissez 0.'),
+    ('admin.plans.field.trial.hint', 'en',
+     'Between 0 and 90. The product''s free trial is another setting: this one only applies to the paid subscription.',
+     'No longer applied: the only free trial is the account''s, in the settings. Leave 0.')
+  ) as v (key, lang, old_value, new_value)
+ where u.key = v.key and u.lang = v.lang and u.value = v.old_value;
