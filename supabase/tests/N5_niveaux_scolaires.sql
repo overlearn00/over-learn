@@ -268,8 +268,8 @@ select is(
   'Et le compte est juste : une enfant en Première'
 );
 
--- LE POINT DE CETTE FONCTION, en une ligne : `children_select_staff` n'ouvre
--- la lecture des profils qu'à `admin` et `support`. Un éditeur ne lit donc
+-- LE POINT DE CETTE FONCTION, en une ligne : l'équipe ne lit aucun
+-- profil d'une autre famille (ADR 0097). Un éditeur ne lit donc
 -- AUCUN enfant — et c'est pour cela que le compte ne peut pas être fait en
 -- `security invoker` : il aurait rendu zéro partout, et on aurait fermé un
 -- niveau en croyant qu'il ne portait personne.

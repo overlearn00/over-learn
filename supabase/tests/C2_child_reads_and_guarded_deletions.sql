@@ -48,9 +48,7 @@ insert into auth.users (
 -- est celui de la langue DU COMPTE.
 update public.parents set locale = 'en' where id = '00000000-0000-4000-8000-00000000f002';
 
--- Le compte à la fois famille et équipe. `support` comme `admin` lit tous les
--- enfants par `children_select_staff` : c'est exactement la situation de
--- l'audit de la PR 18 (point 3).
+-- Le compte à la fois famille et équipe (audit de la PR 18, point 3).
 insert into public.staff_members (user_id, role) values
   ('00000000-0000-4000-8000-00000000f003', 'support'),
   ('00000000-0000-4000-8000-00000000f005', 'admin');
@@ -65,6 +63,10 @@ insert into public.children (id, parent_id, first_name, level_code) values
 -- ===========================================================================
 -- 1. LA LECTURE : UN COMPTE FAMILLE ET ÉQUIPE NE VOIT QUE SES ENFANTS
 -- ===========================================================================
+-- La RLS ne rend plus à l'équipe que sa famille (ADR 0097). On l'ouvre le temps de
+-- cette section, pour éprouver le filtre des deux fonctions tout seul.
+create policy c2_lecture_ouverte on public.children for select to authenticated using (true);
+
 set local role authenticated;
 select set_config(
   'request.jwt.claims',
@@ -76,11 +78,10 @@ select set_config(
   true
 );
 
--- Le préalable, sans lequel le test suivant ne prouverait rien : la RLS laisse
--- bien ce compte lire les enfants des autres familles.
+-- Le préalable, sans lequel le test suivant ne prouverait rien.
 select ok(
   (select count(*) from public.children) > 1,
-  'Préalable : la RLS d''équipe laisse ce compte lire tous les enfants du produit'
+  'Préalable : la RLS, ouverte ici, laisse ce compte lire tous les enfants'
 );
 
 select is(
@@ -172,8 +173,8 @@ select is(
   'Un code faux refuse la suppression, par un statut'
 );
 
--- `reset role` pour lire le compteur : `parent_pin_attempts` n'est lisible que
--- par un administrateur (`parent_pin_attempts_admin_read`), et sous le rôle
+-- `reset role` pour lire le compteur : `parent_pin_attempts` n'est lisible par
+-- aucun client (ADR 0097), et sous le rôle
 -- `authenticated` la lecture rendrait zéro ligne — un test qui passerait sans
 -- rien prouver. Les claims, elles, survivent au changement de rôle.
 reset role;
