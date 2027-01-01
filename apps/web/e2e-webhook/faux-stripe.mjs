@@ -29,6 +29,8 @@ function reset() {
     customers: new Map(),
     sessions: new Map(),
     subscriptions: new Map(),
+    /** Les factures PAYÉES, de la plus récente à la plus ancienne. */
+    invoices: [],
     /** Abonnement -> durée : sa prochaine lecture est prise maintenant, rendue plus tard. */
     slow: new Map(),
     /** Chaque écriture reçue, dans l'ordre. */
@@ -81,7 +83,43 @@ function makeSubscription(fields) {
     },
   };
   state.subscriptions.set(subscription.id, subscription);
+  // Actif : la période en cours est payée. En retard : seulement la précédente.
+  const item = subscription.items.data[0];
+  if (subscription.status === 'active') makeInvoice(subscription, item.current_period_end);
+  if (['past_due', 'unpaid'].includes(subscription.status)) makeInvoice(subscription, created);
   return subscription;
+}
+
+const lastInvoice = (subscription) =>
+  state.invoices.find((one) => one.parent.subscription_details.subscription === subscription);
+
+function makeInvoice(subscription, end) {
+  const invoice = {
+    id: id('in'),
+    object: 'invoice',
+    status: 'paid',
+    status_transitions: { paid_at: now() },
+    amount_paid: subscription.items.data[0].price.unit_amount,
+    parent: {
+      type: 'subscription_details',
+      subscription_details: { subscription: subscription.id },
+    },
+    lines: list([
+      {
+        object: 'line_item',
+        parent: {
+          type: 'subscription_item_details',
+          subscription_item_details: { proration: false, subscription: subscription.id },
+        },
+        period: { start: end - 30 * DAY, end },
+      },
+    ]),
+    intent: id('pi'),
+    charge: { id: id('ch'), object: 'charge', refunded: false },
+  };
+  invoice.charge.payment_intent = invoice.intent;
+  state.invoices.unshift(invoice);
+  return invoice;
 }
 
 class StripeError extends Error {
@@ -112,7 +150,7 @@ function parseForm(text) {
 
 async function stripe(method, path, query, body) {
   const [, resource, key, verb] =
-    /^\/v1\/(.+?)(?:\/((?:cus|cs|sub)_[^/]+))?(?:\/(\w+))?$/.exec(path) ?? [];
+    /^\/v1\/(.+?)(?:\/((?:cus|cs|sub|in|pi)_[^/]+))?(?:\/(\w+))?$/.exec(path) ?? [];
 
   if (resource === 'prices') {
     return list(query.get('lookup_keys[0]') === state.price.lookupKey ? [price()] : []);
@@ -198,6 +236,40 @@ async function stripe(method, path, query, body) {
     return subscription;
   }
 
+  if (resource === 'invoices') {
+    if (key) {
+      const invoice = state.invoices.find((one) => one.id === key);
+      if (!invoice) throw missing('invoice');
+      return invoice;
+    }
+    return list(
+      state.invoices.filter(
+        (one) => one.parent.subscription_details.subscription === query.get('subscription'),
+      ),
+    );
+  }
+
+  if (resource === 'invoice_payments') {
+    const asked = query.get('invoice') ?? query.get('payment[payment_intent]');
+    return list(
+      state.invoices
+        .filter((one) => one.id === asked || one.intent === asked)
+        .map((one) => ({
+          id: id('inpay'),
+          object: 'invoice_payment',
+          status: 'paid',
+          invoice: one.id,
+          payment: { type: 'payment_intent', payment_intent: one.intent },
+        })),
+    );
+  }
+
+  if (resource === 'payment_intents') {
+    const invoice = state.invoices.find((one) => one.intent === key);
+    if (!invoice) throw missing('payment_intent');
+    return { id: key, object: 'payment_intent', latest_charge: invoice.charge };
+  }
+
   if (path === '/v1/billing_portal/sessions') {
     if (!state.portal) throw new StripeError(400, null, 'No configuration provided');
     return {
@@ -234,6 +306,34 @@ function control(path, body) {
       return makeSubscription(body);
     case '/_test/change':
       return Object.assign(find(state.subscriptions, body.id, 'subscription'), body.fields);
+    // Une nouvelle période : la facture part. `paid` : elle est réglée.
+    case '/_test/renew': {
+      const subscription = find(state.subscriptions, body.id, 'subscription');
+      const item = subscription.items.data[0];
+      item.current_period_start = body.start ?? item.current_period_end;
+      // La période d'avant s'arrête là, et elle était réglée.
+      const last = lastInvoice(body.id);
+      if (last) last.lines.data[0].period.end = item.current_period_start;
+      item.current_period_end = item.current_period_start + 30 * DAY;
+      subscription.status = body.paid ? 'active' : 'past_due';
+      return body.paid ? makeInvoice(subscription, item.current_period_end) : {};
+    }
+    // Un premier paiement qui aboutit enfin.
+    case '/_test/settle': {
+      const subscription = find(state.subscriptions, body.id, 'subscription');
+      subscription.status = body.status ?? 'active';
+      return makeInvoice(subscription, subscription.items.data[0].current_period_end);
+    }
+    // Les paiements déjà faits datent d'il y a longtemps.
+    case '/_test/age':
+      for (const invoice of state.invoices) invoice.status_transitions.paid_at -= body.seconds;
+      return {};
+    // Rendre le dernier paiement, en entier ou en partie.
+    case '/_test/refund': {
+      const invoice = lastInvoice(body.id);
+      invoice.charge.refunded = !body.partial;
+      return invoice.charge;
+    }
     case '/_test/pay': {
       const session = find(state.sessions, body.session, 'checkout.session');
       if (session.status !== 'open') throw new StripeError(400, null, `Session ${session.status}`);

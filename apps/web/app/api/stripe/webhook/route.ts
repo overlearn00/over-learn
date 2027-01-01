@@ -3,7 +3,11 @@ import { createServiceClient, type SupabaseClient } from '@over-learn/db';
 import type Stripe from 'stripe';
 import { stripeWebhookSecret } from '@/lib/env';
 import { getStripe } from '@/lib/stripe';
-import { settleCancellationsQuietly, syncSubscription } from '@/lib/subscription';
+import {
+  settleCancellationsQuietly,
+  subscriptionOfInvoice,
+  syncSubscription,
+} from '@/lib/subscription';
 
 /**
  * LE WEBHOOK STRIPE.
@@ -38,10 +42,21 @@ const HANDLED: Stripe.Event.Type[] = [
   'customer.subscription.deleted',
   'customer.subscription.paused',
   'customer.subscription.resumed',
+  // Un paiement peut aboutir sans que l'abonnement change, même après son arrêt.
+  'invoice.paid',
 ];
 
 /** L'abonnement dont parle l'événement, et le compte que nomme une session. */
-function subjectOf(event: Stripe.Event): { subscription: string | null; parent: string | null } {
+async function subjectOf(
+  stripe: Stripe,
+  event: Stripe.Event,
+): Promise<{ subscription: string | null; parent: string | null }> {
+  if (event.type === 'invoice.paid') {
+    return {
+      subscription: await subscriptionOfInvoice(stripe, event.data.object.id),
+      parent: null,
+    };
+  }
   if (event.type === 'checkout.session.completed') {
     const session = event.data.object;
     return {
@@ -104,15 +119,15 @@ export async function POST(request: Request): Promise<Response> {
   if (lookupError) return new Response('event lookup failed', { status: 500 });
   if (already) return new Response('already handled', { status: 200 });
 
-  const { subscription, parent } = subjectOf(event);
-
-  // Une session de paiement sans abonnement (paiement unique, session
-  // abandonnée) n'a rien à écrire ici, et ce n'est pas une erreur.
-  if (!subscription) return record(service, event, 'no subscription');
-
+  let subscription: string | null;
   let result: string;
   try {
-    ({ result } = await syncSubscription(stripe, service, subscription, parent));
+    const subject = await subjectOf(stripe, event);
+    subscription = subject.subscription;
+    // Une session ou une facture sans abonnement n'a rien à écrire ici, et ce n'est pas
+    // une erreur.
+    if (!subscription) return await record(service, event, 'no subscription');
+    ({ result } = await syncSubscription(stripe, service, subscription, subject.parent));
   } catch {
     return new Response('subscription sync failed', { status: 500 });
   }

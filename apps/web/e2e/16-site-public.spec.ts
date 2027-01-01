@@ -308,6 +308,8 @@ test('l’adresse de contact suit son réglage, et disparaît quand il est vide'
       'mailto:aide@overlearn.test',
     );
     await expect(main).toContainText('jamais votre mot de passe');
+    // Ce qui reste d'un abonnement, et combien de temps.
+    await expect(main).toContainText('nous les gardons 90 jours');
     await expect(footer.getByRole('link', { name: 'Nous écrire' })).toHaveAttribute(
       'href',
       'mailto:aide@overlearn.test',

@@ -69,11 +69,16 @@ La demande faite reste **90 jours** comme trace, réduite à un identifiant Stri
 trois échéances mensuelles pour un contrat que tout le monde aurait manqué. Une demande
 qui n'a pas abouti, elle, ne s'efface jamais.
 
+La page publique de suppression dit cette durée, et pourquoi.
+
 Elle est traitée aussitôt quand la suppression vient du site, sinon au prochain événement
 de Stripe ou par `GET /api/stripe/rattrapage`. L'administration la voit après deux essais
 manqués, ou après trois heures d'attente.
 
-Un paiement abouti **après** la suppression est arrêté, et signalé « à rembourser ». Le
+Un paiement abouti **après** la suppression est signalé « à rembourser », et son contrat
+arrêté. C'est la date de la facture réglée, lue chez Stripe, qui le dit : ni l'état du
+contrat ni son âge. On la relit une fois le contrat arrêté, puis à chaque événement, celui
+d'une facture réglée compris. Une facture donne une seule alerte. Le
 remboursement se fait à la main : rendre de l'argent est une décision, pas un automatisme.
 L'administrateur ferme ensuite l'alerte, et le journal le garde.
 
@@ -118,8 +123,8 @@ par le site. Les applications ne montrent pas de prix (règle 3.1.1 d'Apple).
 - L'adresse `/api/stripe/rattrapage` attend une tâche planifiée et `CRON_SECRET`. Tant
   qu'elle n'est pas branchée, un compte supprimé depuis une application n'est résilié
   qu'au prochain événement de Stripe ou à la prochaine suppression sur le site.
-- L'adresse du webhook doit aussi recevoir `customer.subscription.paused` et
-  `customer.subscription.resumed`.
+- L'adresse du webhook doit aussi recevoir `customer.subscription.paused`,
+  `customer.subscription.resumed` et `invoice.paid`.
 - Une base et un compte Stripe vont ensemble. Deux bases branchées sur le même compte
   Stripe recevraient les événements l'une de l'autre : rien ne serait résilié, mais chaque
   contrat de l'autre base ouvrirait une alerte.

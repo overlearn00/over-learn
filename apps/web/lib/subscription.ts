@@ -47,8 +47,19 @@ function isMissing(cause: unknown): boolean {
   return (cause as { code?: string } | null)?.code === 'resource_missing';
 }
 
+/** Les factures réglées d'un abonnement, les plus récentes d'abord. Certaines à zéro. */
+async function paidInvoices(stripe: Stripe, subscription: string): Promise<Stripe.Invoice[]> {
+  return (await stripe.invoices.list({ subscription, status: 'paid', limit: 12 })).data;
+}
+
+/** L'abonnement d'une facture. Relue chez Stripe : l'événement porte la version du compte. */
+export async function subscriptionOfInvoice(stripe: Stripe, id: string): Promise<string | null> {
+  const invoice = await stripe.invoices.retrieve(id);
+  return idOf(invoice.parent?.subscription_details?.subscription);
+}
+
 /** Ce que la base retient d'un abonnement. */
-function facts(subscription: Stripe.Subscription): Json {
+function facts(subscription: Stripe.Subscription, invoices: Stripe.Invoice[]): Json {
   const item = subscription.items.data[0];
   const unit = item?.price.unit_amount;
   const periodEnd = item?.current_period_end ?? null;
@@ -67,6 +78,10 @@ function facts(subscription: Stripe.Subscription): Json {
       subscription.cancel_at ?? (subscription.cancel_at_period_end ? periodEnd : null),
     ),
     trial_end: iso(subscription.trial_end),
+    // L'argent reçu, et quand : ce qui arrive après une suppression est à rendre.
+    paid: invoices
+      .filter(({ amount_paid }) => amount_paid > 0)
+      .map(({ id, status_transitions }) => ({ id, at: iso(status_transitions.paid_at) })),
   };
 }
 
@@ -77,6 +92,7 @@ async function takeTicket(service: Service): Promise<number> {
 }
 
 async function apply(
+  stripe: Stripe,
   service: Service,
   ticket: number,
   subscription: Stripe.Subscription,
@@ -87,7 +103,7 @@ async function apply(
     p_ticket: ticket,
     // Sans compte nommé, la base cherche par le client Stripe.
     p_parent_id: (UUID.test(named) ? named : null) as string,
-    p_subscription: facts(subscription),
+    p_subscription: facts(subscription, await paidInvoices(stripe, subscription.id)),
   });
   if (error) throw error;
   return data as ApplyResult;
@@ -102,7 +118,7 @@ export async function syncSubscription(
 ): Promise<{ result: ApplyResult; subscription: Stripe.Subscription }> {
   const ticket = await takeTicket(service);
   const subscription = await stripe.subscriptions.retrieve(subscriptionId);
-  return { result: await apply(service, ticket, subscription, parentId), subscription };
+  return { result: await apply(stripe, service, ticket, subscription, parentId), subscription };
 }
 
 /** Tous les abonnements d'un client Stripe. Client inconnu de Stripe : aucun. */
@@ -226,7 +242,7 @@ export async function openCheckout(
       claim.contracts,
     )) {
       if (LIVE.has(subscription.status)) {
-        await apply(service, ticket, subscription, parentId);
+        await apply(stripe, service, ticket, subscription, parentId);
         holding = true;
       } else if (subscription.status === 'incomplete') {
         // Un premier paiement jamais abouti. Il ne doit pas pouvoir s'activer à côté du
@@ -340,7 +356,8 @@ export async function refreshContracts(
 ): Promise<{ live: number; ending: number }> {
   const ticket = await takeTicket(service);
   const { contracts } = await ownContracts(stripe, service, parentId);
-  for (const subscription of contracts) await apply(service, ticket, subscription, parentId);
+  for (const subscription of contracts)
+    await apply(stripe, service, ticket, subscription, parentId);
   const live = contracts.filter(({ status }) => LIVE.has(status));
   return { live: live.length, ending: live.filter(isEnding).length };
 }
@@ -372,7 +389,7 @@ export async function cancelContract(
       : isEnding(subscription)
         ? await stripe.subscriptions.retrieve(subscription.id)
         : await stripe.subscriptions.update(subscription.id, { cancel_at_period_end: true });
-    await apply(service, ticket, after, parentId);
+    await apply(stripe, service, ticket, after, parentId);
     if (paid) outcome = 'scheduled';
     else if (outcome === 'none') outcome = 'stopped';
   }
@@ -393,22 +410,30 @@ export async function resumeContract(
     subscriptionId,
     current.cancel_at_period_end ? { cancel_at_period_end: false } : { cancel_at: '' },
   );
-  await apply(service, ticket, after, parentId);
+  await apply(stripe, service, ticket, after, parentId);
   return true;
 }
 
 // --------------------------------------------------- comptes effacés : rattrapage
-/** Arrête CE contrat, s'il court encore. */
-async function stopContract(stripe: Stripe, id: string): Promise<void> {
+/**
+ * Arrête CE contrat, s'il court encore. PUIS relit ce qui a été payé : un prélèvement a pu
+ * passer entre la suppression et l'arrêt, et c'est la base qui le reconnaît.
+ */
+async function stopContract(stripe: Stripe, service: Service, id: string): Promise<void> {
   const current = await contract(stripe, id);
-  if (!current || !stoppable(current.status)) return;
-  try {
-    await stripe.subscriptions.cancel(id);
-  } catch (cause) {
-    // Déjà arrêté entre la lecture et l'ordre : c'est ce qu'on voulait.
-    const now = await contract(stripe, id);
-    if (now && stoppable(now.status)) throw cause;
+  if (!current) return;
+  if (stoppable(current.status)) {
+    try {
+      await stripe.subscriptions.cancel(id);
+    } catch (cause) {
+      // Déjà arrêté entre la lecture et l'ordre : c'est ce qu'on voulait.
+      const now = await contract(stripe, id);
+      if (now && stoppable(now.status)) throw cause;
+    }
   }
+  const ticket = await takeTicket(service);
+  const after = await contract(stripe, id);
+  if (after) await apply(stripe, service, ticket, after, null);
 }
 
 /**
@@ -419,8 +444,9 @@ async function stopContract(stripe: Stripe, id: string): Promise<void> {
 async function clearCustomer(stripe: Stripe, service: Service, customer: string): Promise<void> {
   await closeOpenSessions(stripe, customer);
   const ticket = await takeTicket(service);
+  // Les contrats déjà terminés aussi : l'un d'eux a pu être payé trop tard.
   for (const subscription of await subscriptionsOf(stripe, customer)) {
-    if (stoppable(subscription.status)) await apply(service, ticket, subscription, null);
+    await apply(stripe, service, ticket, subscription, null);
   }
 }
 
@@ -458,7 +484,7 @@ export async function settleCancellations(
     for (const reference of data) {
       try {
         if (reference.startsWith('cus_')) await clearCustomer(stripe, service, reference);
-        else await stopContract(stripe, reference);
+        else await stopContract(stripe, service, reference);
         await finish(reference);
         done += 1;
       } catch (cause) {

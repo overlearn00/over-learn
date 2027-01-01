@@ -27,7 +27,8 @@ est public.
   - [ ] Droit d'accès en base, PR suivante.
   - [ ] À activer avec l'accord d'Ibrahima : la tâche planifiée qui appelle
         `/api/stripe/rattrapage` (avec `CRON_SECRET`), les événements
-        `customer.subscription.paused` et `resumed` sur l'adresse du webhook, et
+        `customer.subscription.paused`, `resumed` et `invoice.paid` sur l'adresse du
+        webhook, et
         le portail client de Stripe pour la carte et les factures.
   - [ ] À essayer avec le vrai Stripe en mode test : payer, résilier, reprendre,
         ouvrir le portail, supprimer le compte.
