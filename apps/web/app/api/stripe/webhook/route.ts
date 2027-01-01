@@ -1,78 +1,67 @@
-import { createServiceClient, type Database } from '@over-learn/db';
+import { after } from 'next/server';
+import { createServiceClient, type SupabaseClient } from '@over-learn/db';
 import type Stripe from 'stripe';
 import { stripeWebhookSecret } from '@/lib/env';
 import { getStripe } from '@/lib/stripe';
+import { settleCancellationsQuietly, syncSubscription } from '@/lib/subscription';
 
 /**
- * LE WEBHOOK STRIPE : le seul écrivain de `subscriptions`.
+ * LE WEBHOOK STRIPE.
  *
- * Quatre précautions, et chacune a sa raison.
+ * Cinq précautions, et chacune a sa raison.
  *
  * 1. SIGNATURE VÉRIFIÉE. Sans cela, n'importe qui connaissant l'URL
  *    s'accorderait un abonnement en envoyant un faux événement.
  *
  * 2. ON NE CROIT PAS LA CHARGE UTILE. Stripe ne garantit pas l'ORDRE de
- *    livraison : un « abonnement supprimé » peut arriver avant le
- *    « checkout terminé » qui l'a précédé. Écrire l'état porté par
- *    l'événement rouvrirait alors l'accès d'un compte résilié. On relit donc
- *    systématiquement l'abonnement chez Stripe et on écrit CET état — celui
- *    de maintenant, pas celui d'un instantané qui a voyagé.
+ *    livraison : on relit l'abonnement chez Stripe et on écrit CET état.
  *
- * 3. L'ÉVÉNEMENT N'EST MARQUÉ TRAITÉ QU'APRÈS SUCCÈS. Le marquer avant
+ * 3. LA LECTURE LA PLUS RÉCENTE L'EMPORTE. Deux événements traités en même temps
+ *    peuvent finir dans le désordre : la base refuse une lecture plus ancienne que
+ *    celle qu'elle a déjà (ADR 0098).
+ *
+ * 4. L'ÉVÉNEMENT N'EST MARQUÉ TRAITÉ QU'APRÈS SUCCÈS. Le marquer avant
  *    reviendrait à perdre définitivement un paiement dès qu'une écriture
  *    échoue : Stripe ne rejoue pas ce qu'on a dit avoir traité.
  *
- * 4. TOUTE ERREUR REND 500. Un 200 est une quittance : Stripe arrête de
- *    rejouer. Mieux vaut une erreur visible et un rejeu qu'un silence et un
- *    compte payé sans accès.
+ * 5. TOUTE ERREUR REND 500. Un 200 est une quittance : Stripe arrête de
+ *    rejouer. Un compte effacé n'est pas une erreur : la base a noté la
+ *    résiliation à faire, et rejouer l'événement n'y changerait rien.
  */
 export const dynamic = 'force-dynamic';
-
-type SubscriptionStatus = Database['public']['Enums']['subscription_status'];
 
 const HANDLED: Stripe.Event.Type[] = [
   'checkout.session.completed',
   'customer.subscription.created',
   'customer.subscription.updated',
   'customer.subscription.deleted',
+  'customer.subscription.paused',
+  'customer.subscription.resumed',
 ];
 
-function statusOf(status: Stripe.Subscription.Status): SubscriptionStatus {
-  switch (status) {
-    case 'active':
-      return 'active';
-    case 'trialing':
-      return 'trialing';
-    case 'past_due':
-    case 'unpaid':
-      return 'past_due';
-    case 'canceled':
-      return 'canceled';
-    default:
-      return 'incomplete';
-  }
-}
-
-const seconds = (value: number | null | undefined): string | null =>
-  typeof value === 'number' ? new Date(value * 1000).toISOString() : null;
-
-/** L'identifiant d'abonnement porté par l'événement, quel que soit son type. */
-function subscriptionIdOf(event: Stripe.Event): string | null {
+/** L'abonnement dont parle l'événement, et le compte que nomme une session. */
+function subjectOf(event: Stripe.Event): { subscription: string | null; parent: string | null } {
   if (event.type === 'checkout.session.completed') {
     const session = event.data.object;
-    return typeof session.subscription === 'string' ? session.subscription : null;
+    return {
+      subscription:
+        typeof session.subscription === 'string'
+          ? session.subscription
+          : (session.subscription?.id ?? null),
+      parent: session.client_reference_id ?? session.metadata?.parent_id ?? null,
+    };
   }
-  const subscription = event.data.object as Stripe.Subscription;
-  return subscription.id;
+  return { subscription: (event.data.object as Stripe.Subscription).id, parent: null };
 }
 
-/** Le compte concerné : porté par la session, ou par les métadonnées. */
-function parentIdOf(event: Stripe.Event, subscription: Stripe.Subscription): string | null {
-  if (event.type === 'checkout.session.completed') {
-    const session = event.data.object;
-    return session.client_reference_id ?? session.metadata?.parent_id ?? null;
-  }
-  return subscription.metadata?.parent_id ?? null;
+/** Deux livraisons simultanées du même événement laissent une seule trace. */
+async function record(service: SupabaseClient, event: Stripe.Event, note: string) {
+  const { error } = await service
+    .from('stripe_events')
+    .upsert({ id: event.id, type: event.type }, { onConflict: 'id', ignoreDuplicates: true });
+  return error
+    ? new Response('event record failed', { status: 500 })
+    : new Response(note, { status: 200 });
 }
 
 export async function POST(request: Request): Promise<Response> {
@@ -105,84 +94,36 @@ export async function POST(request: Request): Promise<Response> {
 
   const service = createServiceClient();
 
-  // Déjà traité ? On répond 200 sans rien réécrire. La lecture est faite
-  // AVANT le travail, l'écriture de la trace APRÈS : un rejeu simultané
-  // repasserait donc par l'écriture, qui est idempotente de toute façon
-  // puisqu'elle écrit l'état relu chez Stripe.
   const { data: already, error: lookupError } = await service
     .from('stripe_events')
     .select('id')
     .eq('id', event.id)
     .maybeSingle();
 
-  if (lookupError) {
-    return new Response('event lookup failed', { status: 500 });
-  }
+  if (lookupError) return new Response('event lookup failed', { status: 500 });
+  if (already) return new Response('already handled', { status: 200 });
 
-  if (already) {
-    return new Response('already handled', { status: 200 });
-  }
-
-  const subscriptionId = subscriptionIdOf(event);
+  const { subscription, parent } = subjectOf(event);
 
   // Une session de paiement sans abonnement (paiement unique, session
   // abandonnée) n'a rien à écrire ici, et ce n'est pas une erreur.
-  if (!subscriptionId) {
-    const { error } = await service
-      .from('stripe_events')
-      .insert({ id: event.id, type: event.type });
-    if (error) return new Response('event record failed', { status: 500 });
-    return new Response('no subscription', { status: 200 });
-  }
+  if (!subscription) return record(service, event, 'no subscription');
 
-  // L'ÉTAT DE MAINTENANT, relu à la source.
-  let subscription: Stripe.Subscription;
+  let result: string;
   try {
-    subscription = await stripe.subscriptions.retrieve(subscriptionId);
+    ({ result } = await syncSubscription(stripe, service, subscription, parent));
   } catch {
-    return new Response('subscription retrieve failed', { status: 500 });
+    return new Response('subscription sync failed', { status: 500 });
   }
 
-  const parentId = parentIdOf(event, subscription);
-  if (!parentId) {
-    const { error } = await service
-      .from('stripe_events')
-      .insert({ id: event.id, type: event.type });
-    if (error) return new Response('event record failed', { status: 500 });
-    return new Response('no parent', { status: 200 });
+  if (result === 'unlinked') {
+    console.error('[paiement] abonnement sans compte', { subscription });
   }
 
-  const item = subscription.items.data[0];
+  // Le compte n'existe plus : la résiliation est notée, et faite sans attendre.
+  if (result === 'no_parent') await settleCancellationsQuietly();
+  // Sinon, l'occasion de reprendre ce qui attendrait, une fois Stripe servi.
+  else after(settleCancellationsQuietly);
 
-  const { error: writeError } = await service.from('subscriptions').upsert(
-    {
-      parent_id: parentId,
-      stripe_customer_id: typeof subscription.customer === 'string' ? subscription.customer : null,
-      stripe_subscription_id: subscription.id,
-      status: statusOf(subscription.status),
-      price_lookup_key: item?.price.lookup_key ?? null,
-      current_period_end: seconds(item?.current_period_end),
-      cancel_at: seconds(subscription.cancel_at),
-      trial_end: seconds(subscription.trial_end),
-    },
-    { onConflict: 'parent_id' },
-  );
-
-  if (writeError) {
-    // L'événement n'est PAS marqué traité : Stripe rejouera, et le compte
-    // finira par être à jour.
-    return new Response('subscription write failed', { status: 500 });
-  }
-
-  const { error: recordError } = await service
-    .from('stripe_events')
-    .insert({ id: event.id, type: event.type });
-
-  // L'abonnement est écrit ; seule la trace a échoué. Rendre 500 fait rejouer,
-  // et le rejeu réécrira le même état relu chez Stripe : sans effet de bord.
-  if (recordError) {
-    return new Response('event record failed', { status: 500 });
-  }
-
-  return new Response('ok', { status: 200 });
+  return record(service, event, result);
 }

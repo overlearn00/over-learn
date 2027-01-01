@@ -5,6 +5,7 @@ import { outcomePath } from '@/lib/admin-outcome';
 import { rpcErrorKey } from '@/lib/errors';
 import { SECONDS_PER_DAY } from '@/lib/simulation';
 import { requireStaff } from '@/lib/staff';
+import { settleCancellationsQuietly } from '@/lib/subscription';
 import { createTestFamily, MAX_TEST_CHILDREN, type TestChild } from '@/lib/test-family';
 import { typedNumber } from '@/lib/typed-number';
 
@@ -92,6 +93,9 @@ export async function resetTestFamilyAction(formData: FormData): Promise<void> {
   const { error } = await client.rpc('reset_test_family', { p_parent_id: parentId });
 
   if (error) redirect(`${PAGE}?e=${rpcErrorKey(error)}`);
+
+  // Son abonnement de test s'arrête aussi chez Stripe.
+  await settleCancellationsQuietly();
 
   redirect(`${PAGE}?ok=admin.simulation.wasReset`);
 }

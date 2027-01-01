@@ -70,8 +70,8 @@ test('une signature forgée est refusée', async ({ request }) => {
 /**
  * Le cœur de la correction.
  *
- * La signature est valide, mais l'appel à Stripe échoue (la clé de ce serveur
- * de test est fausse). Avant, l'événement était enregistré AVANT le travail :
+ * La signature est valide, mais l'appel à Stripe échoue (le faux Stripe ne connaît
+ * pas cet abonnement). Avant, l'événement était enregistré AVANT le travail :
  * Stripe recevait une quittance, ne rejouait jamais, et l'abonnement n'était
  * jamais écrit. Un client payait sans jamais obtenir l'accès.
  */

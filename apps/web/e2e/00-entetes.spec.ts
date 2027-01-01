@@ -18,7 +18,9 @@ for (const path of PATHS) {
     expect(policy).toContain("base-uri 'self'");
     expect(policy).toContain("object-src 'none'");
     // Sans Stripe ici, le paiement s'arrêterait sur un navigateur sans JavaScript.
-    expect(policy).toContain("form-action 'self' https://checkout.stripe.com");
+    expect(policy).toContain(
+      "form-action 'self' https://checkout.stripe.com https://billing.stripe.com",
+    );
 
     expect(headers['x-frame-options']).toBe('DENY');
     expect(headers['x-content-type-options']).toBe('nosniff');

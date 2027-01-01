@@ -1,5 +1,5 @@
 import Stripe from 'stripe';
-import { stripeSecretKey } from '@/lib/env';
+import { stripeApiBase, stripeSecretKey } from '@/lib/env';
 
 /**
  * ACCÈS À STRIPE, CÔTÉ SERVEUR UNIQUEMENT.
@@ -28,7 +28,16 @@ export function getStripe(): Stripe | null {
   // Version d'API non précisée : la bibliothèque utilise celle qu'elle
   // connaît, et la figer ici obligerait à la corriger à chaque mise à jour du
   // paquet sans que le code ait changé.
-  return new Stripe(key);
+  const base = stripeApiBase();
+  return new Stripe(key, {
+    // Un parent attend devant l'écran : mieux vaut lui dire que Stripe ne répond pas
+    // que le laisser quatre-vingts secondes, la valeur par défaut, devant rien.
+    timeout: 10_000,
+    maxNetworkRetries: 1,
+    ...(base
+      ? { protocol: 'http' as const, host: base.hostname, port: base.port, telemetry: false }
+      : {}),
+  });
 }
 
 /**

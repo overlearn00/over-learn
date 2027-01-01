@@ -11,6 +11,7 @@ import {
   requireParentWithPin,
   requireUnlockedParent,
 } from '@/lib/session';
+import { settleCancellationsQuietly } from '@/lib/subscription';
 import { cookieOptions, LOCALE_COOKIE } from '@/lib/signed-cookie';
 
 const SETTINGS = '/espace-parent/reglages';
@@ -93,6 +94,10 @@ export async function deleteAccountAction(formData: FormData): Promise<void> {
   // donc le comptage des échecs qu'elle vient d'écrire.
   if (data === 'locked') redirect(`${SETTINGS}?e=error.OL001`);
   if (data !== 'ok') redirect(`${SETTINGS}?e=pin.gate.wrong`);
+
+  // L'abonnement s'arrête maintenant. La base a noté la demande en effaçant le compte :
+  // si Stripe ne répond pas, elle sera reprise, et le parent n'a rien à refaire.
+  await settleCancellationsQuietly();
 
   // Le compte n'existe plus : la session qui le désigne non plus.
   await client.auth.signOut();
