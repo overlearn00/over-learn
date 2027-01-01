@@ -1,4 +1,7 @@
-# À trancher par Ibrahima — les lectures de familles par l'équipe
+# Les lectures de familles par l'équipe — tranché : option A
+
+> **Option A appliquée** par l'[ADR 0097](adr/0097-l-equipe-lit-une-famille-par-une-fonction-journalisee.md).
+> Le reste de cette note décrit l'état d'avant.
 
 Préparé en phase F. **Rien n'a été changé dans la base** : la décision n'est pas
 prise, et elle touche la RLS de trois tables qui portent des données de mineurs.

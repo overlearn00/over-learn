@@ -31,7 +31,7 @@ export default async function ParentChildProgressPage({
   const { locale, t } = await getPage(client, state.locale);
 
   // Filtré sur le compte, et pas seulement sur l'identifiant : un membre
-  // d'équipe lit tous les enfants par la RLS (`children_select_staff`), et
+  // d'équipe lisait tous les enfants (règle retirée depuis, ADR 0097), et
   // cette page lui aurait montré la progression de l'enfant d'une autre
   // famille dont il aurait tapé l'identifiant (audit de la PR 18, point 3).
   // Le filtre n'est plus recopié ici : il est dans `child_for_device`, qui

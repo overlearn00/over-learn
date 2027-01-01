@@ -148,8 +148,8 @@ export async function selectChildAction(formData: FormData): Promise<void> {
     LE PROFIL DOIT APPARTENIR À CE COMPTE, ET C'EST LA BASE QUI LE DIT.
 
     Un premier commentaire affirmait que « la RLS le garantit déjà à la
-    lecture ». C'était faux pour un compte d'équipe : `children_select_staff`
-    laisse `admin` et `support` lire TOUS les enfants, et ce contrôle laissait
+    lecture ». C'était faux pour un compte d'équipe, qui lisait alors tous
+    les enfants (règle retirée depuis, ADR 0097), et ce contrôle laissait
     donc passer n'importe quel identifiant — un formulaire forgé installait le
     mode enfant sur le profil d'un inconnu (audit de la PR 18, point 3).
 

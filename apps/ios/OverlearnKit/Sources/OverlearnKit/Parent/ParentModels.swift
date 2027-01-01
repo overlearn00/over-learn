@@ -112,8 +112,8 @@ public struct AccountState: Decodable, Sendable, Equatable {
  rendent.
 
  Ces deux fonctions portent le filtre `parent_id = auth.uid()` DANS LEUR CORPS,
- et c'est pour cela que l'application ne l'écrit pas : `children` a une seconde
- politique de lecture (`children_select_staff`) qui laisse un compte d'équipe
+ et c'est pour cela que l'application ne l'écrit pas : `children` avait une seconde
+ politique de lecture, retirée depuis (ADR 0097), qui laissait un compte d'équipe
  lire tous les enfants du produit. Un compte à la fois famille et équipe — celui
  d'Ibrahima, celui d'Aïda — se voyait installer en mode enfant sur le profil
  d'un inconnu (audit de la PR 18, point 3, puis ADR 0055). Recopier le filtre

@@ -11,11 +11,11 @@ import SwiftUI
 
  La lecture passe par `children_for_device()`, une seule requête, dont le filtre
  `parent_id = auth.uid()` est dans le corps de la fonction. Ce n'est pas un
- détail d'implémentation : `children` porte une seconde politique de lecture
- (`children_select_staff`) qui laisse `admin` et `support` lire TOUS les enfants
- du produit. Un compte à la fois famille et équipe — celui d'Ibrahima, celui
+ détail d'implémentation : `children` portait une seconde politique de lecture,
+ retirée depuis (ADR 0097), qui laissait `admin` et `support` lire TOUS les
+ enfants du produit. Un compte à la fois famille et équipe — celui d'Ibrahima, celui
  d'Aïda — y aurait vu les prénoms des enfants de toutes les familles. La RLS ne
- suffit pas pour cette lecture, et c'est pour cela que la fonction existe
+ suffisait pas pour cette lecture, et c'est pour cela que la fonction existe
  (ADR 0055).
  */
 struct ChildPickerView: View {

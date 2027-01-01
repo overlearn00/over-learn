@@ -415,9 +415,8 @@ export function toChildProfile(row: DeviceChild, locale: string): ChildProfile {
  * Deux versions ont précédé celle-ci. La première s'en remettait entièrement à
  * la RLS, avec ce commentaire : « cette requête ne peut pas rendre l'enfant
  * d'un autre compte ». C'était faux pour une personne, et cette personne
- * existe : `children` porte DEUX politiques de lecture,
- * `children_owner_select` (ses propres enfants) et `children_select_staff`
- * (toute la base, pour l'assistance). Un compte à la fois famille et équipe — Ibrahima, Aïda —
+ * existe : `children` portait alors DEUX politiques de lecture, celle du parent
+ * et celle de l'assistance, retirée depuis (ADR 0097). Un compte à la fois famille et équipe — Ibrahima, Aïda —
  * remplissait la seconde : « Qui joue ? » lui listait les prénoms et les
  * niveaux de TOUS les enfants du produit, et un clic l'installait en mode
  * enfant sur le profil d'un inconnu (audit de la PR 18, point 3).
