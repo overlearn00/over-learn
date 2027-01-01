@@ -1,11 +1,13 @@
 import type { ReactNode } from 'react';
 import type { Translator } from '@over-learn/i18n';
+import { SubmitButton } from '@/components/submit-button';
 import { withStoredOption, type SelectOption } from '@/lib/select-options';
 
 /**
  * Briques d'interface de la phase 1.
  *
- * Toutes rendues côté serveur, sans JavaScript client. Ce n'est pas une
+ * Toutes rendues côté serveur, et toutes utilisables sans JavaScript (le bouton
+ * d'envoi n'en a besoin que pour refuser un second clic). Ce n'est pas une
  * économie de confort : un formulaire qui marche sans JavaScript marche aussi
  * sur un vieux téléphone, derrière un filtre scolaire, et reste utilisable au
  * clavier et au lecteur d'écran sans effort particulier. Les erreurs arrivent
@@ -296,6 +298,7 @@ export function Submit({
   label,
   variant,
   block = false,
+  tall = block,
   disabled = false,
   describedBy,
   intent,
@@ -304,6 +307,8 @@ export function Submit({
   variant?: 'primary' | 'accent' | 'danger';
   /** Pleine largeur et haut : l'action principale d'un écran d'enfant. */
   block?: boolean;
+  /** `false` pour un bouton secondaire pleine largeur, à la hauteur ordinaire. */
+  tall?: boolean;
   /**
    * Bouton inerte, pour une action que la base refusera de toute façon.
    *
@@ -326,17 +331,17 @@ export function Submit({
         : variant === 'primary'
           ? 'ol-button ol-button--primary'
           : 'ol-button';
-  const className = block ? `${base} ol-button--block ol-button--tall` : base;
+  const className = [base, block ? 'ol-button--block' : '', tall ? 'ol-button--tall' : '']
+    .filter(Boolean)
+    .join(' ');
   return (
-    <button
-      aria-describedby={describedBy}
+    <SubmitButton
       className={className}
+      describedBy={describedBy}
       disabled={disabled}
-      {...(intent === undefined ? {} : { name: 'intent', value: intent })}
-      type="submit"
-    >
-      {label}
-    </button>
+      intent={intent}
+      label={label}
+    />
   );
 }
 

@@ -20,8 +20,10 @@ import fr.overlearn.app.ui.composants.EtatVide
 import fr.overlearn.app.ui.composants.LienSecondaire
 import fr.overlearn.core.enfant.ChiffresDeLEnfant
 import fr.overlearn.core.enfant.Matiere
+import fr.overlearn.core.i18n.Dates
 import fr.overlearn.core.i18n.Numbers
 import fr.overlearn.core.i18n.OverlearnLocale
+import fr.overlearn.core.parent.LigneDePositionnement
 import fr.overlearn.core.parent.NiveauScolaire
 import fr.overlearn.core.vides.VideNomme
 import fr.overlearn.designtokens.OverLearnSpace
@@ -41,6 +43,7 @@ public fun ProgresDeLEnfantEcran(
     matieres: List<Matiere>,
     niveaux: List<NiveauScolaire>,
     langue: String,
+    fuseau: String?,
     onRetour: () -> Unit,
 ) {
     val locale = OverlearnLocale.resolve(langue)
@@ -81,10 +84,7 @@ public fun ProgresDeLEnfantEcran(
             Bloc(etiquette = EtiquettesParent.PROGRES_POSITIONNEMENT) {
                 Titre(texte("placement.title"))
                 Text(
-                    text = progres.niveauSuggere?.let { code ->
-                        val nom = niveaux.firstOrNull { it.code == code }?.nom(langue) ?: code
-                        texte("placement.suggestion", mapOf("level" to nom))
-                    } ?: texte("placement.none"),
+                    text = leTestPasse(progres.positionnement, niveaux, langue, fuseau),
                     style = MaterialTheme.typography.bodyLarge,
                 )
             }
@@ -93,6 +93,26 @@ public fun ProgresDeLEnfantEcran(
             text = texte("progress.aggregate.note"),
             style = MaterialTheme.typography.bodyMedium,
         )
+    }
+}
+
+/** Le niveau conseillé, sinon la date du test, sinon « aucun test ». */
+@Composable
+private fun leTestPasse(
+    test: LigneDePositionnement?,
+    niveaux: List<NiveauScolaire>,
+    langue: String,
+    fuseau: String?,
+): String {
+    test?.niveauSuggere?.let { code ->
+        val nom = niveaux.firstOrNull { it.code == code }?.nom(langue) ?: code
+        return texte("placement.suggestion", mapOf("level" to nom))
+    }
+    val jour = Dates.jourLong(test?.termineLe, OverlearnLocale.resolve(langue), fuseau)
+    return if (jour.isEmpty()) {
+        texte("placement.none")
+    } else {
+        texte("placement.taken", mapOf("date" to jour))
     }
 }
 

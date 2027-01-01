@@ -6,6 +6,7 @@ import fr.overlearn.core.parent.EtatDAcces
 import fr.overlearn.core.parent.EtatDuCodeParental
 import fr.overlearn.core.parent.EtatDuCompte
 import fr.overlearn.core.parent.LangueDeLApplication
+import fr.overlearn.core.parent.LigneDePositionnement
 import fr.overlearn.core.parent.MessageAuParent
 import fr.overlearn.core.parent.NiveauScolaire
 import fr.overlearn.core.parent.ProfilEnfant
@@ -32,7 +33,9 @@ internal open class PasserelleParentMuette : PasserelleParent {
     override suspend fun derniereActivite(idDeLEnfant: String): String? =
         jamais("derniereActivite")
 
-    override suspend fun niveauSuggere(idDeLEnfant: String): String? = jamais("niveauSuggere")
+    override suspend fun dernierPositionnement(idDeLEnfant: String): LigneDePositionnement? =
+        jamais("dernierPositionnement")
+
     override suspend fun messages(): List<MessageAuParent> = jamais("messages")
     override suspend fun recoitLesMessages(): Boolean = jamais("recoitLesMessages")
     override suspend fun reglesDesMessages(): ReglesDesMessages = jamais("reglesDesMessages")

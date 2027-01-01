@@ -95,18 +95,24 @@ struct ChildProgressDetailView: View {
             VStack(alignment: .leading, spacing: OverLearnSpace.stackXs) {
                 SectionTitle(key: "placement.title", translator: translator, scheme: scheme)
                 ChildProse(
-                    text: detail.suggestedLevelCode.map { code in
-                        translator(
-                            "placement.suggestion",
-                            [
-                                "level": .text(
-                                    store.levels.first { $0.code == code }?.name(locale) ?? code)
-                            ])
-                    } ?? translator("placement.none"),
+                    text: placementText(detail.placement),
                     scheme: scheme, size: OverLearnTypography.textBodySmall,
                     color: .textSecondary)
                     .accessibilityIdentifier("positionnement")
             }
         }
+    }
+
+    /// Le niveau conseillé, sinon la date du test, sinon « aucun test ».
+    private func placementText(_ placement: FinishedPlacement?) -> String {
+        if let code = placement?.suggestedLevelCode {
+            let name = store.levels.first { $0.code == code }?.name(locale) ?? code
+            return translator("placement.suggestion", ["level": .text(name)])
+        }
+        if let day = placement?.endedAt {
+            return translator(
+                "placement.taken", ["date": .text(OverlearnFormat.date(day, locale))])
+        }
+        return translator("placement.none")
     }
 }

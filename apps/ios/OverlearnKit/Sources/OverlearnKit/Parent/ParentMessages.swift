@@ -123,12 +123,22 @@ struct PlacementRow: Decodable, Sendable {
     }
 
     let suggestedLevel: String?
+    let endedAt: Date?
 
-    enum CodingKeys: String, CodingKey { case result }
+    enum CodingKeys: String, CodingKey {
+        case result
+        case endedAt = "ended_at"
+    }
 
     init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         suggestedLevel = try container.decodeIfPresent(Result.self, forKey: .result)?
             .suggested_level
+        endedAt = try container.decodeIfPresent(String.self, forKey: .endedAt)
+            .flatMap(OverlearnTimestamp.date(from:))
+    }
+
+    var placement: FinishedPlacement {
+        FinishedPlacement(suggestedLevelCode: suggestedLevel, endedAt: endedAt)
     }
 }

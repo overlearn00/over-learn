@@ -21,7 +21,8 @@ est public.
       déconnexion sans réseau dans les applications, les en-têtes et les actions
       de CI épinglées. La deuxième (ADR 0096) porte les règles tenues par la base.
       La troisième (ADR 0097) porte la lecture des familles par l'équipe.
-- [ ] **Lot 3 — paiement** : en cours, en deux PR.
+- [x] **Lot 3 — paiement** : corrections en ligne (PR 153 et 154). Restent deux
+      gestes hors du code.
   - [x] Abonnement, résiliation, suppression du compte (ADR 0098), branche
         `audit/pr-d-abonnement`.
   - [x] Droit d'accès en base : période payée, délai de sept jours, lecture
@@ -34,7 +35,14 @@ est public.
         le portail client de Stripe pour la carte et les factures.
   - [ ] À essayer avec le vrai Stripe en mode test : payer, résilier, reprendre,
         ouvrir le portail, supprimer le compte, refuser une carte, rembourser.
-- [ ] Lots 2 et 4 à 9.
+- [ ] **Lot 2 — moteur SQL** : audit rendu, corrections en deux PR.
+  - [x] Écrans, branche `audit/lot2-pr-1-ecrans` : un second clic n'envoie plus
+        une seconde réponse, le temps passé arrive au parent, un test de
+        positionnement passé se dit avec sa date (trois clients), et l'écran de
+        fin ne laisse plus la série ouverte.
+  - [ ] Base : fuseau de la famille, badges, séries qui se ferment trop tôt,
+        ordre des questions.
+- [ ] Lots 4 à 9.
 
 ### 2026-12-26 — l'administration native, avant Google Play
 

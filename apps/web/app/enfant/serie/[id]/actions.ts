@@ -5,6 +5,9 @@ import { rpcErrorKey } from '@/lib/errors';
 import { internalPath } from '@/lib/safe-next';
 import { requireOnboardedParent } from '@/lib/session';
 
+/** La borne de `attempts_elapsed_sane`. */
+const ONE_DAY_MS = 86_400_000;
+
 /**
  * Répondre à une question.
  *
@@ -50,10 +53,9 @@ export async function answerAction(formData: FormData): Promise<void> {
     p_outcome: 'answered',
     p_skip_if_unpublished: true,
     // Le temps annoncé par le navigateur sert au confort de lecture du parent,
-    // jamais à accorder quoi que ce soit. Une valeur absurde est bornée en base.
-    ...(Number.isFinite(elapsed) && elapsed > 0
-      ? { p_client_elapsed_ms: Math.trunc(elapsed) }
-      : {}),
+    // jamais à accorder quoi que ce soit. La base REFUSE plus d'un jour : un
+    // onglet oublié partirait avec sa réponse, donc ce temps-là ne part pas.
+    ...(elapsed > 0 && elapsed <= ONE_DAY_MS ? { p_client_elapsed_ms: Math.trunc(elapsed) } : {}),
   });
 
   if (error) redirect(`${back}?e=${rpcErrorKey(error)}`);

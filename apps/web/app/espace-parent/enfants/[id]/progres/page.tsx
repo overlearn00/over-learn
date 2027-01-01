@@ -7,6 +7,7 @@ import { getActiveSubjects } from '@/lib/content';
 import { getPage } from '@/lib/i18n';
 import { getChildMetrics, getToReview } from '@/lib/resources';
 import { requireUnlockedParent } from '@/lib/session';
+import { formatDate } from '@over-learn/i18n';
 
 /**
  * PROGRESSION D'UN ENFANT, côté parent, derrière le code parental.
@@ -155,6 +156,17 @@ export default async function ParentChildProgressPage({
         <h2>{t('placement.title')}</h2>
         {suggested ? (
           <p className="ol-prose">{t('placement.suggestion', { level: suggested })}</p>
+        ) : placement?.ended_at ? (
+          // Aucune règle ne traduit encore un score en niveau : on dit que le test
+          // a eu lieu, sans rien en conclure.
+          <p className="ol-prose">
+            {t('placement.taken', {
+              date: formatDate(placement.ended_at, locale, {
+                dateStyle: 'long',
+                timeZone: state.timezone,
+              }),
+            })}
+          </p>
         ) : (
           <p className="ol-muted">{t('placement.none')}</p>
         )}

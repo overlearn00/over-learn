@@ -158,7 +158,7 @@ test('la fin de série récompense, et l accueil affiche la série du jour comme
   await answerCorrectly(page);
   await page.getByRole('link', { name: 'Question suivante' }).click();
   await answerCorrectly(page);
-  await page.getByRole('link', { name: 'Terminer' }).click();
+  await page.getByRole('button', { name: 'Terminer' }).click();
 
   await expect(page.getByRole('heading', { name: 'Série terminée' })).toBeVisible();
 
@@ -173,9 +173,9 @@ test('la fin de série récompense, et l accueil affiche la série du jour comme
 
   await expect(page.getByRole('link', { name: 'Retour à l' })).toBeVisible();
 
-  // L'étape suivante ferme la série en cours : un écran de fin qui la laisse
-  // ouverte continuerait de compter le temps passé.
-  await page.getByRole('button', { name: 'Faire une autre série' }).click();
+  // « Terminer » a fermé la série : l'étape suivante n'est plus qu'un lien. La
+  // série encore ouverte sur cet écran est éprouvée dans `14f-audit-ecrans`.
+  await page.getByRole('link', { name: 'Faire une autre série' }).click();
   await expect(page).toHaveURL(/\/enfant\/entrainement/);
 
   await page.goto('/enfant');
@@ -356,7 +356,7 @@ test("l'écran de fin accorde le score au singulier", async ({ page }) => {
   await page.getByRole('button', { name: 'Valider ma réponse' }).click();
   await page.getByRole('link', { name: 'Question suivante' }).click();
   await answerCorrectly(page);
-  await page.getByRole('link', { name: 'Terminer' }).click();
+  await page.getByRole('button', { name: 'Terminer' }).click();
 
   await expect(
     page.locator('.ol-reward').getByText('Tu as réussi 1 question sur 2.'),

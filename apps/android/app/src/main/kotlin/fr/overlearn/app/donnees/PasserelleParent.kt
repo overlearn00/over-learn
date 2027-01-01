@@ -77,8 +77,8 @@ public interface PasserelleParent {
     /** Le début de la dernière série, ou `null` si l'enfant n'en a ouvert aucune. */
     public suspend fun derniereActivite(idDeLEnfant: String): String?
 
-    /** Le code du niveau suggéré par le dernier positionnement terminé. */
-    public suspend fun niveauSuggere(idDeLEnfant: String): String?
+    /** Le dernier positionnement terminé, ou `null` si l'enfant n'en a passé aucun. */
+    public suspend fun dernierPositionnement(idDeLEnfant: String): LigneDePositionnement?
     public suspend fun messages(): List<MessageAuParent>
     public suspend fun recoitLesMessages(): Boolean
     public suspend fun reglesDesMessages(): ReglesDesMessages
@@ -214,9 +214,9 @@ public class PasserelleParentSupabase(
             }.decodeList<LigneDActivite>().firstOrNull()?.debut
         }
 
-    override suspend fun niveauSuggere(idDeLEnfant: String): String? =
+    override suspend fun dernierPositionnement(idDeLEnfant: String): LigneDePositionnement? =
         appel("attempt_sessions.placement") {
-            client.from("attempt_sessions").select(Columns.list("result")) {
+            client.from("attempt_sessions").select(Columns.list("result", "ended_at")) {
                 filter {
                     eq("child_id", idDeLEnfant)
                     eq("kind", "placement")
@@ -224,7 +224,7 @@ public class PasserelleParentSupabase(
                 }
                 order("ended_at", Order.DESCENDING)
                 limit(1)
-            }.decodeList<LigneDePositionnement>().firstOrNull()?.niveauSuggere
+            }.decodeList<LigneDePositionnement>().firstOrNull()
         }
 
     override suspend fun messages(): List<MessageAuParent> = appel("notifications") {

@@ -126,7 +126,7 @@ test('scénario 2 — avatar, positionnement, premiers exercices, explications',
   // le niveau de l'enfant. La règle qui traduirait un score en niveau suggéré
   // n'est pas tranchée, et l'inventer déplacerait un enfant sur un critère que
   // personne n'a validé.
-  await page.getByRole('link', { name: 'Terminer' }).click();
+  await page.getByRole('button', { name: 'Terminer' }).click();
   await expect(page.getByText(/Ton niveau reste celui que ton parent a choisi/)).toBeVisible();
 
   // ------------------------------------------- premiers exercices, et le
