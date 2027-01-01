@@ -67,7 +67,7 @@ refus y cacherait tout l'écran.
 
 ### Finir la série commencée
 
-Une série ouverte quand l'accès l'était se finit, avec son texte, dans les **trois heures**
+Une série ouverte quand l'accès l'était se finit, avec les textes des questions déjà posées, dans les **trois heures**
 qui suivent son début. La réponse d'un enfant ne se perd pas à la seconde où l'accès se
 ferme. Aucune autre série ne s'ouvre, et aucune leçon ne se lit.
 
@@ -86,7 +86,7 @@ Un événement peut se perdre. Dans le doute, on relit Stripe avant de fermer. T
   donc pas de la seule tâche planifiée.
 
 Un renouvellement sans confirmation se dit : « à confirmer », avec la date où l'accès
-s'arrête, puis un bouton « Vérifier ». `access_state` ne rend plus « actif » une fois l'accès
+s'arrête, puis un bouton « Vérifier », une fois par minute au plus. `access_state` ne rend plus « actif » une fois l'accès
 fermé pour cette raison, mais `incomplete`, un état que les applications installées
 connaissent. Un contrat que Stripe dit ne pas connaître ouvre une alerte.
 

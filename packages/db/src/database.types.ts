@@ -537,14 +537,14 @@ isOneToOne: false
                   ]
                 },"stripe_customers": {
                   Row: {
-                    "checkout_token": string | null,"checkout_until": string | null,"created_at": string,"parent_id": string,"stripe_customer_id": string | null
+                    "check_asked_at": string | null,"checkout_token": string | null,"checkout_until": string | null,"created_at": string,"parent_id": string,"stripe_customer_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "checkout_token"?: string | null,"checkout_until"?: string | null,"created_at"?: string,"parent_id": string,"stripe_customer_id"?: string | null
+                    "check_asked_at"?: string | null,"checkout_token"?: string | null,"checkout_until"?: string | null,"created_at"?: string,"parent_id": string,"stripe_customer_id"?: string | null
                   }
                   Update: {
-                    "checkout_token"?: string | null,"checkout_until"?: string | null,"created_at"?: string,"parent_id"?: string,"stripe_customer_id"?: string | null
+                    "check_asked_at"?: string | null,"checkout_token"?: string | null,"checkout_until"?: string | null,"created_at"?: string,"parent_id"?: string,"stripe_customer_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -826,6 +826,9 @@ isOneToOne: false
 "choices_contain_id":
 { Args: { "p_choices": Json,"p_id": string }; Returns: boolean
                            },
+"claim_billing_check":
+{ Args: { "p_parent_id": string }; Returns: boolean
+                           },
 "claim_checkout":
 { Args: { "p_parent_id": string }; Returns: Json
                            },
@@ -972,7 +975,7 @@ isOneToOne: false
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
 "my_resource_is_open":
-{ Args: { "p_resource_type": string }; Returns: boolean
+{ Args: { "p_resource_id": string,"p_resource_type": string }; Returns: boolean
                            },
 "notify_parent":
 { Args: { "p_kind": string,"p_parent_id": string,"p_payload"?: Json }; Returns: string

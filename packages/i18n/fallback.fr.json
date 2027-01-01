@@ -675,6 +675,7 @@
   "billing.cancel.none": "Aucun abonnement en cours à résilier.",
   "billing.cancel.note": "Vous pouvez résilier à tout moment, depuis cet écran. L'accès reste ouvert jusqu'à la fin de la période déjà payée.",
   "billing.canceled": "Paiement interrompu. Rien n'a été prélevé.",
+  "billing.check.wait": "Une vérification vient d'être faite. Attendez une minute avant d'en demander une autre.",
   "billing.checkout.busy": "Un paiement est déjà en train de s'ouvrir. Patientez un instant, puis réessayez.",
   "billing.children.covered": "Jusqu'à {count, plural, one {# enfant} other {# enfants}} par compte.",
   "billing.grace.until": "L'accès reste ouvert jusqu'au {date}, le temps de régler ce paiement.",

@@ -177,31 +177,60 @@ $fn$;
 comment on function public.session_can_finish is
   'Cette série est-elle assez récente pour se finir, accès fermé compris ? INTERNE.';
 
--- Lire une ressource : l'accès, l'équipe, ou un TEXTE pendant une série qui se finit. Une
--- question de compréhension sans son texte ne se finit pas.
-create function public.my_resource_is_open(p_resource_type text)
+-- Lire une ressource : l'accès, l'équipe, ou LE TEXTE D'UNE QUESTION DÉJÀ POSÉE dans une
+-- série qui se finit. Une question de compréhension sans son texte ne se finit pas ; les
+-- autres textes restent fermés.
+create function public.my_resource_is_open(p_resource_type text, p_resource_id uuid)
 returns boolean
-language sql
+language plpgsql
 stable
 security definer
 set search_path = ''
 as $fn$
-  select auth.uid() is null
-      or public.has_active_access(auth.uid())
-      or public.is_staff(array['admin', 'editor']::public.staff_role[])
-      or (
-        p_resource_type = 'text'
-        and exists (
-          select 1
-            from public.attempt_sessions as s
-            join public.children as c on c.id = s.child_id
-           where c.parent_id = auth.uid() and public.session_can_finish(s.id)
-        )
-      )
+declare
+  v_session record;
+  v_view jsonb;
+begin
+  if auth.uid() is null
+     or public.has_active_access(auth.uid())
+     or public.is_staff(array['admin', 'editor']::public.staff_role[]) then
+    return true;
+  end if;
+  if p_resource_type is distinct from 'text' or p_resource_id is null then
+    return false;
+  end if;
+
+  for v_session in
+    select s.id, s.text_id
+      from public.attempt_sessions as s
+      join public.children as c on c.id = s.child_id
+     where c.parent_id = auth.uid() and public.session_can_finish(s.id)
+  loop
+    if v_session.text_id = p_resource_id then
+      return true;
+    end if;
+    -- La base sait déjà quelles questions ont été posées : on le lui demande, on ne le
+    -- recompte pas.
+    v_view := public.practice_session_view(v_session.id);
+    if exists (
+      select 1
+        from jsonb_array_elements(v_view -> 'items') as i (item)
+       where i.item ->> 'text_id' = p_resource_id::text
+         and (
+           i.item ->> 'id' = v_view ->> 'current_exercise_id'
+           or (i.item ->> 'tries')::int > 0
+           or (i.item ->> 'skipped')::boolean
+         )
+    ) then
+      return true;
+    end if;
+  end loop;
+  return false;
+end;
 $fn$;
 
 comment on function public.my_resource_is_open is
-  'L''appelant peut-il ouvrir cette sorte de ressource ? INTERNE.';
+  'L''appelant peut-il ouvrir cette ressource ? INTERNE.';
 
 -- La même question, pour soi seulement : c'est elle qu'une politique peut poser.
 create function public.my_access_is_open()
@@ -550,6 +579,32 @@ $fn$;
 comment on function public.claim_parent_checks is
   'Les contrats de ce parent à relire maintenant, au plus toutes les dix minutes. Serveur uniquement.';
 
+-- Le bouton « Vérifier » relit tout, contrats inconnus de la base compris. Une minute entre
+-- deux, quel que soit le résultat : chaque vérification appelle Stripe plusieurs fois.
+alter table public.stripe_customers add column check_asked_at timestamptz;
+comment on column public.stripe_customers.check_asked_at is
+  'Dernière vérification demandée par le parent.';
+
+create function public.claim_billing_check(p_parent_id uuid)
+returns boolean
+language plpgsql
+volatile
+security definer
+set search_path = ''
+as $fn$
+begin
+  insert into public.stripe_customers as c (parent_id, check_asked_at)
+  values (p_parent_id, clock_timestamp())
+  on conflict (parent_id) do update
+    set check_asked_at = excluded.check_asked_at
+    where c.check_asked_at is null or c.check_asked_at < now() - interval '1 minute';
+  return found;
+end;
+$fn$;
+
+comment on function public.claim_billing_check is
+  'Ce parent peut-il demander une vérification maintenant ? Une par minute ; la demande est notée. Serveur uniquement.';
+
 -- Stripe dit ne pas connaître ce contrat. Rien ne change pour la famille : c'est à
 -- quelqu'un de regarder. Une alerte fermée à la main ne revient pas avant trente jours.
 create function public.report_missing_subscription(p_subscription_id text)
@@ -626,7 +681,9 @@ declare
 begin
   -- LE DROIT D'ACCÈS, ICI ET PAS DANS L'ÉCRAN : l'API est publique, et trois clients
   -- l'appellent. Même refus que pour une série.
-  if not public.my_resource_is_open(p_resource_type) then
+  if not public.my_resource_is_open(
+    p_resource_type, (select t.id from public.texts as t where t.slug = p_slug)
+  ) then
     raise exception 'Abonnement nécessaire pour lire.' using errcode = 'OL020';
   end if;
 
@@ -720,7 +777,7 @@ declare
 begin
   -- LE DROIT D'ACCÈS, ICI ET PAS DANS L'ÉCRAN : l'API est publique, et trois clients
   -- l'appellent. Même refus que pour une série.
-  if not public.my_resource_is_open(p_resource_type) then
+  if not public.my_resource_is_open(p_resource_type, p_resource_id) then
     raise exception 'Abonnement nécessaire pour lire.' using errcode = 'OL020';
   end if;
 
@@ -1279,16 +1336,18 @@ revoke execute on function
   public.subscription_opens_until(text, boolean, timestamptz, timestamptz),
   public.parent_opens_until(uuid),
   public.session_can_finish(uuid),
-  public.my_resource_is_open(text),
+  public.my_resource_is_open(text, uuid),
   public.my_access_is_open(),
   public.claim_stripe_checks(integer),
   public.claim_parent_checks(uuid),
+  public.claim_billing_check(uuid),
   public.report_missing_subscription(text)
   from public, anon, authenticated;
 grant execute on function public.my_access_is_open() to authenticated;
 grant execute on function
   public.claim_stripe_checks(integer),
   public.claim_parent_checks(uuid),
+  public.claim_billing_check(uuid),
   public.report_missing_subscription(text)
   to service_role;
 

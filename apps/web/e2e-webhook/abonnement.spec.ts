@@ -379,17 +379,26 @@ test('une résiliation dont la réponse se perd est relue chez Stripe', async ({
 test('si Stripe ne peut pas être relu, l’écran ne prétend pas que rien n’a changé', async ({
   page,
 }) => {
-  await subscriber(page);
+  const { parent } = await subscriber(page);
   await fakeStripe.set({ unclear: 'then-down' });
   await page.locator('summary', { hasText: CANCEL }).click();
   await page.getByRole('button', { name: CANCEL }).click();
 
   await expect(page.getByText("Nous n'avons pas pu confirmer")).toBeVisible();
   await expect(page.getByText("Rien n'a été")).toHaveCount(0);
+  // Le même message est déjà à l'écran : on attend la réponse du clic.
+  const checked = page.waitForResponse((answer) => answer.request().method() === 'POST');
   await page.getByRole('button', { name: 'Vérifier' }).click();
+  await (await checked).finished();
   await expect(page.getByText("Nous n'avons pas pu confirmer")).toBeVisible();
 
+  // Aussitôt après : on attend une minute, et le bouton reste là.
   await fakeStripe.set({ down: false });
+  await page.getByRole('button', { name: 'Vérifier' }).click();
+  await expect(page.getByText("Une vérification vient d'être faite")).toBeVisible();
+  await expect(page.getByText('Abonnement résilié')).toHaveCount(0);
+
+  await minutePassed(parent.id);
   await page.getByRole('button', { name: 'Vérifier' }).click();
   await expect(page.getByText("Nous n'avons pas pu confirmer")).toHaveCount(0);
   await expect(page.getByText('Abonnement résilié')).toBeVisible();
@@ -657,6 +666,14 @@ const endTrial = (parentId: string) =>
     .from('parents')
     .update({ created_at: new Date(daysAgo(60) * 1000).toISOString() })
     .eq('id', parentId);
+/** La minute entre deux « Vérifier » est passée. */
+async function minutePassed(parentId: string) {
+  const { error } = await adminClient()
+    .from('stripe_customers')
+    .update({ check_asked_at: new Date(Date.now() - 70_000).toISOString() })
+    .eq('parent_id', parentId);
+  expect(error).toBeNull();
+}
 /** Sans nouvelles de Stripe depuis deux jours. */
 async function unheard(subscriptionId: string) {
   const old = new Date(daysAgo(2) * 1000).toISOString();

@@ -34,7 +34,11 @@ insert into public.themes (slug, label, sort_order, status)
 values ('y2', '{"fr":"Thème"}', 961, 'published');
 insert into public.texts (id, slug, subject_code, level_code, theme_slug, title, body, status)
 values ('00000000-0000-4000-8000-0000000e2d01', 'y2-texte', 'francais', 'ce2', 'y2',
-        '{"fr":"Un texte"}', '{"fr":"Un corps de texte."}', 'published');
+        '{"fr":"Un texte"}', '{"fr":"Un corps de texte."}', 'published'),
+       ('00000000-0000-4000-8000-0000000e2d03', 'y2-suivant', 'francais', 'ce2', 'y2',
+        '{"fr":"Le texte suivant"}', '{"fr":"Un corps de texte."}', 'published'),
+       ('00000000-0000-4000-8000-0000000e2d04', 'y2-ailleurs', 'francais', 'ce2', 'y2',
+        '{"fr":"Un autre texte"}', '{"fr":"Un corps de texte."}', 'published');
 insert into public.lessons (id, slug, subject_code, level_code, title, content, status)
 values ('00000000-0000-4000-8000-0000000e2d02', 'y2-lecon', 'maths', 'ce2', '{"fr":"Une leçon"}',
         '{"fr":{"summary":"Résumé.","sections":[{"heading":"Notion","body":"Un corps.","kind":"notion"}]}}',
@@ -44,6 +48,16 @@ select e.id::uuid, 'reformulation', 'francais', 'ce2',
        '{"fr":{"prompt":"Question.","choices":[{"id":"a","label":"Bonne"},{"id":"b","label":"Mauvaise"}],"explanation":"Parce que a."}}',
        'a', 'published'
   from (values ('00000000-0000-4000-8000-0000000e2e01'), ('00000000-0000-4000-8000-0000000e2e02')) as e (id);
+
+-- Deux questions sur un texte, les premières de leur série.
+insert into public.exercises (id, type, subject_code, level_code, text_id, content, correct_choice_id, status, created_at)
+select e.id::uuid, 'comprehension', 'francais', 'ce2', e.text_id::uuid,
+       '{"fr":{"prompt":"Question.","choices":[{"id":"a","label":"Bonne"},{"id":"b","label":"Mauvaise"}],"explanation":"Parce que a."}}',
+       'a', 'published', e.created_at::timestamptz
+  from (values
+    ('00000000-0000-4000-8000-0000000e2e11', '00000000-0000-4000-8000-0000000e2d01', '2000-01-01'),
+    ('00000000-0000-4000-8000-0000000e2e12', '00000000-0000-4000-8000-0000000e2d03', '2000-01-02')
+  ) as e (id, text_id, created_at);
 
 -- Une série terminée, avec une réponse ; une série en cours.
 insert into public.attempt_sessions (id, child_id, kind, subject_code, level_code, started_at, ended_at)
@@ -199,13 +213,29 @@ select is(
 delete from public.stripe_subscriptions where stripe_subscription_id like 'sub_y2\_%';
 
 -- Une famille qui ouvre son écran : relue, mais pas à chaque fois.
+select pg_temp.essaye('9 minutes');
+select is_empty(
+  $$select public.claim_parent_checks('00000000-0000-4000-8000-0000000e2a01')$$, 'Lu il y a neuf minutes : pas encore');
 select pg_temp.essaye('11 minutes');
 select results_eq(
   $$select public.claim_parent_checks('00000000-0000-4000-8000-0000000e2a01')$$, $$values ('sub_y2')$$,
   'Son contrat est relu quand elle ouvre l''écran');
 select is_empty(
   $$select public.claim_parent_checks('00000000-0000-4000-8000-0000000e2a01')$$,
-  'Au plus une fois toutes les dix minutes');
+  'Et l''essai est noté');
+
+-- Le bouton « Vérifier » : une minute entre deux.
+select ok(public.claim_billing_check('00000000-0000-4000-8000-0000000e2a01'), 'Une première vérification passe');
+select ok(not public.claim_billing_check('00000000-0000-4000-8000-0000000e2a01'), 'Une seconde, aussitôt, attend');
+update public.stripe_customers set check_asked_at = now() - interval '50 seconds'
+ where parent_id = '00000000-0000-4000-8000-0000000e2a01';
+select ok(not public.claim_billing_check('00000000-0000-4000-8000-0000000e2a01'), 'Cinquante secondes : trop tôt');
+update public.stripe_customers set check_asked_at = now() - interval '70 seconds'
+ where parent_id = '00000000-0000-4000-8000-0000000e2a01';
+select ok(public.claim_billing_check('00000000-0000-4000-8000-0000000e2a01'), 'Une minute passée : elle passe');
+select ok(public.claim_billing_check('00000000-0000-4000-8000-0000000e2a02'),
+  'Une famille que Stripe ne connaît pas encore a la même règle');
+select ok(not public.claim_billing_check('00000000-0000-4000-8000-0000000e2a02'), 'Dès la première fois');
 
 -- ============================================ renouvellement jamais confirmé
 select pg_temp.lu('active', -2, -2);
@@ -277,7 +307,17 @@ select lives_ok(
   $$select public.record_attempt('00000000-0000-4000-8000-0000000e2f03', '00000000-0000-4000-8000-0000000e2e01', 'a')$$,
   'La réponse envoyée pendant la fermeture est gardée');
 select lives_ok($$select public.practice_session_view('00000000-0000-4000-8000-0000000e2f03')$$, 'La série se finit');
-select lives_ok($$select public.resource_detail('text', 'y2-texte')$$, 'Avec son texte');
+select lives_ok($$select public.resource_detail('text', 'y2-texte')$$, 'Avec le texte de la question en cours');
+select lives_ok($$select public.resource_pages('text', '00000000-0000-4000-8000-0000000e2d01')$$, 'Et ses pages');
+select throws_ok($$select public.resource_detail('text', 'y2-suivant')$$, 'OL020', null,
+  'Le texte d''une question à venir attend');
+select throws_ok($$select public.resource_detail('text', 'y2-ailleurs')$$, 'OL020', null,
+  'Un texte hors de la série reste fermé');
+select throws_ok($$select public.resource_pages('text', '00000000-0000-4000-8000-0000000e2d04')$$, 'OL020', null,
+  'Ses pages aussi');
+select public.record_attempt('00000000-0000-4000-8000-0000000e2f03', '00000000-0000-4000-8000-0000000e2e11', 'a');
+select lives_ok($$select public.resource_detail('text', 'y2-suivant')$$, 'Question suivante : son texte s''ouvre');
+select lives_ok($$select public.resource_detail('text', 'y2-texte')$$, 'Et le précédent se relit');
 select throws_ok($$select public.resource_detail('lesson', 'y2-lecon')$$, 'OL020', null, 'Mais aucune leçon');
 select throws_ok(
   $$select public.start_attempt_session('00000000-0000-4000-8000-0000000e2c01', 'practice')$$,
@@ -303,6 +343,8 @@ select lives_ok($$select public.practice_session_view('00000000-0000-4000-8000-0
 -- ================================================================ qui peut quoi
 select throws_ok($$select public.claim_stripe_checks()$$, '42501', null,
   'La liste des contrats reste au serveur');
+select throws_ok($$select public.claim_billing_check('00000000-0000-4000-8000-0000000e2a01')$$, '42501', null,
+  'La limite aussi');
 select throws_ok($$select public.parent_opens_until(null)$$, '42501', null, 'La règle est interne');
 set local role anon;
 select throws_ok($$select public.my_access_is_open()$$, '42501', null, 'Un visiteur n''a pas d''accès à demander');

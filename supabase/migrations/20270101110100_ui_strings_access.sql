@@ -9,6 +9,8 @@ insert into public.ui_strings (key, lang, value, context) values
   ('billing.refunded', 'en', 'Your last payment was refunded: access is closed.', 'Parent area, subscription: full refund'),
   ('billing.cancel.effect.refunded', 'fr', 'Votre abonnement s''arrêtera tout de suite, et plus rien ne sera prélevé.', 'Espace parent, abonnement : résilier après un remboursement total'),
   ('billing.cancel.effect.refunded', 'en', 'Your subscription will stop right away, and nothing more will be charged.', 'Parent area, subscription: cancel after a full refund'),
+  ('billing.check.wait', 'fr', 'Une vérification vient d''être faite. Attendez une minute avant d''en demander une autre.', 'Espace parent, abonnement : « Vérifier » demandé trop tôt'),
+  ('billing.check.wait', 'en', 'A check was just made. Wait a minute before asking for another one.', 'Parent area, subscription: check asked too soon'),
   ('billing.status.unconfirmed', 'fr', 'Renouvellement à confirmer', 'Espace parent, abonnement : échéance passée, sans réponse de Stripe'),
   ('billing.status.unconfirmed', 'en', 'Renewal to be confirmed', 'Parent area, subscription: due date passed, no answer from Stripe'),
   ('billing.renewal.waiting', 'fr', 'Votre renouvellement n''est pas encore confirmé par Stripe. L''accès reste ouvert jusqu''au {date}.', 'Espace parent, abonnement : renouvellement en attente'),

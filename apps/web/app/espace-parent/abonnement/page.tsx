@@ -125,7 +125,7 @@ export default async function BillingPage({
       <h1>{t('billing.title')}</h1>
 
       <FormStatus errorKey={e} successKey={ok} t={t} />
-      {e === 'billing.unconfirmed' ? (
+      {e === 'billing.unconfirmed' || (e === 'billing.check.wait' && !access.unconfirmed) ? (
         <form action={checkContractAction}>
           <Submit label={t('billing.unconfirmed.check')} />
         </form>
