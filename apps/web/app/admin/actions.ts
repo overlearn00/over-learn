@@ -170,3 +170,12 @@ export async function deleteContentAction(formData: FormData): Promise<void> {
 
   redirect(withQuery(back, 'ok', 'admin.deleted'));
 }
+
+/** Une alerte de paiement traitée à la main, chez Stripe. La base l'inscrit au journal. */
+export async function closeBillingAlertAction(formData: FormData): Promise<void> {
+  const { client } = await requireStaff(['admin']);
+  const { error } = await client.rpc('close_billing_alert', {
+    p_id: String(formData.get('id') ?? ''),
+  });
+  redirect(error ? `/admin?e=${rpcErrorKey(error)}` : '/admin?ok=admin.billing.alert.closed');
+}

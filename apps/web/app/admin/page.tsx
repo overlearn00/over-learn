@@ -4,11 +4,12 @@ import { formatDateTime } from '@over-learn/i18n';
 import type { Translator } from '@over-learn/i18n';
 import { DataTable, EmptyRow, RowHead } from '@/components/admin-table';
 import { AdminShell } from '@/components/admin-shell';
-import { Card, FormStatus } from '@/components/ui';
+import { closeBillingAlertAction } from '@/app/admin/actions';
+import { Card, FormStatus, Submit } from '@/components/ui';
 import { contentTotals, statusCounts, type StatusCount } from '@/lib/admin';
 import { getCoverage, type Coverage } from '@/lib/coverage';
 import { getPage } from '@/lib/i18n';
-import { auditSubject, listAuditLog, listStaff } from '@/lib/pilotage';
+import { auditSubject, listAuditLog, listBillingAlerts, listStaff } from '@/lib/pilotage';
 import { requireStaff } from '@/lib/staff';
 import { pageMetadata } from '@/lib/metadata';
 
@@ -54,15 +55,17 @@ export default async function AdminHomePage({
   const { client, state, role } = await requireStaff();
   const { locale, t } = await getPage(client, state.locale);
 
-  const [totals, coverage, exercises, texts, lessons, activity, members] = await Promise.all([
-    contentTotals(client),
-    getCoverage(client, locale),
-    statusCounts(client, 'exercises'),
-    statusCounts(client, 'texts'),
-    statusCounts(client, 'lessons'),
-    role === 'admin' ? listAuditLog(client, ACTIVITY_SHOWN) : Promise.resolve([]),
-    role === 'admin' ? listStaff(client) : Promise.resolve([]),
-  ]);
+  const [totals, coverage, exercises, texts, lessons, activity, members, billing] =
+    await Promise.all([
+      contentTotals(client),
+      getCoverage(client, locale),
+      statusCounts(client, 'exercises'),
+      statusCounts(client, 'texts'),
+      statusCounts(client, 'lessons'),
+      role === 'admin' ? listAuditLog(client, ACTIVITY_SHOWN) : Promise.resolve([]),
+      role === 'admin' ? listStaff(client) : Promise.resolve([]),
+      role === 'admin' ? listBillingAlerts(client) : Promise.resolve([]),
+    ]);
 
   const who = new Map(members.map((member) => [member.userId, member.email]));
   const number = (value: number | null): string =>
@@ -86,6 +89,28 @@ export default async function AdminHomePage({
       </header>
 
       <FormStatus errorKey={e} successKey={ok} t={t} />
+
+      {/* Seulement s'il y a quelque chose à faire : un encart toujours vide ne se
+          lit plus le jour où il ne l'est pas. */}
+      {billing.length > 0 ? (
+        <Card>
+          <h2>{t('admin.billing.alerts.title')}</h2>
+          <p className="ol-prose">{t('admin.billing.alerts.intro')}</p>
+          <ul className="ol-list">
+            {billing.map((alert) => (
+              <li className="ol-alert ol-alert--error" key={`${alert.kind}:${alert.reference}`}>
+                {t(`admin.billing.alert.${alert.kind}`, { reference: alert.reference })}
+                {alert.id ? (
+                  <form action={closeBillingAlertAction}>
+                    <input name="id" type="hidden" value={alert.id} />
+                    <Submit label={t('admin.billing.alert.close')} />
+                  </form>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        </Card>
+      ) : null}
 
       {/* ------------------------------------------------------- les tuiles */}
       <ul className="ol-kpi-row">

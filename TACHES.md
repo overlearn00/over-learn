@@ -16,12 +16,23 @@ Demande : `docs/brief-audit-complet.md`. Plan en neuf lots :
 d'Ibrahima. Les constats de sécurité ouverts ne s'écrivent pas ici : le dépôt
 est public.
 
-- [ ] **Lot 1 — sécurité et RGPD** : audit rendu le 2026-12-31, corrections en
-      trois PR. La première (ADR 0095) porte la preuve d'adulte sur le site, la
+- [x] **Lot 1 — sécurité et RGPD** : terminé et en ligne (PR 150, 151 et 152).
+      Audit rendu le 2026-12-31, corrections en trois PR. La première (ADR 0095) porte la preuve d'adulte sur le site, la
       déconnexion sans réseau dans les applications, les en-têtes et les actions
       de CI épinglées. La deuxième (ADR 0096) porte les règles tenues par la base.
       La troisième (ADR 0097) porte la lecture des familles par l'équipe.
-- [ ] Point d'arrêt avec Ibrahima, puis lots 2 à 9.
+- [ ] **Lot 3 — paiement** : en cours, en deux PR.
+  - [x] Abonnement, résiliation, suppression du compte (ADR 0098), branche
+        `audit/pr-d-abonnement`.
+  - [ ] Droit d'accès en base, PR suivante.
+  - [ ] À activer avec l'accord d'Ibrahima : la tâche planifiée qui appelle
+        `/api/stripe/rattrapage` (avec `CRON_SECRET`), les événements
+        `customer.subscription.paused`, `resumed` et `invoice.paid` sur l'adresse du
+        webhook, et
+        le portail client de Stripe pour la carte et les factures.
+  - [ ] À essayer avec le vrai Stripe en mode test : payer, résilier, reprendre,
+        ouvrir le portail, supprimer le compte.
+- [ ] Lots 2 et 4 à 9.
 
 ### 2026-12-26 — l'administration native, avant Google Play
 
@@ -1329,8 +1340,9 @@ dans ce sens-là fait refaire, ou fait renoncer à ce qu'on a déjà.
       leurs conséquences ; recommandation : retirer les trois politiques et
       passer par des fonctions journalisées, dans une PR à elle seule
       — demande la base, un tiers ou Ibrahima : non vérifiable depuis le dépôt
-- [ ] **À trancher par Ibrahima : deux essais gratuits qui peuvent
-      s'additionner.** L'essai Stripe d'une formule (`plans.trial_days`, appliqué
+- [x] **Tranché par Ibrahima le 2027-01-01 : un seul essai, celui de
+      l'application (ADR 0098).** La question était : deux essais gratuits qui
+      peuvent s'additionner. L'essai Stripe d'une formule (`plans.trial_days`, appliqué
       à l'abonnement payant) et l'essai gratuit du produit (réglage
       `subscription_trial_days`, compté par `access_state` avant tout paiement)
       sont deux mécanismes distincts : une famille peut avoir sept jours d'essai
@@ -2852,8 +2864,9 @@ uppercase`). Elle ne lit ni `fallback.fr.json` ni les migrations
 
 ## À faire — phase 4, finitions
 
-- [ ] **Le cycle de vie de l'abonnement n'est PAS joué par Stripe** (scénario
-      4). Le parcours vérifie les états et ce qu'ils ouvrent ou ferment —
+- [ ] **Le cycle de vie de l'abonnement n'est PAS joué par le vrai Stripe**
+      (scénario 4). Depuis l'ADR 0098, la CI le joue avec un faux Stripe qui garde
+      un état ; reste le compte en mode test. Note d'origine : Le parcours vérifie les états et ce qu'ils ouvrent ou ferment —
       souscription, renouvellement, résiliation, expiration par l'heure
       simulée — mais les états sont posés avec la clé de service, pas par des
       événements Stripe. Raison : le webhook relit systématiquement
@@ -2883,7 +2896,9 @@ uppercase`). Elle ne lit ni `fallback.fr.json` ni les migrations
       clé `overlearn_famille_mensuel`
       — demande la base, un tiers ou Ibrahima : non vérifiable depuis le dépôt
 - [ ] **Vérifier le parcours de paiement de bout en bout** une fois le compte
-      créé : `stripe listen --forward-to localhost:3000/api/stripe/webhook`,
+      créé : `stripe listen --forward-to localhost:3000/api/stripe/webhook`, avec
+      un compte Stripe (ou un bac à sable) réservé à la base locale, jamais celui
+      d'une base en service (ADR 0098),
       paiement avec une carte de test, puis vérifier la ligne `subscriptions`
       — demande la base, un tiers ou Ibrahima : non vérifiable depuis le dépôt
 - [x] 2026-11-07 — **Test de positionnement jouable (phase 4)** : il s'ouvre
@@ -2901,8 +2916,9 @@ uppercase`). Elle ne lit ni `fallback.fr.json` ni les migrations
 - [ ] Décider du modèle tarifaire définitif (prix, mensuel ou annuel, palier
       d'enfants) — aujourd'hui : par compte, palier à 2 enfants, mensuel
       — demande la base, un tiers ou Ibrahima : non vérifiable depuis le dépôt
-- [ ] **Portail client Stripe** avant l'ouverture : aujourd'hui, la résiliation
-      passe par nous. La loi française impose une résiliation en ligne aussi
+- [ ] **Portail client Stripe** : la résiliation se fait sur le site depuis
+      l'ADR 0098 ; le portail reste à configurer pour la carte et les factures.
+      Note d'origine : la résiliation passe par nous. La loi française impose une résiliation en ligne aussi
       simple que la souscription, et un abonné qui ne trouve pas comment
       partir fait une réclamation, pas un e-mail poli. Le portail Stripe le
       fournit en une page de configuration.

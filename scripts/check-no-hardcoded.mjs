@@ -201,6 +201,13 @@ const NOW_ALLOWED_FILES = [
   // ne doit ni figer ni ouvrir quoi que ce soit pour les autres. Le jour et
   // l'heure d'une réponse viennent toujours d'app_now.
   'supabase/migrations/20261231120000_rules_held_by_the_database.sql',
+  // Un abonnement par famille (ADR 0098). Aucune règle d'accès ici : ces now()
+  // mesurent des durées TECHNIQUES entre deux machines — la validité du bail
+  // qui réserve un parcours de paiement, la date d'un rejeu de résiliation, la
+  // date d'une alerte. Un compte de test décalé d'un mois ne doit ni garder un
+  // bail un mois, ni retarder une résiliation chez Stripe. Le droit d'accès,
+  // lui, reste calculé sur app_now.
+  'supabase/migrations/20270101100000_one_subscription_per_family.sql',
 ];
 
 /**

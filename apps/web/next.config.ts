@@ -10,13 +10,14 @@ import type { NextConfig } from 'next';
  *
  * `form-action` nomme Stripe parce que, sans JavaScript, le bouton du paiement
  * est un formulaire qui répond par une redirection vers `checkout.stripe.com`,
- * et que le navigateur applique cette règle à la redirection aussi.
+ * et que le navigateur applique cette règle à la redirection aussi. Même chose
+ * pour la carte et les factures, sur `billing.stripe.com`.
  */
 const CONTENT_SECURITY_POLICY = [
   "frame-ancestors 'none'",
   "base-uri 'self'",
   "object-src 'none'",
-  "form-action 'self' https://checkout.stripe.com",
+  "form-action 'self' https://checkout.stripe.com https://billing.stripe.com",
 ].join('; ');
 
 const SECURITY_HEADERS = [

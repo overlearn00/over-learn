@@ -1,93 +1,213 @@
 'use server';
 
 import { redirect } from 'next/navigation';
+import { createServiceClient } from '@over-learn/db';
 import { appUrl } from '@/lib/env';
 import { priceMatchesPlan } from '@/lib/plan-price';
 import { getPlanByCode } from '@/lib/plans';
-import { findActivePrice, getStripe } from '@/lib/stripe';
 import { requireUnlockedParent } from '@/lib/session';
+import { findActivePrice, getStripe } from '@/lib/stripe';
+import {
+  cancelContract,
+  customerOf,
+  openCheckout,
+  refreshContracts,
+  resumeContract,
+} from '@/lib/subscription';
 
 /**
- * Ouvrir le paiement.
+ * LES GESTES DE L'ABONNEMENT, derrière le code parental.
  *
- * La session de paiement est créée CÔTÉ SERVEUR : le navigateur ne voit jamais
- * la clé secrète, ni le tarif, ni le montant. Il reçoit une URL et s'y rend.
+ * Chacun parle à Stripe côté serveur : le navigateur ne voit ni la clé secrète, ni le
+ * tarif. Et chacun peut tomber sur un Stripe qui ne répond pas : le parent lit alors une
+ * phrase, et sait que rien n'a été prélevé.
  *
- * Le tarif est celui de la FORMULE choisie : son `stripe_lookup_key` retrouve
- * le prix Stripe courant. Changer un prix se fait dans `/admin/formules`, sans
- * migration ni déploiement. La formule est relue en base sous la RLS : une
- * formule retirée de la vente n'est pas lisible par une famille, et un code
- * forgé dans le formulaire ne mène donc à aucun paiement.
+ * `redirect` lève une exception pour quitter l'action : il reste donc hors des `try`.
+ */
+const PAGE = '/espace-parent/abonnement';
+const DOWN = `${PAGE}?e=billing.provider.down`;
+const UNCONFIRMED = `${PAGE}?e=billing.unconfirmed`;
+
+/** Exécute le geste, et rend l'adresse où aller ensuite. */
+async function attempt(
+  name: string,
+  work: () => Promise<string>,
+  failed: () => Promise<string> = async () => DOWN,
+): Promise<string> {
+  try {
+    return await work();
+  } catch (cause) {
+    const reason = (cause as { code?: string; type?: string } | null) ?? {};
+    console.error(`[paiement] ${name}`, { code: reason.code ?? reason.type ?? 'unknown' });
+    return failed();
+  }
+}
+
+/**
+ * APRÈS UN ORDRE DONT ON N'A PAS LA RÉPONSE. Stripe a pu l'exécuter avant la panne : on
+ * ne dit donc pas que rien n'a changé. On relit, et Stripe tranche ; sinon, on dit qu'on
+ * ne sait pas.
+ */
+async function reread(
+  userId: string,
+  say: (contracts: { live: number; ending: number }) => string,
+): Promise<string> {
+  const stripe = getStripe();
+  if (!stripe) return UNCONFIRMED;
+  return attempt(
+    'relecture impossible',
+    async () => say(await refreshContracts(stripe, createServiceClient(), userId)),
+    async () => UNCONFIRMED,
+  );
+}
+
+/**
+ * Ouvrir le paiement de LA formule choisie.
+ *
+ * La formule est relue en base sous la RLS : une formule retirée de la vente n'est pas
+ * lisible par une famille, et un code forgé dans le formulaire ne mène à aucun paiement.
  */
 export async function startCheckoutAction(formData: FormData): Promise<void> {
-  const back = '/espace-parent/abonnement';
   const stripe = getStripe();
-  if (!stripe) redirect(`${back}?e=billing.unavailable`);
+  if (!stripe) redirect(`${PAGE}?e=billing.unavailable`);
 
-  const { client, userId, email } = await requireUnlockedParent(back);
+  const { client, userId, email } = await requireUnlockedParent(PAGE);
 
-  const plan = await getPlanByCode(client, String(formData.get('plan') ?? ''));
-  const lookupKey = plan?.isActive ? (plan.stripeLookupKey ?? '') : '';
-  const price = lookupKey ? await findActivePrice(stripe, lookupKey) : null;
+  const target = await attempt('ouverture impossible', async () => {
+    const plan = await getPlanByCode(client, String(formData.get('plan') ?? ''));
+    const lookupKey = plan?.isActive ? (plan.stripeLookupKey ?? '') : '';
+    const price = lookupKey ? await findActivePrice(stripe, lookupKey) : null;
+    if (!plan || !price) return `${PAGE}?e=billing.no.price`;
 
-  if (!plan || !price) redirect(`${back}?e=billing.no.price`);
+    /*
+      LE PRIX FACTURÉ DOIT ÊTRE CELUI QU'ON A AFFICHÉ (audit de la PR 21).
 
-  /*
-    LE PRIX FACTURÉ DOIT ÊTRE CELUI QU'ON A AFFICHÉ (audit de la PR 21).
+      L'écran a montré `plans.amount_cents` ; Stripe prélèverait le prix trouvé
+      par la clé. S'ils divergent — synchronisation ratée, Stripe absent au
+      moment d'enregistrer, prix modifié à la main dans Stripe —, on REFUSE de
+      partir au paiement plutôt que de faire payer à une famille un montant
+      qu'elle n'a pas lu. Le journal du serveur garde la trace, sans aucune donnée
+      personnelle : le code de la formule et les deux montants suffisent à
+      l'administration pour resynchroniser.
+    */
+    if (!priceMatchesPlan(price, plan)) {
+      console.error('[paiement] prix Stripe différent de la formule, paiement refusé', {
+        plan: plan.code,
+        price: price.id,
+        stripe: {
+          amount: price.unit_amount,
+          currency: price.currency,
+          interval: price.recurring?.interval,
+        },
+        formule: { amount: plan.amountCents, currency: plan.currency, interval: plan.interval },
+      });
+      return `${PAGE}?e=billing.no.price`;
+    }
 
-    L'écran a montré `plans.amount_cents` ; Stripe prélèverait le prix trouvé
-    par la clé. S'ils divergent — synchronisation ratée, Stripe absent au
-    moment d'enregistrer, prix modifié à la main dans Stripe —, on REFUSE de
-    partir au paiement plutôt que de faire payer à une famille un montant
-    qu'elle n'a pas lu. Le journal du serveur garde la trace, sans aucune donnée
-    personnelle : le code de la formule et les deux montants suffisent à
-    l'administration pour resynchroniser.
-  */
-  if (!priceMatchesPlan(price, plan)) {
-    console.error('[paiement] prix Stripe différent de la formule, paiement refusé', {
-      plan: plan.code,
-      price: price.id,
-      stripe: {
-        amount: price.unit_amount,
-        currency: price.currency,
-        interval: price.recurring?.interval,
-      },
-      formule: { amount: plan.amountCents, currency: plan.currency, interval: plan.interval },
+    const answer = await openCheckout(stripe, createServiceClient(), {
+      parentId: userId,
+      email,
+      priceId: price.id,
+      planCode: plan.code,
+      // Stripe remplace lui-même {CHECKOUT_SESSION_ID}.
+      successUrl: `${appUrl()}${PAGE}/retour?session_id={CHECKOUT_SESSION_ID}`,
+      cancelUrl: `${appUrl()}${PAGE}?e=billing.canceled`,
     });
-    redirect(`${back}?e=billing.no.price`);
-  }
-
-  const priceId = price.id;
-
-  const { data: existing } = await client
-    .from('subscriptions')
-    .select('stripe_customer_id')
-    .eq('parent_id', userId)
-    .maybeSingle();
-
-  const session = await stripe.checkout.sessions.create({
-    mode: 'subscription',
-    line_items: [{ price: priceId, quantity: 1 }],
-    success_url: `${appUrl()}${back}?ok=billing.thanks`,
-    cancel_url: `${appUrl()}${back}?e=billing.canceled`,
-    // Le lien entre le paiement et le compte : c'est par là que le webhook
-    // retrouvera le parent. Sans cela, un paiement arriverait sans propriétaire.
-    client_reference_id: userId,
-    metadata: { parent_id: userId },
-    subscription_data: {
-      metadata: { parent_id: userId, plan_code: plan?.code ?? '' },
-      // L'essai Stripe de la formule, s'il y en a un. L'essai gratuit du
-      // produit, lui, est déjà compté par `access_state`.
-      ...(plan && plan.trialDays > 0 ? { trial_period_days: plan.trialDays } : {}),
-    },
-    ...(existing?.stripe_customer_id
-      ? { customer: existing.stripe_customer_id }
-      : email
-        ? { customer_email: email }
-        : {}),
+    if ('url' in answer) return answer.url;
+    return answer.refused === 'billing.pending'
+      ? `${PAGE}?attente=1`
+      : `${PAGE}?e=${answer.refused}`;
   });
 
-  if (!session.url) redirect(`${back}?e=billing.unavailable`);
+  redirect(target);
+}
 
-  redirect(session.url);
+/** La carte et les factures : le portail de Stripe, ouvert pour ce client seulement. */
+export async function openPortalAction(): Promise<void> {
+  const stripe = getStripe();
+  if (!stripe) redirect(`${PAGE}?e=billing.unavailable`);
+  const { userId } = await requireUnlockedParent(PAGE);
+
+  let target = `${PAGE}?e=billing.portal.unavailable`;
+  try {
+    const customer = await customerOf(createServiceClient(), userId);
+    if (customer) {
+      const session = await stripe.billingPortal.sessions.create({
+        customer,
+        return_url: `${appUrl()}${PAGE}`,
+      });
+      target = session.url;
+    }
+  } catch (cause) {
+    // Portail non configuré, ou Stripe absent : la résiliation reste possible ici.
+    console.error('[paiement] portail indisponible', {
+      code: (cause as { code?: string } | null)?.code ?? 'unknown',
+    });
+  }
+  redirect(target);
+}
+
+/**
+ * RÉSILIER, sans passer par le portail : il se configure chez Stripe, et un portail mal
+ * réglé laisserait un parent sans sortie. Ce bouton ne dépend d'aucun réglage.
+ */
+export async function cancelContractAction(): Promise<void> {
+  const stripe = getStripe();
+  if (!stripe) redirect(`${PAGE}?e=billing.unavailable`);
+  const { userId } = await requireUnlockedParent(PAGE);
+
+  redirect(
+    await attempt(
+      'résiliation impossible',
+      async () => {
+        const outcome = await cancelContract(stripe, createServiceClient(), userId);
+        if (outcome === 'none') return `${PAGE}?e=billing.cancel.none`;
+        return `${PAGE}?ok=${outcome === 'scheduled' ? 'billing.cancel.done' : 'billing.cancel.done.now'}`;
+      },
+      () =>
+        reread(userId, ({ live, ending }) => {
+          if (live === 0) return `${PAGE}?ok=billing.cancel.done.now`;
+          // Stripe répond de nouveau, et le contrat court toujours : rien n'a changé.
+          return live === ending ? `${PAGE}?ok=billing.cancel.done` : DOWN;
+        }),
+    ),
+  );
+}
+
+/** « Vérifier » : relire l'état chez Stripe, quand un ordre est resté sans réponse. */
+export async function checkContractAction(): Promise<void> {
+  if (!getStripe()) redirect(`${PAGE}?e=billing.unavailable`);
+  const { userId } = await requireUnlockedParent(PAGE);
+  redirect(await reread(userId, () => PAGE));
+}
+
+export async function resumeContractAction(): Promise<void> {
+  const stripe = getStripe();
+  if (!stripe) redirect(`${PAGE}?e=billing.unavailable`);
+  const { client, userId } = await requireUnlockedParent(PAGE);
+
+  redirect(
+    await attempt(
+      'reprise impossible',
+      async () => {
+        const { data } = await client
+          .from('subscriptions')
+          .select('stripe_subscription_id')
+          .eq('parent_id', userId)
+          .maybeSingle();
+        if (!data?.stripe_subscription_id) return `${PAGE}?e=billing.cancel.none`;
+        const resumed = await resumeContract(
+          stripe,
+          createServiceClient(),
+          data.stripe_subscription_id,
+          userId,
+        );
+        return resumed ? `${PAGE}?ok=billing.resume.done` : `${PAGE}?e=billing.cancel.none`;
+      },
+      () =>
+        reread(userId, ({ live, ending }) =>
+          live > ending ? `${PAGE}?ok=billing.resume.done` : DOWN,
+        ),
+    ),
+  );
 }

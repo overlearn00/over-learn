@@ -357,6 +357,21 @@ export async function listStaff(client: SupabaseClient): Promise<StaffMember[]> 
   }));
 }
 
+// ------------------------------------------------------- paiements à vérifier
+export interface BillingAlert {
+  /** Absent : elle se ferme d'elle-même. */
+  id: string | null;
+  kind: string;
+  /** Un identifiant de Stripe, à chercher dans son tableau de bord. */
+  reference: string;
+}
+
+/** Ce que le paiement demande de regarder à la main. La base réserve aux administrateurs. */
+export async function listBillingAlerts(client: SupabaseClient): Promise<BillingAlert[]> {
+  const { data } = await client.rpc('billing_alerts_open');
+  return (data as unknown as BillingAlert[] | null) ?? [];
+}
+
 // ------------------------------------------------------------------ journal
 export interface AuditEntry {
   id: string;

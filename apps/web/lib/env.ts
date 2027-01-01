@@ -142,5 +142,30 @@ export const stripeSecretKey = (): string | undefined => optional('STRIPE_SECRET
 
 export const stripeWebhookSecret = (): string | undefined => optional('STRIPE_WEBHOOK_SECRET');
 
+/**
+ * LE FAUX STRIPE DES TESTS. Une adresse de CETTE machine, et aucune autre : une
+ * variable mal posée ne doit pas pouvoir envoyer la clé secrète ailleurs.
+ */
+export const stripeApiBase = (): URL | undefined => {
+  const value = optional('OVERLEARN_STRIPE_API_BASE');
+  if (!value) return undefined;
+  const url = new URL(value);
+  if (url.hostname !== '127.0.0.1') {
+    throw new Error("OVERLEARN_STRIPE_API_BASE ne sert qu'aux tests : 127.0.0.1 seulement.");
+  }
+  return url;
+};
+
+/**
+ * Le secret de la tâche planifiée qui rattrape les résiliations. `CRON_SECRET` est le
+ * nom que Vercel emploie. Absent ou trop court, le point d'entrée reste fermé.
+ */
+export const cronSecret = (): string | undefined => {
+  const value = optional('CRON_SECRET');
+  return value && new TextEncoder().encode(value).length >= MINIMUM_SECRET_BYTES
+    ? value
+    : undefined;
+};
+
 /** Le paiement est-il branché ? Un écran honnête doit pouvoir répondre non. */
 export const stripeIsConfigured = (): boolean => Boolean(stripeSecretKey());

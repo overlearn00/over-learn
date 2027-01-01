@@ -31,7 +31,7 @@ const SIGN_IN = `/connexion?next=${encodeURIComponent(SETTINGS)}`;
 
 const STEPS = ['1', '2', '3', '4'] as const;
 const ERASED = ['1', '2', '3'] as const;
-const KEPT = ['1', '2', '3', '4'] as const;
+const KEPT = ['1', '2', '3', '4', '5'] as const;
 
 export async function generateMetadata(): Promise<Metadata> {
   return pageMetadata('deletion.page.link');
@@ -76,8 +76,7 @@ export default async function AccountDeletionPage() {
               </li>
             ))}
           </ol>
-          {/* AVANT le bouton : c'est la seule chose à faire avant de supprimer.
-              `delete_account` efface notre ligne, il n'appelle pas Stripe. */}
+          {/* AVANT le bouton : ce que la suppression fait à un abonnement. */}
           <p className="ol-alert ol-alert--info">{t('deletion.page.billing.body')}</p>
           <p>
             <Link className="ol-button ol-button--accent ol-button--tall" href={SIGN_IN}>

@@ -193,6 +193,26 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"billing_alerts": {
+                  Row: {
+                    "id": string,"kind": string,"opened_at": string,"parent_id": string | null,"resolved_at": string | null,"stripe_reference": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "id"?: string,"kind": string,"opened_at"?: string,"parent_id"?: string | null,"resolved_at"?: string | null,"stripe_reference": string
+                  }
+                  Update: {
+                    "id"?: string,"kind"?: string,"opened_at"?: string,"parent_id"?: string | null,"resolved_at"?: string | null,"stripe_reference"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "billing_alerts_parent_id_fkey"
+      columns: ["parent_id"]
+isOneToOne: false
+      referencedRelation: "parents"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"children": {
                   Row: {
                     "avatar": NonNullable<Json>,"created_at": string,"first_name": string,"id": string,"level_code": string,"parent_id": string,"reading_preferences": NonNullable<Json>
@@ -501,6 +521,40 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"stripe_cancellations": {
+                  Row: {
+                    "attempts": number,"deleted_at": string,"done_at": string | null,"last_error": string | null,"next_attempt_at": string,"requested_at": string,"stripe_reference": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "attempts"?: number,"deleted_at"?: string,"done_at"?: string | null,"last_error"?: string | null,"next_attempt_at"?: string,"requested_at"?: string,"stripe_reference": string
+                  }
+                  Update: {
+                    "attempts"?: number,"deleted_at"?: string,"done_at"?: string | null,"last_error"?: string | null,"next_attempt_at"?: string,"requested_at"?: string,"stripe_reference"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"stripe_customers": {
+                  Row: {
+                    "checkout_token": string | null,"checkout_until": string | null,"created_at": string,"parent_id": string,"stripe_customer_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "checkout_token"?: string | null,"checkout_until"?: string | null,"created_at"?: string,"parent_id": string,"stripe_customer_id"?: string | null
+                  }
+                  Update: {
+                    "checkout_token"?: string | null,"checkout_until"?: string | null,"created_at"?: string,"parent_id"?: string,"stripe_customer_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "stripe_customers_parent_id_fkey"
+      columns: ["parent_id"]
+isOneToOne: true
+      referencedRelation: "parents"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"stripe_events": {
                   Row: {
                     "id": string,"received_at": string,"type": string
@@ -514,6 +568,26 @@ isOneToOne: false
                   }
                   Relationships: [
                     
+                  ]
+                },"stripe_subscriptions": {
+                  Row: {
+                    "amount_cents": number | null,"applied_ticket": number,"billing_interval": string | null,"cancel_at": string | null,"created_at": string,"currency": string | null,"current_period_end": string | null,"parent_id": string,"plan_code": string | null,"price_lookup_key": string | null,"stripe_created_at": string | null,"stripe_customer_id": string | null,"stripe_status": string,"stripe_subscription_id": string,"trial_end": string | null,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount_cents"?: number | null,"applied_ticket"?: number,"billing_interval"?: string | null,"cancel_at"?: string | null,"created_at"?: string,"currency"?: string | null,"current_period_end"?: string | null,"parent_id": string,"plan_code"?: string | null,"price_lookup_key"?: string | null,"stripe_created_at"?: string | null,"stripe_customer_id"?: string | null,"stripe_status": string,"stripe_subscription_id": string,"trial_end"?: string | null,"updated_at"?: string
+                  }
+                  Update: {
+                    "amount_cents"?: number | null,"applied_ticket"?: number,"billing_interval"?: string | null,"cancel_at"?: string | null,"created_at"?: string,"currency"?: string | null,"current_period_end"?: string | null,"parent_id"?: string,"plan_code"?: string | null,"price_lookup_key"?: string | null,"stripe_created_at"?: string | null,"stripe_customer_id"?: string | null,"stripe_status"?: string,"stripe_subscription_id"?: string,"trial_end"?: string | null,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "stripe_subscriptions_parent_id_fkey"
+      columns: ["parent_id"]
+isOneToOne: false
+      referencedRelation: "parents"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"student_badges": {
                   Row: {
@@ -557,14 +631,14 @@ isOneToOne: false
                   ]
                 },"subscriptions": {
                   Row: {
-                    "cancel_at": string | null,"child_count": number,"created_at": string,"current_period_end": string | null,"parent_id": string,"price_lookup_key": string | null,"status": Database["public"]['Enums']["subscription_status"],"stripe_customer_id": string | null,"stripe_subscription_id": string | null,"trial_end": string | null,"updated_at": string
+                    "amount_cents": number | null,"billing_interval": string | null,"cancel_at": string | null,"child_count": number,"created_at": string,"currency": string | null,"current_period_end": string | null,"parent_id": string,"plan_code": string | null,"price_lookup_key": string | null,"status": Database["public"]['Enums']["subscription_status"],"stripe_customer_id": string | null,"stripe_status": string | null,"stripe_subscription_id": string | null,"trial_end": string | null,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "cancel_at"?: string | null,"child_count"?: number,"created_at"?: string,"current_period_end"?: string | null,"parent_id": string,"price_lookup_key"?: string | null,"status"?: Database["public"]['Enums']["subscription_status"],"stripe_customer_id"?: string | null,"stripe_subscription_id"?: string | null,"trial_end"?: string | null,"updated_at"?: string
+                    "amount_cents"?: number | null,"billing_interval"?: string | null,"cancel_at"?: string | null,"child_count"?: number,"created_at"?: string,"currency"?: string | null,"current_period_end"?: string | null,"parent_id": string,"plan_code"?: string | null,"price_lookup_key"?: string | null,"status"?: Database["public"]['Enums']["subscription_status"],"stripe_customer_id"?: string | null,"stripe_status"?: string | null,"stripe_subscription_id"?: string | null,"trial_end"?: string | null,"updated_at"?: string
                   }
                   Update: {
-                    "cancel_at"?: string | null,"child_count"?: number,"created_at"?: string,"current_period_end"?: string | null,"parent_id"?: string,"price_lookup_key"?: string | null,"status"?: Database["public"]['Enums']["subscription_status"],"stripe_customer_id"?: string | null,"stripe_subscription_id"?: string | null,"trial_end"?: string | null,"updated_at"?: string
+                    "amount_cents"?: number | null,"billing_interval"?: string | null,"cancel_at"?: string | null,"child_count"?: number,"created_at"?: string,"currency"?: string | null,"current_period_end"?: string | null,"parent_id"?: string,"plan_code"?: string | null,"price_lookup_key"?: string | null,"status"?: Database["public"]['Enums']["subscription_status"],"stripe_customer_id"?: string | null,"stripe_status"?: string | null,"stripe_subscription_id"?: string | null,"trial_end"?: string | null,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -688,6 +762,12 @@ isOneToOne: false
 "app_setting_text":
 { Args: { "p_default": string,"p_key": string }; Returns: string
                            },
+"apply_stripe_subscription":
+{ Args: { "p_parent_id": string,"p_subscription": Json,"p_ticket": number }; Returns: string
+                           },
+"attach_stripe_customer":
+{ Args: { "p_customer": string,"p_parent_id": string,"p_token": string }; Returns: boolean
+                           },
 "attempt_session_state":
 { Args: { "p_session_id": string }; Returns: Json
                            },
@@ -708,6 +788,9 @@ isOneToOne: false
                            },
 "badge_rule_is_met":
 { Args: { "p_child_id": string,"p_rule": Json }; Returns: boolean
+                           },
+"billing_alerts_open":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "child_for_device":
 { Args: { "p_child_id": string }; Returns: Json
@@ -743,8 +826,17 @@ isOneToOne: false
 "choices_contain_id":
 { Args: { "p_choices": Json,"p_id": string }; Returns: boolean
                            },
+"claim_checkout":
+{ Args: { "p_parent_id": string }; Returns: Json
+                           },
+"claim_stripe_cancellations":
+{ Args: { "p_limit"?: number }; Returns: string[]
+                           },
 "close_abandoned_sessions":
 { Args: Record<PropertyKey, never>; Returns: number
+                           },
+"close_billing_alert":
+{ Args: { "p_id": string }; Returns: undefined
                            },
 "consent_is_current":
 { Args: { "p_parent_id": string }; Returns: boolean
@@ -817,6 +909,12 @@ isOneToOne: false
 "find_family":
 { Args: { "p_email": string }; Returns: Json
                            },
+"finish_checkout":
+{ Args: { "p_parent_id": string,"p_token": string }; Returns: boolean
+                           },
+"finish_stripe_cancellation":
+{ Args: { "p_error"?: string,"p_reference": string }; Returns: undefined
+                           },
 "grant_staff_role":
 { Args: { "p_email": string,"p_role": Database["public"]['Enums']["staff_role"] }; Returns: string
                            },
@@ -875,6 +973,9 @@ isOneToOne: false
                            },
 "practice_session_view":
 { Args: { "p_session_id": string }; Returns: Json
+                           },
+"project_subscription":
+{ Args: { "p_parent_id": string }; Returns: undefined
                            },
 "publish_legal_document":
 { Args: { "p_id": string }; Returns: string
@@ -972,6 +1073,12 @@ isOneToOne: false
                            },
 "start_attempt_session":
 { Args: { "p_child_id": string,"p_kind": Database["public"]['Enums']["attempt_session_kind"],"p_level_code"?: string,"p_subject_code"?: string,"p_text_id"?: string }; Returns: string
+                           },
+"stripe_status_is_live":
+{ Args: { "p_status": string }; Returns: boolean
+                           },
+"stripe_sync_ticket":
+{ Args: Record<PropertyKey, never>; Returns: number
                            },
 "test_account_email_allowed":
 { Args: { "p_email": string }; Returns: boolean

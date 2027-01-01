@@ -167,7 +167,7 @@ export default async function SettingsPage({
 
       <section className="ol-danger-zone ol-stack ol-stack--tight">
         <h2>{t('settings.delete.title')}</h2>
-        <p className="ol-alert ol-alert--error">{t('settings.delete.warning')}</p>
+        <p className="ol-alert ol-alert--error">{t('settings.delete.warning.site')}</p>
         <form action={deleteAccountAction} className="ol-stack ol-stack--tight">
           <Checkbox label={t('settings.delete.step1')} name="understood" />
           <Field
