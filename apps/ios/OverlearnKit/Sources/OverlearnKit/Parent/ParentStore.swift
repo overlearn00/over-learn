@@ -151,13 +151,20 @@ public final class ParentStore {
     public let flags: DeviceFlags
     /// L'identifiant du compte, pour la charge des drapeaux d'appareil.
     public private(set) var accountId: String
+    private let deviceTimezone: @Sendable () -> String
+    /// L'appel en cours, pour que les tests sachent quand il est fini.
+    private(set) var timezoneUpdate: Task<Void, Never>?
 
     public init(
         gateway: any ParentGateway,
         auth: any AuthGateway,
         accountId: String,
-        flags: DeviceFlags = DeviceFlags()
+        flags: DeviceFlags = DeviceFlags(),
+        deviceTimezone: @escaping @Sendable () -> String = {
+            TimeZone.autoupdatingCurrent.identifier
+        }
     ) {
+        self.deviceTimezone = deviceTimezone
         self.gateway = gateway
         self.auth = auth
         self.accountId = accountId
@@ -249,6 +256,7 @@ public final class ParentStore {
             route = ParentRoute(
                 state, childHasTheDevice: childHasTheDevice, prefersFamily: prefersFamily)
             lastDiagnostic = nil
+            tellTimezone(known: state.timezone)
         } catch let failure as OverlearnRequestFailure {
             route = .failed(failure.errorKey)
             isOffline = failure.isOffline
@@ -266,6 +274,23 @@ public final class ParentStore {
             #endif
             route = .failed(OverlearnErrorKeys.generic)
             lastDiagnostic = nil
+        }
+    }
+
+    /**
+     LE FUSEAU DE L'APPAREIL, DIT À LA BASE S'IL DIFFÈRE (ADR 0100).
+
+     Série, exercice du jour et heures calmes se comptent dans le fuseau de la
+     famille, et seul l'appareil le connaît. L'écran est DÉJÀ ouvert quand
+     l'appel part : un échec se tait, et la prochaine ouverture réessaie. La
+     base peut refuser la valeur : on garde celle qu'elle rend.
+     */
+    private func tellTimezone(known: String?) {
+        let device = deviceTimezone()
+        guard device != known else { return }
+        timezoneUpdate = Task {
+            guard let kept = try? await gateway.rememberTimezone(device) else { return }
+            account?.timezone = kept
         }
     }
 

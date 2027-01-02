@@ -39,12 +39,16 @@ est public.
   - [x] Écrans, branche `audit/lot2-pr-1-ecrans` : un second clic n'envoie plus
         une seconde réponse, le temps passé arrive au parent, un test de
         positionnement passé se dit avec sa date (trois clients), et l'écran de
-        fin ne laisse plus la série ouverte.
-  - [ ] Base : fuseau de la famille, badges, séries qui se ferment trop tôt,
-        ordre des questions, temps de réponse natif au-delà de 24 h ; série
-        laissée ouverte quand toutes les questions sont réglées ; deuxième
-        essai accepté sur une question déjà réussie ; sur iOS, date du test
-        dans le fuseau de l'appareil et non de la famille.
+        fin ne laisse plus la série ouverte (PR #155, en ligne).
+  - [x] Base, branche `audit/lot2-pr-2-base` : le fuseau de la famille suit
+        l'appareil sur les trois clients (ADR 0100) ; les badges comptent des
+        questions différentes, et l'entraînement commence par les questions
+        jamais vues (ADR 0101) ; lire le texte garde la série ouverte ; tout
+        régler suffit à faire l'exercice du jour ; une question réussie ne se
+        rejoue pas ; un temps impossible ne fait plus perdre la réponse.
+  - [ ] À décider avec Ibrahima : la politique de confidentialité ne nomme pas
+        encore le fuseau horaire du parent. La phrase est proposée, rien n'est
+        écrit ni publié.
 - [ ] Lots 4 à 9. À reprendre au lot 4, vus pendant le lot 2 :
   - [ ] Site : après une réponse, le focus du clavier retombe en haut de la page.
   - [ ] Site : quitter une série en cours par un onglet la laisse ouverte ;

@@ -5,6 +5,7 @@ import { BadgeRail } from '@/components/badge-rail';
 import { ChildProfileMenu } from '@/components/child-profile-menu';
 import { Icon } from '@/components/icon';
 import { ChildShell } from '@/components/child-shell';
+import { FamilyTimezone } from '@/components/family-timezone';
 import { ProgressBar } from '@/components/progress-bar';
 import { getActiveSubjects } from '@/lib/content';
 import { subjectTone } from '@/lib/subject-tone';
@@ -80,6 +81,7 @@ export default async function ChildHomePage() {
 
   return (
     <ChildShell t={t} tab="home" wide>
+      <FamilyTimezone known={state.timezone} />
       {/* ------------------------------------------------- salutation et profil */}
       <header className="ol-child-header">
         <h1 className="ol-greeting__name">

@@ -174,7 +174,8 @@ select throws_ok(
 );
 
 -- --- Le nombre d'essais suit le RÉGLAGE, pas une constante --------------
--- Deux essais par défaut : le troisième est refusé.
+-- Deux essais par défaut : le troisième est refusé. Les deux sont RATÉS : une question
+-- réussie ne se rejoue pas, elle rend son résultat (éprouvé dans Z3).
 select is(
   (select (public.record_attempt(
       (select id from public.attempt_sessions where child_id = '00000000-0000-4000-8000-00000002c001' limit 1),
@@ -188,7 +189,7 @@ select is(
   (select (public.record_attempt(
       (select id from public.attempt_sessions where child_id = '00000000-0000-4000-8000-00000002c001' limit 1),
       '00000000-0000-4000-8000-00000002e004',
-      'a') ->> 'tries_left')::int),
+      'b') ->> 'tries_left')::int),
   0,
   'Au deuxième essai, il ne reste plus rien'
 );

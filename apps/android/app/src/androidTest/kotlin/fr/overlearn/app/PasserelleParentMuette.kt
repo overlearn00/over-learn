@@ -22,6 +22,12 @@ internal open class PasserelleParentMuette : PasserelleParent {
         error("La passerelle parent ne devait pas recevoir « $nom » dans ce test.")
 
     override suspend fun etatDuCompte(): EtatDuCompte = jamais("etatDuCompte")
+
+    /**
+     * La seule qui réponde d'elle-même : l'appel part dès que l'émulateur n'est pas à l'heure
+     * de Paris, ce qu'aucun test d'écran ne choisit. Elle garde le fuseau du compte.
+     */
+    override suspend fun retenirLeFuseau(fuseau: String): String = "Europe/Paris"
     override suspend fun enfants(): List<ProfilEnfant> = jamais("enfants")
     override suspend fun niveaux(): List<NiveauScolaire> = jamais("niveaux")
     override suspend fun langues(): List<LangueDeLApplication> = jamais("langues")

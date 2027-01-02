@@ -73,6 +73,16 @@ private final class FakeParentGateway: ParentGateway, @unchecked Sendable {
         if let failure { throw failure }
     }
 
+    var toldTimezones: [String] = []
+    var timezoneFails = false
+    func rememberTimezone(_ identifier: String) async throws -> String {
+        if timezoneFails { throw OverlearnRequestFailure(errorKey: "error.generic") }
+        return lock.withLock {
+            toldTimezones.append(identifier)
+            // Comme la base : un fuseau sans lieu est ignoré.
+            return identifier.contains("/") ? identifier : state.timezone ?? "Europe/Paris"
+        }
+    }
     func accountState() async throws -> AccountState {
         try check()
         return lock.withLock { state }
@@ -290,6 +300,42 @@ struct ParentStoreTests {
         gateway.failure = OverlearnRequestFailure(errorKey: "error.generic")
         await store.loadRoute()
         #expect(store.route == .failed("error.generic"))
+    }
+
+    // ------------------------------------------------- le fuseau (ADR 0100)
+
+    @Test(
+        "le fuseau de l'appareil est dit à l'ouverture, seulement s'il diffère",
+        arguments: [
+            ("America/Guadeloupe", ["America/Guadeloupe"], "America/Guadeloupe"),
+            ("Europe/Paris", [], "Europe/Paris"),
+            ("GMT", ["GMT"], "Europe/Paris"),
+        ])
+    func timezoneFollowsDevice(device: String, told: [String], kept: String) async {
+        let gateway = FakeParentGateway()
+        let store = ParentStore(
+            gateway: gateway, auth: StubAuthGateway(), accountId: "compte-1",
+            flags: DeviceFlags(storage: InMemoryDeviceFlagStorage()),
+            deviceTimezone: { device })
+        await store.loadRoute()
+        await store.timezoneUpdate?.value
+        #expect(gateway.toldTimezones == told)
+        #expect(store.account?.timezone == kept)
+    }
+
+    @Test("un fuseau qui ne part pas n'empêche pas d'entrer")
+    func timezoneFailureIsSilent() async {
+        let gateway = FakeParentGateway()
+        gateway.state = AccountState(childrenCount: 1)
+        gateway.timezoneFails = true
+        let store = ParentStore(
+            gateway: gateway, auth: StubAuthGateway(), accountId: "compte-1",
+            flags: DeviceFlags(storage: InMemoryDeviceFlagStorage()),
+            deviceTimezone: { "America/Guadeloupe" })
+        await store.loadRoute()
+        await store.timezoneUpdate?.value
+        #expect(store.route == .childPicker)
+        #expect(store.account?.timezone == "Europe/Paris")
     }
 
     // ------------------------------------------------- l'équipe (ADR 0092)

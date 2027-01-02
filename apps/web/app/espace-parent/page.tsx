@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { Avatar } from '@/components/avatar';
 import { BadgeIcon } from '@/components/badge-icon';
 import { EmptyState } from '@/components/empty-state';
+import { FamilyTimezone } from '@/components/family-timezone';
 import { ParentShell } from '@/components/parent-shell';
 import { ProgressRing } from '@/components/progress-ring';
 import { FormStatus } from '@/components/ui';
@@ -89,6 +90,7 @@ export default async function ParentAreaPage({
       staffRole={state.staff_role}
       t={t}
     >
+      <FamilyTimezone known={state.timezone} />
       <header className="ol-page-head">
         <div>
           <h1>{t('parent.area.title')}</h1>

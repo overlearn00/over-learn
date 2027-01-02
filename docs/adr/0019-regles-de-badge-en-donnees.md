@@ -2,6 +2,9 @@
 
 **Date :** 2026-11-07 · **Statut :** accepté · **Phase :** 2b
 
+> **Complété par l'[ADR 0101](0101-badges-et-series-comptent-des-questions.md).** Une règle
+> compte des questions différentes, et non plus des essais.
+
 ## Contexte
 
 Un badge se gagne sous condition : tant de bonnes réponses, tant de jours

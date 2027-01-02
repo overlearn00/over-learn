@@ -211,6 +211,10 @@ const NOW_ALLOWED_FILES = [
   // ADR 0099. Même raison : les dates de relecture chez Stripe, et la fenêtre de
   // publication. `has_active_access` compare à `app_now`.
   'supabase/migrations/20270101110000_access_follows_payment.sql',
+  // Audit du lot 2. Les deux mêmes usages que les fonctions d'origine : la fenêtre de
+  // publication, globale, et l'entretien des séries abandonnées. Le jour de la famille et
+  // l'heure d'une réponse viennent toujours d'app_now.
+  'supabase/migrations/20270103100200_series_rotation_and_activity.sql',
 ];
 
 /**

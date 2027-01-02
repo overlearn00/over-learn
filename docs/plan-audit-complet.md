@@ -57,8 +57,8 @@ surtout sur un lot à la fois. Celui-ci cherche ce qui passe entre les lots.
 | 9   | CI et exploitation      | Barrières, dépendances, sauvegardes, déploiement                                                    | Lecture, exécutions passées                | À faire  |
 
 Lot 1 : corrections en ligne (PR 150, 151 et 152). Lot 3 : corrections en ligne (PR 153 et
-154, ADR 0098 et 0099). Lot 2 : audit rendu, corrections en cours, en deux PR (les écrans,
-puis la base).
+154, ADR 0098 et 0099). Lot 2 : audit rendu, écrans en ligne (PR 155) ; la base est
+corrigée, à fusionner (ADR 0100 et 0101).
 
 Ce que seul Ibrahima peut éprouver, sur de vrais téléphones : choix d'une photo,
 import et export, et les gestes d'administration qui passent par le site.

@@ -36,6 +36,14 @@ struct FormatTests {
         #expect(OverlearnFormat.date(date, .en) == "November 29, 2026")
     }
 
+    @Test("le jour s'écrit dans le fuseau de la famille, pas dans celui de l'appareil")
+    func dateInFamilyTimezone() {
+        let late = Date(timeIntervalSince1970: 1_799_969_400)  // 14/01/2027, 23:30 UTC
+        #expect(OverlearnFormat.date(late, .fr, timeZone: "Europe/Paris") == "15 janvier 2027")
+        #expect(
+            OverlearnFormat.date(late, .fr, timeZone: "America/Guadeloupe") == "14 janvier 2027")
+    }
+
     @Test("les jours relatifs disent « hier » et non « il y a 1 jour »")
     func relative() {
         #expect(OverlearnFormat.relativeDays(-1, .fr) == "hier")

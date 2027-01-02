@@ -121,6 +121,8 @@ public struct OverlearnRequestFailure: Error, Sendable, Equatable {
 public protocol ParentGateway: Sendable {
     // ------------------------------------------------------------- lectures
     func accountState() async throws -> AccountState
+    /// Dit le fuseau de l'appareil ; rend celui que la base garde (ADR 0100).
+    func rememberTimezone(_ identifier: String) async throws -> String
     func children() async throws -> [ChildProfile]
     func child(id: String) async throws -> ChildProfile?
     func schoolLevels() async throws -> [SchoolLevel]
@@ -257,6 +259,10 @@ public final class SupabaseParentGateway: ParentGateway {
 
     public func accountState() async throws -> AccountState {
         try await rpcValue("account_state")
+    }
+
+    public func rememberTimezone(_ identifier: String) async throws -> String {
+        try await rpcValue("remember_device_timezone", ["p_timezone": identifier])
     }
 
     public func children() async throws -> [ChildProfile] {

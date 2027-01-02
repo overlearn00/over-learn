@@ -66,6 +66,9 @@ public class RefusDuServeur(
 public interface PasserelleParent {
     // -------------------------------------------------------------- lectures
     public suspend fun etatDuCompte(): EtatDuCompte
+
+    /** Dit le fuseau de l'appareil ; rend celui que la base garde (ADR 0100). */
+    public suspend fun retenirLeFuseau(fuseau: String): String
     public suspend fun enfants(): List<ProfilEnfant>
     public suspend fun niveaux(): List<NiveauScolaire>
     public suspend fun langues(): List<LangueDeLApplication>
@@ -174,6 +177,9 @@ public class PasserelleParentSupabase(
     // -------------------------------------------------------------- lectures
 
     override suspend fun etatDuCompte(): EtatDuCompte = fonction("account_state")
+
+    override suspend fun retenirLeFuseau(fuseau: String): String =
+        fonction("remember_device_timezone", parametres("p_timezone" to fuseau))
 
     override suspend fun enfants(): List<ProfilEnfant> = fonction("children_for_device")
 

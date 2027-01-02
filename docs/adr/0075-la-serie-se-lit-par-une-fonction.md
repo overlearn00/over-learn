@@ -2,6 +2,11 @@
 
 **Date :** 2026-12-09 · **Statut :** accepté · **Phase :** PR G (entre I3 et I4)
 
+> **Complété par l'[ADR 0101](0101-badges-et-series-comptent-des-questions.md).** L'ordre des
+> questions d'un entraînement tourne désormais. Le choix des questions, leur ordre et leur
+> état vivent dans `session_questions`, que `practice_session_view` lit. Ce que les clients
+> reçoivent a la même forme.
+
 ## Le problème
 
 `attempt_session_state(p_session_id)` rendait des **faits** : par question, les

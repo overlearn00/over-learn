@@ -35,6 +35,19 @@ insert into public.exercises (
            "explanation":"Parce que a."}}',
    'a', 'published');
 
+-- Et douze autres : un badge compte des QUESTIONS différentes (ADR 0101), donc il en faut
+-- dix pour les badges de dix. Refaire la même est éprouvé dans Z2.
+insert into public.exercises (
+  id, type, subject_code, level_code, content, correct_choice_id, status
+)
+select ('00000000-0000-4000-8000-00000002f1' || lpad(g::text, 2, '0'))::uuid,
+       'reformulation', 'francais', 'ce2',
+       '{"fr":{"prompt":"Question de test.",
+               "choices":[{"id":"a","label":"Bonne"},{"id":"b","label":"Mauvaise"}],
+               "explanation":"Parce que a."}}',
+       'a', 'published'
+  from generate_series(1, 12) as g;
+
 -- ================================================ la règle est une donnée
 select is(
   (select count(*)::int from public.badges where rule is null),
@@ -91,13 +104,13 @@ select is(
   'Le badge « premier pas » tombe tout seul : l''attribution appartient à la base'
 );
 
--- Dix bonnes réponses sans indice : deux badges de plus.
+-- Dix questions réussies sans indice : deux badges de plus.
 do $$
 begin
   for i in 1..10 loop
     perform public.record_attempt(
       public.start_attempt_session('00000000-0000-4000-8000-00000002d001', 'practice'),
-      '00000000-0000-4000-8000-00000002f001', 'a');
+      ('00000000-0000-4000-8000-00000002f1' || lpad(i::text, 2, '0'))::uuid, 'a');
   end loop;
 end;
 $$;
@@ -123,7 +136,8 @@ insert into public.attempts (
 )
 select '00000000-0000-4000-8000-00000002a0f1',
        '00000000-0000-4000-8000-00000002d002',
-       '00000000-0000-4000-8000-00000002f001', g, 1, true, 1, now(), now(), 'answered'
+       ('00000000-0000-4000-8000-00000002f1' || lpad(g::text, 2, '0'))::uuid,
+       0, 1, true, 1, now(), now(), 'answered'
   from generate_series(1, 12) as g;
 
 select is(
