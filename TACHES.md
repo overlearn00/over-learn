@@ -49,6 +49,15 @@ est public.
   - [ ] À décider avec Ibrahima : la politique de confidentialité ne nomme pas
         encore le fuseau horaire du parent. La phrase est proposée, rien n'est
         écrit ni publié.
+  - [ ] Vus à la relecture de la PR 2, non corrigés :
+    - [ ] une réponse fausse renvoyée après une réponse du serveur perdue compte
+          comme un second essai ; il faudrait une clé d'envoi ;
+    - [ ] site : le premier clic attend la fin de l'appel du fuseau, et un
+          appareil en UTC refait cet appel à chaque ouverture ;
+    - [ ] erreur brute `23505` quand deux bonnes réponses à la même question
+          arrivent au même instant ;
+    - [ ] l'exercice du jour se dit fait après une seule réponse, une fois la
+          série fermée : choix de produit déjà écrit, à confirmer.
 - [ ] Lots 4 à 9. À reprendre au lot 4, vus pendant le lot 2 :
   - [ ] Site : après une réponse, le focus du clavier retombe en haut de la page.
   - [ ] Site : quitter une série en cours par un onglet la laisse ouverte ;
