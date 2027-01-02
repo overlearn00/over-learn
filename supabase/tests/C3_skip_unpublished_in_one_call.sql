@@ -69,16 +69,7 @@ select set_config(
 );
 
 -- ====================== 1. sur un exercice PUBLIÉ, le drapeau ne fait rien
-select is(
-  public.record_attempt(
-    '00000000-0000-4000-8000-0000000c3501',
-    '00000000-0000-4000-8000-0000000c3e01',
-    'a', 0, 0, null, 'answered', true
-  ) ->> 'outcome',
-  'answered',
-  'Drapeau levé, exercice publié : la réponse reste une réponse'
-);
-
+-- La mauvaise réponse d'abord : une question réussie ne se rejoue pas.
 select is(
   (public.record_attempt(
      '00000000-0000-4000-8000-0000000c3501',
@@ -87,6 +78,16 @@ select is(
    ) ->> 'is_correct')::boolean,
   false,
   'Et la justesse est toujours tranchée par la base, pas par le drapeau'
+);
+
+select is(
+  public.record_attempt(
+    '00000000-0000-4000-8000-0000000c3501',
+    '00000000-0000-4000-8000-0000000c3e01',
+    'a', 0, 0, null, 'answered', true
+  ) ->> 'outcome',
+  'answered',
+  'Drapeau levé, exercice publié : la réponse reste une réponse'
 );
 
 -- ------------------ Aïda dépublie la seconde, l'enfant est déjà dessus ----

@@ -809,6 +809,11 @@ isOneToOne: false
 "child_progress":
 { Args: { "p_child_id": string }; Returns: Json
                            },
+"child_question_results":
+{ Args: { "p_child_id": string,"p_session_id"?: string }; Returns: {
+              "abandoned": boolean,"answered": boolean,"elapsed_ms": number,"exercise_id": string,"hints": number,"item_index": number,"solved": boolean,"solved_first_try": boolean,"solved_without_hints": boolean
+            }[]
+                           },
 "child_streak":
 { Args: { "p_child_id": string }; Returns: number
                            },
@@ -1031,6 +1036,9 @@ isOneToOne: false
 "record_reading_progress":
 { Args: { "p_child_id": string,"p_lang"?: string,"p_page": number,"p_resource_id": string,"p_resource_type": string }; Returns: Json
                            },
+"remember_device_timezone":
+{ Args: { "p_timezone": string }; Returns: string
+                           },
 "report_missing_subscription":
 { Args: { "p_subscription_id": string }; Returns: undefined
                            },
@@ -1062,6 +1070,11 @@ isOneToOne: false
                            },
 "session_can_finish":
 { Args: { "p_session_id": string }; Returns: boolean
+                           },
+"session_questions":
+{ Args: { "p_session_id": string }; Returns: {
+              "correct": boolean,"id": string,"rang": number,"settled": boolean,"skipped": boolean,"tries": number
+            }[]
                            },
 "set_child_avatar":
 { Args: { "p_avatar": Json,"p_child_id": string }; Returns: undefined

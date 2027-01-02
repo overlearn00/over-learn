@@ -13,8 +13,15 @@ import Foundation
  */
 public enum OverlearnFormat {
     /// Une date longue : « 29 novembre 2026 ».
-    public static func date(_ value: Date, _ locale: OverlearnLocale) -> String {
-        value.formatted(Date.FormatStyle(date: .long).locale(locale.foundation))
+    ///
+    /// `timeZone` : le fuseau de la FAMILLE, quand la date dit un jour de
+    /// l'enfant. Sans lui, celui de l'appareil.
+    public static func date(
+        _ value: Date, _ locale: OverlearnLocale, timeZone: String? = nil
+    ) -> String {
+        var style = Date.FormatStyle(date: .long).locale(locale.foundation)
+        if let zone = timeZone.flatMap(TimeZone.init(identifier:)) { style.timeZone = zone }
+        return value.formatted(style)
     }
 
     /// Une date moyenne : « 29 nov. 2026 ». C'est le `dateStyle: 'medium'` de

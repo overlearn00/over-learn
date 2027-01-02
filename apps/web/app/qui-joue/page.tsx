@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
+import { FamilyTimezone } from '@/components/family-timezone';
 import { Shell } from '@/components/shell';
 import { FormStatus, Submit } from '@/components/ui';
 import { getPage } from '@/lib/i18n';
@@ -33,6 +34,7 @@ export default async function ChildPickerPage({
 
   return (
     <Shell childMode client={client} locale={locale} narrow signedIn t={t}>
+      <FamilyTimezone known={state.timezone} />
       <h1>{t('children.picker.title')}</h1>
       <p className="ol-prose">{t('children.picker.intro')}</p>
 

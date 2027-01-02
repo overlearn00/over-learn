@@ -16,10 +16,17 @@
 -- départage et `code` ne sert pas. C'est le cas d'un import — un lot entier
 -- écrit en un appel, un seul instant pour tout le monde — qui est reproduit
 -- ici.
+--
+-- DEPUIS L'AUDIT DU LOT 2, L'ENTRAÎNEMENT TOURNE. Sans cela, l'exercice du jour
+-- reposait chaque jour les mêmes questions, et celles du bout n'arrivaient jamais. Les
+-- jamais répondues passent donc d'abord, puis les plus anciennement répondues ; la clé
+-- éditoriale ci-dessus ne départage que les égalités. La seconde moitié du fichier le
+-- tient, avec ses deux limites : rien ne bouge PENDANT une série, et ni le positionnement
+-- ni la compréhension d'un texte ne tournent.
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(4);
+select plan(11);
 
 -- ----------------------------------------------------------------- fixtures
 insert into auth.users (
@@ -102,6 +109,130 @@ select is(
   public.practice_session_view('00000000-0000-4000-8000-0000000c6501') -> 'items',
   public.practice_session_view('00000000-0000-4000-8000-0000000c6501') -> 'items',
   'Deux appels rendent la même liste, dans le même ordre'
+);
+
+-- ================================================== l'entraînement tourne
+reset role;
+select set_config('request.jwt.claims', '', true);
+
+insert into public.children (id, parent_id, first_name, level_code) values
+  ('00000000-0000-4000-8000-0000000c6c02', '00000000-0000-4000-8000-0000000c6a01', 'Rose', '6e');
+
+insert into public.texts (id, slug, title, body, level_code, subject_code, theme_slug, status) values
+  ('00000000-0000-4000-8000-0000000c6f01', 'c6-texte', '{"fr":"Texte"}', '{"fr":"Un texte."}',
+   '6e', 'maths', (select min(slug) from public.themes), 'published');
+
+-- Trois questions d'entraînement, deux d'un texte, deux de positionnement.
+insert into public.exercises (
+  id, code, type, subject_code, level_code, text_id,
+  content, correct_choice_id, status, created_at
+)
+select ('00000000-0000-4000-8000-0000000c61' || lpad(n::text, 2, '0'))::uuid,
+       code, type::public.exercise_type, 'maths', '6e',
+       case when type = 'comprehension' then '00000000-0000-4000-8000-0000000c6f01'::uuid end,
+       '{"fr":{"prompt":"Question.",
+               "choices":[{"id":"a","label":"Bonne"},{"id":"b","label":"Mauvaise"}],
+               "explanation":"Parce que a."}}',
+       'a', 'published', timestamptz '2026-12-01 09:00:00+00'
+  from (values
+    (1, 'c6-r1', 'reformulation'), (2, 'c6-r2', 'reformulation'), (3, 'c6-r3', 'reformulation'),
+    (4, 'c6-t1', 'comprehension'), (5, 'c6-t2', 'comprehension'),
+    (6, 'c6-p1', 'positioning'), (7, 'c6-p2', 'positioning')
+  ) as q (n, code, type);
+
+-- L'historique de Rose. Avant-hier : r1. Hier : r3, et t1. Une question SAUTÉE n'est pas
+-- une question répondue : r2 l'a été hier, elle reste à poser d'abord.
+insert into public.attempt_sessions (id, child_id, kind, subject_code, level_code, text_id, started_at, ended_at)
+values
+  ('00000000-0000-4000-8000-0000000c6511', '00000000-0000-4000-8000-0000000c6c02',
+   'practice', 'maths', '6e', null, now() - interval '2 days 1 hour', now() - interval '2 days'),
+  ('00000000-0000-4000-8000-0000000c6512', '00000000-0000-4000-8000-0000000c6c02',
+   'practice', 'maths', '6e', null, now() - interval '1 day 1 hour', now() - interval '1 day'),
+  ('00000000-0000-4000-8000-0000000c6513', '00000000-0000-4000-8000-0000000c6c02',
+   'placement', 'maths', '6e', null, now() - interval '1 day 1 hour', now() - interval '1 day'),
+  -- Les trois séries ouvertes qu'on regarde, et une ouverte sur un AUTRE appareil.
+  ('00000000-0000-4000-8000-0000000c6521', '00000000-0000-4000-8000-0000000c6c02',
+   'practice', 'maths', '6e', null, now() - interval '10 minutes', null),
+  ('00000000-0000-4000-8000-0000000c6522', '00000000-0000-4000-8000-0000000c6c02',
+   'practice', 'maths', '6e', '00000000-0000-4000-8000-0000000c6f01', now() - interval '10 minutes', null),
+  ('00000000-0000-4000-8000-0000000c6523', '00000000-0000-4000-8000-0000000c6c02',
+   'placement', 'maths', '6e', null, now() - interval '10 minutes', null),
+  ('00000000-0000-4000-8000-0000000c6524', '00000000-0000-4000-8000-0000000c6c02',
+   'practice', 'maths', '6e', null, now() - interval '8 minutes', null);
+
+create function pg_temp.past(p_session text, p_n integer, p_at timestamptz, p_outcome text default 'answered')
+returns void language sql as $fn$
+  insert into public.attempts (
+    session_id, child_id, exercise_id, item_index, attempt_no, outcome, is_correct,
+    answer, hints_used, started_at, answered_at
+  ) values (
+    ('00000000-0000-4000-8000-0000000c65' || p_session)::uuid,
+    '00000000-0000-4000-8000-0000000c6c02',
+    ('00000000-0000-4000-8000-0000000c61' || lpad(p_n::text, 2, '0'))::uuid,
+    0, 1, p_outcome::public.attempt_outcome, p_outcome = 'answered',
+    null, 0, p_at, p_at)
+$fn$;
+
+select pg_temp.past('11', 1, now() - interval '2 days');
+select pg_temp.past('12', 3, now() - interval '1 day');
+select pg_temp.past('12', 2, now() - interval '1 day', 'skipped');
+select pg_temp.past('12', 4, now() - interval '1 day');
+select pg_temp.past('13', 6, now() - interval '1 day');
+
+select set_config(
+  'request.jwt.claims',
+  '{"sub":"00000000-0000-4000-8000-0000000c6a01","role":"authenticated"}',
+  true
+);
+
+create function pg_temp.codes(p_session text) returns text[] language sql as $fn$
+  select array_agg((select code from public.exercises where id = (item ->> 'id')::uuid)
+                   order by rank)
+    from jsonb_array_elements(
+      public.practice_session_view(('00000000-0000-4000-8000-0000000c65' || p_session)::uuid) -> 'items'
+    ) with ordinality as i (item, rank)
+$fn$;
+
+select is(
+  pg_temp.codes('21'), array['c6-r2', 'c6-t2', 'c6-r1', 'c6-r3', 'c6-t1'],
+  'Les jamais répondues d''abord, puis la plus anciennement répondue, puis le code'
+);
+
+select is(
+  public.practice_session_view('00000000-0000-4000-8000-0000000c6521') ->> 'current_exercise_id',
+  '00000000-0000-4000-8000-0000000c6102',
+  'Et la question en cours est la première de cet ordre'
+);
+
+select is(
+  pg_temp.codes('22'), array['c6-t1', 'c6-t2'],
+  'Les questions d''un texte gardent leur ordre : elles suivent le récit'
+);
+
+select is(
+  pg_temp.codes('23'), array['c6-p1', 'c6-p2'],
+  'Le positionnement garde le sien'
+);
+
+-- ------------------------------------------ rien ne bouge pendant la série
+select pg_temp.past('21', 2, now() - interval '5 minutes');
+select is(
+  pg_temp.codes('21'), array['c6-r2', 'c6-t2', 'c6-r1', 'c6-r3', 'c6-t1'],
+  'Répondre dans la série ne change pas son ordre : la reprendre non plus'
+);
+
+select pg_temp.past('24', 5, now() - interval '4 minutes');
+select is(
+  pg_temp.codes('21'), array['c6-r2', 'c6-t2', 'c6-r1', 'c6-r3', 'c6-t1'],
+  'Répondre dans une autre série, sur un autre appareil, non plus'
+);
+
+select ok(
+  (select bool_and((item ->> 'position')::integer = rank)
+     from jsonb_array_elements(
+       public.practice_session_view('00000000-0000-4000-8000-0000000c6521') -> 'items'
+     ) with ordinality as i (item, rank)),
+  'La base numérote dans le même ordre : les clients ne trient rien'
 );
 
 select * from finish();

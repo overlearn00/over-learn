@@ -38,7 +38,8 @@ public func localised(_ text: LocalisedText?, _ locale: OverlearnLocale, fallbac
 public struct AccountState: Decodable, Sendable, Equatable {
     public let displayName: String?
     public let locale: String?
-    public let timezone: String?
+    /// Le fuseau de la FAMILLE : série, exercice du jour et heures calmes s'y comptent.
+    public internal(set) var timezone: String?
     public let isTestAccount: Bool
     public let needsConsent: Bool
     public let termsVersion: String?

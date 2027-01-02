@@ -913,6 +913,10 @@
                     levelCode: "6e", levelLabel: ["fr": "Sixième", "en": "Year 7"]),
             ]
 
+        /// Le montage garde le fuseau de son compte : celui du simulateur ne
+        /// doit changer aucune date attendue par un parcours.
+        func rememberTimezone(_ identifier: String) async throws -> String { "Europe/Paris" }
+
         func accountState() async throws -> AccountState {
             let count = lock.withLock { profiles.count }
             // L'ORDRE D'AIGUILLAGE EST CELUI DE LA BASE, et le montage le

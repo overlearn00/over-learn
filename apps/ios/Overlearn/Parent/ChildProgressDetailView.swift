@@ -111,7 +111,11 @@ struct ChildProgressDetailView: View {
         }
         if let day = placement?.endedAt {
             return translator(
-                "placement.taken", ["date": .text(OverlearnFormat.date(day, locale))])
+                "placement.taken",
+                [
+                    "date": .text(
+                        OverlearnFormat.date(day, locale, timeZone: store.account?.timezone))
+                ])
         }
         return translator("placement.none")
     }

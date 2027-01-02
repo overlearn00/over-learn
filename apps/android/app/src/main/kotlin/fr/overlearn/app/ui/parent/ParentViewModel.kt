@@ -19,6 +19,7 @@ import fr.overlearn.core.parent.RouteParent
 import fr.overlearn.core.parent.SuppressionDuCompte
 import fr.overlearn.core.parent.VerdictDuCode
 import fr.overlearn.core.visiteur.MotDePasse
+import java.util.TimeZone
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -81,6 +82,7 @@ public data class EtatDuFormulaire(
 public class ParentViewModel(
     private val passerelle: PasserelleParent,
     prefereLaFamille: Boolean = false,
+    private val fuseauDeLAppareil: () -> String = { TimeZone.getDefault().id },
 ) : ViewModel() {
 
     private val _etat = MutableStateFlow(EtatEspaceParent(prefereLaFamille = prefereLaFamille))
@@ -123,10 +125,34 @@ public class ParentViewModel(
                         documents = documents,
                     )
                 }
+                direLeFuseau(compte)
             } catch (annulation: CancellationException) {
                 throw annulation
             } catch (refus: RefusDuServeur) {
                 _etat.update { it.copy(chargement = false, cleDErreurGlobale = refus.cle) }
+            }
+        }
+    }
+
+    /**
+     * LE FUSEAU DE L'APPAREIL, DIT À LA BASE S'IL DIFFÈRE (ADR 0100).
+     *
+     * Série, exercice du jour et heures calmes se comptent dans le fuseau de la famille, et
+     * seul l'appareil le connaît. L'écran est DÉJÀ ouvert quand l'appel part : un échec se
+     * tait, et la prochaine ouverture réessaie. La base peut refuser la valeur : on garde
+     * celle qu'elle rend.
+     */
+    private fun direLeFuseau(compte: EtatDuCompte) {
+        val fuseau = fuseauDeLAppareil()
+        if (fuseau == compte.timezone) return
+        viewModelScope.launch {
+            try {
+                val garde = passerelle.retenirLeFuseau(fuseau)
+                _etat.update { it.copy(compte = it.compte?.copy(timezone = garde)) }
+            } catch (annulation: CancellationException) {
+                throw annulation
+            } catch (_: RefusDuServeur) {
+                // Rien à dire : voir ci-dessus.
             }
         }
     }
